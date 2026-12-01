@@ -10,6 +10,8 @@ use crate::license::DemoLicense;
 pub enum CliCommand {
     /// Run the out-of-process `eqho-host` stdin/stdout worker loop.
     ModelHost,
+    /// Run the out-of-process `eqho-host` local `llama.cpp` proofreading worker loop.
+    ProofreadHost,
     /// Run headless `--smoke` self-checks and print JSON report to stdout.
     Smoke { dll_dir: Option<PathBuf> },
     /// Run headless end-to-end WAV transcription through `ModelHost`.
@@ -64,6 +66,7 @@ OPTIONS:
     --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations
     --toggle                Toggle dictation in a running Eqho instance (Wayland shortcut helper)
     --model-host            Internal: run out-of-process whisper.cpp worker loop
+    --proofread-host        Internal: run out-of-process llama.cpp proofread worker loop
     -h, --help              Print help information
     -V, --version           Print version information
 "
@@ -82,6 +85,9 @@ where
 
     if raw.iter().any(|a| a == "--model-host") {
         return Ok(CliCommand::ModelHost);
+    }
+    if raw.iter().any(|a| a == "--proofread-host") {
+        return Ok(CliCommand::ProofreadHost);
     }
 
     let mut is_help = false;
@@ -287,6 +293,10 @@ mod tests {
     #[test]
     fn parses_model_host() {
         assert_eq!(parse_args(["--model-host"]).unwrap(), CliCommand::ModelHost);
+        assert_eq!(
+            parse_args(["--proofread-host"]).unwrap(),
+            CliCommand::ProofreadHost
+        );
     }
 
     #[test]

@@ -483,6 +483,23 @@ pub struct Settings {
     /// Random local UUID v4 used only when `analytics_enabled` is `true` (cleared when disabled).
     #[serde(default)]
     pub analytics_distinct_id: String,
+    /// Opt-in local lightweight LLM proofreading for dictation cleanup & self-corrections.
+    #[serde(default)]
+    pub proofread_enabled: bool,
+    /// Proofreading intensity: `"light"` (preserve exact wording) or `"clear"` (tighten brain-dumps).
+    #[serde(default = "default_proofread_mode")]
+    pub proofread_mode: String,
+    /// Active local GGUF proofreading model key (see `eqho_core::proofread::PROOFREAD_MODELS`).
+    #[serde(default = "default_proofread_model")]
+    pub proofread_model: String,
+}
+
+fn default_proofread_mode() -> String {
+    "light".to_owned()
+}
+
+fn default_proofread_model() -> String {
+    crate::proofread::DEFAULT_PROOFREAD_MODEL.to_owned()
 }
 
 impl Default for Settings {
@@ -534,6 +551,9 @@ impl Default for Settings {
             recent_languages: Vec::new(),
             analytics_enabled: false,
             analytics_distinct_id: String::new(),
+            proofread_enabled: false,
+            proofread_mode: "light".to_owned(),
+            proofread_model: crate::proofread::DEFAULT_PROOFREAD_MODEL.to_owned(),
         }
     }
 }
@@ -746,6 +766,17 @@ impl Settings {
         if let Some(v) = obj.get("analytics_distinct_id") {
             s.analytics_distinct_id = coerce_string(v, &s.analytics_distinct_id);
         }
+        if let Some(v) = obj.get("proofread_enabled") {
+            s.proofread_enabled = coerce_bool(v, s.proofread_enabled);
+        }
+        if let Some(v) = obj.get("proofread_mode") {
+            let raw = coerce_string(v, &s.proofread_mode);
+            s.proofread_mode = crate::proofread::normalize_proofread_mode(&raw).to_owned();
+        }
+        if let Some(v) = obj.get("proofread_model") {
+            let raw = coerce_string(v, &s.proofread_model);
+            s.proofread_model = crate::proofread::normalize_proofread_model(&raw).to_owned();
+        }
 
         s.clamp_ranges();
         s
@@ -759,6 +790,8 @@ impl Settings {
     /// loaded so an explicit user toggle is always respected.
     pub fn apply_first_run_hardware_defaults(&mut self, specs: crate::modelpick::HardwareSpecs) {
         self.overlay_show_text = specs.hardware_class() == crate::modelpick::HardwareClass::Gpu;
+        self.proofread_model =
+            crate::modelpick::recommend_proofread_model_for_specs(specs).to_owned();
     }
 
     /// Normalize a dictation delivery mode string (`"live"` -> `"live"`,
@@ -799,6 +832,10 @@ impl Settings {
         self.vad_sensitivity = self.vad_sensitivity.clamp(0.5, 2.0);
         self.ui_scale = self.ui_scale.clamp(1.0, 2.0);
         self.history_trash_days = self.history_trash_days.clamp(0, 365);
+        self.proofread_mode =
+            crate::proofread::normalize_proofread_mode(&self.proofread_mode).to_owned();
+        self.proofread_model =
+            crate::proofread::normalize_proofread_model(&self.proofread_model).to_owned();
     }
 
     /// Capture the current overlay settings into a sanitized [`OverlayPreset`].

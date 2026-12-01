@@ -33,10 +33,18 @@ fn main() -> ExitCode {
         let code = eqho_host::run_child_stdio_loop();
         return ExitCode::from(u8::try_from(code).unwrap_or(1));
     }
+    if std::env::args().any(|a| a == "--proofread-host") {
+        let code = eqho_host::run_proofread_child_stdio_loop();
+        return ExitCode::from(u8::try_from(code).unwrap_or(1));
+    }
 
     match parse_args(std::env::args_os().skip(1)) {
         Ok(CliCommand::ModelHost) => {
             let code = eqho_host::run_child_stdio_loop();
+            ExitCode::from(u8::try_from(code).unwrap_or(1))
+        }
+        Ok(CliCommand::ProofreadHost) => {
+            let code = eqho_host::run_proofread_child_stdio_loop();
             ExitCode::from(u8::try_from(code).unwrap_or(1))
         }
         Ok(CliCommand::Help) => {

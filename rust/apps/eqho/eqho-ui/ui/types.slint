@@ -4,6 +4,9 @@ export struct ModelCardItem {
     key: string,
     name: string,
     detail: string,
+    size_label: string,
+    scope_label: string,
+    tagline: string,
     recommendation: string,
     quality_tier: string,
     is_gpu_model: bool,
@@ -32,6 +35,7 @@ export struct HistoryRowItem {
     timestamp_text: string,
     meta_text: string,
     text: string,
+    original_text: string,
     paste_failed: bool,
     trash_expiry_text: string,
 }

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use eqho_core::modelstore::{model_info, whispercpp_model_path};
+use eqho_core::proofread::{proofread_model_info, proofread_model_path};
 
 use crate::error::HostError;
 
@@ -167,6 +168,32 @@ pub fn download_ggml_model_cancellable(
 
     let info = model_info(model_key)
         .ok_or_else(|| HostError::DownloadFailed(format!("unknown model key: {model_key}")))?;
+
+    download_https_to_file(info.download_url, &target, cancel, on_progress)?;
+    Ok(target)
+}
+
+/// Ensure the local GGUF proofreading model for `model_key` exists under `model_dir/proofread/`,
+/// downloading it over HTTPS with live progress and cancellable cleanup if missing.
+pub fn download_proofread_model_cancellable(
+    model_key: &str,
+    model_dir: &Path,
+    cancel: &AtomicBool,
+    on_progress: &mut dyn FnMut(&str, Option<f32>),
+) -> Result<PathBuf, HostError> {
+    if cancel.load(Ordering::Acquire) {
+        return Err(HostError::DownloadCancelled);
+    }
+    let target = proofread_model_path(model_dir, model_key);
+    if let Ok(meta) = std::fs::metadata(&target)
+        && meta.is_file()
+        && meta.len() > MIN_CACHED_MODEL_BYTES
+    {
+        return Ok(target);
+    }
+
+    let info = proofread_model_info(model_key)
+        .ok_or_else(|| HostError::DownloadFailed(format!("unknown proofread model: {model_key}")))?;
 
     download_https_to_file(info.download_url, &target, cancel, on_progress)?;
     Ok(target)

@@ -10,6 +10,7 @@ pub mod history;
 pub mod modelpick;
 pub mod modelstore;
 pub mod pillfx;
+pub mod proofread;
 pub mod recovery;
 pub mod settings;
 pub mod textproc;

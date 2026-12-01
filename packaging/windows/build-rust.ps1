@@ -8,6 +8,7 @@
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\build-rust.ps1 [-DllDir <path>] [-DevIsolated]
 param(
     [string]$DllDir = "",
+    [string]$LlmDllDir = "",
     [switch]$DevIsolated,
     [switch]$SkipBuild
 )
@@ -53,6 +54,18 @@ if ($DllDir -ne "") {
 foreach ($required in @("whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll")) {
     if (-not (Test-Path (Join-Path $BundleDir $required))) {
         throw "Required whisper.cpp runtime library missing from ${BundleDir}: $required (pass -DllDir <path>)"
+    }
+}
+
+if ($LlmDllDir -ne "") {
+    if (-not (Test-Path $LlmDllDir)) { throw "Specified -LlmDllDir does not exist: $LlmDllDir" }
+    $LlmBundleDir = Join-Path $BundleDir "llm"
+    New-Item -ItemType Directory -Force -Path $LlmBundleDir | Out-Null
+    Copy-Item -Force (Join-Path $LlmDllDir "*.dll") $LlmBundleDir
+    foreach ($requiredLlm in @("llama.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll")) {
+        if (-not (Test-Path (Join-Path $LlmBundleDir $requiredLlm))) {
+            throw "Required llama.cpp runtime library missing from ${LlmBundleDir}: $requiredLlm"
+        }
     }
 }
 

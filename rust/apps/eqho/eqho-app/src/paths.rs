@@ -89,6 +89,59 @@ pub(crate) fn resolve_dll_dir_with_env(
     exe_dir.to_path_buf()
 }
 
+fn dir_has_llama_lib(dir: &Path) -> bool {
+    #[cfg(windows)]
+    const NAMES: &[&str] = &["llama.dll"];
+    #[cfg(target_os = "macos")]
+    const NAMES: &[&str] = &["libllama.dylib", "libllama.0.dylib"];
+    #[cfg(all(unix, not(target_os = "macos")))]
+    const NAMES: &[&str] = &["libllama.so", "libllama.so.0"];
+    NAMES.iter().any(|n| dir.join(n).is_file())
+}
+
+/// Resolve the isolated `llama.cpp` shared-library directory (`<dll_dir>/llm`, `<exe_dir>/llm`,
+/// or `EQHO_LLAMA_DLL_DIR`) so `llama.dll`'s `ggml*.dll` never collides with `whisper.dll`.
+#[must_use]
+pub fn resolve_llm_dll_dir(whisper_dll_dir: &Path, exe_path: &Path) -> PathBuf {
+    let env_override = std::env::var("EQHO_LLAMA_DLL_DIR").ok();
+    resolve_llm_dll_dir_with_env(whisper_dll_dir, env_override.as_deref(), exe_path)
+}
+
+#[must_use]
+pub(crate) fn resolve_llm_dll_dir_with_env(
+    whisper_dll_dir: &Path,
+    env_override: Option<&str>,
+    exe_path: &Path,
+) -> PathBuf {
+    if let Some(env_dir) = env_override
+        && !env_dir.trim().is_empty()
+    {
+        return PathBuf::from(env_dir.trim());
+    }
+
+    let exe_dir = exe_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+
+    let candidates = [
+        whisper_dll_dir.join("llm"),
+        exe_dir.join("llm"),
+        exe_dir.join("dlls").join("llm"),
+        exe_dir.join("lib").join("llm"),
+        exe_dir.join("..").join("Frameworks").join("llm"),
+        exe_dir.join("..").join("lib").join("llm"),
+        whisper_dll_dir.to_path_buf(),
+    ];
+    for cand in candidates {
+        if dir_has_llama_lib(&cand) {
+            return cand;
+        }
+    }
+
+    whisper_dll_dir.join("llm")
+}
+
 /// Resolve whether the UI and overlay should use dark mode.
 ///
 /// - `"light"` => `false`
@@ -173,5 +226,34 @@ mod tests {
         assert!(!resolve_theme_is_dark("system", Some(true)));
         assert!(resolve_theme_is_dark("system", Some(false)));
         assert!(resolve_theme_is_dark("system", None));
+    }
+
+    #[test]
+    fn llm_dll_dir_prefers_env_then_isolated_llm_subdir() {
+        #[cfg(windows)]
+        const LIB_NAME: &str = "llama.dll";
+        #[cfg(target_os = "macos")]
+        const LIB_NAME: &str = "libllama.dylib";
+        #[cfg(all(unix, not(target_os = "macos")))]
+        const LIB_NAME: &str = "libllama.so";
+
+        let root = make_temp_dir("llm_dll");
+        let exe_path = root.join("Eqho");
+        let whisper_dir = root.join("dlls");
+        let llm_sub = whisper_dir.join("llm");
+        fs::create_dir_all(&llm_sub).unwrap();
+        fs::write(llm_sub.join(LIB_NAME), b"stub").unwrap();
+
+        let env_dir = root.join("custom_llm");
+        assert_eq!(
+            resolve_llm_dll_dir_with_env(&whisper_dir, Some(env_dir.to_str().unwrap()), &exe_path),
+            env_dir
+        );
+        assert_eq!(
+            resolve_llm_dll_dir_with_env(&whisper_dir, None, &exe_path),
+            llm_sub
+        );
+
+        let _ = fs::remove_dir_all(&root);
     }
 }

@@ -1,12 +1,12 @@
-// Models Tab: Whisper model cards (English Optimized & Multilingual) with a subtle Engine settings shortcut.
+// Models Tab: Speech (Whisper) & Local AI Proofread (llama.cpp) cards with segmented switcher.
 import { Theme } from "@app-theme/theme.slint";
-import { Button, ButtonKind, ProgressLine } from "@damt-ui/kit.slint";
+import { Button, ButtonKind, CompactRow, ProgressLine, TabList, Toggle } from "@damt-ui/kit.slint";
 import { ModelCardItem } from "types.slint";
 import { ScrollArea, SectionCard } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
 // Clean 28x28 borderless rounded-square download icon (hidden completely once a model is downloaded):
-// - Not downloaded: muted/grayed-out download icon; brightens with a whiter tile on hover (clickable)
+// - Not downloaded: muted download icon; brightens with a subtle tile on hover (clickable)
 // - Downloading: soft Eqho-blue tile + animated blue arrow gliding into a fixed tray
 // - Error: subtle tinted tile + clickable red retry icon
 component ModelStatusIcon inherits Rectangle {
@@ -15,7 +15,6 @@ component ModelStatusIcon inherits Rectangle {
     callback download-clicked();
 
     property <bool> clickable: !root.is-downloading;
-    // Continuous 1.2s downward glide cycle (phase-offset by +0.45 so t=0 static frames show the arrow centered).
     property <float> dl-t: root.is-downloading
         ? Math.mod(Math.mod(animation-tick() / 1ms, 1200) / 1200.0 + 0.45, 1.0)
         : 0.45;
@@ -43,14 +42,12 @@ component ModelStatusIcon inherits Rectangle {
     accessible-enabled: root.clickable;
     accessible-label: root.tooltip-text;
 
-    // Downloading: blue arrow smoothly gliding into a fixed tray (centered cleanly in the 28x28 tile)
     if root.is-downloading : Rectangle {
-        x: 6.5px;
-        y: 6.5px;
+        x: (parent.width - 15px) / 2;
+        y: (parent.height - 15px) / 2;
         width: 15px;
         height: 15px;
 
-        // Clipped region above the tray floor so the gliding arrow tucks cleanly into the tray
         Rectangle {
             x: 0px;
             y: 0px;
@@ -75,7 +72,6 @@ component ModelStatusIcon inherits Rectangle {
             }
         }
 
-        // Fixed bottom tray (stays anchored while the arrow glides into it)
         Path {
             x: 0px;
             y: 0px;
@@ -92,18 +88,16 @@ component ModelStatusIcon inherits Rectangle {
         }
     }
 
-    // Error retry icon (Phosphor)
     if root.has-error && !root.is-downloading : PhIcon {
         glyph: Icons.retry;
         size: 15px;
         icon-color: Theme.error;
     }
 
-    // Not downloaded: grayed-out download icon that brightens to crisp white/ink on hover
     if !root.is-downloading && !root.has-error : PhIcon {
         glyph: Icons.download;
         size: 15px;
-        icon-color: touch.has-hover ? Theme.text : (Theme.dark ? #6C6C78 : #A0A7B2);
+        icon-color: touch.has-hover ? Theme.text : (Theme.dark ? #7A7A88 : #8E95A2);
     }
 
     touch := TouchArea {
@@ -129,8 +123,74 @@ component ModelStatusIcon inherits Rectangle {
     }
 }
 
+// Compact scannable metadata chip (size, GPU/CPU, language/quantization).
+component MetaChip inherits Rectangle {
+    in property <string> glyph: "";
+    in property <string> label;
+    in property <string> tooltip: "";
+    in property <bool> accented: false;
+
+    min-width: chip-lay.preferred-width;
+    height: 21px * Theme.scale;
+    border-radius: 6px * Theme.scale;
+    background: root.accented ? Theme.accent-muted
+        : (chip-touch.has-hover && root.tooltip != "" ? Theme.surface-hover : (Theme.dark ? #FFFFFF0B : #0F111509));
+    border-width: 1px;
+    border-color: root.accented
+        ? (Theme.dark ? #3B82F644 : #2563EB33)
+        : (Theme.dark ? #FFFFFF14 : #0F111512);
+    horizontal-stretch: 0;
+
+    accessible-role: text;
+    accessible-label: root.tooltip != "" ? root.tooltip : root.label;
+
+    chip-lay := HorizontalLayout {
+        padding-left: root.glyph != "" ? 6px * Theme.scale : 7px * Theme.scale;
+        padding-right: 7px * Theme.scale;
+        spacing: 4px * Theme.scale;
+        alignment: center;
+
+        if root.glyph != "" : VerticalLayout {
+            alignment: center;
+            PhIcon {
+                glyph: root.glyph;
+                size: 12px;
+                icon-color: root.accented ? Theme.accent-text : Theme.text-muted;
+            }
+        }
+
+        Text {
+            text: root.label;
+            font-size: Theme.font-size-xs;
+            font-weight: root.accented ? 600 : 500;
+            color: root.accented ? Theme.accent-text : Theme.text-muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    chip-touch := TouchArea {
+        changed has-hover => {
+            if (root.tooltip != "") {
+                if (self.has-hover) {
+                    HoverTooltip.text = root.tooltip;
+                    HoverTooltip.anchor-x = root.absolute-position.x;
+                    HoverTooltip.anchor-y = root.absolute-position.y;
+                    HoverTooltip.anchor-w = root.width;
+                    HoverTooltip.anchor-h = root.height;
+                    HoverTooltip.visible = true;
+                } else if (HoverTooltip.text == root.tooltip) {
+                    HoverTooltip.visible = false;
+                }
+            }
+        }
+    }
+}
+
 component ModelCard inherits Rectangle {
     in property <ModelCardItem> item;
+    in property <string> active-tooltip: "Active speech model";
+    in property <string> tier-tooltip-prefix: "General → Quality: ";
     callback select-clicked(string);
     callback download-clicked(string);
     callback cancel-download-clicked(string);
@@ -138,22 +198,25 @@ component ModelCard inherits Rectangle {
 
     property <bool> is-active: root.item.is_selected && root.item.is_cached && !root.item.is_downloading;
 
-    // Active card gets a crisp 1px solid Eqho-blue outline; inactive cards stay calm obsidian neutral.
     background: Theme.dark
-        ? (root.is-active ? #202028 : Theme.surface-tertiary)
-        : Theme.bg;
-    border-radius: Theme.radius-card;
-    border-width: 1px;
+        ? (root.is-active ? #1F232D : #1B1B21)
+        : (root.is-active ? #F5F8FF : Theme.bg);
+    border-radius: 12px;
+    border-width: root.is-active ? 1.5px : 1px;
     border-color: root.is-active
         ? Theme.accent-line
-        : (Theme.dark ? #303038 : Theme.border-subtle);
+        : (Theme.dark ? #2D2D36 : Theme.border-subtle);
     min-height: lay.preferred-height;
     horizontal-stretch: 1;
 
     lay := VerticalLayout {
-        padding: Theme.space-12;
-        spacing: Theme.space-8;
+        padding-left: Theme.space-14;
+        padding-right: Theme.space-14;
+        padding-top: Theme.space-12;
+        padding-bottom: Theme.space-12;
+        spacing: 8px * Theme.scale;
 
+        // Row 1: Model Name + Recommended Seal + Quality Tier + Top-Right Status Tile
         HorizontalLayout {
             min-height: 28px * Theme.scale;
             spacing: Theme.space-8;
@@ -173,50 +236,7 @@ component ModelCard inherits Rectangle {
                     vertical-alignment: center;
                 }
 
-                // Linked General → Quality tier pill (Fast / Balanced / High / Best)
-                if root.item.quality_tier != "" : VerticalLayout {
-                    horizontal-stretch: 0;
-                    alignment: center;
-                    tier-pill := Rectangle {
-                        min-width: tier-txt.preferred-width + 12px * Theme.scale;
-                        height: 19px * Theme.scale;
-                        border-radius: 6px * Theme.scale;
-                        background: tier-touch.has-hover
-                            ? Theme.accent-muted
-                            : (Theme.dark ? #FFFFFF10 : #0F11150D);
-                        border-width: 1px;
-                        border-color: Theme.dark ? #FFFFFF18 : #0F111516;
-                        accessible-role: text;
-                        accessible-label: "Quality tier: " + root.item.quality_tier;
-
-                        tier-txt := Text {
-                            text: root.item.quality_tier;
-                            font-size: Theme.font-size-xs;
-                            font-weight: 600;
-                            color: tier-touch.has-hover ? Theme.accent-text : Theme.text-muted;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-
-                        tier-touch := TouchArea {
-                            changed has-hover => {
-                                if (self.has-hover) {
-                                    HoverTooltip.text = "General → Quality: " + root.item.quality_tier;
-                                    HoverTooltip.anchor-x = tier-pill.absolute-position.x;
-                                    HoverTooltip.anchor-y = tier-pill.absolute-position.y;
-                                    HoverTooltip.anchor-w = tier-pill.width;
-                                    HoverTooltip.anchor-h = tier-pill.height;
-                                    HoverTooltip.visible = true;
-                                } else if (HoverTooltip.text == "General → Quality: " + root.item.quality_tier) {
-                                    HoverTooltip.visible = false;
-                                }
-                            }
-                        }
-                    }
-                }
-
-                // Subtle Eqho-blue seal-check badge right next to the title for PC-recommended models;
-                // hovering displays "Recommended for this PC" without cluttering the card body.
+                // Eqho-blue seal-check badge for PC-recommended models
                 if root.item.recommendation != "" : VerticalLayout {
                     horizontal-stretch: 0;
                     alignment: center;
@@ -250,10 +270,19 @@ component ModelCard inherits Rectangle {
                         }
                     }
                 }
+
+                // Linked Quality tier pill (Fast / Balanced / High / Best)
+                if root.item.quality_tier != "" : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    MetaChip {
+                        label: root.item.quality_tier;
+                        accented: root.is-active;
+                        tooltip: root.tier-tooltip-prefix + root.item.quality_tier;
+                    }
+                }
             }
 
-            // Active card top-right: plugs-connected icon (signals connected/active model cleanly
-            // without duplicating the check-circle inside the bottom Active pill).
             if root.is-active : VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
@@ -273,13 +302,13 @@ component ModelCard inherits Rectangle {
                     TouchArea {
                         changed has-hover => {
                             if (self.has-hover) {
-                                HoverTooltip.text = "Active speech model";
+                                HoverTooltip.text = root.active-tooltip;
                                 HoverTooltip.anchor-x = active-wave.absolute-position.x;
                                 HoverTooltip.anchor-y = active-wave.absolute-position.y;
                                 HoverTooltip.anchor-w = active-wave.width;
                                 HoverTooltip.anchor-h = active-wave.height;
                                 HoverTooltip.visible = true;
-                            } else if (HoverTooltip.text == "Active speech model") {
+                            } else if (HoverTooltip.text == root.active-tooltip) {
                                 HoverTooltip.visible = false;
                             }
                         }
@@ -298,6 +327,7 @@ component ModelCard inherits Rectangle {
             }
         }
 
+
         if root.item.is_downloading : ProgressLine {
             progress: root.item.progress;
             accessible-name: root.item.name + " download progress";
@@ -309,6 +339,12 @@ component ModelCard inherits Rectangle {
             min-height: 0px;
         }
 
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        // Row 4: Clean footer action bar
         HorizontalLayout {
             vertical-stretch: 0;
             spacing: Theme.space-8;
@@ -366,7 +402,6 @@ component ModelCard inherits Rectangle {
                     background: root.item.is_loading ? Theme.accent-muted : Theme.accent;
                     accessible-role: text;
                     accessible-label: root.item.is_loading ? "Loading model" : "Active model";
-
                     active-state-row := HorizontalLayout {
                         spacing: 5px;
                         alignment: center;
@@ -519,6 +554,8 @@ component ModelSliceGrid inherits VerticalLayout {
     in property <int> start-idx: 0;
     in property <int> count: 0;
     in property <bool> two-col: true;
+    in property <string> active-tooltip: "Active speech model";
+    in property <string> tier-tooltip-prefix: "General → Quality: ";
 
     callback select-model(string);
     callback download-model(string);
@@ -534,6 +571,8 @@ component ModelSliceGrid inherits VerticalLayout {
             ModelCard {
                 width: (parent.width - Theme.space-10) / 2;
                 item: root.models[root.start-idx + row-idx * 2];
+                active-tooltip: root.active-tooltip;
+                tier-tooltip-prefix: root.tier-tooltip-prefix;
                 select-clicked(k) => { root.select-model(k); }
                 download-clicked(k) => { root.download-model(k); }
                 cancel-download-clicked(k) => { root.cancel-download-model(k); }
@@ -542,6 +581,8 @@ component ModelSliceGrid inherits VerticalLayout {
             if row-idx * 2 + 1 < root.count : ModelCard {
                 width: (parent.width - Theme.space-10) / 2;
                 item: root.models[root.start-idx + row-idx * 2 + 1];
+                active-tooltip: root.active-tooltip;
+                tier-tooltip-prefix: root.tier-tooltip-prefix;
                 select-clicked(k) => { root.select-model(k); }
                 download-clicked(k) => { root.download-model(k); }
                 cancel-download-clicked(k) => { root.cancel-download-model(k); }
@@ -557,6 +598,8 @@ component ModelSliceGrid inherits VerticalLayout {
         spacing: Theme.space-10;
         for offset in root.count : ModelCard {
             item: root.models[root.start-idx + offset];
+            active-tooltip: root.active-tooltip;
+            tier-tooltip-prefix: root.tier-tooltip-prefix;
             select-clicked(k) => { root.select-model(k); }
             download-clicked(k) => { root.download-model(k); }
             cancel-download-clicked(k) => { root.cancel-download-model(k); }
@@ -567,14 +610,26 @@ component ModelSliceGrid inherits VerticalLayout {
 
 export component ModelsTab inherits Rectangle {
     in property <int> engine-backend-index: 0;
+    in-out property <int> model-category-index: 0;
     in property <[ModelCardItem]> english-models: [];
     in property <[ModelCardItem]> multilingual-models: [];
+    in property <[ModelCardItem]> proofread-models: [];
+
+    in-out property <bool> proofread-enabled: false;
+    in-out property <int> proofread-mode-index: 0;
+    in-out property <string> proofread-status-text: "";
 
     callback open-engine-settings();
     callback select-model(string);
     callback download-model(string);
     callback cancel-download-model(string);
     callback delete-model(string);
+    callback proofread-enabled-toggled(bool);
+    callback proofread-mode-changed(int);
+    callback select-proofread-model(string);
+    callback download-proofread-model(string);
+    callback cancel-download-proofread-model(string);
+    callback delete-proofread-model(string);
 
     property <bool> two-col: root.width >= 720px;
     property <string> engine-chip-label: root.engine-backend-index == 1 ? "Engine: GPU"
@@ -584,6 +639,8 @@ export component ModelsTab inherits Rectangle {
     property <int> en-cpu-count: Math.max(0, root.english-models.length - self.en-gpu-count);
     property <int> ml-gpu-count: Math.min(4, root.multilingual-models.length);
     property <int> ml-cpu-count: Math.max(0, root.multilingual-models.length - self.ml-gpu-count);
+    property <int> pr-gpu-count: Math.min(2, root.proofread-models.length);
+    property <int> pr-cpu-count: Math.max(0, root.proofread-models.length - self.pr-gpu-count);
 
     ScrollArea {
         width: parent.width;
@@ -593,81 +650,255 @@ export component ModelsTab inherits Rectangle {
             padding: Theme.space-16;
             spacing: Theme.space-12;
 
-            // ENGLISH OPTIMIZED
-            SectionCard {
-                title: "ENGLISH OPTIMIZED";
-                action-glyph: Icons.settings;
-                action-label: root.engine-chip-label;
-                action-tooltip: "Configure inference engine & model storage in Settings";
-                action-clicked => { root.open-engine-settings(); }
+            // Top bar: Speech (Whisper) | Proofread (AI) switcher + subtle Engine shortcut
+            HorizontalLayout {
+                spacing: Theme.space-12;
+                alignment: space-between;
 
-                if root.en-gpu-count > 0 : HardwareSubheader {
-                    glyph: Icons.graphics-card;
-                    label: "GPU";
-                    tooltip: "GPU models — fastest & most accurate on a dedicated graphics card";
-                }
-                if root.en-gpu-count > 0 : ModelSliceGrid {
-                    models: root.english-models;
-                    start-idx: 0;
-                    count: root.en-gpu-count;
-                    two-col: root.two-col;
-                    select-model(k) => { root.select-model(k); }
-                    download-model(k) => { root.download-model(k); }
-                    cancel-download-model(k) => { root.cancel-download-model(k); }
-                    delete-model(k) => { root.delete-model(k); }
+                TabList {
+                    width: Math.min(340px * Theme.scale, Math.max(220px, parent.width - 140px * Theme.scale));
+                    horizontal-stretch: 0;
+                    items: ["Speech (Whisper)", "Proofread (AI)"];
+                    selected <=> root.model-category-index;
+                    accessible-name: "Model Category";
                 }
 
-                if root.en-cpu-count > 0 : HardwareSubheader {
-                    glyph: Icons.cpu;
-                    label: "CPU";
-                    tooltip: "CPU models — lightweight & quantized to run smoothly on any processor";
-                }
-                if root.en-cpu-count > 0 : ModelSliceGrid {
-                    models: root.english-models;
-                    start-idx: root.en-gpu-count;
-                    count: root.en-cpu-count;
-                    two-col: root.two-col;
-                    select-model(k) => { root.select-model(k); }
-                    download-model(k) => { root.download-model(k); }
-                    cancel-download-model(k) => { root.cancel-download-model(k); }
-                    delete-model(k) => { root.delete-model(k); }
+                eng-chip := Rectangle {
+                    height: 31px * Theme.scale;
+                    min-width: eng-lay.preferred-width;
+                    border-radius: 9px * Theme.scale;
+                    border-width: 1px;
+                    border-color: Theme.border-subtle;
+                    background: eng-touch.pressed ? Theme.button-outline-pressed
+                        : eng-touch.has-hover ? Theme.surface-hover
+                        : Theme.surface;
+                    horizontal-stretch: 0;
+                    accessible-role: button;
+                    accessible-label: "Configure inference engine in Settings";
+                    accessible-action-default => { root.open-engine-settings(); }
+
+                    eng-lay := HorizontalLayout {
+                        padding-left: 10px * Theme.scale;
+                        padding-right: 10px * Theme.scale;
+                        spacing: 6px * Theme.scale;
+                        alignment: center;
+
+                        VerticalLayout {
+                            alignment: center;
+                            PhIcon {
+                                glyph: Icons.settings;
+                                size: 13px;
+                                icon-color: eng-touch.has-hover ? Theme.text : Theme.text-muted;
+                            }
+                        }
+
+                        Text {
+                            text: root.engine-chip-label;
+                            font-size: Theme.font-size-xs;
+                            font-weight: 500;
+                            color: eng-touch.has-hover ? Theme.text : Theme.text-muted;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+
+                    eng-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                HoverTooltip.text = "Configure inference engine & model storage in Settings";
+                                HoverTooltip.anchor-x = eng-chip.absolute-position.x;
+                                HoverTooltip.anchor-y = eng-chip.absolute-position.y;
+                                HoverTooltip.anchor-w = eng-chip.width;
+                                HoverTooltip.anchor-h = eng-chip.height;
+                                HoverTooltip.visible = true;
+                            } else if (HoverTooltip.text == "Configure inference engine & model storage in Settings") {
+                                HoverTooltip.visible = false;
+                            }
+                        }
+                        clicked => {
+                            HoverTooltip.visible = false;
+                            root.open-engine-settings();
+                        }
+                    }
                 }
             }
 
-            // MULTILINGUAL
-            SectionCard {
-                title: "MULTILINGUAL";
+            // CATEGORY 0: SPEECH (WHISPER)
+            if root.model-category-index == 0 : VerticalLayout {
+                spacing: Theme.space-12;
 
-                if root.ml-gpu-count > 0 : HardwareSubheader {
-                    glyph: Icons.graphics-card;
-                    label: "GPU";
-                    tooltip: "GPU models — fastest & most accurate on a dedicated graphics card";
-                }
-                if root.ml-gpu-count > 0 : ModelSliceGrid {
-                    models: root.multilingual-models;
-                    start-idx: 0;
-                    count: root.ml-gpu-count;
-                    two-col: root.two-col;
-                    select-model(k) => { root.select-model(k); }
-                    download-model(k) => { root.download-model(k); }
-                    cancel-download-model(k) => { root.cancel-download-model(k); }
-                    delete-model(k) => { root.delete-model(k); }
+                SectionCard {
+                    title: "ENGLISH OPTIMIZED";
+
+                    if root.en-gpu-count > 0 : HardwareSubheader {
+                        glyph: Icons.graphics-card;
+                        label: "GPU";
+                        tooltip: "GPU models — fastest & most accurate on a dedicated graphics card";
+                    }
+                    if root.en-gpu-count > 0 : ModelSliceGrid {
+                        models: root.english-models;
+                        start-idx: 0;
+                        count: root.en-gpu-count;
+                        two-col: root.two-col;
+                        select-model(k) => { root.select-model(k); }
+                        download-model(k) => { root.download-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-model(k); }
+                        delete-model(k) => { root.delete-model(k); }
+                    }
+
+                    if root.en-cpu-count > 0 : HardwareSubheader {
+                        glyph: Icons.cpu;
+                        label: "CPU";
+                        tooltip: "CPU models — lightweight & quantized to run smoothly on any processor";
+                    }
+                    if root.en-cpu-count > 0 : ModelSliceGrid {
+                        models: root.english-models;
+                        start-idx: root.en-gpu-count;
+                        count: root.en-cpu-count;
+                        two-col: root.two-col;
+                        select-model(k) => { root.select-model(k); }
+                        download-model(k) => { root.download-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-model(k); }
+                        delete-model(k) => { root.delete-model(k); }
+                    }
                 }
 
-                if root.ml-cpu-count > 0 : HardwareSubheader {
-                    glyph: Icons.cpu;
-                    label: "CPU";
-                    tooltip: "CPU models — lightweight & quantized to run smoothly on any processor";
+                SectionCard {
+                    title: "MULTILINGUAL";
+
+                    if root.ml-gpu-count > 0 : HardwareSubheader {
+                        glyph: Icons.graphics-card;
+                        label: "GPU";
+                        tooltip: "GPU models — fastest & most accurate on a dedicated graphics card";
+                    }
+                    if root.ml-gpu-count > 0 : ModelSliceGrid {
+                        models: root.multilingual-models;
+                        start-idx: 0;
+                        count: root.ml-gpu-count;
+                        two-col: root.two-col;
+                        select-model(k) => { root.select-model(k); }
+                        download-model(k) => { root.download-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-model(k); }
+                        delete-model(k) => { root.delete-model(k); }
+                    }
+
+                    if root.ml-cpu-count > 0 : HardwareSubheader {
+                        glyph: Icons.cpu;
+                        label: "CPU";
+                        tooltip: "CPU models — lightweight & quantized to run smoothly on any processor";
+                    }
+                    if root.ml-cpu-count > 0 : ModelSliceGrid {
+                        models: root.multilingual-models;
+                        start-idx: root.ml-gpu-count;
+                        count: root.ml-cpu-count;
+                        two-col: root.two-col;
+                        select-model(k) => { root.select-model(k); }
+                        download-model(k) => { root.download-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-model(k); }
+                        delete-model(k) => { root.delete-model(k); }
+                    }
                 }
-                if root.ml-cpu-count > 0 : ModelSliceGrid {
-                    models: root.multilingual-models;
-                    start-idx: root.ml-gpu-count;
-                    count: root.ml-cpu-count;
-                    two-col: root.two-col;
-                    select-model(k) => { root.select-model(k); }
-                    download-model(k) => { root.download-model(k); }
-                    cancel-download-model(k) => { root.cancel-download-model(k); }
-                    delete-model(k) => { root.delete-model(k); }
+            }
+
+            // CATEGORY 1: LOCAL AI PROOFREAD (LLAMA.CPP)
+            if root.model-category-index == 1 : VerticalLayout {
+                spacing: Theme.space-12;
+
+                SectionCard {
+                    title: "LOCAL AI PROOFREADING";
+
+                    CompactRow {
+                        label: "AI Proofread";
+                        help: root.proofread-status-text != ""
+                            ? root.proofread-status-text
+                            : "Fixes speech-to-text typos & self-corrections 100% offline. Verbatim originals stay saved in History.";
+                        Toggle {
+                            checked <=> root.proofread-enabled;
+                            accessible-name: "AI Proofread";
+                            toggled(v) => { root.proofread-enabled-toggled(v); }
+                        }
+                    }
+
+                    if root.proofread-enabled : HorizontalLayout {
+                        spacing: Theme.space-12;
+                        alignment: space-between;
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text {
+                                text: "Proofread Style";
+                                font-size: Theme.font-size-base;
+                                font-weight: 500;
+                                color: Theme.text;
+                            }
+                            Text {
+                                text: root.proofread-mode-index == 1
+                                    ? "Clear & Concise — trims rambling and tightens thoughts while keeping your casual voice"
+                                    : "Light Fix — resolves typos & mid-sentence self-corrections while keeping your exact wording";
+                                font-size: Theme.font-size-sm;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        TabList {
+                            width: 260px * Theme.scale;
+                            horizontal-stretch: 0;
+                            items: ["Light Fix", "Clear & Concise"];
+                            selected <=> root.proofread-mode-index;
+                            accessible-name: "Proofread Style";
+                            picked(i) => { root.proofread-mode-changed(i); }
+                        }
+                    }
+                }
+
+                SectionCard {
+                    title: "PROOFREAD MODELS";
+
+                    if root.pr-gpu-count > 0 : HardwareSubheader {
+                        glyph: Icons.graphics-card;
+                        label: "GPU";
+                        tooltip: "GPU proofread models — sub-300ms local cleanup alongside Whisper";
+                    }
+                    if root.pr-gpu-count > 0 : ModelSliceGrid {
+                        models: root.proofread-models;
+                        start-idx: 0;
+                        count: root.pr-gpu-count;
+                        two-col: root.two-col;
+                        active-tooltip: "Active proofread model";
+                        tier-tooltip-prefix: "Proofread tier: ";
+                        select-model(k) => { root.select-proofread-model(k); }
+                        download-model(k) => { root.download-proofread-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-proofread-model(k); }
+                        delete-model(k) => { root.delete-proofread-model(k); }
+                    }
+
+                    if root.pr-cpu-count > 0 : HardwareSubheader {
+                        glyph: Icons.cpu;
+                        label: "CPU";
+                        tooltip: "CPU/hybrid proofread models — compact GGUF models that run smoothly without a GPU";
+                    }
+                    if root.pr-cpu-count > 0 : ModelSliceGrid {
+                        models: root.proofread-models;
+                        start-idx: root.pr-gpu-count;
+                        count: root.pr-cpu-count;
+                        two-col: root.two-col;
+                        active-tooltip: "Active proofread model";
+                        tier-tooltip-prefix: "Proofread tier: ";
+                        select-model(k) => { root.select-proofread-model(k); }
+                        download-model(k) => { root.download-proofread-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-proofread-model(k); }
+                        delete-model(k) => { root.delete-proofread-model(k); }
+                    }
+
+                    Text {
+                        text: "Apache 2.0 GGUF weights download once from Hugging Face and run 100% offline via llama.cpp. Original dictation is always preserved in History.";
+                        font-size: Theme.font-size-xs;
+                        color: Theme.text-subtle;
+                        wrap: word-wrap;
+                    }
                 }
             }
         }

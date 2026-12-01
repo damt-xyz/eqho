@@ -138,11 +138,28 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     ));
     win.set_english_models(ModelRc::new(VecModel::from(en_cards)));
     win.set_multilingual_models(ModelRc::new(VecModel::from(ml_cards)));
+    let pr_cards = eqho_ui::build_proofread_model_cards(
+        "qwen3-1.7b",
+        &["qwen3-1.7b", "qwen3-0.6b"],
+        Some("qwen3-4b"),
+        None,
+        0.58,
+        "Downloading 58% · 1.45 GB / 2.50 GB · 28.4 MB/s",
+        None,
+        HardwareClass::Gpu,
+    );
+    win.set_proofread_models(ModelRc::new(VecModel::from(pr_cards)));
+    win.set_proofread_enabled(true);
+    win.set_proofread_mode_index(0);
+    win.set_proofread_status_text(
+        eqho_ui::proofread_status_text(true, "qwen3-1.7b", &["qwen3-1.7b"], None, "", None).into(),
+    );
 
     let sample_entries = vec![
         TranscriptEntry {
             ts: 1_763_816_500.0,
             text: "Dictation couldn't find an active text box so Eqho kept the full transcript right here in History for one-click copy.".into(),
+            original_text: None,
             lang: "en".into(),
             model: "distil-large-v3".into(),
             duration: 5.2,
@@ -151,16 +168,20 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         },
         TranscriptEntry {
             ts: 1_763_816_400.0,
-            text: "Hello from Eqho in Rust running offline on Vulkan in under 300 milliseconds.".into(),
+            text: "I'm trying to figure out the text box blur is working well, and the AI makes piece is weird.".into(),
+            original_text: Some(
+                "I'm trying to figure out the textbook blur is working good, not textbook, text box, and the AI mates piece is weird.".into(),
+            ),
             lang: "en".into(),
-            model: "large-v3-turbo".into(),
-            duration: 3.4,
+            model: "distil-large-v3".into(),
+            duration: 4.6,
             paste_failed: false,
             deleted_at: None,
         },
         TranscriptEntry {
             ts: 1_763_816_100.0,
             text: "Remember to double check disk space on drive E before the final release packaging.".into(),
+            original_text: None,
             lang: "en".into(),
             model: "large-v3-turbo".into(),
             duration: 4.1,
@@ -235,8 +256,8 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     win.set_logo_image(dark_logo.clone());
     let tip_models = win.global::<HoverTooltip>();
     tip_models.set_text("Recommended for this PC".into());
-    tip_models.set_anchor_x(164.0);
-    tip_models.set_anchor_y(132.0);
+    tip_models.set_anchor_x(158.0);
+    tip_models.set_anchor_y(222.0);
     tip_models.set_anchor_w(20.0);
     tip_models.set_anchor_h(20.0);
     tip_models.set_visible(true);
@@ -258,6 +279,30 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     let models_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
     assert_non_uniform_and_valid_png(&models_light, 940, 560);
     maybe_save_png(dump_dir.as_ref(), "03b_models_light_940x560", &models_light, 940, 560);
+
+    // Proofread (AI) sub-category inside Models tab (dark & light)
+    win.set_model_category_index(1);
+    win.set_logo_image(dark_logo.clone());
+    let models_pr_dark = render_dashboard_rgba(&window_adapter, &win, 940, 680, true);
+    assert_non_uniform_and_valid_png(&models_pr_dark, 940, 680);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "03d_models_proofread_dark_940x680",
+        &models_pr_dark,
+        940,
+        680,
+    );
+    win.set_logo_image(light_logo.clone());
+    let models_pr_light = render_dashboard_rgba(&window_adapter, &win, 940, 680, false);
+    assert_non_uniform_and_valid_png(&models_pr_light, 940, 680);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "03e_models_proofread_light_940x680",
+        &models_pr_light,
+        940,
+        680,
+    );
+    win.set_model_category_index(0);
 
     win.set_logo_image(dark_logo.clone());
     let dark_narrow = render_dashboard_rgba(&window_adapter, &win, 620, 460, true);
@@ -296,12 +341,37 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     );
     win.set_recovery_text("".into());
 
+    // History with expanded Original vs Proofread comparison box (dark & light)
+    win.set_expanded_original_ts("1763816400.000000".into());
+    win.set_logo_image(dark_logo.clone());
+    let history_pr_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
+    assert_non_uniform_and_valid_png(&history_pr_dark, 940, 560);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "05d_history_proofread_expanded_dark_940x560",
+        &history_pr_dark,
+        940,
+        560,
+    );
+    win.set_logo_image(light_logo.clone());
+    let history_pr_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
+    assert_non_uniform_and_valid_png(&history_pr_light, 940, 560);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "05e_history_proofread_expanded_light_940x560",
+        &history_pr_light,
+        940,
+        560,
+    );
+    win.set_expanded_original_ts("".into());
+
     // Trash view dark
     win.set_showing_trash(true);
     win.set_logo_image(dark_logo.clone());
     let trash_entries = vec![TranscriptEntry {
         ts: 1_763_816_000.0,
         text: "Soft-deleted transcript kept safely in Trash until auto-clear.".into(),
+        original_text: None,
         lang: "en".into(),
         model: "distil-large-v3".into(),
         duration: 2.8,
@@ -343,6 +413,19 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     ));
 
     win.set_settings_open(true);
+    win.set_settings_section("dictation".into());
+    win.set_settings_backdrop(bg_dark_blur.clone());
+    win.set_logo_image(dark_logo.clone());
+    let settings_dictation_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
+    assert_non_uniform_and_valid_png(&settings_dictation_dark, 940, 560);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "06a_settings_modal_dictation_dark",
+        &settings_dictation_dark,
+        940,
+        560,
+    );
+
     win.set_settings_section("appearance".into());
     win.set_settings_backdrop(bg_dark_blur.clone());
     win.set_logo_image(dark_logo.clone());

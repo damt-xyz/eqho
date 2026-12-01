@@ -86,6 +86,12 @@ export component DashboardWindow inherits Window {
     in-out property <bool> quality-has-error: false;
     in-out property <string> initial-prompt: "";
     in-out property <bool> format-cleanup: true;
+    in-out property <bool> proofread-enabled: false;
+    in-out property <int> proofread-mode-index: 0;
+    in-out property <string> proofread-status-text: "";
+    in-out property <bool> proofread-downloading: false;
+    in-out property <float> proofread-download-progress: 0.0;
+    in-out property <bool> proofread-has-error: false;
     in-out property <bool> sound-feedback: true;
     in-out property <bool> history-enabled: true;
     in-out property <int> delivery-mode-index: 0;
@@ -103,6 +109,9 @@ export component DashboardWindow inherits Window {
     callback cancel-quality-download();
     callback initial-prompt-changed(string);
     callback format-cleanup-toggled(bool);
+    callback proofread-enabled-toggled(bool);
+    callback proofread-mode-changed(int);
+    callback cancel-proofread-download();
     callback sound-feedback-toggled(bool);
     callback history-enabled-toggled(bool);
     callback delivery-mode-changed(int);
@@ -111,8 +120,10 @@ export component DashboardWindow inherits Window {
     // Models tab properties & callbacks
     in-out property <string> hardware-summary: "On this PC, speech models run on your graphics card.";
     in-out property <int> engine-backend-index: 0;
+    in-out property <int> model-category-index: 0;
     in property <[ModelCardItem]> english-models: [];
     in property <[ModelCardItem]> multilingual-models: [];
+    in property <[ModelCardItem]> proofread-models: [];
     in-out property <string> model-dir-display: "";
 
     callback engine-backend-changed(int);
@@ -120,6 +131,10 @@ export component DashboardWindow inherits Window {
     callback download-model(string);
     callback cancel-download-model(string);
     callback delete-model(string);
+    callback select-proofread-model(string);
+    callback download-proofread-model(string);
+    callback cancel-download-proofread-model(string);
+    callback delete-proofread-model(string);
     callback open-model-folder();
 
     // History tab properties & callbacks
@@ -131,6 +146,7 @@ export component DashboardWindow inherits Window {
     in-out property <int> trash-count: 0;
     in-out property <string> trash-retention-label: "Recently Deleted auto-clears after 30 days";
     in-out property <string> copied-ts-key: "";
+    in-out property <string> expanded-original-ts: "";
 
     callback history-filter-changed();
     callback export-history();
@@ -377,6 +393,12 @@ export component DashboardWindow inherits Window {
                 quality-has-error <=> root.quality-has-error;
                 initial-prompt <=> root.initial-prompt;
                 format-cleanup <=> root.format-cleanup;
+                proofread-enabled <=> root.proofread-enabled;
+                proofread-mode-index <=> root.proofread-mode-index;
+                proofread-status-text <=> root.proofread-status-text;
+                proofread-downloading <=> root.proofread-downloading;
+                proofread-download-progress <=> root.proofread-download-progress;
+                proofread-has-error <=> root.proofread-has-error;
                 sound-feedback <=> root.sound-feedback;
                 history-enabled <=> root.history-enabled;
                 delivery-mode-index <=> root.delivery-mode-index;
@@ -398,6 +420,9 @@ export component DashboardWindow inherits Window {
                 }
                 initial-prompt-changed(s) => { root.initial-prompt-changed(s); }
                 format-cleanup-toggled(b) => { root.format-cleanup-toggled(b); }
+                proofread-enabled-toggled(b) => { root.proofread-enabled-toggled(b); }
+                proofread-mode-changed(i) => { root.proofread-mode-changed(i); }
+                cancel-proofread-download => { root.cancel-proofread-download(); }
                 sound-feedback-toggled(b) => { root.sound-feedback-toggled(b); }
                 history-enabled-toggled(b) => { root.history-enabled-toggled(b); }
                 delivery-mode-changed(i) => { root.delivery-mode-changed(i); }
@@ -408,8 +433,13 @@ export component DashboardWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 engine-backend-index: root.engine-backend-index;
+                model-category-index <=> root.model-category-index;
                 english-models: root.english-models;
                 multilingual-models: root.multilingual-models;
+                proofread-models: root.proofread-models;
+                proofread-enabled <=> root.proofread-enabled;
+                proofread-mode-index <=> root.proofread-mode-index;
+                proofread-status-text <=> root.proofread-status-text;
 
                 open-engine-settings => {
                     root.settings-section = "system";
@@ -419,6 +449,12 @@ export component DashboardWindow inherits Window {
                 download-model(k) => { root.download-model(k); }
                 cancel-download-model(k) => { root.cancel-download-model(k); }
                 delete-model(k) => { root.delete-model(k); }
+                proofread-enabled-toggled(b) => { root.proofread-enabled-toggled(b); }
+                proofread-mode-changed(i) => { root.proofread-mode-changed(i); }
+                select-proofread-model(k) => { root.select-proofread-model(k); }
+                download-proofread-model(k) => { root.download-proofread-model(k); }
+                cancel-download-proofread-model(k) => { root.cancel-download-proofread-model(k); }
+                delete-proofread-model(k) => { root.delete-proofread-model(k); }
             }
 
             if root.active-tab == "history" : HistoryTab {
@@ -433,6 +469,7 @@ export component DashboardWindow inherits Window {
                 trash-count: root.trash-count;
                 trash-retention-label: root.trash-retention-label;
                 copied-ts-key: root.copied-ts-key;
+                expanded-original-ts <=> root.expanded-original-ts;
 
                 history-filter-changed => { root.history-filter-changed(); }
                 export-history => { root.export-history(); }
@@ -479,6 +516,9 @@ export component DashboardWindow inherits Window {
         active-section <=> root.settings-section;
         theme-mode-index <=> root.theme-mode-index;
         ui-scale-index <=> root.ui-scale-index;
+        proofread-enabled <=> root.proofread-enabled;
+        proofread-mode-index <=> root.proofread-mode-index;
+        proofread-status-text <=> root.proofread-status-text;
         remove-fillers <=> root.remove-fillers;
         voice-commands <=> root.voice-commands;
         replacements-text <=> root.replacements-text;
@@ -526,6 +566,14 @@ export component DashboardWindow inherits Window {
         overlay-preview-toggled(v) => { root.overlay-preview-toggled(v); }
         theme-mode-changed(i) => { root.theme-mode-changed(i); }
         ui-scale-changed(i) => { root.ui-scale-changed(i); }
+        proofread-enabled-toggled(b) => { root.proofread-enabled-toggled(b); }
+        proofread-mode-changed(i) => { root.proofread-mode-changed(i); }
+        open-proofread-models => {
+            root.close-settings();
+            root.active-tab = "models";
+            root.model-category-index = 1;
+            root.tab-selected("models");
+        }
         remove-fillers-toggled(b) => { root.remove-fillers-toggled(b); }
         voice-commands-toggled(b) => { root.voice-commands-toggled(b); }
         save-replacements(s) => { root.save-replacements(s); }

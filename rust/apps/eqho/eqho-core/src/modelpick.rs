@@ -161,6 +161,19 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
     }
 }
 
+/// Recommend the best local AI proofreading model key for real probed [`HardwareSpecs`].
+///
+/// Keeps total VRAM comfortable alongside an active Whisper model:
+/// - `GpuHigh` / `GpuMid` (4 GB+ VRAM): `qwen3-1.7b` (~1.1 GB, sub-300ms cleanup, 119 languages)
+/// - `GpuEntry` / `CpuFast` / `CpuLight`: `qwen3-0.6b` (~397 MB, fast on any CPU)
+#[must_use]
+pub fn recommend_proofread_model_for_specs(specs: HardwareSpecs) -> &'static str {
+    match specs.tier() {
+        HardwareTier::GpuHigh | HardwareTier::GpuMid => "qwen3-1.7b",
+        HardwareTier::GpuEntry | HardwareTier::CpuFast | HardwareTier::CpuLight => "qwen3-0.6b",
+    }
+}
+
 /// Convenience wrapper for callers with only a coarse [`HardwareClass`].
 #[must_use]
 pub fn recommend_model(hw: HardwareClass, lang: &str) -> &'static str {

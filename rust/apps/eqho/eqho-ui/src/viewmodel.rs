@@ -6,8 +6,12 @@ use eqho_core::history::{TranscriptEntry, format_timestamp_local, local_day_ordi
 use eqho_core::modelpick::{
     HardwareClass, HardwareSpecs, HardwareTier, recommend_english_model_for_specs,
     recommend_model_for_specs, recommend_multilingual_model_for_specs,
+    recommend_proofread_model_for_specs,
 };
 use eqho_core::modelstore::{MODELS, model_info};
+use eqho_core::proofread::{
+    PROOFREAD_MODELS, normalize_proofread_mode, proofread_model_info,
+};
 use eqho_core::settings::{
     HISTORY_TRASH_OPTIONS, LANGUAGE_TIERS, OVERLAY_FONT_FAMILIES, OVERLAY_FONT_STYLES,
     OVERLAY_MONITORS, OVERLAY_POSITIONS, OverlayPreset, Settings, VOLUME_DUCK_OPTIONS,
@@ -155,6 +159,91 @@ pub fn model_quality_tier_for_hardware(model_key: &str, use_gpu: bool) -> &'stat
 #[must_use]
 pub fn model_quality_tier(model_key: &str) -> &'static str {
     model_quality_tier_for_hardware(model_key, true)
+}
+
+/// Short one-line capability tagline for each Whisper speech model card.
+#[must_use]
+pub fn model_tagline(model_key: &str) -> &'static str {
+    match model_key {
+        "distil-large-v3" => "Top English accuracy & speed · built for dedicated GPUs",
+        "distil-medium.en" => "Sharp English accuracy · smooth on mid-range GPUs",
+        "distil-small.en" => "Quick & dependable everyday English on CPU or GPU",
+        "small.en-q5" => "Fastest quantized English · light on any processor",
+        "large-v3-turbo" => "Top 99-language accuracy & speed · built for GPUs",
+        "large-v3-turbo-q5" => "Near-top multilingual accuracy · compact GPU footprint",
+        "medium" => "Classic full-precision Whisper Medium · 99 languages",
+        "large-v3" => "Full Whisper Large v3 · maximum multilingual detail",
+        "small-q5" => "Balanced multilingual speed & accuracy on CPU or GPU",
+        "base-q5" => "Ultra-light 99-language model · runs on any laptop",
+        "small" => "Standard full-precision Small · 99 languages",
+        "base" => "Compact standard Base · 99 languages",
+        "tiny" => "Smallest footprint · instant transcription on older CPUs",
+        _ => "Offline speech recognition model",
+    }
+}
+
+/// Short display name for a local proofreading LLM key (e.g. `"Qwen3 1.7B"`).
+#[must_use]
+pub fn proofread_model_short_name(model_key: &str) -> String {
+    proofread_model_info(model_key)
+        .map(|m| m.name.to_owned())
+        .unwrap_or_else(|| model_key.to_owned())
+}
+
+/// Map `Settings::proofread_mode` to the 2-segment UI tab index (`0` = Light Fix, `1` = Clear & Concise).
+#[must_use]
+pub fn proofread_mode_index(mode: &str) -> i32 {
+    if normalize_proofread_mode(mode) == "clear" {
+        1
+    } else {
+        0
+    }
+}
+
+/// Map the 2-segment Proofread Style tab index back to a `Settings::proofread_mode` string.
+#[must_use]
+pub fn proofread_mode_key(idx: i32) -> &'static str {
+    if idx == 1 { "clear" } else { "light" }
+}
+
+/// Human-friendly status subtitle shown below the `AI Proofread` toggle in General & Settings.
+#[must_use]
+pub fn proofread_status_text(
+    enabled: bool,
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    download_detail: &str,
+    error_key: Option<&str>,
+) -> String {
+    let name = proofread_model_short_name(selected_key);
+    let size = proofread_model_info(selected_key)
+        .map(|m| model_size_label(m.size_mb))
+        .unwrap_or_default();
+    if let Some(dk) = downloading_key {
+        let dl_name = proofread_model_short_name(dk);
+        if download_detail.trim().is_empty() {
+            return format!("Downloading {dl_name}…");
+        }
+        return format!("{dl_name} · {download_detail}");
+    }
+    if let Some(ek) = error_key {
+        return format!(
+            "Couldn't download {} — try again in Models → Proofread",
+            proofread_model_short_name(ek)
+        );
+    }
+    if cached_keys.contains(&selected_key) {
+        if enabled {
+            format!("Fixes typos & self-corrections locally · Using {name}")
+        } else {
+            format!("Fix typos & self-corrections offline · {name} ready")
+        }
+    } else if enabled {
+        format!("Model not downloaded yet · {name} ({size})")
+    } else {
+        format!("Fix typos & self-corrections offline · downloads {name} ({size})")
+    }
 }
 
 /// Classify a speech model into GPU-first (`true`) vs CPU-friendly (`false`) along with a plain
@@ -499,11 +588,17 @@ pub fn build_model_cards_for_specs(
             };
             let quality_tier = model_quality_tier_for_hardware(m.key, specs.gpu_vram_mb > 0);
             let (is_gpu_model, hardware_tooltip) = model_hardware_meta(m.key);
+            let size_label = model_size_label(m.size_mb);
+            let scope_label = if m.quantized {
+                format!("{lang_kind} · Q5")
+            } else {
+                lang_kind.to_owned()
+            };
             let detail = if m.quantized {
                 let q_tag = if is_gpu_model { "Q5 quantized" } else { "Q5 CPU-fast" };
-                format!("{lang_kind} · {} · {q_tag}", model_size_label(m.size_mb))
+                format!("{lang_kind} · {size_label} · {q_tag}")
             } else {
-                format!("{lang_kind} · {}", model_size_label(m.size_mb))
+                format!("{lang_kind} · {size_label}")
             };
             let is_recommended = if m.english_only {
                 rec_en == Some(m.key)
@@ -521,6 +616,9 @@ pub fn build_model_cards_for_specs(
                 key: m.key.into(),
                 name: model_short_name(m.key).into(),
                 detail: detail.into(),
+                size_label: size_label.into(),
+                scope_label: scope_label.into(),
+                tagline: model_tagline(m.key).into(),
                 recommendation: recommendation.into(),
                 quality_tier: quality_tier.into(),
                 is_gpu_model,
@@ -537,6 +635,111 @@ pub fn build_model_cards_for_specs(
             }
         })
         .collect()
+}
+
+/// Build Slint `ModelCardItem` rows for all 4 local AI proofreading models (GPU first, then CPU).
+#[allow(clippy::too_many_arguments)]
+pub fn build_proofread_model_cards_for_specs(
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    loading_key: Option<&str>,
+    progress: f32,
+    download_detail: &str,
+    error_key: Option<&str>,
+    specs: HardwareSpecs,
+) -> Vec<ModelCardItem> {
+    let recommended = recommend_proofread_model_for_specs(specs);
+    let mut cards: Vec<ModelCardItem> = PROOFREAD_MODELS
+        .iter()
+        .map(|m| {
+            let is_cached = cached_keys.contains(&m.key);
+            let is_downloading = downloading_key == Some(m.key) && !is_cached;
+            let is_loading = loading_key == Some(m.key) && is_cached && !is_downloading;
+            let is_selected = m.key == selected_key && is_cached && !is_downloading;
+            let has_error = error_key == Some(m.key) && !is_cached;
+
+            let status_text = if has_error {
+                "Failed"
+            } else if is_downloading {
+                "Downloading…"
+            } else if is_loading {
+                "Loading…"
+            } else if is_selected {
+                "Active"
+            } else if is_cached {
+                "Ready"
+            } else {
+                "Not downloaded"
+            };
+
+            let card_progress = if is_downloading {
+                progress.clamp(0.0, 1.0)
+            } else if is_cached {
+                1.0
+            } else {
+                0.0
+            };
+
+            let size_label = model_size_label(m.size_mb);
+            let scope_label = "100+ languages · Q4";
+            let detail = format!("{scope_label} · {size_label}");
+            let recommendation = if m.key == recommended {
+                "Recommended for this PC"
+            } else {
+                ""
+            };
+            let card_download_detail = if is_downloading { download_detail } else { "" };
+
+            ModelCardItem {
+                key: m.key.into(),
+                name: m.name.into(),
+                detail: detail.into(),
+                size_label: size_label.into(),
+                scope_label: scope_label.into(),
+                tagline: m.tagline.into(),
+                recommendation: recommendation.into(),
+                quality_tier: m.quality_tier.into(),
+                is_gpu_model: m.is_gpu_model,
+                hardware_tooltip: m.hardware_tooltip.into(),
+                is_english_only: false,
+                is_selected,
+                is_cached,
+                is_downloading,
+                is_loading,
+                has_error,
+                progress: card_progress,
+                status_text: status_text.into(),
+                download_detail: card_download_detail.into(),
+            }
+        })
+        .collect();
+    cards.sort_by_key(|c| !c.is_gpu_model);
+    cards
+}
+
+/// Build Slint `ModelCardItem` rows for all 4 local AI proofreading models (coarse hardware wrapper).
+#[allow(clippy::too_many_arguments)]
+pub fn build_proofread_model_cards(
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    loading_key: Option<&str>,
+    progress: f32,
+    download_detail: &str,
+    error_key: Option<&str>,
+    hw: HardwareClass,
+) -> Vec<ModelCardItem> {
+    build_proofread_model_cards_for_specs(
+        selected_key,
+        cached_keys,
+        downloading_key,
+        loading_key,
+        progress,
+        download_detail,
+        error_key,
+        HardwareSpecs::from_class(hw),
+    )
 }
 
 /// Build Slint `ModelCardItem` rows for all supported Whisper models.
@@ -654,6 +857,7 @@ pub fn build_history_rows_with_trash_meta(
                 timestamp_text: format_timestamp_local(e.ts).into(),
                 meta_text: meta_parts.join("  ·  ").into(),
                 text: e.text.clone().into(),
+                original_text: e.original_text.clone().unwrap_or_default().into(),
                 paste_failed: e.paste_failed,
                 trash_expiry_text: trash_expiry_text.into(),
             }
@@ -691,6 +895,9 @@ pub fn filter_history_entries(
                 return true;
             }
             e.text.to_lowercase().contains(&q)
+                || e.original_text
+                    .as_deref()
+                    .is_some_and(|orig| orig.to_lowercase().contains(&q))
                 || format_timestamp_local(e.ts).to_lowercase().contains(&q)
                 || format_timestamp_utc(e.ts).to_lowercase().contains(&q)
         })
@@ -1291,6 +1498,19 @@ pub fn apply_settings_to_window_with_specs(
     window.set_hotkey_mode_index(if settings.hotkey_mode == "hold" { 1 } else { 0 });
     window.set_initial_prompt(settings.initial_prompt.clone().into());
     window.set_format_cleanup(settings.format_cleanup);
+    window.set_proofread_enabled(settings.proofread_enabled);
+    window.set_proofread_mode_index(proofread_mode_index(&settings.proofread_mode));
+    window.set_proofread_status_text(
+        proofread_status_text(
+            settings.proofread_enabled,
+            &settings.proofread_model,
+            &[],
+            None,
+            "",
+            None,
+        )
+        .into(),
+    );
     window.set_sound_feedback(settings.sound_feedback);
     window.set_history_enabled(settings.history_enabled);
     window.set_delivery_mode_index(delivery_mode_index(&settings.delivery_mode));
@@ -1614,5 +1834,68 @@ mod tests {
         assert!(!dl_state.options[2].is_downloading);
         assert!((dl_state.download_progress - 0.45).abs() < 1e-6);
         assert!(dl_state.detail_text.contains("Downloading 45%"));
+    }
+
+    #[test]
+    fn proofread_model_cards_and_history_original_search_work() {
+        assert_eq!(proofread_mode_index("light"), 0);
+        assert_eq!(proofread_mode_index("clear"), 1);
+        assert_eq!(proofread_mode_index("CLEAR"), 1);
+        assert_eq!(proofread_mode_key(0), "light");
+        assert_eq!(proofread_mode_key(1), "clear");
+
+        let gpu_mid = HardwareSpecs {
+            gpu_vram_mb: 6 * 1024,
+            cpu_threads: 12,
+            cpu_fast_simd: true,
+            available_ram_mb: Some(16 * 1024),
+        };
+        let cards = build_proofread_model_cards_for_specs(
+            "qwen3-1.7b",
+            &["qwen3-1.7b"],
+            Some("qwen3-4b"),
+            None,
+            0.35,
+            "Downloading 35%",
+            None,
+            gpu_mid,
+        );
+        assert_eq!(cards.len(), 4);
+        assert!(cards[0].is_gpu_model);
+        assert!(cards[1].is_gpu_model);
+        assert!(!cards[2].is_gpu_model);
+        assert!(!cards[3].is_gpu_model);
+
+        let q17 = cards.iter().find(|c| c.key == "qwen3-1.7b").unwrap();
+        assert!(q17.is_selected);
+        assert!(q17.is_cached);
+        assert_eq!(q17.recommendation.as_str(), "Recommended for this PC");
+        assert_eq!(q17.size_label.as_str(), "1.1 GB");
+
+        let q4 = cards.iter().find(|c| c.key == "qwen3-4b").unwrap();
+        assert!(q4.is_downloading);
+        assert_eq!(q4.download_detail.as_str(), "Downloading 35%");
+
+        let status = proofread_status_text(true, "qwen3-1.7b", &["qwen3-1.7b"], None, "", None);
+        assert!(status.contains("Qwen3 1.7B"));
+
+        let entries = vec![TranscriptEntry {
+            ts: 1_700_000_000.0,
+            text: "The text box blur works well.".into(),
+            original_text: Some("The textbook, not textbook, text box blur works good.".into()),
+            duration: 2.0,
+            model: "distil-large-v3".into(),
+            lang: "en".into(),
+            paste_failed: false,
+            deleted_at: None,
+        }];
+        let rows = build_history_rows(&entries);
+        assert_eq!(
+            rows[0].original_text.as_str(),
+            "The textbook, not textbook, text box blur works good."
+        );
+        // Searching for a word from the verbatim original also matches the proofread row.
+        let filtered = filter_history_entries(&entries, "textbook", 0, 1_700_000_050.0);
+        assert_eq!(filtered.len(), 1);
     }
 }

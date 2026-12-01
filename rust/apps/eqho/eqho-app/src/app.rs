@@ -21,11 +21,12 @@ use damt_platform::PlatformServices;
 use eqho_core::history::TranscriptHistory;
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs, HardwareTier, recommend_model_for_specs};
 use eqho_core::modelstore::{MODELS, whispercpp_model_path};
+use eqho_core::proofread::{PROOFREAD_MODELS, proofread_model_path};
 use eqho_core::settings::Settings;
 use eqho_core::vad::level_meter;
 use eqho_engine::{DictationCoordinator, UiEventSink};
-use eqho_host::downloader::download_ggml_model_cancellable;
-use eqho_host::{HostError, ModelHost, ModelHostConfig};
+use eqho_host::downloader::{download_ggml_model_cancellable, download_proofread_model_cancellable};
+use eqho_host::{HostError, ModelHost, ModelHostConfig, ProofreadHost, ProofreadHostConfig};
 use eqho_overlay::{
     FlagBitmapProvider, OverlayAction, OverlayActionCallback, OverlayConfig, OverlayHandle,
 };
@@ -36,16 +37,16 @@ use eqho_platform::{
 use eqho_ui::{
     DashboardWindow, EqhoTray, Theme, apply_settings_to_window_with_specs, blur_snapshot,
     blur_snapshot_strong, build_history_rows, build_history_rows_with_trash_meta,
-    build_model_cards_for_specs, build_onboarding_model_options_for_specs, dashboard_window_title,
-    delivery_mode_index, delivery_mode_key, engine_backend_key, filter_history_entries,
-    format_active_driver_display, history_trash_days_value, language_code_for_index,
-    language_index_for_code, language_warning_text_for_specs, model_short_name,
-    onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
-    overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
-    parse_replacements_text,
-    render_flag_rgba, split_model_cards, status_summary_title, sync_overlay_settings_to_window,
-    theme_mode_key, ui_scale_value, ui_zoom_factor, volume_duck_key,
-    wordmark_image,
+    build_model_cards_for_specs, build_onboarding_model_options_for_specs,
+    build_proofread_model_cards_for_specs, dashboard_window_title, delivery_mode_index,
+    delivery_mode_key, engine_backend_key, filter_history_entries, format_active_driver_display,
+    history_trash_days_value, language_code_for_index, language_index_for_code,
+    language_warning_text_for_specs, model_short_name, onboarding_model_copy_for_key,
+    overlay_font_family_key, overlay_font_style_key, overlay_monitor_key, overlay_position_key,
+    overlay_subtitle_style_key, parse_paste_rules_text, parse_replacements_text,
+    proofread_mode_index, proofread_mode_key, proofread_status_text, render_flag_rgba,
+    split_model_cards, status_summary_title, sync_overlay_settings_to_window, theme_mode_key,
+    ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -58,7 +59,10 @@ use crate::license::{
     LICENSE_CACHE_FILE_NAME, LicenseState, STORE_FEATURE_ENABLED, StoreLicenseTexts,
     demo_license_state,
 };
-use crate::paths::{RuntimePaths, resolve_dll_dir, resolve_runtime_paths, resolve_theme_is_dark};
+use crate::paths::{
+    RuntimePaths, resolve_dll_dir, resolve_llm_dll_dir, resolve_runtime_paths,
+    resolve_theme_is_dark,
+};
 
 const SINGLE_INSTANCE_ID: &str = "xyz.damt.eqho";
 
@@ -252,6 +256,19 @@ fn cached_model_keys(model_dir: &Path) -> Vec<&'static str> {
         .collect()
 }
 
+fn cached_proofread_model_keys(model_dir: &Path) -> Vec<&'static str> {
+    PROOFREAD_MODELS
+        .iter()
+        .filter(|m| {
+            let p = proofread_model_path(model_dir, m.key);
+            p.metadata()
+                .map(|meta| meta.is_file() && meta.len() > 10_000_000)
+                .unwrap_or(false)
+        })
+        .map(|m| m.key)
+        .collect()
+}
+
 fn now_epoch_secs() -> f64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
@@ -271,6 +288,11 @@ struct UiSyncSnapshot {
     download_detail: String,
     download_done_key: Option<String>,
     download_error_key: Option<String>,
+    proofread_downloading_key: Option<String>,
+    proofread_loading_key: Option<String>,
+    proofread_download_progress: f32,
+    proofread_download_detail: String,
+    proofread_download_error_key: Option<String>,
     hotkey: String,
     light_taskbar: bool,
 }
@@ -363,6 +385,34 @@ impl AppUiSink {
                 let (en_cards, multi_cards) = split_model_cards(cards);
                 dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
                 dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
+                let cached_pr = cached_proofread_model_keys(&model_dir);
+                let pr_cards = build_proofread_model_cards_for_specs(
+                    &settings.proofread_model,
+                    &cached_pr,
+                    snap.proofread_downloading_key.as_deref(),
+                    snap.proofread_loading_key.as_deref(),
+                    snap.proofread_download_progress,
+                    &snap.proofread_download_detail,
+                    snap.proofread_download_error_key.as_deref(),
+                    specs,
+                );
+                dash.set_proofread_models(ModelRc::new(VecModel::from(pr_cards)));
+                dash.set_proofread_enabled(settings.proofread_enabled);
+                dash.set_proofread_mode_index(proofread_mode_index(&settings.proofread_mode));
+                dash.set_proofread_downloading(snap.proofread_downloading_key.is_some());
+                dash.set_proofread_download_progress(snap.proofread_download_progress);
+                dash.set_proofread_has_error(snap.proofread_download_error_key.is_some());
+                dash.set_proofread_status_text(
+                    proofread_status_text(
+                        settings.proofread_enabled,
+                        &settings.proofread_model,
+                        &cached_pr,
+                        snap.proofread_downloading_key.as_deref(),
+                        &snap.proofread_download_detail,
+                        snap.proofread_download_error_key.as_deref(),
+                    )
+                    .into(),
+                );
                 eqho_ui::sync_quality_picker_to_window_for_engine(
                     &dash,
                     &settings.language,
@@ -411,6 +461,54 @@ impl AppUiSink {
                 }
             });
         }
+    }
+
+    fn on_proofread_progress(&self, model_key: &str, msg: &str, frac: Option<f32>) {
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            let low = msg.to_ascii_lowercase();
+            if low.contains("failed") || low.contains("error") {
+                snap.proofread_downloading_key = None;
+                snap.proofread_loading_key = None;
+                snap.proofread_download_progress = 0.0;
+                snap.proofread_download_detail.clear();
+                snap.proofread_download_error_key = Some(model_key.to_owned());
+            } else if low.contains("loading") {
+                snap.proofread_downloading_key = None;
+                snap.proofread_loading_key = Some(model_key.to_owned());
+                snap.proofread_download_progress = 1.0;
+                snap.proofread_download_detail = msg.to_owned();
+                snap.proofread_download_error_key = None;
+            } else if low == "ready" {
+                snap.proofread_downloading_key = None;
+                snap.proofread_loading_key = None;
+                snap.proofread_download_progress = 1.0;
+                snap.proofread_download_detail.clear();
+                snap.proofread_download_error_key = None;
+            } else {
+                snap.proofread_downloading_key = Some(model_key.to_owned());
+                snap.proofread_loading_key = None;
+                snap.proofread_download_error_key = None;
+                if let Some(f) = frac {
+                    snap.proofread_download_progress = f.clamp(0.0, 1.0);
+                }
+                snap.proofread_download_detail = msg.to_owned();
+            }
+        }
+        self.refresh_models_in_dash();
+    }
+
+    fn clear_cancelled_proofread_download(&self, model_key: &str) {
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            if snap.proofread_downloading_key.as_deref() == Some(model_key) {
+                snap.proofread_downloading_key = None;
+                snap.proofread_download_progress = 0.0;
+                snap.proofread_download_detail.clear();
+                snap.proofread_download_error_key = None;
+            }
+        }
+        self.refresh_models_in_dash();
     }
 
     fn set_step6_hint(&self, text: &str) {
@@ -854,6 +952,7 @@ struct AppController {
     is_isolated: bool,
     hotkey_capture_cancel: Option<Arc<AtomicBool>>,
     download_cancel: Option<Arc<AtomicBool>>,
+    proofread_download_cancel: Option<Arc<AtomicBool>>,
     error_log: ErrorLog,
     ui_sink: Arc<AppUiSink>,
     analytics: AnalyticsClient,
@@ -1077,6 +1176,34 @@ impl AppController {
         let (en_cards, multi_cards) = split_model_cards(cards);
         dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
         dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
+        let cached_pr = cached_proofread_model_keys(&model_dir);
+        let pr_cards = build_proofread_model_cards_for_specs(
+            &s.proofread_model,
+            &cached_pr,
+            snap.proofread_downloading_key.as_deref(),
+            snap.proofread_loading_key.as_deref(),
+            snap.proofread_download_progress,
+            &snap.proofread_download_detail,
+            snap.proofread_download_error_key.as_deref(),
+            self.hw_specs,
+        );
+        dash.set_proofread_models(ModelRc::new(VecModel::from(pr_cards)));
+        dash.set_proofread_enabled(s.proofread_enabled);
+        dash.set_proofread_mode_index(proofread_mode_index(&s.proofread_mode));
+        dash.set_proofread_downloading(snap.proofread_downloading_key.is_some());
+        dash.set_proofread_download_progress(snap.proofread_download_progress);
+        dash.set_proofread_has_error(snap.proofread_download_error_key.is_some());
+        dash.set_proofread_status_text(
+            proofread_status_text(
+                s.proofread_enabled,
+                &s.proofread_model,
+                &cached_pr,
+                snap.proofread_downloading_key.as_deref(),
+                &snap.proofread_download_detail,
+                snap.proofread_download_error_key.as_deref(),
+            )
+            .into(),
+        );
         eqho_ui::sync_quality_picker_to_window_for_engine(
             dash,
             &s.language,
@@ -1422,6 +1549,103 @@ impl AppController {
             dash.set_bg_download_active(false);
             dash.set_bg_download_error(false);
             dash.set_bg_download_detail("".into());
+        }
+        self.refresh_models();
+    }
+
+    fn start_proofread_download(&mut self, model_key: String) {
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            if snap.proofread_downloading_key.as_deref() == Some(model_key.as_str()) {
+                return;
+            }
+            snap.proofread_downloading_key = Some(model_key.clone());
+            snap.proofread_loading_key = None;
+            snap.proofread_download_progress = 0.0;
+            snap.proofread_download_detail = "Downloading 0% · Connecting…".to_owned();
+            snap.proofread_download_error_key = None;
+        }
+        if let Some(prev) = self.proofread_download_cancel.take() {
+            prev.store(true, Ordering::Release);
+        }
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        self.proofread_download_cancel = Some(Arc::clone(&cancel_flag));
+
+        let model_dir = self
+            .settings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .resolve_model_dir();
+        self.refresh_models();
+
+        let ui = Arc::clone(&self.ui_sink);
+        let settings_arc = Arc::clone(&self.settings);
+        let settings_path = self.settings_path.clone();
+        let coordinator = self.coordinator.clone();
+
+        let _ = thread::Builder::new()
+            .name("eqho-proofread-download".into())
+            .spawn(move || {
+                let res = download_proofread_model_cancellable(
+                    &model_key,
+                    &model_dir,
+                    &cancel_flag,
+                    &mut |msg, frac| {
+                        if !cancel_flag.load(Ordering::Acquire) {
+                            ui.on_proofread_progress(&model_key, msg, frac);
+                        }
+                    },
+                );
+                match res {
+                    Ok(_) if cancel_flag.load(Ordering::Acquire) => {
+                        ui.clear_cancelled_proofread_download(&model_key);
+                    }
+                    Ok(_) => {
+                        let updated_settings = {
+                            let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
+                            s.proofread_model = model_key.clone();
+                            let _ = s.save_to_path(&settings_path);
+                            s.clone()
+                        };
+                        coordinator.apply_settings(updated_settings.clone(), false);
+                        if updated_settings.proofread_enabled {
+                            ui.on_proofread_progress(
+                                &model_key,
+                                "Loading proofread model…",
+                                Some(1.0),
+                            );
+                            let _ = coordinator.preload_proofread_model();
+                        }
+                        ui.on_proofread_progress(&model_key, "Ready", None);
+                    }
+                    Err(HostError::DownloadCancelled) => {
+                        ui.clear_cancelled_proofread_download(&model_key);
+                    }
+                    Err(err) => {
+                        if cancel_flag.load(Ordering::Acquire) {
+                            ui.clear_cancelled_proofread_download(&model_key);
+                        } else {
+                            let msg = format!("Download failed: {err}");
+                            ui.on_proofread_progress(&model_key, &msg, None);
+                        }
+                    }
+                }
+            });
+    }
+
+    fn cancel_proofread_download(&mut self, model_key: &str) {
+        if let Some(flag) = self.proofread_download_cancel.take() {
+            flag.store(true, Ordering::Release);
+        }
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            if snap.proofread_downloading_key.as_deref() == Some(model_key) || model_key.is_empty()
+            {
+                snap.proofread_downloading_key = None;
+                snap.proofread_download_progress = 0.0;
+                snap.proofread_download_detail.clear();
+                snap.proofread_download_error_key = None;
+            }
         }
         self.refresh_models();
     }
@@ -2107,6 +2331,59 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_enabled_toggled(move |v| {
+            let (model_key, is_cached, coord, ui) = {
+                let c = ctrl_w.borrow();
+                let (key, dir) = {
+                    let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    s.proofread_enabled = v;
+                    (s.proofread_model.clone(), s.resolve_model_dir())
+                };
+                c.save_settings(false);
+                let cached = cached_proofread_model_keys(&dir).contains(&key.as_str());
+                (key, cached, c.coordinator.clone(), Arc::clone(&c.ui_sink))
+            };
+            if v {
+                if is_cached {
+                    ui.on_proofread_progress(&model_key, "Loading proofread model…", Some(1.0));
+                    let _ = thread::Builder::new()
+                        .name("eqho-proofread-preload".into())
+                        .spawn(move || {
+                            let _ = coord.preload_proofread_model();
+                            ui.on_proofread_progress(&model_key, "Ready", None);
+                        });
+                } else {
+                    ctrl_w.borrow_mut().start_proofread_download(model_key);
+                }
+            } else {
+                ctrl_w.borrow().refresh_models();
+                let _ = thread::Builder::new()
+                    .name("eqho-proofread-unload".into())
+                    .spawn(move || {
+                        coord.unload_proofread_model();
+                    });
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_mode_changed(move |idx| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .proofread_mode = proofread_mode_key(idx).to_owned();
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_cancel_proofread_download(move || {
+            ctrl_w.borrow_mut().cancel_proofread_download("");
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         dash.on_sound_feedback_toggled(move |v| {
             let c = ctrl_w.borrow();
             c.settings
@@ -2234,6 +2511,60 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_select_proofread_model(move |key| {
+            let (enabled, coord, ui) = {
+                let c = ctrl_w.borrow();
+                let enabled = {
+                    let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    s.proofread_model = key.to_string();
+                    s.proofread_enabled
+                };
+                c.save_settings(false);
+                c.refresh_models();
+                (enabled, c.coordinator.clone(), Arc::clone(&c.ui_sink))
+            };
+            if enabled {
+                let key_s = key.to_string();
+                ui.on_proofread_progress(&key_s, "Loading proofread model…", Some(1.0));
+                let _ = thread::Builder::new()
+                    .name("eqho-proofread-reload".into())
+                    .spawn(move || {
+                        let _ = coord.preload_proofread_model();
+                        ui.on_proofread_progress(&key_s, "Ready", None);
+                    });
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_download_proofread_model(move |key| {
+            ctrl_w.borrow_mut().start_proofread_download(key.to_string());
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_cancel_download_proofread_model(move |key| {
+            ctrl_w.borrow_mut().cancel_proofread_download(&key);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_delete_proofread_model(move |key| {
+            let c = ctrl_w.borrow();
+            let (selected, model_dir) = {
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                (s.proofread_model.clone(), s.resolve_model_dir())
+            };
+            if selected == key.as_str() {
+                return;
+            }
+            let path = proofread_model_path(&model_dir, &key);
+            let _ = std::fs::remove_file(path);
+            c.refresh_models();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         dash.on_open_model_folder(move || {
             let model_dir = ctrl_w
                 .borrow()
@@ -2264,7 +2595,8 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             {
                 let c = ctrl_w.borrow();
                 let _ = c.platform.set_text(&txt, false);
-                if matches!(c.history.clear_paste_failed_by_key(&ts_key), Ok(true)) {
+                let base_key = ts_key.strip_suffix(":orig").unwrap_or(ts_key.as_str());
+                if matches!(c.history.clear_paste_failed_by_key(base_key), Ok(true)) {
                     c.refresh_history();
                 }
             }
@@ -3936,7 +4268,9 @@ pub fn run_desktop_app(
 
     let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("Eqho"));
     let dll_dir = resolve_dll_dir(dll_dir_override.as_deref(), &exe_path);
-    let model_host = ModelHost::new(ModelHostConfig::new(exe_path, dll_dir));
+    let llm_dll_dir = resolve_llm_dll_dir(&dll_dir, &exe_path);
+    let model_host = ModelHost::new(ModelHostConfig::new(exe_path.clone(), dll_dir));
+    let proofread_host = ProofreadHost::new(ProofreadHostConfig::new(exe_path, llm_dll_dir));
 
     let tray = match EqhoTray::new() {
         Ok(t) => t,
@@ -3968,6 +4302,11 @@ pub fn run_desktop_app(
         download_detail: String::new(),
         download_done_key: None,
         download_error_key: None,
+        proofread_downloading_key: None,
+        proofread_loading_key: None,
+        proofread_download_progress: 0.0,
+        proofread_download_detail: String::new(),
+        proofread_download_error_key: None,
         hotkey: settings.hotkey.clone(),
         light_taskbar,
     }));
@@ -3995,6 +4334,7 @@ pub fn run_desktop_app(
         Box::new(model_host),
         ui_sink.clone(),
     );
+    coordinator.set_proofread_backend(Box::new(proofread_host));
     let _ = coord_slot.set(coordinator.clone());
 
     // Start the Unix IPC listener BEFORE registering global hotkeys so GNOME Wayland custom
@@ -4072,6 +4412,7 @@ pub fn run_desktop_app(
         is_isolated,
         hotkey_capture_cancel: None,
         download_cancel: None,
+        proofread_download_cancel: None,
         error_log: error_log.clone(),
         ui_sink,
         analytics,

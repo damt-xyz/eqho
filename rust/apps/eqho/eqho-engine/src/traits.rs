@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use eqho_host::{HostSegment, ModelHost, ModelHostError, ModelInfo};
+use eqho_host::{HostSegment, ModelHost, ModelHostError, ModelInfo, ProofreadHost};
 use eqho_platform::{
     AudioBackend, ClipboardService, FocusTracker, GpuProbe, HotkeyService, InputInjector,
     MemoryProbe, MicPrivacyProbe, VolumeControl,
@@ -135,5 +135,81 @@ impl SpeechBackend for ModelHost {
 
     fn shutdown(&mut self) {
         ModelHost::shutdown(self);
+    }
+}
+
+/// Abstract local LLM proofreading backend so production uses [`eqho_host::ProofreadHost`]
+/// while tests can inject deterministic fake or fault-injecting backends.
+pub trait ProofreadBackend: Send {
+    fn ensure_loaded(
+        &mut self,
+        model_key: &str,
+        model_dir: &Path,
+        use_gpu: bool,
+        threads: u32,
+    ) -> Result<(), ModelHostError>;
+
+    fn proofread(
+        &mut self,
+        raw_text: &str,
+        mode: &str,
+        language: &str,
+        custom_vocab: &str,
+    ) -> Result<String, ModelHostError>;
+
+    fn shutdown(&mut self);
+}
+
+/// Default no-op proofreading backend (used when AI Proofread is disabled or unconfigured).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoopProofreadBackend;
+
+impl ProofreadBackend for NoopProofreadBackend {
+    fn ensure_loaded(
+        &mut self,
+        _model_key: &str,
+        _model_dir: &Path,
+        _use_gpu: bool,
+        _threads: u32,
+    ) -> Result<(), ModelHostError> {
+        Err(ModelHostError::NotReady)
+    }
+
+    fn proofread(
+        &mut self,
+        _raw_text: &str,
+        _mode: &str,
+        _language: &str,
+        _custom_vocab: &str,
+    ) -> Result<String, ModelHostError> {
+        Err(ModelHostError::NotReady)
+    }
+
+    fn shutdown(&mut self) {}
+}
+
+impl ProofreadBackend for ProofreadHost {
+    fn ensure_loaded(
+        &mut self,
+        model_key: &str,
+        model_dir: &Path,
+        use_gpu: bool,
+        threads: u32,
+    ) -> Result<(), ModelHostError> {
+        ProofreadHost::ensure_loaded(self, model_key, model_dir, use_gpu, threads).map(|_| ())
+    }
+
+    fn proofread(
+        &mut self,
+        raw_text: &str,
+        mode: &str,
+        language: &str,
+        custom_vocab: &str,
+    ) -> Result<String, ModelHostError> {
+        ProofreadHost::proofread(self, raw_text, mode, language, custom_vocab)
+    }
+
+    fn shutdown(&mut self) {
+        ProofreadHost::shutdown(self);
     }
 }

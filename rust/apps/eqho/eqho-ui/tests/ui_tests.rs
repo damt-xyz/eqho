@@ -180,6 +180,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
         TranscriptEntry {
             ts: 1_700_000_100.0,
             text: "Hello world".into(),
+            original_text: Some("hello, wait no, hello world".into()),
             duration: 1.5,
             model: "distil-large-v3".into(),
             lang: "en".into(),
@@ -189,6 +190,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
         TranscriptEntry {
             ts: 1_700_000_000.0,
             text: "Second entry".into(),
+            original_text: None,
             duration: 2.0,
             model: "tiny".into(),
             lang: "en".into(),
@@ -198,7 +200,9 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     ];
     let rows: Vec<HistoryRowItem> = build_history_rows(&entries);
     assert!(rows[0].paste_failed);
+    assert_eq!(rows[0].original_text.as_str(), "hello, wait no, hello world");
     assert!(!rows[1].paste_failed);
+    assert!(rows[1].original_text.is_empty());
     win.set_history_rows(ModelRc::new(VecModel::from(rows)));
     assert_eq!(win.get_history_rows().row_count(), 2);
 
@@ -225,6 +229,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     let trashed = vec![TranscriptEntry {
         ts: 1_700_000_000.0,
         text: "Trashed entry".into(),
+        original_text: None,
         duration: 1.0,
         model: "tiny".into(),
         lang: "en".into(),
@@ -414,6 +419,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         TranscriptEntry {
             ts: 100.0 * 86_400.0 + 60.0, // today
             text: "Today dictation".into(),
+            original_text: None,
             duration: 1.0,
             model: "tiny".into(),
             lang: "en".into(),
@@ -423,6 +429,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         TranscriptEntry {
             ts: 99.0 * 86_400.0 + 60.0, // yesterday
             text: "Yesterday dictation".into(),
+            original_text: None,
             duration: 1.0,
             model: "tiny".into(),
             lang: "en".into(),
@@ -432,6 +439,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         TranscriptEntry {
             ts: 95.0 * 86_400.0 + 60.0, // 5 days ago
             text: "Week dictation".into(),
+            original_text: None,
             duration: 1.0,
             model: "tiny".into(),
             lang: "en".into(),
@@ -441,6 +449,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         TranscriptEntry {
             ts: 60.0 * 86_400.0 + 60.0, // 40 days ago
             text: "Old dictation".into(),
+            original_text: None,
             duration: 1.0,
             model: "tiny".into(),
             lang: "en".into(),

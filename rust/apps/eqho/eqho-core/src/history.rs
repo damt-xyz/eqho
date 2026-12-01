@@ -34,6 +34,10 @@ pub struct TranscriptEntry {
     /// `None` means it is an active history entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deleted_at: Option<f64>,
+    /// Verbatim pre-proofread dictation text when local AI Proofread modified the transcript.
+    /// `None` when AI Proofread was off or made no changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_text: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -96,9 +100,30 @@ impl TranscriptHistory {
         lang: &str,
         paste_failed: bool,
     ) -> Result<(), HistoryError> {
+        self.append_with_status_and_original(text, duration, model, lang, paste_failed, None)
+    }
+
+    /// Append a transcript entry with optional verbatim pre-proofread `original_text`.
+    pub fn append_with_status_and_original(
+        &self,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+    ) -> Result<(), HistoryError> {
         let now = Timestamp::now();
         let ts = now.as_second() as f64 + f64::from(now.subsec_nanosecond()) / 1_000_000_000.0;
-        self.append_with_ts_and_status(ts, text, duration, model, lang, paste_failed)
+        self.append_with_ts_status_and_original(
+            ts,
+            text,
+            duration,
+            model,
+            lang,
+            paste_failed,
+            original_text,
+        )
     }
 
     pub fn append_with_ts(
@@ -121,9 +146,27 @@ impl TranscriptHistory {
         lang: &str,
         paste_failed: bool,
     ) -> Result<(), HistoryError> {
+        self.append_with_ts_status_and_original(ts, text, duration, model, lang, paste_failed, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_with_ts_status_and_original(
+        &self,
+        ts: f64,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+    ) -> Result<(), HistoryError> {
         if text.is_empty() {
             return Ok(());
         }
+        let stored_original = original_text
+            .map(str::trim)
+            .filter(|orig| !orig.is_empty() && *orig != text.trim())
+            .map(ToOwned::to_owned);
         let entry = TranscriptEntry {
             ts,
             text: text.to_owned(),
@@ -132,6 +175,7 @@ impl TranscriptHistory {
             lang: lang.to_owned(),
             paste_failed,
             deleted_at: None,
+            original_text: stored_original,
         };
 
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
