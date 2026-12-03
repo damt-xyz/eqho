@@ -1315,12 +1315,19 @@ impl CoordinatorInner {
 
         // Optional local AI Proofread pass on finalized batch text (falls back seamlessly to
         // `raw_pending_formatted` on any error, timeout, missing model, or guardrail rejection).
+        let mut proofread_ran = false;
         let (pending_formatted, proofread_original_pending) =
             if settings.proofread_enabled && !raw_pending_formatted.is_empty() {
-                if let Some(polished) = self.try_proofread(&raw_pending_formatted, &settings)
-                    && eqho_core::proofread::has_meaningful_change(&raw_pending_formatted, &polished)
-                {
-                    (polished, Some(raw_pending_formatted.clone()))
+                if let Some(polished) = self.try_proofread(&raw_pending_formatted, &settings) {
+                    proofread_ran = true;
+                    if eqho_core::proofread::has_meaningful_change(
+                        &raw_pending_formatted,
+                        &polished,
+                    ) {
+                        (polished, Some(raw_pending_formatted.clone()))
+                    } else {
+                        (raw_pending_formatted, None)
+                    }
                 } else {
                     (raw_pending_formatted, None)
                 }
@@ -1414,6 +1421,22 @@ impl CoordinatorInner {
                 original_for_history.as_deref(),
             );
             self.ui.on_history_changed();
+        }
+
+        if !committed_text.is_empty() {
+            let used_gpu = lock_unpoisoned(&self.speech)
+                .info()
+                .is_some_and(|i| matches!(i.device.as_str(), "cuda" | "gpu" | "vulkan" | "metal"));
+            self.ui
+                .on_dictation_finished(&crate::traits::DictationSessionStats {
+                    delivery_mode: settings.delivery_mode.clone(),
+                    used_gpu,
+                    proofread: proofread_ran,
+                    language: settings.language.clone(),
+                    model: settings.model_size.clone(),
+                    paste_failed,
+                    duration_secs: duration_s,
+                });
         }
     }
 

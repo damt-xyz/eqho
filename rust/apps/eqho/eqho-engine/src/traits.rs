@@ -41,6 +41,18 @@ impl<T> EqhoPlatform for T where
 {
 }
 
+/// Anonymous session metadata emitted once per completed dictation (never contains audio or text).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DictationSessionStats {
+    pub delivery_mode: String,
+    pub used_gpu: bool,
+    pub proofread: bool,
+    pub language: String,
+    pub model: String,
+    pub paste_failed: bool,
+    pub duration_secs: f64,
+}
+
 /// UI event callbacks emitted by [`crate::DictationCoordinator`] for the overlay,
 /// system tray, notifications, recovery banner, and history list.
 pub trait UiEventSink: Send + Sync + 'static {
@@ -59,6 +71,8 @@ pub trait UiEventSink: Send + Sync + 'static {
         self.on_recovery_available(text);
     }
     fn on_dictation_committed(&self, _text: &str) {}
+    /// Emitted once per completed dictation session with anonymous metadata (never audio or text).
+    fn on_dictation_finished(&self, _stats: &DictationSessionStats) {}
     fn on_history_changed(&self);
     fn on_settings_changed(&self, _settings: &eqho_core::settings::Settings) {}
 }

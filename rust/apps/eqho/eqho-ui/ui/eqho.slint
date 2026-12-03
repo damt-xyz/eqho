@@ -8,8 +8,9 @@ import { ModelsTab } from "tab_models.slint";
 import { HistoryTab } from "tab_history.slint";
 import { SettingsModal } from "settings_modal.slint";
 import { OnboardingView } from "onboarding.slint";
+import { CrashPreviewItem, CrashReportCard } from "crash_card.slint";
 
-export { Theme, HoverTooltip, ModelCardItem, HistoryRowItem, LanguageOption, QualityOption, OnboardingModelOption }
+export { Theme, HoverTooltip, ModelCardItem, HistoryRowItem, LanguageOption, QualityOption, OnboardingModelOption, CrashPreviewItem, CrashReportCard }
 
 export component DashboardWindow inherits Window {
     min-width: 600px;
@@ -172,7 +173,9 @@ export component DashboardWindow inherits Window {
     in-out property <int> history-trash-days-index: 2;
     in-out property <bool> start-with-windows: false;
     in property <string> autostart-label: "Start at login";
+    in property <bool> telemetry-available: false;
     in-out property <bool> analytics-enabled: false;
+    in-out property <int> crash-reports-index: 0;
     in-out property <bool> overlay-enabled: true;
     in-out property <bool> overlay-show-text: true;
     in-out property <bool> overlay-show-level: true;
@@ -206,6 +209,7 @@ export component DashboardWindow inherits Window {
     callback open-trash();
     callback start-with-windows-toggled(bool);
     callback analytics-enabled-toggled(bool);
+    callback crash-reports-changed(int);
     callback overlay-enabled-toggled(bool);
     callback overlay-show-text-toggled(bool);
     callback overlay-show-level-toggled(bool);
@@ -302,6 +306,7 @@ export component DashboardWindow inherits Window {
         bg-download-pct <=> root.bg-download-pct;
         bg-download-detail <=> root.bg-download-detail;
         duck-mute <=> root.onboarding-duck-mute;
+        telemetry-available: root.telemetry-available;
         analytics-enabled <=> root.analytics-enabled;
         try-hint <=> root.onboarding-try-hint;
         try-text <=> root.onboarding-try-text;
@@ -531,7 +536,9 @@ export component DashboardWindow inherits Window {
         history-trash-days-index <=> root.history-trash-days-index;
         start-with-windows <=> root.start-with-windows;
         autostart-label: root.autostart-label;
+        telemetry-available: root.telemetry-available;
         analytics-enabled <=> root.analytics-enabled;
+        crash-reports-index <=> root.crash-reports-index;
         model-dir-display: root.model-dir-display;
         overlay-preview-active <=> root.overlay-preview-active;
         overlay-enabled <=> root.overlay-enabled;
@@ -585,6 +592,7 @@ export component DashboardWindow inherits Window {
         open-model-folder => { root.open-model-folder(); }
         start-with-windows-toggled(b) => { root.start-with-windows-toggled(b); }
         analytics-enabled-toggled(b) => { root.analytics-enabled-toggled(b); }
+        crash-reports-changed(i) => { root.crash-reports-changed(i); }
         overlay-enabled-toggled(b) => { root.overlay-enabled-toggled(b); }
         overlay-show-text-toggled(b) => { root.overlay-show-text-toggled(b); }
         overlay-show-level-toggled(b) => { root.overlay-show-level-toggled(b); }

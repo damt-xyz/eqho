@@ -279,7 +279,9 @@ export component SettingsModal inherits Rectangle {
     in-out property <int> history-trash-days-index: 2;
     in-out property <bool> start-with-windows: false;
     in property <string> autostart-label: "Start at login";
+    in property <bool> telemetry-available: false;
     in-out property <bool> analytics-enabled: false;
+    in-out property <int> crash-reports-index: 0;
     in property <string> model-dir-display: "";
 
     in-out property <bool> overlay-preview-active: true;
@@ -330,6 +332,7 @@ export component SettingsModal inherits Rectangle {
     callback open-model-folder();
     callback start-with-windows-toggled(bool);
     callback analytics-enabled-toggled(bool);
+    callback crash-reports-changed(int);
     callback overlay-enabled-toggled(bool);
     callback overlay-show-text-toggled(bool);
     callback overlay-show-level-toggled(bool);
@@ -1074,14 +1077,44 @@ export component SettingsModal inherits Rectangle {
                                 }
                             }
 
-                            SettingsGroup {
+                            if root.telemetry-available : SettingsGroup {
+                                title: "PRIVACY & DIAGNOSTICS";
                                 CompactRow {
                                     label: "Share Anonymous Usage Analytics";
-                                    help: "Optional anonymous stats (PostHog EU) to help improve Eqho. Voice audio and dictated text are never sent.";
+                                    help: "Off by default. Sends one anonymous daily summary (counts and settings) to PostHog EU. Voice audio and dictated text are never sent.";
                                     Toggle {
                                         checked <=> root.analytics-enabled;
                                         accessible-name: "Share Anonymous Usage Analytics";
                                         toggled(v) => { root.analytics-enabled-toggled(v); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    LinkButton {
+                                        text: "What's sent";
+                                        font-size: Theme.font-size-sm;
+                                        padding-y: 2px;
+                                        clicked => { root.open-url("https://eqho.damt.xyz/privacy/#usage-stats"); }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                StackedSettingRow {
+                                    label: "Crash Reports";
+                                    help: "Separate from usage analytics. Sends only error details and versions, scrubbed of paths and personal terms.";
+                                    TabList {
+                                        items: ["Ask each time", "Always send", "Never send"];
+                                        selected <=> root.crash-reports-index;
+                                        accessible-name: "Crash Reports";
+                                        picked(i) => { root.crash-reports-changed(i); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    LinkButton {
+                                        text: "What's sent";
+                                        font-size: Theme.font-size-sm;
+                                        padding-y: 2px;
+                                        clicked => { root.open-url("https://eqho.damt.xyz/privacy/#crash-reports"); }
                                     }
                                 }
                             }

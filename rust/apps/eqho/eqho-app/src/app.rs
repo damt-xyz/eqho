@@ -9,22 +9,17 @@ use std::rc::Weak as RcWeak;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use damt_app::{
-    Acquire, AnalyticsClient, AnalyticsConfig, AnalyticsProp, DEFAULT_POSTHOG_EU_HOST, ErrorLog,
-    SingleInstance, SingleInstanceGuard, generate_anonymous_id, install_panic_hook,
-};
-#[cfg(feature = "store")]
-use damt_platform::{Clock, SystemClock};
-use damt_platform::PlatformServices;
+use damt_app::{Acquire, ErrorLog, SingleInstance, SingleInstanceGuard, install_panic_hook};
+use damt_platform::{Clock, PlatformServices, SystemClock};
 use eqho_core::history::TranscriptHistory;
-use eqho_core::modelpick::{HardwareClass, HardwareSpecs, HardwareTier, recommend_model_for_specs};
+use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
 use eqho_core::modelstore::{MODELS, whispercpp_model_path};
 use eqho_core::proofread::{PROOFREAD_MODELS, proofread_model_path};
-use eqho_core::settings::Settings;
+use eqho_core::settings::{CrashReportsConsent, Settings};
 use eqho_core::vad::level_meter;
-use eqho_engine::{DictationCoordinator, UiEventSink};
+use eqho_engine::{DictationCoordinator, DictationSessionStats, UiEventSink};
 use eqho_host::downloader::{download_ggml_model_cancellable, download_proofread_model_cancellable};
 use eqho_host::{HostError, ModelHost, ModelHostConfig, ProofreadHost, ProofreadHostConfig};
 use eqho_overlay::{
@@ -53,6 +48,7 @@ use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 use crate::assets::{
     LOGO_64_DARK, LOGO_64_WHITE, build_tray_icon_rgba, decode_png_rgba, rgba_to_slint_image,
 };
+use crate::crash_card::{CrashCardDeps, DemoCrashCard};
 use crate::license::{DemoLicense, demo_license_is_honoured};
 #[cfg(feature = "store")]
 use crate::license::{
@@ -197,39 +193,6 @@ fn detect_hardware_specs(
     (specs, gpu_name)
 }
 
-fn hardware_tier_tag(specs: HardwareSpecs) -> &'static str {
-    match specs.tier() {
-        HardwareTier::GpuHigh => "gpu_high",
-        HardwareTier::GpuMid => "gpu_mid",
-        HardwareTier::GpuEntry => "gpu_entry",
-        HardwareTier::CpuFast => "cpu_fast",
-        HardwareTier::CpuLight => "cpu_light",
-    }
-}
-
-fn build_analytics_client(settings: &Settings, is_isolated: bool) -> AnalyticsClient {
-    if is_isolated {
-        return AnalyticsClient::disabled();
-    }
-    let api_key = option_env!("EQHO_POSTHOG_KEY").or(option_env!("DAMT_POSTHOG_KEY"));
-    let edition = if cfg!(feature = "store") {
-        "store"
-    } else {
-        "direct"
-    };
-    let mut cfg = AnalyticsConfig::new(api_key, "eqho", env!("CARGO_PKG_VERSION"), edition);
-    if let Some(host) = option_env!("EQHO_POSTHOG_HOST").or(option_env!("DAMT_POSTHOG_HOST"))
-        && !host.trim().is_empty()
-    {
-        cfg.host = host.trim().to_owned();
-    } else {
-        cfg.host = DEFAULT_POSTHOG_EU_HOST.to_owned();
-    }
-    cfg.enabled = settings.analytics_enabled;
-    cfg.distinct_id = settings.analytics_distinct_id.clone();
-    AnalyticsClient::new(cfg)
-}
-
 fn default_cpu_threads() -> u32 {
     std::thread::available_parallelism()
         .map(|n| n.get() as u32)
@@ -310,7 +273,6 @@ struct AppUiSink {
     history: TranscriptHistory,
     settings: Arc<Mutex<Settings>>,
     hw_specs: HardwareSpecs,
-    analytics: AnalyticsClient,
 }
 
 impl AppUiSink {
@@ -825,29 +787,10 @@ impl UiEventSink for AppUiSink {
             text,
             Some("✓ Dictation worked! Try another sentence or click Finish."),
         );
-        // Never inspect or transmit dictated text — strictly anonymous metadata only.
-        let (model, delivery_mode, engine_backend, language) = {
-            let s = self.settings.lock().unwrap_or_else(|e| e.into_inner());
-            (
-                s.model_size.clone(),
-                s.delivery_mode.clone(),
-                s.engine_backend.clone(),
-                s.language.clone(),
-            )
-        };
-        self.analytics.capture(
-            "dictation_completed",
-            &[
-                ("model", AnalyticsProp::from(model)),
-                ("delivery_mode", AnalyticsProp::from(delivery_mode)),
-                ("engine_backend", AnalyticsProp::from(engine_backend)),
-                ("language", AnalyticsProp::from(language)),
-                (
-                    "hardware_tier",
-                    AnalyticsProp::from(hardware_tier_tag(self.hw_specs)),
-                ),
-            ],
-        );
+    }
+
+    fn on_dictation_finished(&self, stats: &DictationSessionStats) {
+        crate::usage_stats::record_dictation(stats);
     }
 
     fn on_history_changed(&self) {
@@ -955,7 +898,7 @@ struct AppController {
     proofread_download_cancel: Option<Arc<AtomicBool>>,
     error_log: ErrorLog,
     ui_sink: Arc<AppUiSink>,
-    analytics: AnalyticsClient,
+    dashboard_opened_at: Option<Instant>,
     #[cfg(feature = "store")]
     license_state: LicenseState,
     #[cfg(feature = "store")]
@@ -1006,7 +949,26 @@ impl AppController {
         if let Err(err) = s.save_to_path(&self.settings_path) {
             self.error_log.log_error("save_settings", &err);
         }
+        if !self.is_isolated {
+            crate::usage_stats::apply_consent_from_settings(&s);
+            crate::crash_reports::apply_crash_consent_from_settings(&s);
+        }
         self.coordinator.apply_settings(s, reload_model);
+    }
+
+    fn mark_dashboard_shown(&mut self) {
+        if self.dashboard_opened_at.is_none() {
+            self.dashboard_opened_at = Some(Instant::now());
+        }
+    }
+
+    fn flush_dashboard_active_time(&mut self) {
+        if let Some(opened_at) = self.dashboard_opened_at.take() {
+            let secs = opened_at.elapsed().as_secs();
+            if secs > 0 && !self.is_isolated {
+                crate::usage_stats::record_active_seconds(secs);
+            }
+        }
     }
 
     fn resolved_is_dark(&self) -> bool {
@@ -1473,8 +1435,6 @@ impl AppController {
         let settings_arc = Arc::clone(&self.settings);
         let settings_path = self.settings_path.clone();
         let coordinator = self.coordinator.clone();
-        let analytics = self.analytics.clone();
-        let hw_tier = hardware_tier_tag(self.hw_specs);
 
         let _ = thread::Builder::new()
             .name("eqho-model-download".into())
@@ -1494,13 +1454,7 @@ impl AppController {
                         ui.clear_cancelled_download(&model_key);
                     }
                     Ok(_) => {
-                        analytics.capture(
-                            "model_downloaded",
-                            &[
-                                ("model", AnalyticsProp::from(model_key.as_str())),
-                                ("hardware_tier", AnalyticsProp::from(hw_tier)),
-                            ],
-                        );
+                        crate::usage_stats::record_model_downloaded();
                         // CRITICAL: Drop `settings_arc` lock BEFORE calling into `coordinator`
                         // or `ui` so `on_model_progress -> refresh_models_in_dash` can never
                         // re-entrantly deadlock on `settings_arc`!
@@ -1601,6 +1555,7 @@ impl AppController {
                         ui.clear_cancelled_proofread_download(&model_key);
                     }
                     Ok(_) => {
+                        crate::usage_stats::record_model_downloaded();
                         let updated_settings = {
                             let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
                             s.proofread_model = model_key.clone();
@@ -1712,6 +1667,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
                 }
 
                 dash.set_logo_image(wordmark_image(is_dark));
+                dash.set_telemetry_available(crate::posthog::is_available());
 
                 if let Some(ref key) = snap.downloading_key {
                     dash.set_bg_download_active(true);
@@ -1760,7 +1716,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
         wire_dashboard_callbacks(ctrl);
     }
 
-    let c = ctrl.borrow();
+    let mut c = ctrl.borrow_mut();
     if let Some(dash) = &c.dashboard {
         if let Some(t) = tab {
             if t == "settings" {
@@ -1773,6 +1729,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
             }
         }
         let _ = dash.show();
+        c.mark_dashboard_shown();
     }
 }
 
@@ -1809,6 +1766,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.window().on_close_requested(move || {
             let mut c = ctrl_w.borrow_mut();
+            c.flush_dashboard_active_time();
             c.stop_mic_test();
             c.stop_overlay_preview();
             if let Some(cancel) = c.hotkey_capture_cancel.take() {
@@ -1842,6 +1800,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .name("eqho-paste-recovery".into())
                 .spawn(move || match coord.paste_recovery_to_previous_window() {
                     Ok(_) => {
+                        crate::usage_stats::record_recovered();
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(d) = dash_w2.upgrade() {
                                 d.set_recovery_text("".into());
@@ -1860,7 +1819,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_copy_recovery(move || {
             let c = ctrl_w.borrow();
-            let _ = c.coordinator.copy_last_dictation();
+            if c.coordinator.copy_last_dictation().is_ok() {
+                crate::usage_stats::record_recovered();
+            }
             c.overlay.hide_recovery();
             {
                 let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
@@ -2879,30 +2840,22 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         dash.on_analytics_enabled_toggled(move |enabled| {
             let c = ctrl_w.borrow();
-            let distinct_id = {
-                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
-                s.analytics_enabled = enabled;
-                if enabled {
-                    if s.analytics_distinct_id.trim().is_empty() {
-                        s.analytics_distinct_id = generate_anonymous_id();
-                    }
-                    Some(s.analytics_distinct_id.clone())
-                } else {
-                    s.analytics_distinct_id.clear();
-                    None
-                }
-            };
-            c.analytics.set_enabled(enabled, distinct_id.as_deref());
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .analytics_enabled = enabled;
             c.save_settings(false);
-            if enabled {
-                c.analytics.capture(
-                    "analytics_opted_in",
-                    &[(
-                        "hardware_tier",
-                        AnalyticsProp::from(hardware_tier_tag(c.hw_specs)),
-                    )],
-                );
-            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_crash_reports_changed(move |idx| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .crash_reports = CrashReportsConsent::from_ui_index(idx);
+            c.save_settings(false);
         });
     }
     {
@@ -3403,34 +3356,19 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     let finish_onboarding = {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
-        move |skipped: bool| {
+        move |_skipped: bool| {
             let mut c = ctrl_w.borrow_mut();
             c.stop_mic_test();
-            let (model_size, model_dir, show_tour, language, volume_duck) = {
+            let (model_size, model_dir, show_tour) = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 s.onboarding_done = true;
                 (
                     s.model_size.clone(),
                     s.resolve_model_dir(),
                     !s.tour_done,
-                    s.language.clone(),
-                    s.volume_duck.clone(),
                 )
             };
             c.save_settings(false);
-            c.analytics.capture(
-                "onboarding_completed",
-                &[
-                    ("skipped", AnalyticsProp::from(skipped)),
-                    ("language", AnalyticsProp::from(language)),
-                    ("model", AnalyticsProp::from(model_size.as_str())),
-                    ("volume_duck", AnalyticsProp::from(volume_duck)),
-                    (
-                        "hardware_tier",
-                        AnalyticsProp::from(hardware_tier_tag(c.hw_specs)),
-                    ),
-                ],
-            );
             if let Some(d) = dash_w.upgrade() {
                 d.set_onboarding_active(false);
                 if show_tour {
@@ -3960,10 +3898,11 @@ pub fn run_desktop_app(
     dll_dir_override: Option<PathBuf>,
     demo_dashboard: bool,
     demo_license: Option<DemoLicense>,
+    demo_crash_card: Option<DemoCrashCard>,
 ) -> ExitCode {
-    let is_isolated = demo_dashboard;
+    let is_isolated = demo_dashboard || demo_crash_card.is_some();
     let honoured_demo_license = if let Some(demo) = demo_license {
-        if demo_license_is_honoured(is_isolated) {
+        if demo_license_is_honoured(demo_dashboard) {
             Some(demo)
         } else {
             eprintln!(
@@ -4058,28 +3997,22 @@ pub fn run_desktop_app(
     if is_first_run {
         settings.apply_first_run_hardware_defaults(hw_specs);
     }
-    let analytics = build_analytics_client(&settings, is_isolated);
-    analytics.capture(
-        "app_started",
-        &[
-            (
-                "hardware_tier",
-                AnalyticsProp::from(hardware_tier_tag(hw_specs)),
-            ),
-            (
-                "engine_backend",
-                AnalyticsProp::from(settings.engine_backend.as_str()),
-            ),
-            (
-                "delivery_mode",
-                AnalyticsProp::from(settings.delivery_mode.as_str()),
-            ),
-            (
-                "overlay_show_text",
-                AnalyticsProp::from(settings.overlay_show_text),
-            ),
-        ],
-    );
+
+    let app_clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    if !is_isolated {
+        crate::crash_reports::install(paths.config_dir.clone(), &settings);
+        let _ = crate::crash_sender::start_from_build(paths.config_dir.clone(), error_log.clone());
+        if crate::usage_stats::start_from_build(
+            paths.config_dir.clone(),
+            Arc::clone(&app_clock),
+            hw_specs.tier(),
+            error_log.clone(),
+        )
+        .is_some()
+        {
+            crate::usage_stats::apply_consent_from_settings(&settings);
+        }
+    }
 
     let is_dark = resolve_theme_is_dark(
         &settings.theme,
@@ -4191,7 +4124,9 @@ pub fn run_desktop_app(
                             let _ = thread::Builder::new()
                                 .name("eqho-paste-recovery".into())
                                 .spawn(move || {
-                                    let _ = coord_c.paste_recovery_to_previous_window();
+                                    if coord_c.paste_recovery_to_previous_window().is_ok() {
+                                        crate::usage_stats::record_recovered();
+                                    }
                                 });
                         }
                         OverlayAction::RecoveryShowText => {
@@ -4223,8 +4158,10 @@ pub fn run_desktop_app(
                             });
                         }
                         OverlayAction::RecoveryCopy | OverlayAction::RecoveryDiscard => {
-                            if matches!(action, OverlayAction::RecoveryCopy) {
-                                let _ = coord.copy_last_dictation();
+                            if matches!(action, OverlayAction::RecoveryCopy)
+                                && coord.copy_last_dictation().is_ok()
+                            {
+                                crate::usage_stats::record_recovered();
                             }
                             if let Some(ov) = overlay_slot.get() {
                                 ov.hide_recovery();
@@ -4323,7 +4260,6 @@ pub fn run_desktop_app(
         history: TranscriptHistory::with_default_cap(&paths.history_path),
         settings: Arc::clone(&settings_arc),
         hw_specs,
-        analytics: analytics.clone(),
     });
 
     let coordinator = DictationCoordinator::new(
@@ -4385,9 +4321,7 @@ pub fn run_desktop_app(
     };
 
     #[cfg(feature = "store")]
-    let store_clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    #[cfg(feature = "store")]
-    let startup_now = store_clock.now().timestamp();
+    let startup_now = app_clock.now().timestamp();
 
     let ctrl = Rc::new(RefCell::new(AppController {
         settings: settings_arc,
@@ -4415,7 +4349,7 @@ pub fn run_desktop_app(
         proofread_download_cancel: None,
         error_log: error_log.clone(),
         ui_sink,
-        analytics,
+        dashboard_opened_at: None,
         #[cfg(feature = "store")]
         license_state: LicenseState::Unknown,
         #[cfg(feature = "store")]
@@ -4430,11 +4364,11 @@ pub fn run_desktop_app(
         let initial_license = store_license::init(
             Rc::downgrade(&ctrl),
             cache_path,
-            Arc::clone(&store_clock),
+            Arc::clone(&app_clock),
             error_log.clone(),
         );
         ctrl.borrow_mut()
-            .apply_license_state(initial_license, store_clock.now().timestamp());
+            .apply_license_state(initial_license, app_clock.now().timestamp());
         store_license::refresh();
         let timer = slint::Timer::default();
         timer.start(
@@ -4447,7 +4381,7 @@ pub fn run_desktop_app(
         // Honoured `--demo-license` run: set the state directly before the dashboard paints.
         // Isolated runs never call `store_license::init` / `refresh`, so no Store API call runs
         // and `license.json` is never written.
-        let now = store_clock.now().timestamp();
+        let now = app_clock.now().timestamp();
         let state = demo_license_state(demo, now);
         ctrl.borrow_mut().apply_license_state(state, now);
         None
@@ -4493,13 +4427,16 @@ pub fn run_desktop_app(
     {
         let coord = coordinator.clone();
         tray.on_copy_last_dictation(move || {
-            let _ = coord.copy_last_dictation();
+            if coord.copy_last_dictation().is_ok() {
+                crate::usage_stats::record_recovered();
+            }
         });
     }
     {
         let ctrl_w = Rc::clone(&ctrl);
         tray.on_quit_clicked(move || {
             let mut c = ctrl_w.borrow_mut();
+            c.flush_dashboard_active_time();
             c.stop_mic_test();
             c.coordinator.shutdown();
             c.overlay.shutdown();
@@ -4531,10 +4468,70 @@ pub fn run_desktop_app(
     }
 
     // Lazy dashboard: only create at startup if onboarding is incomplete, --open-dashboard was
-    // passed, or this is an isolated --demo-dashboard run.
-    if !settings.onboarding_done || open_dashboard || is_isolated {
+    // passed, or this is a --demo-dashboard run (skip for standalone --demo-crash-card).
+    if !settings.onboarding_done || open_dashboard || demo_dashboard {
         ensure_dashboard(&ctrl, initial_tab.as_deref());
     }
+
+    // Schedule the calm once-per-start crash report ask card (only when keyed + Ask + pending,
+    // or in --demo-crash-card mode).
+    let _crash_card_scheduler = if !is_isolated || demo_crash_card.is_some() {
+        let damt_services: Arc<dyn PlatformServices> =
+            Arc::clone(&ctrl.borrow().damt_platform) as Arc<dyn PlatformServices>;
+        let snap_for_card = Arc::clone(&ctrl.borrow().snapshot);
+        let ctrl_dark = Rc::clone(&ctrl);
+        let ctrl_scale = Rc::clone(&ctrl);
+        let ctrl_consent = Rc::clone(&ctrl);
+        let ctrl_save = Rc::clone(&ctrl);
+        let plat_copy = Arc::clone(&ctrl.borrow().platform);
+        Some(crate::crash_card::start(
+            CrashCardDeps {
+                damt_platform: damt_services,
+                error_log: error_log.clone(),
+                is_dictating: Rc::new(move || {
+                    snap_for_card
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .is_dictating
+                }),
+                is_dark: Rc::new(move || ctrl_dark.borrow().resolved_is_dark()),
+                ui_scale: Rc::new(move || {
+                    let s = ctrl_scale
+                        .borrow()
+                        .settings
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .ui_scale;
+                    ui_zoom_factor(s)
+                }),
+                consent: Rc::new(move || {
+                    ctrl_consent
+                        .borrow()
+                        .settings
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .crash_reports
+                }),
+                save_consent: Rc::new(move |new_consent| {
+                    let c = ctrl_save.borrow();
+                    c.settings
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .crash_reports = new_consent;
+                    c.save_settings(false);
+                    if let Some(d) = &c.dashboard {
+                        d.set_crash_reports_index(new_consent.ui_index());
+                    }
+                }),
+                copy_to_clipboard: Rc::new(move |text| {
+                    let _ = plat_copy.set_text(text, false);
+                }),
+            },
+            demo_crash_card,
+        ))
+    } else {
+        None
+    };
 
     // Preload model in background if onboarding is done (non-demo runs) and the model is cached.
     if settings.onboarding_done && !is_isolated {
@@ -4554,6 +4551,8 @@ pub fn run_desktop_app(
         error_log.log_error("run_event_loop_until_quit", err);
     }
 
+    ctrl.borrow_mut().flush_dashboard_active_time();
+    drop(_crash_card_scheduler);
     #[cfg(feature = "store")]
     store_license::clear();
     coordinator.shutdown();

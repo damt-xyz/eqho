@@ -79,19 +79,37 @@ fn main() -> ExitCode {
             attach_parent_console();
             eqho_app::app::send_toggle_ipc()
         }
+        #[cfg(feature = "crash-test")]
+        Ok(CliCommand::CrashTest { kind }) => {
+            attach_parent_console();
+            let paths = eqho_app::paths::resolve_runtime_paths();
+            let error_log = damt_app::ErrorLog::new(&paths.log_dir, "eqho");
+            damt_app::install_panic_hook(error_log);
+            let settings = eqho_core::settings::Settings::load_from_path(&paths.settings_path);
+            eqho_app::crash_reports::install(paths.config_dir, &settings);
+            eqho_app::crash_reports::run_crash_test(kind)
+        }
         Ok(CliCommand::Desktop {
             open_dashboard,
             tab,
             dll_dir,
             demo_dashboard,
             demo_license,
+            demo_crash_card,
         }) => {
             if demo_license.is_some()
                 && !eqho_app::license::demo_license_is_honoured(demo_dashboard)
             {
                 attach_parent_console();
             }
-            run_desktop_app(open_dashboard, tab, dll_dir, demo_dashboard, demo_license)
+            run_desktop_app(
+                open_dashboard,
+                tab,
+                dll_dir,
+                demo_dashboard,
+                demo_license,
+                demo_crash_card,
+            )
         }
         Err(err) => {
             attach_parent_console();

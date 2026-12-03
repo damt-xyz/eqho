@@ -6,7 +6,7 @@
 //   Step 5: Exclusive checkmarked audio ducking choice (always one checked)
 //   Step 6: Live readiness checklist ("Everything is set — let's try it") + test dictation box
 import { Theme } from "@app-theme/theme.slint";
-import { Button, ButtonKind, Dropdown, ProgressLine } from "@damt-ui/kit.slint";
+import { Button, ButtonKind, Dropdown, LinkButton, ProgressLine } from "@damt-ui/kit.slint";
 import { LanguageOption, OnboardingModelOption } from "types.slint";
 import { FlagDropdown, ScrollArea, SectionCard, ThemedTextEdit } from "components.slint";
 
@@ -223,7 +223,8 @@ export component OnboardingView inherits Rectangle {
     in-out property <int> bg-download-pct: 0;
     in-out property <string> bg-download-detail: "";
 
-    // Step 1: Strictly opt-in anonymous product analytics (PostHog EU)
+    // Step 1: Strictly opt-in anonymous daily summary usage analytics (PostHog EU)
+    in property <bool> telemetry-available: false;
     in-out property <bool> analytics-enabled: false;
     callback analytics-enabled-toggled(bool);
 
@@ -293,7 +294,7 @@ export component OnboardingView inherits Rectangle {
                         color: Theme.text;
                     }
                     Text {
-                        text: "Eqho types what you say, in any app. Everything stays on this computer — nothing you say is sent anywhere.";
+                        text: "Eqho types what you say, in any app. Everything stays on this computer. Nothing you say is sent anywhere.";
                         font-size: Theme.font-size-lg;
                         color: Theme.text;
                         wrap: word-wrap;
@@ -304,13 +305,25 @@ export component OnboardingView inherits Rectangle {
                         color: Theme.text-muted;
                         wrap: word-wrap;
                     }
-                    SoundOptionCard {
-                        title: "Share anonymous usage analytics (optional)";
-                        subtitle: "Off by default. Sends anonymous feature and hardware stats to PostHog EU to help improve Eqho — voice audio and dictated text are never sent.";
-                        checked: root.analytics-enabled;
-                        clicked => {
-                            root.analytics-enabled = !root.analytics-enabled;
-                            root.analytics-enabled-toggled(root.analytics-enabled);
+                    if root.telemetry-available : VerticalLayout {
+                        spacing: Theme.space-4;
+                        SoundOptionCard {
+                            title: "Share anonymous usage analytics (optional)";
+                            subtitle: "Off by default. Sends one anonymous daily summary of counts and settings to PostHog EU. Voice audio and dictated text are never sent.";
+                            checked: root.analytics-enabled;
+                            clicked => {
+                                root.analytics-enabled = !root.analytics-enabled;
+                                root.analytics-enabled-toggled(root.analytics-enabled);
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            LinkButton {
+                                text: "What's sent";
+                                font-size: Theme.font-size-sm;
+                                padding-y: 2px;
+                                clicked => { root.open-url("https://eqho.damt.xyz/privacy/#usage-stats"); }
+                            }
                         }
                     }
                 }

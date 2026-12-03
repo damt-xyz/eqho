@@ -4,9 +4,15 @@
 
 pub mod app;
 pub mod assets;
+pub mod build_id;
 pub mod cli;
+pub mod crash_card;
+pub mod crash_reports;
+pub mod crash_sender;
 pub mod headless;
 pub mod license;
 pub mod paths;
+pub mod posthog;
+pub mod usage_stats;
 
 pub use license::STORE_FEATURE_ENABLED;

@@ -410,6 +410,61 @@ pub fn volume_duck_level(option: &str) -> Option<f32> {
         .and_then(|(_, v)| *v)
 }
 
+/// Opt-in consent for crash reports (completely separate from usage analytics).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CrashReportsConsent {
+    /// Ask once via a calm corner card on the next start after a crash (default).
+    #[default]
+    Ask,
+    /// Send scrubbed crash reports automatically (capped at 5/day).
+    Always,
+    /// Never write or send crash reports, and delete any waiting reports.
+    Never,
+}
+
+impl CrashReportsConsent {
+    /// Leniently parse a persisted or UI string (`"ask"`, `"always"`, `"never"`).
+    #[must_use]
+    pub fn parse_lenient(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "always" | "always_send" | "always-send" => Self::Always,
+            "never" | "never_send" | "never-send" | "off" | "disabled" => Self::Never,
+            _ => Self::Ask,
+        }
+    }
+
+    /// Stable lowercase tag stored in `settings.json`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ask => "ask",
+            Self::Always => "always",
+            Self::Never => "never",
+        }
+    }
+
+    /// Settings selector index (`0` = Ask each time, `1` = Always send, `2` = Never send).
+    #[must_use]
+    pub const fn ui_index(self) -> i32 {
+        match self {
+            Self::Ask => 0,
+            Self::Always => 1,
+            Self::Never => 2,
+        }
+    }
+
+    /// Convert from Settings selector index (`0` = Ask, `1` = Always, `2` = Never).
+    #[must_use]
+    pub const fn from_ui_index(index: i32) -> Self {
+        match index {
+            1 => Self::Always,
+            2 => Self::Never,
+            _ => Self::Ask,
+        }
+    }
+}
+
 /// Normalize a dictation delivery mode string (`"live"` -> `"live"`,
 /// anything else -> `"batch"`), case-insensitively.
 pub fn normalize_delivery_mode(raw: &str) -> &'static str {
@@ -477,12 +532,12 @@ pub struct Settings {
     pub overlay_controls_enabled: bool,
     pub overlay_controls_pinned: bool,
     pub recent_languages: Vec<String>,
-    /// Strictly opt-in anonymous product analytics (PostHog EU). Defaults to `false`.
+    /// Strictly opt-in anonymous daily summary usage analytics (PostHog EU). Defaults to `false`.
     #[serde(default)]
     pub analytics_enabled: bool,
-    /// Random local UUID v4 used only when `analytics_enabled` is `true` (cleared when disabled).
+    /// Opt-in crash-report consent (`ask` | `always` | `never`). Separate from usage analytics.
     #[serde(default)]
-    pub analytics_distinct_id: String,
+    pub crash_reports: CrashReportsConsent,
     /// Opt-in local lightweight LLM proofreading for dictation cleanup & self-corrections.
     #[serde(default)]
     pub proofread_enabled: bool,
@@ -550,7 +605,7 @@ impl Default for Settings {
             overlay_controls_pinned: false,
             recent_languages: Vec::new(),
             analytics_enabled: false,
-            analytics_distinct_id: String::new(),
+            crash_reports: CrashReportsConsent::Ask,
             proofread_enabled: false,
             proofread_mode: "light".to_owned(),
             proofread_model: crate::proofread::DEFAULT_PROOFREAD_MODEL.to_owned(),
@@ -763,8 +818,9 @@ impl Settings {
         if let Some(v) = obj.get("analytics_enabled") {
             s.analytics_enabled = coerce_bool(v, s.analytics_enabled);
         }
-        if let Some(v) = obj.get("analytics_distinct_id") {
-            s.analytics_distinct_id = coerce_string(v, &s.analytics_distinct_id);
+        if let Some(v) = obj.get("crash_reports") {
+            let raw = coerce_string(v, s.crash_reports.as_str());
+            s.crash_reports = CrashReportsConsent::parse_lenient(&raw);
         }
         if let Some(v) = obj.get("proofread_enabled") {
             s.proofread_enabled = coerce_bool(v, s.proofread_enabled);
@@ -1521,7 +1577,7 @@ mod tests {
     fn first_run_hardware_defaults_toggle_live_text_by_gpu_vs_cpu_and_analytics_defaults_off() {
         let mut gpu_settings = Settings::default();
         assert!(!gpu_settings.analytics_enabled);
-        assert!(gpu_settings.analytics_distinct_id.is_empty());
+        assert_eq!(gpu_settings.crash_reports, CrashReportsConsent::Ask);
 
         gpu_settings.apply_first_run_hardware_defaults(crate::modelpick::HardwareSpecs {
             gpu_vram_mb: 8 * 1024,
@@ -1540,21 +1596,28 @@ mod tests {
         });
         assert!(!cpu_settings.overlay_show_text);
 
-        // Existing persisted settings with explicit opt-in or live-text preference round-trip intact.
-        let dir = temp_dir("v095_defaults");
+        // Existing persisted settings with explicit opt-in or crash consent round-trip intact.
+        let dir = temp_dir("v096_defaults");
         let path = dir.join("settings.json");
         cpu_settings.overlay_show_text = true;
         cpu_settings.analytics_enabled = true;
-        cpu_settings.analytics_distinct_id = "550e8400-e29b-41d4-a716-446655440000".to_owned();
+        cpu_settings.crash_reports = CrashReportsConsent::Always;
         cpu_settings.save_to_path(&path).unwrap();
 
         let reloaded = Settings::load_from_path(&path);
         assert!(reloaded.overlay_show_text);
         assert!(reloaded.analytics_enabled);
-        assert_eq!(
-            reloaded.analytics_distinct_id,
-            "550e8400-e29b-41d4-a716-446655440000"
-        );
+        assert_eq!(reloaded.crash_reports, CrashReportsConsent::Always);
+        // Legacy analytics_distinct_id from 0.9.5 is ignored cleanly and never persisted back.
+        let legacy: Value = serde_json::from_str(
+            r#"{"analytics_enabled": true, "analytics_distinct_id": "550e8400-e29b-41d4-a716-446655440000", "crash_reports": "NEVER"}"#,
+        )
+        .unwrap();
+        let parsed = Settings::from_json_object(legacy.as_object().unwrap());
+        assert!(parsed.analytics_enabled);
+        assert_eq!(parsed.crash_reports, CrashReportsConsent::Never);
+        let serialized = serde_json::to_string(&parsed).unwrap();
+        assert!(!serialized.contains("analytics_distinct_id"));
         let _ = fs::remove_dir_all(&dir);
     }
 

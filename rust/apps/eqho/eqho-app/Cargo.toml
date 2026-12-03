@@ -14,6 +14,7 @@ path = "src/main.rs"
 [features]
 default = []
 store = ["damt-platform-win/store"]
+crash-test = []
 
 [dependencies]
 damt-app.workspace = true

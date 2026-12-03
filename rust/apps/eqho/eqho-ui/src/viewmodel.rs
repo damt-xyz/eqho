@@ -1535,6 +1535,7 @@ pub fn apply_settings_to_window_with_specs(
     #[cfg(not(windows))]
     window.set_autostart_label("Start at login".into());
     window.set_analytics_enabled(settings.analytics_enabled);
+    window.set_crash_reports_index(settings.crash_reports.ui_index());
 
     sync_overlay_settings_to_window(window, settings);
 

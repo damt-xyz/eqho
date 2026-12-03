@@ -1,0 +1,292 @@
+// Crash-report ask card: a calm corner card shown once on the next start after a crash
+// while crash-report consent is "Ask each time". Never an alarm: no attention colour, no
+// warning icon, and Send / Don't send use equal-weight outline buttons at the same width.
+import { Theme } from "@app-theme/theme.slint";
+import { Button, ButtonKind, CloseButton, Card, LinkButton, Check } from "@damt-ui/kit.slint";
+
+// One pending report as the preview shows it: its ID and the exact JSON that would be sent.
+export struct CrashPreviewItem {
+    report-id: string,
+    id-line: string,
+    text: string,
+}
+
+// Plain square check box with its label; clicking anywhere on the row toggles.
+component CheckRow inherits Rectangle {
+    in property <string> text;
+    in-out property <bool> checked;
+    callback toggled(bool);
+    accessible-role: checkbox;
+    accessible-label: root.text;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.checked = !root.checked; root.toggled(root.checked); }
+    min-height: row.preferred-height;
+
+    row := HorizontalLayout {
+        spacing: Theme.space-8;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 16px;
+                height: 16px;
+                border-radius: 3px;
+                border-width: root.checked ? 0px : 1px;
+                border-color: Theme.text-muted;
+                background: root.checked ? Theme.accent : transparent;
+                if root.checked : Check {
+                    x: 3px;
+                    y: 4px;
+                    stroke: Theme.on-accent;
+                }
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: Theme.font-size-label;
+            color: Theme.text;
+            wrap: word-wrap;
+            vertical-alignment: center;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.checked = !root.checked; root.toggled(root.checked); }
+    }
+}
+
+export component CrashReportCard inherits Window {
+    in property <string> mono-font-family: "Consolas";
+    in property <string> heading: "Eqho closed unexpectedly";
+    in property <string> body: "A crash report helps fix this. It contains the error, Eqho's version and your system version, and nothing personal.";
+    in property <string> count-text: "";
+    in property <string> see-what-label: "See what's in it";
+    in property <string> dont-ask-label: "Don't ask again";
+    in property <string> send-label: "Send";
+    in property <string> dont-send-label: "Don't send";
+    in property <string> close-label: "Close";
+    in property <string> preview-title: "What will be sent";
+    in property <string> preview-help: "This is the exact report Eqho will send. The Report ID is random and is only used if you ever ask us to delete this report.";
+    in property <string> copy-label: "Copy ID";
+    in property <string> back-label: "Back";
+    in property <[CrashPreviewItem]> reports: [];
+    in-out property <bool> dont-ask-again: false;
+    in-out property <bool> show-preview: false;
+    out property <string> copied-id;
+
+    // Send = true, Don't send = false; `dont-ask-again` carries the checkbox state.
+    callback decided(bool);
+    // Dismissed without a choice: pending reports stay on disk for next start.
+    callback closed();
+    // Emitted when preview opens/closes or height changes so host resizes/repositions window.
+    callback layout-changed();
+    // Copy ID clicked: host can also copy via native clipboard service.
+    callback copy-id-requested(string);
+
+    in property <length> preview-height: 220px;
+    in property <length> card-inset: 16px;
+    out property <length> content-height: frame.preferred-height;
+    changed content-height => { root.layout-changed(); }
+
+    no-frame: true;
+    always-on-top: true;
+    background: root.card-inset == 0 ? Theme.surface : transparent;
+    width: 368px + 2 * root.card-inset;
+
+    send-measure := Text { visible: false; x: 0; y: 0; text: root.send-label; font-size: Theme.font-size-label; font-weight: 600; }
+    dont-measure := Text { visible: false; x: 0; y: 0; text: root.dont-send-label; font-size: Theme.font-size-label; font-weight: 600; }
+    property <length> button-width: max(send-measure.preferred-width, dont-measure.preferred-width) + 24px;
+    property <bool> side-by-side: 340px >= 2 * root.button-width + 8px;
+
+    clip := TextInput {
+        visible: false;
+        read-only: true;
+        x: 0;
+        y: 0;
+        width: 1px;
+        height: 1px;
+    }
+
+    function copy-id(id: string) {
+        root.copied-id = id;
+        clip.text = id;
+        clip.select-all();
+        clip.copy();
+        clip.clear-selection();
+        root.copy-id-requested(id);
+    }
+
+    frame := VerticalLayout {
+        padding: root.card-inset;
+        Card {
+            shadow: root.card-inset > 0;
+            VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 12px;
+                padding-bottom: 12px;
+                spacing: Theme.space-8;
+
+                HorizontalLayout {
+                    spacing: Theme.space-4;
+                    Text {
+                        text: root.show-preview ? root.preview-title : root.heading;
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        CloseButton {
+                            accessible-name: root.close-label;
+                            clicked => { root.closed(); }
+                        }
+                    }
+                }
+
+                if !root.show-preview : VerticalLayout {
+                    spacing: Theme.space-8;
+                    VerticalLayout {
+                        spacing: Theme.space-4;
+                        Text {
+                            text: root.body;
+                            font-size: Theme.font-size-label;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                        if root.count-text != "" : Text {
+                            text: root.count-text;
+                            font-size: Theme.font-size-label;
+                            color: Theme.text-muted;
+                            wrap: word-wrap;
+                        }
+                        HorizontalLayout {
+                            alignment: start;
+                            LinkButton {
+                                text: root.see-what-label;
+                                padding-y: 2px;
+                                clicked => { root.show-preview = true; root.layout-changed(); }
+                            }
+                        }
+                    }
+                    CheckRow {
+                        text: root.dont-ask-label;
+                        checked <=> root.dont-ask-again;
+                    }
+                    if root.side-by-side : HorizontalLayout {
+                        spacing: Theme.space-8;
+                        alignment: start;
+                        Button {
+                            text: root.send-label;
+                            kind: ButtonKind.outline;
+                            fixed-width: root.button-width;
+                            clicked => { root.decided(true); }
+                        }
+                        Button {
+                            text: root.dont-send-label;
+                            kind: ButtonKind.outline;
+                            fixed-width: root.button-width;
+                            clicked => { root.decided(false); }
+                        }
+                    }
+                    if !root.side-by-side : VerticalLayout {
+                        spacing: Theme.space-8;
+                        Button {
+                            text: root.send-label;
+                            kind: ButtonKind.outline;
+                            horizontal-stretch: 1;
+                            clicked => { root.decided(true); }
+                        }
+                        Button {
+                            text: root.dont-send-label;
+                            kind: ButtonKind.outline;
+                            horizontal-stretch: 1;
+                            clicked => { root.decided(false); }
+                        }
+                    }
+                }
+
+                if root.show-preview : VerticalLayout {
+                    spacing: Theme.space-8;
+                    Text {
+                        text: root.preview-help;
+                        font-size: Theme.font-size-label;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+                    Rectangle {
+                        height: root.preview-height;
+                        border-radius: 4px;
+                        border-width: 1px;
+                        border-color: Theme.border;
+                        background: Theme.bg;
+                        clip: true;
+                        flick := Flickable {
+                            x: 1px;
+                            y: 1px;
+                            width: parent.width - 2px;
+                            height: parent.height - 2px;
+                            content-height: list.preferred-height;
+                            content-width: self.width;
+                            list := VerticalLayout {
+                                width: flick.width;
+                                padding: 8px;
+                                padding-right: 12px;
+                                spacing: Theme.space-10;
+                                for item in root.reports : VerticalLayout {
+                                    spacing: Theme.space-4;
+                                    Text {
+                                        text: item.id-line;
+                                        font-size: Theme.font-size-help;
+                                        font-weight: 600;
+                                        color: Theme.text;
+                                        wrap: char-wrap;
+                                    }
+                                    HorizontalLayout {
+                                        alignment: start;
+                                        Button {
+                                            kind: ButtonKind.outline;
+                                            text: root.copy-label;
+                                            font-size: Theme.font-size-help;
+                                            padding-y: 2px;
+                                            padding-x: 8px;
+                                            clicked => { root.copy-id(item.report-id); }
+                                        }
+                                    }
+                                    Text {
+                                        text: item.text;
+                                        font-family: root.mono-font-family;
+                                        font-size: 11px;
+                                        color: Theme.text;
+                                        wrap: char-wrap;
+                                    }
+                                }
+                            }
+                        }
+                        if flick.content-height > flick.height : Rectangle {
+                            x: parent.width - 5px;
+                            width: 3px;
+                            border-radius: 1.5px;
+                            background: Theme.text-muted;
+                            opacity: 0.6;
+                            height: max(16px, flick.height * flick.height / flick.content-height);
+                            y: 1px + (flick.height - self.height) * (-flick.content-y) / max(1px, flick.content-height - flick.height);
+                        }
+                    }
+                    HorizontalLayout {
+                        alignment: start;
+                        Button {
+                            kind: ButtonKind.outline;
+                            text: root.back-label;
+                            padding-y: 4px;
+                            clicked => { root.show-preview = false; root.layout-changed(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
