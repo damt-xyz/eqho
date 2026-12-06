@@ -283,111 +283,49 @@ pub struct LanguageEntry {
     pub tier: LanguageTier,
 }
 
-/// All 99 supported Whisper languages across three honesty tiers
-/// (13 Tuned, 20 Strong, 66 Experimental), matching Eqho 0.8.11 verbatim.
+/// All 35 empirically verified languages across two honesty tiers:
+/// - `Tuned` (19): strong accuracy on GPU (`Large v3 Turbo`) and solid CPU performance
+///   (`Parakeet TDT v3` or `Small Q5`).
+/// - `Strong` (16): strong accuracy (<= 14.6% WER) on GPU (`Large v3 Turbo`), recommended
+///   with a dedicated GPU rather than CPU-only models.
 pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
-    // Tuned (13)
+    // Tuned: GPU + CPU ready (19)
     LanguageEntry { code: "en", name: "English", tier: LanguageTier::Tuned },
     LanguageEntry { code: "es", name: "Spanish", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "de", name: "German", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "it", name: "Italian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "pt", name: "Portuguese", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "fr", name: "French", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "nl", name: "Dutch", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "pl", name: "Polish", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "ru", name: "Russian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "uk", name: "Ukrainian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "bg", name: "Bulgarian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "sk", name: "Slovak", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "hr", name: "Croatian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "ca", name: "Catalan", tier: LanguageTier::Tuned },
     LanguageEntry { code: "zh", name: "Mandarin", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ja", name: "Japanese", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ko", name: "Korean", tier: LanguageTier::Tuned },
     LanguageEntry { code: "vi", name: "Vietnamese", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "ar", name: "Arabic", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "uk", name: "Ukrainian", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "fr", name: "French", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "de", name: "German", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "pt", name: "Portuguese", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "ru", name: "Russian", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "it", name: "Italian", tier: LanguageTier::Tuned },
-    // Strong (20)
-    LanguageEntry { code: "nl", name: "Dutch", tier: LanguageTier::Strong },
-    LanguageEntry { code: "pl", name: "Polish", tier: LanguageTier::Strong },
+    LanguageEntry { code: "id", name: "Indonesian", tier: LanguageTier::Tuned },
+    // Strong: GPU recommended (16)
+    LanguageEntry { code: "ar", name: "Arabic", tier: LanguageTier::Strong },
     LanguageEntry { code: "tr", name: "Turkish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "sv", name: "Swedish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "da", name: "Danish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "no", name: "Norwegian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "ms", name: "Malay", tier: LanguageTier::Strong },
+    LanguageEntry { code: "gl", name: "Galician", tier: LanguageTier::Strong },
+    LanguageEntry { code: "tl", name: "Tagalog", tier: LanguageTier::Strong },
     LanguageEntry { code: "fi", name: "Finnish", tier: LanguageTier::Strong },
     LanguageEntry { code: "cs", name: "Czech", tier: LanguageTier::Strong },
+    LanguageEntry { code: "sv", name: "Swedish", tier: LanguageTier::Strong },
     LanguageEntry { code: "ro", name: "Romanian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "hu", name: "Hungarian", tier: LanguageTier::Strong },
     LanguageEntry { code: "el", name: "Greek", tier: LanguageTier::Strong },
-    LanguageEntry { code: "bg", name: "Bulgarian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "hr", name: "Croatian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "sk", name: "Slovak", tier: LanguageTier::Strong },
-    LanguageEntry { code: "ca", name: "Catalan", tier: LanguageTier::Strong },
-    LanguageEntry { code: "hi", name: "Hindi", tier: LanguageTier::Strong },
-    LanguageEntry { code: "id", name: "Indonesian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "ms", name: "Malay", tier: LanguageTier::Strong },
-    LanguageEntry { code: "th", name: "Thai", tier: LanguageTier::Strong },
-    LanguageEntry { code: "he", name: "Hebrew", tier: LanguageTier::Strong },
-    // Experimental (66)
-    LanguageEntry { code: "af", name: "Afrikaans", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sq", name: "Albanian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "am", name: "Amharic", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "hy", name: "Armenian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "as", name: "Assamese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "az", name: "Azerbaijani", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ba", name: "Bashkir", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "eu", name: "Basque", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "be", name: "Belarusian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "bn", name: "Bengali", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "bs", name: "Bosnian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "br", name: "Breton", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "my", name: "Burmese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "et", name: "Estonian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "fo", name: "Faroese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "gl", name: "Galician", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ka", name: "Georgian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "gu", name: "Gujarati", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ht", name: "Haitian Creole", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ha", name: "Hausa", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "haw", name: "Hawaiian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "is", name: "Icelandic", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "jw", name: "Javanese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "kn", name: "Kannada", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "kk", name: "Kazakh", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "km", name: "Khmer", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "lo", name: "Lao", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "la", name: "Latin", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "lv", name: "Latvian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ln", name: "Lingala", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "lt", name: "Lithuanian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "lb", name: "Luxembourgish", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mk", name: "Macedonian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mg", name: "Malagasy", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ml", name: "Malayalam", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mt", name: "Maltese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mi", name: "Māori", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mr", name: "Marathi", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mn", name: "Mongolian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ne", name: "Nepali", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "nn", name: "Norwegian Nynorsk", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "oc", name: "Occitan", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ps", name: "Pashto", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "fa", name: "Persian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "pa", name: "Punjabi", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sa", name: "Sanskrit", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sr", name: "Serbian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sn", name: "Shona", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sd", name: "Sindhi", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "si", name: "Sinhala", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sl", name: "Slovenian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "so", name: "Somali", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "su", name: "Sundanese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sw", name: "Swahili", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "tl", name: "Tagalog", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "tg", name: "Tajik", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ta", name: "Tamil", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "tt", name: "Tatar", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "te", name: "Telugu", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "bo", name: "Tibetan", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "tk", name: "Turkmen", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ur", name: "Urdu", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "uz", name: "Uzbek", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "cy", name: "Welsh", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "yi", name: "Yiddish", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "yo", name: "Yoruba", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "da", name: "Danish", tier: LanguageTier::Strong },
+    LanguageEntry { code: "is", name: "Icelandic", tier: LanguageTier::Strong },
+    LanguageEntry { code: "no", name: "Norwegian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "mk", name: "Macedonian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "sr", name: "Serbian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "bs", name: "Bosnian", tier: LanguageTier::Strong },
 ];
 
 pub fn supported_language_name(code: &str) -> Option<&'static str> {
@@ -893,6 +831,14 @@ impl Settings {
             crate::proofread::normalize_proofread_mode(&self.proofread_mode).to_owned();
         self.proofread_model =
             crate::proofread::normalize_proofread_model(&self.proofread_model).to_owned();
+        let norm_lang = self.language.trim().to_ascii_lowercase();
+        if supported_language_name(&norm_lang).is_some() {
+            self.language = norm_lang;
+        } else {
+            self.language = "en".to_owned();
+        }
+        self.recent_languages
+            .retain(|c| supported_language_name(c).is_some());
     }
 
     /// Capture the current overlay settings into a sanitized [`OverlayPreset`].
@@ -1301,7 +1247,7 @@ mod tests {
 
     #[test]
     fn language_tiers_have_exact_counts_and_unique_codes() {
-        assert_eq!(LANGUAGE_TIERS.len(), 99);
+        assert_eq!(LANGUAGE_TIERS.len(), 35);
         let tuned = LANGUAGE_TIERS
             .iter()
             .filter(|e| e.tier == LanguageTier::Tuned)
@@ -1314,15 +1260,30 @@ mod tests {
             .iter()
             .filter(|e| e.tier == LanguageTier::Experimental)
             .count();
-        assert_eq!(tuned, 13);
-        assert_eq!(strong, 20);
-        assert_eq!(exp, 66);
+        assert_eq!(tuned, 19);
+        assert_eq!(strong, 16);
+        assert_eq!(exp, 0);
 
         let codes: HashSet<&str> = LANGUAGE_TIERS.iter().map(|e| e.code).collect();
-        assert_eq!(codes.len(), 99);
+        assert_eq!(codes.len(), 35);
         assert_eq!(supported_language_name("en"), Some("English"));
-        assert_eq!(supported_language_name("mi"), Some("Māori"));
+        assert_eq!(supported_language_name("mk"), Some("Macedonian"));
+        assert_eq!(supported_language_name("fo"), None);
         assert_eq!(supported_language_name("xx"), None);
+    }
+
+    #[test]
+    fn legacy_removed_language_falls_back_to_english_on_load() {
+        let dir = temp_dir("legacy_lang");
+        let path = dir.join("settings.json");
+        fs::write(
+            &path,
+            r#"{"language": "mi", "recent_languages": ["de", "fo", "mk", "hi"]}"#,
+        )
+        .unwrap();
+        let s = Settings::load_from_path(&path);
+        assert_eq!(s.language, "en");
+        assert_eq!(s.recent_languages, vec!["de".to_owned(), "mk".to_owned()]);
     }
 
     #[test]

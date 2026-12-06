@@ -57,10 +57,10 @@ pub const QUALITY_TIERS_MULTI_GPU: [(&str, &str, &str); 4] = [
 
 /// Ordered 4-tier plain-English Quality mapping for Multilingual (`!= "en"`) on CPU-only PCs/engines.
 pub const QUALITY_TIERS_MULTI_CPU: [(&str, &str, &str); 4] = [
-    ("base-q5", "Fast", "Ultra-light 60 MB · 99 languages on any CPU"),
-    ("small-q5", "Balanced", "190 MB · quantized Whisper · 99 languages"),
-    ("parakeet-tdt-v3", "High", "640 MB · Parakeet TDT · 25 European languages"),
-    ("small", "Best", "970 MB · full-precision Whisper · 99 languages"),
+    ("base-q5", "Fast", "Ultra-light 60 MB · 35 languages on any CPU"),
+    ("small-q5", "Balanced", "190 MB · quantized Whisper · 35 languages"),
+    ("parakeet-tdt-v3", "High", "640 MB · Parakeet TDT · 16 European languages"),
+    ("small", "Best", "970 MB · full-precision Whisper · 35 languages"),
 ];
 
 /// Backward-compatible alias for Multilingual GPU tiers.
@@ -193,15 +193,15 @@ pub fn model_tagline(model_key: &str) -> &'static str {
         "moonshine-base.en" => "Moonshine Base · fast, accurate short-form English on CPU",
         "moonshine-tiny.en" => "Moonshine Tiny · sub-200ms instant English on any laptop",
         "small.en-q5" => "Quantized Whisper English · light on any processor",
-        "large-v3-turbo" => "Top 99-language accuracy & speed · built for GPUs",
+        "large-v3-turbo" => "Top 35-language accuracy & speed · built for GPUs",
         "large-v3-turbo-q5" => "Near-top multilingual accuracy · compact GPU footprint",
-        "medium" => "Classic full-precision Whisper Medium · 99 languages",
-        "parakeet-tdt-v3" => "NVIDIA Parakeet TDT · blazing CPU speed for 25 European languages",
+        "medium" => "Classic full-precision Whisper Medium · 35 languages",
+        "parakeet-tdt-v3" => "NVIDIA Parakeet TDT · blazing CPU speed for 16 European languages",
         "large-v3" => "Full Whisper Large v3 · maximum multilingual detail",
         "small-q5" => "Balanced multilingual speed & accuracy on CPU or GPU",
-        "base-q5" => "Ultra-light 99-language model · runs on any laptop",
-        "small" => "Standard full-precision Small · 99 languages",
-        "base" => "Compact standard Base · 99 languages",
+        "base-q5" => "Ultra-light 35-language model · runs on any laptop",
+        "small" => "Standard full-precision Small · 35 languages",
+        "base" => "Compact standard Base · 35 languages",
         "tiny" => "Smallest Whisper footprint · fast on older CPUs",
         _ => "Offline speech recognition model",
     }
@@ -283,13 +283,13 @@ pub fn model_hardware_meta(model_key: &str) -> (bool, &'static str) {
         "medium" => (true, "GPU model: classic full-precision Whisper Medium"),
         "large-v3" => (true, "GPU model: largest Whisper model (8 GB+ VRAM recommended)"),
         "parakeet-tdt-v2" => (false, "ONNX CPU model: blazing 20x real-time English on laptops, no GPU needed"),
-        "parakeet-tdt-v3" => (false, "ONNX CPU model: blazing 20x real-time across 25 European languages"),
+        "parakeet-tdt-v3" => (false, "ONNX CPU model: blazing 20x real-time across 16 verified European languages"),
         "moonshine-base.en" => (false, "ONNX CPU model: fast, low-latency short-form English on any laptop"),
         "moonshine-tiny.en" => (false, "ONNX CPU model: ultra-light sub-200ms English for older CPUs"),
         "distil-small.en" => (false, "CPU model: runs smoothly on processor or GPU"),
         "small.en-q5" => (false, "CPU model: quantized Whisper English tuned for processor speed"),
         "small-q5" => (false, "CPU model: quantized multilingual Whisper tuned for CPU speed"),
-        "base-q5" => (false, "CPU model: ultra-lightweight 99-language Whisper for any laptop"),
+        "base-q5" => (false, "CPU model: ultra-lightweight 35-language Whisper for any laptop"),
         "small" => (false, "CPU model: standard full-precision multilingual Whisper"),
         "base" => (false, "CPU model: lightweight standard multilingual Whisper"),
         "tiny" => (false, "CPU model: smallest Whisper multilingual model"),
@@ -626,7 +626,7 @@ pub fn build_model_cards_for_specs(
             let size_label = model_size_label(m.size_mb);
             let scope_label = if is_onnx_speech_model(m.key) {
                 if m.key == "parakeet-tdt-v3" {
-                    "25 EU langs · ONNX".to_owned()
+                    "16 EU langs · ONNX".to_owned()
                 } else {
                     format!("{lang_kind} · ONNX")
                 }
@@ -637,7 +637,7 @@ pub fn build_model_cards_for_specs(
             };
             let detail = if is_onnx_speech_model(m.key) {
                 let scope = if m.key == "parakeet-tdt-v3" {
-                    "25 EU langs"
+                    "16 EU langs"
                 } else {
                     lang_kind
                 };
@@ -1066,7 +1066,7 @@ pub fn format_paste_rules_text(map: &BTreeMap<String, String>) -> String {
         .join("\n")
 }
 
-/// Display names for all 99 supported Whisper languages in tier order.
+/// Display names for all 35 verified languages in tier order.
 pub fn language_display_names() -> Vec<String> {
     LANGUAGE_TIERS
         .iter()
@@ -1074,7 +1074,7 @@ pub fn language_display_names() -> Vec<String> {
         .collect()
 }
 
-/// Build Slint `LanguageOption` rows with crisp country flags for all 99 supported languages.
+/// Build Slint `LanguageOption` rows with crisp country flags for all 35 verified languages.
 pub fn build_language_options() -> Vec<LanguageOption> {
     LANGUAGE_TIERS
         .iter()
@@ -1140,10 +1140,10 @@ pub fn build_onboarding_model_options_for_specs(
         ]
     } else {
         [
-            ("base-q5", "Lightest 99-language Whisper: any CPU"),
-            ("small-q5", "Balanced 99-language Whisper on CPU"),
-            ("parakeet-tdt-v3", "Blazing CPU speed (25 European languages)"),
-            ("small", "Full-precision Whisper Small (99 languages)"),
+            ("base-q5", "Lightest 35-language Whisper: any CPU"),
+            ("small-q5", "Balanced 35-language Whisper on CPU"),
+            ("parakeet-tdt-v3", "Blazing CPU speed (16 verified European languages)"),
+            ("small", "Full-precision Whisper Small (35 languages)"),
         ]
     };
 

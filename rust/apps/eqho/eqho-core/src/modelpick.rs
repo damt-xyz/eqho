@@ -159,7 +159,7 @@ pub fn recommend_multilingual_model_for_specs(specs: HardwareSpecs) -> &'static 
 /// - `GpuMid` (3-5.5 GiB VRAM, e.g. 4 GB laptop GPU or 8 GB Apple Silicon): `large-v3-turbo-q5`
 /// - `GpuEntry` (2-3 GiB VRAM): `small.en-q5` (EN) / `small-q5` (multi)
 /// - `CpuFast` (>= 4 threads, AVX2/ARM64, >= 2 GiB RAM, incl. laptop iGPUs):
-///   `parakeet-tdt-v2` (EN), `parakeet-tdt-v3` (25 European languages), or `small-q5` (non-EU)
+///   `parakeet-tdt-v2` (EN), `parakeet-tdt-v3` (16 verified European languages), or `small-q5` (others)
 /// - `CpuLight` (older non-AVX2 CPU, < 4 threads, or tight RAM):
 ///   `moonshine-tiny.en` (EN) / `base-q5` (non-EN)
 #[must_use]

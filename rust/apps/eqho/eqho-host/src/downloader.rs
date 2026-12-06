@@ -206,7 +206,13 @@ pub fn download_ggml_model_cancellable(
                 };
                 on_progress(&label, combined_frac);
             };
-            download_https_to_file(file.download_url, &dest, cancel, &mut file_progress)?;
+            download_https_to_file(
+                file.download_url,
+                &dest,
+                file.min_bytes,
+                cancel,
+                &mut file_progress,
+            )?;
             completed_weight += file_weight;
         }
         return Ok(target_dir);
@@ -220,7 +226,13 @@ pub fn download_ggml_model_cancellable(
         return Ok(target);
     }
 
-    download_https_to_file(info.download_url, &target, cancel, on_progress)?;
+    download_https_to_file(
+        info.download_url,
+        &target,
+        MIN_CACHED_MODEL_BYTES,
+        cancel,
+        on_progress,
+    )?;
     Ok(target)
 }
 
@@ -246,7 +258,13 @@ pub fn download_proofread_model_cancellable(
     let info = proofread_model_info(model_key)
         .ok_or_else(|| HostError::DownloadFailed(format!("unknown proofread model: {model_key}")))?;
 
-    download_https_to_file(info.download_url, &target, cancel, on_progress)?;
+    download_https_to_file(
+        info.download_url,
+        &target,
+        MIN_CACHED_MODEL_BYTES,
+        cancel,
+        on_progress,
+    )?;
     Ok(target)
 }
 
@@ -254,6 +272,7 @@ pub fn download_proofread_model_cancellable(
 fn download_https_to_file(
     url: &str,
     target: &Path,
+    min_bytes: u64,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(&str, Option<f32>),
 ) -> Result<(), HostError> {
@@ -496,6 +515,13 @@ fn download_https_to_file(
         writer.get_ref().sync_all()?;
     }
 
+    let final_size = std::fs::metadata(&tmp_path).map(|m| m.len()).unwrap_or(0);
+    if final_size < min_bytes {
+        return Err(HostError::DownloadFailed(format!(
+            "downloaded file is unexpectedly small ({final_size} bytes, expected at least {min_bytes})"
+        )));
+    }
+
     if target.exists() {
         let _ = std::fs::remove_file(target);
     }
@@ -568,6 +594,7 @@ impl Drop for UnixTempFileGuard {
 fn download_https_to_file(
     url: &str,
     target: &Path,
+    min_bytes: u64,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(&str, Option<f32>),
 ) -> Result<(), HostError> {
@@ -689,9 +716,9 @@ fn download_https_to_file(
     }
 
     let final_size = std::fs::metadata(&tmp_path).map(|m| m.len()).unwrap_or(0);
-    if final_size < MIN_CACHED_MODEL_BYTES {
+    if final_size < min_bytes {
         return Err(HostError::DownloadFailed(format!(
-            "downloaded model is unexpectedly small ({final_size} bytes)"
+            "downloaded file is unexpectedly small ({final_size} bytes, expected at least {min_bytes})"
         )));
     }
 
@@ -792,9 +819,14 @@ mod tests {
         std::fs::create_dir_all(&tmp).unwrap();
         let target = tmp.join("ggml-tiny.bin");
         let cancel = AtomicBool::new(false);
-        let err =
-            download_https_to_file("http://example.invalid/model.bin", &target, &cancel, &mut |_, _| {})
-                .unwrap_err();
+        let err = download_https_to_file(
+            "http://example.invalid/model.bin",
+            &target,
+            MIN_CACHED_MODEL_BYTES,
+            &cancel,
+            &mut |_, _| {},
+        )
+        .unwrap_err();
         assert!(matches!(err, HostError::InvalidUrl(_)), "unexpected error: {err:?}");
         let _ = std::fs::remove_dir_all(&tmp);
     }
@@ -812,6 +844,7 @@ mod tests {
         let err = download_https_to_file(
             "https://example.invalid/ggml-tiny.bin",
             &target,
+            MIN_CACHED_MODEL_BYTES,
             &cancel,
             &mut |_, _| {
                 cancel.store(true, Ordering::Release);

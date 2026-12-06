@@ -2783,7 +2783,11 @@ fn run_overlay_thread(
     };
     let bar_layout = UnderbarLayout::compute(false);
     let bar_placement = underbar::calc_underbar_placement(pill_rect, bar_layout.width, area);
-    let popup_layout = LangPopupLayout::compute(99, &config.recent_languages, 0);
+    let popup_layout = LangPopupLayout::compute(
+        eqho_core::settings::LANGUAGE_TIERS.len(),
+        &config.recent_languages,
+        0,
+    );
     let popup_rect = underbar::calc_lang_popup_rect(
         bar_placement.bar_rect,
         bar_layout.language,

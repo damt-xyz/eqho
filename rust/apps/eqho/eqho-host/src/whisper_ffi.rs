@@ -276,6 +276,7 @@ unsafe fn load_sym<T: Copy>(lib: &Library, name: &'static str) -> Result<T, Host
 
 impl WhisperApi {
     fn load(dll_dir: &Path) -> Result<Self, HostError> {
+        set_windows_dll_directory(dll_dir)?;
         let ggml_base_lib = preload_ggml_base(dll_dir);
         let ggml_lib = load_ggml_dynamic_backends(dll_dir);
         let lib = load_whisper_library(dll_dir)?;
@@ -421,7 +422,7 @@ fn load_ggml_dynamic_backends(dll_dir: &Path) -> Option<Library> {
 }
 
 #[cfg(windows)]
-fn load_whisper_library(dll_dir: &Path) -> Result<Library, HostError> {
+fn set_windows_dll_directory(dll_dir: &Path) -> Result<(), HostError> {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::System::LibraryLoader::SetDllDirectoryW;
     use windows::core::PCWSTR;
@@ -433,12 +434,24 @@ fn load_whisper_library(dll_dir: &Path) -> Result<Library, HostError> {
         .chain(std::iter::once(0))
         .collect();
 
-    // SAFETY: `wide_dir` is a valid null-terminated UTF-16 path.
+    // SAFETY: `wide_dir` is a valid null-terminated UTF-16 path. Calling this before
+    // `load_ggml_dynamic_backends` ensures `ggml.dll` and `ggml-vulkan.dll` resolve sibling
+    // `ggml-base.dll` even when the process working directory differs from `dll_dir`.
     unsafe {
         SetDllDirectoryW(PCWSTR(wide_dir.as_ptr()))
             .map_err(|e| HostError::DllDirSetup(e.to_string()))?;
     }
+    Ok(())
+}
 
+#[cfg(not(windows))]
+fn set_windows_dll_directory(_dll_dir: &Path) -> Result<(), HostError> {
+    Ok(())
+}
+
+#[cfg(windows)]
+fn load_whisper_library(dll_dir: &Path) -> Result<Library, HostError> {
+    let abs_dir = std::fs::canonicalize(dll_dir).unwrap_or_else(|_| dll_dir.to_path_buf());
     let dll_path = abs_dir.join("whisper.dll");
     let path_str = dll_path.display().to_string();
     // SAFETY: Loading `whisper.dll` from the validated `dll_dir` directory.

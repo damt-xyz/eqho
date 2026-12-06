@@ -170,13 +170,14 @@ const MOONSHINE_TINY_EN_FILES: &[ModelFile] = &[
     },
 ];
 
-/// ISO 639-1 codes supported natively by NVIDIA Parakeet TDT 0.6B v3 (25 European languages).
+/// ISO 639-1 codes empirically verified on NVIDIA Parakeet TDT 0.6B v3 (16 European languages,
+/// <= 21.4% WER on FLEURS). Excludes languages where Parakeet v3 tested weak (da 24%, sv 31%,
+/// hu 31%, lt 32%, sl 42%, el 43%, mt 45%, lv 45%).
 pub const PARAKEET_V3_LANGUAGES: &[&str] = &[
-    "bg", "cs", "da", "de", "el", "en", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv",
-    "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk",
+    "bg", "cs", "de", "en", "es", "fi", "fr", "hr", "it", "nl", "pl", "pt", "ro", "ru", "sk", "uk",
 ];
 
-/// Returns `true` when `lang` is one of the 25 European languages supported by Parakeet TDT v3.
+/// Returns `true` when `lang` is one of the 16 empirically verified European languages for Parakeet TDT v3.
 #[must_use]
 pub fn is_parakeet_v3_language(lang: &str) -> bool {
     let norm = lang.trim();
@@ -320,7 +321,7 @@ pub const MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         key: "parakeet-tdt-v3",
-        label: "Parakeet TDT v3 (~640 MB, blazing-fast CPU, 25 European languages)",
+        label: "Parakeet TDT v3 (~640 MB, blazing-fast CPU, 16 verified European languages)",
         size_mb: 640,
         engine: ModelEngine::SherpaParakeetTdt,
         ggml_name: "",
@@ -592,9 +593,19 @@ mod tests {
             model_engine("moonshine-tiny.en"),
             ModelEngine::SherpaMoonshine
         );
+        assert_eq!(PARAKEET_V3_LANGUAGES.len(), 16);
         assert!(is_parakeet_v3_language("bg"));
         assert!(is_parakeet_v3_language("de"));
+        assert!(!is_parakeet_v3_language("el"));
+        assert!(!is_parakeet_v3_language("sv"));
+        assert!(!is_parakeet_v3_language("da"));
         assert!(!is_parakeet_v3_language("ja"));
+        for code in PARAKEET_V3_LANGUAGES {
+            assert!(
+                crate::settings::supported_language_name(code).is_some(),
+                "Parakeet v3 language {code} must exist in LANGUAGE_TIERS"
+            );
+        }
         assert_eq!(
             model_info("tiny").unwrap().download_url,
             "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin"

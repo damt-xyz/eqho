@@ -676,10 +676,10 @@ fn fold_for_search(s: &str) -> String {
         .collect()
 }
 
-/// Filter all 99 supported Whisper languages from [`LANGUAGE_TIERS`] by case-insensitive substring
+/// Filter all 35 verified languages from [`LANGUAGE_TIERS`] by case-insensitive substring
 /// on code or display name.
 ///
-/// - An empty/whitespace query returns all 99 entries in canonical tier order.
+/// - An empty/whitespace query returns all 35 entries in canonical tier order.
 /// - Non-empty queries rank exact code matches first, then name prefix matches, then code prefix
 ///   matches, then general substring matches (preserving canonical tier order within each rank).
 #[must_use]
@@ -1541,10 +1541,10 @@ mod tests {
     }
 
     #[test]
-    fn filter_languages_covers_all_99_and_matches_code_and_name() {
+    fn filter_languages_covers_all_35_and_matches_code_and_name() {
         let all = filter_languages("");
-        assert_eq!(all.len(), 99);
-        assert_eq!(filter_languages("   ").len(), 99);
+        assert_eq!(all.len(), 35);
+        assert_eq!(filter_languages("   ").len(), 35);
 
         let by_code = filter_languages("bg");
         assert!(!by_code.is_empty());
@@ -1559,13 +1559,13 @@ mod tests {
         assert_eq!(by_substr.len(), 1);
         assert_eq!(by_substr[0].code, "bg");
 
-        let garia = filter_languages("GARIA");
-        assert!(garia.iter().any(|e| e.code == "bg"));
-        assert!(garia.iter().any(|e| e.code == "hu"));
+        let ian = filter_languages("ian");
+        assert!(ian.iter().any(|e| e.code == "bg"));
+        assert!(ian.iter().any(|e| e.code == "mk"));
 
-        let maori = filter_languages("maori");
-        assert_eq!(maori.len(), 1);
-        assert_eq!(maori[0].code, "mi");
+        let macedonian = filter_languages("macedon");
+        assert_eq!(macedonian.len(), 1);
+        assert_eq!(macedonian[0].code, "mk");
 
         assert!(filter_languages("zzzz-nonexistent").is_empty());
     }
@@ -1604,9 +1604,9 @@ mod tests {
     #[test]
     fn lang_popup_layout_hit_testing_and_screen_clamping() {
         let recents = vec!["en".to_owned(), "de".to_owned(), "bg".to_owned()];
-        let popup = LangPopupLayout::compute(99, &recents, 0);
+        let popup = LangPopupLayout::compute(35, &recents, 0);
         assert_eq!(popup.visible_rows, LANG_VISIBLE_ROWS);
-        assert_eq!(popup.max_list_scroll(), 99 - LANG_VISIBLE_ROWS);
+        assert_eq!(popup.max_list_scroll(), 35 - LANG_VISIBLE_ROWS);
 
         assert_eq!(
             popup.hit_test(popup.clear_rect.x + 5, popup.clear_rect.y + 5, true, 0),
