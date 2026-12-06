@@ -216,7 +216,7 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
     }
 
     let model_dir = Settings::default().resolve_model_dir();
-    let model_path = whispercpp_model_path(&model_dir, "tiny");
+    let model_path = whispercpp_model_path(&model_dir, "small-q5");
     if !model_path.exists() {
         return match eqho_host::whisper_ffi::WhisperEngine::probe_library(&cfg.dll_dir) {
             Ok((ver, sys)) => {
@@ -249,7 +249,7 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
     let mut host = ModelHost::new(cfg.clone());
     let res = (|| -> Result<String, String> {
         let info = host
-            .load_model("tiny", &model_dir, false, 4, &mut |_, _| {})
+            .load_model("small-q5", &model_dir, false, 4, &mut |_, _| {})
             .map_err(|e| e.to_string())?;
         let silence = vec![0.0_f32; SAMPLE_RATE / 2];
         let segs = host

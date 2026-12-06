@@ -283,13 +283,13 @@ pub struct LanguageEntry {
     pub tier: LanguageTier,
 }
 
-/// All 35 empirically verified languages across two honesty tiers:
-/// - `Tuned` (19): strong accuracy on GPU (`Large v3 Turbo`) and solid CPU performance
-///   (`Parakeet TDT v3` or `Small Q5`).
-/// - `Strong` (16): strong accuracy (<= 14.6% WER) on GPU (`Large v3 Turbo`), recommended
-///   with a dedicated GPU rather than CPU-only models.
+/// All 21 empirically verified Ultra-Clean languages across two honesty tiers:
+/// - `Tuned` (17): <= 10% clean error on GPU (`Large v3 Turbo Q5`) and solid CPU performance
+///   (`Parakeet TDT v3` for European languages or `Small Q5` for Asian languages).
+/// - `Strong` (4): <= 10% clean error on GPU (`Large v3 Turbo Q5`), recommended with a
+///   dedicated GPU rather than `Small Q5` on CPU (`fi` also runs on `Parakeet TDT v3`).
 pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
-    // Tuned: GPU + CPU ready (19)
+    // Tuned: GPU + CPU ready (17)
     LanguageEntry { code: "en", name: "English", tier: LanguageTier::Tuned },
     LanguageEntry { code: "es", name: "Spanish", tier: LanguageTier::Tuned },
     LanguageEntry { code: "de", name: "German", tier: LanguageTier::Tuned },
@@ -302,30 +302,16 @@ pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
     LanguageEntry { code: "uk", name: "Ukrainian", tier: LanguageTier::Tuned },
     LanguageEntry { code: "bg", name: "Bulgarian", tier: LanguageTier::Tuned },
     LanguageEntry { code: "sk", name: "Slovak", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "hr", name: "Croatian", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "ca", name: "Catalan", tier: LanguageTier::Tuned },
     LanguageEntry { code: "zh", name: "Mandarin", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ja", name: "Japanese", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ko", name: "Korean", tier: LanguageTier::Tuned },
     LanguageEntry { code: "vi", name: "Vietnamese", tier: LanguageTier::Tuned },
     LanguageEntry { code: "id", name: "Indonesian", tier: LanguageTier::Tuned },
-    // Strong: GPU recommended (16)
+    // Strong: GPU recommended (4)
     LanguageEntry { code: "ar", name: "Arabic", tier: LanguageTier::Strong },
     LanguageEntry { code: "tr", name: "Turkish", tier: LanguageTier::Strong },
     LanguageEntry { code: "ms", name: "Malay", tier: LanguageTier::Strong },
-    LanguageEntry { code: "gl", name: "Galician", tier: LanguageTier::Strong },
-    LanguageEntry { code: "tl", name: "Tagalog", tier: LanguageTier::Strong },
     LanguageEntry { code: "fi", name: "Finnish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "cs", name: "Czech", tier: LanguageTier::Strong },
-    LanguageEntry { code: "sv", name: "Swedish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "ro", name: "Romanian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "el", name: "Greek", tier: LanguageTier::Strong },
-    LanguageEntry { code: "da", name: "Danish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "is", name: "Icelandic", tier: LanguageTier::Strong },
-    LanguageEntry { code: "no", name: "Norwegian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "mk", name: "Macedonian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "sr", name: "Serbian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "bs", name: "Bosnian", tier: LanguageTier::Strong },
 ];
 
 pub fn supported_language_name(code: &str) -> Option<&'static str> {
@@ -503,7 +489,7 @@ impl Default for Settings {
             hotkey: "alt+q".to_owned(),
             hotkey_mode: "toggle".to_owned(),
             hotkey_backend: "auto".to_owned(),
-            model_size: "distil-large-v3".to_owned(),
+            model_size: "large-v3-turbo-q5".to_owned(),
             model_dir: String::new(),
             audio_device: None,
             auto_paste: true,
@@ -831,6 +817,8 @@ impl Settings {
             crate::proofread::normalize_proofread_mode(&self.proofread_mode).to_owned();
         self.proofread_model =
             crate::proofread::normalize_proofread_model(&self.proofread_model).to_owned();
+        self.model_size =
+            crate::modelstore::normalize_speech_model_key(&self.model_size).to_owned();
         let norm_lang = self.language.trim().to_ascii_lowercase();
         if supported_language_name(&norm_lang).is_some() {
             self.language = norm_lang;
@@ -1247,7 +1235,7 @@ mod tests {
 
     #[test]
     fn language_tiers_have_exact_counts_and_unique_codes() {
-        assert_eq!(LANGUAGE_TIERS.len(), 35);
+        assert_eq!(LANGUAGE_TIERS.len(), 21);
         let tuned = LANGUAGE_TIERS
             .iter()
             .filter(|e| e.tier == LanguageTier::Tuned)
@@ -1260,30 +1248,56 @@ mod tests {
             .iter()
             .filter(|e| e.tier == LanguageTier::Experimental)
             .count();
-        assert_eq!(tuned, 19);
-        assert_eq!(strong, 16);
+        assert_eq!(tuned, 17);
+        assert_eq!(strong, 4);
         assert_eq!(exp, 0);
 
         let codes: HashSet<&str> = LANGUAGE_TIERS.iter().map(|e| e.code).collect();
-        assert_eq!(codes.len(), 35);
+        assert_eq!(codes.len(), 21);
         assert_eq!(supported_language_name("en"), Some("English"));
-        assert_eq!(supported_language_name("mk"), Some("Macedonian"));
+        assert_eq!(supported_language_name("ar"), Some("Arabic"));
+        assert_eq!(supported_language_name("mk"), None);
         assert_eq!(supported_language_name("fo"), None);
         assert_eq!(supported_language_name("xx"), None);
     }
 
     #[test]
-    fn legacy_removed_language_falls_back_to_english_on_load() {
+    fn legacy_removed_language_and_models_migrate_cleanly_on_load() {
         let dir = temp_dir("legacy_lang");
         let path = dir.join("settings.json");
         fs::write(
             &path,
-            r#"{"language": "mi", "recent_languages": ["de", "fo", "mk", "hi"]}"#,
+            r#"{"language": "mk", "model_size": "distil-large-v3", "recent_languages": ["de", "fo", "ar", "mk"]}"#,
         )
         .unwrap();
         let s = Settings::load_from_path(&path);
         assert_eq!(s.language, "en");
-        assert_eq!(s.recent_languages, vec!["de".to_owned(), "mk".to_owned()]);
+        assert_eq!(s.model_size, "large-v3-turbo");
+        assert_eq!(s.recent_languages, vec!["de".to_owned(), "ar".to_owned()]);
+
+        let cases = [
+            ("distil-large-v3", "large-v3-turbo"),
+            ("distil-medium.en", "large-v3-turbo-q5"),
+            ("distil-small.en", "small.en-q5"),
+            ("moonshine-tiny.en", "moonshine-base.en"),
+            ("medium", "large-v3-turbo-q5"),
+            ("large-v3", "large-v3-turbo-q5"),
+            ("small", "small-q5"),
+            ("base", "small-q5"),
+            ("base-q5", "small-q5"),
+            ("tiny", "small-q5"),
+            ("nonexistent-model", "large-v3-turbo-q5"),
+        ];
+        for (old_key, expected_key) in cases {
+            let raw: Value =
+                serde_json::from_str(&format!(r#"{{"model_size": "{old_key}"}}"#)).unwrap();
+            let loaded = Settings::from_json_object(raw.as_object().unwrap());
+            assert_eq!(
+                loaded.model_size, expected_key,
+                "legacy model {old_key} should migrate to {expected_key}"
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

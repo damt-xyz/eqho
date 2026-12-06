@@ -80,7 +80,7 @@ export component DashboardWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <string> language-warning: "";
     in property <[QualityOption]> quality-options: [];
-    in-out property <int> quality-index: 3;
+    in-out property <int> quality-index: 1;
     in-out property <string> quality-detail: "";
     in-out property <string> quality-warning: "";
     in-out property <bool> quality-downloading: false;
@@ -124,7 +124,9 @@ export component DashboardWindow inherits Window {
     in-out property <int> engine-backend-index: 0;
     in-out property <int> model-category-index: 0;
     in property <[ModelCardItem]> english-models: [];
+    in property <int> english-gpu-count: 0;
     in property <[ModelCardItem]> multilingual-models: [];
+    in property <int> multilingual-gpu-count: 2;
     in property <[ModelCardItem]> proofread-models: [];
     in-out property <string> model-dir-display: "";
 
@@ -236,8 +238,8 @@ export component DashboardWindow inherits Window {
     in-out property <string> onboarding-mic-error: "";
     in-out property <string> onboarding-mic-status: "";
     in property <[OnboardingModelOption]> onboarding-model-options: [];
-    in-out property <string> onboarding-selected-model: "distil-large-v3";
-    in-out property <string> onboarding-selected-model-name: "Distil Large v3";
+    in-out property <string> onboarding-selected-model: "large-v3-turbo-q5";
+    in-out property <string> onboarding-selected-model-name: "Large v3 Turbo Q5";
     in-out property <string> onboarding-model-summary: "";
     in-out property <string> onboarding-model-url: "";
     in-out property <bool> onboarding-model-cached: false;
@@ -442,7 +444,9 @@ export component DashboardWindow inherits Window {
                 engine-backend-index: root.engine-backend-index;
                 model-category-index <=> root.model-category-index;
                 english-models: root.english-models;
+                english-gpu-count: root.english-gpu-count;
                 multilingual-models: root.multilingual-models;
+                multilingual-gpu-count: root.multilingual-gpu-count;
                 proofread-models: root.proofread-models;
                 proofread-enabled <=> root.proofread-enabled;
                 proofread-mode-index <=> root.proofread-mode-index;

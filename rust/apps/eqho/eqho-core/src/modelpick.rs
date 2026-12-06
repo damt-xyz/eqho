@@ -122,21 +122,19 @@ impl HardwareSpecs {
     }
 }
 
-/// Recommend the best English-optimized model key for real probed [`HardwareSpecs`].
+/// Recommend the best English-only model key for real probed [`HardwareSpecs`].
 ///
-/// - `GpuHigh` (>= 5.5 GiB VRAM): `distil-large-v3`
-/// - `GpuMid` (3..5.5 GiB VRAM): `distil-medium.en`
+/// - `GpuHigh` / `GpuMid` (3 GB+ VRAM): `None` (`large-v3-turbo-q5` in Multilingual is the GPU king)
 /// - `GpuEntry` (2..3 GiB VRAM): `small.en-q5`
-/// - `CpuFast` (>= 4 threads, AVX2/ARM64): `parakeet-tdt-v2` (20x real-time ONNX CPU!)
-/// - `CpuLight` (older/dual-core/low RAM): `moonshine-tiny.en` (118 MB sub-200ms ONNX CPU!)
+/// - `CpuFast` (>= 4 threads, AVX2/ARM64): `parakeet-tdt-v2` (blazing ~480ms ONNX CPU)
+/// - `CpuLight` (older/dual-core/low RAM): `moonshine-base.en` (274 MB, ~336ms ONNX CPU)
 #[must_use]
 pub fn recommend_english_model_for_specs(specs: HardwareSpecs) -> Option<&'static str> {
     match specs.tier() {
-        HardwareTier::GpuHigh => Some("distil-large-v3"),
-        HardwareTier::GpuMid => Some("distil-medium.en"),
+        HardwareTier::GpuHigh | HardwareTier::GpuMid => None,
         HardwareTier::GpuEntry => Some("small.en-q5"),
         HardwareTier::CpuFast => Some("parakeet-tdt-v2"),
-        HardwareTier::CpuLight => Some("moonshine-tiny.en"),
+        HardwareTier::CpuLight => Some("moonshine-base.en"),
     }
 }
 
@@ -144,36 +142,27 @@ pub fn recommend_english_model_for_specs(specs: HardwareSpecs) -> Option<&'stati
 #[must_use]
 pub fn recommend_multilingual_model_for_specs(specs: HardwareSpecs) -> &'static str {
     match specs.tier() {
-        HardwareTier::GpuHigh => "large-v3-turbo",
-        HardwareTier::GpuMid => "large-v3-turbo-q5",
-        HardwareTier::GpuEntry => "small-q5",
+        HardwareTier::GpuHigh | HardwareTier::GpuMid => "large-v3-turbo-q5",
+        HardwareTier::GpuEntry | HardwareTier::CpuLight => "small-q5",
         HardwareTier::CpuFast => "parakeet-tdt-v3",
-        HardwareTier::CpuLight => "base-q5",
     }
 }
 
 /// Recommend the best speech model key for real probed [`HardwareSpecs`] and target language.
 ///
 /// Global cross-platform rule (Windows, macOS, Linux):
-/// - `GpuHigh` (>= 5.5 GiB reported / 6 GB+ GPU, >= 3.5 GiB RAM): `distil-large-v3` (EN) / `large-v3-turbo` (multi)
-/// - `GpuMid` (3-5.5 GiB VRAM, e.g. 4 GB laptop GPU or 8 GB Apple Silicon): `large-v3-turbo-q5`
+/// - `GpuHigh` / `GpuMid` (>= 3 GiB VRAM): `large-v3-turbo-q5` (547 MB, 198 ms GPU, identical
+///   accuracy to FP16 across all 21 verified languages while leaving VRAM for local proofreading)
 /// - `GpuEntry` (2-3 GiB VRAM): `small.en-q5` (EN) / `small-q5` (multi)
 /// - `CpuFast` (>= 4 threads, AVX2/ARM64, >= 2 GiB RAM, incl. laptop iGPUs):
-///   `parakeet-tdt-v2` (EN), `parakeet-tdt-v3` (16 verified European languages), or `small-q5` (others)
+///   `parakeet-tdt-v2` (EN), `parakeet-tdt-v3` (13 verified European languages), or `small-q5` (others)
 /// - `CpuLight` (older non-AVX2 CPU, < 4 threads, or tight RAM):
-///   `moonshine-tiny.en` (EN) / `base-q5` (non-EN)
+///   `moonshine-base.en` (EN) / `small-q5` (non-EN)
 #[must_use]
 pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static str {
     let is_en = lang.eq_ignore_ascii_case("en");
     match specs.tier() {
-        HardwareTier::GpuHigh => {
-            if is_en {
-                "distil-large-v3"
-            } else {
-                "large-v3-turbo"
-            }
-        }
-        HardwareTier::GpuMid => "large-v3-turbo-q5",
+        HardwareTier::GpuHigh | HardwareTier::GpuMid => "large-v3-turbo-q5",
         HardwareTier::GpuEntry => {
             if is_en {
                 "small.en-q5"
@@ -192,9 +181,9 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
         }
         HardwareTier::CpuLight => {
             if is_en {
-                "moonshine-tiny.en"
+                "moonshine-base.en"
             } else {
-                "base-q5"
+                "small-q5"
             }
         }
     }
@@ -222,41 +211,96 @@ pub fn speech_model_hardware_warning(
 ) -> &'static str {
     let tier = specs.tier();
     match model_key {
-        "large-v3" => {
-            if !use_gpu {
-                "Heavy 3.1 GB GPU model: will be very slow on CPU. Try Parakeet TDT or Small Q5 instead."
-            } else if specs.gpu_vram_mb < 7168 {
-                "Needs an 8 GB+ dedicated GPU: may lag or run out of VRAM on this PC."
-            } else {
-                ""
-            }
-        }
-        "distil-large-v3" | "large-v3-turbo" | "medium" => {
+        "large-v3-turbo" => {
             if !use_gpu {
                 "Built for 6 GB+ GPUs: expect noticeable lag on CPU. Parakeet TDT or Moonshine is much faster."
             } else if specs.gpu_vram_mb < GPU_HIGH_MIN_VRAM_MB {
-                "Built for 6 GB+ GPUs: may feel slow or tight on VRAM on this PC."
+                "Built for 6 GB+ GPUs: may feel tight on VRAM. Large v3 Turbo Q5 uses 3x less memory."
             } else {
                 ""
             }
         }
-        "distil-medium.en" | "large-v3-turbo-q5" => {
+        "large-v3-turbo-q5" => {
             if !use_gpu {
-                "Designed for 4 GB+ GPUs: may feel slow on CPU. Parakeet TDT or Moonshine is faster."
+                "Designed for 4 GB+ GPUs: may feel slow on CPU. Parakeet TDT or Small Q5 is much faster."
             } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
                 "Designed for 4 GB+ GPUs: may lag on lower-VRAM graphics cards."
             } else {
                 ""
             }
         }
-        "small" if !use_gpu && matches!(tier, HardwareTier::CpuLight) => {
-            "Heavy for this processor: Moonshine Tiny or Base Q5 will be much faster."
-        }
         "parakeet-tdt-v2" | "parakeet-tdt-v3" if matches!(tier, HardwareTier::CpuLight) => {
-            "May feel heavy on this PC: Moonshine Tiny or Base Q5 is lighter."
+            "May feel heavy on this PC: Moonshine Base EN or Small Q5 uses less memory."
         }
         _ => "",
     }
+}
+
+/// Plain-English accuracy or compatibility notice for a specific `(model_key, lang)` pair
+/// based on Eqho's 7-model x 21-language empirical benchmark (`""` = strong verified match).
+#[must_use]
+pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
+    let code = lang.trim().to_ascii_lowercase();
+    if code.is_empty() {
+        return String::new();
+    }
+    let lang_name = crate::settings::supported_language_name(&code).unwrap_or(lang);
+
+    if crate::settings::is_english_only_model(model_key) && code != "en" {
+        if is_parakeet_v3_language(&code) {
+            return format!(
+                "English-only model: does not transcribe {lang_name}. Use Large v3 Turbo Q5 (GPU) or Parakeet TDT v3 (CPU)."
+            );
+        }
+        return format!(
+            "English-only model: does not transcribe {lang_name}. Use Large v3 Turbo Q5 (GPU) or Small Q5 (CPU)."
+        );
+    }
+
+    match model_key {
+        "parakeet-tdt-v3" => {
+            if !is_parakeet_v3_language(&code) {
+                format!(
+                    "Supports 13 European languages only: does not transcribe {lang_name}. Use Large v3 Turbo Q5 (GPU) or Small Q5 (CPU)."
+                )
+            } else if code == "fi" {
+                "Fair accuracy for Finnish on CPU (~20% error). Large v3 Turbo Q5 on a GPU is much sharper.".to_owned()
+            } else {
+                String::new()
+            }
+        }
+        "small-q5" => match code.as_str() {
+            "bg" | "sk" | "fi" => format!(
+                "Lower accuracy for {lang_name} on Small Q5. Use Parakeet TDT v3 on CPU or Large v3 Turbo Q5 on GPU."
+            ),
+            "ar" | "tr" => format!(
+                "Lower accuracy for {lang_name} on Small Q5 (~22% to 28% error). Large v3 Turbo Q5 on a GPU is much sharper."
+            ),
+            "nl" | "pl" | "uk" => format!(
+                "Fair accuracy for {lang_name} on Small Q5 (~19% error). Parakeet TDT v3 (CPU) or Large v3 Turbo Q5 (GPU) is sharper."
+            ),
+            "ms" => "Fair accuracy for Malay on Small Q5 (~20% error). Large v3 Turbo Q5 on a GPU is much sharper.".to_owned(),
+            _ => String::new(),
+        },
+        _ => String::new(),
+    }
+}
+
+/// Combined hardware + language suitability notice for a speech model card or Quality option.
+///
+/// Prioritizes language compatibility/accuracy notices over hardware speed hints when both apply.
+#[must_use]
+pub fn speech_model_suitability_warning(
+    model_key: &str,
+    lang: &str,
+    specs: HardwareSpecs,
+    use_gpu: bool,
+) -> String {
+    let lang_warn = speech_model_language_warning(model_key, lang);
+    if !lang_warn.is_empty() {
+        return lang_warn;
+    }
+    speech_model_hardware_warning(model_key, specs, use_gpu).to_owned()
 }
 
 /// Plain-English warning when a local AI proofreading model is likely to lag on `specs` (`""` = good fit).
@@ -397,11 +441,12 @@ mod tests {
 
     #[test]
     fn recommends_expected_models() {
-        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "distil-large-v3");
-        assert_eq!(recommend_model(HardwareClass::Gpu, "de"), "large-v3-turbo");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "large-v3-turbo-q5");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "de"), "large-v3-turbo-q5");
         assert_eq!(recommend_model(HardwareClass::Cpu, "en"), "parakeet-tdt-v2");
         assert_eq!(recommend_model(HardwareClass::Cpu, "fr"), "parakeet-tdt-v3");
         assert_eq!(recommend_model(HardwareClass::Cpu, "ja"), "small-q5");
+        assert_eq!(recommend_model(HardwareClass::Cpu, "ar"), "small-q5");
     }
 
     #[test]
@@ -415,13 +460,10 @@ mod tests {
             total_ram_mb: Some(16 * 1024),
         };
         assert_eq!(rtx_3060_laptop.tier(), HardwareTier::GpuHigh);
-        assert_eq!(
-            recommend_english_model_for_specs(rtx_3060_laptop),
-            Some("distil-large-v3")
-        );
+        assert_eq!(recommend_english_model_for_specs(rtx_3060_laptop), None);
         assert_eq!(
             recommend_multilingual_model_for_specs(rtx_3060_laptop),
-            "large-v3-turbo"
+            "large-v3-turbo-q5"
         );
 
         // High-VRAM discrete GPU (RTX 3060 12 GB) or 16 GB Apple Silicon (~11 GB Metal)
@@ -434,8 +476,8 @@ mod tests {
         };
         assert_eq!(high_gpu.tier(), HardwareTier::GpuHigh);
         assert_eq!(high_gpu.hardware_class(), HardwareClass::Gpu);
-        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "distil-large-v3");
-        assert_eq!(recommend_model_for_specs(high_gpu, "bg"), "large-v3-turbo");
+        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "large-v3-turbo-q5");
+        assert_eq!(recommend_model_for_specs(high_gpu, "bg"), "large-v3-turbo-q5");
 
         // Mid-VRAM laptop GPU (4 GB GTX 1650 / RTX 3050) or 8 GB Apple Silicon (~5.3 GB Metal)
         let mid_gpu = HardwareSpecs {
@@ -476,11 +518,22 @@ mod tests {
         assert_eq!(recommend_model_for_specs(fast_cpu, "fr"), "parakeet-tdt-v3");
         assert_eq!(recommend_model_for_specs(fast_cpu, "bg"), "parakeet-tdt-v3");
         assert_eq!(recommend_model_for_specs(fast_cpu, "ja"), "small-q5");
-        assert!(!speech_model_hardware_warning("large-v3", fast_cpu, false).is_empty());
-        assert!(!speech_model_hardware_warning("distil-large-v3", fast_cpu, false).is_empty());
+        assert!(!speech_model_hardware_warning("large-v3-turbo", fast_cpu, false).is_empty());
+        assert!(!speech_model_hardware_warning("large-v3-turbo-q5", fast_cpu, false).is_empty());
         assert!(speech_model_hardware_warning("parakeet-tdt-v2", fast_cpu, false).is_empty());
         assert!(!proofread_model_hardware_warning("qwen3-1.7b", fast_cpu, false).is_empty());
         assert!(proofread_model_hardware_warning("qwen3-0.6b", fast_cpu, false).is_empty());
+
+        // Per-(model, language) accuracy warnings match our empirical matrix
+        assert!(speech_model_language_warning("small-q5", "es").is_empty());
+        assert!(speech_model_language_warning("small-q5", "ja").is_empty());
+        assert!(speech_model_language_warning("small-q5", "bg").contains("Bulgarian"));
+        assert!(speech_model_language_warning("small-q5", "ar").contains("Arabic"));
+        assert!(speech_model_language_warning("parakeet-tdt-v3", "de").is_empty());
+        assert!(speech_model_language_warning("parakeet-tdt-v3", "fi").contains("Finnish"));
+        assert!(speech_model_language_warning("parakeet-tdt-v3", "ja").contains("13 European"));
+        assert!(speech_model_language_warning("parakeet-tdt-v2", "de").contains("English-only"));
+        assert!(speech_model_language_warning("parakeet-tdt-v2", "en").is_empty());
 
         // Low-spec / older CPU (dual-core or no AVX2) or tight RAM (< 2 GiB when total unknown)
         let dual_core = HardwareSpecs {
@@ -491,9 +544,9 @@ mod tests {
             total_ram_mb: Some(8192),
         };
         assert_eq!(dual_core.tier(), HardwareTier::CpuLight);
-        assert_eq!(recommend_model_for_specs(dual_core, "en"), "moonshine-tiny.en");
+        assert_eq!(recommend_model_for_specs(dual_core, "en"), "moonshine-base.en");
         assert!(!speech_model_hardware_warning("parakeet-tdt-v2", dual_core, false).is_empty());
-        assert!(speech_model_hardware_warning("moonshine-tiny.en", dual_core, false).is_empty());
+        assert!(speech_model_hardware_warning("moonshine-base.en", dual_core, false).is_empty());
 
         let no_avx2 = HardwareSpecs {
             gpu_vram_mb: 0,
@@ -503,7 +556,7 @@ mod tests {
             total_ram_mb: Some(8192),
         };
         assert_eq!(no_avx2.tier(), HardwareTier::CpuLight);
-        assert_eq!(recommend_model_for_specs(no_avx2, "de"), "base-q5");
+        assert_eq!(recommend_model_for_specs(no_avx2, "de"), "small-q5");
 
         let tight_ram = HardwareSpecs {
             gpu_vram_mb: 8 * 1024,
@@ -513,7 +566,7 @@ mod tests {
             total_ram_mb: None,
         };
         assert_eq!(tight_ram.tier(), HardwareTier::CpuLight);
-        assert_eq!(recommend_model_for_specs(tight_ram, "en"), "moonshine-tiny.en");
+        assert_eq!(recommend_model_for_specs(tight_ram, "en"), "moonshine-base.en");
     }
 
     #[test]

@@ -202,6 +202,7 @@ fn render_pixels<F>(
 
     let ld_len = (0.45_f32 * 0.45 + 0.60 * 0.60 + 0.66 * 0.66).sqrt();
     let ld = [-0.45 / ld_len, -0.60 / ld_len, 0.66 / ld_len];
+    let ld_right = [0.45 / ld_len, -0.60 / ld_len, 0.66 / ld_len];
     let sheen_tint = mix(1.0, 0.95, light);
 
     let aa = 1.5 / hf;
@@ -229,15 +230,20 @@ fn render_pixels<F>(
             let drift = 0.5 + 0.5 * (2.1 * wx + 2.6 * wy + t * 0.21).sin();
             let mut col = mix3(body, tint, drift * 0.55);
             if let Some(bg) = backdrop {
-                let bi = ((y as usize) * (w as usize) + (x as usize)) * 4;
+                let refract_px = 3.5 * (hf / 62.0) * light;
+                let sx = ((x as f32 + n_x * refract_px).round() as i32).clamp(0, w as i32 - 1)
+                    as usize;
+                let sy = ((y as f32 + n_y * refract_px).round() as i32).clamp(0, h as i32 - 1)
+                    as usize;
+                let bi = (sy * (w as usize) + sx) * 4;
                 let bg_rgb = [
                     f32::from(bg[bi + 2]) / 255.0,
                     f32::from(bg[bi + 1]) / 255.0,
                     f32::from(bg[bi]) / 255.0,
                 ];
-                // Frosted Apple-glass pill body: let blurred & refracted desktop colors shine
-                // softly through both dark obsidian glass and light crystal glass capsules.
-                let glass_tint_mix = mix(0.42, 0.48, light);
+                // Frosted Apple-glass pill body: crisp frosted crystal in Light mode (`0.58`) with
+                // subtle refractive edge bleed, and deep obsidian glass (`0.42`) in Dark mode.
+                let glass_tint_mix = mix(0.42, 0.58, light);
                 col = mix3(bg_rgb, col, glass_tint_mix);
             }
 
@@ -271,7 +277,7 @@ fn render_pixels<F>(
             col[0] += b2[0] * 0.450 * dark_scale2;
             col[1] += b2[1] * 0.850 * dark_scale2;
             col[2] += b2[2] * 1.000 * dark_scale2;
-            let light_scale2 = light * 0.60;
+            let light_scale2 = light * 0.58;
             col = paint3(
                 col,
                 [0.150, 0.620, 0.920],
@@ -301,13 +307,29 @@ fn render_pixels<F>(
             col[0] += 0.300 * fres_dark;
             col[1] += 0.550 * fres_dark;
             col[2] += 1.000 * fres_dark;
-            col = mix3(col, [0.450, 0.620, 0.920], fres * light * 0.55);
+            col = mix3(col, [0.450, 0.620, 0.920], fres * light * 0.52);
 
-            let ndl = (n_x * ld[0] + n_y * ld[1] + n_z * ld[2]).max(0.0);
-            let sheen = (ndl.powf(64.0) * 0.42 + ndl.powf(6.0) * 0.12) * sheen_tint;
+            let ndl_l = (n_x * ld[0] + n_y * ld[1] + n_z * ld[2]).max(0.0);
+            let ndl_r = (n_x * ld_right[0] + n_y * ld_right[1] + n_z * ld_right[2]).max(0.0);
+            let dark_sheen = (ndl_l.powf(64.0) * 0.42 + ndl_l.powf(6.0) * 0.12) * (1.0 - light);
+            // In Light mode, illuminate both top-left and top-right curved edges symmetrically
+            // so both upper shoulders carry a matching glossy crystal highlight.
+            let ndl_dual = ndl_l.max(ndl_r);
+            let light_sheen =
+                (ndl_dual.powf(48.0) * 0.48 + ndl_dual.powf(6.0) * 0.14) * light * sheen_tint;
+            let sheen = dark_sheen + light_sheen;
             col[0] += sheen * 1.00;
-            col[1] += sheen * 0.97;
-            col[2] += sheen * 0.98;
+            col[1] += sheen * mix(0.97, 0.98, light);
+            col[2] += sheen * mix(0.98, 0.99, light);
+
+            // Crisp top-edge specular arc wrapping across the upper rim and both top corners.
+            if light > 0.0 && uvy < -0.10 {
+                let top_fade = ((-uvy - 0.10) / 0.28).clamp(0.0, 1.0);
+                let corner_boost = 1.0 + 0.55 * n_x.abs();
+                let top_arc = (gs(d + r * 0.10, r * 0.09) * top_fade * 0.28 * corner_boost * light)
+                    .clamp(0.0, 0.65);
+                col = mix3(col, [1.0, 1.0, 1.0], top_arc);
+            }
 
             col = mix3(col, [0.975, 0.975, 0.990], light * 0.06);
 
@@ -328,7 +350,7 @@ fn render_pixels<F>(
             ];
 
             let stroke = ((d + bw) / aa).clamp(0.0, 1.0) * (-d / aa).clamp(0.0, 1.0);
-            col = mix3(col, [0.995, 0.995, 1.000], stroke * light * 0.85);
+            col = mix3(col, [1.000, 1.000, 1.000], stroke * light * 0.88);
 
             let mask = (1.0 - ((d + aa) / (2.0 * aa)).clamp(0.0, 1.0)).clamp(0.0, 1.0);
             emit(col, mask);
@@ -438,6 +460,28 @@ mod tests {
         // Center pixel is inside capsule -> alpha > 0
         let center_idx = ((h / 2) * w + (w / 2)) as usize * 4;
         assert!(buf[center_idx + 3] > 180);
+    }
+
+    #[test]
+    fn light_mode_pill_illuminates_both_top_edges_symmetrically() {
+        let (w, h) = (280, 51);
+        let buf = render_premul_bgra(w, h, 0.0, 0.0, 1.0, 1.0, None);
+        // Sample symmetric upper-shoulder pixels along the top-left and top-right rounded caps.
+        let y = (h as f32 * 0.22).round() as usize;
+        let x_left = 18usize;
+        let x_right = (w as usize) - 1 - x_left;
+        let luma = |x: usize| -> f32 {
+            let i = (y * (w as usize) + x) * 4;
+            0.114 * f32::from(buf[i]) + 0.587 * f32::from(buf[i + 1]) + 0.299 * f32::from(buf[i + 2])
+        };
+        let l_left = luma(x_left);
+        let l_right = luma(x_right);
+        assert!(l_left > 210.0, "expected bright top-left edge glow, got {l_left}");
+        assert!(l_right > 210.0, "expected bright top-right edge glow, got {l_right}");
+        assert!(
+            (l_left - l_right).abs() < 18.0,
+            "top-left ({l_left:.1}) and top-right ({l_right:.1}) glows should stay balanced"
+        );
     }
 
     #[test]

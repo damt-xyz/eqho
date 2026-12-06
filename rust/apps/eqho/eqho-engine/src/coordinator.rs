@@ -2713,7 +2713,7 @@ mod tests {
         assert!(has_discrete_gpu(platform.as_ref(), "gpu"));
 
         let s = Settings {
-            model_size: "distil-large-v3".to_owned(),
+            model_size: "large-v3-turbo".to_owned(),
             language: "en".to_owned(),
             ..Settings::default()
         };
@@ -2735,7 +2735,7 @@ mod tests {
         {
             let notes = ui.notifications.lock().unwrap();
             assert_eq!(notes.len(), 1);
-            assert!(notes[0].contains("Distil Large v3"));
+            assert!(notes[0].contains("Large v3 Turbo"));
             assert!(notes[0].contains("Parakeet TDT v2"));
         }
 
@@ -2744,7 +2744,7 @@ mod tests {
         assert_eq!(ui.notifications.lock().unwrap().len(), 1);
 
         let persisted = Settings::load_from_path(&settings_path);
-        assert_eq!(persisted.slow_hint_shown_for, "distil-large-v3");
+        assert_eq!(persisted.slow_hint_shown_for, "large-v3-turbo");
         let _ = fs::remove_dir_all(&dir);
     }
 

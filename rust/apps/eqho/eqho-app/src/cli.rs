@@ -67,7 +67,7 @@ OPTIONS:
     --dll-dir <dir>         Override directory containing whisper.dll / ggml*.dll
     --smoke                 Run headless self-checks and print JSON report
     --e2e-wav <path.wav>    Run headless E2E transcription benchmark via --model-host
-      --model <key>         Model key for --e2e-wav (default: distil-large-v3)
+      --model <key>         Model key for --e2e-wav (default: large-v3-turbo-q5)
       --model-dir <dir>     Model cache directory override for --e2e-wav
       --gpu <true|false>    Force GPU on/off for --e2e-wav
     --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations

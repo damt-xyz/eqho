@@ -711,7 +711,9 @@ export component ModelsTab inherits Rectangle {
     in property <int> engine-backend-index: 0;
     in-out property <int> model-category-index: 0;
     in property <[ModelCardItem]> english-models: [];
+    in property <int> english-gpu-count: 0;
     in property <[ModelCardItem]> multilingual-models: [];
+    in property <int> multilingual-gpu-count: 2;
     in property <[ModelCardItem]> proofread-models: [];
 
     in-out property <bool> proofread-enabled: false;
@@ -734,9 +736,9 @@ export component ModelsTab inherits Rectangle {
     property <string> engine-chip-label: root.engine-backend-index == 1 ? "Engine: GPU"
         : root.engine-backend-index == 2 ? "Engine: CPU"
         : "Engine: Auto";
-    property <int> en-gpu-count: Math.min(2, root.english-models.length);
+    property <int> en-gpu-count: Math.min(Math.max(0, root.english-gpu-count), root.english-models.length);
     property <int> en-cpu-count: Math.max(0, root.english-models.length - self.en-gpu-count);
-    property <int> ml-gpu-count: Math.min(4, root.multilingual-models.length);
+    property <int> ml-gpu-count: Math.min(Math.max(0, root.multilingual-gpu-count), root.multilingual-models.length);
     property <int> ml-cpu-count: Math.max(0, root.multilingual-models.length - self.ml-gpu-count);
     property <int> pr-gpu-count: Math.min(2, root.proofread-models.length);
     property <int> pr-cpu-count: Math.max(0, root.proofread-models.length - self.pr-gpu-count);

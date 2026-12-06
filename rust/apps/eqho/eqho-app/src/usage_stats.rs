@@ -1233,7 +1233,7 @@ mod tests {
         by_lang.insert("SecretSpokenWord".to_owned(), 1);
 
         let mut by_model = BTreeMap::new();
-        by_model.insert("distil-large-v3".to_owned(), 9);
+        by_model.insert("large-v3-turbo-q5".to_owned(), 9);
         // Rogue custom path must collapse to "other":
         by_model.insert(r"C:\Users\alice\secret.bin".to_owned(), 1);
 
@@ -1253,7 +1253,7 @@ mod tests {
         };
 
         let mut settings = Settings {
-            model_size: "distil-large-v3".to_owned(),
+            model_size: "large-v3-turbo-q5".to_owned(),
             delivery_mode: "batch".to_owned(),
             hotkey: "ctrl+alt+f9".to_owned(),
             hotkey_mode: "hold".to_owned(),
@@ -1326,7 +1326,7 @@ mod tests {
                   "other": 1
                 },
                 "dictations_by_model": {
-                  "distil-large-v3": 9,
+                  "large-v3-turbo-q5": 9,
                   "other": 1
                 },
                 "paste_failed": 1,
@@ -1334,7 +1334,7 @@ mod tests {
                 "models_downloaded": 2,
                 "active_minutes": 9,
                 "hardware_tier": "gpu_high",
-                "model": "distil-large-v3",
+                "model": "large-v3-turbo-q5",
                 "delivery_mode": "batch",
                 "hotkey_mode": "hold",
                 "auto_format": true,

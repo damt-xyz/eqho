@@ -787,12 +787,12 @@ mod tests {
     fn cached_model_file_returns_without_network() {
         let tmp = std::env::temp_dir().join(format!("eqho_dl_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
-        let model_path = whispercpp_model_path(&tmp, "tiny");
+        let model_path = whispercpp_model_path(&tmp, "small-q5");
         std::fs::create_dir_all(model_path.parent().unwrap()).unwrap();
         std::fs::write(&model_path, vec![0u8; (MIN_CACHED_MODEL_BYTES + 1) as usize]).unwrap();
 
         let mut progress_called = false;
-        let res = download_ggml_model("tiny", &tmp, &mut |_, _| {
+        let res = download_ggml_model("small-q5", &tmp, &mut |_, _| {
             progress_called = true;
         });
         assert_eq!(res.unwrap(), model_path);
@@ -806,7 +806,7 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("eqho_dl_cancel_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let cancel = AtomicBool::new(true);
-        let err = download_ggml_model_cancellable("tiny", &tmp, &cancel, &mut |_, _| {}).unwrap_err();
+        let err = download_ggml_model_cancellable("small-q5", &tmp, &cancel, &mut |_, _| {}).unwrap_err();
         assert!(matches!(err, HostError::DownloadCancelled));
         let _ = std::fs::remove_dir_all(&tmp);
     }

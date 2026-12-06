@@ -250,7 +250,7 @@ fn sample_counters(dictations: u32, active_seconds: u64) -> DailyCounters {
     let mut by_lang = BTreeMap::new();
     by_lang.insert("en".to_owned(), dictations);
     let mut by_model = BTreeMap::new();
-    by_model.insert("distil-large-v3".to_owned(), dictations);
+    by_model.insert("large-v3-turbo-q5".to_owned(), dictations);
     DailyCounters {
         dictations,
         dictations_batch: dictations,

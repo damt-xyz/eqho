@@ -346,6 +346,10 @@ impl AppUiSink {
                     &settings.language,
                 );
                 let (en_cards, multi_cards) = split_model_cards(cards);
+                let en_gpu_count = en_cards.iter().filter(|c| c.is_gpu_model).count() as i32;
+                let multi_gpu_count = multi_cards.iter().filter(|c| c.is_gpu_model).count() as i32;
+                dash.set_english_gpu_count(en_gpu_count);
+                dash.set_multilingual_gpu_count(multi_gpu_count);
                 dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
                 dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
                 let cached_pr = cached_proofread_model_keys(&model_dir);
@@ -1146,6 +1150,10 @@ impl AppController {
             &s.language,
         );
         let (en_cards, multi_cards) = split_model_cards(cards);
+        let en_gpu_count = en_cards.iter().filter(|c| c.is_gpu_model).count() as i32;
+        let multi_gpu_count = multi_cards.iter().filter(|c| c.is_gpu_model).count() as i32;
+        dash.set_english_gpu_count(en_gpu_count);
+        dash.set_multilingual_gpu_count(multi_gpu_count);
         dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
         dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
         let cached_pr = cached_proofread_model_keys(&model_dir);
