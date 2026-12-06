@@ -17,6 +17,7 @@ use crate::proofread_protocol::{self, ProofreadRequest, ProofreadResponse};
 
 /// Run the isolated proofreading child IPC loop on stdin/stdout. Returns process exit code.
 pub fn run_proofread_child_stdio_loop() -> i32 {
+    crate::lower_worker_priority();
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let mut reader = BufReader::new(stdin.lock());

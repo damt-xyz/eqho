@@ -15,7 +15,9 @@ use damt_app::{Acquire, ErrorLog, SingleInstance, SingleInstanceGuard, install_p
 use damt_platform::{Clock, PlatformServices, SystemClock};
 use eqho_core::history::TranscriptHistory;
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
-use eqho_core::modelstore::{MODELS, whispercpp_model_path};
+use eqho_core::modelstore::{
+    MODELS, is_onnx_speech_model, is_speech_model_cached, remove_speech_model_files,
+};
 use eqho_core::proofread::{PROOFREAD_MODELS, proofread_model_path};
 use eqho_core::settings::{CrashReportsConsent, Settings};
 use eqho_core::vad::level_meter;
@@ -56,7 +58,7 @@ use crate::license::{
     demo_license_state,
 };
 use crate::paths::{
-    RuntimePaths, resolve_dll_dir, resolve_llm_dll_dir, resolve_runtime_paths,
+    RuntimePaths, resolve_dll_dir, resolve_llm_dll_dir, resolve_onnx_dll_dir, resolve_runtime_paths,
     resolve_theme_is_dark,
 };
 
@@ -184,11 +186,13 @@ fn detect_hardware_specs(
     let cpu_threads = default_cpu_threads();
     let cpu_fast_simd = platform.cpu_has_avx2() || cfg!(target_arch = "aarch64");
     let available_ram_mb = platform.free_memory_mb();
+    let total_ram_mb = platform.total_memory_mb();
     let specs = HardwareSpecs {
         gpu_vram_mb,
         cpu_threads,
         cpu_fast_simd,
         available_ram_mb,
+        total_ram_mb,
     };
     (specs, gpu_name)
 }
@@ -211,10 +215,7 @@ fn format_trash_retention_label(days: i32) -> String {
 fn cached_model_keys(model_dir: &Path) -> Vec<&'static str> {
     MODELS
         .iter()
-        .filter(|m| {
-            let p = whispercpp_model_path(model_dir, m.key);
-            p.metadata().map(|meta| meta.is_file() && meta.len() > 1_048_576).unwrap_or(false)
-        })
+        .filter(|m| is_speech_model_cached(model_dir, m.key))
         .map(|m| m.key)
         .collect()
 }
@@ -870,7 +871,7 @@ impl UiEventSink for AppUiSink {
 }
 
 const OVERLAY_PREVIEW_TEXT: &str =
-    "Live preview — drag any slider to tune pill size, transparency, and text.";
+    "Live preview: drag any slider to tune pill size, transparency, and text.";
 
 struct AppController {
     settings: Arc<Mutex<Settings>>,
@@ -1075,19 +1076,28 @@ impl AppController {
         let Some(dash) = &self.dashboard else {
             return;
         };
-        let backend = self
-            .settings
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .engine_backend
-            .clone();
-        let driver = format_active_driver_display(
-            &backend,
-            self.hw_class,
-            self.gpu_name.as_deref(),
-            default_cpu_threads(),
-        );
-        dash.set_active_engine_display("whisper.cpp 1.8.4".into());
+        let (backend, model_size) = {
+            let s = self.settings.lock().unwrap_or_else(|e| e.into_inner());
+            (s.engine_backend.clone(), s.model_size.clone())
+        };
+        let threads = eqho_core::modelpick::optimal_cpu_inference_threads();
+        let (engine_label, driver) = if is_onnx_speech_model(&model_size) {
+            (
+                "sherpa-onnx 2.0.3 (ONNX CPU)".to_owned(),
+                format!("ONNX CPU ({threads} threads)"),
+            )
+        } else {
+            (
+                "whisper.cpp 1.8.4".to_owned(),
+                format_active_driver_display(
+                    &backend,
+                    self.hw_class,
+                    self.gpu_name.as_deref(),
+                    threads,
+                ),
+            )
+        };
+        dash.set_active_engine_display(engine_label.into());
         dash.set_active_driver_display(driver.into());
     }
 
@@ -1250,10 +1260,7 @@ impl AppController {
             }
             (s.model_size.clone(), s.resolve_model_dir())
         };
-        let cached = whispercpp_model_path(&model_dir, &model_key)
-            .metadata()
-            .map(|m| m.is_file() && m.len() > 1_048_576)
-            .unwrap_or(false);
+        let cached = is_speech_model_cached(&model_dir, &model_key);
         if !cached {
             dash.set_onboarding_model_ready(false);
             dash.set_onboarding_model_loading(false);
@@ -1367,11 +1374,11 @@ impl AppController {
             dash.set_mic_index(mic_idx);
             let status = if user_triggered {
                 if count == 0 {
-                    "Refreshed — no microphones detected yet. Check the connection and try again."
+                    "Refreshed: no microphones detected yet. Check the connection and try again."
                         .to_owned()
                 } else {
                     format!(
-                        "Refreshed — {count} microphone{} detected.",
+                        "Refreshed: {count} microphone{} detected.",
                         if count == 1 { "" } else { "s" }
                     )
                 }
@@ -1635,19 +1642,13 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
             let gpu_name = c.gpu_name.clone();
             let model_dir = s.resolve_model_dir();
             let rec_key = recommend_model_for_specs(specs, &s.language);
-            let s_cached = whispercpp_model_path(&model_dir, &s.model_size)
-                .metadata()
-                .map(|m| m.is_file() && m.len() > 1_048_576)
-                .unwrap_or(false);
+            let s_cached = is_speech_model_cached(&model_dir, &s.model_size);
             let initial_model_key = if s_cached {
                 s.model_size.clone()
             } else {
                 rec_key.to_owned()
             };
-            let initial_cached = whispercpp_model_path(&model_dir, &initial_model_key)
-                .metadata()
-                .map(|m| m.is_file() && m.len() > 1_048_576)
-                .unwrap_or(false);
+            let initial_cached = is_speech_model_cached(&model_dir, &initial_model_key);
             if let Some(dash) = &c.dashboard {
                 dash.set_app_version(env!("CARGO_PKG_VERSION").into());
                 apply_settings_to_window_with_specs(
@@ -2207,10 +2208,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let key =
                     eqho_ui::quality_tier_model_key_for_hardware(&lang, tier_idx, use_gpu).to_owned();
                 let model_dir = s.resolve_model_dir();
-                let cached = whispercpp_model_path(&model_dir, &key)
-                    .metadata()
-                    .map(|m| m.is_file() && m.len() > 1_048_576)
-                    .unwrap_or(false);
+                let cached = is_speech_model_cached(&model_dir, &key);
                 (lang, key, cached)
             };
             if is_cached {
@@ -2465,8 +2463,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             if selected == key.as_str() {
                 return;
             }
-            let path = whispercpp_model_path(&model_dir, &key);
-            let _ = std::fs::remove_file(path);
+            let _ = remove_speech_model_files(&model_dir, &key);
             c.refresh_models();
         });
     }
@@ -3170,10 +3167,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             c.stop_overlay_preview();
             let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
             let model_dir = s.resolve_model_dir();
-            let s_cached = whispercpp_model_path(&model_dir, &s.model_size)
-                .metadata()
-                .map(|m| m.is_file() && m.len() > 1_048_576)
-                .unwrap_or(false);
+            let s_cached = is_speech_model_cached(&model_dir, &s.model_size);
             let initial_key = if s_cached {
                 s.model_size.clone()
             } else {
@@ -3377,7 +3371,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     d.set_tour_active(true);
                 }
             }
-            if whispercpp_model_path(&model_dir, &model_size).is_file() {
+            if is_speech_model_cached(&model_dir, &model_size) {
                 let coord = c.coordinator.clone();
                 let _ = thread::Builder::new()
                     .name("eqho-model-preload".into())
@@ -4206,7 +4200,10 @@ pub fn run_desktop_app(
     let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("Eqho"));
     let dll_dir = resolve_dll_dir(dll_dir_override.as_deref(), &exe_path);
     let llm_dll_dir = resolve_llm_dll_dir(&dll_dir, &exe_path);
-    let model_host = ModelHost::new(ModelHostConfig::new(exe_path.clone(), dll_dir));
+    let onnx_dll_dir = resolve_onnx_dll_dir(&dll_dir, &exe_path);
+    let model_host = ModelHost::new(
+        ModelHostConfig::new(exe_path.clone(), dll_dir).with_onnx_dll_dir(onnx_dll_dir),
+    );
     let proofread_host = ProofreadHost::new(ProofreadHostConfig::new(exe_path, llm_dll_dir));
 
     let tray = match EqhoTray::new() {
@@ -4536,7 +4533,7 @@ pub fn run_desktop_app(
     // Preload model in background if onboarding is done (non-demo runs) and the model is cached.
     if settings.onboarding_done && !is_isolated {
         let model_dir = settings.resolve_model_dir();
-        if whispercpp_model_path(&model_dir, &settings.model_size).is_file() {
+        if is_speech_model_cached(&model_dir, &settings.model_size) {
             let coord = coordinator.clone();
             let _ = thread::Builder::new()
                 .name("eqho-model-preload".into())

@@ -399,6 +399,7 @@ pub fn supported_language_name(code: &str) -> Option<&'static str> {
 
 pub fn is_english_only_model(model_key: &str) -> bool {
     model_key.starts_with("distil")
+        || model_key == "parakeet-tdt-v2"
         || model_key.ends_with(".en")
         || model_key.contains(".en-")
 }
@@ -1584,6 +1585,7 @@ mod tests {
             cpu_threads: 12,
             cpu_fast_simd: true,
             available_ram_mb: Some(16 * 1024),
+            total_ram_mb: Some(32 * 1024),
         });
         assert!(gpu_settings.overlay_show_text);
 
@@ -1593,6 +1595,7 @@ mod tests {
             cpu_threads: 8,
             cpu_fast_simd: true,
             available_ram_mb: Some(16 * 1024),
+            total_ram_mb: Some(16 * 1024),
         });
         assert!(!cpu_settings.overlay_show_text);
 

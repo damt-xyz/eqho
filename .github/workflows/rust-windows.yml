@@ -21,6 +21,7 @@ jobs:
       CARGO_TERM_COLOR: always
       WHISPER_CPP_TAG: v1.8.4
       LLAMA_CPP_TAG: b12894
+      SHERPA_ONNX_TAG: v2.0.3
       VULKAN_SDK_VERSION: 1.4.304.0
       EQHO_POSTHOG_KEY: ${{ secrets.EQHO_POSTHOG_KEY }}
 
@@ -102,10 +103,25 @@ jobs:
           copy /Y "%RUNNER_TEMP%\llama-build\bin\*.dll" "%RUNNER_TEMP%\llama-dlls\"
           dir "%RUNNER_TEMP%\llama-dlls"
 
+      - name: Fetch sherpa-onnx v2.0.3 Windows x64 shared DLLs (static CRT /MT)
+        shell: pwsh
+        run: |
+          $tag = $env:SHERPA_ONNX_TAG
+          $url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/$tag/sherpa-onnx-$tag-win-x64-shared-MT-Release-no-tts-lib.tar.bz2"
+          $arc = "$env:RUNNER_TEMP\sherpa-onnx.tar.bz2"
+          $ext = "$env:RUNNER_TEMP\sherpa-extract"
+          $dst = "$env:RUNNER_TEMP\onnx-dlls"
+          New-Item -ItemType Directory -Force -Path $ext, $dst | Out-Null
+          Invoke-WebRequest -Uri $url -OutFile $arc
+          & tar -xjf $arc -C $ext
+          if ($LASTEXITCODE -ne 0) { throw "tar extract failed for sherpa-onnx" }
+          Get-ChildItem -Path $ext -Recurse -Filter "*.dll" -File | Copy-Item -Destination $dst -Force
+          Get-ChildItem $dst
+
       - name: Build Eqho.exe + portable zip + Inno Setup installer
         shell: pwsh
         run: |
-          $argsList = @("-DllDir", "$env:RUNNER_TEMP\whisper-dlls", "-LlmDllDir", "$env:RUNNER_TEMP\llama-dlls")
+          $argsList = @("-DllDir", "$env:RUNNER_TEMP\whisper-dlls", "-LlmDllDir", "$env:RUNNER_TEMP\llama-dlls", "-OnnxDllDir", "$env:RUNNER_TEMP\onnx-dlls")
           if ("${{ inputs.dev_isolated }}" -eq "true") {
             $argsList += "-DevIsolated"
           }

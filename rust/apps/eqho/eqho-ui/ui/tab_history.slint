@@ -96,13 +96,13 @@ export component HistoryTab inherits Rectangle {
             padding: Theme.space-16;
             spacing: Theme.space-12;
 
-            // Toolbar — normal History mode
+            // Toolbar: normal History mode
             if !root.showing-trash : HorizontalLayout {
                 spacing: Theme.space-8;
                 ThemedLineEdit {
                     horizontal-stretch: 1;
                     text <=> root.history-query;
-                    placeholder-text: "Search transcripts — keywords or date…";
+                    placeholder-text: "Search transcripts by keyword or date…";
                     edited => { root.history-filter-changed(); }
                 }
                 Dropdown {
@@ -138,7 +138,7 @@ export component HistoryTab inherits Rectangle {
                 }
             }
 
-            // Toolbar — Trash view
+            // Toolbar: Trash view
             if root.showing-trash : HorizontalLayout {
                 spacing: Theme.space-10;
                 alignment: space-between;
@@ -296,7 +296,7 @@ export component HistoryTab inherits Rectangle {
                         ? "No recently deleted transcripts."
                         : (root.history-query != "" || root.history-period-index != 0)
                             ? "No matches."
-                            : "No dictations yet — press the hotkey and speak.";
+                            : "No dictations yet. Press the hotkey and speak.";
                     font-size: Theme.font-size-base;
                     color: Theme.text-muted;
                     horizontal-alignment: center;

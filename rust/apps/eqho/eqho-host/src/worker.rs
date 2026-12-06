@@ -6,20 +6,27 @@
 use std::io::{BufReader, BufWriter};
 use std::path::Path;
 
-use eqho_core::modelstore::looks_like_memory_error;
+use eqho_core::modelstore::{ModelEngine, looks_like_memory_error, model_engine};
 
 use crate::downloader;
 use crate::protocol::{self, HostRequest, HostResponse};
+use crate::sherpa_ffi::SherpaEngine;
 use crate::whisper_ffi::WhisperEngine;
+
+enum LoadedSpeechEngine {
+    Whisper(WhisperEngine),
+    Sherpa(SherpaEngine),
+}
 
 /// Run the child model-host IPC loop on stdin/stdout. Returns process exit code.
 pub fn run_child_stdio_loop() -> i32 {
+    crate::lower_worker_priority();
     let stdin = std::io::stdin();
     let stdout = std::io::stdout();
     let mut reader = BufReader::new(stdin.lock());
     let mut writer = BufWriter::new(stdout.lock());
 
-    let mut engine: Option<WhisperEngine> = None;
+    let mut engine: Option<LoadedSpeechEngine> = None;
     let mut loaded_threads: u32 = 4;
 
     loop {
@@ -46,10 +53,12 @@ pub fn run_child_stdio_loop() -> i32 {
                 model_key,
                 model_dir,
                 dll_dir,
+                onnx_dll_dir,
                 use_gpu,
                 threads,
             } => {
                 loaded_threads = threads.max(1);
+                let engine_kind = model_engine(&model_key);
                 let mut progress_write_failed = false;
                 let model_path = match downloader::download_ggml_model(
                     &model_key,
@@ -89,13 +98,18 @@ pub fn run_child_stdio_loop() -> i32 {
                     return 1;
                 }
 
+                let load_msg = match engine_kind {
+                    ModelEngine::WhisperCpp => format!(
+                        "loading whisper.cpp model ({})",
+                        if use_gpu { "gpu" } else { "cpu" }
+                    ),
+                    ModelEngine::SherpaParakeetTdt => "loading Parakeet TDT model (cpu)".into(),
+                    ModelEngine::SherpaMoonshine => "loading Moonshine model (cpu)".into(),
+                };
                 if protocol::write_response(
                     &mut writer,
                     &HostResponse::Progress {
-                        message: format!(
-                            "loading whisper.cpp model ({})",
-                            if use_gpu { "gpu" } else { "cpu" }
-                        ),
+                        message: load_msg,
                         fraction: None,
                     },
                 )
@@ -104,13 +118,52 @@ pub fn run_child_stdio_loop() -> i32 {
                     return 1;
                 }
 
-                match WhisperEngine::load(Path::new(&dll_dir), &model_path, use_gpu) {
-                    Ok(eng) => {
+                // Release any previous model before loading a replacement.
+                engine = None;
+
+                let loaded = match engine_kind {
+                    ModelEngine::WhisperCpp => {
+                        WhisperEngine::load(Path::new(&dll_dir), &model_path, use_gpu).map(|eng| {
+                            let ver = eng.version().to_owned();
+                            (
+                                LoadedSpeechEngine::Whisper(eng),
+                                "whisper.cpp".to_owned(),
+                                if use_gpu { "gpu" } else { "cpu" }.to_owned(),
+                                ver,
+                            )
+                        })
+                    }
+                    ModelEngine::SherpaParakeetTdt | ModelEngine::SherpaMoonshine => {
+                        let resolved_onnx = if onnx_dll_dir.trim().is_empty() {
+                            Path::new(&dll_dir).join("onnx")
+                        } else {
+                            Path::new(&onnx_dll_dir).to_path_buf()
+                        };
+                        SherpaEngine::load(
+                            &resolved_onnx,
+                            &model_path,
+                            engine_kind,
+                            loaded_threads,
+                        )
+                        .map(|eng| {
+                            let ver = eng.version().to_owned();
+                            (
+                                LoadedSpeechEngine::Sherpa(eng),
+                                "sherpa-onnx".to_owned(),
+                                "cpu".to_owned(),
+                                ver,
+                            )
+                        })
+                    }
+                };
+
+                match loaded {
+                    Ok((eng, backend, device, whisper_version)) => {
                         let resp = HostResponse::Ready {
-                            backend: "whisper.cpp".into(),
+                            backend,
                             model: model_key,
-                            device: if use_gpu { "gpu" } else { "cpu" }.into(),
-                            whisper_version: eng.version().to_owned(),
+                            device,
+                            whisper_version,
                         };
                         engine = Some(eng);
                         if protocol::write_response(&mut writer, &resp).is_err() {
@@ -154,13 +207,13 @@ pub fn run_child_stdio_loop() -> i32 {
                     continue;
                 };
 
-                match eng.transcribe(
-                    &audio,
-                    &language,
-                    beam_size,
-                    &initial_prompt,
-                    loaded_threads,
-                ) {
+                let res = match eng {
+                    LoadedSpeechEngine::Whisper(w) => {
+                        w.transcribe(&audio, &language, beam_size, &initial_prompt, loaded_threads)
+                    }
+                    LoadedSpeechEngine::Sherpa(s) => s.transcribe(&audio),
+                };
+                match res {
                     Ok(segments) => {
                         if protocol::write_response(
                             &mut writer,

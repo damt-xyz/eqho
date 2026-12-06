@@ -328,6 +328,25 @@ pub fn parse_proc_meminfo_available_mb(contents: &str) -> Option<u64> {
     Some(kb / 1024)
 }
 
+/// Parse total installed physical RAM (`MemTotal`) in MiB from Linux `/proc/meminfo`.
+#[must_use]
+pub fn parse_proc_meminfo_total_mb(contents: &str) -> Option<u64> {
+    for line in contents.lines() {
+        let Some((key, rest)) = line.split_once(':') else {
+            continue;
+        };
+        if key.trim() == "MemTotal"
+            && let Some(kb) = rest
+                .split_whitespace()
+                .next()
+                .and_then(|n| n.parse::<u64>().ok())
+        {
+            return Some(kb / 1024);
+        }
+    }
+    None
+}
+
 /// Parse `wpctl get-volume @DEFAULT_AUDIO_SINK@` output (e.g. `"Volume: 0.65"` or `"Volume: 0.40 [MUTED]"`).
 #[must_use]
 pub fn parse_wpctl_volume(output: &str) -> Option<f32> {

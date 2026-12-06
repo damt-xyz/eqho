@@ -2,6 +2,8 @@
 //! (discrete GPU VRAM / Apple Silicon Metal working set, CPU logical cores, AVX2/NEON SIMD,
 //! and available physical RAM) plus target language.
 
+use crate::modelstore::is_parakeet_v3_language;
+
 /// High-level compute class used to pick GPU vs CPU inference in `Auto` backend mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HardwareClass {
@@ -39,15 +41,20 @@ pub struct HardwareSpecs {
     pub cpu_fast_simd: bool,
     /// Available physical RAM in MiB at probe time (`None` if OS memory probe failed).
     pub available_ram_mb: Option<u64>,
+    /// Total installed physical RAM in MiB (`None` if unavailable; preferred for stable tiering so
+    /// temporary browser RAM spikes never demote a 16-32 GB PC down to `CpuLight`).
+    pub total_ram_mb: Option<u64>,
 }
 
-// Real 6 GB discrete GPUs (e.g. RTX 3060 Laptop 6 GB) report ~5968–6023 MiB via DXGI/Vulkan due
+// Real 6 GB discrete GPUs (e.g. RTX 3060 Laptop 6 GB) report ~5968-6023 MiB via DXGI/Vulkan due
 // to driver reservations, so use 5.5 GiB (5632 MiB) as the 6 GB class threshold.
 const GPU_HIGH_MIN_VRAM_MB: u64 = 5632;
 const GPU_MID_MIN_VRAM_MB: u64 = 3 * 1024;
 const GPU_ENTRY_MIN_VRAM_MB: u64 = 2 * 1024;
-const GPU_HIGH_MIN_RAM_MB: u64 = 3584; // 3.5 GiB
-const STANDARD_MIN_RAM_MB: u64 = 2048; // 2 GiB
+const GPU_HIGH_MIN_RAM_MB: u64 = 3584; // 3.5 GiB free fallback
+const STANDARD_MIN_RAM_MB: u64 = 2048; // 2 GiB free fallback
+const GPU_HIGH_MIN_TOTAL_RAM_MB: u64 = 7168; // 8 GB class installed RAM
+const STANDARD_MIN_TOTAL_RAM_MB: u64 = 3584; // 4 GB class installed RAM
 
 impl HardwareSpecs {
     /// Representative default specs corresponding to a coarse [`HardwareClass`] (used by tests
@@ -60,12 +67,14 @@ impl HardwareSpecs {
                 cpu_threads: 8,
                 cpu_fast_simd: true,
                 available_ram_mb: Some(16 * 1024),
+                total_ram_mb: Some(16 * 1024),
             },
             HardwareClass::Cpu => Self {
                 gpu_vram_mb: 0,
                 cpu_threads: 8,
                 cpu_fast_simd: true,
                 available_ram_mb: Some(8 * 1024),
+                total_ram_mb: Some(8 * 1024),
             },
         }
     }
@@ -73,13 +82,19 @@ impl HardwareSpecs {
     /// Classify real PC specs into a [`HardwareTier`].
     #[must_use]
     pub const fn tier(self) -> HardwareTier {
-        let ram_ok_high = match self.available_ram_mb {
-            Some(mb) => mb >= GPU_HIGH_MIN_RAM_MB,
-            None => true,
+        let ram_ok_high = match self.total_ram_mb {
+            Some(total) => total >= GPU_HIGH_MIN_TOTAL_RAM_MB,
+            None => match self.available_ram_mb {
+                Some(mb) => mb >= GPU_HIGH_MIN_RAM_MB,
+                None => true,
+            },
         };
-        let ram_ok_std = match self.available_ram_mb {
-            Some(mb) => mb >= STANDARD_MIN_RAM_MB,
-            None => true,
+        let ram_ok_std = match self.total_ram_mb {
+            Some(total) => total >= STANDARD_MIN_TOTAL_RAM_MB,
+            None => match self.available_ram_mb {
+                Some(mb) => mb >= STANDARD_MIN_RAM_MB,
+                None => true,
+            },
         };
 
         if self.gpu_vram_mb >= GPU_HIGH_MIN_VRAM_MB && ram_ok_high {
@@ -107,15 +122,21 @@ impl HardwareSpecs {
     }
 }
 
-/// Recommend the best English-optimized model key for real probed [`HardwareSpecs`], or `None`
-/// on ultra-light CPUs where only the 60 MB multilingual `base-q5` fits comfortably.
+/// Recommend the best English-optimized model key for real probed [`HardwareSpecs`].
+///
+/// - `GpuHigh` (>= 5.5 GiB VRAM): `distil-large-v3`
+/// - `GpuMid` (3..5.5 GiB VRAM): `distil-medium.en`
+/// - `GpuEntry` (2..3 GiB VRAM): `small.en-q5`
+/// - `CpuFast` (>= 4 threads, AVX2/ARM64): `parakeet-tdt-v2` (20x real-time ONNX CPU!)
+/// - `CpuLight` (older/dual-core/low RAM): `moonshine-tiny.en` (118 MB sub-200ms ONNX CPU!)
 #[must_use]
 pub fn recommend_english_model_for_specs(specs: HardwareSpecs) -> Option<&'static str> {
     match specs.tier() {
         HardwareTier::GpuHigh => Some("distil-large-v3"),
         HardwareTier::GpuMid => Some("distil-medium.en"),
-        HardwareTier::GpuEntry | HardwareTier::CpuFast => Some("small.en-q5"),
-        HardwareTier::CpuLight => None,
+        HardwareTier::GpuEntry => Some("small.en-q5"),
+        HardwareTier::CpuFast => Some("parakeet-tdt-v2"),
+        HardwareTier::CpuLight => Some("moonshine-tiny.en"),
     }
 }
 
@@ -125,7 +146,8 @@ pub fn recommend_multilingual_model_for_specs(specs: HardwareSpecs) -> &'static 
     match specs.tier() {
         HardwareTier::GpuHigh => "large-v3-turbo",
         HardwareTier::GpuMid => "large-v3-turbo-q5",
-        HardwareTier::GpuEntry | HardwareTier::CpuFast => "small-q5",
+        HardwareTier::GpuEntry => "small-q5",
+        HardwareTier::CpuFast => "parakeet-tdt-v3",
         HardwareTier::CpuLight => "base-q5",
     }
 }
@@ -134,10 +156,12 @@ pub fn recommend_multilingual_model_for_specs(specs: HardwareSpecs) -> &'static 
 ///
 /// Global cross-platform rule (Windows, macOS, Linux):
 /// - `GpuHigh` (>= 5.5 GiB reported / 6 GB+ GPU, >= 3.5 GiB RAM): `distil-large-v3` (EN) / `large-v3-turbo` (multi)
-/// - `GpuMid` (3–5.5 GiB VRAM, e.g. 4 GB laptop GPU or 8 GB Apple Silicon): `large-v3-turbo-q5`
-/// - `GpuEntry` (2–3 GiB VRAM): `small.en-q5` (EN) / `small-q5` (multi)
-/// - `CpuFast` (>= 4 threads, AVX2/ARM64, >= 2 GiB RAM, incl. laptop iGPUs): `small.en-q5` / `small-q5`
-/// - `CpuLight` (older non-AVX2 CPU, < 4 threads, or < 2 GiB free RAM): `base-q5`
+/// - `GpuMid` (3-5.5 GiB VRAM, e.g. 4 GB laptop GPU or 8 GB Apple Silicon): `large-v3-turbo-q5`
+/// - `GpuEntry` (2-3 GiB VRAM): `small.en-q5` (EN) / `small-q5` (multi)
+/// - `CpuFast` (>= 4 threads, AVX2/ARM64, >= 2 GiB RAM, incl. laptop iGPUs):
+///   `parakeet-tdt-v2` (EN), `parakeet-tdt-v3` (25 European languages), or `small-q5` (non-EU)
+/// - `CpuLight` (older non-AVX2 CPU, < 4 threads, or tight RAM):
+///   `moonshine-tiny.en` (EN) / `base-q5` (non-EN)
 #[must_use]
 pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static str {
     let is_en = lang.eq_ignore_ascii_case("en");
@@ -150,14 +174,29 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
             }
         }
         HardwareTier::GpuMid => "large-v3-turbo-q5",
-        HardwareTier::GpuEntry | HardwareTier::CpuFast => {
+        HardwareTier::GpuEntry => {
             if is_en {
                 "small.en-q5"
             } else {
                 "small-q5"
             }
         }
-        HardwareTier::CpuLight => "base-q5",
+        HardwareTier::CpuFast => {
+            if is_en {
+                "parakeet-tdt-v2"
+            } else if is_parakeet_v3_language(lang) {
+                "parakeet-tdt-v3"
+            } else {
+                "small-q5"
+            }
+        }
+        HardwareTier::CpuLight => {
+            if is_en {
+                "moonshine-tiny.en"
+            } else {
+                "base-q5"
+            }
+        }
     }
 }
 
@@ -172,6 +211,177 @@ pub fn recommend_proofread_model_for_specs(specs: HardwareSpecs) -> &'static str
         HardwareTier::GpuHigh | HardwareTier::GpuMid => "qwen3-1.7b",
         HardwareTier::GpuEntry | HardwareTier::CpuFast | HardwareTier::CpuLight => "qwen3-0.6b",
     }
+}
+
+/// Plain-English warning when a speech model is likely to lag or fail on `specs` (`""` = good fit).
+#[must_use]
+pub fn speech_model_hardware_warning(
+    model_key: &str,
+    specs: HardwareSpecs,
+    use_gpu: bool,
+) -> &'static str {
+    let tier = specs.tier();
+    match model_key {
+        "large-v3" => {
+            if !use_gpu {
+                "Heavy 3.1 GB GPU model: will be very slow on CPU. Try Parakeet TDT or Small Q5 instead."
+            } else if specs.gpu_vram_mb < 7168 {
+                "Needs an 8 GB+ dedicated GPU: may lag or run out of VRAM on this PC."
+            } else {
+                ""
+            }
+        }
+        "distil-large-v3" | "large-v3-turbo" | "medium" => {
+            if !use_gpu {
+                "Built for 6 GB+ GPUs: expect noticeable lag on CPU. Parakeet TDT or Moonshine is much faster."
+            } else if specs.gpu_vram_mb < GPU_HIGH_MIN_VRAM_MB {
+                "Built for 6 GB+ GPUs: may feel slow or tight on VRAM on this PC."
+            } else {
+                ""
+            }
+        }
+        "distil-medium.en" | "large-v3-turbo-q5" => {
+            if !use_gpu {
+                "Designed for 4 GB+ GPUs: may feel slow on CPU. Parakeet TDT or Moonshine is faster."
+            } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
+                "Designed for 4 GB+ GPUs: may lag on lower-VRAM graphics cards."
+            } else {
+                ""
+            }
+        }
+        "small" if !use_gpu && matches!(tier, HardwareTier::CpuLight) => {
+            "Heavy for this processor: Moonshine Tiny or Base Q5 will be much faster."
+        }
+        "parakeet-tdt-v2" | "parakeet-tdt-v3" if matches!(tier, HardwareTier::CpuLight) => {
+            "May feel heavy on this PC: Moonshine Tiny or Base Q5 is lighter."
+        }
+        _ => "",
+    }
+}
+
+/// Plain-English warning when a local AI proofreading model is likely to lag on `specs` (`""` = good fit).
+#[must_use]
+pub fn proofread_model_hardware_warning(
+    model_key: &str,
+    specs: HardwareSpecs,
+    use_gpu: bool,
+) -> &'static str {
+    let tier = specs.tier();
+    match model_key {
+        "qwen3-4b" => {
+            if !use_gpu {
+                "Heavy 4B model: needs an 8 GB+ GPU, expect multi-second pauses on CPU."
+            } else if specs.gpu_vram_mb < 7168 {
+                "Needs an 8 GB+ GPU alongside Whisper. Qwen3 1.7B fits better on this PC."
+            } else {
+                ""
+            }
+        }
+        "qwen3-1.7b" | "qwen2.5-1.5b" => {
+            if !use_gpu {
+                "Built for 4 GB+ GPUs: adds noticeable delay on CPU. Qwen3 0.6B is much lighter."
+            } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
+                "Tight VRAM alongside Whisper: Qwen3 0.6B leaves more headroom."
+            } else {
+                ""
+            }
+        }
+        "qwen3-0.6b" if !use_gpu && matches!(tier, HardwareTier::CpuLight) => {
+            "Runs on CPU: expect a short extra pause after each dictation on older laptops."
+        }
+        _ => "",
+    }
+}
+
+/// Compute the optimal CPU thread count for local ML inference (Whisper, sherpa-onnx, llama.cpp).
+///
+/// Using all logical hyperthreads on x86 SMT CPUs saturates AVX2 execution ports and causes
+/// `ggml`/ONNX spin-wait loops to starve the OS compositor, audio capture, and Eqho's overlay
+/// animation. Reserving physical core headroom eliminates UI freezes and often improves throughput.
+#[must_use]
+pub const fn optimal_inference_threads_for_topology(
+    logical_threads: u32,
+    physical_cores: Option<u32>,
+) -> u32 {
+    let logical = if logical_threads == 0 {
+        4
+    } else {
+        logical_threads
+    };
+    let phys = match physical_cores {
+        Some(p) if p > 0 => p,
+        _ => {
+            if logical >= 4 && logical.is_multiple_of(2) {
+                logical / 2
+            } else {
+                logical
+            }
+        }
+    };
+
+    if phys <= 2 {
+        phys
+    } else if phys == 3 {
+        2
+    } else if phys == 4 {
+        3
+    } else if phys <= 6 {
+        4
+    } else {
+        let reserved = phys - 2;
+        if reserved > 8 { 8 } else { reserved }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn detect_physical_cores_linux() -> Option<u32> {
+    use std::collections::BTreeSet;
+    let entries = std::fs::read_dir("/sys/devices/system/cpu").ok()?;
+    let mut pairs: BTreeSet<(String, String)> = BTreeSet::new();
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let Some(name_str) = name.to_str() else {
+            continue;
+        };
+        let Some(rest) = name_str.strip_prefix("cpu") else {
+            continue;
+        };
+        if rest.is_empty() || !rest.bytes().all(|b| b.is_ascii_digit()) {
+            continue;
+        }
+        let topo = entry.path().join("topology");
+        let Ok(core_id) = std::fs::read_to_string(topo.join("core_id")) else {
+            continue;
+        };
+        let pkg_id = std::fs::read_to_string(topo.join("physical_package_id"))
+            .unwrap_or_else(|_| "0".to_owned());
+        pairs.insert((pkg_id.trim().to_owned(), core_id.trim().to_owned()));
+    }
+    let count = u32::try_from(pairs.len()).ok()?;
+    (count > 0).then_some(count)
+}
+
+#[cfg(not(target_os = "linux"))]
+fn detect_physical_cores_linux() -> Option<u32> {
+    None
+}
+
+/// Runtime CPU thread budget for local speech/LLM workers.
+///
+/// Honors `EQHO_CPU_THREADS` (clamped `1..=16`) when explicitly set for diagnostics or tuning;
+/// otherwise picks physical-core-aware threads that leave headroom for the UI and compositor.
+#[must_use]
+pub fn optimal_cpu_inference_threads() -> u32 {
+    if let Ok(raw) = std::env::var("EQHO_CPU_THREADS")
+        && let Ok(parsed) = raw.trim().parse::<u32>()
+        && parsed > 0
+    {
+        return parsed.clamp(1, 16);
+    }
+    let logical = std::thread::available_parallelism()
+        .map(|n| n.get() as u32)
+        .unwrap_or(4);
+    optimal_inference_threads_for_topology(logical, detect_physical_cores_linux())
 }
 
 /// Convenience wrapper for callers with only a coarse [`HardwareClass`].
@@ -189,8 +399,9 @@ mod tests {
     fn recommends_expected_models() {
         assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "distil-large-v3");
         assert_eq!(recommend_model(HardwareClass::Gpu, "de"), "large-v3-turbo");
-        assert_eq!(recommend_model(HardwareClass::Cpu, "en"), "small.en-q5");
-        assert_eq!(recommend_model(HardwareClass::Cpu, "fr"), "small-q5");
+        assert_eq!(recommend_model(HardwareClass::Cpu, "en"), "parakeet-tdt-v2");
+        assert_eq!(recommend_model(HardwareClass::Cpu, "fr"), "parakeet-tdt-v3");
+        assert_eq!(recommend_model(HardwareClass::Cpu, "ja"), "small-q5");
     }
 
     #[test]
@@ -201,6 +412,7 @@ mod tests {
             cpu_threads: 16,
             cpu_fast_simd: true,
             available_ram_mb: Some(12 * 1024),
+            total_ram_mb: Some(16 * 1024),
         };
         assert_eq!(rtx_3060_laptop.tier(), HardwareTier::GpuHigh);
         assert_eq!(
@@ -218,6 +430,7 @@ mod tests {
             cpu_threads: 12,
             cpu_fast_simd: true,
             available_ram_mb: Some(16 * 1024),
+            total_ram_mb: Some(32 * 1024),
         };
         assert_eq!(high_gpu.tier(), HardwareTier::GpuHigh);
         assert_eq!(high_gpu.hardware_class(), HardwareClass::Gpu);
@@ -230,6 +443,7 @@ mod tests {
             cpu_threads: 8,
             cpu_fast_simd: true,
             available_ram_mb: Some(6 * 1024),
+            total_ram_mb: Some(16 * 1024),
         };
         assert_eq!(mid_gpu.tier(), HardwareTier::GpuMid);
         assert_eq!(mid_gpu.hardware_class(), HardwareClass::Gpu);
@@ -242,38 +456,51 @@ mod tests {
             cpu_threads: 8,
             cpu_fast_simd: true,
             available_ram_mb: Some(8 * 1024),
+            total_ram_mb: Some(16 * 1024),
         };
         assert_eq!(entry_gpu.tier(), HardwareTier::GpuEntry);
         assert_eq!(recommend_model_for_specs(entry_gpu, "en"), "small.en-q5");
         assert_eq!(recommend_model_for_specs(entry_gpu, "es"), "small-q5");
 
-        // Modern iGPU laptop (e.g. Intel i7-8650U + UHD 620, 8 threads, AVX2, 23 GB free RAM)
+        // Modern iGPU laptop (e.g. Intel i7-8650U + UHD 620, 8 threads, AVX2, 32 GB total RAM)
         let fast_cpu = HardwareSpecs {
             gpu_vram_mb: 0,
             cpu_threads: 8,
             cpu_fast_simd: true,
-            available_ram_mb: Some(23 * 1024),
+            available_ram_mb: Some(1200), // Temporarily busy browser tabs must NOT demote a 32 GB PC!
+            total_ram_mb: Some(32 * 1024),
         };
         assert_eq!(fast_cpu.tier(), HardwareTier::CpuFast);
         assert_eq!(fast_cpu.hardware_class(), HardwareClass::Cpu);
-        assert_eq!(recommend_model_for_specs(fast_cpu, "en"), "small.en-q5");
-        assert_eq!(recommend_model_for_specs(fast_cpu, "fr"), "small-q5");
+        assert_eq!(recommend_model_for_specs(fast_cpu, "en"), "parakeet-tdt-v2");
+        assert_eq!(recommend_model_for_specs(fast_cpu, "fr"), "parakeet-tdt-v3");
+        assert_eq!(recommend_model_for_specs(fast_cpu, "bg"), "parakeet-tdt-v3");
+        assert_eq!(recommend_model_for_specs(fast_cpu, "ja"), "small-q5");
+        assert!(!speech_model_hardware_warning("large-v3", fast_cpu, false).is_empty());
+        assert!(!speech_model_hardware_warning("distil-large-v3", fast_cpu, false).is_empty());
+        assert!(speech_model_hardware_warning("parakeet-tdt-v2", fast_cpu, false).is_empty());
+        assert!(!proofread_model_hardware_warning("qwen3-1.7b", fast_cpu, false).is_empty());
+        assert!(proofread_model_hardware_warning("qwen3-0.6b", fast_cpu, false).is_empty());
 
-        // Low-spec / older CPU (dual-core or no AVX2) or tight RAM (< 2 GiB free)
+        // Low-spec / older CPU (dual-core or no AVX2) or tight RAM (< 2 GiB when total unknown)
         let dual_core = HardwareSpecs {
             gpu_vram_mb: 0,
             cpu_threads: 2,
             cpu_fast_simd: true,
             available_ram_mb: Some(4096),
+            total_ram_mb: Some(8192),
         };
         assert_eq!(dual_core.tier(), HardwareTier::CpuLight);
-        assert_eq!(recommend_model_for_specs(dual_core, "en"), "base-q5");
+        assert_eq!(recommend_model_for_specs(dual_core, "en"), "moonshine-tiny.en");
+        assert!(!speech_model_hardware_warning("parakeet-tdt-v2", dual_core, false).is_empty());
+        assert!(speech_model_hardware_warning("moonshine-tiny.en", dual_core, false).is_empty());
 
         let no_avx2 = HardwareSpecs {
             gpu_vram_mb: 0,
             cpu_threads: 4,
             cpu_fast_simd: false,
             available_ram_mb: Some(8192),
+            total_ram_mb: Some(8192),
         };
         assert_eq!(no_avx2.tier(), HardwareTier::CpuLight);
         assert_eq!(recommend_model_for_specs(no_avx2, "de"), "base-q5");
@@ -283,8 +510,23 @@ mod tests {
             cpu_threads: 8,
             cpu_fast_simd: true,
             available_ram_mb: Some(1200),
+            total_ram_mb: None,
         };
         assert_eq!(tight_ram.tier(), HardwareTier::CpuLight);
-        assert_eq!(recommend_model_for_specs(tight_ram, "en"), "base-q5");
+        assert_eq!(recommend_model_for_specs(tight_ram, "en"), "moonshine-tiny.en");
+    }
+
+    #[test]
+    fn optimal_inference_threads_preserves_ui_headroom() {
+        // 4C/8T laptop (e.g. Intel i7-8650U): 3 threads leaves 1 physical core for UI/compositor.
+        assert_eq!(optimal_inference_threads_for_topology(8, Some(4)), 3);
+        assert_eq!(optimal_inference_threads_for_topology(8, None), 3);
+        // Dual-core stays at 2 threads.
+        assert_eq!(optimal_inference_threads_for_topology(2, Some(2)), 2);
+        assert_eq!(optimal_inference_threads_for_topology(4, Some(2)), 2);
+        // 6C/12T uses 4 threads; 8C/16T uses 6 threads; 16C/32T caps at 8 threads.
+        assert_eq!(optimal_inference_threads_for_topology(12, Some(6)), 4);
+        assert_eq!(optimal_inference_threads_for_topology(16, Some(8)), 6);
+        assert_eq!(optimal_inference_threads_for_topology(32, Some(16)), 8);
     }
 }

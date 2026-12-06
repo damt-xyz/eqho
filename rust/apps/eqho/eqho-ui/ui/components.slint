@@ -407,7 +407,7 @@ export component RecoveryBanner inherits Rectangle {
             }
             banner-title := Text {
                 text: root.paste-target-label != ""
-                    ? "Not pasted — no text box was focused"
+                    ? "Not pasted: no text box was focused"
                     : "Dictation couldn't be pasted automatically";
                 font-size: Theme.font-size-sm;
                 font-weight: 600;
@@ -605,8 +605,8 @@ export component ThemedTextEdit inherits Rectangle {
     }
 }
 
-// Pure native vector Eqho wordmark (exact Illustrator SVG geometry rendered at native display DPI —
-// zero bitmap downscaling or pixelation at any zoom 100%–200%).
+// Pure native vector Eqho wordmark (exact Illustrator SVG geometry rendered at native display DPI,
+// zero bitmap downscaling or pixelation at any zoom 100% to 200%).
 export component EqhoWordmark inherits Rectangle {
     property <color> primary: Theme.dark ? #029cff : #0062b1;
     property <color> secondary: Theme.dark ? #0062b1 : #029cff;
@@ -843,7 +843,7 @@ export component TourCard inherits Rectangle {
     property <string> card-body: root.step == 0
         ? "Pick your mic, tune sensitivity, set your global hotkey, and switch between Batch or Live dictation."
         : root.step == 1
-            ? "Download and switch between local English and multilingual Whisper models — everything stays 100% offline."
+            ? "Download and switch between local English and multilingual Whisper, Parakeet, and Moonshine models. Everything stays 100% offline."
             : root.step == 2
                 ? "Search local transcripts, recover unpasted dictations with one click, or restore items from Recently Deleted."
                 : "Click the gear icon anytime to tune the floating pill, inference engine, replacements, startup, and storage.";
@@ -1571,7 +1571,7 @@ export component QualityDropdown inherits Rectangle {
     accessible-label: root.accessible-name;
     accessible-value: root.current-index >= 0 && root.current-index < root.model.length
         ? (root.model[root.current-index].model_name != ""
-            ? root.model[root.current-index].label + " — " + root.model[root.current-index].model_name
+            ? root.model[root.current-index].label + " · " + root.model[root.current-index].model_name
             : root.model[root.current-index].label)
         : "";
     accessible-enabled: root.enabled;
@@ -1623,7 +1623,7 @@ export component QualityDropdown inherits Rectangle {
 
             if root.current-index >= 0 && root.current-index < root.model.length
                 && root.model[root.current-index].model_name != "" : Text {
-                text: "— " + root.model[root.current-index].model_name;
+                text: "· " + root.model[root.current-index].model_name;
                 font-size: Theme.font-size-sm;
                 color: Theme.text-muted;
                 vertical-alignment: center;
@@ -1655,6 +1655,41 @@ export component QualityDropdown inherits Rectangle {
                                 HoverTooltip.anchor-h = trigger-rec.height;
                                 HoverTooltip.visible = true;
                             } else if (HoverTooltip.text == "Recommended for this PC") {
+                                HoverTooltip.visible = false;
+                            }
+                        }
+                        clicked => {
+                            HoverTooltip.visible = false;
+                            focus.focus();
+                            root.open-popup();
+                        }
+                    }
+                }
+            }
+
+            if root.current-index >= 0 && root.current-index < root.model.length
+                && root.model[root.current-index].hardware_warning != "" : VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                trigger-warn := Rectangle {
+                    width: 16px * Theme.scale;
+                    height: 16px * Theme.scale;
+                    PhIcon {
+                        glyph: Icons.warning;
+                        size: 14px;
+                        icon-color: Theme.dark ? #FBBF24 : #B45309;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                HoverTooltip.text = root.model[root.current-index].hardware_warning;
+                                HoverTooltip.anchor-x = trigger-warn.absolute-position.x;
+                                HoverTooltip.anchor-y = trigger-warn.absolute-position.y;
+                                HoverTooltip.anchor-w = trigger-warn.width;
+                                HoverTooltip.anchor-h = trigger-warn.height;
+                                HoverTooltip.visible = true;
+                            } else if (HoverTooltip.text == root.model[root.current-index].hardware_warning) {
                                 HoverTooltip.visible = false;
                             }
                         }
@@ -1792,7 +1827,7 @@ export component QualityDropdown inherits Rectangle {
                                 }
 
                                 if item.model_name != "" : Text {
-                                    text: "— " + item.model_name;
+                                    text: "· " + item.model_name;
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     vertical-alignment: center;
@@ -1808,6 +1843,16 @@ export component QualityDropdown inherits Rectangle {
                                         glyph: Icons.seal-check;
                                         size: 14px;
                                         icon-color: Theme.accent-text;
+                                    }
+                                }
+
+                                if item.hardware_warning != "" : VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 0;
+                                    PhIcon {
+                                        glyph: Icons.warning;
+                                        size: 14px;
+                                        icon-color: Theme.dark ? #FBBF24 : #B45309;
                                     }
                                 }
                             }

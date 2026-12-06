@@ -854,12 +854,15 @@ impl CoordinatorInner {
                 }
                 let (allowed, is_gpu) = {
                     let backend = lock_unpoisoned(&self.speech);
-                    let gpu = backend
-                        .info()
-                        .is_some_and(|i| i.device == "cuda" || i.device == "gpu" || i.device == "vulkan");
+                    let fast_backend = backend.info().is_some_and(|i| {
+                        i.device == "cuda"
+                            || i.device == "gpu"
+                            || i.device == "vulkan"
+                            || i.backend == "sherpa-onnx"
+                    });
                     let last = lock_unpoisoned(&self.state).last_infer_s;
-                    let ok = last.map_or(gpu, |s| s <= PARTIAL_MAX_INFER_S);
-                    (ok, gpu)
+                    let ok = last.map_or(fast_backend, |s| s <= PARTIAL_MAX_INFER_S);
+                    (ok, fast_backend)
                 };
                 let _ = is_gpu;
                 if !allowed {
@@ -908,20 +911,28 @@ impl CoordinatorInner {
                     return true;
                 }
 
-                // Distilled and turbo Whisper models (`distil-*`, `*turbo*`) are tuned for greedy
-                // decoding (`beam_size = 1`, ~250 ms on RTX 3060 vs 5–8 s with 5-beam search).
-                // Keep live dictation snappy across all models by capping beam search.
+                // Distilled, turbo, and quantized models are tuned for greedy decoding
+                // (`beam_size = 1`). Keep beam search disabled on CPU and integrated GPUs so
+                // weak laptops never pay 2x decoder latency when forcing GPU mode.
                 let beam_size = {
                     let is_fast_arch = settings.model_size.starts_with("distil")
-                        || settings.model_size.contains("turbo");
+                        || settings.model_size.contains("turbo")
+                        || settings.model_size.ends_with("-q5")
+                        || settings.model_size.starts_with("parakeet")
+                        || settings.model_size.starts_with("moonshine");
                     if is_fast_arch {
                         1
                     } else {
+                        let has_real_dgpu = self
+                            .platform
+                            .list_adapters()
+                            .iter()
+                            .any(|a| a.dedicated_video_memory_bytes >= DISCRETE_GPU_MIN_VRAM_BYTES);
                         let backend = lock_unpoisoned(&self.speech);
                         let gpu = backend.info().is_some_and(|i| {
                             i.device == "cuda" || i.device == "gpu" || i.device == "vulkan"
                         });
-                        if gpu { 2 } else { 1 }
+                        if gpu && has_real_dgpu { 2 } else { 1 }
                     }
                 };
 
@@ -1826,9 +1837,7 @@ fn has_discrete_gpu(platform: &dyn EqhoPlatform, engine_backend: &str) -> bool {
 }
 
 fn default_threads() -> u32 {
-    thread::available_parallelism()
-        .map(|n| n.get().min(8) as u32)
-        .unwrap_or(4)
+    eqho_core::modelpick::optimal_cpu_inference_threads()
 }
 
 fn compute_rms(samples: &[f32]) -> f32 {
@@ -1843,10 +1852,10 @@ fn format_transcribe_error(err: &ModelHostError) -> String {
     match err {
         ModelHostError::LowMemory(_) => LOW_MEMORY_LOAD_TEXT.to_owned(),
         ModelHostError::Timeout(_) => {
-            "Transcription timed out — your dictation was saved in Eqho if any phrases finished."
+            "Transcription timed out. Your dictation was saved in Eqho if any phrases finished."
                 .to_owned()
         }
-        other => format!("Transcription failed — {other}"),
+        other => format!("Transcription failed: {other}"),
     }
 }
 
@@ -2727,7 +2736,7 @@ mod tests {
             let notes = ui.notifications.lock().unwrap();
             assert_eq!(notes.len(), 1);
             assert!(notes[0].contains("Distil Large v3"));
-            assert!(notes[0].contains("Small EN Q5"));
+            assert!(notes[0].contains("Parakeet TDT v2"));
         }
 
         // Second slow utterance for same model: does NOT spam.

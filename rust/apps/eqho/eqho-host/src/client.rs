@@ -22,6 +22,7 @@ pub struct ModelHostConfig {
     pub child_exe: PathBuf,
     pub child_args: Vec<String>,
     pub dll_dir: PathBuf,
+    pub onnx_dll_dir: PathBuf,
     pub load_inactivity_timeout: Duration,
     pub transcribe_timeout: Duration,
 }
@@ -29,13 +30,22 @@ pub struct ModelHostConfig {
 impl ModelHostConfig {
     /// Create a configuration with `["--model-host"]` and 120 s default timeouts.
     pub fn new(child_exe: PathBuf, dll_dir: PathBuf) -> Self {
+        let onnx_dll_dir = dll_dir.join("onnx");
         Self {
             child_exe,
             child_args: vec!["--model-host".into()],
             dll_dir,
+            onnx_dll_dir,
             load_inactivity_timeout: DEFAULT_TIMEOUT,
             transcribe_timeout: DEFAULT_TIMEOUT,
         }
+    }
+
+    /// Override the isolated `sherpa-onnx` shared-library directory.
+    #[must_use]
+    pub fn with_onnx_dll_dir(mut self, onnx_dll_dir: PathBuf) -> Self {
+        self.onnx_dll_dir = onnx_dll_dir;
+        self
     }
 }
 
@@ -222,6 +232,7 @@ impl ModelHost {
             model_key: model_key.to_owned(),
             model_dir: model_dir.to_string_lossy().into_owned(),
             dll_dir: self.config.dll_dir.to_string_lossy().into_owned(),
+            onnx_dll_dir: self.config.onnx_dll_dir.to_string_lossy().into_owned(),
             use_gpu,
             threads,
         };
@@ -494,6 +505,7 @@ fn main() {
             child_exe: mock_child_exe().clone(),
             child_args: vec![scenario.to_owned()],
             dll_dir: PathBuf::from("."),
+            onnx_dll_dir: PathBuf::from("./onnx"),
             load_inactivity_timeout,
             transcribe_timeout,
         }

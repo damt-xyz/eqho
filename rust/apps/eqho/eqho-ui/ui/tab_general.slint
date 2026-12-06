@@ -57,6 +57,7 @@ export component GeneralTab inherits Rectangle {
     in property <[QualityOption]> quality-options: [];
     in-out property <int> quality-index: 3;
     in-out property <string> quality-detail: "";
+    in-out property <string> quality-warning: "";
     in-out property <bool> quality-downloading: false;
     in-out property <float> quality-download-progress: 0.0;
     in-out property <bool> quality-has-error: false;
@@ -325,6 +326,43 @@ export component GeneralTab inherits Rectangle {
                                 }
                             }
                         }
+                        if root.quality-warning != "" : HorizontalLayout {
+                            padding-left: 78px * Theme.scale + Theme.space-10;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                border-radius: 8px;
+                                background: Theme.dark ? #F59E0B1A : #FEF3C7;
+                                border-width: 1px;
+                                border-color: Theme.dark ? #F59E0B55 : #D9770655;
+                                min-height: q-warn-2c.preferred-height;
+                                q-warn-2c := HorizontalLayout {
+                                    padding-left: 9px * Theme.scale;
+                                    padding-right: 9px * Theme.scale;
+                                    padding-top: 6px * Theme.scale;
+                                    padding-bottom: 6px * Theme.scale;
+                                    spacing: 7px * Theme.scale;
+                                    alignment: start;
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+                                        PhIcon {
+                                            glyph: Icons.warning;
+                                            size: 14px;
+                                            icon-color: Theme.dark ? #FBBF24 : #B45309;
+                                        }
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: root.quality-warning;
+                                        font-size: Theme.font-size-xs;
+                                        font-weight: 500;
+                                        color: Theme.dark ? #FDE68A : #92400E;
+                                        vertical-alignment: center;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
                         if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
                             padding-left: 78px * Theme.scale + Theme.space-10;
                             Text {
@@ -357,7 +395,7 @@ export component GeneralTab inherits Rectangle {
                             VerticalLayout {
                                 alignment: center;
                                 InfoHoverBadge {
-                                    tooltip: "Comma-separated terms, acronyms, or names — biases speech recognition toward these exact spellings";
+                                    tooltip: "Comma-separated terms, acronyms, or names. Biases speech recognition toward these exact spellings.";
                                 }
                             }
                         }
@@ -432,8 +470,8 @@ export component GeneralTab inherits Rectangle {
                         if root.proofread-enabled : StackedSettingRow {
                             label: "Proofread Style";
                             help: root.proofread-mode-index == 1
-                                ? "Clear & Concise — trims rambling while keeping your voice"
-                                : "Light Fix — resolves typos & self-corrections, preserves wording";
+                                ? "Clear & Concise: trims rambling while keeping your voice"
+                                : "Light Fix: resolves typos & self-corrections, preserves wording";
                             TabList {
                                 items: ["Light Fix", "Clear & Concise"];
                                 selected <=> root.proofread-mode-index;
@@ -648,6 +686,43 @@ export component GeneralTab inherits Rectangle {
                             }
                         }
                     }
+                    if root.quality-warning != "" : HorizontalLayout {
+                        padding-left: 78px * Theme.scale + Theme.space-10;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: 8px;
+                            background: Theme.dark ? #F59E0B1A : #FEF3C7;
+                            border-width: 1px;
+                            border-color: Theme.dark ? #F59E0B55 : #D9770655;
+                            min-height: q-warn-1c.preferred-height;
+                            q-warn-1c := HorizontalLayout {
+                                padding-left: 9px * Theme.scale;
+                                padding-right: 9px * Theme.scale;
+                                padding-top: 6px * Theme.scale;
+                                padding-bottom: 6px * Theme.scale;
+                                spacing: 7px * Theme.scale;
+                                alignment: start;
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    PhIcon {
+                                        glyph: Icons.warning;
+                                        size: 14px;
+                                        icon-color: Theme.dark ? #FBBF24 : #B45309;
+                                    }
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.quality-warning;
+                                    font-size: Theme.font-size-xs;
+                                    font-weight: 500;
+                                    color: Theme.dark ? #FDE68A : #92400E;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
                     if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
                         padding-left: 78px * Theme.scale + Theme.space-10;
                         Text {
@@ -680,7 +755,7 @@ export component GeneralTab inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             InfoHoverBadge {
-                                tooltip: "Comma-separated terms, acronyms, or names — biases speech recognition toward these exact spellings";
+                                tooltip: "Comma-separated terms, acronyms, or names. Biases speech recognition toward these exact spellings.";
                             }
                         }
                     }
@@ -755,8 +830,8 @@ export component GeneralTab inherits Rectangle {
                     if root.proofread-enabled : StackedSettingRow {
                         label: "Proofread Style";
                         help: root.proofread-mode-index == 1
-                            ? "Clear & Concise — trims rambling while keeping your voice"
-                            : "Light Fix — resolves typos & self-corrections, preserves wording";
+                            ? "Clear & Concise: trims rambling while keeping your voice"
+                            : "Light Fix: resolves typos & self-corrections, preserves wording";
                         TabList {
                             items: ["Light Fix", "Clear & Concise"];
                             selected <=> root.proofread-mode-index;

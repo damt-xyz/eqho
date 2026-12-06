@@ -13,12 +13,16 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CARGO_TOML="$ROOT/rust/Cargo.toml"
 LIB_DIR=""
+LLM_LIB_DIR=""
+ONNX_LIB_DIR=""
 OUT_DIR="$ROOT/dist"
 SKIP_BUILD=0
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --lib-dir) LIB_DIR="$2"; shift 2 ;;
+    --llm-lib-dir) LLM_LIB_DIR="$2"; shift 2 ;;
+    --onnx-lib-dir) ONNX_LIB_DIR="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -70,6 +74,26 @@ if [[ -n "$LIB_DIR" ]]; then
   fi
 fi
 
+if [[ -n "$LLM_LIB_DIR" ]]; then
+  if [[ ! -d "$LLM_LIB_DIR" ]]; then
+    echo "error: --llm-lib-dir does not exist: $LLM_LIB_DIR" >&2
+    exit 1
+  fi
+  mkdir -p "$BUNDLE_DIR/lib/llm"
+  find "$LLM_LIB_DIR" -maxdepth 2 \( -name 'libllama.so*' -o -name 'libggml*.so*' \) -exec cp -a {} "$BUNDLE_DIR/lib/llm/" \;
+  echo "[ok] Bundled $(ls "$BUNDLE_DIR/lib/llm"/*.so* | wc -l) llama.cpp shared libraries into lib/llm/"
+fi
+
+if [[ -n "$ONNX_LIB_DIR" ]]; then
+  if [[ ! -d "$ONNX_LIB_DIR" ]]; then
+    echo "error: --onnx-lib-dir does not exist: $ONNX_LIB_DIR" >&2
+    exit 1
+  fi
+  mkdir -p "$BUNDLE_DIR/lib/onnx"
+  find "$ONNX_LIB_DIR" -maxdepth 2 -name '*.so*' -exec cp -a {} "$BUNDLE_DIR/lib/onnx/" \;
+  echo "[ok] Bundled $(ls "$BUNDLE_DIR/lib/onnx"/*.so* | wc -l) sherpa-onnx shared libraries into lib/onnx/"
+fi
+
 # Smoke gate in isolated temp config dir
 ISO_CFG="$(mktemp -d)"
 trap 'rm -rf "$ISO_CFG"' EXIT
@@ -95,8 +119,8 @@ if command -v appimagetool >/dev/null 2>&1; then
   rm -rf "$APPDIR"
   mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib"
   cp "$BUNDLE_DIR/Eqho" "$APPDIR/usr/bin/Eqho"
-  if [[ "$HAS_WHISPER_LIBS" -eq 1 ]]; then
-    cp -a "$BUNDLE_DIR/lib"/* "$APPDIR/usr/lib/"
+  if [[ "$HAS_WHISPER_LIBS" -eq 1 || -d "$BUNDLE_DIR/lib/llm" || -d "$BUNDLE_DIR/lib/onnx" ]]; then
+    cp -a "$BUNDLE_DIR/lib"/. "$APPDIR/usr/lib/"
   fi
   cp "$ROOT/assets/logo_64_dark.png" "$APPDIR/eqho.png"
   cp "$ROOT/packaging/linux/eqho.desktop" "$APPDIR/eqho.desktop"
@@ -115,7 +139,7 @@ APPRUN
   echo "[ok] AppImage: $APPIMAGE_PATH"
   ARTIFACTS+=("$APPIMAGE_PATH")
 else
-  echo "[info] appimagetool not found — skipping AppImage (tar.gz built cleanly)"
+  echo "[info] appimagetool not found; skipping AppImage (tar.gz built cleanly)"
 fi
 
 # Native .deb package (Ubuntu / Debian / Linux Mint) when dpkg-deb is available
@@ -133,8 +157,8 @@ if command -v dpkg-deb >/dev/null 2>&1; then
 
   cp "$BUNDLE_DIR/Eqho" "$DEB_STAGE/usr/lib/eqho/Eqho"
   chmod 755 "$DEB_STAGE/usr/lib/eqho/Eqho"
-  if [[ "$HAS_WHISPER_LIBS" -eq 1 ]]; then
-    cp -a "$BUNDLE_DIR/lib"/* "$DEB_STAGE/usr/lib/eqho/lib/"
+  if [[ "$HAS_WHISPER_LIBS" -eq 1 || -d "$BUNDLE_DIR/lib/llm" || -d "$BUNDLE_DIR/lib/onnx" ]]; then
+    cp -a "$BUNDLE_DIR/lib"/. "$DEB_STAGE/usr/lib/eqho/lib/"
   fi
   cat > "$DEB_STAGE/usr/bin/eqho" <<'WRAPPER'
 #!/usr/bin/env bash
@@ -245,7 +269,7 @@ CONTROL
   echo "[ok] Debian package: $DEB_PATH"
   ARTIFACTS+=("$DEB_PATH")
 else
-  echo "[info] dpkg-deb not found — skipping .deb package"
+  echo "[info] dpkg-deb not found; skipping .deb package"
 fi
 
 SUMS_PATH="$OUT_DIR/SHA256SUMS-${VERSION}-linux-${ARCH_LABEL}.txt"

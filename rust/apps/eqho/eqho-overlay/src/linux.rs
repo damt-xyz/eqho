@@ -1670,39 +1670,56 @@ impl LinuxOverlayState {
         // Scale background and border alpha smoothly from 0 (100% see-through) up to full opacity
         // while keeping transcribed text glyphs 100% opaque and legible.
         let opacity = (self.config.panel_opacity as f32).clamp(0.0, 1.0);
-        let bg_alpha = (opacity * if dark { 236.0 } else { 244.0 })
-            .round()
-            .clamp(0.0, 255.0) as u8;
-        let border_alpha = (opacity * if dark { 48.0 } else { 40.0 })
-            .round()
-            .clamp(0.0, 255.0) as u8;
-        let panel_bg = if dark {
-            Rgba::new(0x14, 0x14, 0x18, bg_alpha)
+        let sub_style = self.config.subtitle_style.as_str();
+        let has_subtitle_style = matches!(sub_style, "outline" | "box" | "shadow");
+        let is_caption_box = sub_style == "box" && opacity < 0.05;
+
+        self.panel_logical_canvas.reset(lw, lh);
+        if is_caption_box {
+            // Classic broadcast / YouTube closed-caption semi-transparent dark pill box.
+            self.panel_logical_canvas.fill_rounded_rect(
+                LocalRect::new(0, 0, lw, lh),
+                10.0,
+                Rgba::new(0x0A, 0x0A, 0x0F, 206),
+                None,
+            );
         } else {
-            Rgba::new(0xFF, 0xFF, 0xFF, bg_alpha)
-        };
-        let panel_border = (border_alpha > 0).then(|| {
-            if dark {
-                Rgba::new(0xFF, 0xFF, 0xFF, border_alpha)
+            let bg_alpha = (opacity * if dark { 236.0 } else { 244.0 })
+                .round()
+                .clamp(0.0, 255.0) as u8;
+            let border_alpha = (opacity * if dark { 48.0 } else { 40.0 })
+                .round()
+                .clamp(0.0, 255.0) as u8;
+            let panel_bg = if dark {
+                Rgba::new(0x14, 0x14, 0x18, bg_alpha)
             } else {
-                Rgba::new(0x1A, 0x1C, 0x1F, border_alpha)
+                Rgba::new(0xFF, 0xFF, 0xFF, bg_alpha)
+            };
+            let panel_border = (border_alpha > 0).then(|| {
+                if dark {
+                    Rgba::new(0xFF, 0xFF, 0xFF, border_alpha)
+                } else {
+                    Rgba::new(0x1A, 0x1C, 0x1F, border_alpha)
+                }
+            });
+            if bg_alpha > 0 || panel_border.is_some() {
+                self.panel_logical_canvas.fill_rounded_rect(
+                    LocalRect::new(0, 0, lw, lh),
+                    PANEL_RADIUS,
+                    panel_bg,
+                    panel_border,
+                );
             }
-        });
-        let fg_color = if dark {
+        }
+
+        let fg_color = if has_subtitle_style {
+            // Subtitles always use crisp bright white glyphs over black outline / caption box / shadow.
+            Rgba::rgb(0xFF, 0xFF, 0xFF)
+        } else if dark {
             Rgba::rgb(0xF5, 0xF6, 0xF8)
         } else {
             Rgba::rgb(0x1A, 0x1C, 0x1F)
         };
-
-        self.panel_logical_canvas.reset(lw, lh);
-        if bg_alpha > 0 || panel_border.is_some() {
-            self.panel_logical_canvas.fill_rounded_rect(
-                LocalRect::new(0, 0, lw, lh),
-                PANEL_RADIUS,
-                panel_bg,
-                panel_border,
-            );
-        }
 
         let fade_f = self.animator.alpha_logical.clamp(0.0, 1.0);
         self.panel_logical_canvas
@@ -1714,8 +1731,59 @@ impl LinuxOverlayState {
             let font_px = self.panel_font_px();
             let font_desc =
                 panel_pango_font_desc(&self.config.font_family, &self.config.font_style, font_px);
-            let mut cmds = Vec::with_capacity(2);
-            if opacity < 0.35 {
+            let mut cmds = Vec::with_capacity(10);
+            if sub_style == "outline" {
+                let outline = Rgba::new(0x00, 0x00, 0x00, 235);
+                for (dx, dy) in [
+                    (-2, 0),
+                    (2, 0),
+                    (0, -2),
+                    (0, 2),
+                    (-1, -1),
+                    (1, -1),
+                    (-1, 1),
+                    (1, 1),
+                ] {
+                    cmds.push(TextDrawCmd {
+                        text: &self.panel_text,
+                        rect: LocalRect::new(
+                            PANEL_PADDING_X + dx,
+                            PANEL_PADDING_Y + dy,
+                            text_w,
+                            text_h,
+                        ),
+                        font_px,
+                        color: outline,
+                        align: TextAlign::Left,
+                        wrapped: true,
+                    });
+                }
+            } else if sub_style == "shadow" {
+                for (dx, dy, a) in [(1, 2, 170), (2, 3, 120), (0, 1, 210)] {
+                    cmds.push(TextDrawCmd {
+                        text: &self.panel_text,
+                        rect: LocalRect::new(
+                            PANEL_PADDING_X + dx,
+                            PANEL_PADDING_Y + dy,
+                            text_w,
+                            text_h,
+                        ),
+                        font_px,
+                        color: Rgba::new(0x00, 0x00, 0x00, a),
+                        align: TextAlign::Left,
+                        wrapped: true,
+                    });
+                }
+            } else if sub_style == "box" {
+                cmds.push(TextDrawCmd {
+                    text: &self.panel_text,
+                    rect: LocalRect::new(PANEL_PADDING_X, PANEL_PADDING_Y + 1, text_w, text_h),
+                    font_px,
+                    color: Rgba::new(0x00, 0x00, 0x00, 180),
+                    align: TextAlign::Left,
+                    wrapped: true,
+                });
+            } else if opacity < 0.35 {
                 let shadow_alpha = (((0.35 - opacity) / 0.35) * 145.0)
                     .round()
                     .clamp(0.0, 145.0) as u8;

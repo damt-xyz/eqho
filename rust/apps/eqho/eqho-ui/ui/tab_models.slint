@@ -25,7 +25,7 @@ component ModelStatusIcon inherits Rectangle {
             ? ((1.0 - root.dl-t) / 0.22)
             : 1.0;
     property <string> tooltip-text: root.is-downloading ? "Downloading model…"
-        : root.has-error ? "Download failed — click to retry"
+        : root.has-error ? "Download failed. Click to retry"
         : "Download model";
 
     width: 28px * Theme.scale;
@@ -197,15 +197,26 @@ component ModelCard inherits Rectangle {
     callback delete-clicked(string);
 
     property <bool> is-active: root.item.is_selected && root.item.is_cached && !root.item.is_downloading;
+    property <bool> has-hw-warning: root.item.hardware_warning != "";
+    in-out property <bool> warning-expanded: false;
+    property <bool> show-hw-notice: root.has-hw-warning && (root.is-active || root.item.is_downloading || root.warning-expanded);
 
-    background: Theme.dark
-        ? (root.is-active ? #1F232D : #1B1B21)
-        : (root.is-active ? #F5F8FF : Theme.bg);
+    background: root.has-hw-warning
+        ? (Theme.dark
+            ? (root.show-hw-notice ? #262015 : #211D17)
+            : (root.show-hw-notice ? #FFFBEB : #FFFDF5))
+        : (Theme.dark
+            ? (root.is-active ? #1F232D : #1B1B21)
+            : (root.is-active ? #F5F8FF : Theme.bg));
     border-radius: 12px;
-    border-width: root.is-active ? 1.5px : 1px;
-    border-color: root.is-active
-        ? Theme.accent-line
-        : (Theme.dark ? #2D2D36 : Theme.border-subtle);
+    border-width: (root.is-active || root.show-hw-notice) ? 1.5px : 1px;
+    border-color: root.has-hw-warning
+        ? (root.show-hw-notice
+            ? (Theme.dark ? #F59E0B88 : #D9770688)
+            : (Theme.dark ? #F59E0B44 : #D9770644))
+        : (root.is-active
+            ? Theme.accent-line
+            : (Theme.dark ? #2D2D36 : Theme.border-subtle));
     min-height: lay.preferred-height;
     horizontal-stretch: 1;
 
@@ -281,6 +292,47 @@ component ModelCard inherits Rectangle {
                         tooltip: root.tier-tooltip-prefix + root.item.quality_tier;
                     }
                 }
+
+                // Amber Phosphor warning (!) badge for models likely to lag or fail on this PC
+                if root.has-hw-warning : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    warn-badge := Rectangle {
+                        width: 22px * Theme.scale;
+                        height: 22px * Theme.scale;
+                        border-radius: 6px * Theme.scale;
+                        background: warn-touch.has-hover || root.show-hw-notice
+                            ? (Theme.dark ? #F59E0B29 : #FEF3C7)
+                            : (Theme.dark ? #F59E0B1A : #FEF3C799);
+                        border-width: 1px;
+                        border-color: Theme.dark ? #F59E0B55 : #D9770644;
+                        accessible-role: button;
+                        accessible-label: root.item.hardware_warning;
+
+                        PhIcon {
+                            glyph: Icons.warning;
+                            size: 13px;
+                            icon-color: Theme.dark ? #FBBF24 : #B45309;
+                        }
+
+                        warn-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.warning-expanded = !root.warning-expanded; }
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = root.item.hardware_warning;
+                                    HoverTooltip.anchor-x = warn-badge.absolute-position.x;
+                                    HoverTooltip.anchor-y = warn-badge.absolute-position.y;
+                                    HoverTooltip.anchor-w = warn-badge.width;
+                                    HoverTooltip.anchor-h = warn-badge.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == root.item.hardware_warning) {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             if root.is-active : VerticalLayout {
@@ -322,7 +374,48 @@ component ModelCard inherits Rectangle {
                 ModelStatusIcon {
                     is-downloading: root.item.is_downloading;
                     has-error: root.item.has_error;
-                    download-clicked => { root.download-clicked(root.item.key); }
+                    download-clicked => {
+                        if (root.has-hw-warning) { root.warning-expanded = true; }
+                        root.download-clicked(root.item.key);
+                    }
+                }
+            }
+        }
+
+        // Inline amber hardware suitability notice shown immediately when a heavy model is clicked or active
+        if root.show-hw-notice : Rectangle {
+            border-radius: 8px;
+            background: Theme.dark ? #F59E0B1A : #FEF3C7;
+            border-width: 1px;
+            border-color: Theme.dark ? #F59E0B55 : #D9770655;
+            min-height: hw-warn-lay.preferred-height;
+
+            hw-warn-lay := HorizontalLayout {
+                padding-left: 9px * Theme.scale;
+                padding-right: 9px * Theme.scale;
+                padding-top: 6px * Theme.scale;
+                padding-bottom: 6px * Theme.scale;
+                spacing: 7px * Theme.scale;
+                alignment: start;
+
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    PhIcon {
+                        glyph: Icons.warning;
+                        size: 14px;
+                        icon-color: Theme.dark ? #FBBF24 : #B45309;
+                    }
+                }
+
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.item.hardware_warning;
+                    font-size: Theme.font-size-xs;
+                    font-weight: 500;
+                    color: Theme.dark ? #FDE68A : #92400E;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
                 }
             }
         }
@@ -359,13 +452,19 @@ component ModelCard inherits Rectangle {
                 if !root.is-active && !root.item.is_downloading && root.item.is_cached : Button {
                     text: "Select";
                     kind: ButtonKind.outline;
-                    clicked => { root.select-clicked(root.item.key); }
+                    clicked => {
+                        if (root.has-hw-warning) { root.warning-expanded = true; }
+                        root.select-clicked(root.item.key);
+                    }
                 }
 
                 if !root.item.is_cached && !root.item.is_downloading : Button {
                     text: root.item.has_error ? "Try again" : "Download";
                     kind: ButtonKind.outline;
-                    clicked => { root.download-clicked(root.item.key); }
+                    clicked => {
+                        if (root.has-hw-warning) { root.warning-expanded = true; }
+                        root.download-clicked(root.item.key);
+                    }
                 }
 
                 if root.item.is_cached && !root.is-active && !root.item.is_downloading : Button {
@@ -734,7 +833,7 @@ export component ModelsTab inherits Rectangle {
                     if root.en-gpu-count > 0 : HardwareSubheader {
                         glyph: Icons.graphics-card;
                         label: "GPU";
-                        tooltip: "GPU models — fastest & most accurate on a dedicated graphics card";
+                        tooltip: "GPU models: fastest & most accurate on a dedicated graphics card";
                     }
                     if root.en-gpu-count > 0 : ModelSliceGrid {
                         models: root.english-models;
@@ -750,7 +849,7 @@ export component ModelsTab inherits Rectangle {
                     if root.en-cpu-count > 0 : HardwareSubheader {
                         glyph: Icons.cpu;
                         label: "CPU";
-                        tooltip: "CPU models — lightweight & quantized to run smoothly on any processor";
+                        tooltip: "CPU models: fast ONNX & quantized models tuned to run smoothly on any processor";
                     }
                     if root.en-cpu-count > 0 : ModelSliceGrid {
                         models: root.english-models;
@@ -770,7 +869,7 @@ export component ModelsTab inherits Rectangle {
                     if root.ml-gpu-count > 0 : HardwareSubheader {
                         glyph: Icons.graphics-card;
                         label: "GPU";
-                        tooltip: "GPU models — fastest & most accurate on a dedicated graphics card";
+                        tooltip: "GPU models: fastest & most accurate on a dedicated graphics card";
                     }
                     if root.ml-gpu-count > 0 : ModelSliceGrid {
                         models: root.multilingual-models;
@@ -786,7 +885,7 @@ export component ModelsTab inherits Rectangle {
                     if root.ml-cpu-count > 0 : HardwareSubheader {
                         glyph: Icons.cpu;
                         label: "CPU";
-                        tooltip: "CPU models — lightweight & quantized to run smoothly on any processor";
+                        tooltip: "CPU models: fast ONNX & quantized models tuned to run smoothly on any processor";
                     }
                     if root.ml-cpu-count > 0 : ModelSliceGrid {
                         models: root.multilingual-models;
@@ -835,8 +934,8 @@ export component ModelsTab inherits Rectangle {
                             }
                             Text {
                                 text: root.proofread-mode-index == 1
-                                    ? "Clear & Concise — trims rambling and tightens thoughts while keeping your casual voice"
-                                    : "Light Fix — resolves typos & mid-sentence self-corrections while keeping your exact wording";
+                                    ? "Clear & Concise: trims rambling and tightens thoughts while keeping your casual voice"
+                                    : "Light Fix: resolves typos & mid-sentence self-corrections while keeping your exact wording";
                                 font-size: Theme.font-size-sm;
                                 color: Theme.text-muted;
                                 wrap: word-wrap;
@@ -860,7 +959,7 @@ export component ModelsTab inherits Rectangle {
                     if root.pr-gpu-count > 0 : HardwareSubheader {
                         glyph: Icons.graphics-card;
                         label: "GPU";
-                        tooltip: "GPU proofread models — sub-300ms local cleanup alongside Whisper";
+                        tooltip: "GPU proofread models: sub-300ms local cleanup alongside Whisper";
                     }
                     if root.pr-gpu-count > 0 : ModelSliceGrid {
                         models: root.proofread-models;
@@ -878,7 +977,7 @@ export component ModelsTab inherits Rectangle {
                     if root.pr-cpu-count > 0 : HardwareSubheader {
                         glyph: Icons.cpu;
                         label: "CPU";
-                        tooltip: "CPU/hybrid proofread models — compact GGUF models that run smoothly without a GPU";
+                        tooltip: "CPU/hybrid proofread models: compact GGUF models that run smoothly without a GPU";
                     }
                     if root.pr-cpu-count > 0 : ModelSliceGrid {
                         models: root.proofread-models;

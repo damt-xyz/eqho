@@ -9,6 +9,7 @@
 param(
     [string]$DllDir = "",
     [string]$LlmDllDir = "",
+    [string]$OnnxDllDir = "",
     [switch]$DevIsolated,
     [switch]$SkipBuild
 )
@@ -65,6 +66,18 @@ if ($LlmDllDir -ne "") {
     foreach ($requiredLlm in @("llama.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll")) {
         if (-not (Test-Path (Join-Path $LlmBundleDir $requiredLlm))) {
             throw "Required llama.cpp runtime library missing from ${LlmBundleDir}: $requiredLlm"
+        }
+    }
+}
+
+if ($OnnxDllDir -ne "") {
+    if (-not (Test-Path $OnnxDllDir)) { throw "Specified -OnnxDllDir does not exist: $OnnxDllDir" }
+    $OnnxBundleDir = Join-Path $BundleDir "onnx"
+    New-Item -ItemType Directory -Force -Path $OnnxBundleDir | Out-Null
+    Copy-Item -Force (Join-Path $OnnxDllDir "*.dll") $OnnxBundleDir
+    foreach ($requiredOnnx in @("sherpa-onnx-c-api.dll", "onnxruntime.dll")) {
+        if (-not (Test-Path (Join-Path $OnnxBundleDir $requiredOnnx))) {
+            throw "Required sherpa-onnx runtime library missing from ${OnnxBundleDir}: $requiredOnnx"
         }
     }
 }

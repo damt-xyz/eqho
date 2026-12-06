@@ -11,6 +11,7 @@ export struct ModelCardItem {
     quality_tier: string,
     is_gpu_model: bool,
     hardware_tooltip: string,
+    hardware_warning: string,
     is_english_only: bool,
     is_selected: bool,
     is_cached: bool,
@@ -28,6 +29,7 @@ export struct QualityOption {
     is_recommended: bool,
     is_cached: bool,
     is_downloading: bool,
+    hardware_warning: string,
 }
 
 export struct HistoryRowItem {
@@ -55,4 +57,5 @@ export struct OnboardingModelOption {
     is_recommended: bool,
     is_selected: bool,
     is_cached: bool,
+    hardware_warning: string,
 }

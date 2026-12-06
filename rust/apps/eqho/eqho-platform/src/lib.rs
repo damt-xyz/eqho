@@ -24,10 +24,14 @@ pub trait GpuProbe: Send + Sync {
     fn cpu_has_avx2(&self) -> bool;
 }
 
-/// Physical free-memory probe (for low-memory load warnings).
+/// Physical memory probe (for hardware-tier classification and low-memory load warnings).
 pub trait MemoryProbe: Send + Sync {
     /// Currently available physical RAM in MiB, or `None` if unavailable.
     fn free_memory_mb(&self) -> Option<u64>;
+    /// Total installed physical RAM in MiB, or `None` if unavailable.
+    fn total_memory_mb(&self) -> Option<u64> {
+        None
+    }
 }
 
 /// OS microphone privacy permission probe and settings opener.

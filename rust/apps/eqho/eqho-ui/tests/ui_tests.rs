@@ -152,21 +152,21 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
         HardwareClass::Gpu,
         "en",
     );
-    assert_eq!(cards.len(), 13);
+    assert_eq!(cards.len(), 17);
     let active_card = cards.iter().find(|c| c.key == "distil-large-v3").unwrap();
     assert!(active_card.is_selected);
     assert!(active_card.is_cached);
     let dl_card = cards.iter().find(|c| c.key == "small").unwrap();
     assert_eq!(dl_card.download_detail.as_str(), "Downloading 42% · 12.4 MB/s");
     let (en_cards, ml_cards) = split_model_cards(cards);
-    assert_eq!(en_cards.len(), 4);
+    assert_eq!(en_cards.len(), 7);
     // Legacy uncached `base` is hidden; cached `tiny` remains visible so users can select/delete it.
-    assert_eq!(ml_cards.len(), 8);
+    assert_eq!(ml_cards.len(), 9);
 
     win.set_english_models(ModelRc::new(VecModel::from(en_cards)));
     win.set_multilingual_models(ModelRc::new(VecModel::from(ml_cards)));
-    assert_eq!(win.get_english_models().row_count(), 4);
-    assert_eq!(win.get_multilingual_models().row_count(), 8);
+    assert_eq!(win.get_english_models().row_count(), 7);
+    assert_eq!(win.get_multilingual_models().row_count(), 9);
 
     let selected_model = Rc::new(RefCell::new(String::new()));
     let selected_c = Rc::clone(&selected_model);
@@ -357,7 +357,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
 
     assert_eq!(
         format_active_engine_display("auto", HardwareClass::Gpu, Some("NVIDIA RTX 4070"), 12),
-        format!("GPU ({expected_gpu_api} — NVIDIA RTX 4070) · whisper.cpp 1.8.4")
+        format!("GPU ({expected_gpu_api}: NVIDIA RTX 4070) · whisper.cpp 1.8.4")
     );
     assert_eq!(
         format_active_engine_display("cpu", HardwareClass::Gpu, Some("NVIDIA RTX 4070"), 8),
@@ -385,11 +385,11 @@ fn viewmodel_parsers_formatters_and_history_filter() {
 
     assert_eq!(
         dashboard_window_title("distil-large-v3", false),
-        "Eqho — Distil Large v3"
+        "Eqho · Distil Large v3"
     );
     assert_eq!(
         dashboard_window_title("distil-large-v3", true),
-        "Eqho — Distil Large v3 · Listening…"
+        "Eqho · Distil Large v3 · Listening…"
     );
 
     assert_eq!(format_hotkey_display("alt+q"), "Alt + Q");
@@ -406,7 +406,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
 
     assert_eq!(
         status_summary_title(false, "alt+q"),
-        "Ready — press Alt + Q to dictate"
+        "Ready · press Alt + Q to dictate"
     );
     assert_eq!(
         status_summary_title(true, "alt+q"),

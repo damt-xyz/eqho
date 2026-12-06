@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use eqho_core::modelstore::{model_info, whispercpp_model_path};
+use eqho_core::modelstore::{
+    is_speech_model_cached, model_info, onnx_model_dir, whispercpp_model_path,
+};
 use eqho_core::proofread::{proofread_model_info, proofread_model_path};
 
 use crate::error::HostError;
@@ -158,6 +160,58 @@ pub fn download_ggml_model_cancellable(
     if cancel.load(Ordering::Acquire) {
         return Err(HostError::DownloadCancelled);
     }
+    let info = model_info(model_key)
+        .ok_or_else(|| HostError::DownloadFailed(format!("unknown model key: {model_key}")))?;
+
+    if !info.onnx_files.is_empty() {
+        let target_dir = onnx_model_dir(model_dir, model_key);
+        if is_speech_model_cached(model_dir, model_key) {
+            return Ok(target_dir);
+        }
+        std::fs::create_dir_all(&target_dir)?;
+
+        let total_weight: f32 = info
+            .onnx_files
+            .iter()
+            .map(|f| f.size_mb.max(1) as f32)
+            .sum();
+        let mut completed_weight: f32 = 0.0;
+        let file_count = info.onnx_files.len();
+
+        for (idx, file) in info.onnx_files.iter().enumerate() {
+            if cancel.load(Ordering::Acquire) {
+                return Err(HostError::DownloadCancelled);
+            }
+            let file_weight = file.size_mb.max(1) as f32;
+            let dest = target_dir.join(file.filename);
+            let already_valid = dest
+                .metadata()
+                .map(|m| m.is_file() && m.len() >= file.min_bytes)
+                .unwrap_or(false);
+            if already_valid {
+                completed_weight += file_weight;
+                continue;
+            }
+            let step_num = idx + 1;
+            let base_w = completed_weight;
+            let mut file_progress = |msg: &str, frac: Option<f32>| {
+                let combined_frac = frac.map(|f| {
+                    ((base_w + f.clamp(0.0, 1.0) * file_weight) / total_weight.max(1.0))
+                        .clamp(0.0, 1.0)
+                });
+                let label = if file_count > 1 && msg.starts_with("Downloading") {
+                    format!("{msg} ({step_num}/{file_count})")
+                } else {
+                    msg.to_owned()
+                };
+                on_progress(&label, combined_frac);
+            };
+            download_https_to_file(file.download_url, &dest, cancel, &mut file_progress)?;
+            completed_weight += file_weight;
+        }
+        return Ok(target_dir);
+    }
+
     let target = whispercpp_model_path(model_dir, model_key);
     if let Ok(meta) = std::fs::metadata(&target)
         && meta.is_file()
@@ -165,9 +219,6 @@ pub fn download_ggml_model_cancellable(
     {
         return Ok(target);
     }
-
-    let info = model_info(model_key)
-        .ok_or_else(|| HostError::DownloadFailed(format!("unknown model key: {model_key}")))?;
 
     download_https_to_file(info.download_url, &target, cancel, on_progress)?;
     Ok(target)

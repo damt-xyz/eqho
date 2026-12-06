@@ -82,6 +82,7 @@ export component DashboardWindow inherits Window {
     in property <[QualityOption]> quality-options: [];
     in-out property <int> quality-index: 3;
     in-out property <string> quality-detail: "";
+    in-out property <string> quality-warning: "";
     in-out property <bool> quality-downloading: false;
     in-out property <float> quality-download-progress: 0.0;
     in-out property <bool> quality-has-error: false;
@@ -393,6 +394,7 @@ export component DashboardWindow inherits Window {
                 quality-options: root.quality-options;
                 quality-index <=> root.quality-index;
                 quality-detail <=> root.quality-detail;
+                quality-warning <=> root.quality-warning;
                 quality-downloading <=> root.quality-downloading;
                 quality-download-progress <=> root.quality-download-progress;
                 quality-has-error <=> root.quality-has-error;

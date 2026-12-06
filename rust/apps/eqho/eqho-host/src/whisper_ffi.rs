@@ -650,6 +650,10 @@ impl WhisperEngine {
         full_params.suppress_nst = true;
         full_params.no_speech_thold = 0.55;
         full_params.entropy_thold = 2.2;
+        // Disable temperature-fallback retries (default 0.2 runs up to 5 full re-decodes on
+        // noisy/quiet dictation clips, causing multi-second latency spikes on laptops).
+        full_params.temperature = 0.0;
+        full_params.temperature_inc = 0.0;
         if beam_size > 1 {
             full_params.beam_search.beam_size = beam_size.min(i32::MAX as u32) as c_int;
         } else {

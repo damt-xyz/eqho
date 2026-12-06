@@ -22,6 +22,8 @@ pub enum HostRequest {
         model_key: String,
         model_dir: String,
         dll_dir: String,
+        #[serde(default)]
+        onnx_dll_dir: String,
         use_gpu: bool,
         threads: u32,
     },
@@ -215,6 +217,7 @@ mod tests {
             model_key: "distil-large-v3".into(),
             model_dir: "/models".into(),
             dll_dir: "/dlls".into(),
+            onnx_dll_dir: "/dlls/onnx".into(),
             use_gpu: true,
             threads: 4,
         };

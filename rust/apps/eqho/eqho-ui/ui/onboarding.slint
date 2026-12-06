@@ -4,11 +4,12 @@
 //   Step 3: Microphone picker + Refresh devices + live level bar
 //   Step 4: Curated light-to-heavy model picker + clickable blob/main Hugging Face link (↗)
 //   Step 5: Exclusive checkmarked audio ducking choice (always one checked)
-//   Step 6: Live readiness checklist ("Everything is set — let's try it") + test dictation box
+//   Step 6: Live readiness checklist ("Everything is set, let's try it") + test dictation box
 import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, Dropdown, LinkButton, ProgressLine } from "@damt-ui/kit.slint";
 import { LanguageOption, OnboardingModelOption } from "types.slint";
 import { FlagDropdown, ScrollArea, SectionCard, ThemedTextEdit } from "components.slint";
+import { Icons, PhIcon } from "icons.slint";
 
 component CheckBadge inherits Rectangle {
     in property <bool> checked: false;
@@ -101,14 +102,24 @@ component OnboardingModelCard inherits Rectangle {
     in property <OnboardingModelOption> item;
     callback clicked(string);
 
+    property <bool> has-warn: root.item.hardware_warning != "";
+
     border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: root.item.is_selected ? Theme.accent-line
-        : touch.has-hover ? Theme.border
-        : Theme.border-subtle;
-    background: root.item.is_selected
-        ? (Theme.dark ? #1D1D24 : Theme.surface)
-        : (touch.has-hover ? Theme.surface-hover : Theme.surface);
+    border-width: (root.item.is_selected || root.has-warn) ? 1.5px : 1px;
+    border-color: root.has-warn
+        ? (root.item.is_selected
+            ? (Theme.dark ? #F59E0B99 : #D9770699)
+            : (Theme.dark ? #F59E0B44 : #D9770644))
+        : (root.item.is_selected ? Theme.accent-line
+            : touch.has-hover ? Theme.border
+            : Theme.border-subtle);
+    background: root.has-warn
+        ? (Theme.dark
+            ? (root.item.is_selected ? #262015 : #211D17)
+            : (root.item.is_selected ? #FFFBEB : #FFFDF5))
+        : (root.item.is_selected
+            ? (Theme.dark ? #1D1D24 : Theme.surface)
+            : (touch.has-hover ? Theme.surface-hover : Theme.surface));
     min-height: lay.preferred-height;
 
     accessible-role: checkbox;
@@ -145,19 +156,34 @@ component OnboardingModelCard inherits Rectangle {
                 }
             }
 
-            Rectangle {
+            HorizontalLayout {
                 horizontal-stretch: 0;
-                height: 20px;
-                min-width: sz-lbl.preferred-width + 12px;
-                border-radius: 10px;
-                background: Theme.surface-tertiary;
-                sz-lbl := Text {
-                    text: root.item.size_label;
-                    font-size: Theme.font-size-xs;
-                    font-weight: 600;
-                    color: Theme.text-muted;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
+                spacing: 5px;
+                alignment: end;
+
+                if root.has-warn : VerticalLayout {
+                    alignment: center;
+                    PhIcon {
+                        glyph: Icons.warning;
+                        size: 14px;
+                        icon-color: Theme.dark ? #FBBF24 : #B45309;
+                    }
+                }
+
+                Rectangle {
+                    horizontal-stretch: 0;
+                    height: 20px;
+                    min-width: sz-lbl.preferred-width + 12px;
+                    border-radius: 10px;
+                    background: Theme.surface-tertiary;
+                    sz-lbl := Text {
+                        text: root.item.size_label;
+                        font-size: Theme.font-size-xs;
+                        font-weight: 600;
+                        color: Theme.text-muted;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
         }
@@ -228,7 +254,7 @@ export component OnboardingView inherits Rectangle {
     in-out property <bool> analytics-enabled: false;
     callback analytics-enabled-toggled(bool);
 
-    // Step 5: Audio ducking choice (exclusive — one always checked)
+    // Step 5: Audio ducking choice (exclusive: one always checked)
     in-out property <bool> duck-mute: false;
 
     // Step 6: Readiness checklist & live dictation test
@@ -387,7 +413,7 @@ export component OnboardingView inherits Rectangle {
                         wrap: word-wrap;
                     }
                     Text {
-                        text: "Say something — the bar should move.";
+                        text: "Say something. The bar should move.";
                         font-size: Theme.font-size-base;
                         color: Theme.text-muted;
                     }
@@ -460,6 +486,46 @@ export component OnboardingView inherits Rectangle {
                         for m in root.model-options : OnboardingModelCard {
                             item: m;
                             clicked(k) => { root.select-model(k); }
+                        }
+                    }
+
+                    // Inline amber warning when the user clicks a model that may lag on this PC
+                    for m in root.model-options : Rectangle {
+                        visible: m.is_selected && m.hardware_warning != "";
+                        height: (m.is_selected && m.hardware_warning != "") ? ob-warn.preferred-height : 0px;
+                        border-radius: 8px;
+                        background: Theme.dark ? #F59E0B1A : #FEF3C7;
+                        border-width: (m.is_selected && m.hardware_warning != "") ? 1px : 0px;
+                        border-color: Theme.dark ? #F59E0B55 : #D9770655;
+                        clip: true;
+
+                        ob-warn := HorizontalLayout {
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            padding-top: 7px;
+                            padding-bottom: 7px;
+                            spacing: 8px;
+                            alignment: start;
+
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                PhIcon {
+                                    glyph: Icons.warning;
+                                    size: 14px;
+                                    icon-color: Theme.dark ? #FBBF24 : #B45309;
+                                }
+                            }
+
+                            Text {
+                                horizontal-stretch: 1;
+                                text: m.hardware_warning;
+                                font-size: Theme.font-size-xs;
+                                font-weight: 500;
+                                color: Theme.dark ? #FDE68A : #92400E;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
                         }
                     }
 
@@ -597,7 +663,7 @@ export component OnboardingView inherits Rectangle {
                     spacing: Theme.space-12;
                     Text {
                         text: root.all-checks-ready
-                            ? "Everything is set — let's try it"
+                            ? "Everything is set, let's try it"
                             : "Setup checklist";
                         font-size: Theme.font-size-title;
                         font-weight: 700;
@@ -689,8 +755,8 @@ export component OnboardingView inherits Rectangle {
                                 Text {
                                     text: root.hotkey-ok
                                         ? "Shortcut: " + root.hotkey-display + (root.hotkey-mode-index == 1
-                                            ? " active globally (Hold mode — hold down while speaking)"
-                                            : " active globally (Toggle mode — press to start/stop)")
+                                            ? " active globally (Hold mode: hold down while speaking)"
+                                            : " active globally (Toggle mode: press to start/stop)")
                                         : "Shortcut: Could not register " + root.hotkey-display + " (use button below or change in General)";
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text;
@@ -711,7 +777,7 @@ export component OnboardingView inherits Rectangle {
                                 ? "Listening… speak a sentence, then press " + root.hotkey-display + " or click Stop."
                                 : root.try-hint != ""
                                     ? root.try-hint
-                                    : "Click inside the box below and press " + root.hotkey-display + " — or click Start test.";
+                                    : "Click inside the box below and press " + root.hotkey-display + ", or click Start test.";
                             font-size: Theme.font-size-sm;
                             color: root.is-dictating ? Theme.accent-text : Theme.text-muted;
                             vertical-alignment: center;
