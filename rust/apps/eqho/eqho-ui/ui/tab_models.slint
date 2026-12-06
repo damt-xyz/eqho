@@ -710,10 +710,9 @@ component ModelSliceGrid inherits VerticalLayout {
 export component ModelsTab inherits Rectangle {
     in property <int> engine-backend-index: 0;
     in-out property <int> model-category-index: 0;
-    in property <[ModelCardItem]> english-models: [];
-    in property <int> english-gpu-count: 0;
-    in property <[ModelCardItem]> multilingual-models: [];
-    in property <int> multilingual-gpu-count: 2;
+    in property <[ModelCardItem]> gpu-models: [];
+    in property <[ModelCardItem]> cpu-models: [];
+    in property <bool> prefer-cpu-models: false;
     in property <[ModelCardItem]> proofread-models: [];
 
     in-out property <bool> proofread-enabled: false;
@@ -736,10 +735,6 @@ export component ModelsTab inherits Rectangle {
     property <string> engine-chip-label: root.engine-backend-index == 1 ? "Engine: GPU"
         : root.engine-backend-index == 2 ? "Engine: CPU"
         : "Engine: Auto";
-    property <int> en-gpu-count: Math.min(Math.max(0, root.english-gpu-count), root.english-models.length);
-    property <int> en-cpu-count: Math.max(0, root.english-models.length - self.en-gpu-count);
-    property <int> ml-gpu-count: Math.min(Math.max(0, root.multilingual-gpu-count), root.multilingual-models.length);
-    property <int> ml-cpu-count: Math.max(0, root.multilingual-models.length - self.ml-gpu-count);
     property <int> pr-gpu-count: Math.min(2, root.proofread-models.length);
     property <int> pr-cpu-count: Math.max(0, root.proofread-models.length - self.pr-gpu-count);
 
@@ -825,38 +820,17 @@ export component ModelsTab inherits Rectangle {
                 }
             }
 
-            // CATEGORY 0: SPEECH (WHISPER)
+            // CATEGORY 0: SPEECH MODELS (GPU & CPU, auto-ordered for this PC)
             if root.model-category-index == 0 : VerticalLayout {
                 spacing: Theme.space-12;
 
-                SectionCard {
-                    title: "ENGLISH OPTIMIZED";
+                if !root.prefer-cpu-models && root.gpu-models.length > 0 : SectionCard {
+                    title: "GPU MODELS";
 
-                    if root.en-gpu-count > 0 : HardwareSubheader {
-                        glyph: Icons.graphics-card;
-                        label: "GPU";
-                        tooltip: "GPU models: fastest & most accurate on a dedicated graphics card";
-                    }
-                    if root.en-gpu-count > 0 : ModelSliceGrid {
-                        models: root.english-models;
+                    ModelSliceGrid {
+                        models: root.gpu-models;
                         start-idx: 0;
-                        count: root.en-gpu-count;
-                        two-col: root.two-col;
-                        select-model(k) => { root.select-model(k); }
-                        download-model(k) => { root.download-model(k); }
-                        cancel-download-model(k) => { root.cancel-download-model(k); }
-                        delete-model(k) => { root.delete-model(k); }
-                    }
-
-                    if root.en-cpu-count > 0 : HardwareSubheader {
-                        glyph: Icons.cpu;
-                        label: "CPU";
-                        tooltip: "CPU models: fast ONNX & quantized models tuned to run smoothly on any processor";
-                    }
-                    if root.en-cpu-count > 0 : ModelSliceGrid {
-                        models: root.english-models;
-                        start-idx: root.en-gpu-count;
-                        count: root.en-cpu-count;
+                        count: root.gpu-models.length;
                         two-col: root.two-col;
                         select-model(k) => { root.select-model(k); }
                         download-model(k) => { root.download-model(k); }
@@ -865,34 +839,28 @@ export component ModelsTab inherits Rectangle {
                     }
                 }
 
-                SectionCard {
-                    title: "MULTILINGUAL";
+                if root.cpu-models.length > 0 : SectionCard {
+                    title: "CPU MODELS";
 
-                    if root.ml-gpu-count > 0 : HardwareSubheader {
-                        glyph: Icons.graphics-card;
-                        label: "GPU";
-                        tooltip: "GPU models: fastest & most accurate on a dedicated graphics card";
-                    }
-                    if root.ml-gpu-count > 0 : ModelSliceGrid {
-                        models: root.multilingual-models;
+                    ModelSliceGrid {
+                        models: root.cpu-models;
                         start-idx: 0;
-                        count: root.ml-gpu-count;
+                        count: root.cpu-models.length;
                         two-col: root.two-col;
                         select-model(k) => { root.select-model(k); }
                         download-model(k) => { root.download-model(k); }
                         cancel-download-model(k) => { root.cancel-download-model(k); }
                         delete-model(k) => { root.delete-model(k); }
                     }
+                }
 
-                    if root.ml-cpu-count > 0 : HardwareSubheader {
-                        glyph: Icons.cpu;
-                        label: "CPU";
-                        tooltip: "CPU models: fast ONNX & quantized models tuned to run smoothly on any processor";
-                    }
-                    if root.ml-cpu-count > 0 : ModelSliceGrid {
-                        models: root.multilingual-models;
-                        start-idx: root.ml-gpu-count;
-                        count: root.ml-cpu-count;
+                if root.prefer-cpu-models && root.gpu-models.length > 0 : SectionCard {
+                    title: "GPU MODELS";
+
+                    ModelSliceGrid {
+                        models: root.gpu-models;
+                        start-idx: 0;
+                        count: root.gpu-models.length;
                         two-col: root.two-col;
                         select-model(k) => { root.select-model(k); }
                         download-model(k) => { root.download-model(k); }

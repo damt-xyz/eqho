@@ -345,13 +345,13 @@ impl AppUiSink {
                     specs,
                     &settings.language,
                 );
-                let (en_cards, multi_cards) = split_model_cards(cards);
-                let en_gpu_count = en_cards.iter().filter(|c| c.is_gpu_model).count() as i32;
-                let multi_gpu_count = multi_cards.iter().filter(|c| c.is_gpu_model).count() as i32;
-                dash.set_english_gpu_count(en_gpu_count);
-                dash.set_multilingual_gpu_count(multi_gpu_count);
-                dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
-                dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
+                let (gpu_cards, cpu_cards) = split_model_cards(cards);
+                dash.set_prefer_cpu_models(!eqho_ui::effective_uses_gpu(
+                    &settings.engine_backend,
+                    specs,
+                ));
+                dash.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
+                dash.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
                 let cached_pr = cached_proofread_model_keys(&model_dir);
                 let pr_cards = build_proofread_model_cards_for_specs(
                     &settings.proofread_model,
@@ -1149,13 +1149,13 @@ impl AppController {
             self.hw_specs,
             &s.language,
         );
-        let (en_cards, multi_cards) = split_model_cards(cards);
-        let en_gpu_count = en_cards.iter().filter(|c| c.is_gpu_model).count() as i32;
-        let multi_gpu_count = multi_cards.iter().filter(|c| c.is_gpu_model).count() as i32;
-        dash.set_english_gpu_count(en_gpu_count);
-        dash.set_multilingual_gpu_count(multi_gpu_count);
-        dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
-        dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
+        let (gpu_cards, cpu_cards) = split_model_cards(cards);
+        dash.set_prefer_cpu_models(!eqho_ui::effective_uses_gpu(
+            &s.engine_backend,
+            self.hw_specs,
+        ));
+        dash.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
+        dash.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
         let cached_pr = cached_proofread_model_keys(&model_dir);
         let pr_cards = build_proofread_model_cards_for_specs(
             &s.proofread_model,

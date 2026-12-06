@@ -595,7 +595,7 @@ pub fn build_model_cards_for_specs(
             let lang_kind = if m.english_only {
                 "English"
             } else {
-                "Multilingual"
+                "21 langs"
             };
             let quality_tier = model_quality_tier_for_hardware(m.key, specs.gpu_vram_mb > 0);
             let (is_gpu_model, hardware_tooltip) = model_hardware_meta(m.key);
@@ -617,10 +617,9 @@ pub fn build_model_cards_for_specs(
                 } else {
                     lang_kind
                 };
-                format!("{scope} · {size_label} · ONNX CPU")
+                format!("{scope} · {size_label} · ONNX")
             } else if m.quantized {
-                let q_tag = if is_gpu_model { "Q5 quantized" } else { "Q5 CPU-fast" };
-                format!("{lang_kind} · {size_label} · {q_tag}")
+                format!("{lang_kind} · {size_label} · Q5")
             } else {
                 format!("{lang_kind} · {size_label}")
             };
@@ -798,14 +797,25 @@ pub fn build_model_cards(
     )
 }
 
-/// Split model cards into `(english_optimized, multilingual)`, ordering GPU models first and CPU
-/// models second (with linked Quality-tier models first inside each hardware group).
+/// Split speech model cards into `(gpu_models, cpu_models)`, ordered best-first inside each
+/// hardware group (`Large v3 Turbo Q5` first in GPU; fast ONNX models before Q5 fallbacks in CPU).
 pub fn split_model_cards(cards: Vec<ModelCardItem>) -> (Vec<ModelCardItem>, Vec<ModelCardItem>) {
-    let (mut en, mut ml): (Vec<_>, Vec<_>) =
-        cards.into_iter().partition(|c| c.is_english_only);
-    en.sort_by_key(|c| (!c.is_gpu_model, c.quality_tier.is_empty()));
-    ml.sort_by_key(|c| (!c.is_gpu_model, c.quality_tier.is_empty()));
-    (en, ml)
+    let (mut gpu, mut cpu): (Vec<_>, Vec<_>) = cards.into_iter().partition(|c| c.is_gpu_model);
+    let rank = |key: &str| -> usize {
+        match key {
+            "large-v3-turbo-q5" => 0,
+            "large-v3-turbo" => 1,
+            "parakeet-tdt-v2" => 0,
+            "parakeet-tdt-v3" => 1,
+            "moonshine-base.en" => 2,
+            "small-q5" => 3,
+            "small.en-q5" => 4,
+            _ => 99,
+        }
+    };
+    gpu.sort_by_key(|c| rank(c.key.as_str()));
+    cpu.sort_by_key(|c| rank(c.key.as_str()));
+    (gpu, cpu)
 }
 
 /// Format a Unix epoch timestamp (seconds) as `YYYY-MM-DD HH:MM` in UTC.
@@ -1740,15 +1750,18 @@ mod tests {
                 specs,
                 lang,
             );
-            let (en_cards, ml_cards) = split_model_cards(cards);
-            let rec_en: Vec<_> = en_cards
+            let (gpu_cards, cpu_cards) = split_model_cards(cards);
+            assert_eq!(gpu_cards.len(), 2);
+            assert_eq!(cpu_cards.len(), 5);
+            let all_cards: Vec<_> = gpu_cards.iter().chain(cpu_cards.iter()).collect();
+            let rec_en: Vec<_> = all_cards
                 .iter()
-                .filter(|c| !c.recommendation.is_empty())
+                .filter(|c| c.is_english_only && !c.recommendation.is_empty())
                 .map(|c| c.key.as_str())
                 .collect();
-            let rec_ml: Vec<_> = ml_cards
+            let rec_ml: Vec<_> = all_cards
                 .iter()
-                .filter(|c| !c.recommendation.is_empty())
+                .filter(|c| !c.is_english_only && !c.recommendation.is_empty())
                 .map(|c| c.key.as_str())
                 .collect();
             assert_eq!(rec_en.first().copied(), expected_en);

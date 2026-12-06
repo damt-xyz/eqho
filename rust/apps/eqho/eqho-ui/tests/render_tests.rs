@@ -125,7 +125,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     // Exercise all model card states simultaneously across the pruned 7-model grid:
     // Active (large-v3-turbo-q5), Cached/Ready (parakeet-tdt-v2), Not downloaded (moonshine-base.en),
     // and Downloading (small.en-q5).
-    let (en_cards, ml_cards) = split_model_cards(build_model_cards(
+    let (gpu_cards, cpu_cards) = split_model_cards(build_model_cards(
         "large-v3-turbo-q5",
         &["large-v3-turbo-q5", "parakeet-tdt-v2", "large-v3-turbo", "small-q5"],
         Some("small.en-q5"),
@@ -136,10 +136,9 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         HardwareClass::Gpu,
         "en",
     ));
-    win.set_english_gpu_count(en_cards.iter().filter(|c| c.is_gpu_model).count() as i32);
-    win.set_multilingual_gpu_count(ml_cards.iter().filter(|c| c.is_gpu_model).count() as i32);
-    win.set_english_models(ModelRc::new(VecModel::from(en_cards)));
-    win.set_multilingual_models(ModelRc::new(VecModel::from(ml_cards)));
+    win.set_prefer_cpu_models(false);
+    win.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
+    win.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
     let pr_cards = eqho_ui::build_proofread_model_cards(
         "qwen3-1.7b",
         &["qwen3-1.7b", "qwen3-0.6b"],

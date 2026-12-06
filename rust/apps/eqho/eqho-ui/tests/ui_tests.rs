@@ -158,16 +158,15 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     assert!(active_card.is_cached);
     let dl_card = cards.iter().find(|c| c.key == "small.en-q5").unwrap();
     assert_eq!(dl_card.download_detail.as_str(), "Downloading 42% · 12.4 MB/s");
-    let (en_cards, ml_cards) = split_model_cards(cards);
-    assert_eq!(en_cards.len(), 3);
-    assert_eq!(ml_cards.len(), 4);
+    let (gpu_cards, cpu_cards) = split_model_cards(cards);
+    assert_eq!(gpu_cards.len(), 2);
+    assert_eq!(cpu_cards.len(), 5);
 
-    win.set_english_gpu_count(en_cards.iter().filter(|c| c.is_gpu_model).count() as i32);
-    win.set_multilingual_gpu_count(ml_cards.iter().filter(|c| c.is_gpu_model).count() as i32);
-    win.set_english_models(ModelRc::new(VecModel::from(en_cards)));
-    win.set_multilingual_models(ModelRc::new(VecModel::from(ml_cards)));
-    assert_eq!(win.get_english_models().row_count(), 3);
-    assert_eq!(win.get_multilingual_models().row_count(), 4);
+    win.set_prefer_cpu_models(false);
+    win.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
+    win.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
+    assert_eq!(win.get_gpu_models().row_count(), 2);
+    assert_eq!(win.get_cpu_models().row_count(), 5);
 
     let selected_model = Rc::new(RefCell::new(String::new()));
     let selected_c = Rc::clone(&selected_model);
