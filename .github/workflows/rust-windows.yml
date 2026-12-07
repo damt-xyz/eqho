@@ -111,6 +111,7 @@ jobs:
           dir "%RUNNER_TEMP%\llama-dlls"
 
       - name: Fetch sherpa-onnx v2.0.3 Windows x64 shared DLLs (static CRT /MT)
+        timeout-minutes: 10
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
@@ -121,11 +122,22 @@ jobs:
           $ext = "$env:RUNNER_TEMP\sherpa-extract"
           $dst = "$env:RUNNER_TEMP\onnx-dlls"
           New-Item -ItemType Directory -Force -Path $ext, $dst | Out-Null
-          & curl.exe -fsSL --retry 3 --connect-timeout 30 --max-time 300 -o $arc $url
-          if ($LASTEXITCODE -ne 0) { throw "curl download failed for sherpa-onnx" }
-          & tar.exe -xjf $arc -C $ext
-          if ($LASTEXITCODE -ne 0) { throw "tar extract failed for sherpa-onnx" }
+          Write-Host "Downloading $url ..."
+          & curl.exe -fSL --retry 3 --connect-timeout 30 --max-time 300 -o $arc $url
+          if ($LASTEXITCODE -ne 0) { throw "curl download failed for sherpa-onnx (exit $LASTEXITCODE)" }
+          $sizeMb = [math]::Round((Get-Item $arc).Length / 1MB, 1)
+          Write-Host "Downloaded $arc ($sizeMb MB). Extracting with 7z..."
+          $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $sevenZip) { $sevenZip = "C:\Program Files\7-Zip\7z.exe" }
+          if (-not (Test-Path $sevenZip)) { throw "7z.exe not found at $sevenZip" }
+          & $sevenZip x -y $arc "-o$ext" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z bz2 extract failed for sherpa-onnx (exit $LASTEXITCODE)" }
+          $tarFile = Get-ChildItem -Path $ext -Filter "*.tar" -File | Select-Object -First 1
+          if (-not $tarFile) { throw "No .tar archive produced from $arc" }
+          & $sevenZip x -y $tarFile.FullName "-o$ext" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z tar extract failed for sherpa-onnx (exit $LASTEXITCODE)" }
           Get-ChildItem -Path $ext -Recurse -Filter "*.dll" -File | Copy-Item -Destination $dst -Force
+          if (-not (Test-Path "$dst\sherpa-onnx-c-api.dll")) { throw "sherpa-onnx-c-api.dll missing after extraction" }
           Get-ChildItem $dst
 
       - name: Build Eqho.exe + portable zip + Inno Setup installer

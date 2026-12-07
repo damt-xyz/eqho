@@ -190,20 +190,19 @@ component MetaChip inherits Rectangle {
 component ModelCard inherits Rectangle {
     in property <ModelCardItem> item;
     in property <string> active-tooltip: "Active speech model";
-    in property <string> tier-tooltip-prefix: "General → Quality: ";
     callback select-clicked(string);
     callback download-clicked(string);
     callback cancel-download-clicked(string);
     callback delete-clicked(string);
+    callback open-url(string);
 
     property <bool> is-active: root.item.is_selected && root.item.is_cached && !root.item.is_downloading;
     property <bool> has-hw-warning: root.item.hardware_warning != "";
     in-out property <bool> warning-expanded: false;
+    in-out property <bool> info-expanded: false;
     property <bool> show-hw-notice: root.has-hw-warning && (root.is-active || root.item.is_downloading || root.warning-expanded);
 
-    background: Theme.dark
-        ? (root.is-active ? #1F232D : #1B1B21)
-        : (root.is-active ? #F5F8FF : Theme.bg);
+    background: Theme.dark ? #1B1B21 : Theme.bg;
     border-radius: 12px;
     border-width: root.is-active ? 1.5px : 1px;
     border-color: root.is-active
@@ -274,14 +273,14 @@ component ModelCard inherits Rectangle {
                     }
                 }
 
-                // Linked Quality tier pill (Fast / Balanced / High / Best)
+                // Static Quality tier tag (Compact / Fast / Balanced / Best, no noisy hover tooltip)
                 if root.item.quality_tier != "" : VerticalLayout {
                     horizontal-stretch: 0;
                     alignment: center;
                     MetaChip {
                         label: root.item.quality_tier;
                         accented: root.is-active;
-                        tooltip: root.tier-tooltip-prefix + root.item.quality_tier;
+                        tooltip: "";
                     }
                 }
 
@@ -413,6 +412,73 @@ component ModelCard inherits Rectangle {
         }
 
 
+        // Expandable inline Model Details drawer showing underlying open-source model + Hugging Face link
+        if root.info-expanded && root.item.source_model != "" : Rectangle {
+            border-radius: 8px;
+            background: Theme.dark ? #14141A : Theme.surface-tertiary;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            min-height: info-drawer-lay.preferred-height;
+
+            info-drawer-lay := VerticalLayout {
+                padding-left: 10px * Theme.scale;
+                padding-right: 10px * Theme.scale;
+                padding-top: 8px * Theme.scale;
+                padding-bottom: 8px * Theme.scale;
+                spacing: 5px * Theme.scale;
+
+                Text {
+                    text: "UNDERLYING MODEL";
+                    font-size: 9.5px * Theme.scale;
+                    font-weight: 700;
+                    letter-spacing: 0.5px;
+                    color: Theme.text-subtle;
+                }
+
+                Text {
+                    text: root.item.source_model;
+                    font-size: Theme.font-size-xs;
+                    font-weight: 500;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+
+                if root.item.source_url != "" : HorizontalLayout {
+                    alignment: start;
+                    hf-link := Rectangle {
+                        min-width: hf-link-lay.preferred-width;
+                        height: 22px * Theme.scale;
+                        border-radius: 6px * Theme.scale;
+                        background: hf-touch.has-hover ? Theme.accent-muted : transparent;
+                        accessible-role: button;
+                        accessible-label: "View model on Hugging Face";
+                        accessible-action-default => { root.open-url(root.item.source_url); }
+
+                        hf-link-lay := HorizontalLayout {
+                            padding-left: 6px * Theme.scale;
+                            padding-right: 6px * Theme.scale;
+                            spacing: 4px;
+                            alignment: center;
+
+                            Text {
+                                text: "View on Hugging Face ↗";
+                                font-size: Theme.font-size-xs;
+                                font-weight: 600;
+                                color: Theme.accent-text;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+
+                        hf-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.open-url(root.item.source_url); }
+                        }
+                    }
+                }
+            }
+        }
+
         if root.item.is_downloading : ProgressLine {
             progress: root.item.progress;
             accessible-name: root.item.name + " download progress";
@@ -518,28 +584,29 @@ component ModelCard inherits Rectangle {
                 }
             }
 
-            // Bottom-right: hoverable language pill (for multi-language models), size/format, and GPU/CPU icon
+            // Bottom-right: uniform globe language chip, clean size, GPU/CPU icon, and Model Details (i) toggle
             HorizontalLayout {
                 horizontal-stretch: root.item.is_downloading ? 0 : 1;
                 spacing: 6px * Theme.scale;
                 alignment: end;
 
-                if !root.item.is_downloading && root.item.lang_label != "" && root.item.lang_tooltip != "" : VerticalLayout {
+                if !root.item.is_downloading && root.item.lang_label != "" : VerticalLayout {
                     horizontal-stretch: 0;
                     alignment: center;
                     lang-chip := Rectangle {
+                        property <bool> has-tip: root.item.lang_tooltip != "";
                         min-width: lang-lay.preferred-width;
                         height: 20px * Theme.scale;
                         border-radius: 6px * Theme.scale;
-                        background: lang-touch.has-hover
+                        background: (lang-touch.has-hover && self.has-tip)
                             ? Theme.surface-hover
                             : (Theme.dark ? #FFFFFF0B : #0F111508);
                         border-width: 1px;
-                        border-color: lang-touch.has-hover
+                        border-color: (lang-touch.has-hover && self.has-tip)
                             ? Theme.border
                             : (Theme.dark ? #FFFFFF14 : #0F111512);
                         accessible-role: text;
-                        accessible-label: root.item.lang_tooltip;
+                        accessible-label: self.has-tip ? root.item.lang_tooltip : root.item.lang_label;
 
                         lang-lay := HorizontalLayout {
                             padding-left: 5px * Theme.scale;
@@ -552,7 +619,7 @@ component ModelCard inherits Rectangle {
                                 PhIcon {
                                     glyph: Icons.globe;
                                     size: 11px;
-                                    icon-color: lang-touch.has-hover ? Theme.text : Theme.text-muted;
+                                    icon-color: (lang-touch.has-hover && lang-chip.has-tip) ? Theme.text : Theme.text-muted;
                                 }
                             }
 
@@ -560,7 +627,7 @@ component ModelCard inherits Rectangle {
                                 text: root.item.lang_label;
                                 font-size: Theme.font-size-xs;
                                 font-weight: 500;
-                                color: lang-touch.has-hover ? Theme.text : Theme.text-muted;
+                                color: (lang-touch.has-hover && lang-chip.has-tip) ? Theme.text : Theme.text-muted;
                                 vertical-alignment: center;
                                 accessible-role: none;
                             }
@@ -568,27 +635,21 @@ component ModelCard inherits Rectangle {
 
                         lang-touch := TouchArea {
                             changed has-hover => {
-                                if (self.has-hover) {
-                                    HoverTooltip.text = root.item.lang_tooltip;
-                                    HoverTooltip.anchor-x = lang-chip.absolute-position.x;
-                                    HoverTooltip.anchor-y = lang-chip.absolute-position.y;
-                                    HoverTooltip.anchor-w = lang-chip.width;
-                                    HoverTooltip.anchor-h = lang-chip.height;
-                                    HoverTooltip.visible = true;
-                                } else if (HoverTooltip.text == root.item.lang_tooltip) {
-                                    HoverTooltip.visible = false;
+                                if (root.item.lang_tooltip != "") {
+                                    if (self.has-hover) {
+                                        HoverTooltip.text = root.item.lang_tooltip;
+                                        HoverTooltip.anchor-x = lang-chip.absolute-position.x;
+                                        HoverTooltip.anchor-y = lang-chip.absolute-position.y;
+                                        HoverTooltip.anchor-w = lang-chip.width;
+                                        HoverTooltip.anchor-h = lang-chip.height;
+                                        HoverTooltip.visible = true;
+                                    } else if (HoverTooltip.text == root.item.lang_tooltip) {
+                                        HoverTooltip.visible = false;
+                                    }
                                 }
                             }
                         }
                     }
-                }
-
-                if !root.item.is_downloading && root.item.lang_label != "" && root.item.lang_tooltip == "" : Text {
-                    text: root.item.lang_label + " ·";
-                    font-size: Theme.font-size-xs;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
-                    horizontal-stretch: 0;
                 }
 
                 if !root.item.is_downloading : Text {
@@ -628,6 +689,47 @@ component ModelCard inherits Rectangle {
                                     HoverTooltip.anchor-h = hw-badge.height;
                                     HoverTooltip.visible = true;
                                 } else if (HoverTooltip.text == root.item.hardware_tooltip) {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.item.source_model != "" : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    info-badge := Rectangle {
+                        width: 20px * Theme.scale;
+                        height: 20px * Theme.scale;
+                        border-radius: 6px * Theme.scale;
+                        background: root.info-expanded
+                            ? Theme.accent-muted
+                            : info-touch.has-hover ? Theme.surface-hover : transparent;
+                        accessible-role: button;
+                        accessible-label: root.info-expanded ? "Hide model details" : "Show model details";
+                        accessible-action-default => { root.info-expanded = !root.info-expanded; }
+
+                        PhIcon {
+                            glyph: Icons.info;
+                            size: 13px;
+                            icon-color: root.info-expanded
+                                ? Theme.accent-text
+                                : info-touch.has-hover ? Theme.text : Theme.text-muted;
+                        }
+
+                        info-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.info-expanded = !root.info-expanded; }
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = root.info-expanded ? "Hide model details" : "Model details";
+                                    HoverTooltip.anchor-x = info-badge.absolute-position.x;
+                                    HoverTooltip.anchor-y = info-badge.absolute-position.y;
+                                    HoverTooltip.anchor-w = info-badge.width;
+                                    HoverTooltip.anchor-h = info-badge.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == "Model details" || HoverTooltip.text == "Hide model details") {
                                     HoverTooltip.visible = false;
                                 }
                             }
@@ -713,12 +815,12 @@ component ModelSliceGrid inherits VerticalLayout {
     in property <int> count: 0;
     in property <bool> two-col: true;
     in property <string> active-tooltip: "Active speech model";
-    in property <string> tier-tooltip-prefix: "General → Quality: ";
 
     callback select-model(string);
     callback download-model(string);
     callback cancel-download-model(string);
     callback delete-model(string);
+    callback open-url(string);
 
     spacing: Theme.space-10;
 
@@ -730,21 +832,21 @@ component ModelSliceGrid inherits VerticalLayout {
                 width: (parent.width - Theme.space-10) / 2;
                 item: root.models[root.start-idx + row-idx * 2];
                 active-tooltip: root.active-tooltip;
-                tier-tooltip-prefix: root.tier-tooltip-prefix;
                 select-clicked(k) => { root.select-model(k); }
                 download-clicked(k) => { root.download-model(k); }
                 cancel-download-clicked(k) => { root.cancel-download-model(k); }
                 delete-clicked(k) => { root.delete-model(k); }
+                open-url(u) => { root.open-url(u); }
             }
             if row-idx * 2 + 1 < root.count : ModelCard {
                 width: (parent.width - Theme.space-10) / 2;
                 item: root.models[root.start-idx + row-idx * 2 + 1];
                 active-tooltip: root.active-tooltip;
-                tier-tooltip-prefix: root.tier-tooltip-prefix;
                 select-clicked(k) => { root.select-model(k); }
                 download-clicked(k) => { root.download-model(k); }
                 cancel-download-clicked(k) => { root.cancel-download-model(k); }
                 delete-clicked(k) => { root.delete-model(k); }
+                open-url(u) => { root.open-url(u); }
             }
             if row-idx * 2 + 1 >= root.count : Rectangle {
                 width: (parent.width - Theme.space-10) / 2;
@@ -757,11 +859,11 @@ component ModelSliceGrid inherits VerticalLayout {
         for offset in root.count : ModelCard {
             item: root.models[root.start-idx + offset];
             active-tooltip: root.active-tooltip;
-            tier-tooltip-prefix: root.tier-tooltip-prefix;
             select-clicked(k) => { root.select-model(k); }
             download-clicked(k) => { root.download-model(k); }
             cancel-download-clicked(k) => { root.cancel-download-model(k); }
             delete-clicked(k) => { root.delete-model(k); }
+            open-url(u) => { root.open-url(u); }
         }
     }
 }
@@ -953,6 +1055,7 @@ export component ModelsTab inherits Rectangle {
     callback download-proofread-model(string);
     callback cancel-download-proofread-model(string);
     callback delete-proofread-model(string);
+    callback open-url(string);
 
     property <bool> two-col: root.width >= 720px;
     property <string> engine-chip-label: root.engine-backend-index == 1 ? "Engine: GPU"
@@ -1347,6 +1450,7 @@ export component ModelsTab inherits Rectangle {
                         download-model(k) => { root.download-model(k); }
                         cancel-download-model(k) => { root.cancel-download-model(k); }
                         delete-model(k) => { root.delete-model(k); }
+                        open-url(u) => { root.open-url(u); }
                     }
                 }
 
@@ -1362,6 +1466,7 @@ export component ModelsTab inherits Rectangle {
                         download-model(k) => { root.download-model(k); }
                         cancel-download-model(k) => { root.cancel-download-model(k); }
                         delete-model(k) => { root.delete-model(k); }
+                        open-url(u) => { root.open-url(u); }
                     }
                 }
 
@@ -1377,6 +1482,7 @@ export component ModelsTab inherits Rectangle {
                         download-model(k) => { root.download-model(k); }
                         cancel-download-model(k) => { root.cancel-download-model(k); }
                         delete-model(k) => { root.delete-model(k); }
+                        open-url(u) => { root.open-url(u); }
                     }
                 }
             }
@@ -1448,11 +1554,11 @@ export component ModelsTab inherits Rectangle {
                         count: root.pr-gpu-count;
                         two-col: root.two-col;
                         active-tooltip: "Active proofread model";
-                        tier-tooltip-prefix: "Proofread tier: ";
                         select-model(k) => { root.select-proofread-model(k); }
                         download-model(k) => { root.download-proofread-model(k); }
                         cancel-download-model(k) => { root.cancel-download-proofread-model(k); }
                         delete-model(k) => { root.delete-proofread-model(k); }
+                        open-url(u) => { root.open-url(u); }
                     }
 
                     if root.pr-cpu-count > 0 : HardwareSubheader {
@@ -1466,11 +1572,11 @@ export component ModelsTab inherits Rectangle {
                         count: root.pr-cpu-count;
                         two-col: root.two-col;
                         active-tooltip: "Active proofread model";
-                        tier-tooltip-prefix: "Proofread tier: ";
                         select-model(k) => { root.select-proofread-model(k); }
                         download-model(k) => { root.download-proofread-model(k); }
                         cancel-download-model(k) => { root.cancel-download-proofread-model(k); }
                         delete-model(k) => { root.delete-proofread-model(k); }
+                        open-url(u) => { root.open-url(u); }
                     }
 
                     Text {

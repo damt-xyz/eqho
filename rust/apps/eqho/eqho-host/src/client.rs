@@ -423,7 +423,7 @@ fn main() {
             match scenario.as_str() {
                 "progress_then_ready" => {
                     for i in 1..=3 {
-                        thread::sleep(Duration::from_millis(80));
+                        thread::sleep(Duration::from_millis(300));
                         let msg = format!(
                             "{{\"type\":\"progress\",\"message\":\"step {i}\",\"fraction\":0.{i}}}\n"
                         );
@@ -540,9 +540,11 @@ fn main() {
 
     #[test]
     fn subprocess_progress_resets_inactivity_timeout() {
+        // 3 progress ticks at 300ms each = 900ms total (> 650ms inactivity limit),
+        // proving progress resets the deadline while tolerating slow CI process startup.
         let mut host = ModelHost::new(cfg_for(
             "progress_then_ready",
-            Duration::from_millis(180),
+            Duration::from_millis(650),
             Duration::from_secs(2),
         ));
 

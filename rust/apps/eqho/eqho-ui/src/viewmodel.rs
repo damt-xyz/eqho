@@ -10,7 +10,7 @@ use eqho_core::modelpick::{
     speech_model_language_warning, speech_model_suitability_warning,
 };
 use eqho_core::modelstore::{
-    MODELS, PARAKEET_V3_LANGUAGES, is_onnx_speech_model, is_parakeet_v3_language, model_info,
+    MODELS, PARAKEET_V3_LANGUAGES, is_parakeet_v3_language, model_info,
 };
 use eqho_core::proofread::{
     PROOFREAD_MODELS, normalize_proofread_mode, proofread_model_info,
@@ -708,6 +708,25 @@ pub fn hardware_summary_text(hw: HardwareClass) -> String {
     }
 }
 
+/// Human-readable underlying open-source model name and runtime format shown inside the
+/// expandable "Model details" drawer on each Speech and Proofread card.
+pub fn model_source_label(model_key: &str) -> &str {
+    match model_key {
+        "large-v3-turbo-q5" => "OpenAI Whisper Large v3 Turbo (5-bit quantized · whisper.cpp)",
+        "large-v3-turbo" => "OpenAI Whisper Large v3 Turbo (FP16 full precision · whisper.cpp)",
+        "parakeet-tdt-v2" => "NVIDIA Parakeet TDT 0.6B v2 (INT8 ONNX · sherpa-onnx)",
+        "parakeet-tdt-v3" => "NVIDIA Parakeet TDT 0.6B v3 (INT8 ONNX · sherpa-onnx)",
+        "moonshine-base.en" => "Useful Sensors Moonshine Base EN (INT8 ONNX · sherpa-onnx)",
+        "small-q5" => "OpenAI Whisper Small (5-bit quantized · whisper.cpp)",
+        "small.en-q5" => "OpenAI Whisper Small English (5-bit quantized · whisper.cpp)",
+        "qwen3-1.7b" => "Qwen3 1.7B (GGUF Q4_K_M · llama.cpp)",
+        "qwen3-4b" => "Qwen3 4B (GGUF Q4_K_M · llama.cpp)",
+        "qwen2.5-1.5b" => "Qwen2.5 1.5B Instruct (GGUF Q4_K_M · llama.cpp)",
+        "qwen3-0.6b" => "Qwen3 0.6B (GGUF Q4_K_M · llama.cpp)",
+        _ => model_key,
+    }
+}
+
 /// Build Slint `ModelCardItem` rows for all supported Whisper models using real probed PC specs.
 #[allow(clippy::too_many_arguments)]
 pub fn build_model_cards_for_specs(
@@ -759,20 +778,8 @@ pub fn build_model_cards_for_specs(
             let quality_tier = model_quality_tier_for_hardware(m.key, specs.gpu_vram_mb > 0);
             let (is_gpu_model, hardware_tooltip) = model_hardware_meta(m.key);
             let size_label = model_size_label(m.size_mb);
-            let scope_label = if is_onnx_speech_model(m.key) {
-                format!("{lang_label} · ONNX")
-            } else if m.quantized {
-                format!("{lang_label} · Q5")
-            } else {
-                lang_label.clone()
-            };
-            let detail = if is_onnx_speech_model(m.key) {
-                format!("{size_label} · ONNX")
-            } else if m.quantized {
-                format!("{size_label} · Q5")
-            } else {
-                size_label.clone()
-            };
+            let scope_label = lang_label.clone();
+            let detail = size_label.clone();
             let is_recommended = if m.english_only {
                 rec_en == Some(m.key)
             } else {
@@ -801,6 +808,8 @@ pub fn build_model_cards_for_specs(
                 is_gpu_model,
                 hardware_tooltip: hardware_tooltip.into(),
                 hardware_warning: hardware_warning.into(),
+                source_model: model_source_label(m.key).into(),
+                source_url: m.browse_url().into(),
                 is_english_only: m.english_only,
                 is_selected,
                 is_cached,
@@ -861,8 +870,8 @@ pub fn build_proofread_model_cards_for_specs(
 
             let size_label = model_size_label(m.size_mb);
             let (lang_label, lang_tooltip) = model_languages_meta(m.key);
-            let scope_label = format!("{lang_label} · Q4");
-            let detail = format!("{size_label} · Q4");
+            let scope_label = lang_label.clone();
+            let detail = size_label.clone();
             let recommendation = if m.key == recommended {
                 "Recommended for this PC"
             } else {
@@ -886,6 +895,8 @@ pub fn build_proofread_model_cards_for_specs(
                 is_gpu_model: m.is_gpu_model,
                 hardware_tooltip: m.hardware_tooltip.into(),
                 hardware_warning: hardware_warning.into(),
+                source_model: model_source_label(m.key).into(),
+                source_url: m.browse_url.into(),
                 is_english_only: false,
                 is_selected,
                 is_cached,
@@ -2203,6 +2214,9 @@ mod tests {
         assert!(q17.is_cached);
         assert_eq!(q17.recommendation.as_str(), "Recommended for this PC");
         assert_eq!(q17.size_label.as_str(), "1.1 GB");
+        assert_eq!(q17.detail.as_str(), "1.1 GB");
+        assert!(q17.source_model.as_str().contains("Qwen3 1.7B"));
+        assert!(q17.source_url.as_str().starts_with("https://huggingface.co/"));
 
         let q4 = cards.iter().find(|c| c.key == "qwen3-4b").unwrap();
         assert!(q4.is_downloading);
@@ -2262,6 +2276,21 @@ mod tests {
             "ar",
         );
         assert_eq!(cards.len(), 7);
+        for c in &cards {
+            assert!(!c.source_model.is_empty(), "missing source_model for {}", c.key);
+            assert!(
+                c.source_url.as_str().starts_with("https://huggingface.co/"),
+                "invalid source_url for {}: {}",
+                c.key,
+                c.source_url
+            );
+            assert!(
+                !c.detail.as_str().contains("Q5") && !c.detail.as_str().contains("ONNX"),
+                "technical jargon leaked into card detail for {}: {}",
+                c.key,
+                c.detail
+            );
+        }
 
         // Matches current language ("ar"): hides English-only (3) and Parakeet v3 (1) -> leaves 3 global models
         let match_ar = filter_speech_model_cards(
