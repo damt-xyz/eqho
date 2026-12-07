@@ -201,22 +201,14 @@ component ModelCard inherits Rectangle {
     in-out property <bool> warning-expanded: false;
     property <bool> show-hw-notice: root.has-hw-warning && (root.is-active || root.item.is_downloading || root.warning-expanded);
 
-    background: root.has-hw-warning
-        ? (Theme.dark
-            ? (root.show-hw-notice ? #262015 : #211D17)
-            : (root.show-hw-notice ? #FFFBEB : #FFFDF5))
-        : (Theme.dark
-            ? (root.is-active ? #1F232D : #1B1B21)
-            : (root.is-active ? #F5F8FF : Theme.bg));
+    background: Theme.dark
+        ? (root.is-active ? #1F232D : #1B1B21)
+        : (root.is-active ? #F5F8FF : Theme.bg);
     border-radius: 12px;
-    border-width: (root.is-active || root.show-hw-notice) ? 1.5px : 1px;
-    border-color: root.has-hw-warning
-        ? (root.show-hw-notice
-            ? (Theme.dark ? #F59E0B88 : #D9770688)
-            : (Theme.dark ? #F59E0B44 : #D9770644))
-        : (root.is-active
-            ? Theme.accent-line
-            : (Theme.dark ? #2D2D36 : Theme.border-subtle));
+    border-width: root.is-active ? 1.5px : 1px;
+    border-color: root.is-active
+        ? Theme.accent-line
+        : (Theme.dark ? #2D2D36 : Theme.border-subtle);
     min-height: lay.preferred-height;
     horizontal-stretch: 1;
 

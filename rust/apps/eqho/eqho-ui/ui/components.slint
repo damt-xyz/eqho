@@ -571,7 +571,9 @@ export component ThemedTextEdit inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder-text;
     in property <length> font-size: Theme.font-size-sm;
+    out property <bool> has-focus: input.has-focus;
     callback edited(string);
+    callback focus-changed(bool);
 
     min-height: 64px * Theme.scale;
     border-radius: 9px * Theme.scale;
@@ -598,6 +600,7 @@ export component ThemedTextEdit inherits Rectangle {
         height: parent.height - 16px;
         text <=> root.text;
         font-size: root.font-size;
+        changed has-focus => { root.focus-changed(self.has-focus); }
         color: Theme.text;
         single-line: false;
         wrap: word-wrap;
@@ -1042,6 +1045,7 @@ export component FlagDropdown inherits Rectangle {
     in property <length> window-height: 0px;
     in property <string> accessible-name: "Language";
     callback selected(int);
+    callback favorite-toggled(string);
 
     property <length> row-h: 28px;
     property <length> pad: 4px;
@@ -1376,9 +1380,18 @@ export component FlagDropdown inherits Rectangle {
                                     accessible-item-selected: i == root.current-index;
                                     accessible-action-default => { root.pick(i); popup.close(); }
 
+                                    row := TouchArea {
+                                        enabled: parent.matched;
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.pick(i);
+                                            popup.close();
+                                        }
+                                    }
+
                                     HorizontalLayout {
                                         padding-left: 8px;
-                                        padding-right: 8px;
+                                        padding-right: 6px;
                                         spacing: 8px;
                                         alignment: start;
 
@@ -1397,21 +1410,55 @@ export component FlagDropdown inherits Rectangle {
                                         Text {
                                             text: item.label;
                                             font-size: Theme.font-size-label;
-                                            font-weight: i == root.current-index ? 600 : 400;
+                                            font-weight: i == root.current-index ? 700 : 400;
                                             color: i == root.current-index ? Theme.accent-text : Theme.text;
                                             vertical-alignment: center;
                                             overflow: elide;
                                             horizontal-stretch: 1;
                                             accessible-role: none;
                                         }
-                                    }
 
-                                    row := TouchArea {
-                                        enabled: parent.matched;
-                                        mouse-cursor: pointer;
-                                        clicked => {
-                                            root.pick(i);
-                                            popup.close();
+                                        // Clickable favorite star pinned on the right (keeps dropdown open)
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 0;
+                                            Rectangle {
+                                                width: 22px;
+                                                height: 22px;
+                                                border-radius: 6px;
+                                                background: star-touch.has-hover ? Theme.surface-hover : transparent;
+                                                visible: item.is_favorite || row.has-hover || star-touch.has-hover;
+                                                accessible-role: button;
+                                                accessible-label: item.is_favorite ? "Remove from favorites" : "Add to favorites";
+                                                accessible-action-default => {
+                                                    root.favorite-toggled(item.code);
+                                                }
+
+                                                Path {
+                                                    width: 12px;
+                                                    height: 12px;
+                                                    x: 5px;
+                                                    y: 5px;
+                                                    viewbox-width: 24;
+                                                    viewbox-height: 24;
+                                                    commands: "M12 2 L15.09 8.26 L22 9.27 L17 14.14 L18.18 21.02 L12 17.77 L5.82 21.02 L7 14.14 L2 9.27 L8.91 8.26 Z";
+                                                    fill: item.is_favorite
+                                                        ? (Theme.dark ? #FBBF24 : #D97706)
+                                                        : transparent;
+                                                    stroke: (item.is_favorite || star-touch.has-hover)
+                                                        ? (Theme.dark ? #FBBF24 : #D97706)
+                                                        : Theme.text-muted;
+                                                    stroke-width: 1.8px;
+                                                }
+
+                                                star-touch := TouchArea {
+                                                    enabled: parent.visible;
+                                                    mouse-cursor: pointer;
+                                                    clicked => {
+                                                        root.favorite-toggled(item.code);
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }

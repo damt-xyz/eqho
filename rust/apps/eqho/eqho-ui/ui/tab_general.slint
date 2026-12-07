@@ -83,6 +83,7 @@ export component GeneralTab inherits Rectangle {
     callback hotkey-capture-key(bool, bool, bool, bool, string) -> bool;
     callback hotkey-mode-changed(int);
     callback language-selected(int);
+    callback language-favorite-toggled(string);
     callback quality-selected(int);
     callback cancel-quality-download();
     callback open-models-tab();
@@ -276,6 +277,7 @@ export component GeneralTab inherits Rectangle {
                             window-height: root.window-height;
                             accessible-name: "Language";
                             selected(i) => { root.language-selected(i); }
+                            favorite-toggled(c) => { root.language-favorite-toggled(c); }
                         }
                     }
                     VerticalLayout {
@@ -636,6 +638,7 @@ export component GeneralTab inherits Rectangle {
                         window-height: root.window-height;
                         accessible-name: "Language";
                         selected(i) => { root.language-selected(i); }
+                        favorite-toggled(c) => { root.language-favorite-toggled(c); }
                     }
                 }
                 VerticalLayout {

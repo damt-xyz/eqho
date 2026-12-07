@@ -132,6 +132,7 @@ struct LlamaSymbols {
     _lib: Library,
     _ggml_lib: Option<Library>,
     _ggml_base_lib: Option<Library>,
+    _omp_lib: Option<Library>,
     llama_version: unsafe extern "C" fn() -> *const c_char,
     llama_backend_init: unsafe extern "C" fn(),
     llama_log_set: unsafe extern "C" fn(GgmlLogCallback, *mut c_void),
@@ -218,11 +219,48 @@ fn find_first_existing(dir: &Path, candidates: &[&str]) -> Option<std::path::Pat
     candidates.iter().map(|n| dir.join(n)).find(|p| p.is_file())
 }
 
-fn preload_ggml_base(dll_dir: &Path) -> Option<Library> {
+#[cfg(windows)]
+fn normalize_win_path(path: &Path) -> std::path::PathBuf {
+    let abs = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    std::path::PathBuf::from(strip_verbatim_prefix(&abs.to_string_lossy()))
+}
+
+#[cfg(windows)]
+fn load_windows_dll_from_dir(path: &Path) -> Result<Library, libloading::Error> {
+    // LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR (0x0100) | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS (0x1000).
+    // Searching the DLL's own directory (`llm\`) FIRST guarantees `llm\ggml-base.dll` and
+    // `llm\ggml.dll` take precedence over whisper.cpp's older `ggml*.dll` in Eqho's app dir.
+    const FLAGS: u32 = 0x0000_0100 | 0x0000_1000;
+    let abs_path = normalize_win_path(path);
+    // SAFETY: Loading a verified co-located runtime DLL from `llm_dll_dir` with explicit search order.
+    unsafe { libloading::os::windows::Library::load_with_flags(&abs_path, FLAGS) }
+        .map(Library::from)
+}
+
+fn preload_omp_runtime(dll_dir: &Path) -> Option<Library> {
     #[cfg(windows)]
+    {
+        let omp_path = dll_dir.join("libomp.dll");
+        if !omp_path.is_file() {
+            return None;
+        }
+        load_windows_dll_from_dir(&omp_path).ok()
+    }
+    #[cfg(not(windows))]
     {
         let _ = dll_dir;
         None
+    }
+}
+
+fn preload_ggml_base(dll_dir: &Path) -> Option<Library> {
+    #[cfg(windows)]
+    {
+        let path = dll_dir.join("ggml-base.dll");
+        if !path.is_file() {
+            return None;
+        }
+        load_windows_dll_from_dir(&path).ok()
     }
     #[cfg(unix)]
     {
@@ -248,8 +286,7 @@ fn load_ggml_dynamic_backends(dll_dir: &Path) -> Option<Library> {
         if !ggml_path.is_file() {
             return None;
         }
-        // SAFETY: Loading the co-located `ggml.dll` matching `llama.dll` in `llm_dll_dir`.
-        unsafe { Library::new(&ggml_path) }.ok()?
+        load_windows_dll_from_dir(&ggml_path).ok()?
     };
     #[cfg(unix)]
     let ggml_lib = {
@@ -289,6 +326,7 @@ fn load_ggml_dynamic_backends(dll_dir: &Path) -> Option<Library> {
 fn add_windows_dll_dir(dll_dir: &Path) {
     use windows::Win32::System::LibraryLoader::{
         AddDllDirectory, LOAD_LIBRARY_SEARCH_DEFAULT_DIRS, SetDefaultDllDirectories,
+        SetDllDirectoryW,
     };
     use windows::core::PCWSTR;
 
@@ -297,8 +335,10 @@ fn add_windows_dll_dir(dll_dir: &Path) {
         .encode_utf16()
         .chain(std::iter::once(0))
         .collect();
-    // SAFETY: Adding `llm_dll_dir` to Win32 DLL search path so `llama.dll` resolves sibling `ggml*.dll`.
+    // SAFETY: Adding `llm_dll_dir` to Win32 DLL search path so `llama.dll` and dynamically loaded
+    // `ggml-*` backends resolve sibling DLLs inside `llm_dll_dir`.
     unsafe {
+        let _ = SetDllDirectoryW(PCWSTR(wide.as_ptr()));
         let _ = SetDefaultDllDirectories(LOAD_LIBRARY_SEARCH_DEFAULT_DIRS);
         let _ = AddDllDirectory(PCWSTR(wide.as_ptr()));
     }
@@ -309,6 +349,7 @@ impl LlamaSymbols {
         #[cfg(windows)]
         add_windows_dll_dir(dll_dir);
 
+        let omp_lib = preload_omp_runtime(dll_dir);
         let ggml_base_lib = preload_ggml_base(dll_dir);
         let ggml_lib = load_ggml_dynamic_backends(dll_dir);
 
@@ -332,6 +373,12 @@ impl LlamaSymbols {
             )));
         }
 
+        #[cfg(windows)]
+        let lib = load_windows_dll_from_dir(&lib_path).map_err(|source| HostError::LoadLibrary {
+            path: lib_path.display().to_string(),
+            source,
+        })?;
+        #[cfg(not(windows))]
         // SAFETY: Loading verified `llama.cpp` shared library from `dll_dir`.
         let lib = unsafe { Library::new(&lib_path) }.map_err(|source| HostError::LoadLibrary {
             path: lib_path.display().to_string(),
@@ -382,6 +429,7 @@ impl LlamaSymbols {
                 _lib: lib,
                 _ggml_lib: ggml_lib,
                 _ggml_base_lib: ggml_base_lib,
+                _omp_lib: omp_lib,
             })
         }
     }

@@ -304,7 +304,8 @@ export component HistoryTab inherits Rectangle {
             }
 
             // Transcript rows
-            for row in root.history-rows : Rectangle {
+            for row in root.history-rows : row-card := Rectangle {
+                property <bool> viewing-original: row.original_text != "" && root.expanded-original-ts == row.ts_key;
                 background: Theme.surface;
                 border-radius: Theme.radius-card;
                 border-width: (row.paste_failed && !root.showing-trash) ? 1.5px : 1px;
@@ -334,89 +335,106 @@ export component HistoryTab inherits Rectangle {
                             }
 
                             if row.original_text != "" : Rectangle {
-                                min-width: pr-badge-lay.preferred-width;
-                                height: 19px * Theme.scale;
-                                border-radius: 6px * Theme.scale;
-                                background: Theme.accent-muted;
+                                min-width: seg-toggle-lay.preferred-width;
+                                height: 22px * Theme.scale;
+                                border-radius: 7px * Theme.scale;
+                                background: Theme.dark ? #14141A : Theme.surface-tertiary;
                                 border-width: 1px;
-                                border-color: Theme.dark ? #3B82F644 : #2563EB33;
-                                accessible-role: text;
-                                accessible-label: "AI proofread";
+                                border-color: Theme.border-subtle;
+                                horizontal-stretch: 0;
 
-                                pr-badge-lay := HorizontalLayout {
-                                    padding-left: 6px * Theme.scale;
-                                    padding-right: 7px * Theme.scale;
-                                    spacing: 4px * Theme.scale;
+                                seg-toggle-lay := HorizontalLayout {
+                                    padding: 2px;
+                                    spacing: 2px;
                                     alignment: center;
 
-                                    VerticalLayout {
-                                        alignment: center;
-                                        PhIcon {
-                                            glyph: Icons.sparkle;
-                                            size: 11px;
-                                            icon-color: Theme.accent-text;
+                                    // Left segment: Proofread (default active)
+                                    pr-seg := Rectangle {
+                                        property <bool> active: !row-card.viewing-original;
+                                        min-width: pr-seg-lay.preferred-width;
+                                        height: 18px * Theme.scale;
+                                        border-radius: 5px * Theme.scale;
+                                        background: self.active
+                                            ? Theme.accent-muted
+                                            : pr-seg-touch.has-hover ? Theme.surface-hover : transparent;
+                                        accessible-role: button;
+                                        accessible-label: "Show proofread text";
+                                        accessible-action-default => {
+                                            root.expanded-original-ts = "";
+                                        }
+
+                                        pr-seg-lay := HorizontalLayout {
+                                            padding-left: 6px * Theme.scale;
+                                            padding-right: 7px * Theme.scale;
+                                            spacing: 4px * Theme.scale;
+                                            alignment: center;
+
+                                            VerticalLayout {
+                                                alignment: center;
+                                                PhIcon {
+                                                    glyph: Icons.sparkle;
+                                                    size: 11px;
+                                                    icon-color: pr-seg.active ? Theme.accent-text : Theme.text-muted;
+                                                }
+                                            }
+
+                                            Text {
+                                                text: "Proofread";
+                                                font-size: Theme.font-size-xs;
+                                                font-weight: pr-seg.active ? 600 : 500;
+                                                color: pr-seg.active ? Theme.accent-text
+                                                    : pr-seg-touch.has-hover ? Theme.text : Theme.text-muted;
+                                                vertical-alignment: center;
+                                                accessible-role: none;
+                                            }
+                                        }
+
+                                        pr-seg-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.expanded-original-ts = "";
+                                            }
                                         }
                                     }
 
-                                    Text {
-                                        text: "Proofread";
-                                        font-size: Theme.font-size-xs;
-                                        font-weight: 600;
-                                        color: Theme.accent-text;
-                                        vertical-alignment: center;
-                                        accessible-role: none;
-                                    }
-                                }
-                            }
-
-                            if row.original_text != "" : orig-toggle-pill := Rectangle {
-                                property <bool> is-expanded: root.expanded-original-ts == row.ts_key;
-                                min-width: orig-tog-lay.preferred-width;
-                                height: 19px * Theme.scale;
-                                border-radius: 6px * Theme.scale;
-                                background: orig-tog-touch.pressed ? Theme.button-outline-pressed
-                                    : orig-tog-touch.has-hover ? Theme.surface-hover
-                                    : self.is-expanded ? (Theme.dark ? #FFFFFF12 : #0F11150E)
-                                    : transparent;
-                                border-width: 1px;
-                                border-color: self.is-expanded || orig-tog-touch.has-hover
-                                    ? Theme.border
-                                    : Theme.border-subtle;
-                                accessible-role: button;
-                                accessible-label: self.is-expanded ? "Hide original dictation" : "Show original dictation";
-                                accessible-action-default => {
-                                    root.expanded-original-ts = orig-toggle-pill.is-expanded ? "" : row.ts_key;
-                                }
-
-                                orig-tog-lay := HorizontalLayout {
-                                    padding-left: 7px * Theme.scale;
-                                    padding-right: 6px * Theme.scale;
-                                    spacing: 4px * Theme.scale;
-                                    alignment: center;
-
-                                    Text {
-                                        text: orig-toggle-pill.is-expanded ? "Hide original" : "Show original";
-                                        font-size: Theme.font-size-xs;
-                                        font-weight: 500;
-                                        color: orig-tog-touch.has-hover || orig-toggle-pill.is-expanded ? Theme.text : Theme.text-muted;
-                                        vertical-alignment: center;
-                                        accessible-role: none;
-                                    }
-
-                                    VerticalLayout {
-                                        alignment: center;
-                                        PhIcon {
-                                            glyph: orig-toggle-pill.is-expanded ? Icons.caret-up : Icons.caret-down;
-                                            size: 11px;
-                                            icon-color: orig-tog-touch.has-hover || orig-toggle-pill.is-expanded ? Theme.text : Theme.text-muted;
+                                    // Right segment: Original verbatim dictation
+                                    orig-seg := Rectangle {
+                                        property <bool> active: row-card.viewing-original;
+                                        min-width: orig-seg-lay.preferred-width;
+                                        height: 18px * Theme.scale;
+                                        border-radius: 5px * Theme.scale;
+                                        background: self.active
+                                            ? (Theme.dark ? #FFFFFF1A : Theme.surface)
+                                            : orig-seg-touch.has-hover ? Theme.surface-hover : transparent;
+                                        border-width: self.active && !Theme.dark ? 1px : 0px;
+                                        border-color: Theme.border-subtle;
+                                        accessible-role: button;
+                                        accessible-label: "Show original dictation";
+                                        accessible-action-default => {
+                                            root.expanded-original-ts = row.ts_key;
                                         }
-                                    }
-                                }
 
-                                orig-tog-touch := TouchArea {
-                                    mouse-cursor: pointer;
-                                    clicked => {
-                                        root.expanded-original-ts = orig-toggle-pill.is-expanded ? "" : row.ts_key;
+                                        orig-seg-lay := HorizontalLayout {
+                                            padding-left: 7px * Theme.scale;
+                                            padding-right: 7px * Theme.scale;
+                                            alignment: center;
+
+                                            Text {
+                                                text: "Original";
+                                                font-size: Theme.font-size-xs;
+                                                font-weight: orig-seg.active ? 600 : 500;
+                                                color: orig-seg.active || orig-seg-touch.has-hover ? Theme.text : Theme.text-muted;
+                                                vertical-alignment: center;
+                                                accessible-role: none;
+                                            }
+                                        }
+
+                                        orig-seg-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => {
+                                                root.expanded-original-ts = row.ts_key;
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -471,120 +489,15 @@ export component HistoryTab inherits Rectangle {
                             transcript-input := TextInput {
                                 width: parent.width;
                                 height: parent.height;
-                                text: row.text;
+                                text: row-card.viewing-original ? row.original_text : row.text;
                                 read-only: true;
                                 font-size: Theme.font-size-base;
-                                color: Theme.text;
+                                color: row-card.viewing-original ? Theme.text-muted : Theme.text;
                                 selection-background-color: Theme.accent-selected;
                                 selection-foreground-color: Theme.text;
                                 single-line: false;
                                 wrap: word-wrap;
-                                accessible-label: "Transcript text";
-                            }
-                        }
-
-                        // Collapsible verbatim pre-proofread dictation panel with 1-click Copy original.
-                        if row.original_text != "" && root.expanded-original-ts == row.ts_key : Rectangle {
-                            horizontal-stretch: 1;
-                            background: Theme.dark ? #16161C : Theme.surface-tertiary;
-                            border-radius: 8px * Theme.scale;
-                            border-width: 1px;
-                            border-color: Theme.border-subtle;
-                            min-height: orig-panel-lay.preferred-height;
-
-                            Rectangle {
-                                x: 0px;
-                                y: 6px;
-                                width: 2.5px;
-                                height: Math.max(0px, parent.height - 12px);
-                                border-radius: 1.25px;
-                                background: Theme.accent-line;
-                                opacity: 0.7;
-                            }
-
-                            orig-panel-lay := VerticalLayout {
-                                padding-left: 12px * Theme.scale;
-                                padding-right: 10px * Theme.scale;
-                                padding-top: 8px * Theme.scale;
-                                padding-bottom: 9px * Theme.scale;
-                                spacing: 5px * Theme.scale;
-
-                                HorizontalLayout {
-                                    alignment: space-between;
-                                    spacing: Theme.space-8;
-
-                                    Text {
-                                        text: "ORIGINAL DICTATION";
-                                        font-size: Theme.font-size-xs;
-                                        font-weight: 700;
-                                        letter-spacing: 0.5px;
-                                        color: Theme.text-subtle;
-                                        vertical-alignment: center;
-                                    }
-
-                                    orig-copy-pill := Rectangle {
-                                        property <string> orig-copy-key: row.ts_key + ":orig";
-                                        property <bool> is-copied: root.copied-ts-key == self.orig-copy-key;
-                                        min-width: orig-copy-lay.preferred-width;
-                                        height: 22px * Theme.scale;
-                                        border-radius: 6px * Theme.scale;
-                                        background: self.is-copied ? Theme.accent
-                                            : orig-copy-touch.pressed ? Theme.button-outline-pressed
-                                            : orig-copy-touch.has-hover ? Theme.surface-hover
-                                            : Theme.dark ? #FFFFFF08 : Theme.surface;
-                                        border-width: self.is-copied ? 0px : 1px;
-                                        border-color: Theme.border;
-                                        accessible-role: button;
-                                        accessible-label: "Copy original dictation";
-                                        accessible-action-default => {
-                                            root.copy-history-entry(orig-copy-pill.orig-copy-key, row.original_text);
-                                        }
-
-                                        orig-copy-lay := HorizontalLayout {
-                                            padding-left: 7px * Theme.scale;
-                                            padding-right: 8px * Theme.scale;
-                                            spacing: 4px * Theme.scale;
-                                            alignment: center;
-
-                                            VerticalLayout {
-                                                alignment: center;
-                                                PhIcon {
-                                                    glyph: orig-copy-pill.is-copied ? Icons.check : Icons.copy;
-                                                    size: 12px;
-                                                    icon-color: orig-copy-pill.is-copied ? Theme.on-accent : Theme.text-muted;
-                                                }
-                                            }
-
-                                            Text {
-                                                text: orig-copy-pill.is-copied ? "Copied" : "Copy original";
-                                                font-size: Theme.font-size-xs;
-                                                font-weight: 500;
-                                                color: orig-copy-pill.is-copied ? Theme.on-accent : Theme.text;
-                                                vertical-alignment: center;
-                                                accessible-role: none;
-                                            }
-                                        }
-
-                                        orig-copy-touch := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => {
-                                                root.copy-history-entry(orig-copy-pill.orig-copy-key, row.original_text);
-                                            }
-                                        }
-                                    }
-                                }
-
-                                TextInput {
-                                    text: row.original_text;
-                                    read-only: true;
-                                    font-size: Theme.font-size-sm;
-                                    color: Theme.text-muted;
-                                    selection-background-color: Theme.accent-selected;
-                                    selection-foreground-color: Theme.text;
-                                    single-line: false;
-                                    wrap: word-wrap;
-                                    accessible-label: "Original dictation text";
-                                }
+                                accessible-label: row-card.viewing-original ? "Original dictation text" : "Transcript text";
                             }
                         }
                     }
@@ -597,7 +510,12 @@ export component HistoryTab inherits Rectangle {
                         Button {
                             text: root.copied-ts-key == row.ts_key ? "Copied" : "Copy";
                             kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.outline;
-                            clicked => { root.copy-history-entry(row.ts_key, row.text); }
+                            clicked => {
+                                root.copy-history-entry(
+                                    row.ts_key,
+                                    row-card.viewing-original ? row.original_text : row.text
+                                );
+                            }
                         }
                         del-btn := CloseButton {
                             accessible-name: "Move to Recently Deleted";

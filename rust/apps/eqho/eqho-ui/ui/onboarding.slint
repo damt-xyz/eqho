@@ -105,21 +105,13 @@ component OnboardingModelCard inherits Rectangle {
     property <bool> has-warn: root.item.hardware_warning != "";
 
     border-radius: Theme.radius-card;
-    border-width: (root.item.is_selected || root.has-warn) ? 1.5px : 1px;
-    border-color: root.has-warn
-        ? (root.item.is_selected
-            ? (Theme.dark ? #F59E0B99 : #D9770699)
-            : (Theme.dark ? #F59E0B44 : #D9770644))
-        : (root.item.is_selected ? Theme.accent-line
-            : touch.has-hover ? Theme.border
-            : Theme.border-subtle);
-    background: root.has-warn
-        ? (Theme.dark
-            ? (root.item.is_selected ? #262015 : #211D17)
-            : (root.item.is_selected ? #FFFBEB : #FFFDF5))
-        : (root.item.is_selected
-            ? (Theme.dark ? #1D1D24 : Theme.surface)
-            : (touch.has-hover ? Theme.surface-hover : Theme.surface));
+    border-width: root.item.is_selected ? 1.5px : 1px;
+    border-color: root.item.is_selected ? Theme.accent-line
+        : touch.has-hover ? Theme.border
+        : Theme.border-subtle;
+    background: root.item.is_selected
+        ? (Theme.dark ? #1D1D24 : Theme.surface)
+        : (touch.has-hover ? Theme.surface-hover : Theme.surface);
     min-height: lay.preferred-height;
 
     accessible-role: checkbox;
@@ -267,8 +259,10 @@ export component OnboardingView inherits Rectangle {
     in-out property <bool> is-dictating: false;
     in-out property <string> try-hint: "";
     in-out property <string> try-text: "";
+    in-out property <bool> try-focused: false;
 
     callback language-selected(int);
+    callback language-favorite-toggled(string);
     callback mic-selected(int);
     callback refresh-mics();
     callback open-mic-settings();
@@ -375,6 +369,7 @@ export component OnboardingView inherits Rectangle {
                         window-height: root.window-height;
                         accessible-name: "Language";
                         selected(i) => { root.language-selected(i); }
+                        favorite-toggled(c) => { root.language-favorite-toggled(c); }
                     }
                 }
 
@@ -817,6 +812,7 @@ export component OnboardingView inherits Rectangle {
                             text <=> root.try-text;
                             placeholder-text: "Click here, press " + root.hotkey-display + " (or Start test), speak a sentence, then stop…";
                             font-size: Theme.font-size-base;
+                            focus-changed(f) => { root.try-focused = f; }
                         }
                     }
                 }

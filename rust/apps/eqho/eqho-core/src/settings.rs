@@ -158,7 +158,7 @@ impl Default for OverlayPreset {
             overlay_position: "bottom-center".to_owned(),
             overlay_pill_scale: 0.8,
             overlay_opacity: 0.95,
-            overlay_panel_opacity: 0.65,
+            overlay_panel_opacity: 0.80,
             overlay_panel_blur: DEFAULT_OVERLAY_PANEL_BLUR,
             overlay_font_size: 14,
             overlay_font_family: "segoe".to_owned(),
@@ -197,7 +197,7 @@ impl OverlayPreset {
         self.overlay_panel_opacity = if self.overlay_panel_opacity.is_finite() {
             self.overlay_panel_opacity.clamp(0.0, 1.0)
         } else {
-            0.65
+            0.80
         };
         self.overlay_panel_blur = self.overlay_panel_blur.clamp(0, 100);
         self.overlay_font_size = self.overlay_font_size.clamp(10, 28);
@@ -217,8 +217,8 @@ impl OverlayPreset {
             "default" => Some(Self::default()),
             "glass" => Some(Self {
                 overlay_pill_scale: 0.8,
-                overlay_opacity: 0.90,
-                overlay_panel_opacity: 0.30,
+                overlay_opacity: 0.95,
+                overlay_panel_opacity: 0.45,
                 overlay_panel_blur: 80,
                 overlay_font_size: 15,
                 overlay_font_family: "segoe".to_owned(),
@@ -457,6 +457,10 @@ pub struct Settings {
     pub overlay_controls_enabled: bool,
     pub overlay_controls_pinned: bool,
     pub recent_languages: Vec<String>,
+    /// User-starred favorite languages pinned to the top of both the floating pill picker and
+    /// Dashboard General -> Language dropdown.
+    #[serde(default)]
+    pub favorite_languages: Vec<String>,
     /// Strictly opt-in anonymous daily summary usage analytics (PostHog EU). Defaults to `false`.
     #[serde(default)]
     pub analytics_enabled: bool,
@@ -504,7 +508,7 @@ impl Default for Settings {
             overlay_position: "bottom-center".to_owned(),
             overlay_show_level: true,
             overlay_pill_scale: 0.8,
-            overlay_panel_opacity: 0.65,
+            overlay_panel_opacity: 0.80,
             overlay_panel_blur: DEFAULT_OVERLAY_PANEL_BLUR,
             overlay_custom_preset: None,
             volume_duck: "off".to_owned(),
@@ -529,6 +533,7 @@ impl Default for Settings {
             overlay_controls_enabled: true,
             overlay_controls_pinned: false,
             recent_languages: Vec::new(),
+            favorite_languages: Vec::new(),
             analytics_enabled: false,
             crash_reports: CrashReportsConsent::Ask,
             proofread_enabled: false,
@@ -737,6 +742,9 @@ impl Settings {
         if let Some(v) = obj.get("recent_languages") {
             s.recent_languages = coerce_recent_languages(v);
         }
+        if let Some(v) = obj.get("favorite_languages") {
+            s.favorite_languages = coerce_favorite_languages(v);
+        }
         if let Some(v) = obj.get("history_trash_days") {
             s.history_trash_days = coerce_i32(v, s.history_trash_days);
         }
@@ -795,6 +803,29 @@ impl Settings {
         self.recent_languages.truncate(MAX_RECENT_LANGUAGES);
     }
 
+    /// Toggle whether a supported language code is starred in `favorite_languages`.
+    /// Returns the new favorite state (`true` if added, `false` if removed or unsupported).
+    pub fn toggle_favorite_language(&mut self, code: &str) -> bool {
+        let normalized = code.trim().to_ascii_lowercase();
+        if supported_language_name(&normalized).is_none() {
+            return false;
+        }
+        if let Some(pos) = self.favorite_languages.iter().position(|c| c == &normalized) {
+            self.favorite_languages.remove(pos);
+            false
+        } else {
+            self.favorite_languages.push(normalized);
+            true
+        }
+    }
+
+    /// Return `true` when `code` is currently starred in `favorite_languages`.
+    #[must_use]
+    pub fn is_favorite_language(&self, code: &str) -> bool {
+        let normalized = code.trim().to_ascii_lowercase();
+        self.favorite_languages.iter().any(|c| c == &normalized)
+    }
+
     pub fn clamp_ranges(&mut self) {
         self.overlay_pill_scale = self.overlay_pill_scale.clamp(0.6, 1.4);
         self.overlay_opacity = self.overlay_opacity.clamp(0.3, 1.0);
@@ -827,6 +858,14 @@ impl Settings {
         }
         self.recent_languages
             .retain(|c| supported_language_name(c).is_some());
+        let mut clean_favs = Vec::with_capacity(self.favorite_languages.len());
+        for raw in &self.favorite_languages {
+            let code = raw.trim().to_ascii_lowercase();
+            if supported_language_name(&code).is_some() && !clean_favs.contains(&code) {
+                clean_favs.push(code);
+            }
+        }
+        self.favorite_languages = clean_favs;
     }
 
     /// Capture the current overlay settings into a sanitized [`OverlayPreset`].
@@ -1117,6 +1156,21 @@ fn coerce_recent_languages(val: &Value) -> Vec<String> {
     out
 }
 
+fn coerce_favorite_languages(val: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Value::Array(items) = val {
+        for item in items {
+            if let Value::String(raw) = item {
+                let code = raw.trim().to_ascii_lowercase();
+                if supported_language_name(&code).is_some() && !out.contains(&code) {
+                    out.push(code);
+                }
+            }
+        }
+    }
+    out
+}
+
 /// Resolve the per-user config directory (`Eqho`), respecting `EQHO_CONFIG_DIR`.
 pub fn resolve_config_dir() -> PathBuf {
     if let Ok(env_dir) = std::env::var("EQHO_CONFIG_DIR")
@@ -1377,7 +1431,7 @@ mod tests {
         assert_eq!(s.audio_device, Some(3));
         assert!((s.overlay_pill_scale - 1.4).abs() < 1e-9);
         assert!((s.overlay_opacity - 0.3).abs() < 1e-9);
-        assert!((s.overlay_panel_opacity - 0.65).abs() < 1e-9);
+        assert!((s.overlay_panel_opacity - 0.80).abs() < 1e-9);
         assert!((s.vad_sensitivity - 1.0).abs() < 1e-9);
         assert!((s.ui_scale - 2.0).abs() < 1e-9);
         assert!(!s.onboarding_done);
@@ -1625,7 +1679,7 @@ mod tests {
         assert_eq!(s.overlay_position, "top-right");
         assert_eq!(s.overlay_monitor, "cursor");
         assert_eq!(s.overlay_panel_blur, 80);
-        assert!((s.overlay_panel_opacity - 0.30).abs() < 1e-9);
+        assert!((s.overlay_panel_opacity - 0.45).abs() < 1e-9);
         assert_eq!(s.overlay_font_size, 15);
 
         // Reset to defaults resets everything (including position & monitor) while keeping saved custom preset.
@@ -1692,5 +1746,27 @@ mod tests {
             prop_assert!((0.5..=2.0).contains(&s.vad_sensitivity));
             prop_assert!((1.0..=2.0).contains(&s.ui_scale));
         }
+    }
+
+    #[test]
+    fn favorite_languages_toggle_coercion_and_roundtrip() {
+        let mut s = Settings::default();
+        assert!(s.favorite_languages.is_empty());
+        assert!(s.toggle_favorite_language("BG"));
+        assert!(s.toggle_favorite_language("nl"));
+        assert!(!s.toggle_favorite_language("zz"));
+        assert!(s.is_favorite_language("bg"));
+        assert_eq!(s.favorite_languages, vec!["bg".to_owned(), "nl".to_owned()]);
+        assert!(!s.toggle_favorite_language("bg"));
+        assert_eq!(s.favorite_languages, vec!["nl".to_owned()]);
+
+        let raw: serde_json::Value = serde_json::json!({
+            "favorite_languages": ["BG", "xx", "en", "bg", 42, "nl"]
+        });
+        let loaded = Settings::from_json_object(raw.as_object().unwrap());
+        assert_eq!(
+            loaded.favorite_languages,
+            vec!["bg".to_owned(), "en".to_owned(), "nl".to_owned()]
+        );
     }
 }

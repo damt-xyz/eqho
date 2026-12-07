@@ -28,11 +28,11 @@ use crate::pure::{
     PANEL_RADIUS, PillAnimator, WorkArea,
 };
 use crate::underbar::{
-    self, FINISHING_LABEL, LANG_ROW_HEIGHT, LangPopupLayout, LocalRect, POPUP_PADDING_X,
-    POPUP_RADIUS, PopupHit, RECENT_FADE_WIDTH, RECOVERY_CARD_RADIUS, RecoveryCardButton,
-    RecoveryCardLayout, Rgba, UNDERBAR_HOVER_ALPHA_RATIO, UNDERBAR_RADIUS,
-    UNDERBAR_REST_ALPHA_RATIO, UnderbarControl, UnderbarLayout, UnderbarPlacement, UnderbarTheme,
-    UnderbarVisibility,
+    self, FINISHING_LABEL, LangPopupLayout, LocalRect, POPUP_PADDING_X, POPUP_RADIUS,
+    PROOFREADING_LABEL, PopupHit, RECENT_FADE_WIDTH, RECOVERY_CARD_RADIUS, RecoveryCardButton,
+    RecoveryCardLayout, Rgba, UNDERBAR_HOVER_ALPHA_RATIO, UNDERBAR_LIGHT_HOVER_ALPHA_RATIO,
+    UNDERBAR_LIGHT_REST_ALPHA_RATIO, UNDERBAR_RADIUS, UNDERBAR_REST_ALPHA_RATIO, UnderbarControl,
+    UnderbarLayout, UnderbarPlacement, UnderbarTheme, UnderbarVisibility,
 };
 use crate::{FlagBitmapProvider, OverlayAction, OverlayActionCallback};
 
@@ -246,6 +246,7 @@ pub(crate) enum LinuxOverlayCmd {
         delivery_mode: String,
         pinned: bool,
         recent_languages: Vec<String>,
+        favorite_languages: Vec<String>,
     },
     UpdateConfig(OverlayConfig),
     ShowRecovery {
@@ -1314,7 +1315,10 @@ impl LinuxOverlayState {
     }
 
     fn recompute_popup_layout(&mut self) {
-        let filtered = underbar::filter_languages(&self.search_query);
+        let filtered = underbar::filter_languages_with_favorites(
+            &self.search_query,
+            &self.config.favorite_languages,
+        );
         self.popup_layout = LangPopupLayout::compute(
             filtered.len(),
             &self.config.recent_languages,
@@ -1372,6 +1376,9 @@ impl LinuxOverlayState {
             self.list_scroll = 0;
             self.recent_scroll = 0;
             self.bar_dirty = true;
+            if self.visible && self.config.show_text && !self.panel_text.is_empty() {
+                self.layout_and_show_panel();
+            }
         }
     }
 
@@ -1490,11 +1497,13 @@ impl LinuxOverlayState {
         delivery_mode: String,
         pinned: bool,
         recent_languages: Vec<String>,
+        favorite_languages: Vec<String>,
     ) {
         self.config.language = language;
         self.config.delivery_mode = delivery_mode;
         self.config.controls_pinned = pinned;
         self.config.recent_languages = recent_languages;
+        self.config.favorite_languages = favorite_languages;
         self.visibility.set_pinned(pinned);
         self.recompute_bar_geometry();
         if self.visible {
@@ -1622,6 +1631,9 @@ impl LinuxOverlayState {
     }
 
     fn layout_and_show_panel(&mut self) {
+        if self.popup_shown {
+            return;
+        }
         let font_px = self.panel_font_px();
         let font_desc =
             panel_pango_font_desc(&self.config.font_family, &self.config.font_style, font_px);
@@ -1684,10 +1696,15 @@ impl LinuxOverlayState {
                 None,
             );
         } else {
-            let bg_alpha = (opacity * if dark { 236.0 } else { 244.0 })
+            let eff_opacity = if !dark && opacity > 0.01 {
+                opacity.powf(0.55)
+            } else {
+                opacity
+            };
+            let bg_alpha = (eff_opacity * if dark { 236.0 } else { 250.0 })
                 .round()
                 .clamp(0.0, 255.0) as u8;
-            let border_alpha = (opacity * if dark { 48.0 } else { 40.0 })
+            let border_alpha = (eff_opacity * if dark { 48.0 } else { 52.0 })
                 .round()
                 .clamp(0.0, 255.0) as u8;
             let panel_bg = if dark {
@@ -1718,7 +1735,7 @@ impl LinuxOverlayState {
         } else if dark {
             Rgba::rgb(0xF5, 0xF6, 0xF8)
         } else {
-            Rgba::rgb(0x1A, 0x1C, 0x1F)
+            Rgba::rgb(0x0D, 0x10, 0x15)
         };
 
         let fade_f = self.animator.alpha_logical.clamp(0.0, 1.0);
@@ -1839,10 +1856,17 @@ impl LinuxOverlayState {
 
     fn effective_bar_alpha(&self) -> u8 {
         let a = self.animator.alpha_logical.clamp(0.0, 1.0);
-        let ratio = UNDERBAR_REST_ALPHA_RATIO
-            + (UNDERBAR_HOVER_ALPHA_RATIO - UNDERBAR_REST_ALPHA_RATIO)
-                * self.bar_hover_blend.clamp(0.0, 1.0);
-        (a * ratio * 255.0).round().clamp(0.0, 245.0) as u8
+        let (rest_ratio, hover_ratio, cap) = if self.config.dark_theme {
+            (UNDERBAR_REST_ALPHA_RATIO, UNDERBAR_HOVER_ALPHA_RATIO, 245.0)
+        } else {
+            (
+                UNDERBAR_LIGHT_REST_ALPHA_RATIO,
+                UNDERBAR_LIGHT_HOVER_ALPHA_RATIO,
+                252.0,
+            )
+        };
+        let ratio = rest_ratio + (hover_ratio - rest_ratio) * self.bar_hover_blend.clamp(0.0, 1.0);
+        (a * ratio * 255.0).round().clamp(0.0, cap) as u8
     }
 
     fn render_bar_frame(&mut self) {
@@ -1897,6 +1921,11 @@ impl LinuxOverlayState {
         let mut text_cmds: Vec<TextDrawCmd<'_>> = Vec::with_capacity(4);
 
         if finishing {
+            let finish_label = if self.panel_text == PROOFREADING_LABEL {
+                PROOFREADING_LABEL
+            } else {
+                FINISHING_LABEL
+            };
             let msg_rect = LocalRect::new(
                 layout.timer.x,
                 layout.timer.y,
@@ -1904,7 +1933,7 @@ impl LinuxOverlayState {
                 layout.timer.height,
             );
             text_cmds.push(TextDrawCmd {
-                text: FINISHING_LABEL,
+                text: finish_label,
                 rect: msg_rect,
                 font_px: 11,
                 color: theme.text_primary,
@@ -1959,8 +1988,7 @@ impl LinuxOverlayState {
                 },
             );
 
-            // 5. Delivery mode toggle chip (`Batch` / `Live`).
-            let is_live = underbar::normalize_delivery_mode(&self.config.delivery_mode) == "live";
+            // 5. Delivery mode toggle chip (`Batch` / `Live`, uniform primary text color).
             if hovered == Some(UnderbarControl::DeliveryMode) {
                 self.bar_logical_canvas.fill_rounded_rect(
                     layout.delivery_mode,
@@ -1973,11 +2001,7 @@ impl LinuxOverlayState {
                 text: delivery_label,
                 rect: layout.delivery_mode,
                 font_px: 11,
-                color: if is_live {
-                    theme.accent_text
-                } else {
-                    theme.text_primary
-                },
+                color: theme.text_primary,
                 align: TextAlign::Center,
                 wrapped: false,
             });
@@ -2001,22 +2025,24 @@ impl LinuxOverlayState {
             );
         }
 
-        // 7. Done `✓` button.
-        let done_bg = if finishing {
-            theme.done_bg.with_alpha(150)
+        // 7. Done `✓` button (neutral style matching the Cancel `✕` button on the left).
+        if hovered == Some(UnderbarControl::Done) {
+            self.bar_logical_canvas
+                .fill_rounded_rect(layout.done, 10.0, theme.hover_bg, None);
+        }
+        let done_fg = if finishing {
+            theme.text_muted.with_alpha(110)
         } else if hovered == Some(UnderbarControl::Done) {
-            theme.done_hover_bg
+            theme.text_primary
         } else {
-            theme.done_bg
+            theme.text_muted
         };
-        self.bar_logical_canvas
-            .fill_rounded_rect(layout.done, 10.0, done_bg, None);
         self.bar_logical_canvas.draw_icon_check(
             (layout.done.x as f32) + (layout.done.width as f32) * 0.5,
             (layout.done.y as f32) + (layout.done.height as f32) * 0.5,
             1.0,
-            1.55,
-            theme.done_fg,
+            1.45,
+            done_fg,
         );
 
         let bar_alpha = self.effective_bar_alpha();
@@ -2067,16 +2093,21 @@ impl LinuxOverlayState {
     }
 
     fn render_popup_frame(&mut self) {
-        let filtered = underbar::filter_languages(&self.search_query);
+        let filtered = underbar::filter_languages_with_favorites(
+            &self.search_query,
+            &self.config.favorite_languages,
+        );
         let layout = self.popup_layout.clone();
         let theme = UnderbarTheme::for_theme(self.config.dark_theme);
         let active_code = self.config.language.trim().to_ascii_lowercase();
         let has_query = !self.search_query.is_empty();
 
-        let end_row = (self.list_scroll + layout.visible_rows).min(filtered.len());
+        let start_idx = self.list_scroll.saturating_mul(layout.cols);
+        let visible_cap = layout.visible_rows.saturating_mul(layout.cols);
+        let end_idx = (start_idx + visible_cap).min(filtered.len());
         let mut row_flags: Vec<Option<(u32, u32, Vec<u8>)>> =
-            Vec::with_capacity(end_row.saturating_sub(self.list_scroll));
-        for entry in filtered.iter().skip(self.list_scroll).take(layout.visible_rows) {
+            Vec::with_capacity(end_idx.saturating_sub(start_idx));
+        for entry in filtered.iter().skip(start_idx).take(visible_cap) {
             row_flags.push(self.get_flag(entry.code));
         }
         let mut recent_flags: Vec<Option<(u32, u32, Vec<u8>)>> =
@@ -2149,7 +2180,7 @@ impl LinuxOverlayState {
             );
         }
 
-        // Scrollable 99-language list rows.
+        // 3-column horizontal grid of verified languages (favorites pinned to the top).
         if filtered.is_empty() {
             owned_texts.push((
                 "No matching languages".to_owned(),
@@ -2159,29 +2190,42 @@ impl LinuxOverlayState {
                 TextAlign::Center,
             ));
         } else {
-            let needs_scrollbar = filtered.len() > layout.visible_rows;
-            let row_w = if needs_scrollbar {
-                layout.list_rect.width.saturating_sub(7)
-            } else {
-                layout.list_rect.width
-            };
+            let needs_scrollbar = layout.total_grid_rows > layout.visible_rows;
 
             for (vis_idx, entry) in filtered
                 .iter()
-                .skip(self.list_scroll)
-                .take(layout.visible_rows)
+                .skip(start_idx)
+                .take(visible_cap)
                 .enumerate()
             {
-                let abs_idx = self.list_scroll + vis_idx;
-                let row_y = layout.list_rect.y + (vis_idx as i32) * (LANG_ROW_HEIGHT as i32);
-                let row_rect = LocalRect::new(layout.list_rect.x, row_y, row_w, LANG_ROW_HEIGHT);
+                let abs_idx = start_idx + vis_idx;
+                let vis_row = vis_idx / layout.cols;
+                let col = vis_idx % layout.cols;
+                let cell_rect = layout.cell_rect(vis_row, col);
+                let star_rect = LangPopupLayout::star_rect_in_cell(cell_rect);
+
                 let is_active = entry.code.eq_ignore_ascii_case(&active_code);
-                let is_hovered = self.hovered_popup_hit == Some(PopupHit::LanguageRow(abs_idx))
+                let is_favorite = self
+                    .config
+                    .favorite_languages
+                    .iter()
+                    .any(|f| f.eq_ignore_ascii_case(entry.code));
+                let star_hovered =
+                    self.hovered_popup_hit == Some(PopupHit::LanguageFavorite(abs_idx));
+                let is_hovered = star_hovered
+                    || self.hovered_popup_hit == Some(PopupHit::LanguageRow(abs_idx))
                     || self.keyboard_selected_row == Some(abs_idx);
 
-                if is_hovered {
+                if is_active {
                     self.popup_logical_canvas.fill_rounded_rect(
-                        row_rect,
+                        cell_rect,
+                        6.0,
+                        theme.selected_row_bg,
+                        None,
+                    );
+                } else if is_hovered {
+                    self.popup_logical_canvas.fill_rounded_rect(
+                        cell_rect,
                         6.0,
                         theme.row_hover_bg,
                         None,
@@ -2190,7 +2234,7 @@ impl LinuxOverlayState {
 
                 let name_x =
                     if let Some((fw, fh, rgba)) = row_flags.get(vis_idx).and_then(|o| o.as_ref()) {
-                        let flag_rect = LocalRect::new(row_rect.x + 6, row_rect.y + 8, 18, 12);
+                        let flag_rect = LocalRect::new(cell_rect.x + 6, cell_rect.y + 8, 18, 12);
                         self.popup_logical_canvas.blit_flag_rgba(
                             flag_rect,
                             *fw,
@@ -2198,9 +2242,9 @@ impl LinuxOverlayState {
                             rgba,
                             theme.flag_rim,
                         );
-                        flag_rect.right() + 7
+                        flag_rect.right() + 6
                     } else {
-                        let badge_rect = LocalRect::new(row_rect.x + 6, row_rect.y + 6, 22, 16);
+                        let badge_rect = LocalRect::new(cell_rect.x + 6, cell_rect.y + 6, 22, 16);
                         self.popup_logical_canvas.fill_rounded_rect(
                             badge_rect,
                             4.0,
@@ -2214,38 +2258,44 @@ impl LinuxOverlayState {
                             theme.text_muted,
                             TextAlign::Center,
                         ));
-                        badge_rect.right() + 6
+                        badge_rect.right() + 5
                     };
 
-                let check_space = if is_active { 20 } else { 6 };
-                let name_w = (row_rect.right() - check_space - name_x).max(1) as u32;
-                let name_rect = LocalRect::new(name_x, row_rect.y, name_w, row_rect.height);
+                let name_w = (star_rect.x - 2 - name_x).max(1) as u32;
+                let name_rect = LocalRect::new(name_x, cell_rect.y, name_w, cell_rect.height);
                 owned_texts.push((
                     entry.name.to_owned(),
                     name_rect,
                     12,
                     if is_active {
-                        theme.accent_text
+                        theme.selected_text
                     } else {
                         theme.text_primary
                     },
                     TextAlign::Left,
                 ));
 
-                if is_active {
-                    self.popup_logical_canvas.draw_icon_check(
-                        (row_rect.right() - 10) as f32,
-                        (row_rect.y as f32) + (row_rect.height as f32) * 0.5,
-                        0.95,
-                        1.45,
-                        theme.accent_text,
+                if is_favorite || is_hovered {
+                    let star_cx = (star_rect.x as f32) + (star_rect.width as f32) * 0.5;
+                    let star_cy = (star_rect.y as f32) + (star_rect.height as f32) * 0.5;
+                    let star_color = if is_favorite || star_hovered {
+                        theme.star_active
+                    } else {
+                        theme.star_inactive
+                    };
+                    self.popup_logical_canvas.draw_icon_star(
+                        star_cx,
+                        star_cy,
+                        5.2,
+                        is_favorite,
+                        star_color,
                     );
                 }
             }
 
             if needs_scrollbar {
                 let track_h = layout.list_rect.height as f32;
-                let ratio = (layout.visible_rows as f32) / (filtered.len() as f32);
+                let ratio = (layout.visible_rows as f32) / (layout.total_grid_rows as f32);
                 let thumb_h = (track_h * ratio).max(20.0).min(track_h);
                 let max_scroll = layout.max_list_scroll().max(1) as f32;
                 let scroll_frac = (self.list_scroll as f32) / max_scroll;
@@ -2669,6 +2719,14 @@ impl LinuxOverlayState {
         if !self.visible || !self.config.controls_enabled || self.visibility.finishing {
             return;
         }
+        if self.panel_shown {
+            // SAFETY: Unmaps live panel while language menu is open (preserving `self.panel_text`).
+            unsafe {
+                (self.api.unmap_window)(self.dpy, self.panel_win);
+                (self.api.flush)(self.dpy);
+            }
+            self.panel_shown = false;
+        }
         self.search_query.clear();
         self.list_scroll = 0;
         self.recent_scroll = 0;
@@ -2756,9 +2814,34 @@ impl LinuxOverlayState {
                 self.position_and_render_popup();
             }
             PopupHit::LanguageRow(idx) => {
-                let filtered = underbar::filter_languages(&self.search_query);
+                let filtered = underbar::filter_languages_with_favorites(
+                    &self.search_query,
+                    &self.config.favorite_languages,
+                );
                 if let Some(entry) = filtered.get(idx) {
                     self.select_language_and_close(entry.code.to_owned());
+                }
+            }
+            PopupHit::LanguageFavorite(idx) => {
+                let filtered = underbar::filter_languages_with_favorites(
+                    &self.search_query,
+                    &self.config.favorite_languages,
+                );
+                if let Some(entry) = filtered.get(idx) {
+                    let code = entry.code.to_owned();
+                    if let Some(pos) = self
+                        .config
+                        .favorite_languages
+                        .iter()
+                        .position(|c| c.eq_ignore_ascii_case(&code))
+                    {
+                        self.config.favorite_languages.remove(pos);
+                    } else {
+                        self.config.favorite_languages.push(code.clone());
+                    }
+                    self.recompute_popup_layout();
+                    self.position_and_render_popup();
+                    self.emit_action(OverlayAction::ToggleFavoriteLanguage(code));
                 }
             }
             PopupHit::RecentChip(idx) => {
@@ -2840,7 +2923,10 @@ impl LinuxOverlayState {
             return;
         }
         if keysym == XK_RETURN {
-            let filtered = underbar::filter_languages(&self.search_query);
+            let filtered = underbar::filter_languages_with_favorites(
+                &self.search_query,
+                &self.config.favorite_languages,
+            );
             let idx = self.keyboard_selected_row.unwrap_or(0);
             if let Some(entry) = filtered.get(idx) {
                 self.select_language_and_close(entry.code.to_owned());
@@ -2848,7 +2934,10 @@ impl LinuxOverlayState {
             return;
         }
         if keysym == XK_DOWN || keysym == XK_UP {
-            let filtered = underbar::filter_languages(&self.search_query);
+            let filtered = underbar::filter_languages_with_favorites(
+                &self.search_query,
+                &self.config.favorite_languages,
+            );
             if filtered.is_empty() {
                 return;
             }
@@ -2859,10 +2948,11 @@ impl LinuxOverlayState {
                 Some(cur) => cur.saturating_sub(1),
             };
             self.keyboard_selected_row = Some(next);
-            if next < self.list_scroll {
-                self.list_scroll = next;
-            } else if next >= self.list_scroll + self.popup_layout.visible_rows {
-                self.list_scroll = next + 1 - self.popup_layout.visible_rows;
+            let row_idx = next / self.popup_layout.cols.max(1);
+            if row_idx < self.list_scroll {
+                self.list_scroll = row_idx;
+            } else if row_idx >= self.list_scroll + self.popup_layout.visible_rows {
+                self.list_scroll = row_idx + 1 - self.popup_layout.visible_rows;
             }
             self.render_popup_frame();
             return;
@@ -3151,7 +3241,14 @@ impl LinuxOverlayState {
                 delivery_mode,
                 pinned,
                 recent_languages,
-            } => self.cmd_update_session_meta(language, delivery_mode, pinned, recent_languages),
+                favorite_languages,
+            } => self.cmd_update_session_meta(
+                language,
+                delivery_mode,
+                pinned,
+                recent_languages,
+                favorite_languages,
+            ),
             LinuxOverlayCmd::UpdateConfig(cfg) => self.cmd_update_config(cfg),
             LinuxOverlayCmd::ShowRecovery { text, paste_target } => {
                 self.cmd_show_recovery(text, paste_target);

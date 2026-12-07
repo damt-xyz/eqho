@@ -34,11 +34,12 @@ use eqho_platform::{
 use eqho_ui::{
     DashboardWindow, EqhoTray, SpeechModelFilter, Theme, apply_settings_to_window_with_specs,
     blur_snapshot, blur_snapshot_strong, build_history_rows, build_history_rows_with_trash_meta,
-    build_model_cards_for_specs, build_onboarding_model_options_for_specs,
-    build_proofread_model_cards_for_specs, dashboard_window_title, delivery_mode_index,
-    delivery_mode_key, engine_backend_key, filter_history_entries, filter_speech_model_cards,
-    format_active_driver_display, history_trash_days_value, language_code_for_index,
-    language_index_for_code, language_warning_text_for_specs, model_short_name,
+    build_language_options_with_favorites, build_model_cards_for_specs,
+    build_onboarding_model_options_for_specs, build_proofread_model_cards_for_specs,
+    dashboard_window_title, delivery_mode_index, delivery_mode_key, engine_backend_key,
+    filter_history_entries, filter_speech_model_cards, format_active_driver_display,
+    history_trash_days_value, language_code_for_index_with_favorites,
+    language_index_for_code_with_favorites, language_warning_text_for_specs, model_short_name,
     onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
@@ -518,7 +519,7 @@ impl AppUiSink {
         }
     }
 
-    fn append_step6_text(&self, text: &str, hint: Option<&str>) {
+    fn append_step6_text(&self, text: &str, hint: Option<&str>, skip_if_box_focused: bool) {
         if text.trim().is_empty() {
             return;
         }
@@ -535,14 +536,11 @@ impl AppUiSink {
                     && dash.get_onboarding_active()
                     && dash.get_onboarding_step() == 5
                 {
-                    let cur = dash.get_onboarding_try_text().to_string();
-                    if !cur.ends_with(&owned) && !cur.contains(&owned) {
-                        let next = if cur.trim().is_empty() {
-                            owned
-                        } else {
-                            format!("{cur} {owned}")
-                        };
-                        dash.set_onboarding_try_text(next.into());
+                    if !(skip_if_box_focused && dash.get_onboarding_try_focused()) {
+                        let cur = dash.get_onboarding_try_text().to_string();
+                        if let Some(next) = merge_step6_text(&cur, &owned) {
+                            dash.set_onboarding_try_text(next.into());
+                        }
                     }
                     if let Some(h) = hint_owned {
                         dash.set_onboarding_try_hint(h.into());
@@ -551,6 +549,31 @@ impl AppUiSink {
             });
         }
     }
+}
+
+/// Merge a fallback dictation chunk into the Onboarding Step 6 try-box without introducing
+/// double spaces or duplicating text already pasted into the box.
+pub(crate) fn merge_step6_text(current: &str, chunk: &str) -> Option<String> {
+    let clean_chunk = chunk.trim();
+    if clean_chunk.is_empty() {
+        return None;
+    }
+    let norm_cur = normalize_single_spaces(current);
+    let norm_chunk = normalize_single_spaces(clean_chunk);
+    if !norm_cur.is_empty() && (norm_cur.ends_with(&norm_chunk) || norm_cur.contains(&norm_chunk)) {
+        return None;
+    }
+    let cur_trimmed = current.trim_end();
+    let next = if cur_trimmed.is_empty() {
+        clean_chunk.to_owned()
+    } else {
+        format!("{cur_trimmed} {clean_chunk}")
+    };
+    Some(next)
+}
+
+fn normalize_single_spaces(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 impl UiEventSink for AppUiSink {
@@ -562,7 +585,7 @@ impl UiEventSink for AppUiSink {
     }
 
     fn update_overlay_text(&self, text: &str) {
-        if text == "Writing it down…" {
+        if matches!(text, "Writing it down…" | "Proofreading…") {
             self.overlay.set_finishing(true);
         }
         self.overlay.update_text(text);
@@ -594,7 +617,7 @@ impl UiEventSink for AppUiSink {
                     let cur = dash.get_onboarding_try_hint().to_string();
                     if matches!(
                         cur.as_str(),
-                        "Listening..." | "Loading model…" | "Writing it down…"
+                        "Listening..." | "Loading model…" | "Writing it down…" | "Proofreading…"
                     ) {
                         dash.set_onboarding_try_hint("".into());
                     }
@@ -771,12 +794,7 @@ impl UiEventSink for AppUiSink {
                     if let Some(dash) = dash_weak.upgrade() {
                         if dash.get_onboarding_active() && dash.get_onboarding_step() == 5 {
                             let cur = dash.get_onboarding_try_text().to_string();
-                            if !cur.ends_with(&txt_for_ui) && !cur.contains(&txt_for_ui) {
-                                let next = if cur.trim().is_empty() {
-                                    txt_for_ui.clone()
-                                } else {
-                                    format!("{cur} {txt_for_ui}")
-                                };
+                            if let Some(next) = merge_step6_text(&cur, &txt_for_ui) {
                                 dash.set_onboarding_try_text(next.into());
                             }
                             dash.set_onboarding_try_hint(
@@ -812,6 +830,7 @@ impl UiEventSink for AppUiSink {
         self.append_step6_text(
             text,
             Some("✓ Dictation worked! Try another sentence or click Finish."),
+            true,
         );
     }
 
@@ -866,6 +885,7 @@ impl UiEventSink for AppUiSink {
             &updated.delivery_mode,
             updated.overlay_controls_pinned,
             updated.recent_languages.clone(),
+            updated.favorite_languages.clone(),
         );
         let dash_weak_opt = self
             .dash_weak
@@ -874,6 +894,7 @@ impl UiEventSink for AppUiSink {
             .clone();
         if let Some(dash_weak) = dash_weak_opt {
             let lang = updated.language.clone();
+            let favorites = updated.favorite_languages.clone();
             let model_size = updated.model_size.clone();
             let delivery = updated.delivery_mode.clone();
             let controls_enabled = updated.overlay_controls_enabled;
@@ -881,7 +902,12 @@ impl UiEventSink for AppUiSink {
             let specs = self.hw_specs;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(dash) = dash_weak.upgrade() {
-                    dash.set_language_index(language_index_for_code(&lang));
+                    dash.set_language_options(ModelRc::new(VecModel::from(
+                        build_language_options_with_favorites(&favorites),
+                    )));
+                    dash.set_language_index(language_index_for_code_with_favorites(
+                        &lang, &favorites,
+                    ));
                     dash.set_language_warning(
                         language_warning_text_for_specs(&lang, &model_size, specs).into(),
                     );
@@ -1065,6 +1091,7 @@ impl AppController {
             &s.delivery_mode,
             s.overlay_controls_pinned,
             s.recent_languages.clone(),
+            s.favorite_languages.clone(),
         );
         let preview_text = if s.overlay_show_text {
             OVERLAY_PREVIEW_TEXT
@@ -2215,12 +2242,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_language_selected(move |idx| {
             let c = ctrl_w.borrow();
-            let code = language_code_for_index(idx);
-            let model_size = {
+            let (code, model_size) = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let code = language_code_for_index_with_favorites(idx, &s.favorite_languages);
                 s.language = code.to_owned();
                 s.record_recent_language(code);
-                s.model_size.clone()
+                (code, s.model_size.clone())
             };
             c.save_settings(false);
             c.apply_theme_and_overlay();
@@ -2232,6 +2259,26 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             c.refresh_models();
             let rec_key = recommend_model_for_specs(c.hw_specs, code);
             c.refresh_onboarding_models(Some(rec_key));
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_language_favorite_toggled(move |code| {
+            let c = ctrl_w.borrow();
+            let (lang, favorites) = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let _ = s.toggle_favorite_language(code.as_str());
+                (s.language.clone(), s.favorite_languages.clone())
+            };
+            c.save_settings(false);
+            c.apply_theme_and_overlay();
+            if let Some(d) = dash_w.upgrade() {
+                d.set_language_options(ModelRc::new(VecModel::from(
+                    build_language_options_with_favorites(&favorites),
+                )));
+                d.set_language_index(language_index_for_code_with_favorites(&lang, &favorites));
+            }
         });
     }
     {
@@ -4124,6 +4171,9 @@ pub fn run_desktop_app(
                         OverlayAction::SelectLanguage(code) => {
                             let _ = coord.set_language_live(&code);
                         }
+                        OverlayAction::ToggleFavoriteLanguage(code) => {
+                            let _ = coord.toggle_favorite_language(&code);
+                        }
                         OverlayAction::TogglePin(pinned) => {
                             let updated = {
                                 let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
@@ -4140,6 +4190,7 @@ pub fn run_desktop_app(
                                     &updated.delivery_mode,
                                     updated.overlay_controls_pinned,
                                     updated.recent_languages.clone(),
+                                    updated.favorite_languages.clone(),
                                 );
                             }
                             let dash_weak_opt = dash_weak
@@ -4899,5 +4950,24 @@ mod hotkey_match_tests {
             true,
             "\u{F704}"
         ));
+    }
+
+    #[test]
+    fn merge_step6_text_avoids_double_spaces_and_duplicates() {
+        assert_eq!(
+            super::merge_step6_text("", "Hello world."),
+            Some("Hello world.".to_owned())
+        );
+        // Live continuation chunks start with a leading space; joining must NEVER double-space.
+        assert_eq!(
+            super::merge_step6_text("Hello world.", " Boarding page."),
+            Some("Hello world. Boarding page.".to_owned())
+        );
+        // Re-delivering the same phrase with extra spaces must be ignored (no duplicate).
+        assert_eq!(
+            super::merge_step6_text("Hello world. Boarding page.", "  Boarding   page. "),
+            None
+        );
+        assert_eq!(super::merge_step6_text("Hello world.", "   "), None);
     }
 }

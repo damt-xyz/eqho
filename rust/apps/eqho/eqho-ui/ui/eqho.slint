@@ -107,6 +107,7 @@ export component DashboardWindow inherits Window {
     callback hotkey-capture-key(bool, bool, bool, bool, string) -> bool;
     callback hotkey-mode-changed(int);
     callback language-selected(int);
+    callback language-favorite-toggled(string);
     callback quality-selected(int);
     callback cancel-quality-download();
     callback initial-prompt-changed(string);
@@ -269,6 +270,7 @@ export component DashboardWindow inherits Window {
     in-out property <bool> onboarding-duck-mute: false;
     in-out property <string> onboarding-try-hint: "";
     in-out property <string> onboarding-try-text: "";
+    in-out property <bool> onboarding-try-focused: false;
 
     callback onboarding-open-mic-settings();
     callback onboarding-retry-mic();
@@ -322,8 +324,10 @@ export component DashboardWindow inherits Window {
         analytics-enabled <=> root.analytics-enabled;
         try-hint <=> root.onboarding-try-hint;
         try-text <=> root.onboarding-try-text;
+        try-focused <=> root.onboarding-try-focused;
 
         language-selected(i) => { root.language-selected(i); }
+        language-favorite-toggled(c) => { root.language-favorite-toggled(c); }
         mic-selected(i) => { root.mic-selected(i); }
         refresh-mics => { root.refresh-mics(); }
         open-mic-settings => { root.onboarding-open-mic-settings(); }
@@ -430,6 +434,7 @@ export component DashboardWindow inherits Window {
                 hotkey-capture-key(c, a, s, m, t) => { root.hotkey-capture-key(c, a, s, m, t) }
                 hotkey-mode-changed(i) => { root.hotkey-mode-changed(i); }
                 language-selected(i) => { root.language-selected(i); }
+                language-favorite-toggled(c) => { root.language-favorite-toggled(c); }
                 quality-selected(i) => { root.quality-selected(i); }
                 cancel-quality-download => { root.cancel-quality-download(); }
                 open-models-tab => {

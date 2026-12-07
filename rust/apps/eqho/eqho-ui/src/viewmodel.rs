@@ -1207,16 +1207,60 @@ pub fn language_display_names() -> Vec<String> {
         .collect()
 }
 
-/// Build Slint `LanguageOption` rows with crisp country flags for all 21 verified languages.
-pub fn build_language_options() -> Vec<LanguageOption> {
-    LANGUAGE_TIERS
-        .iter()
-        .map(|e| LanguageOption {
-            code: e.code.into(),
-            label: e.name.into(),
-            flag: flag_image_for_language(e.code),
+/// Ordered 21 verified languages with user-starred `favorites` pinned to the top (in favorite
+/// order), followed by remaining languages in canonical tier order.
+pub fn ordered_languages_with_favorites(
+    favorites: &[String],
+) -> Vec<&'static eqho_core::settings::LanguageEntry> {
+    let mut fav_codes: Vec<String> = Vec::with_capacity(favorites.len());
+    for raw in favorites {
+        let code = raw.trim().to_ascii_lowercase();
+        if !code.is_empty() && !fav_codes.contains(&code) {
+            fav_codes.push(code);
+        }
+    }
+    if fav_codes.is_empty() {
+        return LANGUAGE_TIERS.iter().collect();
+    }
+    let mut out = Vec::with_capacity(LANGUAGE_TIERS.len());
+    for fav in &fav_codes {
+        if let Some(entry) = LANGUAGE_TIERS
+            .iter()
+            .find(|e| e.code.eq_ignore_ascii_case(fav))
+        {
+            out.push(entry);
+        }
+    }
+    for entry in LANGUAGE_TIERS {
+        if !fav_codes.iter().any(|f| entry.code.eq_ignore_ascii_case(f)) {
+            out.push(entry);
+        }
+    }
+    out
+}
+
+/// Build Slint `LanguageOption` rows with crisp country flags for all 21 verified languages,
+/// with starred `favorites` pinned at the top.
+pub fn build_language_options_with_favorites(favorites: &[String]) -> Vec<LanguageOption> {
+    ordered_languages_with_favorites(favorites)
+        .into_iter()
+        .map(|e| {
+            let is_favorite = favorites
+                .iter()
+                .any(|f| f.trim().eq_ignore_ascii_case(e.code));
+            LanguageOption {
+                code: e.code.into(),
+                label: e.name.into(),
+                flag: flag_image_for_language(e.code),
+                is_favorite,
+            }
         })
         .collect()
+}
+
+/// Build Slint `LanguageOption` rows with crisp country flags for all 21 verified languages.
+pub fn build_language_options() -> Vec<LanguageOption> {
+    build_language_options_with_favorites(&[])
 }
 
 /// Build onboarding Step 4 recommended model copy: `(summary, browser_viewable_url)`.
@@ -1333,20 +1377,30 @@ pub fn build_onboarding_model_options(
     )
 }
 
+/// Find the dropdown index for a language code given favorite ordering (defaults to `0`).
+pub fn language_index_for_code_with_favorites(code: &str, favorites: &[String]) -> i32 {
+    ordered_languages_with_favorites(favorites)
+        .iter()
+        .position(|e| e.code.eq_ignore_ascii_case(code))
+        .unwrap_or(0) as i32
+}
+
+/// Resolve a language code from a dropdown index given favorite ordering (defaults to `"en"`).
+pub fn language_code_for_index_with_favorites(idx: i32, favorites: &[String]) -> &'static str {
+    ordered_languages_with_favorites(favorites)
+        .get(idx.max(0) as usize)
+        .map(|e| e.code)
+        .unwrap_or("en")
+}
+
 /// Find the dropdown index for a language code (defaults to `0` = English).
 pub fn language_index_for_code(code: &str) -> i32 {
-    LANGUAGE_TIERS
-        .iter()
-        .position(|e| e.code == code)
-        .unwrap_or(0) as i32
+    language_index_for_code_with_favorites(code, &[])
 }
 
 /// Resolve a language code from a dropdown index (defaults to `"en"`).
 pub fn language_code_for_index(idx: i32) -> &'static str {
-    LANGUAGE_TIERS
-        .get(idx.max(0) as usize)
-        .map(|e| e.code)
-        .unwrap_or("en")
+    language_code_for_index_with_favorites(idx, &[])
 }
 
 pub fn overlay_position_index(pos: &str) -> i32 {
@@ -1705,8 +1759,13 @@ pub fn apply_settings_to_window_with_specs(
     window.global::<Theme>().set_dark(is_dark);
     window.set_window_title(dashboard_window_title(&settings.model_size, false).into());
 
-    window.set_language_options(ModelRc::new(VecModel::from(build_language_options())));
-    window.set_language_index(language_index_for_code(&settings.language));
+    window.set_language_options(ModelRc::new(VecModel::from(
+        build_language_options_with_favorites(&settings.favorite_languages),
+    )));
+    window.set_language_index(language_index_for_code_with_favorites(
+        &settings.language,
+        &settings.favorite_languages,
+    ));
     window.set_language_warning(
         language_warning_text_for_specs(&settings.language, &settings.model_size, specs).into(),
     );

@@ -52,11 +52,11 @@ use crate::pure::{
     PANEL_RADIUS, PillAnimator, WorkArea,
 };
 use crate::underbar::{
-    self, FINISHING_LABEL, LANG_ROW_HEIGHT, LangPopupLayout, LocalRect, POPUP_PADDING_X,
-    POPUP_RADIUS, PopupHit, RECENT_FADE_WIDTH, RECOVERY_CARD_RADIUS, RecoveryCardButton,
-    RecoveryCardLayout, Rgba, UNDERBAR_HOVER_ALPHA_RATIO, UNDERBAR_RADIUS,
-    UNDERBAR_REST_ALPHA_RATIO, UnderbarControl, UnderbarLayout, UnderbarPlacement, UnderbarTheme,
-    UnderbarVisibility,
+    self, FINISHING_LABEL, LangPopupLayout, LocalRect, POPUP_PADDING_X, POPUP_RADIUS,
+    PROOFREADING_LABEL, PopupHit, RECENT_FADE_WIDTH, RECOVERY_CARD_RADIUS, RecoveryCardButton,
+    RecoveryCardLayout, Rgba, UNDERBAR_HOVER_ALPHA_RATIO, UNDERBAR_LIGHT_HOVER_ALPHA_RATIO,
+    UNDERBAR_LIGHT_REST_ALPHA_RATIO, UNDERBAR_RADIUS, UNDERBAR_REST_ALPHA_RATIO, UnderbarControl,
+    UnderbarLayout, UnderbarPlacement, UnderbarTheme, UnderbarVisibility,
 };
 use crate::win_glass::{BackdropCapture, set_capture_excluded};
 use crate::{FlagBitmapProvider, OverlayAction, OverlayActionCallback};
@@ -84,6 +84,7 @@ pub(crate) enum OverlayCmd {
         delivery_mode: String,
         pinned: bool,
         recent_languages: Vec<String>,
+        favorite_languages: Vec<String>,
     },
     UpdateConfig(OverlayConfig),
     ShowRecovery {
@@ -491,11 +492,12 @@ impl Drop for LayeredDib {
     }
 }
 
-/// Cached grayscale-antialiased Segoe UI regular-weight pixel fonts for the underbar and language popup.
+/// Cached grayscale-antialiased Segoe UI pixel fonts for the underbar and language popup.
 struct UiFonts {
     bar_regular: HFONT,
     chip_regular: HFONT,
     row_regular: HFONT,
+    row_bold: HFONT,
 }
 
 impl UiFonts {
@@ -504,6 +506,7 @@ impl UiFonts {
             bar_regular: create_pixel_font(12, 400),
             chip_regular: create_pixel_font(11, 400),
             row_regular: create_pixel_font(13, 400),
+            row_bold: create_pixel_font(13, 700),
         }
     }
 }
@@ -515,6 +518,7 @@ impl Drop for UiFonts {
             let _ = DeleteObject(self.bar_regular.into());
             let _ = DeleteObject(self.chip_regular.into());
             let _ = DeleteObject(self.row_regular.into());
+            let _ = DeleteObject(self.row_bold.into());
         }
     }
 }
@@ -779,7 +783,14 @@ impl OverlayState {
                     delivery_mode,
                     pinned,
                     recent_languages,
-                } => self.cmd_update_session_meta(language, delivery_mode, pinned, recent_languages),
+                    favorite_languages,
+                } => self.cmd_update_session_meta(
+                    language,
+                    delivery_mode,
+                    pinned,
+                    recent_languages,
+                    favorite_languages,
+                ),
                 OverlayCmd::UpdateConfig(cfg) => self.cmd_update_config(cfg),
                 OverlayCmd::ShowRecovery { text, paste_target } => {
                     self.cmd_show_recovery(text, paste_target);
@@ -1119,12 +1130,25 @@ impl OverlayState {
             self.list_scroll = 0;
             self.recent_scroll = 0;
             self.bar_dirty = true;
+            // Restore the live transcription panel if dictation text arrived before/during popup.
+            if self.visible && self.config.show_text && !self.panel_text.is_empty() {
+                self.layout_and_show_panel();
+            }
         }
     }
 
     fn open_lang_popup(&mut self) {
         if !self.visible || !self.config.controls_enabled || self.visibility.finishing {
             return;
+        }
+        // Temporarily hide the live transcription panel while the language picker is open so
+        // incoming speech text never covers the language menu (restored on close).
+        if self.panel_shown {
+            // SAFETY: Hiding panel window without activating while preserving `self.panel_text`.
+            unsafe {
+                let _ = ShowWindow(self.panel_hwnd, SW_HIDE);
+            }
+            self.panel_shown = false;
         }
         self.search_query.clear();
         self.list_scroll = 0;
@@ -1176,7 +1200,10 @@ impl OverlayState {
     }
 
     fn recompute_popup_layout(&mut self) {
-        let filtered = underbar::filter_languages(&self.search_query);
+        let filtered = underbar::filter_languages_with_favorites(
+            &self.search_query,
+            &self.config.favorite_languages,
+        );
         self.popup_layout = LangPopupLayout::compute(
             filtered.len(),
             &self.config.recent_languages,
@@ -1301,11 +1328,13 @@ impl OverlayState {
         delivery_mode: String,
         pinned: bool,
         recent_languages: Vec<String>,
+        favorite_languages: Vec<String>,
     ) {
         self.config.language = language;
         self.config.delivery_mode = delivery_mode;
         self.config.controls_pinned = pinned;
         self.config.recent_languages = recent_languages;
+        self.config.favorite_languages = favorite_languages;
         self.visibility.set_pinned(pinned);
         self.recompute_bar_geometry();
         if self.visible {
@@ -1402,6 +1431,11 @@ impl OverlayState {
     }
 
     fn layout_and_show_panel(&mut self) {
+        // Keep the live transcription panel deferred while the language picker is open so
+        // incoming speech never promotes `panel_hwnd` over `popup_hwnd`.
+        if self.popup_shown {
+            return;
+        }
         let font = self.ensure_font();
         let mut wide: Vec<u16> = self.panel_text.encode_utf16().collect();
         let max_text_w = (PANEL_MAX_W as i32 - 2 * PANEL_PADDING_X).max(1);
@@ -1494,6 +1528,11 @@ impl OverlayState {
                 .backdrop_capture
                 .capture_padded(self.panel_rect, LIQUID_GLASS_PAD)
         {
+            let glass_opacity = if !dark && opacity > 0.01 {
+                opacity.powf(0.70).max(0.50)
+            } else {
+                opacity
+            };
             render_liquid_glass(
                 &mut self.panel_canvas,
                 &mut self.glass_scratch,
@@ -1503,7 +1542,7 @@ impl OverlayState {
                 h,
                 LiquidGlassParams {
                     blur_pct: self.config.panel_blur,
-                    opacity,
+                    opacity: glass_opacity,
                     dark_theme: dark,
                     radius: PANEL_RADIUS,
                     refraction_strength: 1.0,
@@ -1525,9 +1564,16 @@ impl OverlayState {
                     None,
                 );
             } else {
-                let max_bg_alpha: f32 = if dark { 232.0 } else { 244.0 };
-                let bg_alpha = (opacity * max_bg_alpha).round().clamp(0.0, 255.0) as u8;
-                let border_alpha = (opacity * if dark { 44.0 } else { 36.0 })
+                // Raise Light-mode non-glass backdrop readability so existing defaults remain
+                // crisp and legible over busy windows (while 0.0 stays fully transparent).
+                let eff_opacity = if !dark && opacity > 0.01 {
+                    opacity.powf(0.55)
+                } else {
+                    opacity
+                };
+                let max_bg_alpha: f32 = if dark { 232.0 } else { 250.0 };
+                let bg_alpha = (eff_opacity * max_bg_alpha).round().clamp(0.0, 255.0) as u8;
+                let border_alpha = (eff_opacity * if dark { 44.0 } else { 52.0 })
                     .round()
                     .clamp(0.0, 255.0) as u8;
                 let panel_bg = if dark {
@@ -1564,8 +1610,11 @@ impl OverlayState {
             Rgba::rgb(0xFF, 0xFF, 0xFF)
         } else if dark {
             Rgba::rgb(0xF5, 0xF6, 0xF8)
+        } else if used_liquid_glass {
+            // Deep pure near-black ink for unmistakable readability over Light Liquid Glass.
+            Rgba::rgb(0x06, 0x08, 0x0C)
         } else {
-            Rgba::rgb(0x1A, 0x1C, 0x1F)
+            Rgba::rgb(0x10, 0x12, 0x16)
         };
 
         if !self.panel_text.is_empty()
@@ -1586,26 +1635,51 @@ impl OverlayState {
             } else {
                 if opacity < 0.55 || used_liquid_glass {
                     let shadow_factor = if used_liquid_glass {
-                        ((1.0 - opacity * 0.65) * 0.85).clamp(0.28, 0.85)
+                        ((1.0 - opacity * 0.65) * 0.85).clamp(0.32, 0.85)
                     } else {
                         ((0.55 - opacity) / 0.55).clamp(0.0, 1.0)
                     };
-                    let shadow_alpha = (shadow_factor * 155.0).round().clamp(0.0, 155.0) as u8;
-                    if shadow_alpha > 0 {
-                        let shadow_color = if dark {
-                            Rgba::new(0x00, 0x00, 0x00, shadow_alpha)
-                        } else {
-                            Rgba::new(0xFF, 0xFF, 0xFF, shadow_alpha)
-                        };
-                        let shadow_rect =
-                            LocalRect::new(PANEL_PADDING_X, PANEL_PADDING_Y + 1, text_w, text_h);
-                        self.text_mask.draw_wrapped_text_into_canvas(
-                            &mut self.panel_canvas,
-                            &self.panel_text,
-                            shadow_rect,
-                            font,
-                            shadow_color,
-                        );
+                    if !dark && used_liquid_glass {
+                        let halo_alpha = (shadow_factor * 135.0).round().clamp(45.0, 135.0) as u8;
+                        let halo_color = Rgba::new(0xFF, 0xFF, 0xFF, halo_alpha);
+                        for (dx, dy) in [(0, 1), (0, -1), (1, 0), (-1, 0)] {
+                            let halo_rect = LocalRect::new(
+                                PANEL_PADDING_X + dx,
+                                PANEL_PADDING_Y + dy,
+                                text_w,
+                                text_h,
+                            );
+                            self.text_mask.draw_wrapped_text_into_canvas(
+                                &mut self.panel_canvas,
+                                &self.panel_text,
+                                halo_rect,
+                                font,
+                                halo_color,
+                            );
+                        }
+                    } else {
+                        let shadow_alpha =
+                            (shadow_factor * 155.0).round().clamp(0.0, 155.0) as u8;
+                        if shadow_alpha > 0 {
+                            let shadow_color = if dark {
+                                Rgba::new(0x00, 0x00, 0x00, shadow_alpha)
+                            } else {
+                                Rgba::new(0xFF, 0xFF, 0xFF, shadow_alpha)
+                            };
+                            let shadow_rect = LocalRect::new(
+                                PANEL_PADDING_X,
+                                PANEL_PADDING_Y + 1,
+                                text_w,
+                                text_h,
+                            );
+                            self.text_mask.draw_wrapped_text_into_canvas(
+                                &mut self.panel_canvas,
+                                &self.panel_text,
+                                shadow_rect,
+                                font,
+                                shadow_color,
+                            );
+                        }
                     }
                 }
                 self.text_mask.draw_wrapped_text_into_canvas(
@@ -1728,10 +1802,17 @@ impl OverlayState {
 
     fn effective_bar_alpha(&self) -> u8 {
         let a = self.animator.alpha_logical.clamp(0.0, 1.0);
-        let ratio = UNDERBAR_REST_ALPHA_RATIO
-            + (UNDERBAR_HOVER_ALPHA_RATIO - UNDERBAR_REST_ALPHA_RATIO)
-                * self.bar_hover_blend.clamp(0.0, 1.0);
-        (a * ratio * 255.0).round().clamp(0.0, 240.0) as u8
+        let (rest_ratio, hover_ratio, cap) = if self.config.dark_theme {
+            (UNDERBAR_REST_ALPHA_RATIO, UNDERBAR_HOVER_ALPHA_RATIO, 240.0)
+        } else {
+            (
+                UNDERBAR_LIGHT_REST_ALPHA_RATIO,
+                UNDERBAR_LIGHT_HOVER_ALPHA_RATIO,
+                252.0,
+            )
+        };
+        let ratio = rest_ratio + (hover_ratio - rest_ratio) * self.bar_hover_blend.clamp(0.0, 1.0);
+        (a * ratio * 255.0).round().clamp(0.0, cap) as u8
     }
 
     fn refresh_pill_glass_backdrop(&mut self, force: bool) {
@@ -1878,7 +1959,12 @@ impl OverlayState {
             .fill_rect(LocalRect::new(layout.divider_x, 6, 1, 14), theme.divider);
 
         if finishing {
-            // Keep capsule uncluttered with centered `"Writing…"` status while finalizing.
+            // Keep capsule uncluttered with centered `"Writing…"` or `"Proofreading…"` status.
+            let finish_label = if self.panel_text == PROOFREADING_LABEL {
+                PROOFREADING_LABEL
+            } else {
+                FINISHING_LABEL
+            };
             let msg_rect = LocalRect::new(
                 layout.timer.x,
                 layout.timer.y,
@@ -1887,7 +1973,7 @@ impl OverlayState {
             );
             self.text_mask.draw_text_into_canvas(
                 &mut self.bar_canvas,
-                FINISHING_LABEL,
+                finish_label,
                 msg_rect,
                 self.ui_fonts.bar_regular,
                 theme.text_primary,
@@ -1941,8 +2027,7 @@ impl OverlayState {
                 },
             );
 
-            // 5. Delivery mode toggle chip (`Batch` / `Live`, regular weight).
-            let is_live = underbar::normalize_delivery_mode(&self.config.delivery_mode) == "live";
+            // 5. Delivery mode toggle chip (`Batch` / `Live`, uniform primary text color).
             if hovered == Some(UnderbarControl::DeliveryMode) {
                 self.bar_canvas
                     .fill_rounded_rect(layout.delivery_mode, 9.0, theme.hover_bg, None);
@@ -1952,11 +2037,7 @@ impl OverlayState {
                 delivery_label,
                 layout.delivery_mode,
                 self.ui_fonts.bar_regular,
-                if is_live {
-                    theme.accent_text
-                } else {
-                    theme.text_primary
-                },
+                theme.text_primary,
                 DT_CENTER,
             );
 
@@ -1979,22 +2060,24 @@ impl OverlayState {
             );
         }
 
-        // 7. Done `✓` button (borderless Deep Navy Blend `#1A489B` dark / `#0969DA` light).
-        let done_bg = if finishing {
-            theme.done_bg.with_alpha(150)
+        // 7. Done `✓` button (neutral style matching the Cancel `✕` button on the left).
+        if hovered == Some(UnderbarControl::Done) {
+            self.bar_canvas
+                .fill_rounded_rect(layout.done, 10.0, theme.hover_bg, None);
+        }
+        let done_fg = if finishing {
+            theme.text_muted.with_alpha(110)
         } else if hovered == Some(UnderbarControl::Done) {
-            theme.done_hover_bg
+            theme.text_primary
         } else {
-            theme.done_bg
+            theme.text_muted
         };
-        self.bar_canvas
-            .fill_rounded_rect(layout.done, 10.0, done_bg, None);
         self.bar_canvas.draw_icon_check(
             (layout.done.x as f32) + (layout.done.width as f32) * 0.5,
             (layout.done.y as f32) + (layout.done.height as f32) * 0.5,
             1.0,
-            1.55,
-            theme.done_fg,
+            1.45,
+            done_fg,
         );
 
         let bar_alpha = self.effective_bar_alpha();
@@ -2009,17 +2092,22 @@ impl OverlayState {
     }
 
     fn render_popup_frame(&mut self) {
-        let filtered = underbar::filter_languages(&self.search_query);
+        let filtered = underbar::filter_languages_with_favorites(
+            &self.search_query,
+            &self.config.favorite_languages,
+        );
         let layout = self.popup_layout.clone();
         let theme = UnderbarTheme::for_theme(self.config.dark_theme);
         let active_code = self.config.language.trim().to_ascii_lowercase();
         let has_query = !self.search_query.is_empty();
 
-        // Pre-fetch visible row flags and recent chip flags into cache before borrowing canvases.
-        let end_row = (self.list_scroll + layout.visible_rows).min(filtered.len());
+        // Pre-fetch visible grid flags and recent chip flags into cache before borrowing canvases.
+        let start_idx = self.list_scroll.saturating_mul(layout.cols);
+        let visible_cap = layout.visible_rows.saturating_mul(layout.cols);
+        let end_idx = (start_idx + visible_cap).min(filtered.len());
         let mut row_flags: Vec<Option<(u32, u32, Vec<u8>)>> =
-            Vec::with_capacity(end_row.saturating_sub(self.list_scroll));
-        for entry in filtered.iter().skip(self.list_scroll).take(layout.visible_rows) {
+            Vec::with_capacity(end_idx.saturating_sub(start_idx));
+        for entry in filtered.iter().skip(start_idx).take(visible_cap) {
             row_flags.push(self.get_flag(entry.code));
         }
         let mut recent_flags: Vec<Option<(u32, u32, Vec<u8>)>> =
@@ -2044,10 +2132,10 @@ impl OverlayState {
                 layout.height,
                 LiquidGlassParams {
                     blur_pct: 72,
-                    opacity: if self.config.dark_theme { 0.56 } else { 0.64 },
+                    opacity: if self.config.dark_theme { 0.64 } else { 0.86 },
                     dark_theme: self.config.dark_theme,
                     radius: POPUP_RADIUS,
-                    refraction_strength: 0.85,
+                    refraction_strength: 0.75,
                 },
             );
             drew_glass = true;
@@ -2117,7 +2205,7 @@ impl OverlayState {
             );
         }
 
-        // Scrollable 99-language list rows.
+        // 3-column horizontal grid of verified languages (favorites pinned to the top).
         if filtered.is_empty() {
             self.text_mask.draw_text_into_canvas(
                 &mut self.popup_canvas,
@@ -2128,40 +2216,53 @@ impl OverlayState {
                 DT_CENTER,
             );
         } else {
-            let needs_scrollbar = filtered.len() > layout.visible_rows;
-            let row_w = if needs_scrollbar {
-                layout.list_rect.width.saturating_sub(7)
-            } else {
-                layout.list_rect.width
-            };
+            let needs_scrollbar = layout.total_grid_rows > layout.visible_rows;
 
             for (vis_idx, entry) in filtered
                 .iter()
-                .skip(self.list_scroll)
-                .take(layout.visible_rows)
+                .skip(start_idx)
+                .take(visible_cap)
                 .enumerate()
             {
-                let abs_idx = self.list_scroll + vis_idx;
-                let row_y = layout.list_rect.y + (vis_idx as i32) * (LANG_ROW_HEIGHT as i32);
-                let row_rect = LocalRect::new(layout.list_rect.x, row_y, row_w, LANG_ROW_HEIGHT);
+                let abs_idx = start_idx + vis_idx;
+                let vis_row = vis_idx / layout.cols;
+                let col = vis_idx % layout.cols;
+                let cell_rect = layout.cell_rect(vis_row, col);
+                let star_rect = LangPopupLayout::star_rect_in_cell(cell_rect);
+
                 let is_active = entry.code.eq_ignore_ascii_case(&active_code);
-                let is_hovered = self.hovered_popup_hit == Some(PopupHit::LanguageRow(abs_idx))
+                let is_favorite = self
+                    .config
+                    .favorite_languages
+                    .iter()
+                    .any(|f| f.eq_ignore_ascii_case(entry.code));
+                let star_hovered =
+                    self.hovered_popup_hit == Some(PopupHit::LanguageFavorite(abs_idx));
+                let is_hovered = star_hovered
+                    || self.hovered_popup_hit == Some(PopupHit::LanguageRow(abs_idx))
                     || self.keyboard_selected_row == Some(abs_idx);
 
-                if is_hovered {
+                if is_active {
+                    self.popup_canvas.fill_rounded_rect(
+                        cell_rect,
+                        6.0,
+                        theme.selected_row_bg,
+                        None,
+                    );
+                } else if is_hovered {
                     self.popup_canvas
-                        .fill_rounded_rect(row_rect, 6.0, theme.row_hover_bg, None);
+                        .fill_rounded_rect(cell_rect, 6.0, theme.row_hover_bg, None);
                 }
 
                 // Flag bitmap or crisp 2-letter code fallback.
                 let name_x =
                     if let Some((fw, fh, rgba)) = row_flags.get(vis_idx).and_then(|o| o.as_ref()) {
-                        let flag_rect = LocalRect::new(row_rect.x + 6, row_rect.y + 8, 18, 12);
+                        let flag_rect = LocalRect::new(cell_rect.x + 6, cell_rect.y + 8, 18, 12);
                         self.popup_canvas
                             .blit_flag_rgba(flag_rect, *fw, *fh, rgba, theme.flag_rim);
-                        flag_rect.right() + 7
+                        flag_rect.right() + 6
                     } else {
-                        let badge_rect = LocalRect::new(row_rect.x + 6, row_rect.y + 6, 22, 16);
+                        let badge_rect = LocalRect::new(cell_rect.x + 6, cell_rect.y + 6, 22, 16);
                         self.popup_canvas.fill_rounded_rect(
                             badge_rect,
                             4.0,
@@ -2177,40 +2278,47 @@ impl OverlayState {
                             theme.text_muted,
                             DT_CENTER,
                         );
-                        badge_rect.right() + 6
+                        badge_rect.right() + 5
                     };
 
-                let check_space = if is_active { 20 } else { 6 };
-                let name_w = (row_rect.right() - check_space - name_x).max(1) as u32;
-                let name_rect = LocalRect::new(name_x, row_rect.y, name_w, row_rect.height);
+                let name_right = star_rect.x - 2;
+                let name_w = (name_right - name_x).max(1) as u32;
+                let name_rect = LocalRect::new(name_x, cell_rect.y, name_w, cell_rect.height);
                 self.text_mask.draw_text_into_canvas(
                     &mut self.popup_canvas,
                     entry.name,
                     name_rect,
-                    self.ui_fonts.row_regular,
                     if is_active {
-                        theme.accent_text
+                        self.ui_fonts.row_bold
+                    } else {
+                        self.ui_fonts.row_regular
+                    },
+                    if is_active {
+                        theme.selected_text
                     } else {
                         theme.text_primary
                     },
                     DT_LEFT,
                 );
 
-                if is_active {
-                    self.popup_canvas.draw_icon_check(
-                        (row_rect.right() - 10) as f32,
-                        (row_rect.y as f32) + (row_rect.height as f32) * 0.5,
-                        0.95,
-                        1.45,
-                        theme.accent_text,
-                    );
+                // Favorite star toggle (solid gold when starred, outline on hover).
+                if is_favorite || is_hovered {
+                    let star_cx = (star_rect.x as f32) + (star_rect.width as f32) * 0.5;
+                    let star_cy = (star_rect.y as f32) + (star_rect.height as f32) * 0.5;
+                    let star_color = if is_favorite || star_hovered {
+                        theme.star_active
+                    } else {
+                        theme.star_inactive
+                    };
+                    self.popup_canvas
+                        .draw_icon_star(star_cx, star_cy, 5.2, is_favorite, star_color);
                 }
             }
 
-            // Minimalist vertical scrollbar thumb when list exceeds viewport.
+            // Minimalist vertical scrollbar thumb when grid exceeds viewport.
             if needs_scrollbar {
                 let track_h = layout.list_rect.height as f32;
-                let ratio = (layout.visible_rows as f32) / (filtered.len() as f32);
+                let ratio = (layout.visible_rows as f32) / (layout.total_grid_rows as f32);
                 let thumb_h = (track_h * ratio).max(20.0).min(track_h);
                 let max_scroll = layout.max_list_scroll().max(1) as f32;
                 let scroll_frac = (self.list_scroll as f32) / max_scroll;
@@ -2457,9 +2565,34 @@ impl OverlayState {
                 self.render_popup_frame();
             }
             PopupHit::LanguageRow(idx) => {
-                let filtered = underbar::filter_languages(&self.search_query);
+                let filtered = underbar::filter_languages_with_favorites(
+                    &self.search_query,
+                    &self.config.favorite_languages,
+                );
                 if let Some(entry) = filtered.get(idx) {
                     self.select_language_and_close(entry.code.to_owned());
+                }
+            }
+            PopupHit::LanguageFavorite(idx) => {
+                let filtered = underbar::filter_languages_with_favorites(
+                    &self.search_query,
+                    &self.config.favorite_languages,
+                );
+                if let Some(entry) = filtered.get(idx) {
+                    let code = entry.code.to_owned();
+                    if let Some(pos) = self
+                        .config
+                        .favorite_languages
+                        .iter()
+                        .position(|c| c.eq_ignore_ascii_case(&code))
+                    {
+                        self.config.favorite_languages.remove(pos);
+                    } else {
+                        self.config.favorite_languages.push(code.clone());
+                    }
+                    self.recompute_popup_layout();
+                    self.render_popup_frame();
+                    self.emit_action(OverlayAction::ToggleFavoriteLanguage(code));
                 }
             }
             PopupHit::RecentChip(idx) => {
@@ -2529,13 +2662,19 @@ impl OverlayState {
                 self.render_popup_frame();
             }
         } else if vk == VK_RETURN.0 {
-            let filtered = underbar::filter_languages(&self.search_query);
+            let filtered = underbar::filter_languages_with_favorites(
+                &self.search_query,
+                &self.config.favorite_languages,
+            );
             let idx = self.keyboard_selected_row.unwrap_or(0);
             if let Some(entry) = filtered.get(idx) {
                 self.select_language_and_close(entry.code.to_owned());
             }
         } else if vk == VK_DOWN.0 || vk == VK_UP.0 {
-            let filtered = underbar::filter_languages(&self.search_query);
+            let filtered = underbar::filter_languages_with_favorites(
+                &self.search_query,
+                &self.config.favorite_languages,
+            );
             if filtered.is_empty() {
                 return;
             }
@@ -2546,10 +2685,11 @@ impl OverlayState {
                 Some(cur) => cur.saturating_sub(1),
             };
             self.keyboard_selected_row = Some(next);
-            if next < self.list_scroll {
-                self.list_scroll = next;
-            } else if next >= self.list_scroll + self.popup_layout.visible_rows {
-                self.list_scroll = next + 1 - self.popup_layout.visible_rows;
+            let row_idx = next / self.popup_layout.cols.max(1);
+            if row_idx < self.list_scroll {
+                self.list_scroll = row_idx;
+            } else if row_idx >= self.list_scroll + self.popup_layout.visible_rows {
+                self.list_scroll = row_idx + 1 - self.popup_layout.visible_rows;
             }
             self.render_popup_frame();
         }
@@ -3312,7 +3452,10 @@ unsafe extern "system" fn popup_wnd_proc(
             {
                 Some(PopupHit::SearchInput) => IDC_IBEAM,
                 Some(
-                    PopupHit::ClearSearch | PopupHit::LanguageRow(_) | PopupHit::RecentChip(_),
+                    PopupHit::ClearSearch
+                    | PopupHit::LanguageRow(_)
+                    | PopupHit::LanguageFavorite(_)
+                    | PopupHit::RecentChip(_),
                 ) => IDC_HAND,
                 None => IDC_ARROW,
             };
