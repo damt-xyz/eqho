@@ -15,6 +15,7 @@ import icReceiptX from '../icons/receipt-x.svg?raw';
 import icCode from '../icons/code.svg?raw';
 const ico = (svg: string) => svg.replace('<svg ', '<svg aria-hidden="true" focusable="false" ');
 import { RELEASES_URL, STORE_URL, VERSION } from '../lib/site';
+import { STRONG_LANGUAGES, TUNED_LANGUAGES } from '../lib/languages';
 import { pageLink, pagePath, shortTag, t, tSplit } from '../lib/i18n';
 
 interface Props { lang: string }
@@ -41,31 +42,6 @@ const stats = [1, 2, 3].map((n) => ({ value: t(lang, `speed.stat${n}.value`), la
 // i18n-keys: details.d5.title details.d5.body details.d6.title details.d6.body details.d7.title details.d7.body details.d8.title details.d8.body
 const details = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ icon: ico([icClipboard, icBook, icMic, icLifebuoy, icHistory, icSpeaker, icHalf, icCompass][n - 1]), title: t(lang, `details.d${n}.title`), body: t(lang, `details.d${n}.body`) }));
 
-const TUNED: [string, string][] = [
-  ['en', 'English'], ['es', 'Español'], ['zh', '中文'], ['ja', '日本語'], ['ko', '한국어'], ['vi', 'Tiếng Việt'],
-  ['ar', 'العربية'], ['uk', 'Українська'], ['fr', 'Français'], ['de', 'Deutsch'], ['pt', 'Português'],
-  ['ru', 'Русский'], ['it', 'Italiano'],
-];
-const STRONG: [string, string][] = [
-  ['nl', 'Nederlands'], ['pl', 'Polski'], ['tr', 'Türkçe'], ['sv', 'Svenska'], ['da', 'Dansk'], ['no', 'Norsk'],
-  ['fi', 'Suomi'], ['cs', 'Čeština'], ['ro', 'Română'], ['hu', 'Magyar'], ['el', 'Ελληνικά'], ['bg', 'Български'],
-  ['hr', 'Hrvatski'], ['sk', 'Slovenčina'], ['ca', 'Català'], ['hi', 'हिन्दी'], ['id', 'Bahasa Indonesia'],
-  ['ms', 'Bahasa Melayu'], ['th', 'ไทย'], ['he', 'עברית'],
-];
-// Experimental tier of LANGUAGE_TIERS (eqho-core settings.rs), app order. Whisper's `jw` is ISO `jv`.
-const EXPERIMENTAL: [string, string][] = [
-  ["af", "Afrikaans"], ["sq", "Shqip"], ["am", "አማርኛ"], ["hy", "Հայերեն"], ["as", "অসমীয়া"], ["az", "Azərbaycan"],
-  ["ba", "Башҡорт"], ["eu", "Euskara"], ["be", "Беларуская"], ["bn", "বাংলা"], ["bs", "Bosanski"], ["br", "Brezhoneg"],
-  ["my", "မြန်မာ"], ["et", "Eesti"], ["fo", "Føroyskt"], ["gl", "Galego"], ["ka", "ქართული"], ["gu", "ગુજરાતી"],
-  ["ht", "Kreyòl ayisyen"], ["ha", "Hausa"], ["haw", "ʻŌlelo Hawaiʻi"], ["is", "Íslenska"], ["jv", "Jawa"], ["kn", "ಕನ್ನಡ"],
-  ["kk", "Қазақ тілі"], ["km", "ខ្មែរ"], ["lo", "ລາວ"], ["la", "Latina"], ["lv", "Latviešu"], ["ln", "Lingála"],
-  ["lt", "Lietuvių"], ["lb", "Lëtzebuergesch"], ["mk", "Македонски"], ["mg", "Malagasy"], ["ml", "മലയാളം"], ["mt", "Malti"],
-  ["mi", "Māori"], ["mr", "मराठी"], ["mn", "Монгол"], ["ne", "नेपाली"], ["nn", "Norsk nynorsk"], ["oc", "Occitan"],
-  ["ps", "پښتو"], ["fa", "فارسی"], ["pa", "ਪੰਜਾਬੀ"], ["sa", "संस्कृतम्"], ["sr", "Српски"], ["sn", "ChiShona"],
-  ["sd", "سنڌي"], ["si", "සිංහල"], ["sl", "Slovenščina"], ["so", "Soomaali"], ["su", "Basa Sunda"], ["sw", "Kiswahili"],
-  ["tl", "Tagalog"], ["tg", "Тоҷикӣ"], ["ta", "தமிழ்"], ["tt", "Татар"], ["te", "తెలుగు"], ["bo", "བོད་སྐད་"],
-  ["tk", "Türkmen dili"], ["ur", "اردو"], ["uz", "Oʻzbek"], ["cy", "Cymraeg"], ["yi", "ייִדיש"], ["yo", "Èdè Yorùbá"],
-];
 const RTL_LANGS = new Set(['ar', 'he', 'ps', 'fa', 'sd', 'ur', 'yi']);
 const names = new Intl.DisplayNames([lang], { type: 'language' });
 const chips = (list: [string, string][]) =>
@@ -74,10 +50,9 @@ const chips = (list: [string, string][]) =>
     return { code, endo, local: local && local !== endo ? local : '', rtl: RTL_LANGS.has(code) };
   });
 const groups = [
-  { title: t(lang, 'langs.tuned'), items: chips(TUNED) },
-  { title: t(lang, 'langs.strong'), items: chips(STRONG) },
+  { title: t(lang, 'langs.tuned'), items: chips(TUNED_LANGUAGES) },
+  { title: t(lang, 'langs.strong'), items: chips(STRONG_LANGUAGES) },
 ];
-const experimental = chips(EXPERIMENTAL);
 
 // i18n-keys: faq.q1 faq.a1 faq.q2 faq.a2 faq.q3 faq.a3 faq.q4 faq.a4 faq.q5 faq.a5 faq.q6 faq.a6 faq.q7 faq.a7 faq.q8 faq.a8
 const LINKS: Record<number, { key: string; href: string; hreflang?: string }> = {
@@ -260,22 +235,6 @@ const faqLd = {
         </ul>
       </div>
     ))}
-    <div class="lang-group">
-      <h3>{t(lang, 'langs.experimental')} <span class="count">{experimental.length}</span></h3>
-      <p class="muted">{t(lang, 'langs.experimentalBody')}</p>
-      <details class="more-langs">
-        <summary><span class="ml-more">{t(lang, 'langs.showMore')}</span><span class="ml-less">{t(lang, 'langs.showLess')}</span><svg class="chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary>
-        <ul class="chips">
-          {experimental.map((c) => (
-            <li>
-              <img class="flag" src={`/assets/flags/x/${c.code}.svg`} alt="" width="21" height="14" loading="lazy" decoding="async" />
-              <span lang={c.code} dir={c.rtl ? 'rtl' : undefined}>{c.endo}</span>
-              {c.local && <span class="local">{c.local}</span>}
-            </li>
-          ))}
-        </ul>
-      </details>
-    </div>
   </div>
 </section>
 

@@ -1,10 +1,11 @@
 import type { APIRoute } from 'astro';
 import { RELEASES_URL, REPO_URL, STORE_URL, VERSION } from '../lib/site';
+import { ACTIVE_LANGUAGE_COUNT, STRONG_LANGUAGES, TUNED_LANGUAGES } from '../lib/languages';
 
-// Generated so the Store link comes from the single STORE_URL constant.
+// Generated so the Store link and active language counts stay in sync with src/lib/.
 const body = `# Eqho
 
-> Offline dictation for Windows: press Alt + Q in any app, talk, and your words appear at the cursor. Speech recognition runs locally with Whisper models (whisper.cpp) on your graphics card or processor, in 99 languages. Microsoft Store, 15-day free trial, then a one-time purchase.
+> Offline dictation for Windows: press Alt + Q in any app, talk, and your words appear at the cursor. Speech recognition runs locally on your graphics card or processor, in ${ACTIVE_LANGUAGE_COUNT} verified languages. Microsoft Store, 15-day free trial, then a one-time purchase.
 
 - Site: https://eqho.damt.xyz/
 - Get it: Microsoft Store (publisher page until the listing is live), ${STORE_URL}
@@ -30,7 +31,7 @@ const body = `# Eqho
 * **100% Local & Private:** No cloud, no accounts, no API keys. Audio never leaves the machine.
 * **Calm Overlay & Delivery Modes:** Voice-reactive glass pill with hover-reveal/pinnable under-pill controls, optional Live Text Preview, and selectable Batch or Live delivery mode.
 * **Customization:** Deep Navy Blend dark theme and light theme, custom vocabulary, opt-in voice commands ("new line", "delete that"), literal text replacements, and volume ducking.
-* **99 Languages with Vector Flags:** 13 hand-tuned, 20 strong, 66 experimental — honestly tiered with crisp HiDPI vector SVG flags.
+* **${ACTIVE_LANGUAGE_COUNT} Verified Languages with Vector Flags:** ${TUNED_LANGUAGES.length} tuned for daily dictation and ${STRONG_LANGUAGES.length} strong, with crisp HiDPI vector SVG flags.
 * **Distribution:** Microsoft Store (MSIX) with a 15-day free trial, then a one-time purchase. The source code is Apache-2.0.
 
 ## Build from Source (Windows x64)
