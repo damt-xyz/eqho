@@ -526,11 +526,78 @@ component ModelCard inherits Rectangle {
                 }
             }
 
-            // Bottom-right: compact model metadata followed by the GPU / CPU icon at the end
+            // Bottom-right: hoverable language pill (for multi-language models), size/format, and GPU/CPU icon
             HorizontalLayout {
                 horizontal-stretch: root.item.is_downloading ? 0 : 1;
                 spacing: 6px * Theme.scale;
                 alignment: end;
+
+                if !root.item.is_downloading && root.item.lang_label != "" && root.item.lang_tooltip != "" : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    lang-chip := Rectangle {
+                        min-width: lang-lay.preferred-width;
+                        height: 20px * Theme.scale;
+                        border-radius: 6px * Theme.scale;
+                        background: lang-touch.has-hover
+                            ? Theme.surface-hover
+                            : (Theme.dark ? #FFFFFF0B : #0F111508);
+                        border-width: 1px;
+                        border-color: lang-touch.has-hover
+                            ? Theme.border
+                            : (Theme.dark ? #FFFFFF14 : #0F111512);
+                        accessible-role: text;
+                        accessible-label: root.item.lang_tooltip;
+
+                        lang-lay := HorizontalLayout {
+                            padding-left: 5px * Theme.scale;
+                            padding-right: 6px * Theme.scale;
+                            spacing: 4px * Theme.scale;
+                            alignment: center;
+
+                            VerticalLayout {
+                                alignment: center;
+                                PhIcon {
+                                    glyph: Icons.globe;
+                                    size: 11px;
+                                    icon-color: lang-touch.has-hover ? Theme.text : Theme.text-muted;
+                                }
+                            }
+
+                            Text {
+                                text: root.item.lang_label;
+                                font-size: Theme.font-size-xs;
+                                font-weight: 500;
+                                color: lang-touch.has-hover ? Theme.text : Theme.text-muted;
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+
+                        lang-touch := TouchArea {
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = root.item.lang_tooltip;
+                                    HoverTooltip.anchor-x = lang-chip.absolute-position.x;
+                                    HoverTooltip.anchor-y = lang-chip.absolute-position.y;
+                                    HoverTooltip.anchor-w = lang-chip.width;
+                                    HoverTooltip.anchor-h = lang-chip.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == root.item.lang_tooltip) {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !root.item.is_downloading && root.item.lang_label != "" && root.item.lang_tooltip == "" : Text {
+                    text: root.item.lang_label + " ·";
+                    font-size: Theme.font-size-xs;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                    horizontal-stretch: 0;
+                }
 
                 if !root.item.is_downloading : Text {
                     text: root.item.detail;
@@ -539,7 +606,7 @@ component ModelCard inherits Rectangle {
                     horizontal-alignment: right;
                     vertical-alignment: center;
                     overflow: elide;
-                    horizontal-stretch: 1;
+                    horizontal-stretch: 0;
                 }
 
                 VerticalLayout {
@@ -707,6 +774,158 @@ component ModelSliceGrid inherits VerticalLayout {
     }
 }
 
+component FilterRadioRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> selected: false;
+    callback clicked();
+
+    height: 26px * Theme.scale;
+    border-radius: 7px * Theme.scale;
+    background: root.selected ? Theme.accent-muted
+        : row-touch.has-hover ? Theme.surface-hover
+        : transparent;
+    accessible-role: button;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        padding-left: 8px * Theme.scale;
+        padding-right: 8px * Theme.scale;
+        spacing: 8px * Theme.scale;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 13px * Theme.scale;
+                height: 13px * Theme.scale;
+                border-radius: 6.5px * Theme.scale;
+                border-width: root.selected ? 4px : 1.5px;
+                border-color: root.selected ? Theme.accent : Theme.text-subtle;
+                background: transparent;
+            }
+        }
+
+        Text {
+            text: root.label;
+            font-size: Theme.font-size-xs;
+            font-weight: root.selected ? 600 : 500;
+            color: root.selected ? Theme.accent-text : Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+
+    row-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component FilterCheckChip inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked: false;
+    callback toggled();
+
+    height: 26px * Theme.scale;
+    border-radius: 7px * Theme.scale;
+    border-width: 1px;
+    border-color: root.checked ? Theme.accent-line : Theme.border-subtle;
+    background: root.checked ? Theme.accent-muted
+        : chip-touch.has-hover ? Theme.surface-hover
+        : Theme.bg;
+    horizontal-stretch: 1;
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        padding-left: 8px * Theme.scale;
+        padding-right: 8px * Theme.scale;
+        spacing: 5px * Theme.scale;
+        alignment: center;
+
+        if root.checked : VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            PhIcon {
+                glyph: Icons.check;
+                size: 11px;
+                icon-color: Theme.accent-text;
+            }
+        }
+
+        Text {
+            text: root.label;
+            font-size: Theme.font-size-xs;
+            font-weight: root.checked ? 600 : 500;
+            color: root.checked ? Theme.accent-text : Theme.text-muted;
+            vertical-alignment: center;
+            horizontal-alignment: center;
+        }
+    }
+
+    chip-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
+component FilterCheckRow inherits Rectangle {
+    in property <string> label;
+    in property <bool> checked: false;
+    callback toggled();
+
+    height: 26px * Theme.scale;
+    border-radius: 7px * Theme.scale;
+    background: row-touch.has-hover ? Theme.surface-hover : transparent;
+    accessible-role: checkbox;
+    accessible-checked: root.checked;
+    accessible-label: root.label;
+
+    HorizontalLayout {
+        padding-left: 8px * Theme.scale;
+        padding-right: 8px * Theme.scale;
+        spacing: 8px * Theme.scale;
+        alignment: start;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            Rectangle {
+                width: 14px * Theme.scale;
+                height: 14px * Theme.scale;
+                border-radius: 4px * Theme.scale;
+                border-width: 1.5px;
+                border-color: root.checked ? Theme.accent : Theme.text-subtle;
+                background: root.checked ? Theme.accent : transparent;
+
+                if root.checked : PhIcon {
+                    glyph: Icons.check;
+                    size: 10px;
+                    icon-color: Theme.on-accent;
+                }
+            }
+        }
+
+        Text {
+            text: root.label;
+            font-size: Theme.font-size-xs;
+            font-weight: root.checked ? 600 : 500;
+            color: root.checked ? Theme.text : Theme.text-muted;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+
+    row-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.toggled(); }
+    }
+}
+
 export component ModelsTab inherits Rectangle {
     in property <int> engine-backend-index: 0;
     in-out property <int> model-category-index: 0;
@@ -714,12 +933,24 @@ export component ModelsTab inherits Rectangle {
     in property <[ModelCardItem]> cpu-models: [];
     in property <bool> prefer-cpu-models: false;
     in property <[ModelCardItem]> proofread-models: [];
+    in property <string> current-language-name: "English";
+    in property <int> total-speech-count: 7;
+
+    // Multi-parameter Speech model filter state (evaluated in Rust viewmodel for live filtering)
+    in-out property <int> filter-lang-mode: 0;
+    in-out property <bool> filter-q-compact: false;
+    in-out property <bool> filter-q-fast: false;
+    in-out property <bool> filter-q-balanced: false;
+    in-out property <bool> filter-q-best: false;
+    in-out property <bool> filter-downloaded-only: false;
+    in-out property <bool> filter-compatible-only: false;
 
     in-out property <bool> proofread-enabled: false;
     in-out property <int> proofread-mode-index: 0;
     in-out property <string> proofread-status-text: "";
 
     callback open-engine-settings();
+    callback speech-filter-changed();
     callback select-model(string);
     callback download-model(string);
     callback cancel-download-model(string);
@@ -735,8 +966,28 @@ export component ModelsTab inherits Rectangle {
     property <string> engine-chip-label: root.engine-backend-index == 1 ? "Engine: GPU"
         : root.engine-backend-index == 2 ? "Engine: CPU"
         : "Engine: Auto";
+    property <int> active-filter-count:
+        (root.filter-lang-mode > 0 ? 1 : 0)
+        + (root.filter-q-compact ? 1 : 0)
+        + (root.filter-q-fast ? 1 : 0)
+        + (root.filter-q-balanced ? 1 : 0)
+        + (root.filter-q-best ? 1 : 0)
+        + (root.filter-downloaded-only ? 1 : 0)
+        + (root.filter-compatible-only ? 1 : 0);
+    property <int> filtered-speech-count: root.gpu-models.length + root.cpu-models.length;
     property <int> pr-gpu-count: Math.min(2, root.proofread-models.length);
     property <int> pr-cpu-count: Math.max(0, root.proofread-models.length - self.pr-gpu-count);
+
+    function reset-speech-filters() {
+        root.filter-lang-mode = 0;
+        root.filter-q-compact = false;
+        root.filter-q-fast = false;
+        root.filter-q-balanced = false;
+        root.filter-q-best = false;
+        root.filter-downloaded-only = false;
+        root.filter-compatible-only = false;
+        root.speech-filter-changed();
+    }
 
     ScrollArea {
         width: parent.width;
@@ -746,75 +997,319 @@ export component ModelsTab inherits Rectangle {
             padding: Theme.space-16;
             spacing: Theme.space-12;
 
-            // Top bar: Speech (Whisper) | Proofread (AI) switcher + subtle Engine shortcut
+            // Top bar: Speech | Proofread (AI) switcher + Filter + Engine shortcut
             HorizontalLayout {
                 spacing: Theme.space-12;
                 alignment: space-between;
 
                 TabList {
-                    width: Math.min(340px * Theme.scale, Math.max(220px, parent.width - 140px * Theme.scale));
+                    width: Math.min(270px * Theme.scale, Math.max(180px, parent.width - 235px * Theme.scale));
                     horizontal-stretch: 0;
-                    items: ["Speech (Whisper)", "Proofread (AI)"];
+                    items: ["Speech", "Proofread (AI)"];
                     selected <=> root.model-category-index;
                     accessible-name: "Model Category";
                 }
 
-                eng-chip := Rectangle {
-                    height: 31px * Theme.scale;
-                    min-width: eng-lay.preferred-width;
-                    border-radius: 9px * Theme.scale;
-                    border-width: 1px;
-                    border-color: Theme.border-subtle;
-                    background: eng-touch.pressed ? Theme.button-outline-pressed
-                        : eng-touch.has-hover ? Theme.surface-hover
-                        : Theme.surface;
+                HorizontalLayout {
+                    spacing: 8px * Theme.scale;
+                    alignment: end;
                     horizontal-stretch: 0;
-                    accessible-role: button;
-                    accessible-label: "Configure inference engine in Settings";
-                    accessible-action-default => { root.open-engine-settings(); }
 
-                    eng-lay := HorizontalLayout {
-                        padding-left: 10px * Theme.scale;
-                        padding-right: 10px * Theme.scale;
-                        spacing: 6px * Theme.scale;
-                        alignment: center;
+                    if root.model-category-index == 0 : filter-btn := Rectangle {
+                        height: 31px * Theme.scale;
+                        min-width: filter-btn-lay.preferred-width;
+                        border-radius: 9px * Theme.scale;
+                        border-width: 1px;
+                        border-color: root.active-filter-count > 0 ? Theme.accent-line : Theme.border-subtle;
+                        background: filter-btn-touch.pressed ? Theme.button-outline-pressed
+                            : root.active-filter-count > 0 ? Theme.accent-muted
+                            : filter-btn-touch.has-hover ? Theme.surface-hover
+                            : Theme.surface;
+                        horizontal-stretch: 0;
+                        accessible-role: button;
+                        accessible-label: "Filter speech models";
 
-                        VerticalLayout {
+                        filter-btn-lay := HorizontalLayout {
+                            padding-left: 10px * Theme.scale;
+                            padding-right: 10px * Theme.scale;
+                            spacing: 6px * Theme.scale;
                             alignment: center;
-                            PhIcon {
-                                glyph: Icons.settings;
-                                size: 13px;
-                                icon-color: eng-touch.has-hover ? Theme.text : Theme.text-muted;
+
+                            VerticalLayout {
+                                alignment: center;
+                                PhIcon {
+                                    glyph: Icons.funnel;
+                                    size: 13px;
+                                    icon-color: root.active-filter-count > 0
+                                        ? Theme.accent-text
+                                        : (filter-btn-touch.has-hover ? Theme.text : Theme.text-muted);
+                                }
+                            }
+
+                            Text {
+                                text: root.active-filter-count > 0
+                                    ? ("Filter (" + root.active-filter-count + ")")
+                                    : "Filter";
+                                font-size: Theme.font-size-xs;
+                                font-weight: root.active-filter-count > 0 ? 600 : 500;
+                                color: root.active-filter-count > 0
+                                    ? Theme.accent-text
+                                    : (filter-btn-touch.has-hover ? Theme.text : Theme.text-muted);
+                                vertical-alignment: center;
+                                accessible-role: none;
                             }
                         }
 
-                        Text {
-                            text: root.engine-chip-label;
-                            font-size: Theme.font-size-xs;
-                            font-weight: 500;
-                            color: eng-touch.has-hover ? Theme.text : Theme.text-muted;
-                            vertical-alignment: center;
-                            accessible-role: none;
+                        filter-btn-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = "Filter models by language, quality, or status";
+                                    HoverTooltip.anchor-x = filter-btn.absolute-position.x;
+                                    HoverTooltip.anchor-y = filter-btn.absolute-position.y;
+                                    HoverTooltip.anchor-w = filter-btn.width;
+                                    HoverTooltip.anchor-h = filter-btn.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == "Filter models by language, quality, or status") {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                            clicked => {
+                                HoverTooltip.visible = false;
+                                filter-popup.show();
+                            }
+                        }
+
+                        filter-popup := PopupWindow {
+                            x: filter-btn.width - 266px * Theme.scale;
+                            y: filter-btn.height + 6px;
+                            width: 266px * Theme.scale;
+                            height: filter-pop-body.preferred-height + 2px;
+                            close-policy: close-on-click-outside;
+
+                            Rectangle {
+                                width: parent.width;
+                                height: parent.height;
+                                border-radius: 12px;
+                                border-width: 1px;
+                                border-color: Theme.border;
+                                background: Theme.surface;
+                                drop-shadow-blur: 18px;
+                                drop-shadow-offset-y: 6px;
+                                drop-shadow-color: #00000040;
+
+                                filter-pop-body := VerticalLayout {
+                                    padding: 12px * Theme.scale;
+                                    spacing: 10px * Theme.scale;
+
+                                    // 1. Language scope (single-choice)
+                                    VerticalLayout {
+                                        spacing: 3px * Theme.scale;
+
+                                        Text {
+                                            text: "LANGUAGE";
+                                            font-size: 10px * Theme.scale;
+                                            font-weight: 700;
+                                            letter-spacing: 0.6px;
+                                            color: Theme.text-subtle;
+                                        }
+
+                                        FilterRadioRow {
+                                            label: "All languages";
+                                            selected: root.filter-lang-mode == 0;
+                                            clicked => { root.filter-lang-mode = 0; root.speech-filter-changed(); }
+                                        }
+                                        FilterRadioRow {
+                                            label: "Matches " + root.current-language-name;
+                                            selected: root.filter-lang-mode == 1;
+                                            clicked => { root.filter-lang-mode = 1; root.speech-filter-changed(); }
+                                        }
+                                        FilterRadioRow {
+                                            label: "English only";
+                                            selected: root.filter-lang-mode == 2;
+                                            clicked => { root.filter-lang-mode = 2; root.speech-filter-changed(); }
+                                        }
+                                        FilterRadioRow {
+                                            label: "European (13 langs)";
+                                            selected: root.filter-lang-mode == 3;
+                                            clicked => { root.filter-lang-mode = 3; root.speech-filter-changed(); }
+                                        }
+                                        FilterRadioRow {
+                                            label: "Global (21 langs)";
+                                            selected: root.filter-lang-mode == 4;
+                                            clicked => { root.filter-lang-mode = 4; root.speech-filter-changed(); }
+                                        }
+                                    }
+
+                                    Rectangle { height: 1px; background: Theme.border-subtle; }
+
+                                    // 2. Quality tier (multi-check)
+                                    VerticalLayout {
+                                        spacing: 6px * Theme.scale;
+
+                                        Text {
+                                            text: "QUALITY";
+                                            font-size: 10px * Theme.scale;
+                                            font-weight: 700;
+                                            letter-spacing: 0.6px;
+                                            color: Theme.text-subtle;
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 6px * Theme.scale;
+                                            FilterCheckChip {
+                                                label: "Compact";
+                                                checked: root.filter-q-compact;
+                                                toggled => { root.filter-q-compact = !root.filter-q-compact; root.speech-filter-changed(); }
+                                            }
+                                            FilterCheckChip {
+                                                label: "Fast";
+                                                checked: root.filter-q-fast;
+                                                toggled => { root.filter-q-fast = !root.filter-q-fast; root.speech-filter-changed(); }
+                                            }
+                                        }
+
+                                        HorizontalLayout {
+                                            spacing: 6px * Theme.scale;
+                                            FilterCheckChip {
+                                                label: "Balanced";
+                                                checked: root.filter-q-balanced;
+                                                toggled => { root.filter-q-balanced = !root.filter-q-balanced; root.speech-filter-changed(); }
+                                            }
+                                            FilterCheckChip {
+                                                label: "Best";
+                                                checked: root.filter-q-best;
+                                                toggled => { root.filter-q-best = !root.filter-q-best; root.speech-filter-changed(); }
+                                            }
+                                        }
+                                    }
+
+                                    Rectangle { height: 1px; background: Theme.border-subtle; }
+
+                                    // 3. Status & suitability toggles (multi-check)
+                                    VerticalLayout {
+                                        spacing: 3px * Theme.scale;
+
+                                        Text {
+                                            text: "SHOW";
+                                            font-size: 10px * Theme.scale;
+                                            font-weight: 700;
+                                            letter-spacing: 0.6px;
+                                            color: Theme.text-subtle;
+                                        }
+
+                                        FilterCheckRow {
+                                            label: "Downloaded only";
+                                            checked: root.filter-downloaded-only;
+                                            toggled => { root.filter-downloaded-only = !root.filter-downloaded-only; root.speech-filter-changed(); }
+                                        }
+                                        FilterCheckRow {
+                                            label: "No warnings for this PC";
+                                            checked: root.filter-compatible-only;
+                                            toggled => { root.filter-compatible-only = !root.filter-compatible-only; root.speech-filter-changed(); }
+                                        }
+                                    }
+
+                                    Rectangle { height: 1px; background: Theme.border-subtle; }
+
+                                    // Footer: live match count + Reset action
+                                    HorizontalLayout {
+                                        alignment: space-between;
+
+                                        Text {
+                                            text: "Showing " + root.filtered-speech-count + " of " + root.total-speech-count;
+                                            font-size: Theme.font-size-xs;
+                                            color: Theme.text-subtle;
+                                            vertical-alignment: center;
+                                        }
+
+                                        Rectangle {
+                                            min-width: rst-txt.preferred-width + 10px;
+                                            height: 22px * Theme.scale;
+                                            border-radius: 6px;
+                                            background: rst-touch.has-hover && root.active-filter-count > 0 ? Theme.surface-hover : transparent;
+
+                                            rst-txt := Text {
+                                                text: "Reset";
+                                                font-size: Theme.font-size-xs;
+                                                font-weight: 600;
+                                                color: root.active-filter-count > 0 ? Theme.accent-text : Theme.text-subtle;
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+
+                                            rst-touch := TouchArea {
+                                                mouse-cursor: root.active-filter-count > 0 ? pointer : default;
+                                                clicked => {
+                                                    if (root.active-filter-count > 0) {
+                                                        root.reset-speech-filters();
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    eng-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        changed has-hover => {
-                            if (self.has-hover) {
-                                HoverTooltip.text = "Configure inference engine & model storage in Settings";
-                                HoverTooltip.anchor-x = eng-chip.absolute-position.x;
-                                HoverTooltip.anchor-y = eng-chip.absolute-position.y;
-                                HoverTooltip.anchor-w = eng-chip.width;
-                                HoverTooltip.anchor-h = eng-chip.height;
-                                HoverTooltip.visible = true;
-                            } else if (HoverTooltip.text == "Configure inference engine & model storage in Settings") {
-                                HoverTooltip.visible = false;
+                    eng-chip := Rectangle {
+                        height: 31px * Theme.scale;
+                        min-width: eng-lay.preferred-width;
+                        border-radius: 9px * Theme.scale;
+                        border-width: 1px;
+                        border-color: Theme.border-subtle;
+                        background: eng-touch.pressed ? Theme.button-outline-pressed
+                            : eng-touch.has-hover ? Theme.surface-hover
+                            : Theme.surface;
+                        horizontal-stretch: 0;
+                        accessible-role: button;
+                        accessible-label: "Configure inference engine in Settings";
+                        accessible-action-default => { root.open-engine-settings(); }
+
+                        eng-lay := HorizontalLayout {
+                            padding-left: 10px * Theme.scale;
+                            padding-right: 10px * Theme.scale;
+                            spacing: 6px * Theme.scale;
+                            alignment: center;
+
+                            VerticalLayout {
+                                alignment: center;
+                                PhIcon {
+                                    glyph: Icons.settings;
+                                    size: 13px;
+                                    icon-color: eng-touch.has-hover ? Theme.text : Theme.text-muted;
+                                }
+                            }
+
+                            Text {
+                                text: root.engine-chip-label;
+                                font-size: Theme.font-size-xs;
+                                font-weight: 500;
+                                color: eng-touch.has-hover ? Theme.text : Theme.text-muted;
+                                vertical-alignment: center;
+                                accessible-role: none;
                             }
                         }
-                        clicked => {
-                            HoverTooltip.visible = false;
-                            root.open-engine-settings();
+
+                        eng-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = "Configure inference engine & model storage in Settings";
+                                    HoverTooltip.anchor-x = eng-chip.absolute-position.x;
+                                    HoverTooltip.anchor-y = eng-chip.absolute-position.y;
+                                    HoverTooltip.anchor-w = eng-chip.width;
+                                    HoverTooltip.anchor-h = eng-chip.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == "Configure inference engine & model storage in Settings") {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                            clicked => {
+                                HoverTooltip.visible = false;
+                                root.open-engine-settings();
+                            }
                         }
                     }
                 }
@@ -823,6 +1318,30 @@ export component ModelsTab inherits Rectangle {
             // CATEGORY 0: SPEECH MODELS (GPU & CPU, auto-ordered for this PC)
             if root.model-category-index == 0 : VerticalLayout {
                 spacing: Theme.space-12;
+
+                if root.gpu-models.length == 0 && root.cpu-models.length == 0 && root.active-filter-count > 0 : SectionCard {
+                    title: "NO MATCHING MODELS";
+
+                    HorizontalLayout {
+                        spacing: Theme.space-12;
+                        alignment: space-between;
+
+                        Text {
+                            text: "No speech models match your active filters.";
+                            font-size: Theme.font-size-sm;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                        }
+
+                        Button {
+                            text: "Reset filters";
+                            kind: ButtonKind.outline;
+                            clicked => { root.reset-speech-filters(); }
+                        }
+                    }
+                }
 
                 if !root.prefer-cpu-models && root.gpu-models.length > 0 : SectionCard {
                     title: "GPU MODELS";

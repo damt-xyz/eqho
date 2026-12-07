@@ -2735,8 +2735,8 @@ mod tests {
         {
             let notes = ui.notifications.lock().unwrap();
             assert_eq!(notes.len(), 1);
-            assert!(notes[0].contains("Large v3 Turbo"));
-            assert!(notes[0].contains("Parakeet TDT v2"));
+            assert!(notes[0].contains("Global Max"));
+            assert!(notes[0].contains("English Ultra"));
         }
 
         // Second slow utterance for same model: does NOT spam.

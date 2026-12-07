@@ -127,9 +127,19 @@ export component DashboardWindow inherits Window {
     in property <[ModelCardItem]> cpu-models: [];
     in property <bool> prefer-cpu-models: false;
     in property <[ModelCardItem]> proofread-models: [];
+    in property <string> current-language-name: "English";
+    in property <int> total-speech-count: 7;
+    in-out property <int> filter-lang-mode: 0;
+    in-out property <bool> filter-q-compact: false;
+    in-out property <bool> filter-q-fast: false;
+    in-out property <bool> filter-q-balanced: false;
+    in-out property <bool> filter-q-best: false;
+    in-out property <bool> filter-downloaded-only: false;
+    in-out property <bool> filter-compatible-only: false;
     in-out property <string> model-dir-display: "";
 
     callback engine-backend-changed(int);
+    callback speech-filter-changed();
     callback select-model(string);
     callback download-model(string);
     callback cancel-download-model(string);
@@ -446,6 +456,15 @@ export component DashboardWindow inherits Window {
                 cpu-models: root.cpu-models;
                 prefer-cpu-models: root.prefer-cpu-models;
                 proofread-models: root.proofread-models;
+                current-language-name: root.current-language-name;
+                total-speech-count: root.total-speech-count;
+                filter-lang-mode <=> root.filter-lang-mode;
+                filter-q-compact <=> root.filter-q-compact;
+                filter-q-fast <=> root.filter-q-fast;
+                filter-q-balanced <=> root.filter-q-balanced;
+                filter-q-best <=> root.filter-q-best;
+                filter-downloaded-only <=> root.filter-downloaded-only;
+                filter-compatible-only <=> root.filter-compatible-only;
                 proofread-enabled <=> root.proofread-enabled;
                 proofread-mode-index <=> root.proofread-mode-index;
                 proofread-status-text <=> root.proofread-status-text;
@@ -454,6 +473,7 @@ export component DashboardWindow inherits Window {
                     root.settings-section = "system";
                     root.open-settings();
                 }
+                speech-filter-changed => { root.speech-filter-changed(); }
                 select-model(k) => { root.select-model(k); }
                 download-model(k) => { root.download-model(k); }
                 cancel-download-model(k) => { root.cancel-download-model(k); }

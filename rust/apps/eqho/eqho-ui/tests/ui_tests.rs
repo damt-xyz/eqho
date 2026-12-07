@@ -385,11 +385,11 @@ fn viewmodel_parsers_formatters_and_history_filter() {
 
     assert_eq!(
         dashboard_window_title("large-v3-turbo-q5", false),
-        "Eqho · Large v3 Turbo Q5"
+        "Eqho · Global Turbo"
     );
     assert_eq!(
         dashboard_window_title("large-v3-turbo-q5", true),
-        "Eqho · Large v3 Turbo Q5 · Listening…"
+        "Eqho · Global Turbo · Listening…"
     );
 
     assert_eq!(format_hotkey_display("alt+q"), "Alt + Q");
@@ -400,7 +400,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
 
     let warn = language_warning_text("de", "parakeet-tdt-v2", HardwareClass::Gpu);
     assert!(warn.contains("German"));
-    assert!(warn.contains("Large v3 Turbo Q5"));
+    assert!(warn.contains("Global Turbo"));
     assert!(language_warning_text("en", "parakeet-tdt-v2", HardwareClass::Gpu).is_empty());
     assert!(language_warning_text("de", "large-v3-turbo-q5", HardwareClass::Gpu).is_empty());
     assert!(language_warning_text("ja", "parakeet-tdt-v3", HardwareClass::Cpu).contains("Japanese"));

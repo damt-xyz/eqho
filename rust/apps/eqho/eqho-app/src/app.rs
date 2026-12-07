@@ -19,7 +19,7 @@ use eqho_core::modelstore::{
     MODELS, is_onnx_speech_model, is_speech_model_cached, remove_speech_model_files,
 };
 use eqho_core::proofread::{PROOFREAD_MODELS, proofread_model_path};
-use eqho_core::settings::{CrashReportsConsent, Settings};
+use eqho_core::settings::{CrashReportsConsent, Settings, supported_language_name};
 use eqho_core::vad::level_meter;
 use eqho_engine::{DictationCoordinator, DictationSessionStats, UiEventSink};
 use eqho_host::downloader::{download_ggml_model_cancellable, download_proofread_model_cancellable};
@@ -32,18 +32,18 @@ use eqho_platform::{
     MicPrivacyProbe,
 };
 use eqho_ui::{
-    DashboardWindow, EqhoTray, Theme, apply_settings_to_window_with_specs, blur_snapshot,
-    blur_snapshot_strong, build_history_rows, build_history_rows_with_trash_meta,
+    DashboardWindow, EqhoTray, SpeechModelFilter, Theme, apply_settings_to_window_with_specs,
+    blur_snapshot, blur_snapshot_strong, build_history_rows, build_history_rows_with_trash_meta,
     build_model_cards_for_specs, build_onboarding_model_options_for_specs,
     build_proofread_model_cards_for_specs, dashboard_window_title, delivery_mode_index,
-    delivery_mode_key, engine_backend_key, filter_history_entries, format_active_driver_display,
-    history_trash_days_value, language_code_for_index, language_index_for_code,
-    language_warning_text_for_specs, model_short_name, onboarding_model_copy_for_key,
-    overlay_font_family_key, overlay_font_style_key, overlay_monitor_key, overlay_position_key,
-    overlay_subtitle_style_key, parse_paste_rules_text, parse_replacements_text,
-    proofread_mode_index, proofread_mode_key, proofread_status_text, render_flag_rgba,
-    split_model_cards, status_summary_title, sync_overlay_settings_to_window, theme_mode_key,
-    ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
+    delivery_mode_key, engine_backend_key, filter_history_entries, filter_speech_model_cards,
+    format_active_driver_display, history_trash_days_value, language_code_for_index,
+    language_index_for_code, language_warning_text_for_specs, model_short_name,
+    onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
+    overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
+    parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
+    render_flag_rgba, split_model_cards, status_summary_title, sync_overlay_settings_to_window,
+    theme_mode_key, ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
 };
 use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
 
@@ -63,6 +63,18 @@ use crate::paths::{
 };
 
 const SINGLE_INSTANCE_ID: &str = "xyz.damt.eqho";
+
+fn read_speech_model_filter(dash: &DashboardWindow) -> SpeechModelFilter {
+    SpeechModelFilter {
+        lang_mode: dash.get_filter_lang_mode(),
+        quality_compact: dash.get_filter_q_compact(),
+        quality_fast: dash.get_filter_q_fast(),
+        quality_balanced: dash.get_filter_q_balanced(),
+        quality_best: dash.get_filter_q_best(),
+        downloaded_only: dash.get_filter_downloaded_only(),
+        compatible_only: dash.get_filter_compatible_only(),
+    }
+}
 
 #[cfg(all(windows, feature = "store"))]
 const STARTUP_TASK_ID: &str = "EqhoStartup";
@@ -345,7 +357,16 @@ impl AppUiSink {
                     specs,
                     &settings.language,
                 );
-                let (gpu_cards, cpu_cards) = split_model_cards(cards);
+                let total_speech = cards.len() as i32;
+                let filter = read_speech_model_filter(&dash);
+                let filtered = filter_speech_model_cards(cards, filter, &settings.language);
+                let (gpu_cards, cpu_cards) = split_model_cards(filtered);
+                dash.set_current_language_name(
+                    supported_language_name(&settings.language)
+                        .unwrap_or("English")
+                        .into(),
+                );
+                dash.set_total_speech_count(total_speech);
                 dash.set_prefer_cpu_models(!eqho_ui::effective_uses_gpu(
                     &settings.engine_backend,
                     specs,
@@ -1149,7 +1170,16 @@ impl AppController {
             self.hw_specs,
             &s.language,
         );
-        let (gpu_cards, cpu_cards) = split_model_cards(cards);
+        let total_speech = cards.len() as i32;
+        let filter = read_speech_model_filter(dash);
+        let filtered = filter_speech_model_cards(cards, filter, &s.language);
+        let (gpu_cards, cpu_cards) = split_model_cards(filtered);
+        dash.set_current_language_name(
+            supported_language_name(&s.language)
+                .unwrap_or("English")
+                .into(),
+        );
+        dash.set_total_speech_count(total_speech);
         dash.set_prefer_cpu_models(!eqho_ui::effective_uses_gpu(
             &s.engine_backend,
             self.hw_specs,
@@ -2413,6 +2443,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .spawn(move || {
                     let _ = coord.preload_model();
                 });
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_speech_filter_changed(move || {
+            ctrl_w.borrow().refresh_models();
         });
     }
     {

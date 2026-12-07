@@ -213,16 +213,16 @@ pub fn speech_model_hardware_warning(
     match model_key {
         "large-v3-turbo" => {
             if !use_gpu {
-                "Built for 6 GB+ GPUs: expect noticeable lag on CPU. Parakeet TDT or Moonshine is much faster."
+                "Built for 6 GB+ GPUs: expect noticeable lag on CPU. English Ultra or European Fast is much faster."
             } else if specs.gpu_vram_mb < GPU_HIGH_MIN_VRAM_MB {
-                "Built for 6 GB+ GPUs: may feel tight on VRAM. Large v3 Turbo Q5 uses 3x less memory."
+                "Built for 6 GB+ GPUs: may feel tight on VRAM. Global Turbo uses 3x less memory."
             } else {
                 ""
             }
         }
         "large-v3-turbo-q5" => {
             if !use_gpu {
-                "Designed for 4 GB+ GPUs: may feel slow on CPU. Parakeet TDT or Small Q5 is much faster."
+                "Designed for 4 GB+ GPUs: may feel slow on CPU. European Fast or Global Compact is much faster."
             } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
                 "Designed for 4 GB+ GPUs: may lag on lower-VRAM graphics cards."
             } else {
@@ -230,7 +230,7 @@ pub fn speech_model_hardware_warning(
             }
         }
         "parakeet-tdt-v2" | "parakeet-tdt-v3" if matches!(tier, HardwareTier::CpuLight) => {
-            "May feel heavy on this PC: Moonshine Base EN or Small Q5 uses less memory."
+            "May feel heavy on this PC: English Light or Global Compact uses less memory."
         }
         _ => "",
     }
@@ -249,11 +249,11 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
     if crate::settings::is_english_only_model(model_key) && code != "en" {
         if is_parakeet_v3_language(&code) {
             return format!(
-                "English-only model: does not transcribe {lang_name}. Use Large v3 Turbo Q5 (GPU) or Parakeet TDT v3 (CPU)."
+                "English-only model: does not transcribe {lang_name}. Use Global Turbo (GPU) or European Fast (CPU)."
             );
         }
         return format!(
-            "English-only model: does not transcribe {lang_name}. Use Large v3 Turbo Q5 (GPU) or Small Q5 (CPU)."
+            "English-only model: does not transcribe {lang_name}. Use Global Turbo (GPU) or Global Compact (CPU)."
         );
     }
 
@@ -261,25 +261,25 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
         "parakeet-tdt-v3" => {
             if !is_parakeet_v3_language(&code) {
                 format!(
-                    "Supports 13 European languages only: does not transcribe {lang_name}. Use Large v3 Turbo Q5 (GPU) or Small Q5 (CPU)."
+                    "Supports 13 European languages only: does not transcribe {lang_name}. Use Global Turbo (GPU) or Global Compact (CPU)."
                 )
             } else if code == "fi" {
-                "Fair accuracy for Finnish on CPU (~20% error). Large v3 Turbo Q5 on a GPU is much sharper.".to_owned()
+                "Fair accuracy for Finnish on CPU (~20% error). Global Turbo on a GPU is much sharper.".to_owned()
             } else {
                 String::new()
             }
         }
         "small-q5" => match code.as_str() {
             "bg" | "sk" | "fi" => format!(
-                "Lower accuracy for {lang_name} on Small Q5. Use Parakeet TDT v3 on CPU or Large v3 Turbo Q5 on GPU."
+                "Lower accuracy for {lang_name} on Global Compact. Use European Fast on CPU or Global Turbo on GPU."
             ),
             "ar" | "tr" => format!(
-                "Lower accuracy for {lang_name} on Small Q5 (~22% to 28% error). Large v3 Turbo Q5 on a GPU is much sharper."
+                "Lower accuracy for {lang_name} on Global Compact (~22% to 28% error). Global Turbo on a GPU is much sharper."
             ),
             "nl" | "pl" | "uk" => format!(
-                "Fair accuracy for {lang_name} on Small Q5 (~19% error). Parakeet TDT v3 (CPU) or Large v3 Turbo Q5 (GPU) is sharper."
+                "Fair accuracy for {lang_name} on Global Compact (~19% error). European Fast (CPU) or Global Turbo (GPU) is sharper."
             ),
-            "ms" => "Fair accuracy for Malay on Small Q5 (~20% error). Large v3 Turbo Q5 on a GPU is much sharper.".to_owned(),
+            "ms" => "Fair accuracy for Malay on Global Compact (~20% error). Global Turbo on a GPU is much sharper.".to_owned(),
             _ => String::new(),
         },
         _ => String::new(),
@@ -314,18 +314,18 @@ pub fn proofread_model_hardware_warning(
     match model_key {
         "qwen3-4b" => {
             if !use_gpu {
-                "Heavy 4B model: needs an 8 GB+ GPU, expect multi-second pauses on CPU."
+                "Heavy model (Qwen3 4B): needs an 8 GB+ GPU, expect multi-second pauses on CPU."
             } else if specs.gpu_vram_mb < 7168 {
-                "Needs an 8 GB+ GPU alongside Whisper. Qwen3 1.7B fits better on this PC."
+                "Needs an 8 GB+ GPU alongside speech models. Smart Fix fits better on this PC."
             } else {
                 ""
             }
         }
         "qwen3-1.7b" | "qwen2.5-1.5b" => {
             if !use_gpu {
-                "Built for 4 GB+ GPUs: adds noticeable delay on CPU. Qwen3 0.6B is much lighter."
+                "Built for 4 GB+ GPUs: adds noticeable delay on CPU. Quick Fix is much lighter."
             } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
-                "Tight VRAM alongside Whisper: Qwen3 0.6B leaves more headroom."
+                "Tight VRAM alongside speech models: Quick Fix leaves more headroom."
             } else {
                 ""
             }
