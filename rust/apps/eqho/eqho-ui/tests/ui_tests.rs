@@ -101,9 +101,9 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     // Regression test: if the selected model is currently downloading or not yet cached,
     // it must NEVER be flagged `is_selected` simultaneously.
     let dl_selected = build_model_cards(
-        "distil-large-v3",
-        &["tiny"],
-        Some("distil-large-v3"),
+        "large-v3-turbo-q5",
+        &["small-q5"],
+        Some("large-v3-turbo-q5"),
         None,
         0.25,
         "Downloading 25%",
@@ -113,7 +113,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     );
     let dl_v3 = dl_selected
         .iter()
-        .find(|c| c.key == "distil-large-v3")
+        .find(|c| c.key == "large-v3-turbo-q5")
         .unwrap();
     assert!(dl_v3.is_downloading);
     assert!(!dl_v3.is_selected);
@@ -121,10 +121,10 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     // Regression test: an already-downloaded model that is loading into GPU/CPU memory
     // must NEVER say "Downloading…"; it stays selected with `is_loading = true` and `is_downloading = false`.
     let loading_cached = build_model_cards(
-        "distil-large-v3",
-        &["distil-large-v3", "tiny"],
+        "large-v3-turbo-q5",
+        &["large-v3-turbo-q5", "small-q5"],
         None,
-        Some("distil-large-v3"),
+        Some("large-v3-turbo-q5"),
         1.0,
         "loading whisper.cpp model (gpu)",
         None,
@@ -133,7 +133,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     );
     let load_v3 = loading_cached
         .iter()
-        .find(|c| c.key == "distil-large-v3")
+        .find(|c| c.key == "large-v3-turbo-q5")
         .unwrap();
     assert!(load_v3.is_selected);
     assert!(load_v3.is_cached);
@@ -142,44 +142,45 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     assert_eq!(load_v3.status_text.as_str(), "Loading…");
 
     let cards = build_model_cards(
-        "distil-large-v3",
-        &["distil-large-v3", "tiny"],
-        Some("small"),
+        "large-v3-turbo-q5",
+        &["large-v3-turbo-q5", "small-q5"],
+        Some("small.en-q5"),
         None,
         0.42,
         "Downloading 42% · 12.4 MB/s",
-        Some("base"),
+        Some("parakeet-tdt-v2"),
         HardwareClass::Gpu,
         "en",
     );
-    assert_eq!(cards.len(), 13);
-    let active_card = cards.iter().find(|c| c.key == "distil-large-v3").unwrap();
+    assert_eq!(cards.len(), 7);
+    let active_card = cards.iter().find(|c| c.key == "large-v3-turbo-q5").unwrap();
     assert!(active_card.is_selected);
     assert!(active_card.is_cached);
-    let dl_card = cards.iter().find(|c| c.key == "small").unwrap();
+    let dl_card = cards.iter().find(|c| c.key == "small.en-q5").unwrap();
     assert_eq!(dl_card.download_detail.as_str(), "Downloading 42% · 12.4 MB/s");
-    let (en_cards, ml_cards) = split_model_cards(cards);
-    assert_eq!(en_cards.len(), 4);
-    // Legacy uncached `base` is hidden; cached `tiny` remains visible so users can select/delete it.
-    assert_eq!(ml_cards.len(), 8);
+    let (gpu_cards, cpu_cards) = split_model_cards(cards);
+    assert_eq!(gpu_cards.len(), 2);
+    assert_eq!(cpu_cards.len(), 5);
 
-    win.set_english_models(ModelRc::new(VecModel::from(en_cards)));
-    win.set_multilingual_models(ModelRc::new(VecModel::from(ml_cards)));
-    assert_eq!(win.get_english_models().row_count(), 4);
-    assert_eq!(win.get_multilingual_models().row_count(), 8);
+    win.set_prefer_cpu_models(false);
+    win.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
+    win.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
+    assert_eq!(win.get_gpu_models().row_count(), 2);
+    assert_eq!(win.get_cpu_models().row_count(), 5);
 
     let selected_model = Rc::new(RefCell::new(String::new()));
     let selected_c = Rc::clone(&selected_model);
     win.on_select_model(move |k| {
         *selected_c.borrow_mut() = k.to_string();
     });
-    win.invoke_select_model("tiny".into());
-    assert_eq!(selected_model.borrow().as_str(), "tiny");
+    win.invoke_select_model("small-q5".into());
+    assert_eq!(selected_model.borrow().as_str(), "small-q5");
 
     let entries = vec![
         TranscriptEntry {
             ts: 1_700_000_100.0,
             text: "Hello world".into(),
+            original_text: Some("hello, wait no, hello world".into()),
             duration: 1.5,
             model: "distil-large-v3".into(),
             lang: "en".into(),
@@ -189,6 +190,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
         TranscriptEntry {
             ts: 1_700_000_000.0,
             text: "Second entry".into(),
+            original_text: None,
             duration: 2.0,
             model: "tiny".into(),
             lang: "en".into(),
@@ -198,7 +200,9 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     ];
     let rows: Vec<HistoryRowItem> = build_history_rows(&entries);
     assert!(rows[0].paste_failed);
+    assert_eq!(rows[0].original_text.as_str(), "hello, wait no, hello world");
     assert!(!rows[1].paste_failed);
+    assert!(rows[1].original_text.is_empty());
     win.set_history_rows(ModelRc::new(VecModel::from(rows)));
     assert_eq!(win.get_history_rows().row_count(), 2);
 
@@ -225,6 +229,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     let trashed = vec![TranscriptEntry {
         ts: 1_700_000_000.0,
         text: "Trashed entry".into(),
+        original_text: None,
         duration: 1.0,
         model: "tiny".into(),
         lang: "en".into(),
@@ -352,7 +357,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
 
     assert_eq!(
         format_active_engine_display("auto", HardwareClass::Gpu, Some("NVIDIA RTX 4070"), 12),
-        format!("GPU ({expected_gpu_api} — NVIDIA RTX 4070) · whisper.cpp 1.8.4")
+        format!("GPU ({expected_gpu_api}: NVIDIA RTX 4070) · whisper.cpp 1.8.4")
     );
     assert_eq!(
         format_active_engine_display("cpu", HardwareClass::Gpu, Some("NVIDIA RTX 4070"), 8),
@@ -379,12 +384,12 @@ fn viewmodel_parsers_formatters_and_history_filter() {
     assert_eq!(history_trash_days_value(4), 0);
 
     assert_eq!(
-        dashboard_window_title("distil-large-v3", false),
-        "Eqho — Distil Large v3"
+        dashboard_window_title("large-v3-turbo-q5", false),
+        "Eqho · Global Turbo"
     );
     assert_eq!(
-        dashboard_window_title("distil-large-v3", true),
-        "Eqho — Distil Large v3 · Listening…"
+        dashboard_window_title("large-v3-turbo-q5", true),
+        "Eqho · Global Turbo · Listening…"
     );
 
     assert_eq!(format_hotkey_display("alt+q"), "Alt + Q");
@@ -393,15 +398,17 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         "Ctrl + Shift + Space"
     );
 
-    let warn = language_warning_text("de", "distil-large-v3", HardwareClass::Gpu);
+    let warn = language_warning_text("de", "parakeet-tdt-v2", HardwareClass::Gpu);
     assert!(warn.contains("German"));
-    assert!(warn.contains("Large v3 Turbo"));
-    assert!(language_warning_text("en", "distil-large-v3", HardwareClass::Gpu).is_empty());
-    assert!(language_warning_text("de", "large-v3-turbo", HardwareClass::Gpu).is_empty());
+    assert!(warn.contains("Global Turbo"));
+    assert!(language_warning_text("en", "parakeet-tdt-v2", HardwareClass::Gpu).is_empty());
+    assert!(language_warning_text("de", "large-v3-turbo-q5", HardwareClass::Gpu).is_empty());
+    assert!(language_warning_text("ja", "parakeet-tdt-v3", HardwareClass::Cpu).contains("Japanese"));
+    assert!(language_warning_text("ar", "small-q5", HardwareClass::Cpu).contains("Arabic"));
 
     assert_eq!(
         status_summary_title(false, "alt+q"),
-        "Ready — press Alt + Q to dictate"
+        "Ready · press Alt + Q to dictate"
     );
     assert_eq!(
         status_summary_title(true, "alt+q"),
@@ -414,6 +421,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         TranscriptEntry {
             ts: 100.0 * 86_400.0 + 60.0, // today
             text: "Today dictation".into(),
+            original_text: None,
             duration: 1.0,
             model: "tiny".into(),
             lang: "en".into(),
@@ -423,6 +431,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         TranscriptEntry {
             ts: 99.0 * 86_400.0 + 60.0, // yesterday
             text: "Yesterday dictation".into(),
+            original_text: None,
             duration: 1.0,
             model: "tiny".into(),
             lang: "en".into(),
@@ -432,6 +441,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         TranscriptEntry {
             ts: 95.0 * 86_400.0 + 60.0, // 5 days ago
             text: "Week dictation".into(),
+            original_text: None,
             duration: 1.0,
             model: "tiny".into(),
             lang: "en".into(),
@@ -441,6 +451,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
         TranscriptEntry {
             ts: 60.0 * 86_400.0 + 60.0, // 40 days ago
             text: "Old dictation".into(),
+            original_text: None,
             duration: 1.0,
             model: "tiny".into(),
             lang: "en".into(),

@@ -4,10 +4,17 @@ use std::collections::BTreeMap;
 
 use eqho_core::history::{TranscriptEntry, format_timestamp_local, local_day_ordinal};
 use eqho_core::modelpick::{
-    HardwareClass, HardwareSpecs, HardwareTier, recommend_english_model_for_specs,
-    recommend_model_for_specs, recommend_multilingual_model_for_specs,
+    HardwareClass, HardwareSpecs, HardwareTier, proofread_model_hardware_warning,
+    recommend_english_model_for_specs, recommend_model_for_specs,
+    recommend_multilingual_model_for_specs, recommend_proofread_model_for_specs,
+    speech_model_language_warning, speech_model_suitability_warning,
 };
-use eqho_core::modelstore::{MODELS, model_info};
+use eqho_core::modelstore::{
+    MODELS, PARAKEET_V3_LANGUAGES, is_parakeet_v3_language, model_info,
+};
+use eqho_core::proofread::{
+    PROOFREAD_MODELS, normalize_proofread_mode, proofread_model_info,
+};
 use eqho_core::settings::{
     HISTORY_TRASH_OPTIONS, LANGUAGE_TIERS, OVERLAY_FONT_FAMILIES, OVERLAY_FONT_STYLES,
     OVERLAY_MONITORS, OVERLAY_POSITIONS, OverlayPreset, Settings, VOLUME_DUCK_OPTIONS,
@@ -25,32 +32,44 @@ use crate::{
 const UI_SCALE_LEVELS: [f64; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
 const THEME_MODES: [&str; 3] = ["light", "dark", "system"];
 
-/// Ordered 4-tier plain-English Quality mapping for English (`en`).
-pub const QUALITY_TIERS_EN: [(&str, &str, &str); 4] = [
-    ("small.en-q5", "Fast", "Fastest · runs smoothly on any CPU"),
-    ("distil-small.en", "Balanced", "Quick & accurate for everyday dictation"),
-    ("distil-medium.en", "High", "Sharper accuracy · great on mid-range GPUs"),
-    ("distil-large-v3", "Best", "Highest English accuracy · best on GPU"),
+/// Ordered plain-English Quality mapping for English (`en`) on GPU PCs/engines.
+pub const QUALITY_TIERS_EN: [(&str, &str, &str); 3] = [
+    ("small.en-q5", "Compact", "181 MB · smallest English download for 2 GB GPUs"),
+    ("large-v3-turbo-q5", "Balanced", "547 MB · fast everyday accuracy for 4 GB+ GPUs"),
+    ("large-v3-turbo", "Best", "1.5 GB · full-precision GPU weights (6 GB+ VRAM)"),
 ];
 
-/// Ordered 4-tier plain-English Quality mapping for Multilingual (`!= "en"`) on GPU PCs/engines,
-/// matching all 4 Multilingual GPU models 1-to-1.
-pub const QUALITY_TIERS_MULTI_GPU: [(&str, &str, &str); 4] = [
-    ("large-v3-turbo-q5", "Fast", "Compact & fast · ideal for 4 GB+ GPUs"),
-    ("medium", "Balanced", "Classic full-precision multilingual"),
-    ("large-v3-turbo", "High", "Near-top accuracy & speed · best for 6 GB+ GPUs"),
-    ("large-v3", "Best", "Maximum multilingual accuracy · 8 GB+ GPUs"),
+/// Ordered plain-English Quality mapping for English (`en`) on CPU-only PCs/engines.
+pub const QUALITY_TIERS_EN_CPU: [(&str, &str, &str); 3] = [
+    ("moonshine-base.en", "Fast", "274 MB · ~336ms light English on any CPU"),
+    ("small.en-q5", "Compact", "181 MB · smallest English download"),
+    ("parakeet-tdt-v2", "Best", "631 MB · ~480ms top English accuracy on CPU"),
 ];
 
-/// Ordered 3-tier plain-English Quality mapping for Multilingual (`!= "en"`) on CPU-only PCs/engines.
-pub const QUALITY_TIERS_MULTI_CPU: [(&str, &str, &str); 3] = [
-    ("base-q5", "Fast", "Ultra-light 60 MB · runs on any older CPU"),
-    ("small-q5", "Balanced", "Best CPU speed & accuracy · quantized multilingual"),
-    ("small", "High", "Full-precision multilingual for strong CPUs"),
+/// Ordered plain-English Quality mapping for Multilingual (`!= "en"`) on GPU PCs/engines.
+pub const QUALITY_TIERS_MULTI_GPU: [(&str, &str, &str); 3] = [
+    ("small-q5", "Compact", "181 MB · compact 21-language model (2 GB GPUs)"),
+    ("large-v3-turbo-q5", "Balanced", "547 MB · fast everyday 21-language GPU default"),
+    ("large-v3-turbo", "Best", "1.5 GB · full-precision 21-language weights (6 GB+ VRAM)"),
+];
+
+/// Ordered plain-English Quality mapping for European Multilingual (`!= "en"`, Parakeet v3 supported) on CPU.
+pub const QUALITY_TIERS_MULTI_CPU_EU: [(&str, &str, &str); 2] = [
+    ("small-q5", "Compact", "181 MB · compact 21-language fallback"),
+    ("parakeet-tdt-v3", "Best", "640 MB · ~700ms CPU for 13 European languages"),
+];
+
+/// Ordered plain-English Quality mapping for Non-EU Multilingual (`ja, ko, zh, vi, id, ms, tr, ar`) on CPU.
+pub const QUALITY_TIERS_MULTI_CPU_OTHER: [(&str, &str, &str); 2] = [
+    ("small-q5", "Compact", "181 MB · compact 21-language model on CPU"),
+    ("large-v3-turbo-q5", "Best", "547 MB · highest accuracy (GPU recommended)"),
 ];
 
 /// Backward-compatible alias for Multilingual GPU tiers.
-pub const QUALITY_TIERS_MULTI: [(&str, &str, &str); 4] = QUALITY_TIERS_MULTI_GPU;
+pub const QUALITY_TIERS_MULTI: [(&str, &str, &str); 3] = QUALITY_TIERS_MULTI_GPU;
+
+/// Backward-compatible alias for European Multilingual CPU tiers.
+pub const QUALITY_TIERS_MULTI_CPU: [(&str, &str, &str); 2] = QUALITY_TIERS_MULTI_CPU_EU;
 
 /// Determine whether the active inference engine + hardware uses GPU (`true`) or CPU (`false`).
 #[must_use]
@@ -69,17 +88,23 @@ pub fn quality_tiers_for_language_and_hardware(
     use_gpu: bool,
 ) -> &'static [(&'static str, &'static str, &'static str)] {
     if lang.eq_ignore_ascii_case("en") {
-        &QUALITY_TIERS_EN
+        if use_gpu {
+            &QUALITY_TIERS_EN
+        } else {
+            &QUALITY_TIERS_EN_CPU
+        }
     } else if use_gpu {
         &QUALITY_TIERS_MULTI_GPU
+    } else if is_parakeet_v3_language(lang) {
+        &QUALITY_TIERS_MULTI_CPU_EU
     } else {
-        &QUALITY_TIERS_MULTI_CPU
+        &QUALITY_TIERS_MULTI_CPU_OTHER
     }
 }
 
-/// Return the 4-tier quality table matching `lang` (GPU default).
+/// Return the quality table matching `lang` (GPU default).
 #[must_use]
-pub fn quality_tiers_for_language(lang: &str) -> &'static [(&'static str, &'static str, &'static str); 4] {
+pub fn quality_tiers_for_language(lang: &str) -> &'static [(&'static str, &'static str, &'static str); 3] {
     if lang.eq_ignore_ascii_case("en") {
         &QUALITY_TIERS_EN
     } else {
@@ -87,7 +112,7 @@ pub fn quality_tiers_for_language(lang: &str) -> &'static [(&'static str, &'stat
     }
 }
 
-/// Resolve the Whisper model key for Quality dropdown index `tier_idx` under `lang` & GPU/CPU mode.
+/// Resolve the speech model key for Quality dropdown index `tier_idx` under `lang` & GPU/CPU mode.
 #[must_use]
 pub fn quality_tier_model_key_for_hardware(lang: &str, tier_idx: i32, use_gpu: bool) -> &'static str {
     let tiers = quality_tiers_for_language_and_hardware(lang, use_gpu);
@@ -96,13 +121,13 @@ pub fn quality_tier_model_key_for_hardware(lang: &str, tier_idx: i32, use_gpu: b
     tiers[idx].0
 }
 
-/// Resolve the Whisper model key for Quality dropdown index `tier_idx` (`0..=3`) under `lang` (GPU default).
+/// Resolve the speech model key for Quality dropdown index `tier_idx` under `lang` (GPU default).
 #[must_use]
 pub fn quality_tier_model_key(lang: &str, tier_idx: i32) -> &'static str {
     quality_tier_model_key_for_hardware(lang, tier_idx, true)
 }
 
-/// Map any active Whisper `model_key` to its corresponding Quality index under `lang` & GPU/CPU mode.
+/// Map any active speech `model_key` to its corresponding Quality index under `lang` & GPU/CPU mode.
 #[must_use]
 pub fn quality_tier_index_for_model_and_hardware(
     lang: &str,
@@ -115,68 +140,300 @@ pub fn quality_tier_index_for_model_and_hardware(
     }
     let max_idx = tiers.len().saturating_sub(1) as i32;
     let fallback = match model_key {
-        "tiny" | "base" | "base-q5" | "small.en-q5" => 0,
-        "small-q5" | "distil-small.en" | "medium" => 1,
-        "small" | "large-v3-turbo-q5" | "distil-medium.en" | "large-v3-turbo" => 2,
-        "large-v3" | "distil-large-v3" => 3,
-        _ => 1,
+        "moonshine-base.en" | "small-q5" => 0,
+        "small.en-q5" if !use_gpu => 1,
+        "small.en-q5" => 0,
+        "large-v3-turbo-q5" if use_gpu => 1,
+        "large-v3-turbo-q5" | "large-v3-turbo" | "parakeet-tdt-v2" | "parakeet-tdt-v3" => max_idx,
+        _ => 0,
     };
     fallback.min(max_idx)
 }
 
-/// Map any active Whisper `model_key` to its corresponding `0..=3` Quality index under `lang` (GPU default).
+/// Map any active speech `model_key` to its corresponding Quality index under `lang` (GPU default).
 #[must_use]
 pub fn quality_tier_index_for_model(lang: &str, model_key: &str) -> i32 {
     quality_tier_index_for_model_and_hardware(lang, model_key, true)
 }
 
-/// Return the General Quality tier label (`"Fast"`, `"Balanced"`, `"High"`, `"Best"`) linked to
-/// `model_key` for the user's current hardware mode, or `""` for models outside that tier set.
+/// Return the Quality tier label (`"Compact"`, `"Fast"`, `"Balanced"`, `"Best"`) shown on
+/// each speech model card and matched by the Models tab Quality filter.
 #[must_use]
 pub fn model_quality_tier_for_hardware(model_key: &str, use_gpu: bool) -> &'static str {
     match model_key {
-        "small.en-q5" => "Fast",
-        "distil-small.en" => "Balanced",
-        "distil-medium.en" => "High",
-        "distil-large-v3" => "Best",
-        "large-v3-turbo-q5" if use_gpu => "Fast",
-        "medium" if use_gpu => "Balanced",
-        "large-v3-turbo" if use_gpu => "High",
-        "large-v3" if use_gpu => "Best",
-        "base-q5" if !use_gpu => "Fast",
-        "small-q5" if !use_gpu => "Balanced",
-        "small" if !use_gpu => "High",
+        "small.en-q5" | "small-q5" => "Compact",
+        "moonshine-base.en" => "Fast",
+        "large-v3-turbo-q5" => "Balanced",
+        "large-v3-turbo" | "parakeet-tdt-v2" => "Best",
+        "parakeet-tdt-v3" => {
+            if use_gpu {
+                "Fast"
+            } else {
+                "Best"
+            }
+        }
         _ => "",
     }
 }
 
-/// Return the General Quality tier label (`"Fast"`, `"Balanced"`, `"High"`, `"Best"`) linked to
-/// `model_key` (GPU default).
+/// Return the Quality tier label linked to `model_key` (GPU default).
 #[must_use]
 pub fn model_quality_tier(model_key: &str) -> &'static str {
     model_quality_tier_for_hardware(model_key, true)
 }
 
+/// Short one-line capability tagline for each speech model card.
+#[must_use]
+pub fn model_tagline(model_key: &str) -> &'static str {
+    match model_key {
+        "parakeet-tdt-v2" => "Top CPU English accuracy · blazing ~480ms response without a GPU",
+        "moonshine-base.en" => "Light and snappy English on any laptop CPU (~336ms)",
+        "small.en-q5" => "Smallest English download · light 181 MB fit for older PCs",
+        "large-v3-turbo-q5" => "Fast everyday 21-language GPU default · 3x smaller with ~99.5% accuracy",
+        "large-v3-turbo" => "Full uncompressed 21-language weights · maximum nuance on 6 GB+ GPUs",
+        "parakeet-tdt-v3" => "Fast ~700ms CPU dictation across 13 verified European languages",
+        "small-q5" => "Compact 181 MB multilingual fallback · runs across all 21 languages",
+        _ => "Offline speech recognition model",
+    }
+}
+
+/// Short display name for a local proofreading LLM key (e.g. `"Qwen3 1.7B"`).
+#[must_use]
+pub fn proofread_model_short_name(model_key: &str) -> String {
+    proofread_model_info(model_key)
+        .map(|m| m.name.to_owned())
+        .unwrap_or_else(|| model_key.to_owned())
+}
+
+/// Map `Settings::proofread_mode` to the 2-segment UI tab index (`0` = Light Fix, `1` = Clear & Concise).
+#[must_use]
+pub fn proofread_mode_index(mode: &str) -> i32 {
+    if normalize_proofread_mode(mode) == "clear" {
+        1
+    } else {
+        0
+    }
+}
+
+/// Map the 2-segment Proofread Style tab index back to a `Settings::proofread_mode` string.
+#[must_use]
+pub fn proofread_mode_key(idx: i32) -> &'static str {
+    if idx == 1 { "clear" } else { "light" }
+}
+
+/// Human-friendly status subtitle shown below the `AI Proofread` toggle in General & Settings.
+#[must_use]
+pub fn proofread_status_text(
+    enabled: bool,
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    download_detail: &str,
+    error_key: Option<&str>,
+) -> String {
+    let name = proofread_model_short_name(selected_key);
+    let size = proofread_model_info(selected_key)
+        .map(|m| model_size_label(m.size_mb))
+        .unwrap_or_default();
+    if let Some(dk) = downloading_key {
+        let dl_name = proofread_model_short_name(dk);
+        if download_detail.trim().is_empty() {
+            return format!("Downloading {dl_name}…");
+        }
+        return format!("{dl_name} · {download_detail}");
+    }
+    if let Some(ek) = error_key {
+        return format!(
+            "Couldn't download {}. Try again in Models -> Proofread",
+            proofread_model_short_name(ek)
+        );
+    }
+    if cached_keys.contains(&selected_key) {
+        if enabled {
+            format!("Fixes typos & self-corrections locally · Using {name}")
+        } else {
+            format!("Fix typos & self-corrections offline · {name} ready")
+        }
+    } else if enabled {
+        format!("Model not downloaded yet · {name} ({size})")
+    } else {
+        format!("Fix typos & self-corrections offline · downloads {name} ({size})")
+    }
+}
+
 /// Classify a speech model into GPU-first (`true`) vs CPU-friendly (`false`) along with a plain
-/// hover explanation for the Models tab hardware icon.
+/// hover explanation (including technical engine/weight ID) for the Models tab hardware icon.
 #[must_use]
 pub fn model_hardware_meta(model_key: &str) -> (bool, &'static str) {
     match model_key {
-        "distil-large-v3" => (true, "GPU model — fastest on a 6 GB+ dedicated graphics card"),
-        "distil-medium.en" => (true, "GPU model — smooth on a 4 GB+ dedicated graphics card"),
-        "large-v3-turbo" => (true, "GPU model — fastest on a 6 GB+ dedicated graphics card"),
-        "large-v3-turbo-q5" => (true, "GPU model — compact quantized fit for 4 GB+ GPUs"),
-        "medium" => (true, "GPU model — classic full-precision Whisper Medium"),
-        "large-v3" => (true, "GPU model — largest Whisper model (8 GB+ VRAM recommended)"),
-        "distil-small.en" => (false, "CPU model — runs smoothly on processor or GPU"),
-        "small.en-q5" => (false, "CPU model — quantized English tuned for fast processor speed"),
-        "small-q5" => (false, "CPU model — quantized multilingual tuned for fast CPU speed"),
-        "base-q5" => (false, "CPU model — ultra-lightweight for any laptop or older CPU"),
-        "small" => (false, "CPU model — standard full-precision multilingual"),
-        "base" => (false, "CPU model — lightweight standard multilingual"),
-        "tiny" => (false, "CPU model — smallest, fastest multilingual model"),
-        _ => (false, "CPU model — runs on standard processors"),
+        "large-v3-turbo-q5" => (
+            true,
+            "GPU model (Whisper Large v3 Turbo Q5): fast everyday 21-language model for 4 GB+ GPUs (547 MB)",
+        ),
+        "large-v3-turbo" => (
+            true,
+            "GPU model (Whisper Large v3 Turbo): full-precision 21-language weights for 6 GB+ GPUs (1.5 GB)",
+        ),
+        "parakeet-tdt-v2" => (
+            false,
+            "CPU model (Parakeet TDT v2 ONNX): blazing ~480ms English on laptops, no GPU needed",
+        ),
+        "parakeet-tdt-v3" => (
+            false,
+            "CPU model (Parakeet TDT v3 ONNX): fast ~700ms across 13 verified European languages",
+        ),
+        "moonshine-base.en" => (
+            false,
+            "CPU model (Moonshine Base EN ONNX): fast ~336ms light English on any laptop",
+        ),
+        "small.en-q5" => (
+            false,
+            "CPU/GPU model (Whisper Small EN Q5): smallest 181 MB English download",
+        ),
+        "small-q5" => (
+            false,
+            "CPU/GPU model (Whisper Small Q5): compact 181 MB multilingual fallback for CPUs",
+        ),
+        _ => (false, "CPU model: runs on standard processors"),
     }
+}
+
+/// Build the `(short_label, hover_tooltip)` pair for a model's language coverage.
+///
+/// Single-language (`English`) models return an empty tooltip so no redundant popup opens on hover;
+/// multi-language models (`13 EU langs`, `21 langs`) return the full human-readable language list.
+#[must_use]
+pub fn model_languages_meta(model_key: &str) -> (String, String) {
+    if is_english_only_model(model_key) {
+        return ("English".to_owned(), String::new());
+    }
+    if model_key == "parakeet-tdt-v3" {
+        let mut names: Vec<&str> = PARAKEET_V3_LANGUAGES
+            .iter()
+            .filter_map(|code| supported_language_name(code))
+            .collect();
+        names.sort_unstable();
+        let count = names.len();
+        return (
+            format!("{count} EU langs"),
+            format!("{count} European languages:\n{}", names.join(", ")),
+        );
+    }
+    let names: Vec<&str> = LANGUAGE_TIERS.iter().map(|l| l.name).collect();
+    let count = names.len();
+    (
+        format!("{count} langs"),
+        format!("{count} supported languages:\n{}", names.join(", ")),
+    )
+}
+
+/// Multi-parameter filter state for the Models -> Speech view.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SpeechModelFilter {
+    /// `0` = All languages, `1` = Matches current language, `2` = English only,
+    /// `3` = European (13 langs), `4` = Global (21 langs).
+    pub lang_mode: i32,
+    pub quality_compact: bool,
+    pub quality_fast: bool,
+    pub quality_balanced: bool,
+    pub quality_best: bool,
+    pub downloaded_only: bool,
+    pub compatible_only: bool,
+}
+
+impl SpeechModelFilter {
+    /// Count of active filter criteria (used for the `Filter (N)` badge next to `Engine: Auto`).
+    #[must_use]
+    pub const fn active_count(self) -> i32 {
+        let mut n = 0;
+        if self.lang_mode > 0 {
+            n += 1;
+        }
+        if self.quality_compact {
+            n += 1;
+        }
+        if self.quality_fast {
+            n += 1;
+        }
+        if self.quality_balanced {
+            n += 1;
+        }
+        if self.quality_best {
+            n += 1;
+        }
+        if self.downloaded_only {
+            n += 1;
+        }
+        if self.compatible_only {
+            n += 1;
+        }
+        n
+    }
+
+    #[must_use]
+    pub const fn is_active(self) -> bool {
+        self.active_count() > 0
+    }
+}
+
+/// Filter speech `ModelCardItem` entries by language scope, quality tier checkboxes, download status,
+/// and hardware/language compatibility.
+#[must_use]
+pub fn filter_speech_model_cards(
+    cards: Vec<ModelCardItem>,
+    filter: SpeechModelFilter,
+    active_lang: &str,
+) -> Vec<ModelCardItem> {
+    if !filter.is_active() {
+        return cards;
+    }
+    let any_quality = filter.quality_compact
+        || filter.quality_fast
+        || filter.quality_balanced
+        || filter.quality_best;
+    let norm_lang = active_lang.trim().to_ascii_lowercase();
+
+    cards
+        .into_iter()
+        .filter(|card| {
+            let key = card.key.as_str();
+            let lang_ok = match filter.lang_mode {
+                1 => {
+                    if card.is_english_only {
+                        norm_lang.is_empty() || norm_lang == "en"
+                    } else if key == "parakeet-tdt-v3" {
+                        norm_lang.is_empty() || is_parakeet_v3_language(&norm_lang)
+                    } else {
+                        true
+                    }
+                }
+                2 => card.is_english_only,
+                3 => key == "parakeet-tdt-v3",
+                4 => !card.is_english_only && key != "parakeet-tdt-v3",
+                _ => true,
+            };
+            if !lang_ok {
+                return false;
+            }
+            if any_quality {
+                let tier = card.quality_tier.as_str();
+                let q_ok = (filter.quality_compact && tier == "Compact")
+                    || (filter.quality_fast && tier == "Fast")
+                    || (filter.quality_balanced && tier == "Balanced")
+                    || (filter.quality_best && tier == "Best");
+                if !q_ok {
+                    return false;
+                }
+            }
+            if filter.downloaded_only && !card.is_cached {
+                return false;
+            }
+            if filter.compatible_only && !card.hardware_warning.is_empty() {
+                return false;
+            }
+            true
+        })
+        .collect()
 }
 
 /// View-model state for the General tab's language-linked Quality dropdown & inline download status.
@@ -185,6 +442,7 @@ pub struct QualityPickerState {
     pub options: Vec<QualityOption>,
     pub current_index: i32,
     pub detail_text: String,
+    pub warning_text: String,
     pub is_downloading: bool,
     pub download_progress: f32,
     pub has_error: bool,
@@ -216,23 +474,21 @@ pub fn build_quality_picker_state_for_engine(
             ..specs
         }
     };
-    let recommended = if lang.eq_ignore_ascii_case("en") {
-        recommend_english_model_for_specs(eff_specs).unwrap_or("small.en-q5")
-    } else {
-        recommend_multilingual_model_for_specs(eff_specs)
-    };
+    let recommended = recommend_model_for_specs(eff_specs, lang);
 
     let options: Vec<QualityOption> = tiers
         .iter()
         .map(|&(key, tier_name, _)| {
             let is_cached = cached_keys.contains(&key);
             let is_downloading = downloading_key == Some(key) && !is_cached;
+            let hw_warn = speech_model_suitability_warning(key, lang, eff_specs, use_gpu);
             QualityOption {
                 label: tier_name.into(),
                 model_name: model_short_name(key).into(),
                 is_recommended: key == recommended,
                 is_cached,
                 is_downloading,
+                hardware_warning: hw_warn.into(),
             }
         })
         .collect();
@@ -265,20 +521,23 @@ pub fn build_quality_picker_state_for_engine(
         }
     } else if has_error {
         format!(
-            "Couldn't download {} — pick again to retry",
+            "Couldn't download {}. Pick again to retry",
             model_short_name(shown_key)
         )
     } else if loading_key == Some(selected_key) {
         format!("Loading {}…", model_short_name(selected_key))
     } else {
-        // Model name is already shown inline inside the Quality dropdown (`Best — Distil Large v3`).
+        // Model name is already shown inline inside the Quality dropdown (`Best · Distil Large v3`).
         String::new()
     };
+
+    let warning_text = speech_model_suitability_warning(shown_key, lang, eff_specs, use_gpu);
 
     QualityPickerState {
         options,
         current_index,
         detail_text,
+        warning_text,
         is_downloading,
         download_progress: if is_downloading {
             download_progress.clamp(0.0, 1.0)
@@ -348,6 +607,7 @@ pub fn sync_quality_picker_to_window_for_engine(
     window.set_quality_options(ModelRc::new(VecModel::from(q.options)));
     window.set_quality_index(q.current_index);
     window.set_quality_detail(q.detail_text.into());
+    window.set_quality_warning(q.warning_text.into());
     window.set_quality_downloading(q.is_downloading);
     window.set_quality_download_progress(q.download_progress);
     window.set_quality_has_error(q.has_error);
@@ -401,10 +661,13 @@ pub fn model_size_label(size_mb: u64) -> String {
 /// Hardware summary banner text for the Models tab, reflecting real probed PC specs.
 pub fn hardware_summary_for_specs(specs: HardwareSpecs, gpu_name: Option<&str>) -> String {
     let vram_gb = (specs.gpu_vram_mb as f64) / 1024.0;
-    let ram_str = specs
-        .available_ram_mb
-        .map(|mb| format!(" · {:.0} GB RAM available", (mb as f64) / 1024.0))
-        .unwrap_or_default();
+    let ram_str = if let Some(total_mb) = specs.total_ram_mb {
+        format!(" · {:.0} GB RAM", (total_mb as f64) / 1024.0)
+    } else if let Some(avail_mb) = specs.available_ram_mb {
+        format!(" · {:.0} GB RAM available", (avail_mb as f64) / 1024.0)
+    } else {
+        String::new()
+    };
     let gpu_label = gpu_name
         .map(str::trim)
         .filter(|n| !n.is_empty())
@@ -412,23 +675,23 @@ pub fn hardware_summary_for_specs(specs: HardwareSpecs, gpu_name: Option<&str>) 
 
     match specs.tier() {
         HardwareTier::GpuHigh => format!(
-            "Detected: {gpu_label} ({vram_gb:.0} GB VRAM) — full GPU models run fast on this PC."
+            "Detected: {gpu_label} ({vram_gb:.0} GB VRAM). Full GPU models run fast on this PC."
         ),
         HardwareTier::GpuMid => format!(
-            "Detected: {gpu_label} ({vram_gb:.1} GB VRAM) — balanced quantized GPU models fit best here."
+            "Detected: {gpu_label} ({vram_gb:.1} GB VRAM). Balanced quantized GPU models fit best here."
         ),
         HardwareTier::GpuEntry => format!(
-            "Detected: {gpu_label} ({vram_gb:.1} GB VRAM) — compact quantized models fit best here."
+            "Detected: {gpu_label} ({vram_gb:.1} GB VRAM). Compact quantized models fit best here."
         ),
         HardwareTier::CpuFast => {
             let simd = if specs.cpu_fast_simd { " · fast SIMD" } else { "" };
             format!(
-                "Detected: {} CPU threads{simd}{ram_str} — smaller quantized models run fastest here.",
+                "Detected: {} CPU threads{simd}{ram_str}. English Ultra & European Fast run fastest here.",
                 specs.cpu_threads
             )
         }
         HardwareTier::CpuLight => format!(
-            "Detected: {} CPU threads{ram_str} — ultra-lightweight Base Q5 is recommended for smooth dictation.",
+            "Detected: {} CPU threads{ram_str}. English Light or Global Compact is recommended for smooth dictation.",
             specs.cpu_threads
         ),
     }
@@ -439,9 +702,28 @@ pub fn hardware_summary_text(hw: HardwareClass) -> String {
     match hw {
         HardwareClass::Gpu => "On this PC, speech models run on your graphics card.".to_owned(),
         HardwareClass::Cpu => {
-            "On this PC, speech models run on the processor — the smaller models are much faster here."
+            "On this PC, speech models run on the processor. English Ultra and European Fast are much faster here."
                 .to_owned()
         }
+    }
+}
+
+/// Human-readable underlying open-source model name and runtime format shown inside the
+/// expandable "Model details" drawer on each Speech and Proofread card.
+pub fn model_source_label(model_key: &str) -> &str {
+    match model_key {
+        "large-v3-turbo-q5" => "OpenAI Whisper Large v3 Turbo (5-bit quantized · whisper.cpp)",
+        "large-v3-turbo" => "OpenAI Whisper Large v3 Turbo (FP16 full precision · whisper.cpp)",
+        "parakeet-tdt-v2" => "NVIDIA Parakeet TDT 0.6B v2 (INT8 ONNX · sherpa-onnx)",
+        "parakeet-tdt-v3" => "NVIDIA Parakeet TDT 0.6B v3 (INT8 ONNX · sherpa-onnx)",
+        "moonshine-base.en" => "Useful Sensors Moonshine Base EN (INT8 ONNX · sherpa-onnx)",
+        "small-q5" => "OpenAI Whisper Small (5-bit quantized · whisper.cpp)",
+        "small.en-q5" => "OpenAI Whisper Small English (5-bit quantized · whisper.cpp)",
+        "qwen3-1.7b" => "Qwen3 1.7B (GGUF Q4_K_M · llama.cpp)",
+        "qwen3-4b" => "Qwen3 4B (GGUF Q4_K_M · llama.cpp)",
+        "qwen2.5-1.5b" => "Qwen2.5 1.5B Instruct (GGUF Q4_K_M · llama.cpp)",
+        "qwen3-0.6b" => "Qwen3 0.6B (GGUF Q4_K_M · llama.cpp)",
+        _ => model_key,
     }
 }
 
@@ -456,7 +738,7 @@ pub fn build_model_cards_for_specs(
     download_detail: &str,
     error_key: Option<&str>,
     specs: HardwareSpecs,
-    _lang: &str,
+    lang: &str,
 ) -> Vec<ModelCardItem> {
     let rec_en = recommend_english_model_for_specs(specs);
     let rec_ml = recommend_multilingual_model_for_specs(specs);
@@ -492,19 +774,12 @@ pub fn build_model_cards_for_specs(
                 0.0
             };
 
-            let lang_kind = if m.english_only {
-                "English"
-            } else {
-                "Multilingual"
-            };
+            let (lang_label, lang_tooltip) = model_languages_meta(m.key);
             let quality_tier = model_quality_tier_for_hardware(m.key, specs.gpu_vram_mb > 0);
             let (is_gpu_model, hardware_tooltip) = model_hardware_meta(m.key);
-            let detail = if m.quantized {
-                let q_tag = if is_gpu_model { "Q5 quantized" } else { "Q5 CPU-fast" };
-                format!("{lang_kind} · {} · {q_tag}", model_size_label(m.size_mb))
-            } else {
-                format!("{lang_kind} · {}", model_size_label(m.size_mb))
-            };
+            let size_label = model_size_label(m.size_mb);
+            let scope_label = lang_label.clone();
+            let detail = size_label.clone();
             let is_recommended = if m.english_only {
                 rec_en == Some(m.key)
             } else {
@@ -516,15 +791,25 @@ pub fn build_model_cards_for_specs(
                 ""
             };
             let card_download_detail = if is_downloading { download_detail } else { "" };
+            let use_gpu = specs.hardware_class() == HardwareClass::Gpu;
+            let hardware_warning = speech_model_suitability_warning(m.key, lang, specs, use_gpu);
 
             ModelCardItem {
                 key: m.key.into(),
                 name: model_short_name(m.key).into(),
                 detail: detail.into(),
+                size_label: size_label.into(),
+                scope_label: scope_label.into(),
+                lang_label: lang_label.into(),
+                lang_tooltip: lang_tooltip.into(),
+                tagline: model_tagline(m.key).into(),
                 recommendation: recommendation.into(),
                 quality_tier: quality_tier.into(),
                 is_gpu_model,
                 hardware_tooltip: hardware_tooltip.into(),
+                hardware_warning: hardware_warning.into(),
+                source_model: model_source_label(m.key).into(),
+                source_url: m.browse_url().into(),
                 is_english_only: m.english_only,
                 is_selected,
                 is_cached,
@@ -537,6 +822,119 @@ pub fn build_model_cards_for_specs(
             }
         })
         .collect()
+}
+
+/// Build Slint `ModelCardItem` rows for all 4 local AI proofreading models (GPU first, then CPU).
+#[allow(clippy::too_many_arguments)]
+pub fn build_proofread_model_cards_for_specs(
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    loading_key: Option<&str>,
+    progress: f32,
+    download_detail: &str,
+    error_key: Option<&str>,
+    specs: HardwareSpecs,
+) -> Vec<ModelCardItem> {
+    let recommended = recommend_proofread_model_for_specs(specs);
+    let mut cards: Vec<ModelCardItem> = PROOFREAD_MODELS
+        .iter()
+        .map(|m| {
+            let is_cached = cached_keys.contains(&m.key);
+            let is_downloading = downloading_key == Some(m.key) && !is_cached;
+            let is_loading = loading_key == Some(m.key) && is_cached && !is_downloading;
+            let is_selected = m.key == selected_key && is_cached && !is_downloading;
+            let has_error = error_key == Some(m.key) && !is_cached;
+
+            let status_text = if has_error {
+                "Failed"
+            } else if is_downloading {
+                "Downloading…"
+            } else if is_loading {
+                "Loading…"
+            } else if is_selected {
+                "Active"
+            } else if is_cached {
+                "Ready"
+            } else {
+                "Not downloaded"
+            };
+
+            let card_progress = if is_downloading {
+                progress.clamp(0.0, 1.0)
+            } else if is_cached {
+                1.0
+            } else {
+                0.0
+            };
+
+            let size_label = model_size_label(m.size_mb);
+            let (lang_label, lang_tooltip) = model_languages_meta(m.key);
+            let scope_label = lang_label.clone();
+            let detail = size_label.clone();
+            let recommendation = if m.key == recommended {
+                "Recommended for this PC"
+            } else {
+                ""
+            };
+            let card_download_detail = if is_downloading { download_detail } else { "" };
+            let use_gpu = specs.gpu_vram_mb > 0;
+            let hardware_warning = proofread_model_hardware_warning(m.key, specs, use_gpu);
+
+            ModelCardItem {
+                key: m.key.into(),
+                name: m.name.into(),
+                detail: detail.into(),
+                size_label: size_label.into(),
+                scope_label: scope_label.into(),
+                lang_label: lang_label.into(),
+                lang_tooltip: lang_tooltip.into(),
+                tagline: m.tagline.into(),
+                recommendation: recommendation.into(),
+                quality_tier: m.quality_tier.into(),
+                is_gpu_model: m.is_gpu_model,
+                hardware_tooltip: m.hardware_tooltip.into(),
+                hardware_warning: hardware_warning.into(),
+                source_model: model_source_label(m.key).into(),
+                source_url: m.browse_url.into(),
+                is_english_only: false,
+                is_selected,
+                is_cached,
+                is_downloading,
+                is_loading,
+                has_error,
+                progress: card_progress,
+                status_text: status_text.into(),
+                download_detail: card_download_detail.into(),
+            }
+        })
+        .collect();
+    cards.sort_by_key(|c| !c.is_gpu_model);
+    cards
+}
+
+/// Build Slint `ModelCardItem` rows for all 4 local AI proofreading models (coarse hardware wrapper).
+#[allow(clippy::too_many_arguments)]
+pub fn build_proofread_model_cards(
+    selected_key: &str,
+    cached_keys: &[&str],
+    downloading_key: Option<&str>,
+    loading_key: Option<&str>,
+    progress: f32,
+    download_detail: &str,
+    error_key: Option<&str>,
+    hw: HardwareClass,
+) -> Vec<ModelCardItem> {
+    build_proofread_model_cards_for_specs(
+        selected_key,
+        cached_keys,
+        downloading_key,
+        loading_key,
+        progress,
+        download_detail,
+        error_key,
+        HardwareSpecs::from_class(hw),
+    )
 }
 
 /// Build Slint `ModelCardItem` rows for all supported Whisper models.
@@ -565,22 +963,25 @@ pub fn build_model_cards(
     )
 }
 
-/// Split model cards into `(english_optimized, multilingual)`, ordering GPU models first and CPU
-/// models second (with linked Quality-tier models first inside each hardware group).
-///
-/// Legacy unquantized `base` (290 MB) and `tiny` (150 MB) are superseded by `base-q5` (60 MB) and
-/// `small-q5` (190 MB), so they are omitted from the Models grid unless already cached or active.
+/// Split speech model cards into `(gpu_models, cpu_models)`, ordered best-first inside each
+/// hardware group (`Large v3 Turbo Q5` first in GPU; fast ONNX models before Q5 fallbacks in CPU).
 pub fn split_model_cards(cards: Vec<ModelCardItem>) -> (Vec<ModelCardItem>, Vec<ModelCardItem>) {
-    let (mut en, mut ml): (Vec<_>, Vec<_>) = cards
-        .into_iter()
-        .filter(|c| {
-            let legacy_cpu = matches!(c.key.as_str(), "base" | "tiny");
-            !legacy_cpu || c.is_cached || c.is_selected || c.is_downloading
-        })
-        .partition(|c| c.is_english_only);
-    en.sort_by_key(|c| (!c.is_gpu_model, c.quality_tier.is_empty()));
-    ml.sort_by_key(|c| (!c.is_gpu_model, c.quality_tier.is_empty()));
-    (en, ml)
+    let (mut gpu, mut cpu): (Vec<_>, Vec<_>) = cards.into_iter().partition(|c| c.is_gpu_model);
+    let rank = |key: &str| -> usize {
+        match key {
+            "large-v3-turbo-q5" => 0,
+            "large-v3-turbo" => 1,
+            "parakeet-tdt-v2" => 0,
+            "parakeet-tdt-v3" => 1,
+            "moonshine-base.en" => 2,
+            "small-q5" => 3,
+            "small.en-q5" => 4,
+            _ => 99,
+        }
+    };
+    gpu.sort_by_key(|c| rank(c.key.as_str()));
+    cpu.sort_by_key(|c| rank(c.key.as_str()));
+    (gpu, cpu)
 }
 
 /// Format a Unix epoch timestamp (seconds) as `YYYY-MM-DD HH:MM` in UTC.
@@ -654,6 +1055,7 @@ pub fn build_history_rows_with_trash_meta(
                 timestamp_text: format_timestamp_local(e.ts).into(),
                 meta_text: meta_parts.join("  ·  ").into(),
                 text: e.text.clone().into(),
+                original_text: e.original_text.clone().unwrap_or_default().into(),
                 paste_failed: e.paste_failed,
                 trash_expiry_text: trash_expiry_text.into(),
             }
@@ -691,6 +1093,9 @@ pub fn filter_history_entries(
                 return true;
             }
             e.text.to_lowercase().contains(&q)
+                || e.original_text
+                    .as_deref()
+                    .is_some_and(|orig| orig.to_lowercase().contains(&q))
                 || format_timestamp_local(e.ts).to_lowercase().contains(&q)
                 || format_timestamp_utc(e.ts).to_lowercase().contains(&q)
         })
@@ -727,21 +1132,21 @@ pub fn format_hotkey_display(hotkey: &str) -> String {
         .join(" + ")
 }
 
-/// Return the warning text when a non-English language is paired with an English-only model.
+/// Return the warning text when the active speech model is incompatible with or weak on `language`.
 pub fn language_warning_text_for_specs(
     language: &str,
     model_size: &str,
     specs: HardwareSpecs,
 ) -> String {
-    if language == "en" || !is_english_only_model(model_size) {
-        return String::new();
+    if language != "en" && is_english_only_model(model_size) {
+        let lang_name = supported_language_name(language).unwrap_or(language);
+        let rec = recommend_model_for_specs(specs, language);
+        let rec_label = model_short_name(rec);
+        return format!(
+            "The current speech model only understands English. For {lang_name}, choose {rec_label} in Eqho → Models."
+        );
     }
-    let lang_name = supported_language_name(language).unwrap_or(language);
-    let rec = recommend_model_for_specs(specs, language);
-    let rec_label = model_short_name(rec);
-    format!(
-        "The current speech model only understands English. For {lang_name}, choose {rec_label} in Eqho → Models."
-    )
+    speech_model_language_warning(model_size, language)
 }
 
 /// Return the warning text when a non-English language is paired with an English-only model.
@@ -755,7 +1160,7 @@ pub fn status_summary_title(is_dictating: bool, hotkey: &str) -> String {
     if is_dictating {
         format!("Listening… (press {hk} to stop)")
     } else {
-        format!("Ready — press {hk} to dictate")
+        format!("Ready · press {hk} to dictate")
     }
 }
 
@@ -805,7 +1210,7 @@ pub fn format_paste_rules_text(map: &BTreeMap<String, String>) -> String {
         .join("\n")
 }
 
-/// Display names for all 99 supported Whisper languages in tier order.
+/// Display names for all 21 verified languages in tier order.
 pub fn language_display_names() -> Vec<String> {
     LANGUAGE_TIERS
         .iter()
@@ -813,16 +1218,60 @@ pub fn language_display_names() -> Vec<String> {
         .collect()
 }
 
-/// Build Slint `LanguageOption` rows with crisp country flags for all 99 supported languages.
-pub fn build_language_options() -> Vec<LanguageOption> {
-    LANGUAGE_TIERS
-        .iter()
-        .map(|e| LanguageOption {
-            code: e.code.into(),
-            label: e.name.into(),
-            flag: flag_image_for_language(e.code),
+/// Ordered 21 verified languages with user-starred `favorites` pinned to the top (in favorite
+/// order), followed by remaining languages in canonical tier order.
+pub fn ordered_languages_with_favorites(
+    favorites: &[String],
+) -> Vec<&'static eqho_core::settings::LanguageEntry> {
+    let mut fav_codes: Vec<String> = Vec::with_capacity(favorites.len());
+    for raw in favorites {
+        let code = raw.trim().to_ascii_lowercase();
+        if !code.is_empty() && !fav_codes.contains(&code) {
+            fav_codes.push(code);
+        }
+    }
+    if fav_codes.is_empty() {
+        return LANGUAGE_TIERS.iter().collect();
+    }
+    let mut out = Vec::with_capacity(LANGUAGE_TIERS.len());
+    for fav in &fav_codes {
+        if let Some(entry) = LANGUAGE_TIERS
+            .iter()
+            .find(|e| e.code.eq_ignore_ascii_case(fav))
+        {
+            out.push(entry);
+        }
+    }
+    for entry in LANGUAGE_TIERS {
+        if !fav_codes.iter().any(|f| entry.code.eq_ignore_ascii_case(f)) {
+            out.push(entry);
+        }
+    }
+    out
+}
+
+/// Build Slint `LanguageOption` rows with crisp country flags for all 21 verified languages,
+/// with starred `favorites` pinned at the top.
+pub fn build_language_options_with_favorites(favorites: &[String]) -> Vec<LanguageOption> {
+    ordered_languages_with_favorites(favorites)
+        .into_iter()
+        .map(|e| {
+            let is_favorite = favorites
+                .iter()
+                .any(|f| f.trim().eq_ignore_ascii_case(e.code));
+            LanguageOption {
+                code: e.code.into(),
+                label: e.name.into(),
+                flag: flag_image_for_language(e.code),
+                is_favorite,
+            }
         })
         .collect()
+}
+
+/// Build Slint `LanguageOption` rows with crisp country flags for all 21 verified languages.
+pub fn build_language_options() -> Vec<LanguageOption> {
+    build_language_options_with_favorites(&[])
 }
 
 /// Build onboarding Step 4 recommended model copy: `(summary, browser_viewable_url)`.
@@ -845,7 +1294,7 @@ pub fn onboarding_model_copy_for_key(model_key: &str) -> (String, String) {
     (summary, url)
 }
 
-/// Build 4 curated light-to-heavy model choices for Onboarding Step 4 tailored to language & real PC specs.
+/// Build curated light-to-heavy model choices for Onboarding Step 4 tailored to language & real PC specs.
 pub fn build_onboarding_model_options_for_specs(
     specs: HardwareSpecs,
     lang: &str,
@@ -853,19 +1302,48 @@ pub fn build_onboarding_model_options_for_specs(
     cached_keys: &[&str],
 ) -> Vec<OnboardingModelOption> {
     let recommended = recommend_model_for_specs(specs, lang);
-    let picks: [(&str, &str); 4] = if lang == "en" {
-        [
-            ("base-q5", "Lightest & fastest — works on any CPU"),
-            ("small.en-q5", "Fast & accurate on CPU, small footprint"),
-            ("large-v3-turbo-q5", "Balanced — near-top accuracy, 3× lighter"),
-            ("distil-large-v3", "Highest accuracy — best with a GPU"),
+    let use_gpu = specs.hardware_class() == HardwareClass::Gpu;
+    let is_parakeet_eu = is_parakeet_v3_language(lang);
+    let picks: Vec<(&str, &str)> = if lang == "en" {
+        if use_gpu {
+            vec![
+                ("moonshine-base.en", "Fast light English on any CPU (~336ms)"),
+                ("small.en-q5", "Compact 181 MB Whisper English for 2 GB GPUs"),
+                ("large-v3-turbo-q5", "Primary GPU pick: top accuracy in 547 MB"),
+                ("large-v3-turbo", "Full-precision 1.5 GB weights for 6 GB+ GPUs"),
+            ]
+        } else {
+            vec![
+                ("moonshine-base.en", "Fast & light English on any CPU (~336ms)"),
+                ("small.en-q5", "Compact 181 MB Whisper English"),
+                ("parakeet-tdt-v2", "Best CPU speed & accuracy (~480ms)"),
+            ]
+        }
+    } else if use_gpu {
+        if is_parakeet_eu {
+            vec![
+                ("small-q5", "Compact 181 MB Whisper for 2 GB GPUs or CPU"),
+                ("parakeet-tdt-v3", "Fast ~700ms CPU engine (13 European languages)"),
+                ("large-v3-turbo-q5", "Primary GPU pick: top 21-language accuracy"),
+                ("large-v3-turbo", "Full-precision 1.5 GB weights for 6 GB+ GPUs"),
+            ]
+        } else {
+            vec![
+                ("small-q5", "Compact 181 MB Whisper for 2 GB GPUs or CPU"),
+                ("large-v3-turbo-q5", "Primary GPU pick: top 21-language accuracy"),
+                ("large-v3-turbo", "Full-precision 1.5 GB weights for 6 GB+ GPUs"),
+            ]
+        }
+    } else if is_parakeet_eu {
+        vec![
+            ("small-q5", "Compact 181 MB Whisper across 21 languages"),
+            ("parakeet-tdt-v3", "Blazing ~700ms CPU speed (13 European languages)"),
+            ("large-v3-turbo-q5", "Highest accuracy (best with a dedicated GPU)"),
         ]
     } else {
-        [
-            ("base-q5", "Lightest & fastest multilingual — any CPU"),
-            ("small-q5", "Fast multilingual on CPU, small footprint"),
-            ("large-v3-turbo-q5", "Balanced — high accuracy, 3× lighter"),
-            ("large-v3-turbo", "Highest multilingual accuracy — best with GPU"),
+        vec![
+            ("small-q5", "Compact 181 MB Whisper on CPU"),
+            ("large-v3-turbo-q5", "Highest accuracy (best with a dedicated GPU)"),
         ]
     };
 
@@ -879,6 +1357,7 @@ pub fn build_onboarding_model_options_for_specs(
         .iter()
         .filter_map(|&(key, tagline)| {
             let info = model_info(key)?;
+            let hw_warn = speech_model_suitability_warning(info.key, lang, specs, use_gpu);
             Some(OnboardingModelOption {
                 key: info.key.into(),
                 name: model_short_name(info.key).into(),
@@ -888,6 +1367,7 @@ pub fn build_onboarding_model_options_for_specs(
                 is_recommended: info.key == recommended,
                 is_selected: info.key == active_key,
                 is_cached: cached_keys.contains(&info.key),
+                hardware_warning: hw_warn.into(),
             })
         })
         .collect()
@@ -908,20 +1388,30 @@ pub fn build_onboarding_model_options(
     )
 }
 
+/// Find the dropdown index for a language code given favorite ordering (defaults to `0`).
+pub fn language_index_for_code_with_favorites(code: &str, favorites: &[String]) -> i32 {
+    ordered_languages_with_favorites(favorites)
+        .iter()
+        .position(|e| e.code.eq_ignore_ascii_case(code))
+        .unwrap_or(0) as i32
+}
+
+/// Resolve a language code from a dropdown index given favorite ordering (defaults to `"en"`).
+pub fn language_code_for_index_with_favorites(idx: i32, favorites: &[String]) -> &'static str {
+    ordered_languages_with_favorites(favorites)
+        .get(idx.max(0) as usize)
+        .map(|e| e.code)
+        .unwrap_or("en")
+}
+
 /// Find the dropdown index for a language code (defaults to `0` = English).
 pub fn language_index_for_code(code: &str) -> i32 {
-    LANGUAGE_TIERS
-        .iter()
-        .position(|e| e.code == code)
-        .unwrap_or(0) as i32
+    language_index_for_code_with_favorites(code, &[])
 }
 
 /// Resolve a language code from a dropdown index (defaults to `"en"`).
 pub fn language_code_for_index(idx: i32) -> &'static str {
-    LANGUAGE_TIERS
-        .get(idx.max(0) as usize)
-        .map(|e| e.code)
-        .unwrap_or("en")
+    language_code_for_index_with_favorites(idx, &[])
 }
 
 pub fn overlay_position_index(pos: &str) -> i32 {
@@ -1224,7 +1714,7 @@ pub fn format_active_engine_display(
     let drv = gpu_driver_label();
     if using_gpu {
         if let Some(name) = gpu_name.filter(|n| !n.trim().is_empty()) {
-            format!("GPU ({drv} — {}) · whisper.cpp 1.8.4", name.trim())
+            format!("GPU ({drv}: {}) · whisper.cpp 1.8.4", name.trim())
         } else {
             format!("GPU ({drv}) · whisper.cpp 1.8.4")
         }
@@ -1263,9 +1753,9 @@ pub fn format_active_driver_display(
 pub fn dashboard_window_title(model_key: &str, is_dictating: bool) -> String {
     let model = model_short_name(model_key);
     if is_dictating {
-        format!("Eqho — {model} · Listening…")
+        format!("Eqho · {model} · Listening…")
     } else {
-        format!("Eqho — {model}")
+        format!("Eqho · {model}")
     }
 }
 
@@ -1280,8 +1770,13 @@ pub fn apply_settings_to_window_with_specs(
     window.global::<Theme>().set_dark(is_dark);
     window.set_window_title(dashboard_window_title(&settings.model_size, false).into());
 
-    window.set_language_options(ModelRc::new(VecModel::from(build_language_options())));
-    window.set_language_index(language_index_for_code(&settings.language));
+    window.set_language_options(ModelRc::new(VecModel::from(
+        build_language_options_with_favorites(&settings.favorite_languages),
+    )));
+    window.set_language_index(language_index_for_code_with_favorites(
+        &settings.language,
+        &settings.favorite_languages,
+    ));
     window.set_language_warning(
         language_warning_text_for_specs(&settings.language, &settings.model_size, specs).into(),
     );
@@ -1291,6 +1786,19 @@ pub fn apply_settings_to_window_with_specs(
     window.set_hotkey_mode_index(if settings.hotkey_mode == "hold" { 1 } else { 0 });
     window.set_initial_prompt(settings.initial_prompt.clone().into());
     window.set_format_cleanup(settings.format_cleanup);
+    window.set_proofread_enabled(settings.proofread_enabled);
+    window.set_proofread_mode_index(proofread_mode_index(&settings.proofread_mode));
+    window.set_proofread_status_text(
+        proofread_status_text(
+            settings.proofread_enabled,
+            &settings.proofread_model,
+            &[],
+            None,
+            "",
+            None,
+        )
+        .into(),
+    );
     window.set_sound_feedback(settings.sound_feedback);
     window.set_history_enabled(settings.history_enabled);
     window.set_delivery_mode_index(delivery_mode_index(&settings.delivery_mode));
@@ -1315,6 +1823,7 @@ pub fn apply_settings_to_window_with_specs(
     #[cfg(not(windows))]
     window.set_autostart_label("Start at login".into());
     window.set_analytics_enabled(settings.analytics_enabled);
+    window.set_crash_reports_index(settings.crash_reports.ui_index());
 
     sync_overlay_settings_to_window(window, settings);
 
@@ -1392,11 +1901,12 @@ mod tests {
                     cpu_threads: 12,
                     cpu_fast_simd: true,
                     available_ram_mb: Some(16 * 1024),
+                    total_ram_mb: Some(32 * 1024),
                 },
                 "en",
-                Some("distil-large-v3"),
-                "large-v3-turbo",
-                "distil-large-v3",
+                None,
+                "large-v3-turbo-q5",
+                "large-v3-turbo-q5",
             ),
             // 6 GB RTX 3060 Laptop reports ~5968 MiB dedicated VRAM and must still get GpuHigh recs.
             (
@@ -1405,11 +1915,12 @@ mod tests {
                     cpu_threads: 16,
                     cpu_fast_simd: true,
                     available_ram_mb: Some(16 * 1024),
+                    total_ram_mb: Some(16 * 1024),
                 },
                 "en",
-                Some("distil-large-v3"),
-                "large-v3-turbo",
-                "distil-large-v3",
+                None,
+                "large-v3-turbo-q5",
+                "large-v3-turbo-q5",
             ),
             (
                 HardwareSpecs {
@@ -1417,9 +1928,10 @@ mod tests {
                     cpu_threads: 8,
                     cpu_fast_simd: true,
                     available_ram_mb: Some(8 * 1024),
+                    total_ram_mb: Some(16 * 1024),
                 },
                 "en",
-                Some("distil-medium.en"),
+                None,
                 "large-v3-turbo-q5",
                 "large-v3-turbo-q5",
             ),
@@ -1429,11 +1941,12 @@ mod tests {
                     cpu_threads: 8,
                     cpu_fast_simd: true,
                     available_ram_mb: Some(16 * 1024),
+                    total_ram_mb: Some(32 * 1024),
                 },
                 "en",
-                Some("small.en-q5"),
-                "small-q5",
-                "small.en-q5",
+                Some("parakeet-tdt-v2"),
+                "parakeet-tdt-v3",
+                "parakeet-tdt-v2",
             ),
             (
                 HardwareSpecs {
@@ -1441,11 +1954,12 @@ mod tests {
                     cpu_threads: 2,
                     cpu_fast_simd: false,
                     available_ram_mb: Some(3072),
+                    total_ram_mb: Some(4096),
                 },
                 "en",
-                None,
-                "base-q5",
-                "base-q5",
+                Some("moonshine-base.en"),
+                "small-q5",
+                "moonshine-base.en",
             ),
         ];
 
@@ -1461,15 +1975,18 @@ mod tests {
                 specs,
                 lang,
             );
-            let (en_cards, ml_cards) = split_model_cards(cards);
-            let rec_en: Vec<_> = en_cards
+            let (gpu_cards, cpu_cards) = split_model_cards(cards);
+            assert_eq!(gpu_cards.len(), 2);
+            assert_eq!(cpu_cards.len(), 5);
+            let all_cards: Vec<_> = gpu_cards.iter().chain(cpu_cards.iter()).collect();
+            let rec_en: Vec<_> = all_cards
                 .iter()
-                .filter(|c| !c.recommendation.is_empty())
+                .filter(|c| c.is_english_only && !c.recommendation.is_empty())
                 .map(|c| c.key.as_str())
                 .collect();
-            let rec_ml: Vec<_> = ml_cards
+            let rec_ml: Vec<_> = all_cards
                 .iter()
-                .filter(|c| !c.recommendation.is_empty())
+                .filter(|c| !c.is_english_only && !c.recommendation.is_empty())
                 .map(|c| c.key.as_str())
                 .collect();
             assert_eq!(rec_en.first().copied(), expected_en);
@@ -1482,17 +1999,35 @@ mod tests {
             assert_eq!(rec_onb[0].key.as_str(), expected_onb);
         }
 
+        // Verify per-(model, language) amber accuracy warnings populate on model cards.
+        let bg_cards = build_model_cards_for_specs(
+            "parakeet-tdt-v3",
+            &["parakeet-tdt-v3", "small-q5"],
+            None,
+            None,
+            0.0,
+            "",
+            None,
+            HardwareSpecs::from_class(HardwareClass::Cpu),
+            "bg",
+        );
+        let small_bg = bg_cards.iter().find(|c| c.key == "small-q5").unwrap();
+        assert!(small_bg.hardware_warning.contains("Bulgarian"));
+        let p3_bg = bg_cards.iter().find(|c| c.key == "parakeet-tdt-v3").unwrap();
+        assert!(p3_bg.hardware_warning.is_empty());
+
         let summary = hardware_summary_for_specs(
             HardwareSpecs {
                 gpu_vram_mb: 0,
                 cpu_threads: 8,
                 cpu_fast_simd: true,
                 available_ram_mb: Some(23 * 1024),
+                total_ram_mb: Some(32 * 1024),
             },
             None,
         );
         assert!(summary.contains("8 CPU threads"));
-        assert!(summary.contains("23 GB RAM"));
+        assert!(summary.contains("32 GB RAM"));
     }
 
     #[test]
@@ -1534,33 +2069,43 @@ mod tests {
             cpu_threads: 12,
             cpu_fast_simd: true,
             available_ram_mb: Some(32 * 1024),
+            total_ram_mb: Some(32 * 1024),
         };
         let cpu_only = HardwareSpecs {
             gpu_vram_mb: 0,
             cpu_threads: 8,
             cpu_fast_simd: true,
             available_ram_mb: Some(16 * 1024),
+            total_ram_mb: Some(16 * 1024),
         };
         assert_eq!(quality_tier_model_key("en", 0), "small.en-q5");
-        assert_eq!(quality_tier_model_key("en", 3), "distil-large-v3");
-        // Multilingual GPU maps all 4 GPU models cleanly: Fast -> Turbo Q5, Balanced -> Medium, High -> Turbo, Best -> Large v3
-        assert_eq!(quality_tier_model_key_for_hardware("bg", 0, true), "large-v3-turbo-q5");
-        assert_eq!(quality_tier_model_key_for_hardware("bg", 1, true), "medium");
+        assert_eq!(quality_tier_model_key("en", 1), "large-v3-turbo-q5");
+        assert_eq!(quality_tier_model_key("en", 2), "large-v3-turbo");
+        // Multilingual GPU maps Compact -> Small Q5, Balanced -> Turbo Q5, Best -> Turbo
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 0, true), "small-q5");
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 1, true), "large-v3-turbo-q5");
         assert_eq!(quality_tier_model_key_for_hardware("bg", 2, true), "large-v3-turbo");
-        assert_eq!(quality_tier_model_key_for_hardware("bg", 3, true), "large-v3");
-        // Multilingual CPU maps 3 CPU models cleanly: Fast -> Base Q5, Balanced -> Small Q5, High -> Small
-        assert_eq!(quality_tier_model_key_for_hardware("bg", 0, false), "base-q5");
-        assert_eq!(quality_tier_model_key_for_hardware("bg", 1, false), "small-q5");
-        assert_eq!(quality_tier_model_key_for_hardware("bg", 2, false), "small");
-        assert_eq!(model_quality_tier("distil-large-v3"), "Best");
-        assert_eq!(model_quality_tier("large-v3-turbo"), "High");
-        assert_eq!(model_quality_tier_for_hardware("small-q5", false), "Balanced");
-        assert_eq!(model_quality_tier("tiny"), "");
+        // English CPU exposes 3 curated CPU tiers: Moonshine Base -> Small EN Q5 -> Parakeet TDT v2
+        assert_eq!(quality_tier_model_key_for_hardware("en", 0, false), "moonshine-base.en");
+        assert_eq!(quality_tier_model_key_for_hardware("en", 1, false), "small.en-q5");
+        assert_eq!(quality_tier_model_key_for_hardware("en", 2, false), "parakeet-tdt-v2");
+        // European Multilingual CPU exposes Small Q5 -> Parakeet TDT v3 (13 EU); non-EU exposes Small Q5 -> Turbo Q5
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 0, false), "small-q5");
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 1, false), "parakeet-tdt-v3");
+        assert_eq!(quality_tier_model_key_for_hardware("ja", 0, false), "small-q5");
+        assert_eq!(quality_tier_model_key_for_hardware("ja", 1, false), "large-v3-turbo-q5");
+        assert_eq!(model_quality_tier("large-v3-turbo-q5"), "Balanced");
+        assert_eq!(model_quality_tier("large-v3-turbo"), "Best");
+        assert_eq!(model_quality_tier_for_hardware("small-q5", false), "Compact");
+        assert_eq!(model_quality_tier_for_hardware("parakeet-tdt-v2", false), "Best");
+        assert_eq!(model_quality_tier_for_hardware("parakeet-tdt-v3", false), "Best");
+        assert_eq!(model_quality_tier("parakeet-tdt-v2"), "Best");
+        assert_eq!(model_quality_tier("parakeet-tdt-v3"), "Fast");
 
         let en_state = build_quality_picker_state(
             "en",
-            "distil-large-v3",
-            &["distil-large-v3", "small.en-q5"],
+            "large-v3-turbo-q5",
+            &["large-v3-turbo-q5", "small.en-q5"],
             None,
             None,
             0.0,
@@ -1568,20 +2113,37 @@ mod tests {
             None,
             gpu_high,
         );
-        assert_eq!(en_state.current_index, 3);
+        assert_eq!(en_state.current_index, 1);
         assert!(!en_state.is_downloading);
-        assert_eq!(en_state.options[3].label.as_str(), "Best");
-        assert_eq!(en_state.options[3].model_name.as_str(), "Distil Large v3");
-        assert!(en_state.options[3].is_recommended);
-        assert!(en_state.options[3].is_cached);
-        assert!(!en_state.options[3].is_downloading);
+        assert_eq!(en_state.options[1].label.as_str(), "Balanced");
+        assert_eq!(en_state.options[1].model_name.as_str(), "Global Turbo");
+        assert!(en_state.options[1].is_recommended);
+        assert!(en_state.options[1].is_cached);
+        assert!(!en_state.options[1].is_downloading);
         assert!(en_state.options[0].is_cached);
         assert!(!en_state.options[2].is_cached);
         assert_eq!(en_state.detail_text, "");
 
-        // Multilingual on CPU exposes 3 CPU tiers cleanly.
+        // Multilingual on CPU exposes 2 EU CPU tiers and recommends Parakeet TDT v3 for EU languages.
         let cpu_multi = build_quality_picker_state_for_engine(
             "es",
+            "parakeet-tdt-v3",
+            &["parakeet-tdt-v3"],
+            None,
+            None,
+            0.0,
+            "",
+            None,
+            cpu_only,
+            "auto",
+        );
+        assert_eq!(cpu_multi.options.len(), 2);
+        assert_eq!(cpu_multi.current_index, 1);
+        assert!(cpu_multi.options[1].is_recommended);
+
+        // Non-European language on CPU recommends Small Q5 cleanly and hides Parakeet v3.
+        let cpu_ja = build_quality_picker_state_for_engine(
+            "ja",
             "small-q5",
             &["small-q5"],
             None,
@@ -1592,9 +2154,9 @@ mod tests {
             cpu_only,
             "auto",
         );
-        assert_eq!(cpu_multi.options.len(), 3);
-        assert_eq!(cpu_multi.current_index, 1);
-        assert!(cpu_multi.options[1].is_recommended);
+        assert_eq!(cpu_ja.options.len(), 2);
+        assert_eq!(cpu_ja.current_index, 0);
+        assert!(cpu_ja.options[0].is_recommended);
 
         // Active download highlights the tier being downloaded and sets `is_downloading` on that option.
         let dl_state = build_quality_picker_state(
@@ -1608,11 +2170,172 @@ mod tests {
             None,
             gpu_high,
         );
-        assert_eq!(dl_state.current_index, 0);
+        assert_eq!(dl_state.current_index, 1);
         assert!(dl_state.is_downloading);
-        assert!(dl_state.options[0].is_downloading);
+        assert!(dl_state.options[1].is_downloading);
         assert!(!dl_state.options[2].is_downloading);
         assert!((dl_state.download_progress - 0.45).abs() < 1e-6);
         assert!(dl_state.detail_text.contains("Downloading 45%"));
+    }
+
+    #[test]
+    fn proofread_model_cards_and_history_original_search_work() {
+        assert_eq!(proofread_mode_index("light"), 0);
+        assert_eq!(proofread_mode_index("clear"), 1);
+        assert_eq!(proofread_mode_index("CLEAR"), 1);
+        assert_eq!(proofread_mode_key(0), "light");
+        assert_eq!(proofread_mode_key(1), "clear");
+
+        let gpu_mid = HardwareSpecs {
+            gpu_vram_mb: 6 * 1024,
+            cpu_threads: 12,
+            cpu_fast_simd: true,
+            available_ram_mb: Some(16 * 1024),
+            total_ram_mb: Some(16 * 1024),
+        };
+        let cards = build_proofread_model_cards_for_specs(
+            "qwen3-1.7b",
+            &["qwen3-1.7b"],
+            Some("qwen3-4b"),
+            None,
+            0.35,
+            "Downloading 35%",
+            None,
+            gpu_mid,
+        );
+        assert_eq!(cards.len(), 4);
+        assert!(cards[0].is_gpu_model);
+        assert!(cards[1].is_gpu_model);
+        assert!(!cards[2].is_gpu_model);
+        assert!(!cards[3].is_gpu_model);
+
+        let q17 = cards.iter().find(|c| c.key == "qwen3-1.7b").unwrap();
+        assert!(q17.is_selected);
+        assert!(q17.is_cached);
+        assert_eq!(q17.recommendation.as_str(), "Recommended for this PC");
+        assert_eq!(q17.size_label.as_str(), "1.1 GB");
+        assert_eq!(q17.detail.as_str(), "1.1 GB");
+        assert!(q17.source_model.as_str().contains("Qwen3 1.7B"));
+        assert!(q17.source_url.as_str().starts_with("https://huggingface.co/"));
+
+        let q4 = cards.iter().find(|c| c.key == "qwen3-4b").unwrap();
+        assert!(q4.is_downloading);
+        assert_eq!(q4.download_detail.as_str(), "Downloading 35%");
+
+        let status = proofread_status_text(true, "qwen3-1.7b", &["qwen3-1.7b"], None, "", None);
+        assert!(status.contains("Smart Fix"));
+
+        let entries = vec![TranscriptEntry {
+            ts: 1_700_000_000.0,
+            text: "The text box blur works well.".into(),
+            original_text: Some("The textbook, not textbook, text box blur works good.".into()),
+            duration: 2.0,
+            model: "distil-large-v3".into(),
+            lang: "en".into(),
+            paste_failed: false,
+            deleted_at: None,
+        }];
+        let rows = build_history_rows(&entries);
+        assert_eq!(
+            rows[0].original_text.as_str(),
+            "The textbook, not textbook, text box blur works good."
+        );
+        // Searching for a word from the verbatim original also matches the proofread row.
+        let filtered = filter_history_entries(&entries, "textbook", 0, 1_700_000_050.0);
+        assert_eq!(filtered.len(), 1);
+    }
+
+    #[test]
+    fn model_languages_meta_and_speech_filter_work() {
+        let (en_lbl, en_tip) = model_languages_meta("parakeet-tdt-v2");
+        assert_eq!(en_lbl, "English");
+        assert!(en_tip.is_empty());
+
+        let (eu_lbl, eu_tip) = model_languages_meta("parakeet-tdt-v3");
+        assert_eq!(eu_lbl, "13 EU langs");
+        assert!(eu_tip.contains("Bulgarian"));
+        assert!(eu_tip.contains("German"));
+        assert!(!eu_tip.contains("Arabic"));
+
+        let (all_lbl, all_tip) = model_languages_meta("large-v3-turbo-q5");
+        assert_eq!(all_lbl, "21 langs");
+        assert!(all_tip.contains("Arabic"));
+        assert!(all_tip.contains("Japanese"));
+        assert!(all_tip.contains("Bulgarian"));
+
+        let gpu = HardwareSpecs::from_class(HardwareClass::Gpu);
+        let cards = build_model_cards_for_specs(
+            "large-v3-turbo-q5",
+            &["large-v3-turbo-q5", "small-q5"],
+            None,
+            None,
+            0.0,
+            "",
+            None,
+            gpu,
+            "ar",
+        );
+        assert_eq!(cards.len(), 7);
+        for c in &cards {
+            assert!(!c.source_model.is_empty(), "missing source_model for {}", c.key);
+            assert!(
+                c.source_url.as_str().starts_with("https://huggingface.co/"),
+                "invalid source_url for {}: {}",
+                c.key,
+                c.source_url
+            );
+            assert!(
+                !c.detail.as_str().contains("Q5") && !c.detail.as_str().contains("ONNX"),
+                "technical jargon leaked into card detail for {}: {}",
+                c.key,
+                c.detail
+            );
+        }
+
+        // Matches current language ("ar"): hides English-only (3) and Parakeet v3 (1) -> leaves 3 global models
+        let match_ar = filter_speech_model_cards(
+            cards.clone(),
+            SpeechModelFilter {
+                lang_mode: 1,
+                ..SpeechModelFilter::default()
+            },
+            "ar",
+        );
+        assert_eq!(match_ar.len(), 3);
+        assert!(match_ar.iter().all(|c| !c.is_english_only && c.key != "parakeet-tdt-v3"));
+
+        // Compatible only on GPU + Arabic: hides Small Q5 (weak Arabic warning), English-only, Parakeet v3 -> 2 GPU models
+        let compat_ar = filter_speech_model_cards(
+            cards.clone(),
+            SpeechModelFilter {
+                compatible_only: true,
+                ..SpeechModelFilter::default()
+            },
+            "ar",
+        );
+        assert_eq!(compat_ar.len(), 2);
+
+        // Multi-check Quality (Balanced + Compact) + Downloaded only -> leaves cached Global Turbo & Global Compact
+        let multi = filter_speech_model_cards(
+            cards,
+            SpeechModelFilter {
+                quality_balanced: true,
+                quality_compact: true,
+                downloaded_only: true,
+                ..SpeechModelFilter::default()
+            },
+            "ar",
+        );
+        assert_eq!(multi.len(), 2);
+        assert_eq!(
+            SpeechModelFilter {
+                lang_mode: 1,
+                quality_best: true,
+                downloaded_only: true,
+                ..SpeechModelFilter::default()
+            }
+            .active_count(),
+            3
+        );
     }
 }

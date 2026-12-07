@@ -1272,7 +1272,7 @@ unsafe fn open_portal_session(api: &DbusApi) -> OpenSessionResult {
         else {
             close_portal_session(api, make_bare(session_path));
             return OpenSessionResult::Denied(
-                "Remote Interaction permission timed out — allow it once to enable auto-paste."
+                "Remote Interaction permission timed out. Allow it once to enable auto-paste."
                     .to_owned(),
             );
         };
@@ -1284,7 +1284,7 @@ unsafe fn open_portal_session(api: &DbusApi) -> OpenSessionResult {
             }
             close_portal_session(api, make_bare(session_path));
             return OpenSessionResult::Denied(
-                "Remote Interaction permission wasn't granted — click Copy or allow Remote Interaction to auto-paste."
+                "Remote Interaction permission wasn't granted. Click Copy or allow Remote Interaction to auto-paste."
                     .to_owned(),
             );
         }
@@ -1294,7 +1294,7 @@ unsafe fn open_portal_session(api: &DbusApi) -> OpenSessionResult {
         {
             close_portal_session(api, make_bare(session_path));
             return OpenSessionResult::Denied(
-                "Keyboard access wasn't enabled in Remote Interaction — click Copy or allow keyboard sharing."
+                "Keyboard access wasn't enabled in Remote Interaction. Click Copy or allow keyboard sharing."
                     .to_owned(),
             );
         }
@@ -1498,7 +1498,7 @@ unsafe fn run_with_session(
                 // SAFETY: Closes session that rejected injection.
                 unsafe { close_portal_session(api, session) };
                 PortalOutcome::Denied(
-                    "Wayland desktop rejected synthetic keyboard input — click Copy to paste manually."
+                    "Wayland desktop rejected synthetic keyboard input. Click Copy to paste manually."
                         .to_owned(),
                 )
             }

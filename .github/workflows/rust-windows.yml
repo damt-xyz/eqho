@@ -20,6 +20,8 @@ jobs:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
       WHISPER_CPP_TAG: v1.8.4
+      LLAMA_CPP_TAG: b12894
+      SHERPA_ONNX_TAG: v2.0.3
       VULKAN_SDK_VERSION: 1.4.304.0
       EQHO_POSTHOG_KEY: ${{ secrets.EQHO_POSTHOG_KEY }}
 
@@ -58,8 +60,8 @@ jobs:
       - name: Build clean-PC whisper.cpp v1.8.4 DLLs (Vulkan + OpenMP OFF + All CPU ISA + static CRT)
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
-          git clone --depth 1 --branch %WHISPER_CPP_TAG% https://github.com/ggml-org/whisper.cpp.git "%RUNNER_TEMP%\whisper.cpp"
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          git clone --depth 1 --branch %WHISPER_CPP_TAG% https://github.com/ggml-org/whisper.cpp.git "%RUNNER_TEMP%\whisper.cpp" || exit /b 1
           cmake -S "%RUNNER_TEMP%\whisper.cpp" -B "%RUNNER_TEMP%\whisper-build" -G Ninja ^
             -DCMAKE_BUILD_TYPE=Release ^
             -DCMAKE_POLICY_DEFAULT_CMP0091=NEW ^
@@ -70,16 +72,78 @@ jobs:
             -DGGML_BACKEND_DL=ON ^
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
             -DWHISPER_BUILD_EXAMPLES=OFF ^
-            -DWHISPER_BUILD_TESTS=OFF
-          cmake --build "%RUNNER_TEMP%\whisper-build" --config Release
+            -DWHISPER_BUILD_TESTS=OFF || exit /b 1
+          cmake --build "%RUNNER_TEMP%\whisper-build" --config Release || exit /b 1
           mkdir "%RUNNER_TEMP%\whisper-dlls"
-          copy /Y "%RUNNER_TEMP%\whisper-build\bin\*.dll" "%RUNNER_TEMP%\whisper-dlls\"
+          copy /Y "%RUNNER_TEMP%\whisper-build\bin\*.dll" "%RUNNER_TEMP%\whisper-dlls\" || exit /b 1
+          if not exist "%RUNNER_TEMP%\whisper-dlls\whisper.dll" exit /b 1
           dir "%RUNNER_TEMP%\whisper-dlls"
+
+      - name: Build clean-PC llama.cpp b12894 DLLs (Vulkan + OpenMP OFF + All CPU ISA + static CRT)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git "%RUNNER_TEMP%\spirv-headers-src" || exit /b 1
+          cmake -S "%RUNNER_TEMP%\spirv-headers-src" -B "%RUNNER_TEMP%\spirv-headers-build" -G Ninja ^
+            -DCMAKE_INSTALL_PREFIX="%RUNNER_TEMP%\spirv-headers" || exit /b 1
+          cmake --install "%RUNNER_TEMP%\spirv-headers-build" || exit /b 1
+          git clone --depth 1 --branch %LLAMA_CPP_TAG% https://github.com/ggml-org/llama.cpp.git "%RUNNER_TEMP%\llama.cpp" || exit /b 1
+          cmake -S "%RUNNER_TEMP%\llama.cpp" -B "%RUNNER_TEMP%\llama-build" -G Ninja ^
+            -DCMAKE_BUILD_TYPE=Release ^
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW ^
+            -DCMAKE_PREFIX_PATH="%RUNNER_TEMP%\spirv-headers" ^
+            -DBUILD_SHARED_LIBS=ON ^
+            -DGGML_VULKAN=ON ^
+            -DGGML_OPENMP=OFF ^
+            -DGGML_CPU_ALL_VARIANTS=ON ^
+            -DGGML_BACKEND_DL=ON ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
+            -DLLAMA_BUILD_COMMON=OFF ^
+            -DLLAMA_BUILD_TESTS=OFF ^
+            -DLLAMA_BUILD_TOOLS=OFF ^
+            -DLLAMA_BUILD_EXAMPLES=OFF ^
+            -DLLAMA_BUILD_SERVER=OFF ^
+            -DLLAMA_CURL=OFF || exit /b 1
+          cmake --build "%RUNNER_TEMP%\llama-build" --config Release --target llama || exit /b 1
+          mkdir "%RUNNER_TEMP%\llama-dlls"
+          copy /Y "%RUNNER_TEMP%\llama-build\bin\*.dll" "%RUNNER_TEMP%\llama-dlls\" || exit /b 1
+          if not exist "%RUNNER_TEMP%\llama-dlls\llama.dll" exit /b 1
+          dir "%RUNNER_TEMP%\llama-dlls"
+
+      - name: Fetch sherpa-onnx v2.0.3 Windows x64 shared DLLs (static CRT /MT)
+        timeout-minutes: 10
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $ProgressPreference = 'SilentlyContinue'
+          $tag = $env:SHERPA_ONNX_TAG
+          $url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/$tag/sherpa-onnx-$tag-win-x64-shared-MT-Release-no-tts-lib.tar.bz2"
+          $arc = "$env:RUNNER_TEMP\sherpa-onnx.tar.bz2"
+          $ext = "$env:RUNNER_TEMP\sherpa-extract"
+          $dst = "$env:RUNNER_TEMP\onnx-dlls"
+          New-Item -ItemType Directory -Force -Path $ext, $dst | Out-Null
+          Write-Host "Downloading $url ..."
+          & curl.exe -fSL --retry 3 --connect-timeout 30 --max-time 300 -o $arc $url
+          if ($LASTEXITCODE -ne 0) { throw "curl download failed for sherpa-onnx (exit $LASTEXITCODE)" }
+          $sizeMb = [math]::Round((Get-Item $arc).Length / 1MB, 1)
+          Write-Host "Downloaded $arc ($sizeMb MB). Extracting with 7z..."
+          $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue)?.Source
+          if (-not $sevenZip) { $sevenZip = "C:\Program Files\7-Zip\7z.exe" }
+          if (-not (Test-Path $sevenZip)) { throw "7z.exe not found at $sevenZip" }
+          & $sevenZip x -y $arc "-o$ext" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z bz2 extract failed for sherpa-onnx (exit $LASTEXITCODE)" }
+          $tarFile = Get-ChildItem -Path $ext -Filter "*.tar" -File | Select-Object -First 1
+          if (-not $tarFile) { throw "No .tar archive produced from $arc" }
+          & $sevenZip x -y $tarFile.FullName "-o$ext" | Out-Null
+          if ($LASTEXITCODE -ne 0) { throw "7z tar extract failed for sherpa-onnx (exit $LASTEXITCODE)" }
+          Get-ChildItem -Path $ext -Recurse -Filter "*.dll" -File | Copy-Item -Destination $dst -Force
+          if (-not (Test-Path "$dst\sherpa-onnx-c-api.dll")) { throw "sherpa-onnx-c-api.dll missing after extraction" }
+          Get-ChildItem $dst
 
       - name: Build Eqho.exe + portable zip + Inno Setup installer
         shell: pwsh
         run: |
-          $argsList = @("-DllDir", "$env:RUNNER_TEMP\whisper-dlls")
+          $argsList = @("-DllDir", "$env:RUNNER_TEMP\whisper-dlls", "-LlmDllDir", "$env:RUNNER_TEMP\llama-dlls", "-OnnxDllDir", "$env:RUNNER_TEMP\onnx-dlls")
           if ("${{ inputs.dev_isolated }}" -eq "true") {
             $argsList += "-DevIsolated"
           }

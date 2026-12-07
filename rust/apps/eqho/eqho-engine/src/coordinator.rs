@@ -32,7 +32,9 @@ use eqho_platform::{
     HotkeySpec, WindowHandle,
 };
 
-use crate::traits::{EqhoPlatform, SpeechBackend, UiEventSink};
+use crate::traits::{
+    EqhoPlatform, NoopProofreadBackend, ProofreadBackend, SpeechBackend, UiEventSink,
+};
 use crate::wav_source::TestAudioStream;
 
 const AUDIO_QUEUE_CAPACITY: usize = 128;
@@ -42,8 +44,9 @@ const DISCRETE_GPU_MIN_VRAM_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_BACKSPACE_CHARS: usize = 400;
 const SLOW_MODEL_HINT_SECS: f64 = 6.0;
 
-const STILL_WRITING_TEXT: &str = "Still writing your last dictation — one moment.";
+const STILL_WRITING_TEXT: &str = "Still writing your last dictation - one moment.";
 const WRITING_TEXT: &str = "Writing it down…";
+pub const PROOFREADING_TEXT: &str = "Proofreading…";
 const FOCUS_RESTORE_FAILED_TEXT: &str = "Couldn't return focus to your target window — your dictation is saved in Eqho (Copy Last Dictation).";
 const MIC_PRIVACY_BLOCKED_TEXT: &str = "Windows is blocking the microphone. Turn on microphone access for desktop apps — the settings page is opening now.";
 const MIC_UNAVAILABLE_TEXT: &str =
@@ -68,6 +71,10 @@ struct CoordinatorState {
     last_external_target: Option<(WindowHandle, Option<String>)>,
     pending_text: Vec<String>,
     live_committed: Vec<String>,
+    live_original_committed: Vec<String>,
+    live_had_proofread_change: bool,
+    session_proofread_ran: bool,
+    proofread_error_notified: bool,
     saved_volume: Option<f32>,
     last_injected: String,
     dictation_start: Option<Instant>,
@@ -90,6 +97,10 @@ impl Default for CoordinatorState {
             last_external_target: None,
             pending_text: Vec::new(),
             live_committed: Vec::new(),
+            live_original_committed: Vec::new(),
+            live_had_proofread_change: false,
+            session_proofread_ran: false,
+            proofread_error_notified: false,
             saved_volume: None,
             last_injected: String::new(),
             dictation_start: None,
@@ -157,6 +168,7 @@ struct CoordinatorInner {
     history: TranscriptHistory,
     platform: Arc<dyn EqhoPlatform>,
     speech: Mutex<Box<dyn SpeechBackend>>,
+    proofread: Mutex<Box<dyn ProofreadBackend>>,
     ui: Arc<dyn UiEventSink>,
     stream: Mutex<Option<Box<dyn AudioStreamHandle>>>,
     assembler: Mutex<Option<Arc<Mutex<BlockAssembler>>>>,
@@ -208,6 +220,7 @@ impl DictationCoordinator {
                 history,
                 platform,
                 speech: Mutex::new(speech),
+                proofread: Mutex::new(Box::new(NoopProofreadBackend)),
                 ui,
                 stream: Mutex::new(None),
                 assembler: Mutex::new(None),
@@ -227,6 +240,33 @@ impl DictationCoordinator {
 
     pub fn is_finishing(&self) -> bool {
         lock_unpoisoned(&self.inner.state).finishing
+    }
+
+    /// Attach a local LLM proofreading backend (such as [`eqho_host::ProofreadHost`]).
+    pub fn set_proofread_backend(&self, backend: Box<dyn ProofreadBackend>) {
+        let mut guard = lock_unpoisoned(&self.inner.proofread);
+        guard.shutdown();
+        *guard = backend;
+    }
+
+    /// Warm-load the currently configured local proofreading model if enabled and downloaded.
+    pub fn preload_proofread_model(&self) -> Result<(), String> {
+        let settings = lock_unpoisoned(&self.inner.settings).clone();
+        if !settings.proofread_enabled {
+            return Ok(());
+        }
+        let use_gpu = has_discrete_gpu(self.inner.platform.as_ref(), &settings.engine_backend);
+        let model_dir = settings.resolve_model_dir();
+        let threads = default_threads();
+        let mut backend = lock_unpoisoned(&self.inner.proofread);
+        backend
+            .ensure_loaded(&settings.proofread_model, &model_dir, use_gpu, threads)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Unload the local proofreading child process immediately, freeing all RAM/VRAM.
+    pub fn unload_proofread_model(&self) {
+        lock_unpoisoned(&self.inner.proofread).shutdown();
     }
 
     pub fn is_dictation_suspended(&self) -> bool {
@@ -280,6 +320,12 @@ impl DictationCoordinator {
     /// UI listeners. Returns `false` for invalid language codes.
     pub fn set_language_live(&self, lang_code: &str) -> bool {
         self.inner.set_language_live(lang_code)
+    }
+
+    /// Toggle whether `lang_code` is starred in `favorite_languages`, persist settings,
+    /// and notify UI listeners. Returns the new favorite state.
+    pub fn toggle_favorite_language(&self, lang_code: &str) -> bool {
+        self.inner.toggle_favorite_language(lang_code)
     }
 
     pub fn register_hotkey(&self) -> Result<(), String> {
@@ -428,6 +474,9 @@ impl CoordinatorInner {
             }
             st.pending_text.clear();
             st.live_committed.clear();
+            st.live_original_committed.clear();
+            st.live_had_proofread_change = false;
+            st.session_proofread_ran = false;
             st.finishing_session = 0;
             st.next_session_id += 1;
             let sid = st.next_session_id;
@@ -617,6 +666,9 @@ impl CoordinatorInner {
             st.finishing = false;
             st.pending_text.clear();
             st.live_committed.clear();
+            st.live_original_committed.clear();
+            st.live_had_proofread_change = false;
+            st.session_proofread_ran = false;
             st.dictation_start = None;
         }
 
@@ -693,6 +745,9 @@ impl CoordinatorInner {
             if st.finishing && st.finishing_session == sid {
                 st.pending_text.clear();
                 st.live_committed.clear();
+                st.live_original_committed.clear();
+                st.live_had_proofread_change = false;
+                st.session_proofread_ran = false;
                 st.finishing = false;
                 st.finishing_session = 0;
                 true
@@ -823,12 +878,15 @@ impl CoordinatorInner {
                 }
                 let (allowed, is_gpu) = {
                     let backend = lock_unpoisoned(&self.speech);
-                    let gpu = backend
-                        .info()
-                        .is_some_and(|i| i.device == "cuda" || i.device == "gpu" || i.device == "vulkan");
+                    let fast_backend = backend.info().is_some_and(|i| {
+                        i.device == "cuda"
+                            || i.device == "gpu"
+                            || i.device == "vulkan"
+                            || i.backend == "sherpa-onnx"
+                    });
                     let last = lock_unpoisoned(&self.state).last_infer_s;
-                    let ok = last.map_or(gpu, |s| s <= PARTIAL_MAX_INFER_S);
-                    (ok, gpu)
+                    let ok = last.map_or(fast_backend, |s| s <= PARTIAL_MAX_INFER_S);
+                    (ok, fast_backend)
                 };
                 let _ = is_gpu;
                 if !allowed {
@@ -877,20 +935,28 @@ impl CoordinatorInner {
                     return true;
                 }
 
-                // Distilled and turbo Whisper models (`distil-*`, `*turbo*`) are tuned for greedy
-                // decoding (`beam_size = 1`, ~250 ms on RTX 3060 vs 5–8 s with 5-beam search).
-                // Keep live dictation snappy across all models by capping beam search.
+                // Distilled, turbo, and quantized models are tuned for greedy decoding
+                // (`beam_size = 1`). Keep beam search disabled on CPU and integrated GPUs so
+                // weak laptops never pay 2x decoder latency when forcing GPU mode.
                 let beam_size = {
                     let is_fast_arch = settings.model_size.starts_with("distil")
-                        || settings.model_size.contains("turbo");
+                        || settings.model_size.contains("turbo")
+                        || settings.model_size.ends_with("-q5")
+                        || settings.model_size.starts_with("parakeet")
+                        || settings.model_size.starts_with("moonshine");
                     if is_fast_arch {
                         1
                     } else {
+                        let has_real_dgpu = self
+                            .platform
+                            .list_adapters()
+                            .iter()
+                            .any(|a| a.dedicated_video_memory_bytes >= DISCRETE_GPU_MIN_VRAM_BYTES);
                         let backend = lock_unpoisoned(&self.speech);
                         let gpu = backend.info().is_some_and(|i| {
                             i.device == "cuda" || i.device == "gpu" || i.device == "vulkan"
                         });
-                        if gpu { 2 } else { 1 }
+                        if gpu && has_real_dgpu { 2 } else { 1 }
                     }
                 };
 
@@ -958,8 +1024,9 @@ impl CoordinatorInner {
             {
                 let to_flush = std::mem::take(&mut st.pending_text);
                 let prior = st.live_committed.clone();
+                let prior_original = st.live_original_committed.clone();
                 let target_hwnd = st.target_hwnd;
-                Some((to_flush, prior, target_hwnd))
+                Some((to_flush, prior, prior_original, target_hwnd))
             } else {
                 let display = combine_display_text(&st.live_committed, &st.pending_text);
                 let finishing = st.finishing;
@@ -971,16 +1038,35 @@ impl CoordinatorInner {
             }
         };
 
-        let Some((to_flush, prior_committed, target_hwnd)) = live_payload else {
+        let Some((to_flush, prior_committed, prior_original, target_hwnd)) = live_payload else {
             return;
         };
 
-        let cleaned = format_phrase_parts(&to_flush, settings);
-        if cleaned.is_empty() {
+        let raw_cleaned = format_phrase_parts(&to_flush, settings);
+        if raw_cleaned.is_empty() {
             return;
         }
 
+        // In Live mode, skip LLM proofreading on ultra-short 1-3 word pause fragments (which
+        // lack context and can mis-guess partial words like "A bit pluish." -> "Plush").
+        let live_phrase_long_enough = raw_cleaned.split_whitespace().count() >= 4;
+        let (cleaned, phrase_proofread_ran, phrase_proofread_changed) =
+            if settings.proofread_enabled && live_phrase_long_enough {
+                if let Some(polished) = self.try_proofread(&raw_cleaned, settings) {
+                    if eqho_core::proofread::has_meaningful_change(&raw_cleaned, &polished) {
+                        (polished, true, true)
+                    } else {
+                        (raw_cleaned.clone(), true, false)
+                    }
+                } else {
+                    (raw_cleaned.clone(), false, false)
+                }
+            } else {
+                (raw_cleaned.clone(), false, false)
+            };
+
         let chunk_to_inject = prefix_for_continuation(&prior_committed, &cleaned);
+        let original_chunk = prefix_for_continuation(&prior_original, &raw_cleaned);
         let combined_so_far = format!("{}{}", prior_committed.concat(), chunk_to_inject);
 
         // Verify session fence and snapshot full session text into recovery before injecting.
@@ -1000,6 +1086,13 @@ impl CoordinatorInner {
                         return;
                     }
                     st.live_committed.push(chunk_to_inject.clone());
+                    st.live_original_committed.push(original_chunk);
+                    if phrase_proofread_ran {
+                        st.session_proofread_ran = true;
+                    }
+                    if phrase_proofread_changed {
+                        st.live_had_proofread_change = true;
+                    }
                     st.last_injected = chunk_to_inject.clone();
                     let full = combine_display_text(&st.live_committed, &st.pending_text);
                     st.recovery.store(&full);
@@ -1073,6 +1166,7 @@ impl CoordinatorInner {
                 let prev = std::mem::take(&mut st.last_injected);
                 let live_display = if !st.live_committed.is_empty() {
                     st.live_committed.pop();
+                    st.live_original_committed.pop();
                     let joined = st.live_committed.concat();
                     if !joined.is_empty() {
                         st.recovery.store(&joined);
@@ -1146,6 +1240,9 @@ impl CoordinatorInner {
                 st.finishing = false;
             }
             st.live_committed.clear();
+            st.live_original_committed.clear();
+            st.live_had_proofread_change = false;
+            st.session_proofread_ran = false;
         }
 
         *lock_unpoisoned(&self.stream) = None;
@@ -1242,6 +1339,9 @@ impl CoordinatorInner {
         let settings = lock_unpoisoned(&self.settings).clone();
         let (
             live_committed,
+            live_original_committed,
+            live_had_proofread_change,
+            live_proofread_ran,
             pending_parts,
             target_hwnd,
             target_was_non_paste,
@@ -1251,6 +1351,9 @@ impl CoordinatorInner {
         ) = {
             let mut st = lock_unpoisoned(&self.state);
             let live = std::mem::take(&mut st.live_committed);
+            let live_orig = std::mem::take(&mut st.live_original_committed);
+            let live_changed = std::mem::take(&mut st.live_had_proofread_change);
+            let live_ran = std::mem::take(&mut st.session_proofread_ran);
             let pending = std::mem::take(&mut st.pending_text);
             let dur = st
                 .dictation_start
@@ -1266,6 +1369,9 @@ impl CoordinatorInner {
             st.focus_lost_mid_session = false;
             (
                 live,
+                live_orig,
+                live_changed,
+                live_ran,
                 pending,
                 st.target_hwnd,
                 non_paste,
@@ -1275,12 +1381,35 @@ impl CoordinatorInner {
             )
         };
 
-        let pending_formatted = format_phrase_parts(&pending_parts, &settings);
+        let raw_pending_formatted = format_phrase_parts(&pending_parts, &settings);
         let live_text = live_committed.concat();
 
-        if live_text.is_empty() && pending_formatted.is_empty() {
+        if live_text.is_empty() && raw_pending_formatted.is_empty() {
             return;
         }
+
+        // Optional local AI Proofread pass on finalized batch text (falls back seamlessly to
+        // `raw_pending_formatted` on any error, timeout, missing model, or guardrail rejection).
+        let mut proofread_ran = live_proofread_ran;
+        let (pending_formatted, proofread_original_pending) =
+            if settings.proofread_enabled && !raw_pending_formatted.is_empty() {
+                self.ui.update_overlay_text(PROOFREADING_TEXT);
+                if let Some(polished) = self.try_proofread(&raw_pending_formatted, &settings) {
+                    proofread_ran = true;
+                    if eqho_core::proofread::has_meaningful_change(
+                        &raw_pending_formatted,
+                        &polished,
+                    ) {
+                        (polished, Some(raw_pending_formatted.clone()))
+                    } else {
+                        (raw_pending_formatted, None)
+                    }
+                } else {
+                    (raw_pending_formatted, None)
+                }
+            } else {
+                (raw_pending_formatted, None)
+            };
 
         let pending_chunk = if pending_formatted.is_empty() {
             String::new()
@@ -1288,6 +1417,23 @@ impl CoordinatorInner {
             prefix_for_continuation(&live_committed, &pending_formatted)
         };
         let combined_text = format!("{live_text}{pending_chunk}");
+        let original_for_history = if live_had_proofread_change || proofread_original_pending.is_some()
+        {
+            let orig_live = live_original_committed.concat();
+            let orig_pending = proofread_original_pending
+                .as_deref()
+                .unwrap_or(&pending_formatted);
+            let orig_chunk = if orig_pending.is_empty() {
+                String::new()
+            } else {
+                prefix_for_continuation(&live_original_committed, orig_pending)
+            };
+            let full_orig = format!("{orig_live}{orig_chunk}");
+            eqho_core::proofread::has_meaningful_change(&full_orig, &combined_text)
+                .then_some(full_orig)
+        } else {
+            None
+        };
 
         // Store only the unpasted text in recovery when Live mode already pasted earlier phrases,
         // or the full dictation when nothing was pasted yet, so Paste-to-Previous / Copy never
@@ -1355,15 +1501,83 @@ impl CoordinatorInner {
         }
 
         if (settings.history_enabled || paste_failed) && !committed_text.is_empty() {
-            let _ = self.history.append_with_status(
+            let _ = self.history.append_with_status_and_original(
                 &committed_text,
                 duration_s,
                 &settings.model_size,
                 &settings.language,
                 paste_failed,
+                original_for_history.as_deref(),
             );
             self.ui.on_history_changed();
         }
+
+        if !committed_text.is_empty() {
+            let used_gpu = lock_unpoisoned(&self.speech)
+                .info()
+                .is_some_and(|i| matches!(i.device.as_str(), "cuda" | "gpu" | "vulkan" | "metal"));
+            self.ui
+                .on_dictation_finished(&crate::traits::DictationSessionStats {
+                    delivery_mode: settings.delivery_mode.clone(),
+                    used_gpu,
+                    proofread: proofread_ran,
+                    language: settings.language.clone(),
+                    model: settings.model_size.clone(),
+                    paste_failed,
+                    duration_secs: duration_s,
+                });
+        }
+    }
+
+    fn notify_proofread_failure_once(&self, err: &ModelHostError) {
+        let should_notify = {
+            let mut st = lock_unpoisoned(&self.state);
+            if st.proofread_error_notified {
+                false
+            } else {
+                st.proofread_error_notified = true;
+                true
+            }
+        };
+        if should_notify {
+            self.ui.notify(&format!(
+                "AI Proofread skipped ({err}). Using original dictation."
+            ));
+        }
+    }
+
+    fn try_proofread(&self, raw_text: &str, settings: &Settings) -> Option<String> {
+        let trimmed = raw_text.trim();
+        if trimmed.is_empty() {
+            return None;
+        }
+        let use_gpu = has_discrete_gpu(self.platform.as_ref(), &settings.engine_backend);
+        let model_dir = settings.resolve_model_dir();
+        let threads = default_threads();
+        let mut backend = lock_unpoisoned(&self.proofread);
+        if let Err(err) =
+            backend.ensure_loaded(&settings.proofread_model, &model_dir, use_gpu, threads)
+        {
+            drop(backend);
+            self.notify_proofread_failure_once(&err);
+            return None;
+        }
+        let raw_out = match backend.proofread(
+            trimmed,
+            &settings.proofread_mode,
+            &settings.language,
+            &settings.initial_prompt,
+        ) {
+            Ok(out) => out,
+            Err(err) => {
+                drop(backend);
+                self.notify_proofread_failure_once(&err);
+                return None;
+            }
+        };
+        drop(backend);
+        lock_unpoisoned(&self.state).proofread_error_notified = false;
+        eqho_core::proofread::sanitize_proofread_output(trimmed, &raw_out)
     }
 
     fn ensure_model_loaded(&self, settings: &Settings) -> Result<ModelInfo, String> {
@@ -1507,17 +1721,37 @@ impl CoordinatorInner {
         true
     }
 
+    fn toggle_favorite_language(&self, lang_code: &str) -> bool {
+        let normalized = lang_code.trim().to_ascii_lowercase();
+        if supported_language_name(&normalized).is_none() {
+            return false;
+        }
+        let (is_fav, updated) = {
+            let mut s = lock_unpoisoned(&self.settings);
+            let now_fav = s.toggle_favorite_language(&normalized);
+            (now_fav, s.clone())
+        };
+        let _ = updated.save_to_path(&self.settings_path);
+        self.ui.on_settings_changed(&updated);
+        is_fav
+    }
+
     fn apply_settings(self: &Arc<Self>, mut new_settings: Settings, reload_model: bool) {
         new_settings.delivery_mode = normalize_delivery_mode(&new_settings.delivery_mode).to_owned();
         let (hotkey_changed, saved_settings) = {
             let mut s = lock_unpoisoned(&self.settings);
             let changed =
                 s.hotkey != new_settings.hotkey || s.hotkey_mode != new_settings.hotkey_mode;
+            let proofread_changed = s.proofread_enabled != new_settings.proofread_enabled
+                || s.proofread_model != new_settings.proofread_model;
             if s.language != new_settings.language {
                 let lang = new_settings.language.clone();
                 new_settings.record_recent_language(&lang);
             }
             *s = new_settings.clone();
+            if proofread_changed {
+                lock_unpoisoned(&self.state).proofread_error_notified = false;
+            }
             (changed, new_settings)
         };
         let _ = saved_settings.save_to_path(&self.settings_path);
@@ -1550,6 +1784,7 @@ impl CoordinatorInner {
         self.restore_volume();
 
         lock_unpoisoned(&self.speech).shutdown();
+        lock_unpoisoned(&self.proofread).shutdown();
         let settings = lock_unpoisoned(&self.settings).clone();
         let _ = settings.save_to_path(&self.settings_path);
     }
@@ -1725,9 +1960,7 @@ fn has_discrete_gpu(platform: &dyn EqhoPlatform, engine_backend: &str) -> bool {
 }
 
 fn default_threads() -> u32 {
-    thread::available_parallelism()
-        .map(|n| n.get().min(8) as u32)
-        .unwrap_or(4)
+    eqho_core::modelpick::optimal_cpu_inference_threads()
 }
 
 fn compute_rms(samples: &[f32]) -> f32 {
@@ -1742,10 +1975,10 @@ fn format_transcribe_error(err: &ModelHostError) -> String {
     match err {
         ModelHostError::LowMemory(_) => LOW_MEMORY_LOAD_TEXT.to_owned(),
         ModelHostError::Timeout(_) => {
-            "Transcription timed out — your dictation was saved in Eqho if any phrases finished."
+            "Transcription timed out. Your dictation was saved in Eqho if any phrases finished."
                 .to_owned()
         }
-        other => format!("Transcription failed — {other}"),
+        other => format!("Transcription failed: {other}"),
     }
 }
 
@@ -2603,7 +2836,7 @@ mod tests {
         assert!(has_discrete_gpu(platform.as_ref(), "gpu"));
 
         let s = Settings {
-            model_size: "distil-large-v3".to_owned(),
+            model_size: "large-v3-turbo".to_owned(),
             language: "en".to_owned(),
             ..Settings::default()
         };
@@ -2625,8 +2858,8 @@ mod tests {
         {
             let notes = ui.notifications.lock().unwrap();
             assert_eq!(notes.len(), 1);
-            assert!(notes[0].contains("Distil Large v3"));
-            assert!(notes[0].contains("Small EN Q5"));
+            assert!(notes[0].contains("Global Max"));
+            assert!(notes[0].contains("English Ultra"));
         }
 
         // Second slow utterance for same model: does NOT spam.
@@ -2634,7 +2867,7 @@ mod tests {
         assert_eq!(ui.notifications.lock().unwrap().len(), 1);
 
         let persisted = Settings::load_from_path(&settings_path);
-        assert_eq!(persisted.slow_hint_shown_for, "distil-large-v3");
+        assert_eq!(persisted.slow_hint_shown_for, "large-v3-turbo");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -3424,6 +3657,180 @@ mod tests {
         );
         let entries2 = coord.inner.history.read_all();
         assert!(entries2.iter().all(|e| !e.paste_failed));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    struct FakeProofread {
+        response: Result<String, ModelHostError>,
+    }
+
+    impl ProofreadBackend for FakeProofread {
+        fn ensure_loaded(
+            &mut self,
+            _model_key: &str,
+            _model_dir: &Path,
+            _use_gpu: bool,
+            _threads: u32,
+        ) -> Result<(), ModelHostError> {
+            Ok(())
+        }
+        fn proofread(
+            &mut self,
+            _raw_text: &str,
+            _mode: &str,
+            _language: &str,
+            _custom_vocab: &str,
+        ) -> Result<String, ModelHostError> {
+            self.response.clone()
+        }
+        fn shutdown(&mut self) {}
+    }
+
+    #[test]
+    fn proofread_replaces_pasted_text_and_preserves_original_in_history() {
+        let dir = temp_dir("proofread_ok");
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![
+            Ok(vec![seg("the textbook")]),
+            Ok(vec![seg(
+                "the textbook, not textbook, text box blur works great",
+            )]),
+        ]);
+        let settings = Settings {
+            proofread_enabled: true,
+            proofread_mode: "light".into(),
+            proofread_model: "qwen3-1.7b".into(),
+            sound_feedback: false,
+            ..Settings::default()
+        };
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+        coord.set_proofread_backend(Box::new(FakeProofread {
+            response: Ok("The text box blur works great.</out>".into()),
+        }));
+
+        coord.activate();
+        thread::sleep(Duration::from_millis(40));
+        feed_speech_then_silence(&platform, 3, 3);
+        thread::sleep(Duration::from_millis(80));
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        let entries = coord.inner.history.read_all();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].text, "The text box blur works great.");
+        assert_eq!(
+            entries[0].original_text.as_deref(),
+            Some("The textbook, not textbook, text box blur works great")
+        );
+        assert_eq!(
+            coord.last_dictation().as_deref(),
+            Some("The text box blur works great.")
+        );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn proofread_failure_or_refusal_falls_back_cleanly_to_original_transcript() {
+        let dir = temp_dir("proofread_fallback");
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![
+            Ok(vec![seg("what time")]),
+            Ok(vec![seg("what time is the meeting tomorrow")]),
+        ]);
+        let settings = Settings {
+            proofread_enabled: true,
+            sound_feedback: false,
+            ..Settings::default()
+        };
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+        // Simulate an AI refusal that must be rejected by guardrails.
+        coord.set_proofread_backend(Box::new(FakeProofread {
+            response: Ok("I'm sorry, I cannot fulfill this request.".into()),
+        }));
+
+        coord.activate();
+        thread::sleep(Duration::from_millis(40));
+        feed_speech_then_silence(&platform, 3, 3);
+        thread::sleep(Duration::from_millis(80));
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        let entries = coord.inner.history.read_all();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].text, "What time is the meeting tomorrow");
+        assert_eq!(entries[0].original_text, None);
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn live_mode_proofread_polishes_phrases_and_preserves_original_in_history() {
+        let dir = temp_dir("proofread_live");
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![
+            Ok(vec![seg("the textbook no text box works")]),
+            Ok(vec![seg("the textbook no text box works")]),
+        ]);
+        let settings = Settings {
+            delivery_mode: "live".into(),
+            proofread_enabled: true,
+            proofread_mode: "light".into(),
+            proofread_model: "qwen3-1.7b".into(),
+            sound_feedback: false,
+            ..Settings::default()
+        };
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+        coord.set_proofread_backend(Box::new(FakeProofread {
+            response: Ok("The text box works.".into()),
+        }));
+
+        coord.activate();
+        thread::sleep(Duration::from_millis(40));
+        feed_speech_then_silence(&platform, 3, 4);
+        thread::sleep(Duration::from_millis(120));
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        let entries = coord.inner.history.read_all();
+        assert_eq!(entries.len(), 1);
+        assert_eq!(entries[0].text, "The text box works.");
+        assert_eq!(
+            entries[0].original_text.as_deref(),
+            Some("The textbook no text box works")
+        );
+
+        // Toggle favorite language persists and notifies listeners cleanly.
+        assert!(coord.toggle_favorite_language("bg"));
+        assert!(!coord.toggle_favorite_language("zz"));
+        let persisted = Settings::load_from_path(&dir.join("settings.json"));
+        assert_eq!(persisted.favorite_languages, vec!["bg".to_owned()]);
+        assert!(!coord.toggle_favorite_language("bg"));
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -4,10 +4,18 @@ export struct ModelCardItem {
     key: string,
     name: string,
     detail: string,
+    size_label: string,
+    scope_label: string,
+    lang_label: string,
+    lang_tooltip: string,
+    tagline: string,
     recommendation: string,
     quality_tier: string,
     is_gpu_model: bool,
     hardware_tooltip: string,
+    hardware_warning: string,
+    source_model: string,
+    source_url: string,
     is_english_only: bool,
     is_selected: bool,
     is_cached: bool,
@@ -25,6 +33,7 @@ export struct QualityOption {
     is_recommended: bool,
     is_cached: bool,
     is_downloading: bool,
+    hardware_warning: string,
 }
 
 export struct HistoryRowItem {
@@ -32,6 +41,7 @@ export struct HistoryRowItem {
     timestamp_text: string,
     meta_text: string,
     text: string,
+    original_text: string,
     paste_failed: bool,
     trash_expiry_text: string,
 }
@@ -40,6 +50,7 @@ export struct LanguageOption {
     code: string,
     label: string,
     flag: image,
+    is_favorite: bool,
 }
 
 export struct OnboardingModelOption {
@@ -51,4 +62,5 @@ export struct OnboardingModelOption {
     is_recommended: bool,
     is_selected: bool,
     is_cached: bool,
+    hardware_warning: string,
 }

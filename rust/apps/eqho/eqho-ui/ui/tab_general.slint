@@ -55,14 +55,21 @@ export component GeneralTab inherits Rectangle {
     in-out property <int> language-index: 0;
     in-out property <string> language-warning: "";
     in property <[QualityOption]> quality-options: [];
-    in-out property <int> quality-index: 3;
+    in-out property <int> quality-index: 1;
     in-out property <string> quality-detail: "";
+    in-out property <string> quality-warning: "";
     in-out property <bool> quality-downloading: false;
     in-out property <float> quality-download-progress: 0.0;
     in-out property <bool> quality-has-error: false;
     in-out property <string> initial-prompt: "";
 
     in-out property <bool> format-cleanup: true;
+    in-out property <bool> proofread-enabled: false;
+    in-out property <int> proofread-mode-index: 0;
+    in-out property <string> proofread-status-text: "";
+    in-out property <bool> proofread-downloading: false;
+    in-out property <float> proofread-download-progress: 0.0;
+    in-out property <bool> proofread-has-error: false;
     in-out property <bool> sound-feedback: true;
     in-out property <bool> history-enabled: true;
     in-out property <int> delivery-mode-index: 0;
@@ -76,11 +83,15 @@ export component GeneralTab inherits Rectangle {
     callback hotkey-capture-key(bool, bool, bool, bool, string) -> bool;
     callback hotkey-mode-changed(int);
     callback language-selected(int);
+    callback language-favorite-toggled(string);
     callback quality-selected(int);
     callback cancel-quality-download();
     callback open-models-tab();
     callback initial-prompt-changed(string);
     callback format-cleanup-toggled(bool);
+    callback proofread-enabled-toggled(bool);
+    callback proofread-mode-changed(int);
+    callback cancel-proofread-download();
     callback sound-feedback-toggled(bool);
     callback history-enabled-toggled(bool);
     callback delivery-mode-changed(int);
@@ -266,6 +277,7 @@ export component GeneralTab inherits Rectangle {
                             window-height: root.window-height;
                             accessible-name: "Language";
                             selected(i) => { root.language-selected(i); }
+                            favorite-toggled(c) => { root.language-favorite-toggled(c); }
                         }
                     }
                     VerticalLayout {
@@ -316,6 +328,43 @@ export component GeneralTab inherits Rectangle {
                                 }
                             }
                         }
+                        if root.quality-warning != "" : HorizontalLayout {
+                            padding-left: 78px * Theme.scale + Theme.space-10;
+                            Rectangle {
+                                horizontal-stretch: 1;
+                                border-radius: 8px;
+                                background: Theme.dark ? #F59E0B1A : #FEF3C7;
+                                border-width: 1px;
+                                border-color: Theme.dark ? #F59E0B55 : #D9770655;
+                                min-height: q-warn-2c.preferred-height;
+                                q-warn-2c := HorizontalLayout {
+                                    padding-left: 9px * Theme.scale;
+                                    padding-right: 9px * Theme.scale;
+                                    padding-top: 6px * Theme.scale;
+                                    padding-bottom: 6px * Theme.scale;
+                                    spacing: 7px * Theme.scale;
+                                    alignment: start;
+                                    VerticalLayout {
+                                        horizontal-stretch: 0;
+                                        alignment: center;
+                                        PhIcon {
+                                            glyph: Icons.warning;
+                                            size: 14px;
+                                            icon-color: Theme.dark ? #FBBF24 : #B45309;
+                                        }
+                                    }
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: root.quality-warning;
+                                        font-size: Theme.font-size-xs;
+                                        font-weight: 500;
+                                        color: Theme.dark ? #FDE68A : #92400E;
+                                        vertical-alignment: center;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
                         if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
                             padding-left: 78px * Theme.scale + Theme.space-10;
                             Text {
@@ -348,7 +397,7 @@ export component GeneralTab inherits Rectangle {
                             VerticalLayout {
                                 alignment: center;
                                 InfoHoverBadge {
-                                    tooltip: "Comma-separated terms, acronyms, or names — biases speech recognition toward these exact spellings";
+                                    tooltip: "Comma-separated terms, acronyms, or names. Biases speech recognition toward these exact spellings.";
                                 }
                             }
                         }
@@ -380,6 +429,57 @@ export component GeneralTab inherits Rectangle {
                             checked <=> root.format-cleanup;
                             accessible-name: "Auto-format";
                             toggled(v) => { root.format-cleanup-toggled(v); }
+                        }
+                    }
+                    CompactRow {
+                        label: "AI Proofread";
+                        help: root.proofread-status-text != ""
+                            ? root.proofread-status-text
+                            : "Fix typos & self-corrections locally (keeps original in History)";
+                        Toggle {
+                            checked <=> root.proofread-enabled;
+                            accessible-name: "AI Proofread";
+                            toggled(v) => { root.proofread-enabled-toggled(v); }
+                        }
+                    }
+                    if root.proofread-enabled || root.proofread-downloading : VerticalLayout {
+                        spacing: 6px;
+                        if root.proofread-downloading : VerticalLayout {
+                            spacing: 6px;
+                            ProgressLine {
+                                progress: root.proofread-download-progress;
+                                accessible-name: "Proofread model download progress";
+                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-8;
+                                alignment: space-between;
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.proofread-status-text;
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                                Button {
+                                    horizontal-stretch: 0;
+                                    text: "Cancel";
+                                    kind: ButtonKind.outline;
+                                    clicked => { root.cancel-proofread-download(); }
+                                }
+                            }
+                        }
+                        if root.proofread-enabled : StackedSettingRow {
+                            label: "Proofread Style";
+                            help: root.proofread-mode-index == 1
+                                ? "Clear & Concise: trims rambling while keeping your voice"
+                                : "Light Fix: resolves typos & self-corrections, preserves wording";
+                            TabList {
+                                items: ["Light Fix", "Clear & Concise"];
+                                selected <=> root.proofread-mode-index;
+                                accessible-name: "Proofread Style";
+                                picked(i) => { root.proofread-mode-changed(i); }
+                            }
                         }
                     }
                     CompactRow {
@@ -538,6 +638,7 @@ export component GeneralTab inherits Rectangle {
                         window-height: root.window-height;
                         accessible-name: "Language";
                         selected(i) => { root.language-selected(i); }
+                        favorite-toggled(c) => { root.language-favorite-toggled(c); }
                     }
                 }
                 VerticalLayout {
@@ -588,6 +689,43 @@ export component GeneralTab inherits Rectangle {
                             }
                         }
                     }
+                    if root.quality-warning != "" : HorizontalLayout {
+                        padding-left: 78px * Theme.scale + Theme.space-10;
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            border-radius: 8px;
+                            background: Theme.dark ? #F59E0B1A : #FEF3C7;
+                            border-width: 1px;
+                            border-color: Theme.dark ? #F59E0B55 : #D9770655;
+                            min-height: q-warn-1c.preferred-height;
+                            q-warn-1c := HorizontalLayout {
+                                padding-left: 9px * Theme.scale;
+                                padding-right: 9px * Theme.scale;
+                                padding-top: 6px * Theme.scale;
+                                padding-bottom: 6px * Theme.scale;
+                                spacing: 7px * Theme.scale;
+                                alignment: start;
+                                VerticalLayout {
+                                    horizontal-stretch: 0;
+                                    alignment: center;
+                                    PhIcon {
+                                        glyph: Icons.warning;
+                                        size: 14px;
+                                        icon-color: Theme.dark ? #FBBF24 : #B45309;
+                                    }
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.quality-warning;
+                                    font-size: Theme.font-size-xs;
+                                    font-weight: 500;
+                                    color: Theme.dark ? #FDE68A : #92400E;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+                    }
                     if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
                         padding-left: 78px * Theme.scale + Theme.space-10;
                         Text {
@@ -620,7 +758,7 @@ export component GeneralTab inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             InfoHoverBadge {
-                                tooltip: "Comma-separated terms, acronyms, or names — biases speech recognition toward these exact spellings";
+                                tooltip: "Comma-separated terms, acronyms, or names. Biases speech recognition toward these exact spellings.";
                             }
                         }
                     }
@@ -652,6 +790,57 @@ export component GeneralTab inherits Rectangle {
                         checked <=> root.format-cleanup;
                         accessible-name: "Auto-format";
                         toggled(v) => { root.format-cleanup-toggled(v); }
+                    }
+                }
+                CompactRow {
+                    label: "AI Proofread";
+                    help: root.proofread-status-text != ""
+                        ? root.proofread-status-text
+                        : "Fix typos & self-corrections locally (keeps original in History)";
+                    Toggle {
+                        checked <=> root.proofread-enabled;
+                        accessible-name: "AI Proofread";
+                        toggled(v) => { root.proofread-enabled-toggled(v); }
+                    }
+                }
+                if root.proofread-enabled || root.proofread-downloading : VerticalLayout {
+                    spacing: 6px;
+                    if root.proofread-downloading : VerticalLayout {
+                        spacing: 6px;
+                        ProgressLine {
+                            progress: root.proofread-download-progress;
+                            accessible-name: "Proofread model download progress";
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-8;
+                            alignment: space-between;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: root.proofread-status-text;
+                                font-size: Theme.font-size-xs;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            Button {
+                                horizontal-stretch: 0;
+                                text: "Cancel";
+                                kind: ButtonKind.outline;
+                                clicked => { root.cancel-proofread-download(); }
+                            }
+                        }
+                    }
+                    if root.proofread-enabled : StackedSettingRow {
+                        label: "Proofread Style";
+                        help: root.proofread-mode-index == 1
+                            ? "Clear & Concise: trims rambling while keeping your voice"
+                            : "Light Fix: resolves typos & self-corrections, preserves wording";
+                        TabList {
+                            items: ["Light Fix", "Clear & Concise"];
+                            selected <=> root.proofread-mode-index;
+                            accessible-name: "Proofread Style";
+                            picked(i) => { root.proofread-mode-changed(i); }
+                        }
                     }
                 }
                 CompactRow {

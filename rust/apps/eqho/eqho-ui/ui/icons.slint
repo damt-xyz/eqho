@@ -32,6 +32,14 @@ export global Icons {
     out property <string> graphics-card: "\u{e612}";    // graphics-card (GPU-accelerated speech model)
     out property <string> floppy-disk: "\u{e248}";      // floppy-disk (save custom overlay preset)
     out property <string> reset: "\u{e038}";            // arrow-counter-clockwise (reset overlay defaults)
+    out property <string> sparkle: "\u{e6a2}";          // sparkle (local AI proofread badge/tab)
+    out property <string> copy: "\u{e1ca}";             // copy (copy original dictation)
+    out property <string> caret-down: "\u{e136}";       // caret-down (expand original)
+    out property <string> caret-up: "\u{e13c}";         // caret-up (collapse original)
+    out property <string> warning: "\u{e4e0}";          // warning (triangle ! for hardware suitability notice)
+    out property <string> warning-circle: "\u{e4e2}";   // warning-circle (circle !)
+    out property <string> funnel: "\u{e266}";           // funnel (Models filter popover trigger)
+    out property <string> globe: "\u{e288}";            // globe (multi-language model indicator)
 }
 
 export component PhIcon inherits Text {
@@ -58,14 +66,17 @@ export global HoverTooltip {
     in-out property <length> anchor-h: 0px;
 }
 
-// Compact floating hover tooltip pill rendered on the top window layer (modeled on GatherOS "Dark mode" pill).
+// Compact floating hover tooltip pill rendered on the top window layer (wraps cleanly for long lists).
 export component TooltipOverlay inherits Rectangle {
     in property <length> viewport-width: 940px;
     in property <length> viewport-height: 560px;
 
+    property <length> pad-x: 10px * Theme.scale;
+    property <length> pad-y: 6px * Theme.scale;
     property <length> gap: 7px * Theme.scale;
-    property <length> tip-w: tip-txt.preferred-width + 18px * Theme.scale;
-    property <length> tip-h: tip-txt.preferred-height + 9px * Theme.scale;
+    property <length> max-tip-w: Math.min(340px * Theme.scale, Math.max(180px, root.viewport-width - 20px));
+    property <length> tip-w: Math.min(self.max-tip-w, tip-measure.preferred-width + self.pad-x * 2);
+    property <length> tip-h: tip-txt.preferred-height + self.pad-y * 2;
     property <length> raw-x: HoverTooltip.anchor-x + (HoverTooltip.anchor-w - self.tip-w) / 2;
     // Smart placement: TopBar icons open below the header; content-area icons open above so
     // tooltips never cover card subtitles or body text underneath, flipping down near the top edge.
@@ -89,12 +100,25 @@ export component TooltipOverlay inherits Rectangle {
     drop-shadow-offset-y: 4px;
     drop-shadow-color: #00000044;
 
+    // Hidden unwrapped probe so short tooltips stay snug while multi-language tooltips wrap cleanly.
+    tip-measure := Text {
+        visible: false;
+        text: HoverTooltip.text;
+        font-size: Theme.font-size-sm;
+        font-weight: 500;
+        accessible-role: none;
+    }
+
     tip-txt := Text {
+        x: root.pad-x;
+        y: root.pad-y;
+        width: Math.max(1px, root.tip-w - root.pad-x * 2);
         text: HoverTooltip.text;
         font-size: Theme.font-size-sm;
         font-weight: 500;
         color: #F5F6F8;
-        horizontal-alignment: center;
+        wrap: word-wrap;
+        horizontal-alignment: tip-measure.preferred-width > (root.max-tip-w - root.pad-x * 2) ? left : center;
         vertical-alignment: center;
         accessible-role: none;
     }

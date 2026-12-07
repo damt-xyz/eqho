@@ -1,6 +1,6 @@
 //! macOS available physical memory probe via Mach `host_statistics64`.
 
-use std::ffi::{c_int, c_uint};
+use std::ffi::{c_char, c_int, c_uint, c_void};
 
 use eqho_platform::MemoryProbe;
 
@@ -46,6 +46,13 @@ unsafe extern "C" {
         host_info64_out: *mut i32,
         host_info64_out_cnt: *mut c_uint,
     ) -> c_int;
+    fn sysctlbyname(
+        name: *const c_char,
+        oldp: *mut c_void,
+        oldlenp: *mut usize,
+        newp: *mut c_void,
+        newlen: usize,
+    ) -> c_int;
 }
 
 /// Queries available RAM (free + inactive + speculative + purgeable pages) via Mach VM stats.
@@ -78,5 +85,21 @@ impl MemoryProbe for MacMemoryProbe {
                 .saturating_add(u64::from(stats.purgeable_count));
             Some(avail_pages.saturating_mul(page_size as u64) / (1024 * 1024))
         }
+    }
+
+    fn total_memory_mb(&self) -> Option<u64> {
+        let mut bytes: u64 = 0;
+        let mut size = std::mem::size_of::<u64>();
+        // SAFETY: Standard read-only `sysctlbyname("hw.memsize")` query into stack `u64`.
+        let rc = unsafe {
+            sysctlbyname(
+                c"hw.memsize".as_ptr(),
+                (&mut bytes as *mut u64).cast(),
+                &mut size,
+                std::ptr::null_mut(),
+                0,
+            )
+        };
+        (rc == 0 && bytes > 0).then_some(bytes / (1024 * 1024))
     }
 }

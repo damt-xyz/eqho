@@ -20,8 +20,12 @@ pub const UNDERBAR_RADIUS: f32 = 13.0;
 /// 26px underbar fits comfortably 6px below the pill with breathing room above the taskbar.
 pub const UNDERBAR_BOTTOM_RESERVE: i32 = UNDERBAR_GAP + UNDERBAR_HEIGHT as i32 + 8;
 
-/// Width of the searchable 99-language popup menu in pixels.
-pub const POPUP_WIDTH: u32 = 236;
+/// Width of the searchable 21-language 3-column horizontal grid popup in pixels.
+pub const POPUP_WIDTH: u32 = 432;
+/// Number of horizontal columns in the language grid popup (3 x 7 = 21 languages, zero scroll).
+pub const POPUP_GRID_COLS: usize = 3;
+/// Horizontal gap in pixels between adjacent columns in the language grid popup.
+pub const POPUP_COL_GAP: u32 = 4;
 /// Horizontal padding inside the language popup in pixels.
 pub const POPUP_PADDING_X: i32 = 8;
 /// Top padding inside the language popup in pixels.
@@ -48,10 +52,16 @@ pub const RECENT_CHIP_GAP: u32 = 4;
 pub const RECENT_FADE_WIDTH: u32 = 18;
 /// Text shown in the under-pill bar during finishing / transcription paste.
 pub const FINISHING_LABEL: &str = "Writing…";
-/// Translucent opacity multiplier for the under-pill bar at rest (with frosted blur behind it).
+/// Text shown in the under-pill bar while local AI Proofread runs.
+pub const PROOFREADING_LABEL: &str = "Proofreading…";
+/// Translucent opacity multiplier for the under-pill bar at rest (Dark theme).
 pub const UNDERBAR_REST_ALPHA_RATIO: f32 = 0.72;
-/// Elevated opacity multiplier for the under-pill bar while hovered/interacting (never 100%).
+/// Elevated opacity multiplier for the under-pill bar while hovered/interacting (Dark theme).
 pub const UNDERBAR_HOVER_ALPHA_RATIO: f32 = 0.88;
+/// Higher solid-feel opacity multiplier for the under-pill bar at rest in Light theme.
+pub const UNDERBAR_LIGHT_REST_ALPHA_RATIO: f32 = 0.90;
+/// Elevated opacity multiplier for the under-pill bar while hovered/interacting in Light theme.
+pub const UNDERBAR_LIGHT_HOVER_ALPHA_RATIO: f32 = 0.97;
 /// Corner radius of the searchable 99-language popup card (matches Eqho UI cards).
 pub const POPUP_RADIUS: f32 = 14.0;
 /// Dimensions of the floating failed-paste recovery card anchored at the pill's screen position.
@@ -116,6 +126,10 @@ pub struct UnderbarTheme {
     pub search_bg: Rgba,
     pub search_border: Rgba,
     pub row_hover_bg: Rgba,
+    pub selected_row_bg: Rgba,
+    pub selected_text: Rgba,
+    pub star_active: Rgba,
+    pub star_inactive: Rgba,
     pub scrollbar_thumb: Rgba,
     pub flag_rim: Rgba,
 }
@@ -145,30 +159,38 @@ impl UnderbarTheme {
                 search_bg: Rgba::rgb(0x1C, 0x1C, 0x21),
                 search_border: Rgba::rgb(0x2A, 0x2A, 0x30),
                 row_hover_bg: Rgba::rgb(0x22, 0x22, 0x29),
+                selected_row_bg: Rgba::new(0x58, 0xA6, 0xFF, 32),
+                selected_text: Rgba::rgb(0x79, 0xBA, 0xFF),
+                star_active: Rgba::rgb(0xFB, 0xBF, 0x24),
+                star_inactive: Rgba::new(0x98, 0x98, 0xA2, 165),
                 scrollbar_thumb: Rgba::new(0x6E, 0x6E, 0x78, 170),
                 flag_rim: Rgba::new(0xFF, 0xFF, 0xFF, 38),
             }
         } else {
             Self {
-                bar_bg: Rgba::new(0xFF, 0xFF, 0xFF, 236),
-                bar_border: Rgba::new(0xC8, 0xCB, 0xD2, 232),
-                divider: Rgba::new(0xD4, 0xD6, 0xDC, 220),
-                text_primary: Rgba::rgb(0x1A, 0x1C, 0x1F),
-                text_muted: Rgba::rgb(0x68, 0x6A, 0x74),
-                hover_bg: Rgba::new(0xEE, 0xF0, 0xF4, 225),
-                chip_bg: Rgba::rgb(0xF5, 0xF6, 0xF8),
-                chip_hover_bg: Rgba::rgb(0xE8, 0xEB, 0xF0),
+                bar_bg: Rgba::new(0xFF, 0xFF, 0xFF, 250),
+                bar_border: Rgba::new(0xC0, 0xC4, 0xCC, 245),
+                divider: Rgba::new(0xCC, 0xD0, 0xD8, 235),
+                text_primary: Rgba::rgb(0x14, 0x16, 0x1A),
+                text_muted: Rgba::rgb(0x55, 0x58, 0x62),
+                hover_bg: Rgba::new(0xE6, 0xE9, 0xEF, 240),
+                chip_bg: Rgba::rgb(0xF3, 0xF5, 0xF8),
+                chip_hover_bg: Rgba::rgb(0xE4, 0xE8, 0xEE),
                 accent_text: Rgba::rgb(0x09, 0x69, 0xDA),
-                pin_inactive: Rgba::rgb(0x74, 0x74, 0x7E),
+                pin_inactive: Rgba::rgb(0x68, 0x6A, 0x74),
                 pin_active: Rgba::rgb(0x09, 0x69, 0xDA),
                 done_bg: Rgba::rgb(0x09, 0x69, 0xDA),
                 done_hover_bg: Rgba::rgb(0x05, 0x50, 0xAE),
                 done_fg: Rgba::rgb(0xFF, 0xFF, 0xFF),
-                popup_bg: Rgba::new(0xFF, 0xFF, 0xFF, 246),
-                popup_border: Rgba::rgb(0xD4, 0xD6, 0xDC),
-                search_bg: Rgba::rgb(0xF5, 0xF6, 0xF8),
-                search_border: Rgba::rgb(0xD4, 0xD6, 0xDC),
-                row_hover_bg: Rgba::rgb(0xF0, 0xF2, 0xF6),
+                popup_bg: Rgba::new(0xFF, 0xFF, 0xFF, 252),
+                popup_border: Rgba::rgb(0xC8, 0xCC, 0xD4),
+                search_bg: Rgba::rgb(0xF2, 0xF4, 0xF7),
+                search_border: Rgba::rgb(0xCC, 0xD0, 0xD8),
+                row_hover_bg: Rgba::rgb(0xEA, 0xED, 0xF3),
+                selected_row_bg: Rgba::new(0x09, 0x69, 0xDA, 24),
+                selected_text: Rgba::rgb(0x05, 0x4A, 0xA8),
+                star_active: Rgba::rgb(0xD9, 0x77, 0x06),
+                star_inactive: Rgba::new(0x68, 0x6A, 0x74, 155),
                 scrollbar_thumb: Rgba::new(0x9A, 0x9E, 0xA8, 170),
                 flag_rim: Rgba::new(0x00, 0x00, 0x00, 32),
             }
@@ -676,10 +698,10 @@ fn fold_for_search(s: &str) -> String {
         .collect()
 }
 
-/// Filter all 99 supported Whisper languages from [`LANGUAGE_TIERS`] by case-insensitive substring
+/// Filter all 21 verified languages from [`LANGUAGE_TIERS`] by case-insensitive substring
 /// on code or display name.
 ///
-/// - An empty/whitespace query returns all 99 entries in canonical tier order.
+/// - An empty/whitespace query returns all 21 entries in canonical tier order.
 /// - Non-empty queries rank exact code matches first, then name prefix matches, then code prefix
 ///   matches, then general substring matches (preserving canonical tier order within each rank).
 #[must_use]
@@ -712,6 +734,48 @@ pub fn filter_languages(query: &str) -> Vec<&'static LanguageEntry> {
     exact_code.extend(code_prefix);
     exact_code.extend(substring);
     exact_code
+}
+
+/// Filter languages like [`filter_languages`] while pinning starred `favorites` to the top.
+///
+/// When `query` is empty, starred favorites appear first in the user's favorite order, followed by
+/// all remaining languages in canonical tier order. When `query` is non-empty, matching favorites
+/// stay grouped ahead of non-favorite matches while preserving search rank within each group.
+#[must_use]
+pub fn filter_languages_with_favorites(
+    query: &str,
+    favorites: &[String],
+) -> Vec<&'static LanguageEntry> {
+    let base = filter_languages(query);
+    let fav_codes = sanitize_recent_languages(favorites);
+    if fav_codes.is_empty() {
+        return base;
+    }
+
+    let mut favs = Vec::with_capacity(fav_codes.len());
+    let mut rest = Vec::with_capacity(base.len());
+    if query.trim().is_empty() {
+        for fav_code in &fav_codes {
+            if let Some(entry) = base.iter().find(|e| e.code.eq_ignore_ascii_case(fav_code)) {
+                favs.push(*entry);
+            }
+        }
+        for entry in base {
+            if !fav_codes.iter().any(|f| entry.code.eq_ignore_ascii_case(f)) {
+                rest.push(entry);
+            }
+        }
+    } else {
+        for entry in base {
+            if fav_codes.iter().any(|f| entry.code.eq_ignore_ascii_case(f)) {
+                favs.push(entry);
+            } else {
+                rest.push(entry);
+            }
+        }
+    }
+    favs.extend(rest);
+    favs
 }
 
 /// Geometry of a single chip inside the compact bottom recent-languages strip.
@@ -921,16 +985,17 @@ pub const fn wheel_delta_to_notches(wheel_delta: i16) -> i32 {
     }
 }
 
-/// Hit-test result for the searchable 99-language popup menu.
+/// Hit-test result for the searchable horizontal-grid language popup menu.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PopupHit {
     SearchInput,
     ClearSearch,
     LanguageRow(usize),
+    LanguageFavorite(usize),
     RecentChip(usize),
 }
 
-/// Complete local layout for the searchable 99-language popup window.
+/// Complete local layout for the searchable 3-column horizontal-grid language popup window.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LangPopupLayout {
     pub width: u32,
@@ -938,17 +1003,20 @@ pub struct LangPopupLayout {
     pub search_rect: LocalRect,
     pub clear_rect: LocalRect,
     pub list_rect: LocalRect,
+    pub cols: usize,
+    pub col_width: u32,
     pub visible_rows: usize,
+    pub total_grid_rows: usize,
     pub total_rows: usize,
     pub recent_strip_y: i32,
     pub recent_strip: RecentStripLayout,
 }
 
 impl LangPopupLayout {
-    /// Compute the popup geometry for the current filtered row count and recent languages.
+    /// Compute the popup geometry for the current filtered language count and recent languages.
     #[must_use]
     pub fn compute(
-        total_rows: usize,
+        total_items: usize,
         recents: &[String],
         recent_scroll_index: usize,
     ) -> Self {
@@ -966,7 +1034,22 @@ impl LangPopupLayout {
             20,
             20,
         );
-        let visible_rows = total_rows.clamp(1, LANG_VISIBLE_ROWS);
+        let cols = POPUP_GRID_COLS;
+        let total_grid_rows = if total_items == 0 {
+            0
+        } else {
+            total_items.div_ceil(cols)
+        };
+        let visible_rows = total_grid_rows.clamp(1, LANG_VISIBLE_ROWS);
+        let needs_scrollbar = total_grid_rows > visible_rows;
+        let grid_w = if needs_scrollbar {
+            inner_w.saturating_sub(7)
+        } else {
+            inner_w
+        };
+        let total_gaps = ((cols.saturating_sub(1)) as u32) * POPUP_COL_GAP;
+        let col_width = grid_w.saturating_sub(total_gaps) / (cols as u32);
+
         let list_h = (visible_rows as u32) * LANG_ROW_HEIGHT;
         let list_y = search_rect.bottom() + POPUP_SEARCH_GAP;
         let list_rect = LocalRect::new(POPUP_PADDING_X, list_y, inner_w, list_h);
@@ -985,17 +1068,35 @@ impl LangPopupLayout {
             search_rect,
             clear_rect,
             list_rect,
+            cols,
+            col_width,
             visible_rows,
-            total_rows,
+            total_grid_rows,
+            total_rows: total_items,
             recent_strip_y,
             recent_strip,
         }
     }
 
-    /// Maximum list scroll offset (first visible row index).
+    /// Bounding rectangle for visible grid cell `(vis_row, col)`.
+    #[must_use]
+    pub const fn cell_rect(&self, vis_row: usize, col: usize) -> LocalRect {
+        let cell_x = self.list_rect.x + (col as i32) * ((self.col_width + POPUP_COL_GAP) as i32);
+        let cell_y = self.list_rect.y + (vis_row as i32) * (LANG_ROW_HEIGHT as i32);
+        LocalRect::new(cell_x, cell_y, self.col_width, LANG_ROW_HEIGHT)
+    }
+
+    /// Clickable star toggle region on the right edge of a language grid cell.
+    #[must_use]
+    pub const fn star_rect_in_cell(cell: LocalRect) -> LocalRect {
+        let w = 22u32;
+        LocalRect::new(cell.right() - w as i32, cell.y, w, cell.height)
+    }
+
+    /// Maximum grid-row scroll offset (first visible grid row index).
     #[must_use]
     pub fn max_list_scroll(&self) -> usize {
-        self.total_rows.saturating_sub(self.visible_rows)
+        self.total_grid_rows.saturating_sub(self.visible_rows)
     }
 
     /// Return the local bounding rectangle of the recent-languages strip, if visible.
@@ -1014,7 +1115,7 @@ impl LangPopupLayout {
     }
 
     /// Hit-test a popup-local point `(px, py)` given whether a search query is present and the
-    /// current list scroll index.
+    /// current grid-row scroll index.
     #[must_use]
     pub fn hit_test(
         &self,
@@ -1029,12 +1130,23 @@ impl LangPopupLayout {
         if self.search_rect.contains(px, py) {
             return Some(PopupHit::SearchInput);
         }
-        if self.list_rect.contains(px, py) && self.total_rows > 0 {
+        if self.list_rect.contains(px, py) && self.total_rows > 0 && self.col_width > 0 {
             let rel_y = (py - self.list_rect.y) as u32;
-            let row_offset = (rel_y / LANG_ROW_HEIGHT) as usize;
-            let idx = list_scroll.saturating_add(row_offset);
-            if idx < self.total_rows {
-                return Some(PopupHit::LanguageRow(idx));
+            let vis_row = (rel_y / LANG_ROW_HEIGHT) as usize;
+            let rel_x = (px - self.list_rect.x) as u32;
+            let stride_x = self.col_width + POPUP_COL_GAP;
+            let col = (rel_x / stride_x) as usize;
+            let in_col_x = rel_x % stride_x;
+            if vis_row < self.visible_rows && col < self.cols && in_col_x < self.col_width {
+                let abs_row = list_scroll.saturating_add(vis_row);
+                let idx = abs_row.saturating_mul(self.cols).saturating_add(col);
+                if idx < self.total_rows {
+                    let cell = self.cell_rect(vis_row, col);
+                    if Self::star_rect_in_cell(cell).contains(px, py) {
+                        return Some(PopupHit::LanguageFavorite(idx));
+                    }
+                    return Some(PopupHit::LanguageRow(idx));
+                }
             }
         }
         if let Some(strip_rect) = self.recent_strip_rect()
@@ -1541,10 +1653,10 @@ mod tests {
     }
 
     #[test]
-    fn filter_languages_covers_all_99_and_matches_code_and_name() {
+    fn filter_languages_covers_all_21_and_matches_code_and_name() {
         let all = filter_languages("");
-        assert_eq!(all.len(), 99);
-        assert_eq!(filter_languages("   ").len(), 99);
+        assert_eq!(all.len(), 21);
+        assert_eq!(filter_languages("   ").len(), 21);
 
         let by_code = filter_languages("bg");
         assert!(!by_code.is_empty());
@@ -1559,13 +1671,13 @@ mod tests {
         assert_eq!(by_substr.len(), 1);
         assert_eq!(by_substr[0].code, "bg");
 
-        let garia = filter_languages("GARIA");
-        assert!(garia.iter().any(|e| e.code == "bg"));
-        assert!(garia.iter().any(|e| e.code == "hu"));
+        let ian = filter_languages("ian");
+        assert!(ian.iter().any(|e| e.code == "bg"));
+        assert!(ian.iter().any(|e| e.code == "uk"));
 
-        let maori = filter_languages("maori");
-        assert_eq!(maori.len(), 1);
-        assert_eq!(maori[0].code, "mi");
+        let arabic = filter_languages("arab");
+        assert_eq!(arabic.len(), 1);
+        assert_eq!(arabic[0].code, "ar");
 
         assert!(filter_languages("zzzz-nonexistent").is_empty());
     }
@@ -1604,9 +1716,12 @@ mod tests {
     #[test]
     fn lang_popup_layout_hit_testing_and_screen_clamping() {
         let recents = vec!["en".to_owned(), "de".to_owned(), "bg".to_owned()];
-        let popup = LangPopupLayout::compute(99, &recents, 0);
+        let popup = LangPopupLayout::compute(21, &recents, 0);
+        // 3 columns x 7 rows = all 21 languages visible at once with zero vertical scrolling.
+        assert_eq!(popup.cols, POPUP_GRID_COLS);
+        assert_eq!(popup.total_grid_rows, 7);
         assert_eq!(popup.visible_rows, LANG_VISIBLE_ROWS);
-        assert_eq!(popup.max_list_scroll(), 99 - LANG_VISIBLE_ROWS);
+        assert_eq!(popup.max_list_scroll(), 0);
 
         assert_eq!(
             popup.hit_test(popup.clear_rect.x + 5, popup.clear_rect.y + 5, true, 0),
@@ -1616,15 +1731,26 @@ mod tests {
             popup.hit_test(popup.search_rect.x + 10, popup.search_rect.y + 10, false, 0),
             Some(PopupHit::SearchInput)
         );
+        // Cell (row 2, col 1) -> index 2 * 3 + 1 = 7.
+        let cell7 = popup.cell_rect(2, 1);
         assert_eq!(
-            popup.hit_test(
-                popup.list_rect.x + 20,
-                popup.list_rect.y + (LANG_ROW_HEIGHT as i32) * 2 + 5,
-                false,
-                5,
-            ),
+            popup.hit_test(cell7.x + 20, cell7.y + 10, false, 0),
             Some(PopupHit::LanguageRow(7))
         );
+        // Star hit zone on the right edge of cell 7 -> LanguageFavorite(7).
+        let star7 = LangPopupLayout::star_rect_in_cell(cell7);
+        assert_eq!(
+            popup.hit_test(star7.x + 10, star7.y + 10, false, 0),
+            Some(PopupHit::LanguageFavorite(7))
+        );
+
+        // Favorite languages pin to the very front of the filtered list.
+        let favs = vec!["bg".to_owned(), "nl".to_owned()];
+        let ordered = filter_languages_with_favorites("", &favs);
+        assert_eq!(ordered.len(), 21);
+        assert_eq!(ordered[0].code, "bg");
+        assert_eq!(ordered[1].code, "nl");
+
         let strip_y = popup.recent_strip_y + popup.recent_strip.chips[1].y + 5;
         let strip_x = POPUP_PADDING_X + popup.recent_strip.chips[1].x + 10;
         assert_eq!(

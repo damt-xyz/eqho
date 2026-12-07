@@ -20,8 +20,8 @@ pub const PANEL_RADIUS: f32 = 16.0;
 pub const MAX_TEXT_CHARS: usize = 220;
 /// Placeholder text shown while listening before real words arrive.
 pub const PLACEHOLDER: &str = "Listening...";
-/// Additional alpha multiplier applied to the pill in light theme.
-pub const LIGHT_PILL_ALPHA: f32 = 0.96;
+/// Additional alpha multiplier applied to the pill in light theme (matches Dark 100% solid fill).
+pub const LIGHT_PILL_ALPHA: f32 = 1.0;
 /// Number of discrete fade steps (matches `src/overlay.py`).
 pub const FADE_STEPS: u32 = 5;
 /// Milliseconds per fade step (matches `src/overlay.py`).
@@ -53,6 +53,7 @@ pub struct OverlayConfig {
     pub delivery_mode: String,
     pub language: String,
     pub recent_languages: Vec<String>,
+    pub favorite_languages: Vec<String>,
 }
 
 impl Default for OverlayConfig {
@@ -64,7 +65,7 @@ impl Default for OverlayConfig {
             position: "bottom-center".to_owned(),
             pill_scale: 0.8,
             pill_opacity: 0.95,
-            panel_opacity: 0.65,
+            panel_opacity: 0.80,
             panel_blur: eqho_core::settings::DEFAULT_OVERLAY_PANEL_BLUR as u8,
             font_size: 14,
             font_family: "segoe".to_owned(),
@@ -77,6 +78,7 @@ impl Default for OverlayConfig {
             delivery_mode: "batch".to_owned(),
             language: "en".to_owned(),
             recent_languages: Vec::new(),
+            favorite_languages: Vec::new(),
         }
     }
 }
@@ -140,6 +142,9 @@ impl OverlayConfig {
                 .to_owned(),
             language,
             recent_languages: crate::underbar::sanitize_recent_languages(&settings.recent_languages),
+            favorite_languages: crate::underbar::sanitize_recent_languages(
+                &settings.favorite_languages,
+            ),
         }
     }
 }

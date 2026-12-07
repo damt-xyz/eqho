@@ -3,6 +3,9 @@
 use std::ffi::OsString;
 use std::path::PathBuf;
 
+use crate::crash_card::DemoCrashCard;
+#[cfg(feature = "crash-test")]
+use crate::crash_reports::CrashTestKind;
 use crate::license::DemoLicense;
 
 /// Parsed CLI command for `Eqho.exe`.
@@ -10,6 +13,8 @@ use crate::license::DemoLicense;
 pub enum CliCommand {
     /// Run the out-of-process `eqho-host` stdin/stdout worker loop.
     ModelHost,
+    /// Run the out-of-process `eqho-host` local `llama.cpp` proofreading worker loop.
+    ProofreadHost,
     /// Run headless `--smoke` self-checks and print JSON report to stdout.
     Smoke { dll_dir: Option<PathBuf> },
     /// Run headless end-to-end WAV transcription through `ModelHost`.
@@ -27,6 +32,9 @@ pub enum CliCommand {
     },
     /// Toggle dictation on an already-running Eqho instance (Linux/macOS desktop shortcut helper).
     Toggle,
+    /// Optional crash-test trigger (only compiled when Cargo feature `crash-test` is enabled).
+    #[cfg(feature = "crash-test")]
+    CrashTest { kind: CrashTestKind },
     /// Start the normal desktop tray application.
     Desktop {
         open_dashboard: bool,
@@ -34,6 +42,7 @@ pub enum CliCommand {
         dll_dir: Option<PathBuf>,
         demo_dashboard: bool,
         demo_license: Option<DemoLicense>,
+        demo_crash_card: Option<DemoCrashCard>,
     },
     /// Print CLI usage help and exit 0.
     Help,
@@ -47,7 +56,7 @@ const VALID_TABS: [&str; 4] = ["general", "models", "history", "settings"];
 #[must_use]
 pub fn help_text() -> &'static str {
     "\
-Eqho — Always-on local voice-to-text dictation
+Eqho - Always-on local voice-to-text dictation
 
 USAGE:
     Eqho.exe [OPTIONS]
@@ -58,12 +67,13 @@ OPTIONS:
     --dll-dir <dir>         Override directory containing whisper.dll / ggml*.dll
     --smoke                 Run headless self-checks and print JSON report
     --e2e-wav <path.wav>    Run headless E2E transcription benchmark via --model-host
-      --model <key>         Model key for --e2e-wav (default: distil-large-v3)
+      --model <key>         Model key for --e2e-wav (default: large-v3-turbo-q5)
       --model-dir <dir>     Model cache directory override for --e2e-wav
       --gpu <true|false>    Force GPU on/off for --e2e-wav
     --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations
     --toggle                Toggle dictation in a running Eqho instance (Wayland shortcut helper)
     --model-host            Internal: run out-of-process whisper.cpp worker loop
+    --proofread-host        Internal: run out-of-process llama.cpp proofread worker loop
     -h, --help              Print help information
     -V, --version           Print version information
 "
@@ -83,6 +93,9 @@ where
     if raw.iter().any(|a| a == "--model-host") {
         return Ok(CliCommand::ModelHost);
     }
+    if raw.iter().any(|a| a == "--proofread-host") {
+        return Ok(CliCommand::ProofreadHost);
+    }
 
     let mut is_help = false;
     let mut is_version = false;
@@ -95,6 +108,9 @@ where
     let mut dll_dir: Option<PathBuf> = None;
     let mut demo_dashboard = false;
     let mut demo_license: Option<DemoLicense> = None;
+    let mut demo_crash_card: Option<DemoCrashCard> = None;
+    #[cfg(feature = "crash-test")]
+    let mut crash_test: Option<CrashTestKind> = None;
     let mut model: Option<String> = None;
     let mut model_dir: Option<PathBuf> = None;
     let mut gpu: Option<bool> = None;
@@ -121,6 +137,17 @@ where
             "--demo-dashboard" => {
                 demo_dashboard = true;
                 open_dashboard = true;
+            }
+            "--demo-crash-card" => {
+                demo_crash_card = Some(DemoCrashCard::Card);
+            }
+            #[cfg(feature = "crash-test")]
+            "--crash-test" => {
+                i += 1;
+                let val = raw
+                    .get(i)
+                    .ok_or_else(|| "--crash-test requires panic or native".to_owned())?;
+                crash_test = Some(validate_crash_test(val)?);
             }
             "--demo-license" => {
                 i += 1;
@@ -194,6 +221,14 @@ where
                     dll_dir = Some(PathBuf::from(val));
                 } else if let Some(val) = arg.strip_prefix("--demo-license=") {
                     demo_license = Some(validate_demo_license(val)?);
+                } else if let Some(val) = arg.strip_prefix("--demo-crash-card=") {
+                    demo_crash_card = Some(validate_demo_crash_card(val)?);
+                } else if cfg!(feature = "crash-test") && arg.starts_with("--crash-test=") {
+                    #[cfg(feature = "crash-test")]
+                    {
+                        let val = arg.strip_prefix("--crash-test=").unwrap_or("");
+                        crash_test = Some(validate_crash_test(val)?);
+                    }
                 } else if let Some(val) = arg.strip_prefix("--model=") {
                     model = Some(val.to_owned());
                 } else if let Some(val) = arg.strip_prefix("--model-dir=") {
@@ -230,6 +265,10 @@ where
     if is_toggle {
         return Ok(CliCommand::Toggle);
     }
+    #[cfg(feature = "crash-test")]
+    if let Some(kind) = crash_test {
+        return Ok(CliCommand::CrashTest { kind });
+    }
     if let Some(wav_path) = e2e_wav {
         return Ok(CliCommand::E2eWav {
             wav_path,
@@ -249,7 +288,25 @@ where
         dll_dir,
         demo_dashboard,
         demo_license,
+        demo_crash_card,
     })
+}
+
+fn validate_demo_crash_card(raw: &str) -> Result<DemoCrashCard, String> {
+    DemoCrashCard::parse(raw).ok_or_else(|| {
+        format!("invalid --demo-crash-card value '{raw}' (expected card or preview)")
+    })
+}
+
+#[cfg(feature = "crash-test")]
+fn validate_crash_test(raw: &str) -> Result<CrashTestKind, String> {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "panic" => Ok(CrashTestKind::Panic),
+        "native" => Ok(CrashTestKind::Native),
+        _ => Err(format!(
+            "invalid --crash-test value '{raw}' (expected panic or native)"
+        )),
+    }
 }
 
 fn validate_tab(raw: &str) -> Result<String, String> {
@@ -287,6 +344,10 @@ mod tests {
     #[test]
     fn parses_model_host() {
         assert_eq!(parse_args(["--model-host"]).unwrap(), CliCommand::ModelHost);
+        assert_eq!(
+            parse_args(["--proofread-host"]).unwrap(),
+            CliCommand::ProofreadHost
+        );
     }
 
     #[test]
@@ -352,9 +413,22 @@ mod tests {
                 dll_dir: None,
                 demo_dashboard: false,
                 demo_license: None,
+                demo_crash_card: None,
+            }
+        );
+        assert_eq!(
+            parse_args(["--demo-crash-card=preview"]).unwrap(),
+            CliCommand::Desktop {
+                open_dashboard: false,
+                tab: None,
+                dll_dir: None,
+                demo_dashboard: false,
+                demo_license: None,
+                demo_crash_card: Some(DemoCrashCard::Preview),
             }
         );
         assert!(parse_args(["--tab=bogus"]).is_err());
+        assert!(parse_args(["--demo-crash-card=invalid"]).is_err());
     }
 
     #[test]
