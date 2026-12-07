@@ -209,7 +209,9 @@ component ModelCard inherits Rectangle {
         ? Theme.accent-line
         : (Theme.dark ? #2D2D36 : Theme.border-subtle);
     min-height: lay.preferred-height;
+    max-height: lay.preferred-height;
     horizontal-stretch: 1;
+    vertical-stretch: 0;
 
     lay := VerticalLayout {
         padding-left: Theme.space-14;
@@ -326,48 +328,99 @@ component ModelCard inherits Rectangle {
                 }
             }
 
-            if root.is-active : VerticalLayout {
+            // Top-right action cluster: Model Details (i) button + Active/Download status tile
+            HorizontalLayout {
                 horizontal-stretch: 0;
-                alignment: center;
-                active-wave := Rectangle {
-                    width: 28px * Theme.scale;
-                    height: 28px * Theme.scale;
-                    border-radius: 8px * Theme.scale;
-                    background: Theme.accent-muted;
-                    accessible-role: none;
+                spacing: 6px * Theme.scale;
+                alignment: end;
 
-                    PhIcon {
-                        glyph: Icons.plugs-connected;
-                        size: 15px;
-                        icon-color: Theme.accent-text;
-                    }
+                if root.item.source_model != "" : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    info-badge := Rectangle {
+                        width: 28px * Theme.scale;
+                        height: 28px * Theme.scale;
+                        border-radius: 8px * Theme.scale;
+                        border-width: 0px;
+                        background: root.info-expanded
+                            ? Theme.accent-muted
+                            : info-touch.pressed ? (Theme.dark ? #FFFFFF2C : #00000018)
+                            : info-touch.has-hover ? (Theme.dark ? #FFFFFF20 : #00000012)
+                            : (Theme.dark ? #FFFFFF08 : #00000006);
+                        accessible-role: button;
+                        accessible-label: root.info-expanded ? "Hide model details" : "Show model details";
+                        accessible-action-default => { root.info-expanded = !root.info-expanded; }
 
-                    TouchArea {
-                        changed has-hover => {
-                            if (self.has-hover) {
-                                HoverTooltip.text = root.active-tooltip;
-                                HoverTooltip.anchor-x = active-wave.absolute-position.x;
-                                HoverTooltip.anchor-y = active-wave.absolute-position.y;
-                                HoverTooltip.anchor-w = active-wave.width;
-                                HoverTooltip.anchor-h = active-wave.height;
-                                HoverTooltip.visible = true;
-                            } else if (HoverTooltip.text == root.active-tooltip) {
-                                HoverTooltip.visible = false;
+                        PhIcon {
+                            glyph: Icons.info;
+                            size: 15px;
+                            icon-color: root.info-expanded
+                                ? Theme.accent-text
+                                : info-touch.has-hover ? Theme.text : (Theme.dark ? #7A7A88 : #8E95A2);
+                        }
+
+                        info-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.info-expanded = !root.info-expanded; }
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = root.info-expanded ? "Hide model details" : "Model details";
+                                    HoverTooltip.anchor-x = info-badge.absolute-position.x;
+                                    HoverTooltip.anchor-y = info-badge.absolute-position.y;
+                                    HoverTooltip.anchor-w = info-badge.width;
+                                    HoverTooltip.anchor-h = info-badge.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == "Model details" || HoverTooltip.text == "Hide model details") {
+                                    HoverTooltip.visible = false;
+                                }
                             }
                         }
                     }
                 }
-            }
 
-            if !root.item.is_cached || root.item.is_downloading : VerticalLayout {
-                horizontal-stretch: 0;
-                alignment: center;
-                ModelStatusIcon {
-                    is-downloading: root.item.is_downloading;
-                    has-error: root.item.has_error;
-                    download-clicked => {
-                        if (root.has-hw-warning) { root.warning-expanded = true; }
-                        root.download-clicked(root.item.key);
+                if root.is-active : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    active-wave := Rectangle {
+                        width: 28px * Theme.scale;
+                        height: 28px * Theme.scale;
+                        border-radius: 8px * Theme.scale;
+                        background: Theme.accent-muted;
+                        accessible-role: none;
+
+                        PhIcon {
+                            glyph: Icons.plugs-connected;
+                            size: 15px;
+                            icon-color: Theme.accent-text;
+                        }
+
+                        TouchArea {
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = root.active-tooltip;
+                                    HoverTooltip.anchor-x = active-wave.absolute-position.x;
+                                    HoverTooltip.anchor-y = active-wave.absolute-position.y;
+                                    HoverTooltip.anchor-w = active-wave.width;
+                                    HoverTooltip.anchor-h = active-wave.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == root.active-tooltip) {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if !root.item.is_cached || root.item.is_downloading : VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    ModelStatusIcon {
+                        is-downloading: root.item.is_downloading;
+                        has-error: root.item.has_error;
+                        download-clicked => {
+                            if (root.has-hw-warning) { root.warning-expanded = true; }
+                            root.download-clicked(root.item.key);
+                        }
                     }
                 }
             }
@@ -484,12 +537,6 @@ component ModelCard inherits Rectangle {
             accessible-name: root.item.name + " download progress";
         }
 
-        // Flexible spacer keeps the action + bottom-right metadata row aligned across 2-col siblings.
-        Rectangle {
-            vertical-stretch: 1;
-            min-height: 0px;
-        }
-
         Rectangle {
             height: 1px;
             background: Theme.border-subtle;
@@ -584,7 +631,7 @@ component ModelCard inherits Rectangle {
                 }
             }
 
-            // Bottom-right: uniform globe language chip, clean size, GPU/CPU icon, and Model Details (i) toggle
+            // Bottom-right: uniform globe language chip, clean size, and GPU/CPU hardware icon
             HorizontalLayout {
                 horizontal-stretch: root.item.is_downloading ? 0 : 1;
                 spacing: 6px * Theme.scale;
@@ -695,47 +742,6 @@ component ModelCard inherits Rectangle {
                         }
                     }
                 }
-
-                if root.item.source_model != "" : VerticalLayout {
-                    horizontal-stretch: 0;
-                    alignment: center;
-                    info-badge := Rectangle {
-                        width: 20px * Theme.scale;
-                        height: 20px * Theme.scale;
-                        border-radius: 6px * Theme.scale;
-                        background: root.info-expanded
-                            ? Theme.accent-muted
-                            : info-touch.has-hover ? Theme.surface-hover : transparent;
-                        accessible-role: button;
-                        accessible-label: root.info-expanded ? "Hide model details" : "Show model details";
-                        accessible-action-default => { root.info-expanded = !root.info-expanded; }
-
-                        PhIcon {
-                            glyph: Icons.info;
-                            size: 13px;
-                            icon-color: root.info-expanded
-                                ? Theme.accent-text
-                                : info-touch.has-hover ? Theme.text : Theme.text-muted;
-                        }
-
-                        info-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.info-expanded = !root.info-expanded; }
-                            changed has-hover => {
-                                if (self.has-hover) {
-                                    HoverTooltip.text = root.info-expanded ? "Hide model details" : "Model details";
-                                    HoverTooltip.anchor-x = info-badge.absolute-position.x;
-                                    HoverTooltip.anchor-y = info-badge.absolute-position.y;
-                                    HoverTooltip.anchor-w = info-badge.width;
-                                    HoverTooltip.anchor-h = info-badge.height;
-                                    HoverTooltip.visible = true;
-                                } else if (HoverTooltip.text == "Model details" || HoverTooltip.text == "Hide model details") {
-                                    HoverTooltip.visible = false;
-                                }
-                            }
-                        }
-                    }
-                }
             }
         }
     }
@@ -828,25 +834,33 @@ component ModelSliceGrid inherits VerticalLayout {
         spacing: Theme.space-10;
         for row-idx in Math.ceil(root.count / 2) : HorizontalLayout {
             spacing: Theme.space-10;
-            ModelCard {
+            // Each card sits in a top-aligned cell so expanding one card's info/warning drawer
+            // never stretches its side-by-side neighbor card.
+            VerticalLayout {
                 width: (parent.width - Theme.space-10) / 2;
-                item: root.models[root.start-idx + row-idx * 2];
-                active-tooltip: root.active-tooltip;
-                select-clicked(k) => { root.select-model(k); }
-                download-clicked(k) => { root.download-model(k); }
-                cancel-download-clicked(k) => { root.cancel-download-model(k); }
-                delete-clicked(k) => { root.delete-model(k); }
-                open-url(u) => { root.open-url(u); }
+                alignment: start;
+                ModelCard {
+                    item: root.models[root.start-idx + row-idx * 2];
+                    active-tooltip: root.active-tooltip;
+                    select-clicked(k) => { root.select-model(k); }
+                    download-clicked(k) => { root.download-model(k); }
+                    cancel-download-clicked(k) => { root.cancel-download-model(k); }
+                    delete-clicked(k) => { root.delete-model(k); }
+                    open-url(u) => { root.open-url(u); }
+                }
             }
-            if row-idx * 2 + 1 < root.count : ModelCard {
+            if row-idx * 2 + 1 < root.count : VerticalLayout {
                 width: (parent.width - Theme.space-10) / 2;
-                item: root.models[root.start-idx + row-idx * 2 + 1];
-                active-tooltip: root.active-tooltip;
-                select-clicked(k) => { root.select-model(k); }
-                download-clicked(k) => { root.download-model(k); }
-                cancel-download-clicked(k) => { root.cancel-download-model(k); }
-                delete-clicked(k) => { root.delete-model(k); }
-                open-url(u) => { root.open-url(u); }
+                alignment: start;
+                ModelCard {
+                    item: root.models[root.start-idx + row-idx * 2 + 1];
+                    active-tooltip: root.active-tooltip;
+                    select-clicked(k) => { root.select-model(k); }
+                    download-clicked(k) => { root.download-model(k); }
+                    cancel-download-clicked(k) => { root.cancel-download-model(k); }
+                    delete-clicked(k) => { root.delete-model(k); }
+                    open-url(u) => { root.open-url(u); }
+                }
             }
             if row-idx * 2 + 1 >= root.count : Rectangle {
                 width: (parent.width - Theme.space-10) / 2;
@@ -1498,7 +1512,7 @@ export component ModelsTab inherits Rectangle {
                         label: "AI Proofread";
                         help: root.proofread-status-text != ""
                             ? root.proofread-status-text
-                            : "Fixes speech-to-text typos & self-corrections 100% offline. Verbatim originals stay saved in History.";
+                            : "Fixes speech-to-text typos, broken pauses & self-corrections 100% offline. Works best in Batch mode; originals stay saved in History.";
                         Toggle {
                             checked <=> root.proofread-enabled;
                             accessible-name: "AI Proofread";

@@ -1047,20 +1047,23 @@ impl CoordinatorInner {
             return;
         }
 
-        let (cleaned, phrase_proofread_ran, phrase_proofread_changed) = if settings.proofread_enabled
-        {
-            if let Some(polished) = self.try_proofread(&raw_cleaned, settings) {
-                if eqho_core::proofread::has_meaningful_change(&raw_cleaned, &polished) {
-                    (polished, true, true)
+        // In Live mode, skip LLM proofreading on ultra-short 1-3 word pause fragments (which
+        // lack context and can mis-guess partial words like "A bit pluish." -> "Plush").
+        let live_phrase_long_enough = raw_cleaned.split_whitespace().count() >= 4;
+        let (cleaned, phrase_proofread_ran, phrase_proofread_changed) =
+            if settings.proofread_enabled && live_phrase_long_enough {
+                if let Some(polished) = self.try_proofread(&raw_cleaned, settings) {
+                    if eqho_core::proofread::has_meaningful_change(&raw_cleaned, &polished) {
+                        (polished, true, true)
+                    } else {
+                        (raw_cleaned.clone(), true, false)
+                    }
                 } else {
-                    (raw_cleaned.clone(), true, false)
+                    (raw_cleaned.clone(), false, false)
                 }
             } else {
                 (raw_cleaned.clone(), false, false)
-            }
-        } else {
-            (raw_cleaned.clone(), false, false)
-        };
+            };
 
         let chunk_to_inject = prefix_for_continuation(&prior_committed, &cleaned);
         let original_chunk = prefix_for_continuation(&prior_original, &raw_cleaned);

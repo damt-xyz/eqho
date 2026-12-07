@@ -155,19 +155,19 @@ pub fn build_proofread_prompt(
 
     let (mode_rule, ex1_in, ex1_out, ex2_in, ex2_out) = if norm_mode == "clear" {
         (
-            "Clean up spoken brain-dump dictation into clear, natural sentences. Remove filler ('so basically', 'like', 'um', 'kind of', 'I mean'), resolve self-corrections (deleting the mistaken words AND the correction phrase), fix speech-to-text typos/homophones, and tighten rambling phrasing while keeping the speaker's natural casual voice.",
-            "So basically I was thinking like maybe we should um add a small model that kind of cleans up my rambling and fixes the wrong word without making me sound like a robot.",
-            "I think we should add a small model that cleans up my rambling and fixes wrong words without making me sound robotic.",
-            "The textbook blur is working good, wait not textbook, text box, and we should ship on Monday, actually make that Tuesday.",
-            "The text box blur is working well, and we should ship on Tuesday.",
+            "Clean up messy spoken brain-dump dictation into clear, natural sentences. Stitch broken pause fragments (removing stray mid-sentence periods, ellipses, and random capitals), fix obvious phonetic speech-to-text mishearings from context, remove filler ('so basically', 'like', 'um', 'kind of', 'I mean'), resolve self-corrections and restarts, and tighten rambling phrasing while keeping the speaker's casual voice and preserving every question as a question.",
+            "So basically the button that is In the settings panel. Of the app which basically Is... A bit grenish. Greenish Like I don't like that the whole main tap is green. What do you think? What is the... A better approach here.",
+            "I don't like that the button in the settings panel is greenish or that the whole main tab is green. What do you think is a better approach here?",
+            "The textbook blur is working good, wait not textbook, text box, and also did we discuss the... Auto safing option and what does it mean? I'm just... Curious.",
+            "The text box blur is working well. Also, did we discuss the autosaving option and what it means? I'm just curious.",
         )
     } else {
         (
-            "Proofread raw speech-to-text dictation. Fix typos/homophones, resolve spoken self-corrections by replacing the mistaken word and DELETING the correction phrase ('not X, Y' / 'actually Y' / 'wait no'), remove stutters, and fix punctuation while preserving the speaker's wording and tone.",
-            "The textbook blur is working good, not textbook, text box, and the AI mates piece is weird.",
-            "The text box blur is working well, and the AI makes piece is weird.",
-            "Let's meet on Monday, wait actually Tuesday at 3pm? Does that work?",
-            "Let's meet on Tuesday at 3pm. Does that work?",
+            "Proofread raw speech-to-text dictation. Stitch broken mid-sentence pauses (removing stray periods, ellipses, and random mid-sentence capitals), fix obvious phonetic speech-to-text mishearings from context, resolve spoken self-corrections and repeated corrected words, and fix punctuation while preserving the speaker's wording, tone, and questions.",
+            "Also the button that is In the settings menu. Of the app is... A bit grenish. Greenish And I don't think the textbook, wait not textbook, text box works on the main tap.",
+            "Also, the button in the settings menu of the app is a bit greenish, and I don't think the text box works on the main tab.",
+            "Let's meet on Monday, wait actually Tuesday at 3pm? Why do we have the popap... What does sync mean here? Does that work?",
+            "Let's meet on Tuesday at 3pm. Why do we have the popup? What does sync mean here? Does that work?",
         )
     };
 
@@ -178,12 +178,12 @@ pub fn build_proofread_prompt(
     let mut sys = if is_english {
         format!(
             "Offline dictation editor. {mode_rule}\n\
-Output ONLY the cleaned text inside <out>...</out>. Keep the exact input language ({lang_label}) — NEVER translate, NEVER answer questions, NEVER add commentary."
+Output ONLY the cleaned text inside <out>...</out>. Keep the exact input language ({lang_label}): NEVER translate, NEVER answer questions, NEVER add commentary."
         )
     } else {
         format!(
             "Offline dictation editor for {lang_label}. {mode_rule}\n\
-Output ONLY the cleaned {lang_label} text inside <out>...</out>. Preserve the exact language and alphabet ({lang_label}) — NEVER translate to English, NEVER answer questions, NEVER add commentary."
+Output ONLY the cleaned {lang_label} text inside <out>...</out>. Preserve the exact language and alphabet ({lang_label}): NEVER translate to English, NEVER answer questions, NEVER add commentary."
         )
     };
     if !vocab_hint.is_empty() {
