@@ -1688,7 +1688,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
             };
             let initial_cached = is_speech_model_cached(&model_dir, &initial_model_key);
             if let Some(dash) = &c.dashboard {
-                dash.set_app_version(env!("CARGO_PKG_VERSION").into());
+                dash.set_app_version(env!("EQHO_DISPLAY_VERSION").into());
                 apply_settings_to_window_with_specs(
                     dash,
                     &s,

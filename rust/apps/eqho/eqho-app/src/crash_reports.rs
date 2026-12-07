@@ -546,7 +546,7 @@ impl CrashReport {
             message: String::new(),
             location: String::new(),
             frames: Vec::new(),
-            app_version: env!("CARGO_PKG_VERSION").to_owned(),
+            app_version: env!("EQHO_DISPLAY_VERSION").to_owned(),
             platform: platform_tag().to_owned(),
             os_version: os_version(),
             channel: channel_tag().to_owned(),

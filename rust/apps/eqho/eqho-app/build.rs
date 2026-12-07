@@ -6,14 +6,26 @@ use std::path::PathBuf;
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=../INTERNAL_REVISION");
     println!("cargo:rerun-if-changed=../../../../assets/eqho.ico");
+
+    let manifest_dir =
+        PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| ".".into()));
+    let pkg_version = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
+    let rev_raw = std::fs::read_to_string(manifest_dir.join("../INTERNAL_REVISION"))
+        .unwrap_or_default();
+    let rev = rev_raw.trim();
+    let display_version = if rev.is_empty() || rev == "0" {
+        pkg_version
+    } else {
+        format!("{pkg_version}.{rev}")
+    };
+    println!("cargo:rustc-env=EQHO_DISPLAY_VERSION={display_version}");
 
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         return;
     }
 
-    let manifest_dir =
-        PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap_or_else(|| ".".into()));
     let out_dir = PathBuf::from(std::env::var_os("OUT_DIR").unwrap_or_else(|| ".".into()));
 
     let manifest = embed_manifest::new_manifest("Eqho")
@@ -24,12 +36,11 @@ fn main() {
         panic!("eqho.ico not found at {}", ico_path.display());
     }
 
-    let version = std::env::var("CARGO_PKG_VERSION").unwrap_or_default();
     let version_info = damt_build::VersionInfo {
         company_name: "damt.xyz".to_owned(),
         product_name: "Eqho".to_owned(),
-        file_version: version.clone(),
-        product_version: version,
+        file_version: display_version.clone(),
+        product_version: display_version,
         legal_copyright: "Copyright (C) 2026 damt.xyz and contributors".to_owned(),
     };
 

@@ -200,7 +200,7 @@ impl Environment {
         Self {
             platform: platform_tag(),
             os_version: os_version(),
-            app_version: env!("CARGO_PKG_VERSION"),
+            app_version: env!("EQHO_DISPLAY_VERSION"),
             channel: channel_tag(),
             license,
             ui_language: UI_LANGUAGE_TAG,

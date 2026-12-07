@@ -509,7 +509,7 @@ fn post_json_batch(target: &ParsedBatchTarget, json_body: &str, timeout: Duratio
     }
 
     let timeout_ms = i32::try_from(timeout.as_millis().clamp(500, 60_000)).unwrap_or(15_000);
-    let agent_w = to_wide(concat!("Eqho/", env!("CARGO_PKG_VERSION")));
+    let agent_w = to_wide(concat!("Eqho/", env!("EQHO_DISPLAY_VERSION")));
     let host_w = to_wide(&target.host);
     let path_w = to_wide(&target.path);
     let verb_w = to_wide("POST");

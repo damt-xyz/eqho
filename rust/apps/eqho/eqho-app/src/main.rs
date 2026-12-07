@@ -54,7 +54,7 @@ fn main() -> ExitCode {
         }
         Ok(CliCommand::Version) => {
             attach_parent_console();
-            println!("Eqho {}", env!("CARGO_PKG_VERSION"));
+            println!("Eqho {}", env!("EQHO_DISPLAY_VERSION"));
             ExitCode::SUCCESS
         }
         Ok(CliCommand::Smoke { dll_dir }) => {
