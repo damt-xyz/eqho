@@ -51,7 +51,7 @@
   "private.p2.title": "Sem assinatura",
   "private.p2.body": "Pague uma vez após o teste e fique com ele.",
   "private.p3.title": "Código aberto",
-  "private.p3.body": "O código é público sob a licença Apache 2.0, para que qualquer pessoa possa verificar.",
+  "private.p3.body": "O código é público sob a licença AGPL-3.0, para que qualquer pessoa possa verificar.",
   "speed.label": "Velocidade",
   "speed.title": "Rápido em um PC gamer ou em um notebook fino",
   "speed.body": "O Eqho usa sua placa de vídeo por meio do Vulkan, seja NVIDIA, AMD ou Intel, ou distribui o trabalho pelos núcleos do seu processador. Você escolhe um modelo de voz uma única vez: os compactos começam em 60 MB e o maior tem cerca de 1,6 GB.",

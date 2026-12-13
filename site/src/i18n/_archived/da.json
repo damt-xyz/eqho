@@ -51,7 +51,7 @@
   "private.p2.title": "Intet abonnement",
   "private.p2.body": "Betal én gang efter prøveperioden og behold det.",
   "private.p3.title": "Open source",
-  "private.p3.body": "Koden er offentlig under Apache 2.0, så alle kan efterse den.",
+  "private.p3.body": "Koden er offentlig under AGPL-3.0, så alle kan efterse den.",
   "speed.label": "Hastighed",
   "speed.title": "Hurtig på både en gaming-pc og en tynd bærbar",
   "speed.body": "Eqho bruger dit grafikkort gennem Vulkan, uanset om det er NVIDIA, AMD eller Intel, eller fordeler arbejdet på dine processorkerner. Du vælger en talemodel én gang: kompakte modeller starter ved 60 MB, og den største fylder omkring 1,6 GB.",

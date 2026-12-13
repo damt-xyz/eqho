@@ -12,7 +12,7 @@ trial, with no subscription and no word limits. It uses the same local dictation
 ## GitHub downloads (free)
 
 Every file below is on the [latest release](https://github.com/damt-xyz/eqho/releases/latest), free and open source
-under Apache-2.0, with no trial and no licensing code.
+under AGPL-3.0, with no trial and no licensing code.
 
 ### Windows
 

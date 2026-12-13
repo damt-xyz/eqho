@@ -51,7 +51,7 @@
   "private.p2.title": "Fără abonament",
   "private.p2.body": "Plătești o dată după probă și îl păstrezi.",
   "private.p3.title": "Open source",
-  "private.p3.body": "Codul este public sub Apache 2.0, astfel încât oricine îl poate verifica.",
+  "private.p3.body": "Codul este public sub AGPL-3.0, astfel încât oricine îl poate verifica.",
   "speed.label": "Viteză",
   "speed.title": "Rapid pe un PC de gaming sau pe un laptop subțire",
   "speed.body": "Eqho folosește placa video prin Vulkan, fie că este NVIDIA, AMD sau Intel, sau împarte munca între nucleele procesorului. Alegi un model vocal o singură dată: cele compacte pornesc de la 60 MB, iar cel mai mare are în jur de 1,6 GB.",

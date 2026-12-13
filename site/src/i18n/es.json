@@ -51,7 +51,7 @@
   "private.p2.title": "Sin suscripción",
   "private.p2.body": "Paga una vez tras la prueba y quédatelo.",
   "private.p3.title": "Código abierto",
-  "private.p3.body": "El código es público bajo licencia Apache 2.0, así que cualquiera puede revisarlo.",
+  "private.p3.body": "El código es público bajo licencia AGPL-3.0, así que cualquiera puede revisarlo.",
   "speed.label": "Velocidad",
   "speed.title": "Rápido en un PC para juegos o en un portátil fino",
   "speed.body": "Eqho aprovecha tu tarjeta gráfica a través de Vulkan, ya sea NVIDIA, AMD o Intel, o reparte el trabajo entre los núcleos de tu procesador. Eliges un modelo de voz una sola vez: los compactos parten de 60 MB y el más grande ocupa unos 1,6 GB.",

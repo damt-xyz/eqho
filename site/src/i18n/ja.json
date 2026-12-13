@@ -51,7 +51,7 @@
   "private.p2.title": "サブスクリプションなし",
   "private.p2.body": "無料トライアルのあとは1回払いで、ずっと使えます。",
   "private.p3.title": "オープンソース",
-  "private.p3.body": "コードはApache 2.0のもとで公開されており、誰でも確認できます。",
+  "private.p3.body": "コードはAGPL-3.0のもとで公開されており、誰でも確認できます。",
   "speed.label": "速さ",
   "speed.title": "ゲーミングPCでも薄型ノートでも軽快に",
   "speed.body": "EqhoはNVIDIA、AMD、Intelを問わずVulkan経由でグラフィックカードを活用でき、プロセッサの複数コアに処理を分散させることもできます。最初に音声モデルを1つ選ぶだけです。軽量なものは60 MBから、最大のものは約1.6 GBです。",

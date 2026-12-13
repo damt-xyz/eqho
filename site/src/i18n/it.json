@@ -51,7 +51,7 @@
   "private.p2.title": "Nessun abbonamento",
   "private.p2.body": "Paghi una volta dopo la prova e resta tuo.",
   "private.p3.title": "Open source",
-  "private.p3.body": "Il codice è pubblico con licenza Apache 2.0, così chiunque può controllarlo.",
+  "private.p3.body": "Il codice è pubblico con licenza AGPL-3.0, così chiunque può controllarlo.",
   "speed.label": "Velocità",
   "speed.title": "Veloce su un PC da gaming o un portatile sottile",
   "speed.body": "Eqho usa la tua scheda grafica tramite Vulkan, che sia NVIDIA, AMD o Intel, oppure distribuisce il lavoro sui core del tuo processore. Scegli un modello vocale una sola volta: i più compatti partono da 60 MB e il più grande pesa circa 1,6 GB.",

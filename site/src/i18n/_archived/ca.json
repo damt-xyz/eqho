@@ -51,7 +51,7 @@
   "private.p2.title": "Sense subscripció",
   "private.p2.body": "Paga una vegada després de la prova i queda-te'l.",
   "private.p3.title": "Codi obert",
-  "private.p3.body": "El codi és públic sota llicència Apache 2.0, així que qualsevol el pot revisar.",
+  "private.p3.body": "El codi és públic sota llicència AGPL-3.0, així que qualsevol el pot revisar.",
   "speed.label": "Velocitat",
   "speed.title": "Ràpid en un PC per jugar o en un portàtil lleuger",
   "speed.body": "Eqho aprofita la teva targeta gràfica mitjançant Vulkan, sigui NVIDIA, AMD o Intel, o reparteix la feina entre els nuclis del processador. Tries un model de veu una sola vegada: els compactes comencen a 60 MB i el més gran ocupa uns 1,6 GB.",

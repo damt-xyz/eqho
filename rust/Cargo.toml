@@ -27,7 +27,7 @@ members = [
 version = "0.9.6"
 edition = "2024"
 rust-version = "1.95"
-license = "Apache-2.0"
+license = "AGPL-3.0-only"
 authors = ["damt.xyz"]
 repository = "https://github.com/damt-xyz/eqho"
 

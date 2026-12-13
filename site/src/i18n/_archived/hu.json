@@ -51,7 +51,7 @@
   "private.p2.title": "Előfizetés nélkül",
   "private.p2.body": "A próba után egyszer fizetsz, és tied marad.",
   "private.p3.title": "Nyílt forráskódú",
-  "private.p3.body": "A kód Apache 2.0 licenc alatt nyilvános, így bárki ellenőrizheti.",
+  "private.p3.body": "A kód AGPL-3.0 licenc alatt nyilvános, így bárki ellenőrizheti.",
   "speed.label": "Sebesség",
   "speed.title": "Gyors gamer PC-n és vékony laptopon is",
   "speed.body": "Az Eqho a Vulkanon keresztül használja a videokártyádat, legyen az NVIDIA, AMD vagy Intel, vagy szétosztja a munkát a processzormagok között. Elég egyszer beszédmodellt választanod: a kompakt modellek 60 MB-tól indulnak, a legnagyobb pedig körülbelül 1,6 GB.",

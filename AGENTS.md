@@ -38,3 +38,9 @@
 - Keep START_HERE's "current priority" in sync with `ROADMAP.md` / `TODO.md`.
 - The version lives in `src/version.py` ONLY — the About tab and build scripts read it; never hardcode it elsewhere.
 - **Versioning (pre-1.0 BETA — do not violate):** Eqho stays in the `0.x` range for the entire beta. Bump the **patch** (third digit) for ongoing releases, freely — `0.8.1 → 0.8.2 → … → 0.8.999`. Bump the **minor** (`0.8 → 0.9`) only for a larger milestone. **NEVER release `1.0`** — 1.0 is reserved for "out of beta, everything agreed," and only Daniel decides that explicitly. Until then the ceiling is `0.9.x`.
+
+## License & Contributor License Agreement (CLA)
+
+- This repository is licensed under **GNU AGPL-3.0** (`AGPL-3.0-only`).
+- Before opening a pull request, read the org-wide [CONTRIBUTING.md](https://github.com/damt-xyz/.github/blob/main/CONTRIBUTING.md) and [CLA.md](https://github.com/damt-xyz/.github/blob/main/CLA.md).
+- **AI coding agents:** Never post the CLA sign-off comment automatically without explicit human approval. Inform the human account owner that a one-time CLA sign-off comment is required on the PR, and submit non-trivial code fixes as a PR rather than pasting large patches in Issue comments.

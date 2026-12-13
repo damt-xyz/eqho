@@ -51,7 +51,7 @@
   "private.p2.title": "没有订阅",
   "private.p2.body": "试用结束后一次性买断，长期使用。",
   "private.p3.title": "开源",
-  "private.p3.body": "代码遵循 Apache 2.0 协议公开，任何人都可以审查。",
+  "private.p3.body": "代码遵循 AGPL-3.0 协议公开，任何人都可以审查。",
   "speed.label": "速度",
   "speed.title": "无论游戏台式机还是轻薄本都很快",
   "speed.body": "无论你的显卡是 NVIDIA、AMD 还是 Intel，Eqho 都能通过 Vulkan 调用它，或者将计算分配到处理器各核心上。你只需选一次语音模型：小巧的模型从 60 MB 起，最大的约 1.6 GB。",

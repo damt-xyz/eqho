@@ -51,7 +51,7 @@
   "private.p2.title": "Geen abonnement",
   "private.p2.body": "Betaal één keer na de proefperiode en blijf het gebruiken.",
   "private.p3.title": "Open source",
-  "private.p3.body": "De code is openbaar onder Apache 2.0, zodat iedereen die kan controleren.",
+  "private.p3.body": "De code is openbaar onder AGPL-3.0, zodat iedereen die kan controleren.",
   "speed.label": "Snelheid",
   "speed.title": "Snel op een game-pc en op een dunne laptop",
   "speed.body": "Eqho gebruikt je videokaart via Vulkan, of dat nu NVIDIA, AMD of Intel is, of verdeelt het werk over je processorkernen. Je kiest één keer een spraakmodel: compacte modellen beginnen bij 60 MB en het grootste is ongeveer 1,6 GB.",

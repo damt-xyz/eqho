@@ -51,7 +51,7 @@
   "private.p2.title": "Bez předplatného",
   "private.p2.body": "Po zkušebním období zaplaťte jednou a Eqho zůstane vaše.",
   "private.p3.title": "Otevřený kód",
-  "private.p3.body": "Kód je veřejný pod licencí Apache 2.0, takže si ho může kdokoli zkontrolovat.",
+  "private.p3.body": "Kód je veřejný pod licencí AGPL-3.0, takže si ho může kdokoli zkontrolovat.",
   "speed.label": "Rychlost",
   "speed.title": "Rychlé na herním PC i tenkém notebooku",
   "speed.body": "Eqho využívá vaši grafickou kartu přes Vulkan, ať už je od NVIDIA, AMD nebo Intel, případně rozdělí práci mezi jádra procesoru. Hlasový model si vyberete jednou: kompaktní začínají na 60 MB a největší má kolem 1,6 GB.",
