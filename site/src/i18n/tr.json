@@ -51,7 +51,7 @@
   "private.p2.title": "Abonelik yok",
   "private.p2.body": "Denemeden sonra bir kez öde, senin olsun.",
   "private.p3.title": "Açık kaynak",
-  "private.p3.body": "Kod, Apache 2.0 lisansı altında herkese açık; isteyen herkes inceleyebilir.",
+  "private.p3.body": "Kod, AGPL-3.0 lisansı altında herkese açık; isteyen herkes inceleyebilir.",
   "speed.label": "Hız",
   "speed.title": "Oyun bilgisayarında da ince dizüstünde de hızlı",
   "speed.body": "Eqho, NVIDIA, AMD veya Intel fark etmeksizin Vulkan üzerinden ekran kartını kullanır ya da işi işlemci çekirdeklerine dağıtır. Bir ses modeli seçmen yeterlidir: kompakt modeller 60 MB boyutundan başlar, en büyüğü yaklaşık 1,6 GB yer kaplar.",

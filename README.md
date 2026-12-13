@@ -52,7 +52,7 @@ no account, no cloud service and no word limit.
 
 - **[Microsoft Store](https://apps.microsoft.com/search/publisher?name=damt.xyz&hl=en-US) (Windows 10 and 11):** signed,
   updates itself, and supports development. It is a one-time purchase after a 15-day free trial, with no subscription.
-- **[GitHub release](https://github.com/damt-xyz/eqho/releases/latest):** free and open source under Apache-2.0.
+- **[GitHub release](https://github.com/damt-xyz/eqho/releases/latest):** free and open source under AGPL-3.0.
 
 | Platform | Download |
 | --- | --- |
@@ -94,9 +94,9 @@ This applies only to how Eqho is built and marketed. At **runtime**, Eqho does n
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE); see [NOTICE](NOTICE). Third-party components shipped with the compiled
+Licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`); see [NOTICE](NOTICE). Third-party components shipped with the compiled
 binaries, including whisper.cpp, Slint and Phosphor Icons, keep their own licenses; see
 [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Provided "as is", without warranty of any kind.
 
 Copyright © 2026 [damt.xyz](https://damt.xyz) and contributors. The license covers the code. It doesn't cover the Eqho and damt.xyz
-names and logos (Apache-2.0, section 6), so forks should use their own.
+names and logos, so forks should use their own.

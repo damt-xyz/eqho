@@ -51,7 +51,7 @@
   "private.p2.title": "Bez subskrypcji",
   "private.p2.body": "Zapłać raz po okresie próbnym i zachowaj Eqho na stałe.",
   "private.p3.title": "Otwarty kod źródłowy",
-  "private.p3.body": "Kod jest publiczny na licencji Apache 2.0, więc każdy może go sprawdzić.",
+  "private.p3.body": "Kod jest publiczny na licencji AGPL-3.0, więc każdy może go sprawdzić.",
   "speed.label": "Szybkość",
   "speed.title": "Szybkie na komputerze do gier i cienkim laptopie",
   "speed.body": "Eqho korzysta z twojej karty graficznej przez Vulkan, niezależnie od tego, czy to NVIDIA, AMD czy Intel, albo rozkłada pracę na rdzenie procesora. Model mowy wybierasz raz: kompaktowe zaczynają się od 60 MB, a największy zajmuje około 1,6 GB.",

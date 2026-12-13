@@ -51,7 +51,7 @@
   "private.p2.title": "Kein Abo",
   "private.p2.body": "Nach der Testphase einmal zahlen und behalten.",
   "private.p3.title": "Open Source",
-  "private.p3.body": "Der Quellcode steht unter Apache 2.0 öffentlich bereit, damit ihn alle prüfen können.",
+  "private.p3.body": "Der Quellcode steht unter AGPL-3.0 öffentlich bereit, damit ihn alle prüfen können.",
   "speed.label": "Geschwindigkeit",
   "speed.title": "Schnell auf dem Gaming-PC wie auf dem dünnen Laptop",
   "speed.body": "Eqho nutzt deine Grafikkarte über Vulkan, egal ob von NVIDIA, AMD oder Intel, oder verteilt die Arbeit auf deine Prozessorkerne. Du wählst einmal ein Sprachmodell: Kompakte Modelle beginnen bei 60 MB, das größte liegt bei etwa 1,6 GB.",

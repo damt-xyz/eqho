@@ -4,7 +4,7 @@
 online only to download a voice model, and, only if you opt in, to send anonymous usage stats that never include audio
 or text. See [Privacy](privacy.md).
 
-**Does it cost anything?** The GitHub downloads, winget and source builds are free and open source under Apache-2.0,
+**Does it cost anything?** The GitHub downloads, winget and source builds are free and open source under AGPL-3.0,
 with no trial, no word limits and no licensing code. The Microsoft Store version is a one-time purchase after a 15-day
 free trial, with no subscription; it is signed, updates itself and supports development.
 

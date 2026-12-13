@@ -51,7 +51,7 @@
   "private.p2.title": "Sans abonnement",
   "private.p2.body": "Payez une fois après l'essai et gardez-le.",
   "private.p3.title": "Open source",
-  "private.p3.body": "Le code est public sous licence Apache 2.0, chacun peut le vérifier.",
+  "private.p3.body": "Le code est public sous licence AGPL-3.0, chacun peut le vérifier.",
   "speed.label": "Vitesse",
   "speed.title": "Rapide sur un PC de jeu ou un PC portable fin",
   "speed.body": "Eqho utilise votre carte graphique via Vulkan, qu'elle soit NVIDIA, AMD ou Intel, ou répartit le travail sur les cœurs de votre processeur. Vous choisissez un modèle vocal une seule fois : les plus compacts démarrent à 60 MB, et le plus grand pèse environ 1,6 GB.",

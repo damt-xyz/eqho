@@ -51,7 +51,7 @@
   "private.p2.title": "Bez pretplate",
   "private.p2.body": "Plati jednom posle probe i ostaje tvoj.",
   "private.p3.title": "Otvoreni kod",
-  "private.p3.body": "Kod je javno dostupan pod licencom Apache 2.0, tako da svako može da ga proveri.",
+  "private.p3.body": "Kod je javno dostupan pod licencom AGPL-3.0, tako da svako može da ga proveri.",
   "speed.label": "Brzina",
   "speed.title": "Brz na gejmerskom računaru ili tankom laptopu",
   "speed.body": "Eqho koristi tvoju grafičku karticu kroz Vulkan, bilo da je NVIDIA, AMD ili Intel, ili raspoređuje posao na jezgra procesora. Glasovni model biraš jednom: kompaktni počinju od 60 MB, a najveći ima oko 1,6 GB.",

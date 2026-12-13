@@ -51,7 +51,7 @@
   "private.p2.title": "Bez predplatného",
   "private.p2.body": "Po skúšobnom období zaplatíte raz a aplikácia je vaša.",
   "private.p3.title": "Open source",
-  "private.p3.body": "Kód je verejný pod licenciou Apache 2.0, takže si ho môže ktokoľvek skontrolovať.",
+  "private.p3.body": "Kód je verejný pod licenciou AGPL-3.0, takže si ho môže ktokoľvek skontrolovať.",
   "speed.label": "Rýchlosť",
   "speed.title": "Rýchle na hernom PC aj na tenkom notebooku",
   "speed.body": "Eqho využíva vašu grafickú kartu cez Vulkan, či ide o NVIDIA, AMD alebo Intel, prípadne rozdelí prácu medzi jadrá procesora. Hlasový model si vyberiete raz: kompaktné začínajú na 60 MB a najväčší má približne 1,6 GB.",

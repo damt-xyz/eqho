@@ -5,7 +5,7 @@ Thanks for your interest! Eqho is a small, focused project — contributions tha
 ## Ground rules
 
 - **Speech stays local.** Recognition runs on the user's own computer. Eqho goes online only to download a voice model the user picks and, if they opt in, to send anonymous usage stats (never audio or text). PRs that add other network calls won't be accepted.
-- **License:** Apache-2.0. By contributing you agree your changes are licensed under the Apache License, Version 2.0. Keep copyright and attribution notices intact.
+- **License & CLA:** Eqho is licensed under **GNU AGPL-3.0** (`AGPL-3.0-only`). Before a pull request can be merged, contributors must sign the [damt.xyz Contributor License Agreement (CLA.md)](https://github.com/damt-xyz/.github/blob/main/CLA.md). See the org-wide [CONTRIBUTING.md](https://github.com/damt-xyz/.github/blob/main/CONTRIBUTING.md) for human and AI coding agent rules (AI agents must never self-sign the CLA without explicit human approval, and non-trivial code fixes should be opened as PRs rather than pasted in Issue comments).
 - **One feature or fix per PR**, with a clear description of the user-visible behavior.
 
 ## Dev setup

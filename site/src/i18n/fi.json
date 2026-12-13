@@ -51,7 +51,7 @@
   "private.p2.title": "Ei tilausta",
   "private.p2.body": "Maksa kerran kokeilun jälkeen, ja Eqho on omasi.",
   "private.p3.title": "Avoin lähdekoodi",
-  "private.p3.body": "Koodi on julkista Apache 2.0 -lisenssillä, joten kuka tahansa voi tarkistaa sen.",
+  "private.p3.body": "Koodi on julkista AGPL-3.0 -lisenssillä, joten kuka tahansa voi tarkistaa sen.",
   "speed.label": "Nopeus",
   "speed.title": "Nopea pelikoneella ja ohuella kannettavalla",
   "speed.body": "Eqho hyödyntää näytönohjaintasi Vulkanin kautta, olipa se NVIDIA, AMD tai Intel, tai jakaa työn suorittimesi ytimille. Valitset puhemallin kerran: kompaktit mallit alkavat koosta 60 MB, ja suurin on noin 1,6 GB.",
