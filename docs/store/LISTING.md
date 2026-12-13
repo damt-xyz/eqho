@@ -67,7 +67,8 @@ Calm, 100% offline voice-to-text dictation for Windows. Press Alt+Q, speak, and 
 - Never steals keyboard focus and auto-resumes seamlessly if you click away and click back
 - Private clipboard paste (stays out of Windows Win+V history) or Unicode typing with per-app rules
 - Custom vocabulary, literal text replacements, auto-punctuation, and opt-in voice commands
-- Local searchable transcript history with date filters, model filters, Proofread/Original view, and Trash recovery
+- Local searchable transcript history with date filters, model filters, Proofread/Original view, Trash recovery, optional local WAV voice recording with Play & Re-transcribe, and Transcribe Audio File (.wav, .mp3, .m4a, .ogg, .flac)
+- Gentle wrong-language alert beep when you start speaking in a different language than selected
 - Browse speech models grouped by GPU/CPU, Language, or Quality, with transparent model source details
 - Optional volume ducking to lower or mute other audio while you speak
 - Lightweight native app (~3.4 MB idle RAM in the system tray)
@@ -83,7 +84,7 @@ Calm, 100% offline voice-to-text dictation for Windows. Press Alt+Q, speak, and 
 - Fast ONNX CPU speech models (English Ultra, European Fast, and English Light via sherpa-onnx) alongside Vulkan GPU Whisper models, making CPU-only laptops dramatically faster
 - Curated 21 high-accuracy languages (pruning unreliable low-accuracy languages), redesigned 3-column mid-dictation language picker, and synced Favorite languages pinned to the top
 - Redesigned Models tab with friendly model names, 3-way view grouping (GPU/CPU, Language, Quality), inline Model Details drawers, and matching friendly model names + Model filter in History
-- Smoother floating pill animations (organic idle breathing + vocal-cord cadence + Soft Ice Pebble light theme) and non-blocking focus-lost recovery that auto-resumes when you click back into your text box
+- Smoother floating pill animations (organic idle breathing + vocal-cord cadence + Soft Ice Pebble light theme), gentle periodic wrong-language alert beep, optional local WAV voice recording with Play & Re-transcribe, Transcribe Audio File (.wav, .mp3, .m4a, .ogg, .flac), and non-blocking focus-lost recovery that auto-resumes when you click back into your text box
 
 ---
 

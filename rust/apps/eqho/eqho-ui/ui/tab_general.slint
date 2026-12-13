@@ -71,7 +71,9 @@ export component GeneralTab inherits Rectangle {
     in-out property <float> proofread-download-progress: 0.0;
     in-out property <bool> proofread-has-error: false;
     in-out property <bool> sound-feedback: true;
+    in-out property <bool> wrong-language-alert: true;
     in-out property <bool> history-enabled: true;
+    in-out property <bool> save-voice-recordings: false;
     in-out property <int> delivery-mode-index: 0;
     in-out property <int> paste-mode-index: 0;
 
@@ -93,7 +95,9 @@ export component GeneralTab inherits Rectangle {
     callback proofread-mode-changed(int);
     callback cancel-proofread-download();
     callback sound-feedback-toggled(bool);
+    callback wrong-language-alert-toggled(bool);
     callback history-enabled-toggled(bool);
+    callback save-voice-recordings-toggled(bool);
     callback delivery-mode-changed(int);
     callback paste-mode-changed(int);
 
@@ -492,12 +496,30 @@ export component GeneralTab inherits Rectangle {
                         }
                     }
                     CompactRow {
+                        label: "Wrong-Language Alert";
+                        help: "Play a gentle beep every ~4s if your speech doesn't match the selected language";
+                        Toggle {
+                            checked <=> root.wrong-language-alert;
+                            accessible-name: "Wrong-Language Alert";
+                            toggled(v) => { root.wrong-language-alert-toggled(v); }
+                        }
+                    }
+                    CompactRow {
                         label: "Save History";
                         help: "Keep local transcripts in the History tab";
                         Toggle {
                             checked <=> root.history-enabled;
                             accessible-name: "Save History";
                             toggled(v) => { root.history-enabled-toggled(v); }
+                        }
+                    }
+                    CompactRow {
+                        label: "Save Voice Recordings";
+                        help: "Keep a local WAV recording per dictation to replay or re-transcribe later";
+                        Toggle {
+                            checked <=> root.save-voice-recordings;
+                            accessible-name: "Save Voice Recordings";
+                            toggled(v) => { root.save-voice-recordings-toggled(v); }
                         }
                     }
                     StackedSettingRow {

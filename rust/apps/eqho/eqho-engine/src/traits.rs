@@ -113,6 +113,11 @@ pub trait SpeechBackend: Send {
         beam_size: u32,
         initial_prompt: &str,
     ) -> Result<Vec<HostSegment>, ModelHostError>;
+    /// Optional acoustic `(language_code, probability)` detected during the most recent
+    /// [`Self::transcribe`] call (supported by multilingual Whisper models).
+    fn last_detected_language(&self) -> Option<(String, f32)> {
+        None
+    }
     fn info(&self) -> Option<&ModelInfo>;
     fn shutdown(&mut self);
 }
@@ -141,6 +146,10 @@ impl SpeechBackend for ModelHost {
         initial_prompt: &str,
     ) -> Result<Vec<HostSegment>, ModelHostError> {
         ModelHost::transcribe(self, audio, language, beam_size, initial_prompt)
+    }
+
+    fn last_detected_language(&self) -> Option<(String, f32)> {
+        ModelHost::last_detected_language(self)
     }
 
     fn info(&self) -> Option<&ModelInfo> {

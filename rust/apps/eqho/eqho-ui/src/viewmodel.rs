@@ -1209,6 +1209,7 @@ pub fn build_history_rows_with_trash_meta(
                 meta_text: meta_parts.join("  ·  ").into(),
                 text: e.text.clone().into(),
                 original_text: e.original_text.clone().unwrap_or_default().into(),
+                audio_path: e.audio_path.clone().unwrap_or_default().into(),
                 paste_failed: e.paste_failed,
                 trash_expiry_text: trash_expiry_text.into(),
             }
@@ -1976,7 +1977,9 @@ pub fn apply_settings_to_window_with_specs(
         .into(),
     );
     window.set_sound_feedback(settings.sound_feedback);
+    window.set_wrong_language_alert(settings.wrong_language_alert);
     window.set_history_enabled(settings.history_enabled);
+    window.set_save_voice_recordings(settings.save_voice_recordings);
     window.set_delivery_mode_index(delivery_mode_index(&settings.delivery_mode));
     window.set_paste_mode_index(if settings.auto_paste { 0 } else { 1 });
 
@@ -2410,6 +2413,7 @@ mod tests {
             lang: "en".into(),
             paste_failed: false,
             deleted_at: None,
+            audio_path: None,
         }];
         let rows = build_history_rows(&entries);
         assert_eq!(
@@ -2532,6 +2536,7 @@ mod tests {
                 lang: "en".into(),
                 paste_failed: false,
                 deleted_at: None,
+                audio_path: Some("rec_1.wav".into()),
             },
             TranscriptEntry {
                 ts: 1_700_000_010.0,
@@ -2542,6 +2547,7 @@ mod tests {
                 lang: "en".into(),
                 paste_failed: false,
                 deleted_at: None,
+                audio_path: None,
             },
         ];
         let rows = build_history_rows(&entries);

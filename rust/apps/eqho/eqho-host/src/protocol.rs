@@ -80,6 +80,10 @@ pub enum HostResponse {
     },
     Segments {
         segments: Vec<HostSegment>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detected_lang: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detected_lang_prob: Option<f32>,
     },
     Error {
         message: String,
@@ -273,6 +277,8 @@ mod tests {
                     no_speech_prob: 0.05,
                     avg_logprob: -0.15,
                 }],
+                detected_lang: Some("en".into()),
+                detected_lang_prob: Some(0.95),
             },
             HostResponse::Error {
                 message: "std::bad_alloc".into(),

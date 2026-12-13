@@ -14,4 +14,7 @@ pub use traits::{
     DictationSessionStats, EqhoPlatform, NoopProofreadBackend, NoopUiSink, ProofreadBackend,
     SpeechBackend, UiEventSink,
 };
-pub use wav_source::{TestAudioStream, load_wav_16k_mono};
+pub use wav_source::{
+    TestAudioStream, load_audio_16k_mono, load_wav_16k_mono, split_audio_into_chunks,
+    write_wav_16k_mono,
+};

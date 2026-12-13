@@ -95,7 +95,9 @@ export component DashboardWindow inherits Window {
     in-out property <float> proofread-download-progress: 0.0;
     in-out property <bool> proofread-has-error: false;
     in-out property <bool> sound-feedback: true;
+    in-out property <bool> wrong-language-alert: true;
     in-out property <bool> history-enabled: true;
+    in-out property <bool> save-voice-recordings: false;
     in-out property <int> delivery-mode-index: 0;
     in-out property <int> paste-mode-index: 0;
 
@@ -116,7 +118,9 @@ export component DashboardWindow inherits Window {
     callback proofread-mode-changed(int);
     callback cancel-proofread-download();
     callback sound-feedback-toggled(bool);
+    callback wrong-language-alert-toggled(bool);
     callback history-enabled-toggled(bool);
+    callback save-voice-recordings-toggled(bool);
     callback delivery-mode-changed(int);
     callback paste-mode-changed(int);
 
@@ -172,8 +176,12 @@ export component DashboardWindow inherits Window {
     in-out property <string> trash-retention-label: "Recently Deleted auto-clears after 30 days";
     in-out property <string> copied-ts-key: "";
     in-out property <string> expanded-original-ts: "";
+    in-out property <bool> transcribing-file: false;
 
     callback history-filter-changed();
+    callback transcribe-audio-file();
+    callback retranscribe-history-audio(string);
+    callback open-history-audio(string);
     callback export-history();
     callback clear-history();
     callback copy-history-entry(string, string);
@@ -433,7 +441,9 @@ export component DashboardWindow inherits Window {
                 proofread-download-progress <=> root.proofread-download-progress;
                 proofread-has-error <=> root.proofread-has-error;
                 sound-feedback <=> root.sound-feedback;
+                wrong-language-alert <=> root.wrong-language-alert;
                 history-enabled <=> root.history-enabled;
+                save-voice-recordings <=> root.save-voice-recordings;
                 delivery-mode-index <=> root.delivery-mode-index;
                 paste-mode-index <=> root.paste-mode-index;
 
@@ -458,7 +468,9 @@ export component DashboardWindow inherits Window {
                 proofread-mode-changed(i) => { root.proofread-mode-changed(i); }
                 cancel-proofread-download => { root.cancel-proofread-download(); }
                 sound-feedback-toggled(b) => { root.sound-feedback-toggled(b); }
+                wrong-language-alert-toggled(b) => { root.wrong-language-alert-toggled(b); }
                 history-enabled-toggled(b) => { root.history-enabled-toggled(b); }
+                save-voice-recordings-toggled(b) => { root.save-voice-recordings-toggled(b); }
                 delivery-mode-changed(i) => { root.delivery-mode-changed(i); }
                 paste-mode-changed(i) => { root.paste-mode-changed(i); }
             }
@@ -527,8 +539,12 @@ export component DashboardWindow inherits Window {
                 trash-retention-label: root.trash-retention-label;
                 copied-ts-key: root.copied-ts-key;
                 expanded-original-ts <=> root.expanded-original-ts;
+                transcribing-file: root.transcribing-file;
 
                 history-filter-changed => { root.history-filter-changed(); }
+                transcribe-audio-file => { root.transcribe-audio-file(); }
+                retranscribe-history-audio(p) => { root.retranscribe-history-audio(p); }
+                open-history-audio(p) => { root.open-history-audio(p); }
                 export-history => { root.export-history(); }
                 clear-history => { root.clear-history(); }
                 copy-history-entry(ts, t) => { root.copy-history-entry(ts, t); }

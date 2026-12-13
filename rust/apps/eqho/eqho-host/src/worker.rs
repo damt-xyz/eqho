@@ -207,17 +207,33 @@ pub fn run_child_stdio_loop() -> i32 {
                     continue;
                 };
 
-                let res = match eng {
+                let (res, detected) = match eng {
                     LoadedSpeechEngine::Whisper(w) => {
-                        w.transcribe(&audio, &language, beam_size, &initial_prompt, loaded_threads)
+                        let r = w.transcribe(
+                            &audio,
+                            &language,
+                            beam_size,
+                            &initial_prompt,
+                            loaded_threads,
+                        );
+                        let det = w.last_detected_language().map(|(c, p)| (c.to_owned(), p));
+                        (r, det)
                     }
-                    LoadedSpeechEngine::Sherpa(s) => s.transcribe(&audio),
+                    LoadedSpeechEngine::Sherpa(s) => (s.transcribe(&audio), None),
                 };
                 match res {
                     Ok(segments) => {
+                        let (detected_lang, detected_lang_prob) = match detected {
+                            Some((c, p)) => (Some(c), Some(p)),
+                            None => (None, None),
+                        };
                         if protocol::write_response(
                             &mut writer,
-                            &HostResponse::Segments { segments },
+                            &HostResponse::Segments {
+                                segments,
+                                detected_lang,
+                                detected_lang_prob,
+                            },
                         )
                         .is_err()
                         {

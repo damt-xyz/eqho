@@ -65,6 +65,7 @@ slint = { version = "=1.19.0", default-features = false, features = ["std", "com
 slint-build = "=1.19.0"
 slint-interpreter = { version = "=1.19.0", default-features = false, features = ["std", "compat-1-18"] }
 spin_on = "=0.1.1"
+symphonia = { version = "=0.5.5", default-features = false, features = ["mp3", "wav", "flac", "ogg", "vorbis", "isomp4", "aac", "pcm", "adpcm", "opt-simd"] }
 thiserror = "=2.0.21"
 toml = "=1.2.1"
 windows-core = "=0.62.2"
@@ -116,6 +117,7 @@ windows = { version = "=0.62.2", features = [
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ] }

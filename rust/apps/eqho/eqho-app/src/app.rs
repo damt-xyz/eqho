@@ -2489,12 +2489,34 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_wrong_language_alert_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .wrong_language_alert = v;
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         dash.on_history_enabled_toggled(move |v| {
             let c = ctrl_w.borrow();
             c.settings
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .history_enabled = v;
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_save_voice_recordings_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .save_voice_recordings = v;
             c.save_settings(false);
         });
     }
@@ -2803,6 +2825,94 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             c.refresh_history();
             if let Some(d) = dash_w.upgrade() {
                 d.set_history_status("Trash emptied".into());
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_transcribe_audio_file(move || {
+            if let Some(d) = dash_w.upgrade() {
+                if d.get_transcribing_file() {
+                    return;
+                }
+                d.set_transcribing_file(true);
+                d.set_history_status("Choose an audio file…".into());
+            }
+            let c = ctrl_w.borrow();
+            let coord = c.coordinator.clone();
+            let platform = Arc::clone(&c.platform);
+            let dash_w2 = dash_w.clone();
+            let _ = thread::Builder::new()
+                .name("eqho-transcribe-file".into())
+                .spawn(move || {
+                    let Some(chosen) = pick_audio_file() else {
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(d) = dash_w2.upgrade() {
+                                d.set_transcribing_file(false);
+                                d.set_history_status("".into());
+                            }
+                        });
+                        return;
+                    };
+                    run_audio_file_transcription(coord, platform, dash_w2, chosen, None);
+                });
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_retranscribe_history_audio(move |audio_rel| {
+            if let Some(d) = dash_w.upgrade() {
+                if d.get_transcribing_file() {
+                    return;
+                }
+                d.set_transcribing_file(true);
+                d.set_history_status("Preparing saved recording…".into());
+            }
+            let c = ctrl_w.borrow();
+            let rel_str = audio_rel.to_string();
+            let Some(full_path) = c.history.resolve_recording_path(&rel_str) else {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribing_file(false);
+                    d.set_history_status("Saved recording not found".into());
+                }
+                return;
+            };
+            if !full_path.is_file() {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribing_file(false);
+                    d.set_history_status("Saved recording file is missing".into());
+                }
+                return;
+            }
+            let coord = c.coordinator.clone();
+            let platform = Arc::clone(&c.platform);
+            let dash_w2 = dash_w.clone();
+            let _ = thread::Builder::new()
+                .name("eqho-retranscribe".into())
+                .spawn(move || {
+                    run_audio_file_transcription(
+                        coord,
+                        platform,
+                        dash_w2,
+                        full_path,
+                        Some(rel_str),
+                    );
+                });
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_open_history_audio(move |audio_rel| {
+            let c = ctrl_w.borrow();
+            if let Some(full_path) = c.history.resolve_recording_path(audio_rel.as_str())
+                && full_path.is_file()
+            {
+                open_folder(&full_path);
+            } else if let Some(d) = dash_w.upgrade() {
+                d.set_history_status("Saved recording file not found".into());
             }
         });
     }
@@ -3676,6 +3786,159 @@ fn slint_key_to_hotkey_combo(
     }
     parts.push(key_name);
     Some(parts.join("+"))
+}
+
+fn run_audio_file_transcription(
+    coord: DictationCoordinator,
+    platform: Arc<EqhoPlatformImpl>,
+    dash_w: slint::Weak<DashboardWindow>,
+    path: PathBuf,
+    existing_recording_rel: Option<String>,
+) {
+    let dash_prog = dash_w.clone();
+    let res = coord.transcribe_audio_file(
+        &path,
+        existing_recording_rel.as_deref(),
+        move |status| {
+            let msg = status.to_owned();
+            let dw = dash_prog.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(d) = dw.upgrade() {
+                    d.set_history_status(msg.into());
+                }
+            });
+        },
+    );
+    match res {
+        Ok(entry) => {
+            let _ = platform.set_text(&entry.text, false);
+            let secs = entry.duration.round() as u64;
+            let dur_label = if secs >= 60 {
+                format!("{}m {:02}s", secs / 60, secs % 60)
+            } else {
+                format!("{secs}s")
+            };
+            let verb = if existing_recording_rel.is_some() {
+                "Re-transcribed"
+            } else {
+                "Transcribed"
+            };
+            let status_msg = format!("{verb} {dur_label} audio · copied to clipboard");
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribing_file(false);
+                    d.set_history_status(status_msg.into());
+                }
+            });
+        }
+        Err(err) => {
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribing_file(false);
+                    d.set_history_status(err.into());
+                }
+            });
+        }
+    }
+}
+
+fn pick_audio_file() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoTaskMemFree, CoUninitialize,
+        };
+        use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+        use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+        use windows::core::PCWSTR;
+
+        let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+        // SAFETY: Runs on a dedicated background worker thread; initializes COM STA, opens the
+        // standard Win32 File Open Dialog, frees the shell string with `CoTaskMemFree`, and
+        // balances `CoUninitialize` before exiting.
+        unsafe {
+            let com_ok = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+            let result = (|| -> Option<PathBuf> {
+                let dialog: IFileOpenDialog =
+                    CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+                let title = wide("Choose an audio recording to transcribe");
+                let _ = dialog.SetTitle(PCWSTR(title.as_ptr()));
+                let f1_name = wide("Audio files (*.wav;*.mp3;*.m4a;*.ogg;*.flac)");
+                let f1_spec = wide("*.wav;*.mp3;*.m4a;*.mp4;*.ogg;*.flac;*.aac");
+                let f2_name = wide("All files (*.*)");
+                let f2_spec = wide("*.*");
+                let filters = [
+                    COMDLG_FILTERSPEC {
+                        pszName: PCWSTR(f1_name.as_ptr()),
+                        pszSpec: PCWSTR(f1_spec.as_ptr()),
+                    },
+                    COMDLG_FILTERSPEC {
+                        pszName: PCWSTR(f2_name.as_ptr()),
+                        pszSpec: PCWSTR(f2_spec.as_ptr()),
+                    },
+                ];
+                let _ = dialog.SetFileTypes(&filters);
+                dialog.Show(None).ok()?;
+                let item = dialog.GetResult().ok()?;
+                let pwstr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+                let path_str = pwstr.to_string().ok();
+                CoTaskMemFree(Some(pwstr.0.cast()));
+                path_str.filter(|s| !s.is_empty()).map(PathBuf::from)
+            })();
+            if com_ok {
+                CoUninitialize();
+            }
+            result
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = Command::new("osascript")
+            .args([
+                "-e",
+                "POSIX path of (choose file with prompt \"Choose an audio recording to transcribe\" of type {\"wav\",\"mp3\",\"m4a\",\"mp4\",\"ogg\",\"flac\",\"aac\"})",
+            ])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let zenity = Command::new("zenity")
+            .args([
+                "--file-selection",
+                "--title=Choose an audio recording to transcribe",
+                "--file-filter=Audio files | *.wav *.mp3 *.m4a *.mp4 *.ogg *.flac *.aac",
+                "--file-filter=All files | *",
+            ])
+            .output();
+        if let Ok(out) = zenity
+            && out.status.success()
+        {
+            let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            if !s.is_empty() {
+                return Some(PathBuf::from(s));
+            }
+        }
+        let kdialog = Command::new("kdialog")
+            .args([
+                "--getopenfilename",
+                ".",
+                "*.wav *.mp3 *.m4a *.mp4 *.ogg *.flac *.aac|Audio files",
+            ])
+            .output()
+            .ok()?;
+        if !kdialog.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&kdialog.stdout).trim().to_owned();
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
 }
 
 fn open_folder(path: &Path) {

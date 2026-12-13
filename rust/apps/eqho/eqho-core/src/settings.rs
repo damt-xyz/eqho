@@ -445,6 +445,10 @@ pub struct Settings {
     pub replacements: BTreeMap<String, String>,
     pub voice_commands: bool,
     pub sound_feedback: bool,
+    /// Play a gentle periodic beep (~4s) when spoken audio strongly mismatches the selected language.
+    pub wrong_language_alert: bool,
+    /// Opt-in: save a local 16 kHz mono WAV recording for each dictation (for replay/re-transcribe).
+    pub save_voice_recordings: bool,
     pub format_cleanup: bool,
     pub remove_fillers: bool,
     pub engine_backend: String,
@@ -521,6 +525,8 @@ impl Default for Settings {
             replacements: BTreeMap::new(),
             voice_commands: false,
             sound_feedback: true,
+            wrong_language_alert: true,
+            save_voice_recordings: false,
             format_cleanup: true,
             remove_fillers: false,
             engine_backend: "auto".to_owned(),
@@ -700,6 +706,12 @@ impl Settings {
         }
         if let Some(v) = obj.get("sound_feedback") {
             s.sound_feedback = coerce_bool(v, s.sound_feedback);
+        }
+        if let Some(v) = obj.get("wrong_language_alert") {
+            s.wrong_language_alert = coerce_bool(v, s.wrong_language_alert);
+        }
+        if let Some(v) = obj.get("save_voice_recordings") {
+            s.save_voice_recordings = coerce_bool(v, s.save_voice_recordings);
         }
         if let Some(v) = obj.get("format_cleanup") {
             s.format_cleanup = coerce_bool(v, s.format_cleanup);

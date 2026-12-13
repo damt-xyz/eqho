@@ -1,4 +1,4 @@
-//! Start/stop feedback chimes — G4 (392 Hz) + B4 (494 Hz) with Hann envelope.
+//! Start/stop and alert feedback chimes with smooth Hann envelopes.
 
 use std::f32::consts::PI;
 
@@ -37,6 +37,19 @@ pub fn stop_chime() -> Vec<f32> {
     out
 }
 
+/// Gentle two-tap alert cue (E5 -> C5 with a crisp short pause) played periodically when Eqho
+/// detects high-confidence speech in a different language than selected.
+pub fn wrong_language_chime() -> Vec<f32> {
+    let mut out = synthesize_tone(659.25, 0.075);
+    let gap_samples = (CHIME_SAMPLE_RATE as f32 * 0.045) as usize;
+    out.extend(std::iter::repeat_n(0.0_f32, gap_samples));
+    out.extend_from_slice(&synthesize_tone(523.25, 0.095));
+    for sample in &mut out {
+        *sample *= 0.90;
+    }
+    out
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -52,5 +65,11 @@ mod tests {
         assert!(start.iter().all(|&s| s.abs() <= CHIME_VOLUME + 1e-6));
         assert!(start[0].abs() < 1e-6);
         assert!(start[start.len() - 1].abs() < 1e-4);
+
+        let warn = wrong_language_chime();
+        assert!(!warn.is_empty());
+        assert!(warn.iter().all(|&s| s.abs() <= CHIME_VOLUME + 1e-6));
+        assert!(warn[0].abs() < 1e-6);
+        assert!(warn[warn.len() - 1].abs() < 1e-4);
     }
 }

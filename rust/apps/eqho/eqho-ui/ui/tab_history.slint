@@ -74,8 +74,12 @@ export component HistoryTab inherits Rectangle {
     in-out property <string> trash-retention-label: "Recently Deleted auto-clears after 30 days";
     in-out property <string> copied-ts-key: "";
     in-out property <string> expanded-original-ts: "";
+    in-out property <bool> transcribing-file: false;
 
     callback history-filter-changed();
+    callback transcribe-audio-file();
+    callback retranscribe-history-audio(string);
+    callback open-history-audio(string);
     callback export-history();
     callback clear-history();
     callback copy-history-entry(string, string);
@@ -129,6 +133,12 @@ export component HistoryTab inherits Rectangle {
                         root.confirm-empty-trash = false;
                         root.toggle-trash-view(true);
                     }
+                }
+                Button {
+                    text: root.transcribing-file ? "Transcribing…" : "Transcribe File";
+                    kind: ButtonKind.outline;
+                    enabled: !root.transcribing-file;
+                    clicked => { root.transcribe-audio-file(); }
                 }
                 Button {
                     text: "Export .txt";
@@ -303,9 +313,9 @@ export component HistoryTab inherits Rectangle {
                 Text {
                     text: root.showing-trash
                         ? "No recently deleted transcripts."
-                        : (root.history-query != "" || root.history-period-index != 0)
+                        : (root.history-query != "" || root.history-period-index != 0 || root.history-model-index != 0)
                             ? "No matches."
-                            : "No dictations yet. Press the hotkey and speak.";
+                            : "No dictations yet. Press the hotkey and speak, or click Transcribe File.";
                     font-size: Theme.font-size-base;
                     color: Theme.text-muted;
                     horizontal-alignment: center;
@@ -511,11 +521,22 @@ export component HistoryTab inherits Rectangle {
                         }
                     }
 
-                    // Normal History row controls (Copy right before ×, plus inline confirm)
+                    // Normal History row controls (Play / Re-transcribe when saved audio exists, Copy, ×)
                     if !root.showing-trash && root.confirm-delete-ts != row.ts_key : HorizontalLayout {
                         horizontal-stretch: 0;
                         spacing: 6px;
                         alignment: start;
+                        if row.audio_path != "" : Button {
+                            text: "Play";
+                            kind: ButtonKind.outline;
+                            clicked => { root.open-history-audio(row.audio_path); }
+                        }
+                        if row.audio_path != "" : Button {
+                            text: "Re-transcribe";
+                            kind: ButtonKind.outline;
+                            enabled: !root.transcribing-file;
+                            clicked => { root.retranscribe-history-audio(row.audio_path); }
+                        }
                         Button {
                             text: root.copied-ts-key == row.ts_key ? "Copied" : "Copy";
                             kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.outline;

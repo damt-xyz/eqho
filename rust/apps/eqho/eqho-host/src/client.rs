@@ -149,6 +149,7 @@ pub struct ModelHost {
     current_use_gpu: bool,
     info: Option<ModelInfo>,
     last_load_error: Option<String>,
+    last_detected_language: Option<(String, f32)>,
 }
 
 impl Drop for ModelHost {
@@ -167,7 +168,12 @@ impl ModelHost {
             current_use_gpu: false,
             info: None,
             last_load_error: None,
+            last_detected_language: None,
         }
+    }
+
+    pub fn last_detected_language(&self) -> Option<(String, f32)> {
+        self.last_detected_language.clone()
     }
 
     /// Return the error message from the most recent failed [`Self::load_model`], if any.
@@ -340,8 +346,21 @@ impl ModelHost {
             return Err(ModelHostError::Protocol(err.to_string()));
         }
 
+        self.last_detected_language = None;
         match sess.rx.recv_timeout(self.config.transcribe_timeout) {
-            Ok(Ok(HostResponse::Segments { segments })) => Ok(segments),
+            Ok(Ok(HostResponse::Segments {
+                segments,
+                detected_lang,
+                detected_lang_prob,
+            })) => {
+                if let (Some(code), Some(prob)) = (detected_lang, detected_lang_prob)
+                    && !code.is_empty()
+                    && prob.is_finite()
+                {
+                    self.last_detected_language = Some((code, prob));
+                }
+                Ok(segments)
+            }
             Ok(Ok(HostResponse::Error { message, is_oom })) => {
                 self.kill_child();
                 if is_oom || looks_like_memory_error(&message) {

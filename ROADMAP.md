@@ -170,12 +170,12 @@ Reusable privacy-first analytics foundation in `damt-app` shared across Eqho (Wi
 - [x] Curated 21 high-accuracy languages, 3-column mid-dictation language menu, and synced Favorite languages
 - [x] Models tab UX overhaul: friendly model names, 3-way view grouping (`GPU / CPU`, `Language`, `Quality`), top-right inline Model Details drawer with Hugging Face link, and History Model filter
 - [x] Soft Ice Pebble Light pill, organic idle wave breathing + vocal-cord cadence, and non-blocking focus-lost auto-resume
+- [x] Wrong-language detection with gentle periodic ~4s reminder chime (acoustic Whisper detection + pure-Rust script/stopword fallback)
+- [x] Opt-in Save Voice Recordings (16 kHz WAV linked to History with Play & Re-transcribe) plus Transcribe Audio File (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`)
 
 ### 0.9.7+: Next Planned Milestones (tracked in GitHub Issues)
 - [ ] **Bring Your Own Model (BYOM):** Option in Models to import/test your own local GGML, GGUF, or ONNX speech/proofread model file
 - [ ] **AI Proofread Tone Presets:** 3 to 4 selectable situational styles (Casual/Friendly, Clear, Formal/Professional) beyond Light Fix / Clear & Concise
-- [ ] **Wrong-Language Detection & Gentle Reminder Chime:** Detect high-confidence spoken language mismatch (e.g., speaking English while set to Spanish) and play a gentle periodic alert chime + quick switch prompt
-- [ ] **Optional Local Audio Recording ("Save Voice"):** Opt-in toggle to save captured 16 kHz dictation audio locally (WAV/Opus) alongside transcripts with matching auto-cleanup retention
 - [ ] **Quick Destinations (`Alt+Q` + app key):** Optional leader-key shortcut to focus/launch a mapped app while starting dictation
 - [ ] **Linux Marketplace Packaging:** Test Linux `0.9.6` builds on desktop hardware and submit to Flathub / Snapcraft
 - [ ] **Multilingual UI Localization (21 Curated Languages):** Reusable `.po` / `@tr(...)` localization foundation with independent Interface Language picker and RTL layout pass (`ar`)

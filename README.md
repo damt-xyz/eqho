@@ -34,7 +34,7 @@ Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Spee
 - **Fast on any PC (GPU or CPU-only laptops).** Vulkan acceleration on NVIDIA, AMD, and Intel graphics cards, Metal on Macs, and blazing-fast local ONNX CPU models (NVIDIA Parakeet TDT & Moonshine, starting at 118 MB) for laptops without a dedicated GPU. Uses about 3.4 MB of memory while waiting in the tray.
 - **21 curated, dictation-grade languages.** 17 tuned GPU & CPU languages plus 4 strong GPU-recommended languages, with starred Favorites pinned to the top and live mid-dictation switching.
 - **Your words, your way.** Custom vocabulary (shared with speech recognition and proofreading), literal text replacements, and optional voice commands such as `"new line"`, `"period"`, and `"delete that"`.
-- **Organized Models & searchable History.** Group speech models by **GPU / CPU**, **Language**, or **Quality** with inline Model Details linking directly to Hugging Face. Filter local History by **Time** or **Model**, compare `Proofread | Original`, or restore from Recently Deleted.
+- **Organized Models, Audio File Transcription & History.** Group speech models by **GPU / CPU**, **Language**, or **Quality** with inline Model Details linking directly to Hugging Face. Filter local History by **Time** or **Model**, compare `Proofread | Original`, opt in to saving local WAV voice recordings with one-click **Play** and **Re-transcribe**, or click **Transcribe File** to transcribe `.wav`, `.mp3`, `.m4a`, `.ogg`, and `.flac` recordings completely offline. Includes a gentle wrong-language alert beep if you start speaking in the wrong language.
 
 <p align="center">
   <picture>

@@ -1,6 +1,7 @@
 //! Pure-Rust RIFF/WAVE reader and `EQHO_TEST_AUDIO` stream feeder.
 
-use std::fs;
+use std::fs::{self, File};
+use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -168,6 +169,214 @@ fn resample_linear(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> {
     out
 }
 
+/// Write mono 16 kHz `f32` PCM samples in `[-1.0, 1.0]` as a standard 16-bit PCM RIFF/WAVE file.
+pub fn write_wav_16k_mono(path: &Path, samples: &[f32]) -> Result<(), String> {
+    if let Some(parent) = path.parent()
+        && !parent.as_os_str().is_empty()
+    {
+        fs::create_dir_all(parent)
+            .map_err(|e| format!("failed to create recordings dir {}: {e}", parent.display()))?;
+    }
+    let data_bytes = u32::try_from(samples.len().saturating_mul(2))
+        .map_err(|_| "recording exceeds 4 GB WAV limit".to_owned())?;
+    let riff_size = 36u32
+        .checked_add(data_bytes)
+        .ok_or_else(|| "recording exceeds WAV header limit".to_owned())?;
+    let sample_rate = SAMPLE_RATE as u32;
+    let byte_rate = sample_rate * 2;
+
+    let mut out = Vec::with_capacity(44 + data_bytes as usize);
+    out.extend_from_slice(b"RIFF");
+    out.extend_from_slice(&riff_size.to_le_bytes());
+    out.extend_from_slice(b"WAVE");
+    out.extend_from_slice(b"fmt ");
+    out.extend_from_slice(&16u32.to_le_bytes());
+    out.extend_from_slice(&WAVE_FORMAT_PCM.to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes()); // mono
+    out.extend_from_slice(&sample_rate.to_le_bytes());
+    out.extend_from_slice(&byte_rate.to_le_bytes());
+    out.extend_from_slice(&2u16.to_le_bytes()); // block align
+    out.extend_from_slice(&16u16.to_le_bytes()); // bits per sample
+    out.extend_from_slice(b"data");
+    out.extend_from_slice(&data_bytes.to_le_bytes());
+    for &s in samples {
+        let clamped = if s.is_finite() {
+            s.clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
+        let pcm = (clamped * 32767.0).round() as i16;
+        out.extend_from_slice(&pcm.to_le_bytes());
+    }
+
+    let tmp_path = path.with_extension("wav.tmp");
+    let mut file =
+        File::create(&tmp_path).map_err(|e| format!("failed to create WAV {}: {e}", tmp_path.display()))?;
+    file.write_all(&out)
+        .map_err(|e| format!("failed to write WAV {}: {e}", tmp_path.display()))?;
+    file.flush()
+        .map_err(|e| format!("failed to flush WAV {}: {e}", tmp_path.display()))?;
+    drop(file);
+    fs::rename(&tmp_path, path)
+        .map_err(|e| format!("failed to finalize WAV {}: {e}", path.display()))?;
+    Ok(())
+}
+
+/// Decode any supported audio recording (`.wav`, `.mp3`, `.m4a`, `.mp4`, `.ogg`, `.flac`, `.aac`)
+/// into 16 kHz mono `f32` PCM samples in `[-1.0, 1.0]`.
+pub fn load_audio_16k_mono(path: &Path) -> Result<Vec<f32>, String> {
+    if path
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("wav"))
+        && let Ok(samples) = load_wav_16k_mono(path)
+    {
+        return Ok(samples);
+    }
+    decode_audio_with_symphonia(path)
+}
+
+fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
+    use symphonia::core::audio::SampleBuffer;
+    use symphonia::core::codecs::{CODEC_TYPE_NULL, DecoderOptions};
+    use symphonia::core::errors::Error as SymphoniaError;
+    use symphonia::core::formats::FormatOptions;
+    use symphonia::core::io::MediaSourceStream;
+    use symphonia::core::meta::MetadataOptions;
+    use symphonia::core::probe::Hint;
+
+    let file = File::open(path)
+        .map_err(|e| format!("failed to open audio file {}: {e}", path.display()))?;
+    let mss = MediaSourceStream::new(Box::new(file), Default::default());
+    let mut hint = Hint::new();
+    if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
+        hint.with_extension(ext);
+    }
+
+    let probed = symphonia::default::get_probe()
+        .format(
+            &hint,
+            mss,
+            &FormatOptions::default(),
+            &MetadataOptions::default(),
+        )
+        .map_err(|e| format!("unsupported or unreadable audio file: {e}"))?;
+
+    let mut format = probed.format;
+    let track = format
+        .tracks()
+        .iter()
+        .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
+        .ok_or_else(|| "no playable audio track found in file".to_owned())?;
+    let track_id = track.id;
+    let mut src_rate = track.codec_params.sample_rate.unwrap_or(SAMPLE_RATE as u32);
+    let mut decoder = symphonia::default::get_codecs()
+        .make(&track.codec_params, &DecoderOptions::default())
+        .map_err(|e| format!("unsupported audio codec: {e}"))?;
+
+    let mut mono = Vec::<f32>::new();
+    let mut sample_buf: Option<SampleBuffer<f32>> = None;
+
+    loop {
+        let packet = match format.next_packet() {
+            Ok(p) => p,
+            Err(SymphoniaError::IoError(err))
+                if err.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break;
+            }
+            Err(SymphoniaError::ResetRequired) => {
+                decoder.reset();
+                continue;
+            }
+            Err(err) => {
+                if !mono.is_empty() {
+                    break;
+                }
+                return Err(format!("audio decode failed: {err}"));
+            }
+        };
+        if packet.track_id() != track_id {
+            continue;
+        }
+        let decoded = match decoder.decode(&packet) {
+            Ok(d) => d,
+            Err(SymphoniaError::DecodeError(_)) => continue,
+            Err(err) => {
+                if !mono.is_empty() {
+                    break;
+                }
+                return Err(format!("audio decode failed: {err}"));
+            }
+        };
+        let spec = *decoded.spec();
+        src_rate = spec.rate;
+        let channels = spec.channels.count().max(1);
+        let duration = decoded.capacity() as u64;
+        let buf = sample_buf.get_or_insert_with(|| SampleBuffer::<f32>::new(duration, spec));
+        if buf.capacity() < decoded.capacity() * channels {
+            *buf = SampleBuffer::<f32>::new(duration, spec);
+        }
+        buf.copy_interleaved_ref(decoded);
+        let interleaved = buf.samples();
+        let inv_ch = 1.0 / channels as f32;
+        for frame in interleaved.chunks_exact(channels) {
+            let mut sum = 0.0_f32;
+            for &s in frame {
+                if s.is_finite() {
+                    sum += s;
+                }
+            }
+            mono.push((sum * inv_ch).clamp(-1.0, 1.0));
+        }
+    }
+
+    if mono.is_empty() {
+        return Err("audio file contains no decodable samples".to_owned());
+    }
+    Ok(resample_linear(&mono, src_rate, SAMPLE_RATE as u32))
+}
+
+/// Split a long 16 kHz mono recording into ~25-second chunks, preferring quiet local RMS valleys
+/// between 18 s and 28 s so words are not cut mid-syllable.
+pub fn split_audio_into_chunks(samples: &[f32]) -> Vec<&[f32]> {
+    const MAX_CHUNK: usize = SAMPLE_RATE * 28;
+    const MIN_SPLIT: usize = SAMPLE_RATE * 18;
+    const TARGET_CHUNK: usize = SAMPLE_RATE * 25;
+    const WINDOW: usize = SAMPLE_RATE / 5; // 200 ms RMS window
+
+    if samples.is_empty() {
+        return Vec::new();
+    }
+    let mut chunks = Vec::new();
+    let mut start = 0usize;
+    while start < samples.len() {
+        let remaining = samples.len() - start;
+        if remaining <= MAX_CHUNK {
+            chunks.push(&samples[start..]);
+            break;
+        }
+        let search_lo = start + MIN_SPLIT;
+        let search_hi = (start + MAX_CHUNK).min(samples.len()).saturating_sub(WINDOW);
+        let mut best_pos = (start + TARGET_CHUNK).min(samples.len());
+        let mut best_energy = f32::INFINITY;
+
+        let mut pos = search_lo;
+        while pos + WINDOW <= search_hi {
+            let slice = &samples[pos..pos + WINDOW];
+            let energy: f32 = slice.iter().map(|s| s * s).sum();
+            if energy < best_energy {
+                best_energy = energy;
+                best_pos = pos + WINDOW / 2;
+            }
+            pos += WINDOW / 2;
+        }
+        chunks.push(&samples[start..best_pos]);
+        start = best_pos;
+    }
+    chunks
+}
+
 /// Test-only microphone stand-in used when `EQHO_TEST_AUDIO` is set.
 /// Feeds `WAVE_BLOCK_SAMPLES` (50 ms) blocks from a WAV file, then silence until dropped.
 #[derive(Debug)]
@@ -293,5 +502,27 @@ mod tests {
         let out32 = decode_wav_bytes(&wav32).unwrap();
         assert_eq!(out32.len(), 1);
         assert!((out32[0] + 0.25).abs() < 1e-6);
+    }
+
+    #[test]
+    fn write_wav_and_load_audio_roundtrip_and_chunk_split() {
+        let dir = std::env::temp_dir().join(format!("eqho_wav_rt_{}", std::process::id()));
+        let wav_path = dir.join("rec_test.wav");
+        let input: Vec<f32> = (0..16_000)
+            .map(|i| (i as f32 * 0.05).sin() * 0.5)
+            .collect();
+        write_wav_16k_mono(&wav_path, &input).unwrap();
+        let decoded = load_audio_16k_mono(&wav_path).unwrap();
+        assert_eq!(decoded.len(), input.len());
+        assert!((decoded[100] - input[100]).abs() < 1e-3);
+
+        // Long 60-second recording splits into clean ~25s chunks covering all samples.
+        let long = vec![0.1_f32; SAMPLE_RATE * 60];
+        let chunks = split_audio_into_chunks(&long);
+        assert!(chunks.len() >= 2 && chunks.len() <= 4);
+        let total: usize = chunks.iter().map(|c| c.len()).sum();
+        assert_eq!(total, long.len());
+
+        let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -166,6 +166,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             duration: 5.2,
             paste_failed: true,
             deleted_at: None,
+            audio_path: None,
         },
         TranscriptEntry {
             ts: 1_763_816_400.0,
@@ -178,6 +179,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             duration: 4.6,
             paste_failed: false,
             deleted_at: None,
+            audio_path: Some("rec_demo.wav".into()),
         },
         TranscriptEntry {
             ts: 1_763_816_100.0,
@@ -188,6 +190,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             duration: 4.1,
             paste_failed: false,
             deleted_at: None,
+            audio_path: None,
         },
     ];
     win.set_history_rows(ModelRc::new(VecModel::from(build_history_rows(
@@ -378,6 +381,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         duration: 2.8,
         paste_failed: false,
         deleted_at: Some(1_763_816_100.0),
+        audio_path: None,
     }];
     win.set_history_rows(ModelRc::new(VecModel::from(
         eqho_ui::build_history_rows_with_trash_meta(&trash_entries, 30, 1_763_816_100.0 + 3.0 * 86_400.0),

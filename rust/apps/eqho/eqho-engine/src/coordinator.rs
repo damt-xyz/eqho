@@ -1,15 +1,16 @@
 //! Pure-Rust dictation coordinator with session-ID fencing, volume ducking,
 //! verified focus restoration, `EQ-MODS` / `EQ-CLIP` injection, and recovery.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use eqho_core::chime::{CHIME_SAMPLE_RATE, start_chime, stop_chime};
-use eqho_core::history::TranscriptHistory;
+use eqho_core::chime::{CHIME_SAMPLE_RATE, start_chime, stop_chime, wrong_language_chime};
+use eqho_core::history::{TranscriptEntry, TranscriptHistory};
+use eqho_core::langdetect::detect_language_mismatch;
 use eqho_core::modelpick::{HardwareClass, recommend_model};
 use eqho_core::modelstore::{
     LOW_MEMORY_LOAD_TEXT, low_memory_warning, model_info, required_memory_mb,
@@ -58,6 +59,11 @@ enum InjectError {
     Platform(String),
 }
 
+/// Minimum interval between gentle periodic wrong-language alert beeps during a session.
+const WRONG_LANGUAGE_BEEP_INTERVAL: Duration = Duration::from_secs(4);
+/// Safety cap on per-session saved voice audio (30 minutes at 16 kHz mono).
+const MAX_SAVED_RECORDING_SAMPLES: usize = SAMPLE_RATE * 30 * 60;
+
 #[derive(Debug)]
 struct CoordinatorState {
     next_session_id: u64,
@@ -75,6 +81,9 @@ struct CoordinatorState {
     live_had_proofread_change: bool,
     session_proofread_ran: bool,
     proofread_error_notified: bool,
+    last_wrong_lang_beep: Option<Instant>,
+    wrong_lang_notified: bool,
+    session_audio: Vec<f32>,
     saved_volume: Option<f32>,
     last_injected: String,
     dictation_start: Option<Instant>,
@@ -101,6 +110,9 @@ impl Default for CoordinatorState {
             live_had_proofread_change: false,
             session_proofread_ran: false,
             proofread_error_notified: false,
+            last_wrong_lang_beep: None,
+            wrong_lang_notified: false,
+            session_audio: Vec::new(),
             saved_volume: None,
             last_injected: String::new(),
             dictation_start: None,
@@ -267,6 +279,105 @@ impl DictationCoordinator {
     /// Unload the local proofreading child process immediately, freeing all RAM/VRAM.
     pub fn unload_proofread_model(&self) {
         lock_unpoisoned(&self.inner.proofread).shutdown();
+    }
+
+    /// Decode an external audio file (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`) or a saved Eqho
+    /// voice recording, transcribe it offline with the active Speech model + Language + optional
+    /// Local AI Proofread, append the result to History, and return the saved [`TranscriptEntry`].
+    pub fn transcribe_audio_file(
+        &self,
+        path: &Path,
+        existing_recording_rel: Option<&str>,
+        mut on_progress: impl FnMut(&str),
+    ) -> Result<TranscriptEntry, String> {
+        if self.is_running() || self.is_finishing() {
+            return Err("Stop active dictation before transcribing an audio file.".to_owned());
+        }
+        on_progress("Reading audio file…");
+        let samples = crate::wav_source::load_audio_16k_mono(path)?;
+        if samples.is_empty() {
+            return Err("Audio file is empty.".to_owned());
+        }
+        let duration_s = samples.len() as f64 / SAMPLE_RATE as f64;
+        let settings = lock_unpoisoned(&self.inner.settings).clone();
+
+        on_progress("Loading speech model…");
+        self.inner.ensure_model_loaded(&settings)?;
+
+        let chunks = crate::wav_source::split_audio_into_chunks(&samples);
+        if chunks.is_empty() {
+            return Err("Audio file is empty.".to_owned());
+        }
+
+        let lang = if is_english_only_model(&settings.model_size) {
+            "en"
+        } else {
+            settings.language.as_str()
+        };
+        let beam_size = {
+            let is_fast_arch = settings.model_size.starts_with("distil")
+                || settings.model_size.contains("turbo")
+                || settings.model_size.ends_with("-q5")
+                || settings.model_size.starts_with("parakeet")
+                || settings.model_size.starts_with("moonshine");
+            if is_fast_arch { 1 } else { 2 }
+        };
+
+        let total = chunks.len();
+        let mut parts = Vec::new();
+        for (idx, chunk) in chunks.iter().enumerate() {
+            if total > 1 {
+                on_progress(&format!("Transcribing audio ({} / {total})…", idx + 1));
+            } else {
+                on_progress("Transcribing audio…");
+            }
+            let segs = {
+                let mut backend = lock_unpoisoned(&self.inner.speech);
+                backend
+                    .transcribe(chunk, lang, beam_size, &settings.initial_prompt)
+                    .map_err(|e| format_transcribe_error(&e))?
+            };
+            let vad_segs: Vec<Segment> = segs.iter().map(Segment::from).collect();
+            let chunk_dur = chunk.len() as f64 / SAMPLE_RATE as f64;
+            if let Some(text) = filter_segments(&vad_segs, chunk_dur, None, 0.0) {
+                parts.push(text);
+            }
+        }
+
+        let raw_text = format_phrase_parts(&parts, &settings);
+        if raw_text.is_empty() {
+            return Err("No speech detected in audio file.".to_owned());
+        }
+
+        let (final_text, original_text) = if settings.proofread_enabled {
+            on_progress("Proofreading…");
+            if let Some(polished) = self.inner.try_proofread(&raw_text, &settings)
+                && eqho_core::proofread::has_meaningful_change(&raw_text, &polished)
+            {
+                (polished, Some(raw_text.clone()))
+            } else {
+                (raw_text, None)
+            }
+        } else {
+            (raw_text, None)
+        };
+
+        let entry = self
+            .inner
+            .history
+            .append_full(
+                &final_text,
+                duration_s,
+                &settings.model_size,
+                lang,
+                false,
+                original_text.as_deref(),
+                existing_recording_rel,
+            )
+            .map_err(|e| format!("Failed to save transcript to History: {e}"))?
+            .ok_or_else(|| "No speech detected in audio file.".to_owned())?;
+        self.inner.ui.on_history_changed();
+        Ok(entry)
     }
 
     pub fn is_dictation_suspended(&self) -> bool {
@@ -477,6 +588,9 @@ impl CoordinatorInner {
             st.live_original_committed.clear();
             st.live_had_proofread_change = false;
             st.session_proofread_ran = false;
+            st.last_wrong_lang_beep = None;
+            st.wrong_lang_notified = false;
+            st.session_audio.clear();
             st.finishing_session = 0;
             st.next_session_id += 1;
             let sid = st.next_session_id;
@@ -841,10 +955,21 @@ impl CoordinatorInner {
             self.ui.set_overlay_level(level_meter(rms));
         }
 
-        let is_live_now = {
+        let (is_live_now, save_voice) = {
             let s = lock_unpoisoned(&self.settings);
-            normalize_delivery_mode(&s.delivery_mode) == "live"
+            (
+                normalize_delivery_mode(&s.delivery_mode) == "live",
+                s.save_voice_recordings,
+            )
         };
+        if save_voice {
+            let mut st = lock_unpoisoned(&self.state);
+            if st.active_session == sid && st.session_audio.len() < MAX_SAVED_RECORDING_SAMPLES {
+                let room = MAX_SAVED_RECORDING_SAMPLES - st.session_audio.len();
+                let take = chunk.len().min(room);
+                st.session_audio.extend_from_slice(&chunk[..take]);
+            }
+        }
         segmenter.set_live_mode(is_live_now);
 
         for ev in segmenter.push_chunk(chunk) {
@@ -894,9 +1019,11 @@ impl CoordinatorInner {
                 }
 
                 let t0 = Instant::now();
-                let res = {
+                let (res, acoustic_lang) = {
                     let mut backend = lock_unpoisoned(&self.speech);
-                    backend.transcribe(&audio, lang, 1, &settings.initial_prompt)
+                    let r = backend.transcribe(&audio, lang, 1, &settings.initial_prompt);
+                    let det = backend.last_detected_language();
+                    (r, det)
                 };
                 if !self.is_session_current_for_flush(sid) {
                     return false;
@@ -910,6 +1037,14 @@ impl CoordinatorInner {
                         let vad_segs: Vec<Segment> = segs.iter().map(Segment::from).collect();
                         let duration_s = audio.len() as f64 / SAMPLE_RATE as f64;
                         if let Some(text) = filter_segments(&vad_segs, duration_s, None, 0.0) {
+                            let latest_settings = lock_unpoisoned(&self.settings).clone();
+                            self.maybe_warn_wrong_language(
+                                sid,
+                                &latest_settings,
+                                acoustic_lang.as_ref().map(|(c, p)| (c.as_str(), *p)),
+                                &text,
+                                duration_s,
+                            );
                             let st = lock_unpoisoned(&self.state);
                             if st.active_session == sid && !st.finishing {
                                 drop(st);
@@ -961,9 +1096,11 @@ impl CoordinatorInner {
                 };
 
                 let t0 = Instant::now();
-                let res = {
+                let (res, acoustic_lang) = {
                     let mut backend = lock_unpoisoned(&self.speech);
-                    backend.transcribe(&audio, lang, beam_size, &settings.initial_prompt)
+                    let r = backend.transcribe(&audio, lang, beam_size, &settings.initial_prompt);
+                    let det = backend.last_detected_language();
+                    (r, det)
                 };
                 if !self.is_session_current_for_flush(sid) {
                     return false;
@@ -982,6 +1119,13 @@ impl CoordinatorInner {
                             // Re-read fresh settings so mid-session Batch <-> Live toggles
                             // made during inference take effect immediately.
                             let latest_settings = lock_unpoisoned(&self.settings).clone();
+                            self.maybe_warn_wrong_language(
+                                sid,
+                                &latest_settings,
+                                acoustic_lang.as_ref().map(|(c, p)| (c.as_str(), *p)),
+                                &text,
+                                duration_s,
+                            );
                             self.deliver_complete(sid, text, &latest_settings);
                         }
                         true
@@ -1274,6 +1418,7 @@ impl CoordinatorInner {
             st.live_original_committed.clear();
             st.live_had_proofread_change = false;
             st.session_proofread_ran = false;
+            st.session_audio.clear();
         }
 
         *lock_unpoisoned(&self.stream) = None;
@@ -1379,6 +1524,7 @@ impl CoordinatorInner {
             focus_lost_mid_session,
             prev_target_label,
             duration_s,
+            session_audio,
         ) = {
             let mut st = lock_unpoisoned(&self.state);
             let live = std::mem::take(&mut st.live_committed);
@@ -1386,6 +1532,7 @@ impl CoordinatorInner {
             let live_changed = std::mem::take(&mut st.live_had_proofread_change);
             let live_ran = std::mem::take(&mut st.session_proofread_ran);
             let pending = std::mem::take(&mut st.pending_text);
+            let audio = std::mem::take(&mut st.session_audio);
             let dur = st
                 .dictation_start
                 .take()
@@ -1409,6 +1556,7 @@ impl CoordinatorInner {
                 focus_lost,
                 prev_label,
                 dur,
+                audio,
             )
         };
 
@@ -1551,13 +1699,29 @@ impl CoordinatorInner {
         }
 
         if (settings.history_enabled || paste_failed) && !committed_text.is_empty() {
-            let _ = self.history.append_with_status_and_original(
+            let saved_audio_rel = if settings.save_voice_recordings && !session_audio.is_empty() {
+                let ts_ms = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_millis())
+                    .unwrap_or(0);
+                let filename = format!("rec_{ts_ms}.wav");
+                let dest = self.history.recordings_dir().join(&filename);
+                if crate::wav_source::write_wav_16k_mono(&dest, &session_audio).is_ok() {
+                    Some(filename)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            let _ = self.history.append_full(
                 &committed_text,
                 duration_s,
                 &settings.model_size,
                 &settings.language,
                 paste_failed,
                 original_for_history.as_deref(),
+                saved_audio_rel.as_deref(),
             );
             self.ui.on_history_changed();
         }
@@ -1576,6 +1740,57 @@ impl CoordinatorInner {
                     paste_failed,
                     duration_secs: duration_s,
                 });
+        }
+    }
+
+    fn maybe_warn_wrong_language(
+        &self,
+        sid: u64,
+        settings: &Settings,
+        acoustic_lang: Option<(&str, f32)>,
+        text: &str,
+        duration_s: f64,
+    ) {
+        if !settings.wrong_language_alert {
+            return;
+        }
+        let Some(mismatch) =
+            detect_language_mismatch(&settings.language, acoustic_lang, text, duration_s)
+        else {
+            return;
+        };
+
+        let (should_beep, should_notify) = {
+            let mut st = lock_unpoisoned(&self.state);
+            if st.active_session != sid || st.finishing {
+                return;
+            }
+            let now = Instant::now();
+            let beep = st
+                .last_wrong_lang_beep
+                .is_none_or(|prev| now.saturating_duration_since(prev) >= WRONG_LANGUAGE_BEEP_INTERVAL);
+            if beep {
+                st.last_wrong_lang_beep = Some(now);
+            }
+            let notify = !st.wrong_lang_notified;
+            if notify {
+                st.wrong_lang_notified = true;
+            }
+            (beep, notify)
+        };
+
+        if should_beep {
+            let _ = self
+                .platform
+                .play_pcm(&wrong_language_chime(), CHIME_SAMPLE_RATE, false);
+        }
+        if should_notify {
+            let selected_name =
+                supported_language_name(&settings.language).unwrap_or(&settings.language);
+            self.ui.notify(&format!(
+                "Sounds like {} (language is set to {selected_name}). Switch language in the pill bar.",
+                mismatch.detected_name
+            ));
         }
     }
 
@@ -1766,6 +1981,11 @@ impl CoordinatorInner {
             s.record_recent_language(&normalized);
             s.clone()
         };
+        {
+            let mut st = lock_unpoisoned(&self.state);
+            st.last_wrong_lang_beep = None;
+            st.wrong_lang_notified = false;
+        }
         let _ = updated.save_to_path(&self.settings_path);
         self.ui.on_settings_changed(&updated);
         true
@@ -3378,17 +3598,30 @@ mod tests {
         }));
         // Phrase 1 pastes normally into target window 42.
         feed_speech_then_silence(&platform, 2, 3);
-        thread::sleep(Duration::from_millis(120));
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            platform.actions().iter().any(|a| {
+                matches!(a, Action::SetClipboard { text, private: true } if text.contains("First live sentence"))
+            })
+        }));
 
-        // User briefly deselects text box (clicks window 999); phrase 2 buffers safely.
+        // User briefly deselects text box (clicks window 999); wait deterministically until
+        // phrase 2 buffers into recovery before clicking back into target window 42.
         *lock_unpoisoned(&platform.foreground) = WindowHandle(999);
         feed_speech_then_silence(&platform, 2, 3);
-        thread::sleep(Duration::from_millis(120));
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            coord
+                .last_dictation()
+                .is_some_and(|t| t.contains("While focus was away"))
+        }));
 
         // User clicks BACK into target window 42 and keeps speaking; phrase 2 + 3 auto-paste!
         *lock_unpoisoned(&platform.foreground) = WindowHandle(42);
         feed_speech_then_silence(&platform, 2, 3);
-        thread::sleep(Duration::from_millis(120));
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            platform.actions().iter().any(|a| {
+                matches!(a, Action::SetClipboard { text, private: true } if text.contains("after clicking back"))
+            })
+        }));
 
         coord.deactivate();
         wait_until_not_finishing(&coord);
@@ -3951,6 +4184,118 @@ mod tests {
         assert_eq!(persisted.favorite_languages, vec!["bg".to_owned()]);
         assert!(!coord.toggle_favorite_language("bg"));
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_voice_recordings_and_transcribe_audio_file_work_end_to_end() {
+        let dir = temp_dir("save_voice_retranscribe");
+        let settings = Settings {
+            delivery_mode: "batch".to_owned(),
+            language: "en".to_owned(),
+            save_voice_recordings: true,
+            history_enabled: true,
+            ..Settings::default()
+        };
+        let platform = Arc::new(FakePlatform::new(WindowHandle(88)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![
+            Ok(vec![seg("initial live dictation")]),
+            Ok(vec![seg("retranscribed from saved recording")]),
+        ]);
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            hist,
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+
+        coord.activate();
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            lock_unpoisoned(&platform.audio_cb).is_some()
+        }));
+        feed_speech_then_silence(&platform, 2, 3);
+        thread::sleep(Duration::from_millis(80));
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        let entries = coord.inner.history.read_all();
+        assert_eq!(entries.len(), 1);
+        let rel = entries[0]
+            .audio_path
+            .clone()
+            .expect("saved voice recording filename should be attached");
+        let wav_path = coord.inner.history.resolve_recording_path(&rel).unwrap();
+        assert!(wav_path.is_file(), "expected saved WAV at {}", wav_path.display());
+
+        // Feed the saved recording back into `transcribe_audio_file`.
+        let mut stages = Vec::new();
+        let entry2 = coord
+            .transcribe_audio_file(&wav_path, Some(&rel), |msg| stages.push(msg.to_owned()))
+            .unwrap();
+        assert_eq!(entry2.text, "Retranscribed from saved recording");
+        assert_eq!(entry2.audio_path.as_deref(), Some(rel.as_str()));
+        assert!(!stages.is_empty());
+
+        // Deleting entry 1 keeps the shared WAV alive while entry 2 still references it.
+        coord.inner.history.delete(entries[0].ts).unwrap();
+        assert!(wav_path.is_file());
+        // Deleting entry 2 removes the unreferenced WAV cleanly.
+        coord.inner.history.delete(entry2.ts).unwrap();
+        assert!(!wav_path.is_file());
+
+        coord.shutdown();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wrong_language_alert_plays_chime_and_notifies_on_mismatch() {
+        let dir = temp_dir("wrong_lang_alert");
+        let settings = Settings {
+            delivery_mode: "live".to_owned(),
+            language: "es".to_owned(),
+            wrong_language_alert: true,
+            sound_feedback: false,
+            ..Settings::default()
+        };
+        let platform = Arc::new(FakePlatform::new(WindowHandle(89)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![Ok(vec![seg(
+            "I think that this is going to work really well for the app",
+        )])]);
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            hist,
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+
+        coord.activate();
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            lock_unpoisoned(&platform.audio_cb).is_some()
+        }));
+        // Feed > 1.2s of voiced audio + silence so mismatch heuristic triggers.
+        feed_speech_then_silence(&platform, 6, 4);
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            platform
+                .actions()
+                .iter()
+                .any(|a| matches!(a, Action::PlayPcm { blocking: false, .. }))
+        }));
+        let notes = lock_unpoisoned(&ui.notifications).clone();
+        assert!(
+            notes.iter().any(|n| n.contains("Sounds like English") && n.contains("Spanish")),
+            "expected wrong-language notice, got {notes:?}"
+        );
+
+        coord.cancel();
+        coord.shutdown();
         let _ = fs::remove_dir_all(&dir);
     }
 }

@@ -7,6 +7,7 @@
 
 pub mod chime;
 pub mod history;
+pub mod langdetect;
 pub mod modelpick;
 pub mod modelstore;
 pub mod pillfx;
