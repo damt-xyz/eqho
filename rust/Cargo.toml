@@ -22,6 +22,9 @@ members = [
     "apps/eqho/eqho-app",
     "apps/eqho/eqho-spike",
 ]
+exclude = [
+    "apps/eqho/eqho-mobile-ffi",
+]
 
 [workspace.package]
 version = "0.9.5"

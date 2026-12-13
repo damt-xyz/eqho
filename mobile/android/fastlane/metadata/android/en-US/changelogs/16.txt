@@ -1,0 +1,4 @@
+- Upgraded Google Play Billing Library to v8.3.0 with auto-reconnection and modern one-time offer token support
+- Added icon-only Trash and Filter toolbar controls in Transcript History with Date, Language, Delivery, and Length filters
+- Polished Models tab cards and info toggle layout
+- Added dedicated pure-FOSS F-Droid flavor alongside the Google Play flavor

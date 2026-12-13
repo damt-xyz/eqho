@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Eqho</string>
+    <string name="app_tagline">Offline Voice-to-Text</string>
+    <string name="app_version_label">Free Edition · v%1$s</string>
+    <string name="privacy_policy">Privacy Policy</string>
+    <string name="made_by">Made by damt.xyz</string>
+    <string name="ime_name">Eqho Voice Keyboard</string>
+    <string name="ime_subtype_voice">Eqho Voice Dictation</string>
+    <string name="qs_tile_label">Eqho Dictate</string>
+    <string name="accessibility_service_label">Eqho</string>
+    <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and inserts your 100% offline speech-to-text directly into the active text box. Automatically hides in password fields and never reads or transmits screen content.</string>
+</resources>

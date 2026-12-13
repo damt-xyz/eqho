@@ -1,0 +1,326 @@
+package xyz.damt.eqho.theme
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.IntrinsicSize
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.Typography
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import xyz.damt.eqho.R
+
+val EqhoFontFamily = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold)
+)
+
+private val BaseTypography = Typography()
+
+val EqhoTypography = Typography(
+    displayLarge = BaseTypography.displayLarge.copy(fontFamily = EqhoFontFamily),
+    displayMedium = BaseTypography.displayMedium.copy(fontFamily = EqhoFontFamily),
+    displaySmall = BaseTypography.displaySmall.copy(fontFamily = EqhoFontFamily),
+    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = EqhoFontFamily),
+    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = EqhoFontFamily),
+    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = EqhoFontFamily),
+    titleLarge = BaseTypography.titleLarge.copy(fontFamily = EqhoFontFamily),
+    titleMedium = BaseTypography.titleMedium.copy(fontFamily = EqhoFontFamily),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = EqhoFontFamily),
+    bodyLarge = BaseTypography.bodyLarge.copy(fontFamily = EqhoFontFamily),
+    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = EqhoFontFamily),
+    bodySmall = BaseTypography.bodySmall.copy(fontFamily = EqhoFontFamily),
+    labelLarge = BaseTypography.labelLarge.copy(fontFamily = EqhoFontFamily),
+    labelMedium = BaseTypography.labelMedium.copy(fontFamily = EqhoFontFamily),
+    labelSmall = BaseTypography.labelSmall.copy(fontFamily = EqhoFontFamily)
+)
+
+@Immutable
+data class EqhoColors(
+    val isDark: Boolean,
+    val canvas: Color,
+    val surface: Color,
+    val surfaceTertiary: Color,
+    val border: Color,
+    val borderSubtle: Color,
+    val accentFill: Color,
+    val accentLine: Color,
+    val text: Color,
+    val textMuted: Color,
+    val textSubtle: Color,
+    val success: Color,
+    val warning: Color,
+    val error: Color,
+    val info: Color
+)
+
+// Exact Desktop Eqho dark palette from rust/apps/eqho/theme/generated/theme.slint
+val DarkEqhoColors = EqhoColors(
+    isDark = true,
+    canvas = Color(0xFF121215),
+    surface = Color(0xFF17171B),
+    surfaceTertiary = Color(0xFF202026),
+    border = Color(0xFF303039),
+    borderSubtle = Color(0xFF26262E),
+    accentFill = Color(0xFF1A489B),
+    accentLine = Color(0xFF58A6FF),
+    text = Color(0xFFF5F6F8),
+    textMuted = Color(0xFFA1A1AA),
+    textSubtle = Color(0xFF85858F),
+    success = Color(0xFF3FB950),
+    warning = Color(0xFFD29922),
+    error = Color(0xFFF85149),
+    info = Color(0xFF58A6FF)
+)
+
+// Exact Desktop Eqho light palette from rust/apps/eqho/theme/generated/theme.slint
+val LightEqhoColors = EqhoColors(
+    isDark = false,
+    canvas = Color(0xFFF5F6F8),
+    surface = Color(0xFFFFFFFF),
+    surfaceTertiary = Color(0xFFECEDF0),
+    border = Color(0xFFD4D6DC),
+    borderSubtle = Color(0xFFE4E6EA),
+    accentFill = Color(0xFF0969DA),
+    accentLine = Color(0xFF0969DA),
+    text = Color(0xFF1A1C1F),
+    textMuted = Color(0xFF4B4F58),
+    textSubtle = Color(0xFF74747E),
+    success = Color(0xFF1A7F37),
+    warning = Color(0xFF9A6700),
+    error = Color(0xFFCF222E),
+    info = Color(0xFF0969DA)
+)
+
+val LocalEqhoColors = staticCompositionLocalOf { DarkEqhoColors }
+
+enum class EqhoSeverity {
+    SUCCESS,
+    WARNING,
+    ERROR,
+    INFO
+}
+
+@Composable
+fun EqhoTheme(
+    darkTheme: Boolean = isSystemInDarkTheme(),
+    content: @Composable () -> Unit
+) {
+    val eqhoColors = if (darkTheme) DarkEqhoColors else LightEqhoColors
+    val materialScheme = if (darkTheme) {
+        darkColorScheme(
+            background = eqhoColors.canvas,
+            surface = eqhoColors.surface,
+            primary = eqhoColors.accentLine,
+            onBackground = eqhoColors.text,
+            onSurface = eqhoColors.text
+        )
+    } else {
+        lightColorScheme(
+            background = eqhoColors.canvas,
+            surface = eqhoColors.surface,
+            primary = eqhoColors.accentLine,
+            onBackground = eqhoColors.text,
+            onSurface = eqhoColors.text
+        )
+    }
+
+    CompositionLocalProvider(LocalEqhoColors provides eqhoColors) {
+        MaterialTheme(
+            colorScheme = materialScheme,
+            typography = EqhoTypography,
+            content = content
+        )
+    }
+}
+
+/**
+ * Neutral section card with 1.dp subtle border, uppercase muted 11.sp header,
+ * and 1.dp hairline divider per BRAND_STYLE_GUIDE.md.
+ */
+@Composable
+fun EqhoSectionCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp)),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.surface
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = title.uppercase(),
+                color = colors.textMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 0.65.sp,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+            )
+            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+            Column(modifier = Modifier.padding(14.dp)) {
+                content()
+            }
+        }
+    }
+}
+
+/**
+ * Notice banner strictly enforcing the Semantic Color Law:
+ * Neutral surface background, neutral border, 3.dp colored left accent rail,
+ * 6.dp circular status dot. NEVER floods the background with semantic fills!
+ */
+@Composable
+fun EqhoNoticeBanner(
+    severity: EqhoSeverity,
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier,
+    action: (@Composable () -> Unit)? = null
+) {
+    val colors = LocalEqhoColors.current
+    val accentColor = when (severity) {
+        EqhoSeverity.SUCCESS -> colors.success
+        EqhoSeverity.WARNING -> colors.warning
+        EqhoSeverity.ERROR -> colors.error
+        EqhoSeverity.INFO -> colors.info
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .border(1.dp, colors.border, RoundedCornerShape(10.dp)),
+        shape = RoundedCornerShape(10.dp),
+        color = colors.surface
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(IntrinsicSize.Min)
+        ) {
+            // 3.dp left accent rail clipped inside the neutral card (never fills card background)
+            Box(
+                modifier = Modifier
+                    .width(3.dp)
+                    .fillMaxHeight()
+                    .background(accentColor)
+            )
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 13.dp, top = 14.dp, end = 14.dp, bottom = 14.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .clip(CircleShape)
+                            .background(accentColor)
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text(
+                        text = title,
+                        color = colors.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                Spacer(modifier = Modifier.height(6.dp))
+                Text(
+                    text = body,
+                    color = colors.textMuted,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp
+                )
+                if (action != null) {
+                    Spacer(modifier = Modifier.height(10.dp))
+                    action()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * Status pill badge: neutral surfaceTertiary background + 1.dp borderSubtle + 6.dp colored status dot.
+ */
+@Composable
+fun EqhoStatusPill(
+    severity: EqhoSeverity,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalEqhoColors.current
+    val dotColor = when (severity) {
+        EqhoSeverity.SUCCESS -> colors.success
+        EqhoSeverity.WARNING -> colors.warning
+        EqhoSeverity.ERROR -> colors.error
+        EqhoSeverity.INFO -> colors.info
+    }
+
+    Surface(
+        modifier = modifier
+            .border(1.dp, colors.borderSubtle, RoundedCornerShape(999.dp)),
+        shape = RoundedCornerShape(999.dp),
+        color = colors.surfaceTertiary
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(dotColor)
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text(
+                text = label,
+                color = colors.text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}

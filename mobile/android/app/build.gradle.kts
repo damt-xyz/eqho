@@ -1,0 +1,138 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.kotlin.android)
+    alias(libs.plugins.kotlin.compose)
+}
+
+val eqhoVersionCode = 16
+val eqhoVersionName = "0.1.15"
+
+base {
+    archivesName.set("eqho-android-v$eqhoVersionName")
+}
+
+android {
+    namespace = "xyz.damt.eqho"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = "xyz.damt.eqho"
+        minSdk = 29
+        targetSdk = 36
+        versionCode = eqhoVersionCode
+        versionName = eqhoVersionName
+
+        buildConfigField("String", "PRIVACY_URL", "\"https://eqho.damt.xyz/privacy/\"")
+    }
+
+    flavorDimensions += "distribution"
+
+    productFlavors {
+        create("play") {
+            dimension = "distribution"
+            val posthogKey = System.getenv("EQHO_POSTHOG_KEY")?.trim().orEmpty()
+            val playEdition = System.getenv("EQHO_EDITION")?.trim().takeUnless { it.isNullOrEmpty() } ?: "play"
+            fun esc(v: String): String = v.replace("\\", "\\\\").replace("\"", "\\\"")
+            buildConfigField("boolean", "IS_FOSS", "false")
+            buildConfigField("String", "EDITION", "\"${esc(playEdition)}\"")
+            buildConfigField("String", "POSTHOG_KEY", "\"${esc(posthogKey)}\"")
+        }
+        create("foss") {
+            dimension = "distribution"
+            buildConfigField("boolean", "IS_FOSS", "true")
+            buildConfigField("String", "EDITION", "\"foss\"")
+            buildConfigField("String", "POSTHOG_KEY", "\"\"")
+        }
+    }
+
+    signingConfigs {
+        val keystorePath = System.getenv("EQHO_UPLOAD_KEYSTORE_PATH")?.trim().orEmpty()
+        val storePass = System.getenv("EQHO_UPLOAD_STORE_PASSWORD").orEmpty()
+        val alias = System.getenv("EQHO_UPLOAD_KEY_ALIAS")?.trim().orEmpty()
+        val keyPass = System.getenv("EQHO_UPLOAD_KEY_PASSWORD").orEmpty()
+        if (keystorePath.isNotEmpty() && storePass.isNotEmpty() && alias.isNotEmpty() && keyPass.isNotEmpty()) {
+            create("release") {
+                storeFile = file(keystorePath)
+                storePassword = storePass
+                keyAlias = alias
+                keyPassword = keyPass
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            ndk {
+                abiFilters.addAll(listOf("arm64-v8a", "x86_64"))
+            }
+        }
+        release {
+            signingConfigs.findByName("release")?.let { signingConfig = it }
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            ndk {
+                abiFilters.add("arm64-v8a")
+                debugSymbolLevel = "SYMBOL_TABLE"
+            }
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
+
+    buildFeatures {
+        compose = true
+        buildConfig = true
+    }
+
+    packaging {
+        jniLibs {
+            useLegacyPackaging = false
+        }
+    }
+
+    lint {
+        abortOnError = true
+        disable += setOf("GradleDependency", "AndroidGradlePluginVersion")
+    }
+}
+
+dependencies {
+    implementation(libs.androidx.core.ktx)
+    implementation(libs.androidx.lifecycle.runtime.ktx)
+    implementation(libs.androidx.lifecycle.viewmodel)
+    implementation(libs.androidx.savedstate.ktx)
+    implementation(libs.androidx.activity.compose)
+    implementation(libs.androidx.work.runtime.ktx)
+    implementation(libs.kotlinx.coroutines.android)
+    "playImplementation"(libs.play.billing.ktx)
+
+    implementation(platform(libs.compose.bom))
+    implementation(libs.compose.ui)
+    implementation(libs.compose.ui.graphics)
+    implementation(libs.compose.ui.tooling.preview)
+    implementation(libs.compose.material3)
+
+    implementation(libs.jna.aar) {
+        artifact {
+            type = "aar"
+        }
+    }
+
+    testImplementation(libs.junit)
+    testImplementation(libs.kotlinx.coroutines.test)
+
+    debugImplementation(libs.compose.ui.tooling)
+}
