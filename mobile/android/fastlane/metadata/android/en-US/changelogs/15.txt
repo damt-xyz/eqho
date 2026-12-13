@@ -1,0 +1,5 @@
+- Added icon-only Trash and Filter toolbar controls in Transcript History with Date, Language, Delivery, and Length filters
+- Polished Models tab cards and info toggle layout
+- Redesigned floating dictation pill with edge-anchored controls and completion orb animation
+- Improved auto-insert compatibility across messaging apps
+- Added dedicated pure-FOSS F-Droid build flavor with zero proprietary libraries or tracking

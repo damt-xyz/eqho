@@ -1,0 +1,299 @@
+package xyz.damt.eqho.data
+
+import android.content.Context
+import android.content.SharedPreferences
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import java.io.File
+
+enum class ThemeMode {
+    SYSTEM,
+    DARK,
+    LIGHT
+}
+
+enum class DictationTriggerMode {
+    TAP,
+    HOLD
+}
+
+data class EqhoSettings(
+    val selectedLanguageCode: String = "en",
+    val recentLanguageCodes: List<String> = listOf("en"),
+    val activeModelKey: String = "",
+    val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    val triggerMode: DictationTriggerMode = DictationTriggerMode.TAP,
+    val hapticsEnabled: Boolean = true,
+    val autoSwitchBack: Boolean = false,
+    val idleUnloadMinutes: Int = 5,
+    val removeFillers: Boolean = false,
+    val voiceCommands: Boolean = false,
+    val vadAutoStopEnabled: Boolean = false,
+    val vadSensitivity: Float = 1.0f,
+    val vadSilenceTimeoutMs: Int = 950,
+    val useGpuAcceleration: Boolean = false,
+    val streamingClausesEnabled: Boolean = true,
+    val historyTrashDays: Int = 30,
+    val onboardingDone: Boolean = false,
+    val floatingPillEnabled: Boolean = true,
+    val floatingBubbleOnlyWhenTyping: Boolean = true,
+    val analyticsEnabled: Boolean = false,
+    val analyticsDistinctId: String = ""
+) {
+    val effectiveIdleUnloadMinutes: Int
+        get() = idleUnloadMinutes.coerceIn(1, 30)
+
+    val effectiveVadSilenceTimeoutMs: Int
+        get() = vadSilenceTimeoutMs.coerceIn(500, 2500)
+}
+
+fun modelsDir(context: Context): File = EqhoPreferencesStore.modelsDir(context)
+fun historyFile(context: Context): File = EqhoPreferencesStore.historyFile(context)
+fun resolvedModelFile(context: Context, ggmlFilename: String): File =
+    EqhoPreferencesStore.resolvedModelFile(context, ggmlFilename)
+
+class EqhoPreferencesStore(context: Context) {
+    private val prefs: SharedPreferences =
+        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    private val _settings = MutableStateFlow(readFromPrefs())
+    val settings: StateFlow<EqhoSettings> = _settings.asStateFlow()
+
+    // Keep strong reference so SharedPreferences does not GC the listener
+    private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
+        _settings.value = readFromPrefs()
+    }
+
+    init {
+        prefs.registerOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
+
+    fun close() {
+        prefs.unregisterOnSharedPreferenceChangeListener(preferenceChangeListener)
+    }
+
+    companion object {
+        private const val PREFS_NAME = "eqho_prefs"
+
+        private const val KEY_SELECTED_LANGUAGE = "selected_language_code"
+        private const val KEY_RECENT_LANGUAGES = "recent_language_codes"
+        private const val KEY_ACTIVE_MODEL = "active_model_key"
+        private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_TRIGGER_MODE = "trigger_mode"
+        private const val KEY_HAPTICS = "haptics_enabled"
+        private const val KEY_AUTO_SWITCH_BACK = "auto_switch_back"
+        private const val KEY_IDLE_UNLOAD_MINUTES = "idle_unload_minutes"
+        private const val KEY_REMOVE_FILLERS = "remove_fillers"
+        private const val KEY_VOICE_COMMANDS = "voice_commands"
+        private const val KEY_VAD_AUTO_STOP = "vad_auto_stop_v2"
+        private const val KEY_VAD_SENSITIVITY = "vad_sensitivity"
+        private const val KEY_VAD_SILENCE_TIMEOUT_MS = "vad_silence_timeout_ms"
+        private const val KEY_USE_GPU_ACCELERATION = "use_gpu_acceleration_experimental"
+        private const val KEY_STREAMING_CLAUSES_ENABLED = "streaming_clauses_enabled"
+        private const val KEY_HISTORY_TRASH_DAYS = "history_trash_days"
+        private const val KEY_ONBOARDING_DONE = "onboarding_done"
+        private const val KEY_FLOATING_PILL_ENABLED = "floating_pill_enabled"
+        private const val KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING = "floating_bubble_only_when_typing"
+        private const val KEY_ANALYTICS_ENABLED = "analytics_enabled"
+        private const val KEY_ANALYTICS_DISTINCT_ID = "analytics_distinct_id"
+
+        fun modelsDir(context: Context): File =
+            File(context.applicationContext.filesDir, "models/whispercpp").apply {
+                if (!exists()) mkdirs()
+            }
+
+        fun historyFile(context: Context): File =
+            File(context.applicationContext.filesDir, "history.jsonl")
+
+        fun resolvedModelFile(context: Context, ggmlFilename: String): File =
+            File(modelsDir(context), ggmlFilename)
+    }
+
+    private fun readFromPrefs(): EqhoSettings {
+        val selectedLang = prefs.getString(KEY_SELECTED_LANGUAGE, "en") ?: "en"
+        val rawRecents = prefs.getString(KEY_RECENT_LANGUAGES, "en") ?: "en"
+        val recents = rawRecents.split(",")
+            .map { it.trim() }
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .take(8)
+            .ifEmpty { listOf("en") }
+
+        val activeModel = prefs.getString(KEY_ACTIVE_MODEL, "").orEmpty()
+        val themeModeStr = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
+        val themeMode = try {
+            ThemeMode.valueOf(themeModeStr ?: ThemeMode.SYSTEM.name)
+        } catch (_: IllegalArgumentException) {
+            ThemeMode.SYSTEM
+        }
+
+        val triggerModeStr = prefs.getString(KEY_TRIGGER_MODE, DictationTriggerMode.TAP.name)
+        val triggerMode = try {
+            DictationTriggerMode.valueOf(triggerModeStr ?: DictationTriggerMode.TAP.name)
+        } catch (_: IllegalArgumentException) {
+            DictationTriggerMode.TAP
+        }
+
+        val haptics = prefs.getBoolean(KEY_HAPTICS, true)
+        val autoSwitchBack = prefs.getBoolean(KEY_AUTO_SWITCH_BACK, false)
+        val idleUnload = prefs.getInt(KEY_IDLE_UNLOAD_MINUTES, 5).coerceIn(1, 30)
+        val removeFillers = prefs.getBoolean(KEY_REMOVE_FILLERS, false)
+        val voiceCommands = prefs.getBoolean(KEY_VOICE_COMMANDS, false)
+        val vadAutoStop = prefs.getBoolean(KEY_VAD_AUTO_STOP, false)
+        val vadSensitivity = prefs.getFloat(KEY_VAD_SENSITIVITY, 1.0f)
+        val vadSilenceTimeoutMs = prefs.getInt(KEY_VAD_SILENCE_TIMEOUT_MS, 950).coerceIn(500, 2500)
+        val useGpuAcceleration = prefs.getBoolean(KEY_USE_GPU_ACCELERATION, false)
+        val streamingClausesEnabled = prefs.getBoolean(KEY_STREAMING_CLAUSES_ENABLED, true)
+        val historyTrashDays = prefs.getInt(KEY_HISTORY_TRASH_DAYS, 30)
+        val onboardingDone = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
+        val floatingPillEnabled = prefs.getBoolean(KEY_FLOATING_PILL_ENABLED, true)
+        val floatingBubbleOnlyWhenTyping = prefs.getBoolean(KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING, true)
+        val analyticsEnabled = prefs.getBoolean(KEY_ANALYTICS_ENABLED, false)
+        val analyticsDistinctId = if (analyticsEnabled) {
+            prefs.getString(KEY_ANALYTICS_DISTINCT_ID, "").orEmpty()
+        } else {
+            ""
+        }
+
+        return EqhoSettings(
+            selectedLanguageCode = selectedLang,
+            recentLanguageCodes = recents,
+            activeModelKey = activeModel,
+            themeMode = themeMode,
+            triggerMode = triggerMode,
+            hapticsEnabled = haptics,
+            autoSwitchBack = autoSwitchBack,
+            idleUnloadMinutes = idleUnload,
+            removeFillers = removeFillers,
+            voiceCommands = voiceCommands,
+            vadAutoStopEnabled = vadAutoStop,
+            vadSensitivity = vadSensitivity,
+            vadSilenceTimeoutMs = vadSilenceTimeoutMs,
+            useGpuAcceleration = useGpuAcceleration,
+            streamingClausesEnabled = streamingClausesEnabled,
+            historyTrashDays = historyTrashDays,
+            onboardingDone = onboardingDone,
+            floatingPillEnabled = floatingPillEnabled,
+            floatingBubbleOnlyWhenTyping = floatingBubbleOnlyWhenTyping,
+            analyticsEnabled = analyticsEnabled,
+            analyticsDistinctId = analyticsDistinctId
+        )
+    }
+
+    @Synchronized
+    fun updateSettings(transform: (EqhoSettings) -> EqhoSettings) {
+        val current = _settings.value
+        val candidate = transform(current)
+
+        // Strict invariant: when analyticsEnabled is false, analyticsDistinctId is always cleared!
+        val sanitizedAnalyticsDistinctId = if (candidate.analyticsEnabled) {
+            candidate.analyticsDistinctId
+        } else {
+            ""
+        }
+
+        val sanitized = candidate.copy(
+            idleUnloadMinutes = candidate.idleUnloadMinutes.coerceIn(1, 30),
+            vadSilenceTimeoutMs = candidate.vadSilenceTimeoutMs.coerceIn(500, 2500),
+            analyticsDistinctId = sanitizedAnalyticsDistinctId,
+            recentLanguageCodes = candidate.recentLanguageCodes.distinct().take(8)
+        )
+
+        prefs.edit().apply {
+            putString(KEY_SELECTED_LANGUAGE, sanitized.selectedLanguageCode)
+            putString(KEY_RECENT_LANGUAGES, sanitized.recentLanguageCodes.joinToString(","))
+            putString(KEY_ACTIVE_MODEL, sanitized.activeModelKey)
+            putString(KEY_THEME_MODE, sanitized.themeMode.name)
+            putString(KEY_TRIGGER_MODE, sanitized.triggerMode.name)
+            putBoolean(KEY_HAPTICS, sanitized.hapticsEnabled)
+            putBoolean(KEY_AUTO_SWITCH_BACK, sanitized.autoSwitchBack)
+            putInt(KEY_IDLE_UNLOAD_MINUTES, sanitized.idleUnloadMinutes)
+            putBoolean(KEY_REMOVE_FILLERS, sanitized.removeFillers)
+            putBoolean(KEY_VOICE_COMMANDS, sanitized.voiceCommands)
+            putBoolean(KEY_VAD_AUTO_STOP, sanitized.vadAutoStopEnabled)
+            putFloat(KEY_VAD_SENSITIVITY, sanitized.vadSensitivity)
+            putInt(KEY_VAD_SILENCE_TIMEOUT_MS, sanitized.vadSilenceTimeoutMs)
+            putBoolean(KEY_USE_GPU_ACCELERATION, sanitized.useGpuAcceleration)
+            putBoolean(KEY_STREAMING_CLAUSES_ENABLED, sanitized.streamingClausesEnabled)
+            putInt(KEY_HISTORY_TRASH_DAYS, sanitized.historyTrashDays)
+            putBoolean(KEY_ONBOARDING_DONE, sanitized.onboardingDone)
+            putBoolean(KEY_FLOATING_PILL_ENABLED, sanitized.floatingPillEnabled)
+            putBoolean(KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING, sanitized.floatingBubbleOnlyWhenTyping)
+            putBoolean(KEY_ANALYTICS_ENABLED, sanitized.analyticsEnabled)
+            putString(KEY_ANALYTICS_DISTINCT_ID, sanitized.analyticsDistinctId)
+            apply()
+        }
+
+        _settings.value = sanitized
+    }
+
+    fun updateSelectedLanguage(languageCode: String) {
+        updateSettings { current ->
+            val updatedRecents = (listOf(languageCode) + current.recentLanguageCodes)
+                .distinct()
+                .take(8)
+            current.copy(
+                selectedLanguageCode = languageCode,
+                recentLanguageCodes = updatedRecents
+            )
+        }
+    }
+}
+
+data class InterruptedNativeInit(
+    val usedGpu: Boolean,
+    val modelKey: String
+)
+
+/**
+ * Synchronous disk breadcrumb around native Whisper/Vulkan initialization.
+ *
+ * If a mobile GPU driver or native C++ assert terminates the process via `exit(1)`, `SIGABRT`,
+ * or `SIGSEGV` (which Kotlin `try/catch` cannot intercept), the next launch detects the unfinished
+ * marker, automatically turns Vulkan off (or skips auto-prewarm once), and prevents boot crash loops.
+ */
+object NativeInitCrashGuard {
+    private const val PREFS_NAME = "eqho_native_crash_guard"
+    private const val KEY_IN_PROGRESS = "native_init_in_progress"
+    private const val KEY_USED_GPU = "native_init_used_gpu"
+    private const val KEY_MODEL_KEY = "native_init_model_key"
+
+    fun markStarted(context: Context?, useGpu: Boolean, modelKey: String) {
+        val appCtx = context?.applicationContext ?: return
+        runCatching {
+            appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_IN_PROGRESS, true)
+                .putBoolean(KEY_USED_GPU, useGpu)
+                .putString(KEY_MODEL_KEY, modelKey)
+                .commit()
+        }
+    }
+
+    fun markFinished(context: Context?) {
+        val appCtx = context?.applicationContext ?: return
+        runCatching {
+            appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_IN_PROGRESS, false)
+                .commit()
+        }
+    }
+
+    fun consumeInterruptedInit(context: Context?): InterruptedNativeInit? {
+        val appCtx = context?.applicationContext ?: return null
+        return runCatching {
+            val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (!prefs.getBoolean(KEY_IN_PROGRESS, false)) {
+                return null
+            }
+            val result = InterruptedNativeInit(
+                usedGpu = prefs.getBoolean(KEY_USED_GPU, false),
+                modelKey = prefs.getString(KEY_MODEL_KEY, "").orEmpty()
+            )
+            prefs.edit().putBoolean(KEY_IN_PROGRESS, false).commit()
+            result
+        }.getOrNull()
+    }
+}

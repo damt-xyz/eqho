@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <exclude domain="file" path="history.jsonl" />
+    <exclude domain="file" path="models" />
+    <exclude domain="sharedpref" path="eqho_prefs.xml" />
+</full-backup-content>

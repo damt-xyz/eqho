@@ -1,0 +1,39 @@
+# F-Droid metadata recipe template for submission to https://gitlab.com/fdroid/fdroiddata
+# Place under metadata/xyz.damt.eqho.yml in fdroiddata after tagging an Android release
+# (for example: android-v0.1.14) on https://github.com/damt-xyz/eqho.
+
+Categories:
+  - Writing
+  - System
+License: AGPL-3.0-only
+AuthorName: damt.xyz
+AuthorEmail: support@damt.xyz
+AuthorWebSite: https://damt.xyz
+WebSite: https://eqho.damt.xyz
+SourceCode: https://github.com/damt-xyz/eqho
+IssueTracker: https://github.com/damt-xyz/eqho/issues
+Changelog: https://github.com/damt-xyz/eqho/releases
+
+AutoName: Eqho
+
+RepoType: git
+Repo: https://github.com/damt-xyz/eqho.git
+
+Builds:
+  - versionName: 0.1.14
+    versionCode: 15
+    commit: android-v0.1.14
+    subdir: mobile/android/app
+    gradle:
+      - foss
+    ndk: 27.2.12479018
+    srclibs:
+      - whisper.cpp@v1.8.4
+    prebuild:
+      - rm -rf src/main/jniLibs
+      - bash ../scripts/build-native.sh --whisper-src $$whisper.cpp$$ --abis arm64-v8a --skip-bindgen
+
+AutoUpdateMode: Version android-v%v
+UpdateCheckMode: Tags ^android-v[0-9]+\.[0-9]+\.[0-9]+$
+CurrentVersion: 0.1.14
+CurrentVersionCode: 15

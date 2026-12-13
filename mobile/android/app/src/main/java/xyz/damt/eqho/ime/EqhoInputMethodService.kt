@@ -1,0 +1,428 @@
+package xyz.damt.eqho.ime
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.inputmethodservice.InputMethodService
+import android.view.KeyEvent
+import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
+import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.ComposeView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
+import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
+import androidx.savedstate.SavedStateRegistry
+import androidx.savedstate.SavedStateRegistryController
+import androidx.savedstate.SavedStateRegistryOwner
+import androidx.savedstate.setViewTreeSavedStateRegistryOwner
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import xyz.damt.eqho.BuildConfig
+import xyz.damt.eqho.MainActivity
+import xyz.damt.eqho.analytics.AnalyticsConfig
+import xyz.damt.eqho.analytics.AnalyticsProp
+import xyz.damt.eqho.analytics.EqhoAnalyticsClient
+import xyz.damt.eqho.audio.AndroidPcm16AudioRecorder
+import xyz.damt.eqho.data.EqhoHistoryRepository
+import xyz.damt.eqho.data.EqhoHistoryRepositoryFactory
+import xyz.damt.eqho.data.EqhoPreferencesStore
+import xyz.damt.eqho.data.ThemeMode
+import xyz.damt.eqho.data.historyFile
+import xyz.damt.eqho.entitlement.EntitlementProvider
+import xyz.damt.eqho.entitlement.EqhoEntitlementRuntime
+import xyz.damt.eqho.entitlement.WeeklyQuotaStore
+import xyz.damt.eqho.theme.EqhoTheme
+import xyz.damt.eqho.ui.hardwareTierForRam
+import xyz.damt.eqho.ui.readDeviceRamMb
+
+class EqhoInputMethodService : InputMethodService(),
+    LifecycleOwner,
+    ViewModelStoreOwner,
+    SavedStateRegistryOwner {
+
+    private val lifecycleRegistry = LifecycleRegistry(this)
+    private val store = ViewModelStore()
+    private val savedStateRegistryController = SavedStateRegistryController.create(this)
+
+    override val lifecycle: Lifecycle
+        get() = lifecycleRegistry
+    override val viewModelStore: ViewModelStore
+        get() = store
+    override val savedStateRegistry: SavedStateRegistry
+        get() = savedStateRegistryController.savedStateRegistry
+
+    private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val currentImeOptions = MutableStateFlow(EditorInfo.IME_NULL)
+
+    private lateinit var preferencesStore: EqhoPreferencesStore
+    private lateinit var historyRepository: EqhoHistoryRepository
+    private lateinit var audioRecorder: AndroidPcm16AudioRecorder
+    private lateinit var dictationController: DictationSessionController
+    private lateinit var analyticsClient: EqhoAnalyticsClient
+    private lateinit var quotaStore: WeeklyQuotaStore
+    private lateinit var entitlementProvider: EntitlementProvider
+
+    private val textSink = object : DictationTextSink {
+        override fun commitText(text: String): Boolean {
+            val ic = currentInputConnection ?: return false
+            return ic.commitText(text, 1)
+        }
+
+        override fun deleteLastCommitted(charCount: Int): Boolean {
+            val ic = currentInputConnection ?: return false
+            return ic.deleteSurroundingText(charCount, 0)
+        }
+
+        override fun copyToClipboard(text: String): Boolean {
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false
+            val clip = ClipData.newPlainText("Eqho Dictation", text)
+            clipboard.setPrimaryClip(clip)
+            return true
+        }
+
+        override fun textBeforeCursor(): String {
+            val ic = currentInputConnection ?: return ""
+            return ic.getTextBeforeCursor(100, 0)?.toString().orEmpty()
+        }
+
+        override fun supportsLiveStreamingInsert(): Boolean = currentInputConnection != null
+
+        override fun commitLiveClause(text: String, prependSpace: Boolean): Boolean {
+            val ic = currentInputConnection ?: return false
+            val clean = text.trim()
+            if (clean.isEmpty()) return false
+            val payload = if (prependSpace) " $clean" else clean
+            return ic.commitText(payload, 1)
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        savedStateRegistryController.performRestore(null)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_CREATE)
+
+        EngineRuntimeManager.bindAppContext(applicationContext)
+        EngineRuntimeManager.initialize(applicationInfo.nativeLibraryDir)
+        preferencesStore = EqhoPreferencesStore(this)
+        historyRepository = EqhoHistoryRepositoryFactory.create(historyFile(this).absolutePath)
+        audioRecorder = AndroidPcm16AudioRecorder(this)
+        quotaStore = EqhoEntitlementRuntime.quotaStore(this)
+        entitlementProvider = EqhoEntitlementRuntime.entitlementProvider(this)
+
+        val ramMb = readDeviceRamMb(this)
+        val initialSettings = preferencesStore.settings.value
+        EngineRuntimeManager.prewarmActiveModelAsync(
+            context = this,
+            activeModelKey = initialSettings.activeModelKey,
+            deviceRamMb = ramMb,
+            useGpu = initialSettings.useGpuAcceleration
+        )
+
+        analyticsClient = EqhoAnalyticsClient(
+            AnalyticsConfig(
+                apiKey = BuildConfig.POSTHOG_KEY,
+                appName = "eqho",
+                appVersion = BuildConfig.VERSION_NAME,
+                edition = BuildConfig.EDITION,
+                hardwareTier = hardwareTierForRam(ramMb),
+                enabled = initialSettings.analyticsEnabled,
+                distinctId = initialSettings.analyticsDistinctId
+            )
+        )
+
+        serviceScope.launch {
+            preferencesStore.settings.collect { latest ->
+                if (latest.analyticsEnabled) {
+                    analyticsClient.setOptIn(
+                        optIn = true,
+                        customDistinctId = latest.analyticsDistinctId.takeIf { it.isNotBlank() }
+                    )
+                } else {
+                    analyticsClient.setOptIn(optIn = false)
+                }
+            }
+        }
+
+        dictationController = DictationSessionController(
+            audioCapture = audioRecorder,
+            engine = EngineRuntimeManager.engine,
+            textSink = textSink,
+            coroutineScope = serviceScope,
+            dispatcher = Dispatchers.Default,
+            ensureModelLoadedMeasured = { path, key, useGpu ->
+                EngineRuntimeManager.ensureLoadedMeasured(
+                    modelPath = path,
+                    modelKey = key,
+                    useGpu = useGpu
+                )
+            }
+        ).apply {
+            onTranscriptCommitted = { text, durationMs, modelKey, languageCode, pasteFailed ->
+                if (!entitlementProvider.isPro.value && durationMs > 0L) {
+                    quotaStore.recordDictationDuration(durationMs)
+                }
+                val suppressPrivacy = ImePrivacyPolicy.shouldSuppressHistoryPersistence(currentInputEditorInfo)
+                if (!suppressPrivacy) {
+                    serviceScope.launch(Dispatchers.IO) {
+                        historyRepository.append(
+                            text = text,
+                            durationSeconds = durationMs / 1000.0,
+                            model = modelKey,
+                            lang = languageCode,
+                            pasteFailed = pasteFailed
+                        )
+                    }
+
+                    // Strictly opt-in anonymous telemetry: ZERO text, audio, or app names
+                    val currentSettings = preferencesStore.settings.value
+                    if (currentSettings.analyticsEnabled && BuildConfig.POSTHOG_KEY.isNotBlank()) {
+                        analyticsClient.setOptIn(
+                            optIn = true,
+                            customDistinctId = currentSettings.analyticsDistinctId.takeIf { it.isNotBlank() }
+                        )
+                        analyticsClient.capture(
+                            event = "dictation_completed",
+                            extraProps = listOf(
+                                "source" to AnalyticsProp.from("keyboard"),
+                                "model" to AnalyticsProp.from(modelKey),
+                                "language" to AnalyticsProp.from(languageCode),
+                                "duration_ms" to AnalyticsProp.from(durationMs),
+                                "paste_failed" to AnalyticsProp.from(pasteFailed)
+                            )
+                        )
+                    }
+                }
+
+                val currentSettings = preferencesStore.settings.value
+                if (!pasteFailed && currentSettings.autoSwitchBack) {
+                    serviceScope.launch {
+                        switchInputMethod()
+                    }
+                }
+            }
+        }
+    }
+
+    override fun onCreateInputView(): View {
+        window?.window?.decorView?.let { decor ->
+            decor.setViewTreeLifecycleOwner(this)
+            decor.setViewTreeViewModelStoreOwner(this)
+            decor.setViewTreeSavedStateRegistryOwner(this)
+        }
+
+        return ComposeView(this).apply {
+            setContent {
+                val settings by preferencesStore.settings.collectAsState()
+                val uiState by dictationController.uiState.collectAsState()
+                val canUndo by dictationController.canUndo.collectAsState()
+                val imeOptions by currentImeOptions.collectAsState()
+
+                val systemDark = isSystemInDarkTheme()
+                val darkTheme = when (settings.themeMode) {
+                    ThemeMode.DARK -> true
+                    ThemeMode.LIGHT -> false
+                    ThemeMode.SYSTEM -> systemDark
+                }
+
+                EqhoTheme(darkTheme = darkTheme) {
+                    EqhoKeyboardUi(
+                        uiState = uiState,
+                        settings = settings,
+                        canUndo = canUndo,
+                        imeOptions = imeOptions,
+                        availableLanguages = EngineRuntimeManager.engine.listLanguages(),
+                        onStartListening = {
+                            val deviceRamMb = readDeviceRamMb(this@EqhoInputMethodService)
+                            val (activeKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
+                                context = this@EqhoInputMethodService,
+                                activeModelKey = settings.activeModelKey,
+                                deviceRamMb = deviceRamMb
+                            )
+
+                            val quotaReached = !entitlementProvider.canStartDictation(quotaStore.currentSnapshot())
+                            if (quotaReached && settings.analyticsEnabled && BuildConfig.POSTHOG_KEY.isNotBlank()) {
+                                analyticsClient.setOptIn(
+                                    optIn = true,
+                                    customDistinctId = settings.analyticsDistinctId.takeIf { it.isNotBlank() }
+                                )
+                                analyticsClient.capture(
+                                    event = "weekly_quota_reached",
+                                    extraProps = listOf("source" to AnalyticsProp.from("keyboard"))
+                                )
+                            }
+
+                            dictationController.startListening(
+                                modelPath = modelPath,
+                                modelKey = activeKey,
+                                languageCode = settings.selectedLanguageCode,
+                                hasMicPermission = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
+                                        android.content.pm.PackageManager.PERMISSION_GRANTED,
+                                vadAutoStopEnabled = settings.vadAutoStopEnabled,
+                                vadSensitivity = settings.vadSensitivity,
+                                removeFillers = settings.removeFillers,
+                                voiceCommands = settings.voiceCommands,
+                                useGpu = settings.useGpuAcceleration,
+                                streamingClausesEnabled = settings.streamingClausesEnabled,
+                                vadSilenceTimeoutMs = settings.effectiveVadSilenceTimeoutMs.toLong(),
+                                quotaReached = quotaReached
+                            )
+                        },
+                        onStopListening = {
+                            dictationController.stopAndTranscribe()
+                        },
+                        onCancelListening = {
+                            dictationController.cancelListening()
+                        },
+                        onUndo = {
+                            dictationController.undoLastInsert()
+                        },
+                        onSpace = {
+                            currentInputConnection?.commitText(" ", 1)
+                        },
+                        onBackspace = {
+                            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
+                        },
+                        onEnter = {
+                            performEnterAction()
+                        },
+                        onSwitchInputMethod = {
+                            switchInputMethod()
+                        },
+                        onShowInputMethodPicker = {
+                            showInputMethodPicker()
+                        },
+                        onOpenSettings = {
+                            val intent = Intent(this@EqhoInputMethodService, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            startActivity(intent)
+                        },
+                        onOpenModels = {
+                            val intent = Intent(this@EqhoInputMethodService, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                putExtra(MainActivity.EXTRA_INITIAL_TAB, "models")
+                            }
+                            startActivity(intent)
+                        },
+                        onOpenUpgrade = {
+                            val intent = Intent(this@EqhoInputMethodService, MainActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                putExtra(MainActivity.EXTRA_INITIAL_TAB, "dictate")
+                                putExtra(MainActivity.EXTRA_OPEN_UPGRADE, true)
+                            }
+                            startActivity(intent)
+                        },
+                        onSelectLanguage = { code ->
+                            preferencesStore.updateSelectedLanguage(code)
+                        },
+                        onDismissNotice = {
+                            dictationController.dismissNotice()
+                        }
+                    )
+                }
+            }
+        }
+    }
+
+    private fun performEnterAction() {
+        val editorInfo = currentInputEditorInfo
+        val ic = currentInputConnection ?: return
+        val imeOpts = editorInfo?.imeOptions ?: 0
+        val actionId = imeOpts and EditorInfo.IME_MASK_ACTION
+        val isNoEnterAction = (imeOpts and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
+
+        if (actionId != EditorInfo.IME_ACTION_NONE &&
+            actionId != EditorInfo.IME_ACTION_UNSPECIFIED &&
+            !isNoEnterAction
+        ) {
+            ic.performEditorAction(actionId)
+        } else {
+            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
+        }
+    }
+
+    override fun onEvaluateFullscreenMode(): Boolean = false
+
+    override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
+        super.onStartInput(attribute, restarting)
+        currentImeOptions.value = attribute?.imeOptions ?: EditorInfo.IME_NULL
+    }
+
+    override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        super.onStartInputView(info, restarting)
+        currentImeOptions.value = info?.imeOptions ?: EditorInfo.IME_NULL
+        if (!restarting) {
+            dictationController.resetUndoState()
+        }
+    }
+
+    override fun onFinishInput() {
+        super.onFinishInput()
+        dictationController.resetUndoState()
+    }
+
+    private fun switchInputMethod() {
+        switchToPreviousInputMethod()
+    }
+
+    private fun showInputMethodPicker() {
+        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        imm?.showInputMethodPicker()
+    }
+
+    override fun onWindowShown() {
+        super.onWindowShown()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
+        EngineRuntimeManager.cancelIdleUnload()
+        val currentSettings = preferencesStore.settings.value
+        EngineRuntimeManager.prewarmActiveModelAsync(
+            context = this,
+            activeModelKey = currentSettings.activeModelKey,
+            deviceRamMb = readDeviceRamMb(this),
+            useGpu = currentSettings.useGpuAcceleration
+        )
+    }
+
+    override fun onWindowHidden() {
+        super.onWindowHidden()
+        dictationController.cancelListening()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_STOP)
+
+        val idleMinutes = preferencesStore.settings.value.effectiveIdleUnloadMinutes
+        EngineRuntimeManager.scheduleIdleUnload(idleMinutes)
+    }
+
+    override fun onFinishInputView(finishingInput: Boolean) {
+        super.onFinishInputView(finishingInput)
+        dictationController.cancelListening()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        EngineRuntimeManager.onTrimMemory(level)
+    }
+
+    override fun onDestroy() {
+        dictationController.cancelListening()
+        preferencesStore.close()
+        lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_DESTROY)
+        store.clear()
+        serviceScope.cancel()
+        super.onDestroy()
+    }
+}
