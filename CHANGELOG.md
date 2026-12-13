@@ -9,6 +9,25 @@ Date format: `YYYY-MM-DD`.
 ### Fixed
 - **Legacy Python (`src/`):** First-time model downloads no longer fail with `TqdmKeyError` when Hugging Face passes a named progress bar (#2, thanks `@cha0t1cnu3tral`).
 
+## [0.9.6] - 2026-12-13
+
+Optional 100% offline Local AI Proofread (`llama.cpp`), fast ONNX CPU speech models (`sherpa-onnx`), curated 21 high-accuracy languages with synced Favorites and a 3-column language grid, redesigned Models tab with friendly names, 3-way grouping, and inline Model Details, History model filter + `Proofread | Original` switch, Soft Ice Pebble Light pill with vocal-cord wave cadence, and non-blocking auto-resuming focus recovery.
+
+### Added
+- **Optional 100% Offline Local AI Proofread (`llama.cpp b12894`):** Isolated `--proofread-host` child process (`llm/` DLL directory avoiding `ggml-base.dll` collisions with `whisper.cpp`) supporting 4 curated Apache-2.0 Qwen GGUF models (`Smart Fix`, `Deep Polish`, `Steady Fix`, `Quick Fix`) across GPU (Vulkan/Metal) and CPU. Includes **Light Fix** and **Clear & Concise** styles, Custom Vocabulary spelling hints, live `Proofreading…` status, deterministic refusal/script/length guardrails, and full verbatim original preservation in History.
+- **Fast ONNX CPU Speech Models (`sherpa-onnx 2.0.3`):** Added **English Ultra** (`parakeet-tdt-v2`), **European Fast** (`parakeet-tdt-v3`, 13 European languages), and **English Light** (`moonshine-base.en`) alongside Vulkan/Metal GPU Whisper models (`Global Turbo`, `Global Studio`, `Global Compact`, `English Compact`), dramatically speeding up CPU-only laptops.
+- **Curated 21-Language Catalog & Synced Favorites:** Pruned unreliable low-accuracy experimental languages to focus on 21 empirically verified languages (17 Tuned + 4 Strong). Redesigned the mid-dictation language menu into a compact 3-column grid with bold active highlighting and starred **Favorite languages** synced to the top in both the overlay popup and `General -> Language`.
+- **History `Proofread | Original` Switch & Model Filter:** Added a segmented `Proofread | Original` toggle on every proofread History entry, mapped raw model keys to UX-friendly model names (`Global Turbo`, `English Ultra`, etc.) with readable language names, and added a **Model filter** dropdown right beside the Time filter.
+- **Models Tab 3-Way Grouping & Inline Model Details:** Added a click-through **Group by** view switcher (`GPU / CPU`, `Language`, `Quality`) alongside the multi-parameter Filter popover, and added a top-right info (`i`) button on every card opening an independent inline **Underlying Model** drawer (never stretching the neighboring card) with a direct Hugging Face link.
+
+### Changed
+- **Floating Pill & Underbar Visual Polish:** Applied **Soft Ice Pebble** to the Light mode floating pill, tuned organic quiet-state wave undulation and speaking frequency variation across both Dark and Light modes, increased Light mode panel/underbar opacity and Light Glass text contrast, and unified the underbar Done button and Batch/Live indicator styling.
+- **Cleaner Models Cards:** Removed redundant quality-chip hover tooltips, added uniform globe language chips on English-only cards, hid technical quantization jargon (`Q5`/`ONNX`/`Q4`) from visible card rows, and replaced full-card yellow/bluish fills with crisp subtle borders and inline hardware suitability indicators.
+
+### Fixed
+- **Non-Blocking Focus-Lost Auto-Resume & Recovery Dismissal:** Mid-session focus loss no longer slams a floating Recovery Card over your active pill or permanently blocks Live pasting for the rest of the session. Clicking right back into your text box automatically clears focus loss and resumes pasting all buffered words; if focus is still missing on stop, clicking anywhere outside the floating Recovery Card dismisses it immediately while keeping your dictation safe in History and Tray `Copy Last Dictation`.
+- **Windows `llama.dll` Loading & Onboarding Step 6 Double-Input:** Isolated `llm\` DLL loading with `LOAD_LIBRARY_SEARCH_DLL_LOAD_DIR | LOAD_LIBRARY_SEARCH_DEFAULT_DIRS` (preloading `libomp.dll` + `ggml-base.dll` + `ggml.dll` + `llama.dll`), fixed Onboarding Step 6 double-space/duplicate input merging, prevented the live text panel from covering the open language picker, and resolved Linux (`spirv-headers`), Windows (`SPIRV-Headers` + `7z.exe` sherpa-onnx extraction), and macOS Intel CI test timing issues.
+
 ## [0.9.5] - 2026-12-01
 
 Gradual Apple-style Liquid Glass overlay & blurred glass pill, broadcast Subtitles preset with live readability styles, compact single-row Language + hardware-aware Quality selector, streamlined 2-row Models cards with GPU/CPU grouping, in-window UI Zoom, stronger multilingual Whisper hallucination filtering, Linux `.deb` packaging, and optional privacy-first PostHog EU analytics.

@@ -124,8 +124,17 @@ export component DashboardWindow inherits Window {
     in-out property <string> hardware-summary: "On this PC, speech models run on your graphics card.";
     in-out property <int> engine-backend-index: 0;
     in-out property <int> model-category-index: 0;
+    in-out property <int> speech-group-mode: 0;
     in property <[ModelCardItem]> gpu-models: [];
     in property <[ModelCardItem]> cpu-models: [];
+    in property <string> speech-g1-title: "";
+    in property <[ModelCardItem]> speech-g1-models: [];
+    in property <string> speech-g2-title: "";
+    in property <[ModelCardItem]> speech-g2-models: [];
+    in property <string> speech-g3-title: "";
+    in property <[ModelCardItem]> speech-g3-models: [];
+    in property <string> speech-g4-title: "";
+    in property <[ModelCardItem]> speech-g4-models: [];
     in property <bool> prefer-cpu-models: false;
     in property <[ModelCardItem]> proofread-models: [];
     in property <string> current-language-name: "English";
@@ -154,6 +163,8 @@ export component DashboardWindow inherits Window {
     // History tab properties & callbacks
     in-out property <string> history-query: "";
     in-out property <int> history-period-index: 0;
+    in property <[string]> history-model-options: ["All models"];
+    in-out property <int> history-model-index: 0;
     in property <[HistoryRowItem]> history-rows: [];
     in-out property <string> history-status: "";
     in-out property <bool> showing-trash: false;
@@ -457,8 +468,17 @@ export component DashboardWindow inherits Window {
                 height: parent.height;
                 engine-backend-index: root.engine-backend-index;
                 model-category-index <=> root.model-category-index;
+                speech-group-mode <=> root.speech-group-mode;
                 gpu-models: root.gpu-models;
                 cpu-models: root.cpu-models;
+                speech-g1-title: root.speech-g1-title;
+                speech-g1-models: root.speech-g1-models;
+                speech-g2-title: root.speech-g2-title;
+                speech-g2-models: root.speech-g2-models;
+                speech-g3-title: root.speech-g3-title;
+                speech-g3-models: root.speech-g3-models;
+                speech-g4-title: root.speech-g4-title;
+                speech-g4-models: root.speech-g4-models;
                 prefer-cpu-models: root.prefer-cpu-models;
                 proofread-models: root.proofread-models;
                 current-language-name: root.current-language-name;
@@ -498,6 +518,8 @@ export component DashboardWindow inherits Window {
                 window-height: root.height;
                 history-query <=> root.history-query;
                 history-period-index <=> root.history-period-index;
+                history-model-options: root.history-model-options;
+                history-model-index <=> root.history-model-index;
                 history-rows: root.history-rows;
                 history-status <=> root.history-status;
                 showing-trash <=> root.showing-trash;

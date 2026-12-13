@@ -65,6 +65,8 @@ export component HistoryTab inherits Rectangle {
 
     in-out property <string> history-query: "";
     in-out property <int> history-period-index: 0;
+    in property <[string]> history-model-options: ["All models"];
+    in-out property <int> history-model-index: 0;
     in property <[HistoryRowItem]> history-rows: [];
     in-out property <string> history-status: "";
     in-out property <bool> showing-trash: false;
@@ -110,6 +112,13 @@ export component HistoryTab inherits Rectangle {
                     current-index <=> root.history-period-index;
                     window-height: root.window-height;
                     accessible-name: "Time period";
+                    selected => { root.history-filter-changed(); }
+                }
+                Dropdown {
+                    model: root.history-model-options;
+                    current-index <=> root.history-model-index;
+                    window-height: root.window-height;
+                    accessible-name: "Model filter";
                     selected => { root.history-filter-changed(); }
                 }
                 TrashButton {

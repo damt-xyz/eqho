@@ -1037,8 +1037,17 @@ component FilterCheckRow inherits Rectangle {
 export component ModelsTab inherits Rectangle {
     in property <int> engine-backend-index: 0;
     in-out property <int> model-category-index: 0;
+    in-out property <int> speech-group-mode: 0;
     in property <[ModelCardItem]> gpu-models: [];
     in property <[ModelCardItem]> cpu-models: [];
+    in property <string> speech-g1-title: "";
+    in property <[ModelCardItem]> speech-g1-models: [];
+    in property <string> speech-g2-title: "";
+    in property <[ModelCardItem]> speech-g2-models: [];
+    in property <string> speech-g3-title: "";
+    in property <[ModelCardItem]> speech-g3-models: [];
+    in property <string> speech-g4-title: "";
+    in property <[ModelCardItem]> speech-g4-models: [];
     in property <bool> prefer-cpu-models: false;
     in property <[ModelCardItem]> proofread-models: [];
     in property <string> current-language-name: "English";
@@ -1072,6 +1081,12 @@ export component ModelsTab inherits Rectangle {
     callback open-url(string);
 
     property <bool> two-col: root.width >= 720px;
+    property <string> group-chip-label: root.speech-group-mode == 1 ? "Group: Language"
+        : root.speech-group-mode == 2 ? "Group: Quality"
+        : "Group: GPU / CPU";
+    property <string> group-chip-glyph: root.speech-group-mode == 1 ? Icons.globe
+        : root.speech-group-mode == 2 ? Icons.sparkle
+        : Icons.graphics-card;
     property <string> engine-chip-label: root.engine-backend-index == 1 ? "Engine: GPU"
         : root.engine-backend-index == 2 ? "Engine: CPU"
         : "Engine: Auto";
@@ -1123,6 +1138,75 @@ export component ModelsTab inherits Rectangle {
                     spacing: 8px * Theme.scale;
                     alignment: end;
                     horizontal-stretch: 0;
+
+                    if root.model-category-index == 0 : group-btn := Rectangle {
+                        height: 31px * Theme.scale;
+                        min-width: group-btn-lay.preferred-width;
+                        border-radius: 9px * Theme.scale;
+                        border-width: 1px;
+                        border-color: root.speech-group-mode > 0 ? Theme.accent-line : Theme.border-subtle;
+                        background: group-btn-touch.pressed ? Theme.button-outline-pressed
+                            : root.speech-group-mode > 0 ? Theme.accent-muted
+                            : group-btn-touch.has-hover ? Theme.surface-hover
+                            : Theme.surface;
+                        horizontal-stretch: 0;
+                        accessible-role: button;
+                        accessible-label: root.group-chip-label + ". Click to switch grouping";
+                        accessible-action-default => {
+                            root.speech-group-mode = Math.mod(root.speech-group-mode + 1, 3);
+                            root.speech-filter-changed();
+                        }
+
+                        group-btn-lay := HorizontalLayout {
+                            padding-left: 10px * Theme.scale;
+                            padding-right: 10px * Theme.scale;
+                            spacing: 6px * Theme.scale;
+                            alignment: center;
+
+                            VerticalLayout {
+                                alignment: center;
+                                PhIcon {
+                                    glyph: root.group-chip-glyph;
+                                    size: 13px;
+                                    icon-color: root.speech-group-mode > 0
+                                        ? Theme.accent-text
+                                        : (group-btn-touch.has-hover ? Theme.text : Theme.text-muted);
+                                }
+                            }
+
+                            Text {
+                                text: root.group-chip-label;
+                                font-size: Theme.font-size-xs;
+                                font-weight: root.speech-group-mode > 0 ? 600 : 500;
+                                color: root.speech-group-mode > 0
+                                    ? Theme.accent-text
+                                    : (group-btn-touch.has-hover ? Theme.text : Theme.text-muted);
+                                vertical-alignment: center;
+                                accessible-role: none;
+                            }
+                        }
+
+                        group-btn-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            changed has-hover => {
+                                if (self.has-hover) {
+                                    HoverTooltip.text = "Click to switch view: GPU / CPU, Language, or Quality";
+                                    HoverTooltip.anchor-x = group-btn.absolute-position.x;
+                                    HoverTooltip.anchor-y = group-btn.absolute-position.y;
+                                    HoverTooltip.anchor-w = group-btn.width;
+                                    HoverTooltip.anchor-h = group-btn.height;
+                                    HoverTooltip.visible = true;
+                                } else if (HoverTooltip.text == "Click to switch view: GPU / CPU, Language, or Quality") {
+                                    HoverTooltip.visible = false;
+                                }
+                            }
+                            clicked => {
+                                HoverTooltip.visible = false;
+                                root.speech-group-mode = Math.mod(root.speech-group-mode + 1, 3);
+                                root.speech-filter-changed();
+                            }
+                        }
+                    }
 
                     if root.model-category-index == 0 : filter-btn := Rectangle {
                         height: 31px * Theme.scale;
@@ -1452,7 +1536,7 @@ export component ModelsTab inherits Rectangle {
                     }
                 }
 
-                if !root.prefer-cpu-models && root.gpu-models.length > 0 : SectionCard {
+                if root.speech-group-mode == 0 && !root.prefer-cpu-models && root.gpu-models.length > 0 : SectionCard {
                     title: "GPU MODELS";
 
                     ModelSliceGrid {
@@ -1468,7 +1552,7 @@ export component ModelsTab inherits Rectangle {
                     }
                 }
 
-                if root.cpu-models.length > 0 : SectionCard {
+                if root.speech-group-mode == 0 && root.cpu-models.length > 0 : SectionCard {
                     title: "CPU MODELS";
 
                     ModelSliceGrid {
@@ -1484,13 +1568,77 @@ export component ModelsTab inherits Rectangle {
                     }
                 }
 
-                if root.prefer-cpu-models && root.gpu-models.length > 0 : SectionCard {
+                if root.speech-group-mode == 0 && root.prefer-cpu-models && root.gpu-models.length > 0 : SectionCard {
                     title: "GPU MODELS";
 
                     ModelSliceGrid {
                         models: root.gpu-models;
                         start-idx: 0;
                         count: root.gpu-models.length;
+                        two-col: root.two-col;
+                        select-model(k) => { root.select-model(k); }
+                        download-model(k) => { root.download-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-model(k); }
+                        delete-model(k) => { root.delete-model(k); }
+                        open-url(u) => { root.open-url(u); }
+                    }
+                }
+
+                if root.speech-group-mode > 0 && root.speech-g1-models.length > 0 : SectionCard {
+                    title: root.speech-g1-title;
+
+                    ModelSliceGrid {
+                        models: root.speech-g1-models;
+                        start-idx: 0;
+                        count: root.speech-g1-models.length;
+                        two-col: root.two-col;
+                        select-model(k) => { root.select-model(k); }
+                        download-model(k) => { root.download-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-model(k); }
+                        delete-model(k) => { root.delete-model(k); }
+                        open-url(u) => { root.open-url(u); }
+                    }
+                }
+
+                if root.speech-group-mode > 0 && root.speech-g2-models.length > 0 : SectionCard {
+                    title: root.speech-g2-title;
+
+                    ModelSliceGrid {
+                        models: root.speech-g2-models;
+                        start-idx: 0;
+                        count: root.speech-g2-models.length;
+                        two-col: root.two-col;
+                        select-model(k) => { root.select-model(k); }
+                        download-model(k) => { root.download-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-model(k); }
+                        delete-model(k) => { root.delete-model(k); }
+                        open-url(u) => { root.open-url(u); }
+                    }
+                }
+
+                if root.speech-group-mode > 0 && root.speech-g3-models.length > 0 : SectionCard {
+                    title: root.speech-g3-title;
+
+                    ModelSliceGrid {
+                        models: root.speech-g3-models;
+                        start-idx: 0;
+                        count: root.speech-g3-models.length;
+                        two-col: root.two-col;
+                        select-model(k) => { root.select-model(k); }
+                        download-model(k) => { root.download-model(k); }
+                        cancel-download-model(k) => { root.cancel-download-model(k); }
+                        delete-model(k) => { root.delete-model(k); }
+                        open-url(u) => { root.open-url(u); }
+                    }
+                }
+
+                if root.speech-group-mode > 0 && root.speech-g4-models.length > 0 : SectionCard {
+                    title: root.speech-g4-title;
+
+                    ModelSliceGrid {
+                        models: root.speech-g4-models;
+                        start-idx: 0;
+                        count: root.speech-g4-models.length;
                         two-col: root.two-col;
                         select-model(k) => { root.select-model(k); }
                         download-model(k) => { root.download-model(k); }

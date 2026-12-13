@@ -1579,6 +1579,10 @@ impl LinuxOverlayState {
         if !self.config.enabled {
             return;
         }
+        // Never slam the floating recovery card over the pill while the user is still dictating.
+        if self.visible && !self.visibility.finishing {
+            return;
+        }
         self.update_pill_geometry();
         self.recovery_paste_target = paste_target;
         self.recovery_layout =

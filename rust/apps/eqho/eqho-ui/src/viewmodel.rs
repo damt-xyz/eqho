@@ -984,6 +984,155 @@ pub fn split_model_cards(cards: Vec<ModelCardItem>) -> (Vec<ModelCardItem>, Vec<
     (gpu, cpu)
 }
 
+/// Group filtered speech model cards into up to 4 labeled sections for the chosen grouping mode:
+/// - `0`: Hardware (`GPU MODELS` / `CPU MODELS`)
+/// - `1`: Language (`GLOBAL · 21 LANGUAGES`, `EUROPEAN · 13 LANGUAGES`, `ENGLISH ONLY`)
+/// - `2`: Quality (`BEST`, `BALANCED`, `FAST`, `COMPACT`)
+pub fn group_speech_model_cards(
+    cards: Vec<ModelCardItem>,
+    group_mode: i32,
+    prefer_cpu: bool,
+) -> Vec<(String, Vec<ModelCardItem>)> {
+    let rank = |key: &str| -> usize {
+        match key {
+            "large-v3-turbo-q5" => 0,
+            "large-v3-turbo" => 1,
+            "parakeet-tdt-v2" => 2,
+            "parakeet-tdt-v3" => 3,
+            "moonshine-base.en" => 4,
+            "small-q5" => 5,
+            "small.en-q5" => 6,
+            _ => 99,
+        }
+    };
+    let mut out = Vec::new();
+    match group_mode {
+        1 => {
+            let mut global = Vec::new();
+            let mut eu = Vec::new();
+            let mut english = Vec::new();
+            for c in cards {
+                if c.is_english_only {
+                    english.push(c);
+                } else if c.key.as_str() == "parakeet-tdt-v3" {
+                    eu.push(c);
+                } else {
+                    global.push(c);
+                }
+            }
+            global.sort_by_key(|c| rank(c.key.as_str()));
+            eu.sort_by_key(|c| rank(c.key.as_str()));
+            english.sort_by_key(|c| rank(c.key.as_str()));
+            if !global.is_empty() {
+                out.push(("GLOBAL · 21 LANGUAGES".to_owned(), global));
+            }
+            if !eu.is_empty() {
+                out.push(("EUROPEAN · 13 LANGUAGES".to_owned(), eu));
+            }
+            if !english.is_empty() {
+                out.push(("ENGLISH ONLY".to_owned(), english));
+            }
+        }
+        2 => {
+            let mut best = Vec::new();
+            let mut balanced = Vec::new();
+            let mut fast = Vec::new();
+            let mut compact = Vec::new();
+            for c in cards {
+                match c.quality_tier.as_str() {
+                    "Best" => best.push(c),
+                    "Balanced" => balanced.push(c),
+                    "Fast" => fast.push(c),
+                    _ => compact.push(c),
+                }
+            }
+            best.sort_by_key(|c| rank(c.key.as_str()));
+            balanced.sort_by_key(|c| rank(c.key.as_str()));
+            fast.sort_by_key(|c| rank(c.key.as_str()));
+            compact.sort_by_key(|c| rank(c.key.as_str()));
+            if !best.is_empty() {
+                out.push(("BEST".to_owned(), best));
+            }
+            if !balanced.is_empty() {
+                out.push(("BALANCED".to_owned(), balanced));
+            }
+            if !fast.is_empty() {
+                out.push(("FAST".to_owned(), fast));
+            }
+            if !compact.is_empty() {
+                out.push(("COMPACT".to_owned(), compact));
+            }
+        }
+        _ => {
+            let (gpu, cpu) = split_model_cards(cards);
+            if prefer_cpu {
+                if !cpu.is_empty() {
+                    out.push(("CPU MODELS".to_owned(), cpu));
+                }
+                if !gpu.is_empty() {
+                    out.push(("GPU MODELS".to_owned(), gpu));
+                }
+            } else {
+                if !gpu.is_empty() {
+                    out.push(("GPU MODELS".to_owned(), gpu));
+                }
+                if !cpu.is_empty() {
+                    out.push(("CPU MODELS".to_owned(), cpu));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// Convert a stored speech model key from History into its UX-friendly display name matching the
+/// Models tab (with clean fallbacks for legacy model keys from earlier versions).
+pub fn history_model_display_name(model_key: &str) -> String {
+    let trimmed = model_key.trim();
+    if trimmed.is_empty() {
+        return String::new();
+    }
+    if let Some(info) = model_info(trimmed) {
+        return info.label.split(" (").next().unwrap_or(info.label).to_owned();
+    }
+    match trimmed {
+        "distil-large-v3" => "Distil Large v3".to_owned(),
+        "large-v3" => "Large v3".to_owned(),
+        "medium" => "Medium".to_owned(),
+        "medium.en" => "Medium English".to_owned(),
+        "small" => "Small".to_owned(),
+        "small.en" => "Small English".to_owned(),
+        "base" | "base-q5" => "Base".to_owned(),
+        "base.en" | "base.en-q5" => "Base English".to_owned(),
+        "tiny" | "tiny-q5" => "Tiny".to_owned(),
+        "tiny.en" | "tiny.en-q5" => "Tiny English".to_owned(),
+        other => other.to_owned(),
+    }
+}
+
+/// Build the History tab's Model filter dropdown options (`"All models"` followed by the unique
+/// friendly model names present in `entries`, ordered with current catalog models first).
+pub fn build_history_model_filter_options(entries: &[TranscriptEntry]) -> Vec<String> {
+    let mut seen = Vec::<String>::new();
+    for e in entries {
+        let name = history_model_display_name(&e.model);
+        if !name.is_empty() && !seen.iter().any(|existing| existing == &name) {
+            seen.push(name);
+        }
+    }
+    let catalog_rank = |name: &str| -> usize {
+        MODELS
+            .iter()
+            .position(|m| m.label.split(" (").next().unwrap_or(m.label) == name)
+            .unwrap_or(usize::MAX)
+    };
+    seen.sort_by(|a, b| catalog_rank(a).cmp(&catalog_rank(b)).then_with(|| a.cmp(b)));
+    let mut options = Vec::with_capacity(seen.len() + 1);
+    options.push("All models".to_owned());
+    options.extend(seen);
+    options
+}
+
 /// Format a Unix epoch timestamp (seconds) as `YYYY-MM-DD HH:MM` in UTC.
 pub fn format_timestamp_utc(ts_secs: f64) -> String {
     let secs = if ts_secs.is_finite() && ts_secs >= 0.0 {
@@ -1029,11 +1178,15 @@ pub fn build_history_rows_with_trash_meta(
         .iter()
         .map(|e| {
             let mut meta_parts = Vec::new();
-            if !e.model.is_empty() {
-                meta_parts.push(e.model.as_str());
+            let friendly_model = history_model_display_name(&e.model);
+            if !friendly_model.is_empty() {
+                meta_parts.push(friendly_model);
             }
             if !e.lang.is_empty() {
-                meta_parts.push(e.lang.as_str());
+                let lang_display = supported_language_name(&e.lang)
+                    .unwrap_or(e.lang.as_str())
+                    .to_owned();
+                meta_parts.push(lang_display);
             }
             let trash_expiry_text = match e.deleted_at {
                 None => String::new(),
@@ -1063,15 +1216,18 @@ pub fn build_history_rows_with_trash_meta(
         .collect()
 }
 
-/// Filter transcript entries by search query (text or `YYYY-MM-DD HH:MM` stamp) and period index:
-/// `0` = All time, `1` = Today, `2` = Yesterday, `3` = Last 7 days, `4` = Last 30 days.
-pub fn filter_history_entries(
+/// Filter transcript entries by search query (text, model name, or timestamp), period index,
+/// and optional friendly model filter label (`""` or `"All models"` matches every model).
+pub fn filter_history_entries_with_model(
     entries: &[TranscriptEntry],
     query: &str,
     period_index: i32,
+    model_filter: &str,
     now_epoch_s: f64,
 ) -> Vec<TranscriptEntry> {
     let q = query.trim().to_lowercase();
+    let model_want = model_filter.trim();
+    let filter_by_model = !model_want.is_empty() && !model_want.eq_ignore_ascii_case("All models");
     let now_day = local_day_ordinal(now_epoch_s);
 
     entries
@@ -1089,6 +1245,14 @@ pub fn filter_history_entries(
             if !period_ok {
                 return false;
             }
+            if filter_by_model {
+                let friendly = history_model_display_name(&e.model);
+                if !friendly.eq_ignore_ascii_case(model_want)
+                    && !e.model.eq_ignore_ascii_case(model_want)
+                {
+                    return false;
+                }
+            }
             if q.is_empty() {
                 return true;
             }
@@ -1096,11 +1260,23 @@ pub fn filter_history_entries(
                 || e.original_text
                     .as_deref()
                     .is_some_and(|orig| orig.to_lowercase().contains(&q))
+                || history_model_display_name(&e.model).to_lowercase().contains(&q)
                 || format_timestamp_local(e.ts).to_lowercase().contains(&q)
                 || format_timestamp_utc(e.ts).to_lowercase().contains(&q)
         })
         .cloned()
         .collect()
+}
+
+/// Filter transcript entries by search query (text or `YYYY-MM-DD HH:MM` stamp) and period index:
+/// `0` = All time, `1` = Today, `2` = Yesterday, `3` = Last 7 days, `4` = Last 30 days.
+pub fn filter_history_entries(
+    entries: &[TranscriptEntry],
+    query: &str,
+    period_index: i32,
+    now_epoch_s: f64,
+) -> Vec<TranscriptEntry> {
+    filter_history_entries_with_model(entries, query, period_index, "", now_epoch_s)
 }
 
 /// Format a stored hotkey string (e.g. `"alt+q"`) into display form (`"Alt + Q"`).
@@ -2337,5 +2513,78 @@ mod tests {
             .active_count(),
             3
         );
+    }
+
+    #[test]
+    fn history_friendly_model_names_filter_and_model_grouping_work() {
+        assert_eq!(history_model_display_name("large-v3-turbo-q5"), "Global Turbo");
+        assert_eq!(history_model_display_name("parakeet-tdt-v2"), "English Ultra");
+        assert_eq!(history_model_display_name("parakeet-tdt-v3"), "European Fast");
+        assert_eq!(history_model_display_name("distil-large-v3"), "Distil Large v3");
+
+        let entries = vec![
+            TranscriptEntry {
+                ts: 1_700_000_000.0,
+                text: "First note".into(),
+                original_text: None,
+                duration: 1.5,
+                model: "large-v3-turbo-q5".into(),
+                lang: "en".into(),
+                paste_failed: false,
+                deleted_at: None,
+            },
+            TranscriptEntry {
+                ts: 1_700_000_010.0,
+                text: "Second note".into(),
+                original_text: None,
+                duration: 1.5,
+                model: "parakeet-tdt-v2".into(),
+                lang: "en".into(),
+                paste_failed: false,
+                deleted_at: None,
+            },
+        ];
+        let rows = build_history_rows(&entries);
+        assert!(rows[0].meta_text.as_str().contains("Global Turbo"));
+        assert!(rows[0].meta_text.as_str().contains("English"));
+        assert!(rows[1].meta_text.as_str().contains("English Ultra"));
+
+        let opts = build_history_model_filter_options(&entries);
+        assert_eq!(opts, vec!["All models", "English Ultra", "Global Turbo"]);
+
+        let only_ultra = filter_history_entries_with_model(
+            &entries,
+            "",
+            0,
+            "English Ultra",
+            1_700_000_020.0,
+        );
+        assert_eq!(only_ultra.len(), 1);
+        assert_eq!(only_ultra[0].text, "Second note");
+
+        let gpu = HardwareSpecs::from_class(HardwareClass::Gpu);
+        let cards = build_model_cards_for_specs(
+            "large-v3-turbo-q5",
+            &["large-v3-turbo-q5"],
+            None,
+            None,
+            0.0,
+            "",
+            None,
+            gpu,
+            "en",
+        );
+        let by_lang = group_speech_model_cards(cards.clone(), 1, false);
+        assert_eq!(by_lang.len(), 3);
+        assert!(by_lang[0].0.contains("GLOBAL"));
+        assert!(by_lang[1].0.contains("EUROPEAN"));
+        assert!(by_lang[2].0.contains("ENGLISH"));
+
+        let by_quality = group_speech_model_cards(cards, 2, false);
+        assert_eq!(by_quality.len(), 4);
+        assert_eq!(by_quality[0].0, "BEST");
+        assert_eq!(by_quality[1].0, "BALANCED");
+        assert_eq!(by_quality[2].0, "FAST");
+        assert_eq!(by_quality[3].0, "COMPACT");
     }
 }

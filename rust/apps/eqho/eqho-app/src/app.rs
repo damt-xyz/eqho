@@ -32,13 +32,14 @@ use eqho_platform::{
     MicPrivacyProbe,
 };
 use eqho_ui::{
-    DashboardWindow, EqhoTray, SpeechModelFilter, Theme, apply_settings_to_window_with_specs,
-    blur_snapshot, blur_snapshot_strong, build_history_rows, build_history_rows_with_trash_meta,
+    DashboardWindow, EqhoTray, ModelCardItem, SpeechModelFilter, Theme,
+    apply_settings_to_window_with_specs, blur_snapshot, blur_snapshot_strong,
+    build_history_model_filter_options, build_history_rows, build_history_rows_with_trash_meta,
     build_language_options_with_favorites, build_model_cards_for_specs,
     build_onboarding_model_options_for_specs, build_proofread_model_cards_for_specs,
     dashboard_window_title, delivery_mode_index, delivery_mode_key, engine_backend_key,
-    filter_history_entries, filter_speech_model_cards, format_active_driver_display,
-    history_trash_days_value, language_code_for_index_with_favorites,
+    filter_history_entries_with_model, filter_speech_model_cards, format_active_driver_display,
+    group_speech_model_cards, history_trash_days_value, language_code_for_index_with_favorites,
     language_index_for_code_with_favorites, language_warning_text_for_specs, model_short_name,
     onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
@@ -46,7 +47,7 @@ use eqho_ui::{
     render_flag_rgba, split_model_cards, status_summary_title, sync_overlay_settings_to_window,
     theme_mode_key, ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
 };
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::assets::{
     LOGO_64_DARK, LOGO_64_WHITE, build_tray_icon_rgba, decode_png_rgba, rgba_to_slint_image,
@@ -75,6 +76,70 @@ fn read_speech_model_filter(dash: &DashboardWindow) -> SpeechModelFilter {
         downloaded_only: dash.get_filter_downloaded_only(),
         compatible_only: dash.get_filter_compatible_only(),
     }
+}
+
+fn apply_grouped_speech_models(
+    dash: &DashboardWindow,
+    filtered: Vec<ModelCardItem>,
+    prefer_cpu: bool,
+) {
+    let group_mode = dash.get_speech_group_mode();
+    let grouped = group_speech_model_cards(filtered.clone(), group_mode, prefer_cpu);
+    let (gpu_cards, cpu_cards) = split_model_cards(filtered);
+    dash.set_prefer_cpu_models(prefer_cpu);
+    dash.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
+    dash.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
+
+    let slot = |idx: usize| -> (SharedString, ModelRc<ModelCardItem>) {
+        if let Some((title, items)) = grouped.get(idx) {
+            (title.as_str().into(), ModelRc::new(VecModel::from(items.clone())))
+        } else {
+            ("".into(), ModelRc::new(VecModel::from(Vec::new())))
+        }
+    };
+    let (t1, m1) = slot(0);
+    let (t2, m2) = slot(1);
+    let (t3, m3) = slot(2);
+    let (t4, m4) = slot(3);
+    dash.set_speech_g1_title(t1);
+    dash.set_speech_g1_models(m1);
+    dash.set_speech_g2_title(t2);
+    dash.set_speech_g2_models(m2);
+    dash.set_speech_g3_title(t3);
+    dash.set_speech_g3_models(m3);
+    dash.set_speech_g4_title(t4);
+    dash.set_speech_g4_models(m4);
+}
+
+fn sync_history_model_filter_and_filter(
+    dash: &DashboardWindow,
+    entries: &[eqho_core::history::TranscriptEntry],
+) -> Vec<eqho_core::history::TranscriptEntry> {
+    let prev_opts = dash.get_history_model_options();
+    let prev_idx = dash.get_history_model_index();
+    let prev_label = usize::try_from(prev_idx)
+        .ok()
+        .and_then(|i| prev_opts.row_data(i))
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+
+    let options = build_history_model_filter_options(entries);
+    let new_idx = if prev_label.is_empty() {
+        0
+    } else {
+        options
+            .iter()
+            .position(|opt| opt.eq_ignore_ascii_case(&prev_label))
+            .unwrap_or(0)
+    };
+    let selected_label = options.get(new_idx).cloned().unwrap_or_default();
+    let slint_opts: Vec<SharedString> = options.into_iter().map(Into::into).collect();
+    dash.set_history_model_options(ModelRc::new(VecModel::from(slint_opts)));
+    dash.set_history_model_index(new_idx as i32);
+
+    let query = dash.get_history_query().to_string();
+    let period = dash.get_history_period_index();
+    filter_history_entries_with_model(entries, &query, period, &selected_label, now_epoch_secs())
 }
 
 #[cfg(all(windows, feature = "store"))]
@@ -361,19 +426,14 @@ impl AppUiSink {
                 let total_speech = cards.len() as i32;
                 let filter = read_speech_model_filter(&dash);
                 let filtered = filter_speech_model_cards(cards, filter, &settings.language);
-                let (gpu_cards, cpu_cards) = split_model_cards(filtered);
                 dash.set_current_language_name(
                     supported_language_name(&settings.language)
                         .unwrap_or("English")
                         .into(),
                 );
                 dash.set_total_speech_count(total_speech);
-                dash.set_prefer_cpu_models(!eqho_ui::effective_uses_gpu(
-                    &settings.engine_backend,
-                    specs,
-                ));
-                dash.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
-                dash.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
+                let prefer_cpu = !eqho_ui::effective_uses_gpu(&settings.engine_backend, specs);
+                apply_grouped_speech_models(&dash, filtered, prefer_cpu);
                 let cached_pr = cached_proofread_model_keys(&model_dir);
                 let pr_cards = build_proofread_model_cards_for_specs(
                     &settings.proofread_model,
@@ -865,10 +925,7 @@ impl UiEventSink for AppUiSink {
                         now_epoch_secs(),
                     )
                 } else {
-                    let query = dash.get_history_query().to_string();
-                    let period = dash.get_history_period_index();
-                    let filtered =
-                        filter_history_entries(&active_entries, &query, period, now_epoch_secs());
+                    let filtered = sync_history_model_filter_and_filter(&dash, &active_entries);
                     build_history_rows(&filtered)
                 };
                 dash.set_history_rows(ModelRc::new(VecModel::from(rows)));
@@ -1170,9 +1227,7 @@ impl AppController {
             build_history_rows_with_trash_meta(&trash_entries, retention_days, now_epoch_secs())
         } else {
             let entries = self.history.read_all();
-            let query = dash.get_history_query().to_string();
-            let period = dash.get_history_period_index();
-            let filtered = filter_history_entries(&entries, &query, period, now_epoch_secs());
+            let filtered = sync_history_model_filter_and_filter(dash, &entries);
             build_history_rows(&filtered)
         };
         dash.set_history_rows(ModelRc::new(VecModel::from(rows)));
@@ -1200,19 +1255,14 @@ impl AppController {
         let total_speech = cards.len() as i32;
         let filter = read_speech_model_filter(dash);
         let filtered = filter_speech_model_cards(cards, filter, &s.language);
-        let (gpu_cards, cpu_cards) = split_model_cards(filtered);
         dash.set_current_language_name(
             supported_language_name(&s.language)
                 .unwrap_or("English")
                 .into(),
         );
         dash.set_total_speech_count(total_speech);
-        dash.set_prefer_cpu_models(!eqho_ui::effective_uses_gpu(
-            &s.engine_backend,
-            self.hw_specs,
-        ));
-        dash.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
-        dash.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
+        let prefer_cpu = !eqho_ui::effective_uses_gpu(&s.engine_backend, self.hw_specs);
+        apply_grouped_speech_models(dash, filtered, prefer_cpu);
         let cached_pr = cached_proofread_model_keys(&model_dir);
         let pr_cards = build_proofread_model_cards_for_specs(
             &s.proofread_model,

@@ -1009,6 +1009,16 @@ impl CoordinatorInner {
         }
 
         let is_live = normalize_delivery_mode(&settings.delivery_mode) == "live";
+        // Check current foreground window outside `self.state` lock so mid-session Live dictation
+        // can auto-resume seamlessly the instant the user clicks back into their text box.
+        let cur_fg = if is_live {
+            self.platform.get_foreground_window()
+        } else {
+            WindowHandle::NONE
+        };
+        let cur_fg_pasteable =
+            is_live && cur_fg.is_valid() && !self.platform.is_non_paste_target(cur_fg);
+        let mut recovered_focus = false;
 
         let live_payload = {
             let mut st = lock_unpoisoned(&self.state);
@@ -1016,6 +1026,16 @@ impl CoordinatorInner {
                 return;
             }
             st.pending_text.push(text);
+            if is_live && st.running && !st.finishing {
+                if st.focus_lost_mid_session && cur_fg.is_valid() && cur_fg == st.target_hwnd {
+                    st.focus_lost_mid_session = false;
+                    recovered_focus = true;
+                } else if st.target_was_non_paste && cur_fg_pasteable {
+                    st.target_hwnd = cur_fg;
+                    st.target_was_non_paste = false;
+                    recovered_focus = true;
+                }
+            }
             if is_live
                 && st.running
                 && !st.finishing
@@ -1037,6 +1057,15 @@ impl CoordinatorInner {
                 return;
             }
         };
+
+        if recovered_focus {
+            if cur_fg_pasteable {
+                let proc_name = self.platform.get_window_process_name(cur_fg);
+                let label = friendly_app_label(proc_name.as_deref());
+                lock_unpoisoned(&self.state).last_external_target = Some((cur_fg, label));
+            }
+            self.ui.on_recovery_available(None);
+        }
 
         let Some((to_flush, prior_committed, prior_original, target_hwnd)) = live_payload else {
             return;
@@ -1140,7 +1169,9 @@ impl CoordinatorInner {
                 }
                 match err {
                     InjectError::FocusRestoreFailed => {
-                        self.ui.notify(FOCUS_RESTORE_FAILED_TEXT);
+                        // Do not spam a modal-feeling toast mid-sentence: if the user clicks back
+                        // into their text box, dictation auto-resumes seamlessly; if focus is still
+                        // missing on stop, `inject_pending` surfaces the recovery card + notice.
                     }
                     InjectError::Platform(msg) => {
                         self.ui.notify(&format!(
@@ -1454,7 +1485,25 @@ impl CoordinatorInner {
         let mut paste_failed = false;
         let mut committed_text = live_text;
         if !pending_chunk.is_empty() {
-            let skip_auto_paste = target_was_non_paste || focus_lost_mid_session;
+            // Re-check current foreground window right before skipping paste: if the user clicked
+            // back into their original text box (or clicked into a valid editable app after
+            // starting with no text box focused), honor their focus and paste seamlessly.
+            let mut effective_target = target_hwnd;
+            let mut effective_focus_lost = focus_lost_mid_session;
+            let mut effective_non_paste = target_was_non_paste;
+            if effective_focus_lost || effective_non_paste {
+                let cur_fg = self.platform.get_foreground_window();
+                if effective_focus_lost && cur_fg.is_valid() && cur_fg == target_hwnd {
+                    effective_focus_lost = false;
+                } else if effective_non_paste
+                    && cur_fg.is_valid()
+                    && !self.platform.is_non_paste_target(cur_fg)
+                {
+                    effective_target = cur_fg;
+                    effective_non_paste = false;
+                }
+            }
+            let skip_auto_paste = effective_non_paste || effective_focus_lost;
             if skip_auto_paste {
                 paste_failed = true;
                 committed_text = combined_text;
@@ -1464,15 +1513,16 @@ impl CoordinatorInner {
                 );
                 let msg = match prev_target_label.as_deref() {
                     Some(app) => format!(
-                        "Window lost focus — saved in Eqho. Click Paste to {app} or Copy."
+                        "Window lost focus. Saved in Eqho: click Paste to {app} or Copy."
                     ),
-                    None => "No text box focused — saved in Eqho (Copy Last Dictation).".to_owned(),
+                    None => "No text box focused. Saved in Eqho (Copy Last Dictation).".to_owned(),
                 };
                 self.ui.notify(&msg);
             } else {
-                match self.inject_text_chunk(&pending_chunk, target_hwnd, &settings, false) {
+                match self.inject_text_chunk(&pending_chunk, effective_target, &settings, false) {
                     Ok(()) => {
                         lock_unpoisoned(&self.state).last_injected = pending_chunk.clone();
+                        self.ui.on_recovery_available(None);
                         self.ui.on_dictation_committed(&pending_chunk);
                         committed_text = combined_text;
                     }
@@ -3293,6 +3343,75 @@ mod tests {
         );
 
         coord.cancel();
+        coord.shutdown();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn live_mode_auto_resumes_when_user_clicks_back_to_target_window() {
+        let dir = temp_dir("live_auto_resume");
+        let settings = Settings {
+            delivery_mode: "live".to_owned(),
+            auto_paste: true,
+            ..Settings::default()
+        };
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![
+            Ok(vec![seg("first live sentence")]),
+            Ok(vec![seg("while focus was away")]),
+            Ok(vec![seg("after clicking back")]),
+        ]);
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            hist,
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+
+        coord.activate();
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            lock_unpoisoned(&platform.audio_cb).is_some()
+        }));
+        // Phrase 1 pastes normally into target window 42.
+        feed_speech_then_silence(&platform, 2, 3);
+        thread::sleep(Duration::from_millis(120));
+
+        // User briefly deselects text box (clicks window 999); phrase 2 buffers safely.
+        *lock_unpoisoned(&platform.foreground) = WindowHandle(999);
+        feed_speech_then_silence(&platform, 2, 3);
+        thread::sleep(Duration::from_millis(120));
+
+        // User clicks BACK into target window 42 and keeps speaking; phrase 2 + 3 auto-paste!
+        *lock_unpoisoned(&platform.foreground) = WindowHandle(42);
+        feed_speech_then_silence(&platform, 2, 3);
+        thread::sleep(Duration::from_millis(120));
+
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        let pasted_texts: Vec<String> = platform
+            .actions()
+            .into_iter()
+            .filter_map(|a| match a {
+                Action::SetClipboard { text, private: true } => Some(text),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            pasted_texts.iter().any(|t| t.contains("First live sentence")),
+            "expected phrase 1 pasted, got {pasted_texts:?}"
+        );
+        assert!(
+            pasted_texts
+                .iter()
+                .any(|t| t.contains("While focus was away") && t.contains("after clicking back")),
+            "expected buffered phrase 2 + phrase 3 auto-resumed on click-back, got {pasted_texts:?}"
+        );
+
         coord.shutdown();
         let _ = fs::remove_dir_all(&dir);
     }

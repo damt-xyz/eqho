@@ -109,7 +109,7 @@ impl VoiceFollower {
             0.45
         };
         self.activity += (target_activity - self.activity) * (1.0 - (-dt / act_tau).exp());
-        self.phase += dt * (0.45 + 2.0 * self.loud + 1.1 * self.activity);
+        self.phase += dt * (0.78 + 2.55 * self.loud + 1.35 * self.activity);
         (self.loud, self.tone, self.phase)
     }
 }
@@ -134,11 +134,12 @@ pub fn voice_curves3(
     }
     let loud = loud.clamp(0.0, 1.0);
     let tone = tone.clamp(0.0, 1.0);
-    // Calm, organic response so speech produces smooth flowing ribbons without frantic jitter.
-    let boosted = loud.powf(0.88);
+    // Gentle living idle undulation (never a flat straight line) with responsive, musical
+    // frequency and amplitude variation when speaking.
+    let boosted = loud.powf(0.68);
     let e = boosted * boosted * (3.0 - 2.0 * boosted);
-    let amp = 0.035 + 0.40 * e;
-    let k = 0.88 + 0.28 * tone + 0.12 * e;
+    let amp = 0.135 + 0.50 * e;
+    let k = 0.98 + 0.52 * tone + 0.24 * e;
     let p = phase;
 
     let mut c1 = Vec::with_capacity(w);
@@ -265,10 +266,11 @@ fn render_pixels<F>(
             let n_y = qy / nlen;
             let n_z = nz_clamped / nlen;
 
-            let wx = uvx + 0.22 * (1.7 * uvy + t * 0.33).sin();
-            let wy = uvy + 0.22 * (1.9 * uvx + t * 0.27).sin();
-            let drift = 0.5 + 0.5 * (2.1 * wx + 2.6 * wy + t * 0.21).sin();
-            let mut col = mix3(body, tint, drift * 0.55);
+            let wx = uvx + 0.24 * (1.7 * uvy + t * 0.42).sin();
+            let wy = uvy + 0.24 * (1.9 * uvx + t * 0.34).sin();
+            let drift = 0.5 + 0.5 * (2.1 * wx + 2.6 * wy + t * 0.36).sin();
+            let hue_wave = 0.5 + 0.5 * (uvx * 0.85 - t * 0.55).sin();
+            let mut col = mix3(body, tint, drift * 0.62);
             if let Some(bg) = backdrop {
                 // Keep Light pill 100% solid fill (matching Dark pill's rich opaque presence)
                 // so desktop clutter never washes out the vibrant voice curves.
@@ -304,19 +306,20 @@ fn render_pixels<F>(
                 )
             };
 
-            // Strand 1: Primary sleek Eqho sapphire ribbon with mellow chromatic edge dispersion.
+            // Strand 1: Primary sleek Eqho sapphire ribbon with subtle ambient hue drift & edge dispersion.
             let y1 = uvy - c1;
             let th1 = th * mix(1.0, 0.86, light);
             let b1 = [gs(y1 - fr, th1), gs(y1, th1), gs(y1 + fr, th1)];
             let dark_scale1 = (1.0 - light) * (0.78 + 0.15 * voice_energy);
-            col[0] += b1[0] * 0.250 * dark_scale1;
-            col[1] += b1[1] * 0.550 * dark_scale1;
+            col[0] += b1[0] * mix(0.22, 0.34, hue_wave) * dark_scale1;
+            col[1] += b1[1] * mix(0.50, 0.64, 1.0 - hue_wave) * dark_scale1;
             col[2] += b1[2] * 1.000 * dark_scale1;
             if light > 0.0 {
                 let ls1 = light * 0.60 * (0.90 + 0.10 * voice_energy);
+                let s1_rgb = mix3([0.085, 0.280, 0.660], [0.155, 0.345, 0.715], hue_wave);
                 col = paint3(
                     col,
-                    [0.090, 0.285, 0.660],
+                    s1_rgb,
                     [b1[1] * ls1, b1[1] * ls1, b1[1] * ls1],
                 );
                 let fringe_hi = (b1[0] - b1[1]).max(0.0) * light * 0.72;

@@ -834,11 +834,19 @@ impl OverlayState {
             self.recovery_shown = false;
             self.hovered_recovery_btn = None;
             self.recovery_tracking_leave = false;
+            if !self.visible && self.animator.alpha_logical <= 0.0 {
+                self.stop_timer();
+            }
         }
     }
 
     fn cmd_show_recovery(&mut self, _text: String, paste_target: Option<String>) {
         if !self.config.enabled {
+            return;
+        }
+        // Never slam the floating recovery card over the pill/screen while the user is still
+        // actively dictating (they may click right back into their text box mid-thought).
+        if self.visible && !self.visibility.finishing {
             return;
         }
         self.update_pill_geometry();
@@ -853,6 +861,7 @@ impl OverlayState {
         );
         self.hovered_recovery_btn = None;
         self.recovery_shown = true;
+        self.prev_mouse_down = is_mouse_button_down();
         self.render_recovery_frame();
         // SAFETY: Surfacing recovery action card without stealing keyboard focus.
         unsafe {
@@ -867,6 +876,7 @@ impl OverlayState {
                 SWP_NOACTIVATE | SWP_SHOWWINDOW,
             );
         }
+        self.start_timer();
     }
 
     fn render_recovery_frame(&mut self) {
@@ -1787,8 +1797,27 @@ impl OverlayState {
             self.render_panel_frame();
         }
 
+        // Dismiss the floating recovery card cleanly on any outside click (such as clicking back
+        // into a text box) so the user is never forced to interact with it before resuming work.
+        // The unsent transcript remains safely saved in History and Tray -> Copy Last Dictation.
+        if self.recovery_shown && !self.popup_shown {
+            let mouse_down = is_mouse_button_down();
+            if mouse_down && !self.prev_mouse_down {
+                let mut pt = POINT::default();
+                // SAFETY: Reading current cursor coordinates in virtual screen space.
+                if unsafe { GetCursorPos(&mut pt) }.is_ok()
+                    && !underbar::point_in_overlay_rect(pt.x, pt.y, self.recovery_rect)
+                {
+                    self.hide_recovery_now();
+                }
+            }
+            self.prev_mouse_down = mouse_down;
+        }
+
         if !self.visible && self.animator.alpha_logical <= 0.0 {
-            self.stop_timer();
+            if !self.recovery_shown {
+                self.stop_timer();
+            }
             self.hide_bar_now();
             // SAFETY: Hiding overlay windows once fade-out completes.
             unsafe {
