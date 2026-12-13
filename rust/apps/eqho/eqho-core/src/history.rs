@@ -15,6 +15,14 @@ pub const MAX_ENTRIES: usize = 1000;
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
+/// Tolerance for matching Unix-epoch `f64` timestamps across JSON serialization round-trips
+/// (where default `serde_json` float parsing can drift by 1 ULP, ~0.24 us at current epoch).
+const TS_MATCH_EPSILON_S: f64 = 1e-6;
+
+fn ts_matches(a: f64, b: f64) -> bool {
+    (a - b).abs() < TS_MATCH_EPSILON_S
+}
+
 fn is_false(v: &bool) -> bool {
     !*v
 }
@@ -309,7 +317,7 @@ impl TranscriptHistory {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut entries = self.read_locked();
         for e in &mut entries {
-            if e.ts == ts && e.deleted_at.is_none() {
+            if ts_matches(e.ts, ts) && e.deleted_at.is_none() {
                 e.deleted_at = Some(deleted_at);
             }
         }
@@ -335,7 +343,7 @@ impl TranscriptHistory {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut entries = self.read_locked();
         for e in &mut entries {
-            if e.ts == ts {
+            if ts_matches(e.ts, ts) {
                 e.deleted_at = None;
             }
         }
@@ -441,8 +449,10 @@ impl TranscriptHistory {
 
     pub fn delete(&self, ts: f64) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let (kept, removed): (Vec<_>, Vec<_>) =
-            self.read_locked().into_iter().partition(|e| e.ts != ts);
+        let (kept, removed): (Vec<_>, Vec<_>) = self
+            .read_locked()
+            .into_iter()
+            .partition(|e| !ts_matches(e.ts, ts));
         self.write_locked(&kept)?;
         self.cleanup_unreferenced_recordings(&removed, &kept);
         Ok(())
@@ -793,6 +803,29 @@ mod tests {
         let final_entries = hist.read_all();
         assert!(final_entries.iter().all(|e| !e.paste_failed));
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn delete_and_trash_tolerate_json_f64_roundtrip_drift() {
+        let dir = temp_dir("ts_roundtrip");
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        for i in 0..64u32 {
+            // Epoch timestamps with varied fractional nanoseconds that exercise serde_json's
+            // default 1-ULP float parsing edge cases.
+            let ts = 1_797_189_538.0 + f64::from(i) * 0.001_357_913;
+            let entry = hist
+                .append_with_ts_full(ts, &format!("item {i}"), 1.0, "base", "en", false, None, None)
+                .unwrap()
+                .unwrap();
+            hist.move_to_trash_at(entry.ts, entry.ts + 1.0).unwrap();
+            assert_eq!(hist.read_all().len(), 0);
+            assert_eq!(hist.read_trash().len(), 1);
+            hist.restore_from_trash(entry.ts).unwrap();
+            assert_eq!(hist.read_all().len(), 1);
+            hist.delete(entry.ts).unwrap();
+            assert_eq!(hist.read_all().len(), 0);
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 }

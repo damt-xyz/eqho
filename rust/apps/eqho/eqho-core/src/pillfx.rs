@@ -114,23 +114,12 @@ impl VoiceFollower {
     }
 }
 
-pub fn voice_curves(w: usize, loud: f32, tone: f32, phase: f32) -> (Vec<f32>, Vec<f32>) {
-    let (c1, c2, _) = voice_curves3(w, loud, tone, phase);
-    (c1, c2)
-}
-
-/// Generate 3 distinct, smooth vocal-cord wave strands:
+/// Generate 2 distinct, smooth vocal-cord wave strands:
 /// - `c1`: broad primary Eqho sapphire wave
-/// - `c2`: medium counter-phase cerulean wave
-/// - `c3`: slim harmonic slate-indigo accent ribbon
-pub fn voice_curves3(
-    w: usize,
-    loud: f32,
-    tone: f32,
-    phase: f32,
-) -> (Vec<f32>, Vec<f32>, Vec<f32>) {
+/// - `c2`: secondary counter-phase cerulean wave
+pub fn voice_curves(w: usize, loud: f32, tone: f32, phase: f32) -> (Vec<f32>, Vec<f32>) {
     if w == 0 {
-        return (Vec::new(), Vec::new(), Vec::new());
+        return (Vec::new(), Vec::new());
     }
     let loud = loud.clamp(0.0, 1.0);
     let tone = tone.clamp(0.0, 1.0);
@@ -144,7 +133,6 @@ pub fn voice_curves3(
 
     let mut c1 = Vec::with_capacity(w);
     let mut c2 = Vec::with_capacity(w);
-    let mut c3 = Vec::with_capacity(w);
 
     for i in 0..w {
         let xn = if w == 1 {
@@ -160,15 +148,11 @@ pub fn voice_curves3(
         let second = ((xn * (PI * 1.12 * k) - p * 0.85 + 1.9).sin()
             + 0.32 * (xn * (PI * 1.68 * k) + p * 1.00 + 3.0).sin())
             / 1.32;
-        let third = ((xn * (PI * 1.38 * k) + p * 1.18 + 3.5).sin()
-            + 0.28 * (xn * (PI * 2.10 * k) - p * 1.05 + 0.6).sin())
-            / 1.28;
         c1.push(main * taper * amp);
-        c2.push(second * taper * (amp * 0.68));
-        c3.push(third * taper * (amp * 0.48));
+        c2.push(second * taper * (amp * 0.72));
     }
 
-    (c1, c2, c3)
+    (c1, c2)
 }
 
 #[inline]
@@ -230,16 +214,16 @@ fn render_pixels<F>(
     let body = mix3([0.035, 0.060, 0.140], [0.840, 0.878, 0.935], light);
     let tint = mix3([0.080, 0.170, 0.420], [0.745, 0.818, 0.922], light);
 
-    let amp = r * (0.16 + 0.20 * voice_energy);
-    let fr = r * (0.048 + 0.036 * voice_energy);
+    let amp = r * (0.18 + 0.22 * voice_energy);
+    let fr = r * (0.050 + 0.042 * voice_energy);
 
     let (curves, th) = if let Some((loud, tone, vph)) = voice {
         (
-            Some(voice_curves3(w as usize, loud, tone, vph)),
-            r * (0.145 + 0.075 * loud.clamp(0.0, 1.0)),
+            Some(voice_curves(w as usize, loud, tone, vph)),
+            r * (0.17 + 0.08 * loud.clamp(0.0, 1.0)),
         )
     } else {
-        (None, r * (0.145 + 0.075 * lvl))
+        (None, r * (0.17 + 0.10 * lvl))
     };
 
     let ld_len = (0.45_f32 * 0.45 + 0.60 * 0.60 + 0.66 * 0.66).sqrt();
@@ -291,31 +275,26 @@ fn render_pixels<F>(
                 }
             }
 
-            let (c1, c2, c3) = if let Some((ref m1, ref m2, ref m3)) = curves {
+            let (c1, c2) = if let Some((ref m1, ref m2)) = curves {
                 let xi = x as usize;
-                (
-                    m1[xi] * r,
-                    m2[xi] * r - r * 0.17,
-                    m3[xi] * r + r * 0.17,
-                )
+                (m1[xi] * r, m2[xi] * r - r * 0.16)
             } else {
                 (
                     amp * (uvx * 2.2 - t * 1.05).sin() + amp * 0.36 * (uvx * 3.8 + t * 0.65).sin(),
-                    amp * 0.68 * (uvx * 2.8 + t * 0.80 + 1.7).sin() - r * 0.17,
-                    amp * 0.48 * (uvx * 3.5 - t * 1.15 + 3.2).sin() + r * 0.17,
+                    amp * 0.72 * (uvx * 2.8 + t * 0.80 + 1.7).sin() - r * 0.16,
                 )
             };
 
             // Strand 1: Primary sleek Eqho sapphire ribbon with subtle ambient hue drift & edge dispersion.
             let y1 = uvy - c1;
-            let th1 = th * mix(1.0, 0.86, light);
+            let th1 = th * mix(1.0, 0.88, light);
             let b1 = [gs(y1 - fr, th1), gs(y1, th1), gs(y1 + fr, th1)];
-            let dark_scale1 = (1.0 - light) * (0.78 + 0.15 * voice_energy);
+            let dark_scale1 = (1.0 - light) * (0.80 + 0.12 * voice_energy);
             col[0] += b1[0] * mix(0.22, 0.34, hue_wave) * dark_scale1;
             col[1] += b1[1] * mix(0.50, 0.64, 1.0 - hue_wave) * dark_scale1;
             col[2] += b1[2] * 1.000 * dark_scale1;
             if light > 0.0 {
-                let ls1 = light * 0.60 * (0.90 + 0.10 * voice_energy);
+                let ls1 = light * 0.64 * (0.90 + 0.10 * voice_energy);
                 let s1_rgb = mix3([0.085, 0.280, 0.660], [0.155, 0.345, 0.715], hue_wave);
                 col = paint3(
                     col,
@@ -328,37 +307,20 @@ fn render_pixels<F>(
                 col = mix3(col, [0.110, 0.560, 0.820], fringe_lo.clamp(0.0, 0.50));
             }
 
-            // Strand 2: Medium secondary cerulean wave suspended inside the ice-blue body.
+            // Strand 2: Secondary cyan-cerulean wave suspended cleanly inside the capsule.
             let y2 = uvy - c2;
-            let th2 = th * mix(0.56, 0.48, light);
+            let th2 = th * mix(0.55, 0.50, light);
             let b2 = [gs(y2 + fr, th2), gs(y2, th2), gs(y2 - fr, th2)];
-            let dark_scale2 = (1.0 - light) * (0.34 + 0.12 * voice_energy);
-            col[0] += b2[0] * 0.360 * dark_scale2;
-            col[1] += b2[1] * 0.860 * dark_scale2;
+            let dark_scale2 = (1.0 - light) * (0.35 + 0.10 * voice_energy);
+            col[0] += b2[0] * 0.450 * dark_scale2;
+            col[1] += b2[1] * 0.850 * dark_scale2;
             col[2] += b2[2] * 1.000 * dark_scale2;
             if light > 0.0 {
-                let ls2 = light * 0.44 * (0.88 + 0.12 * voice_energy);
+                let ls2 = light * 0.48 * (0.88 + 0.12 * voice_energy);
                 col = paint3(
                     col,
-                    [0.145, 0.505, 0.775],
+                    [0.145, 0.520, 0.800],
                     [b2[0] * ls2, b2[1] * ls2, b2[2] * ls2],
-                );
-            }
-
-            // Strand 3: Fine slate-indigo harmonic accent ribbon.
-            let y3 = uvy - c3;
-            let th3 = th * mix(0.35, 0.30, light);
-            let b3 = [gs(y3 - fr * 0.80, th3), gs(y3, th3), gs(y3 + fr * 0.80, th3)];
-            let dark_scale3 = (1.0 - light) * (0.20 + 0.12 * voice_energy);
-            col[0] += b3[0] * 0.540 * dark_scale3;
-            col[1] += b3[1] * 0.440 * dark_scale3;
-            col[2] += b3[2] * 1.000 * dark_scale3;
-            if light > 0.0 {
-                let ls3 = light * 0.30 * (0.85 + 0.15 * voice_energy);
-                col = paint3(
-                    col,
-                    [0.295, 0.355, 0.715],
-                    [b3[0] * ls3, b3[1] * ls3, b3[2] * ls3],
                 );
             }
 
