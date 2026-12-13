@@ -96,6 +96,7 @@ class PlayBillingEntitlementProvider(
                 .enableOneTimeProducts()
                 .build()
         )
+        .enableAutoServiceReconnection()
         .build()
 
     @Volatile
@@ -249,14 +250,26 @@ class PlayBillingEntitlementProvider(
             .setProductList(listOf(product))
             .build()
 
-        billingClient.queryProductDetailsAsync(params) { billingResult, productDetailsList ->
+        billingClient.queryProductDetailsAsync(params) { billingResult, queryResult ->
             if (billingResult.responseCode == BillingClient.BillingResponseCode.OK) {
+                val productDetailsList = queryResult.productDetailsList
                 val matched = productDetailsList.firstOrNull {
                     it.productId == EqhoBillingConfig.PRODUCT_ID_UNLIMITED
                 }
+                if (matched == null && queryResult.unfetchedProductList.isNotEmpty()) {
+                    val reason = queryResult.unfetchedProductList.joinToString {
+                        "${it.productId}:${it.statusCode}"
+                    }
+                    EqhoDiagnostics.record(
+                        "Billing",
+                        "Unfetched Play products: $reason",
+                        DiagnosticLevel.WARN
+                    )
+                }
                 cachedProductDetails = matched
-                val livePrice = matched?.oneTimePurchaseOfferDetails?.formattedPrice
-                    ?.takeIf { it.isNotBlank() }
+                val primaryOffer = matched?.oneTimePurchaseOfferDetailsList?.firstOrNull()
+                    ?: matched?.oneTimePurchaseOfferDetails
+                val livePrice = primaryOffer?.formattedPrice?.takeIf { it.isNotBlank() }
                 if (livePrice != null) {
                     prefs.edit().putString(KEY_CACHED_PRICE, livePrice).apply()
                 }
@@ -333,8 +346,15 @@ class PlayBillingEntitlementProvider(
     }
 
     private fun launchBillingFlowInternal(activity: Activity, details: ProductDetails) {
+        val offerToken = (details.oneTimePurchaseOfferDetailsList?.firstOrNull()
+            ?: details.oneTimePurchaseOfferDetails)?.offerToken
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
+            .apply {
+                if (!offerToken.isNullOrBlank()) {
+                    setOfferToken(offerToken)
+                }
+            }
             .build()
         val flowParams = BillingFlowParams.newBuilder()
             .setProductDetailsParamsList(listOf(productParams))
