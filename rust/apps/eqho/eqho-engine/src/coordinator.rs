@@ -59,8 +59,9 @@ enum InjectError {
     Platform(String),
 }
 
-/// Minimum interval between gentle periodic wrong-language alert beeps during a session.
-const WRONG_LANGUAGE_BEEP_INTERVAL: Duration = Duration::from_secs(4);
+/// Minimum interval between gentle periodic wrong-language alert chimes during a session
+/// (~2.0s in Batch mode / ~2.25s in Live mode, accounting for VAD partial ticks).
+const WRONG_LANGUAGE_BEEP_INTERVAL: Duration = Duration::from_millis(1900);
 /// Safety cap on per-session saved voice audio (30 minutes at 16 kHz mono).
 const MAX_SAVED_RECORDING_SAMPLES: usize = SAMPLE_RATE * 30 * 60;
 

@@ -4,6 +4,9 @@ use std::f32::consts::PI;
 
 pub const CHIME_SAMPLE_RATE: u32 = 44_100;
 pub const CHIME_VOLUME: f32 = 0.06;
+/// Peak amplitude for the exponential-decay wrong-language alert chime (matched in perceived RMS
+/// loudness to the wider Hann-enveloped start/stop chimes so it stays audible while speaking).
+pub const WRONG_LANGUAGE_CHIME_VOLUME: f32 = 0.09;
 
 pub fn synthesize_tone(freq_hz: f32, duration_s: f32) -> Vec<f32> {
     let n = (CHIME_SAMPLE_RATE as f32 * duration_s) as usize;
@@ -37,15 +40,55 @@ pub fn stop_chime() -> Vec<f32> {
     out
 }
 
-/// Gentle two-tap alert cue (E5 -> C5 with a crisp short pause) played periodically when Eqho
-/// detects high-confidence speech in a different language than selected.
+/// Soft liquid-glass sonar echo triple-blip (F5 with 2.5 Hz airy chorus detune and decaying echo
+/// repeats) played periodically when Eqho detects high-confidence speech in a different language
+/// than selected.
 pub fn wrong_language_chime() -> Vec<f32> {
-    let mut out = synthesize_tone(659.25, 0.075);
-    let gap_samples = (CHIME_SAMPLE_RATE as f32 * 0.045) as usize;
-    out.extend(std::iter::repeat_n(0.0_f32, gap_samples));
-    out.extend_from_slice(&synthesize_tone(523.25, 0.095));
-    for sample in &mut out {
-        *sample *= 0.90;
+    const FREQ_HZ: f32 = 698.46;
+    const DETUNE_HZ: f32 = 2.5;
+    const PIPS: [(f32, f32, f32); 3] = [
+        (0.000, 0.150, 0.95),
+        (0.125, 0.150, 0.72),
+        (0.250, 0.190, 0.48),
+    ];
+
+    let sr = CHIME_SAMPLE_RATE as f32;
+    let total_len = PIPS
+        .iter()
+        .map(|&(start_s, dur_s, _)| (sr * start_s) as usize + (sr * dur_s) as usize)
+        .max()
+        .unwrap_or(0);
+    let mut out = vec![0.0_f32; total_len];
+
+    for &(start_s, dur_s, gain) in &PIPS {
+        let offset = (sr * start_s) as usize;
+        let n = (sr * dur_s) as usize;
+        for i in 0..n {
+            let t = i as f32 / sr;
+            let atk = 1.0 - (-t / 0.005).exp();
+            let env = atk * (-22.0 * t).exp();
+            let sig = 0.50 * (2.0 * PI * FREQ_HZ * t).sin()
+                + 0.50 * (2.0 * PI * (FREQ_HZ + DETUNE_HZ) * t).sin();
+            out[offset + i] += sig * env * gain;
+        }
+    }
+
+    // 3 ms linear tail taper so the final sample lands cleanly on zero without any click.
+    let fade_n = ((sr * 0.003) as usize).min(out.len());
+    if fade_n > 1 {
+        let start = out.len() - fade_n;
+        let denom = (fade_n - 1) as f32;
+        for i in 0..fade_n {
+            out[start + i] *= 1.0 - (i as f32 / denom);
+        }
+    }
+
+    let peak = out.iter().copied().map(f32::abs).fold(0.0_f32, f32::max);
+    if peak > 0.0 {
+        let scale = WRONG_LANGUAGE_CHIME_VOLUME / peak;
+        for sample in &mut out {
+            *sample *= scale;
+        }
     }
     out
 }
@@ -68,8 +111,13 @@ mod tests {
 
         let warn = wrong_language_chime();
         assert!(!warn.is_empty());
-        assert!(warn.iter().all(|&s| s.abs() <= CHIME_VOLUME + 1e-6));
+        assert!(
+            warn.iter()
+                .all(|&s| s.abs() <= WRONG_LANGUAGE_CHIME_VOLUME + 1e-6)
+        );
+        let warn_peak = warn.iter().copied().map(f32::abs).fold(0.0_f32, f32::max);
+        assert!((warn_peak - WRONG_LANGUAGE_CHIME_VOLUME).abs() < 1e-5);
         assert!(warn[0].abs() < 1e-6);
-        assert!(warn[warn.len() - 1].abs() < 1e-4);
+        assert!(warn[warn.len() - 1].abs() < 1e-6);
     }
 }
