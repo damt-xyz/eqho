@@ -40,6 +40,54 @@ component InfoHoverBadge inherits Rectangle {
     }
 }
 
+// Compact square refresh icon button for the Microphone selector (keeps long mic names readable).
+component MicRefreshButton inherits Rectangle {
+    callback clicked();
+
+    property <string> tip: "Refresh microphones";
+
+    width: 32px * Theme.scale;
+    height: 32px * Theme.scale;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 9px * Theme.scale;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.text-muted : Theme.border;
+    background: touch.pressed ? Theme.button-outline-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : Theme.dark ? #FFFFFF08 : Theme.surface;
+
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-action-default => { root.clicked(); }
+
+    PhIcon {
+        glyph: Icons.retry;
+        size: 15px;
+        icon-color: touch.has-hover ? Theme.text : Theme.text-muted;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover) {
+                HoverTooltip.text = root.tip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tip) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            HoverTooltip.visible = false;
+            root.clicked();
+        }
+    }
+}
+
 export component GeneralTab inherits Rectangle {
     in property <length> window-height: 560px;
 
@@ -75,7 +123,6 @@ export component GeneralTab inherits Rectangle {
     in-out property <bool> history-enabled: true;
     in-out property <bool> save-voice-recordings: false;
     in-out property <int> delivery-mode-index: 0;
-    in-out property <int> paste-mode-index: 0;
 
     callback mic-selected(int);
     callback refresh-mics();
@@ -99,7 +146,6 @@ export component GeneralTab inherits Rectangle {
     callback history-enabled-toggled(bool);
     callback save-voice-recordings-toggled(bool);
     callback delivery-mode-changed(int);
-    callback paste-mode-changed(int);
 
     property <bool> two-col: root.width >= 760px;
     property <string> sensitivity-label: (root.vad-sensitivity-pct <= 80 ? "Low" : root.vad-sensitivity-pct >= 140 ? "High" : "Normal")
@@ -138,111 +184,115 @@ export component GeneralTab inherits Rectangle {
         padding-right: 6px;
         spacing: Theme.space-10;
 
-        // Left column: compact pinned quick settings rail (scales cleanly with UI zoom)
-        VerticalLayout {
+        // Left column: compact quick settings rail (scales and scrolls cleanly at any zoom)
+        ScrollArea {
             width: Math.clamp(
                 (parent.width - 42px) * 0.38,
                 Math.min(280px * Theme.scale, (parent.width - 42px) * 0.44),
                 460px * Theme.scale
             );
             horizontal-stretch: 0;
-            padding-top: Theme.space-16;
-            padding-bottom: Theme.space-16;
-            spacing: Theme.space-10;
-            alignment: start;
+            height: parent.height;
 
-            SectionCard {
-                title: "AUDIO INPUT";
-                StackedSettingRow {
-                    label: "Microphone";
-                    help: "Select your input device";
-                    HorizontalLayout {
-                        spacing: Theme.space-8;
-                        Dropdown {
-                            horizontal-stretch: 1;
-                            model: root.mic-names;
-                            current-index <=> root.mic-index;
-                            window-height: root.window-height;
-                            accessible-name: "Microphone";
-                            selected(i) => { root.mic-selected(i); }
-                        }
-                        Button {
-                            horizontal-stretch: 0;
-                            text: "Refresh";
-                            kind: ButtonKind.outline;
-                            clicked => { root.refresh-mics(); }
-                        }
-                    }
-                }
-                Slider {
-                    label: "Mic Sensitivity";
-                    value-text: root.sensitivity-label;
-                    value <=> root.vad-sensitivity-pct;
-                    minimum: 50;
-                    maximum: 200;
-                    step: 10;
-                    edited(v) => { root.vad-sensitivity-changed(v); }
-                }
-            }
+            VerticalLayout {
+                padding-top: Theme.space-16;
+                padding-bottom: Theme.space-16;
+                padding-right: 4px;
+                spacing: Theme.space-10;
+                alignment: start;
 
-            SectionCard {
-                title: "HOTKEY";
-                StackedSettingRow {
-                    label: "Global Hotkey";
-                    help: "Press to activate/deactivate dictation";
-                    Rectangle {
-                        height: 36px * Theme.scale;
-                        border-radius: 9px * Theme.scale;
-                        background: root.hotkey-capturing ? Theme.accent-muted : Theme.surface-tertiary;
-                        border-width: 1px;
-                        border-color: root.hotkey-capturing ? Theme.accent-line : Theme.border;
-
-                        accessible-role: button;
-                        accessible-label: "Global Hotkey";
-                        accessible-action-default => {
-                            if (root.hotkey-capturing) {
-                                root.cancel-hotkey-capture();
-                            } else {
-                                root.start-hotkey-capture();
+                SectionCard {
+                    title: "AUDIO INPUT";
+                    StackedSettingRow {
+                        label: "Microphone";
+                        help: "Select your input device";
+                        HorizontalLayout {
+                            spacing: Theme.space-8;
+                            Dropdown {
+                                horizontal-stretch: 1;
+                                min-width: 0px;
+                                preferred-width: 0px;
+                                model: root.mic-names;
+                                current-index <=> root.mic-index;
+                                window-height: root.window-height;
+                                accessible-name: "Microphone";
+                                selected(i) => { root.mic-selected(i); }
+                            }
+                            MicRefreshButton {
+                                clicked => { root.refresh-mics(); }
                             }
                         }
+                    }
+                    Slider {
+                        label: "Mic Sensitivity";
+                        value-text: root.sensitivity-label;
+                        value <=> root.vad-sensitivity-pct;
+                        minimum: 50;
+                        maximum: 200;
+                        step: 10;
+                        edited(v) => { root.vad-sensitivity-changed(v); }
+                    }
+                }
 
-                        Text {
-                            text: root.hotkey-capturing ? "Press your new keys…" : root.hotkey-display;
-                            font-size: Theme.font-size-lg;
-                            font-weight: 700;
-                            color: root.hotkey-capturing ? Theme.text : Theme.accent-text;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
+                SectionCard {
+                    title: "HOTKEY";
+                    StackedSettingRow {
+                        label: "Global Hotkey";
+                        help: "Press to activate/deactivate dictation";
+                        Rectangle {
+                            height: 36px * Theme.scale;
+                            border-radius: 9px * Theme.scale;
+                            background: root.hotkey-capturing ? Theme.accent-muted : Theme.surface-tertiary;
+                            border-width: 1px;
+                            border-color: root.hotkey-capturing ? Theme.accent-line : Theme.border;
 
-                        TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => {
+                            accessible-role: button;
+                            accessible-label: "Global Hotkey";
+                            accessible-action-default => {
                                 if (root.hotkey-capturing) {
                                     root.cancel-hotkey-capture();
                                 } else {
-                                    hotkey-capture-scope.focus();
                                     root.start-hotkey-capture();
                                 }
                             }
+
+                            Text {
+                                text: root.hotkey-capturing ? "Press your new keys…" : root.hotkey-display;
+                                font-size: Theme.font-size-lg;
+                                font-weight: 700;
+                                color: root.hotkey-capturing ? Theme.text : Theme.accent-text;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    if (root.hotkey-capturing) {
+                                        root.cancel-hotkey-capture();
+                                    } else {
+                                        hotkey-capture-scope.focus();
+                                        root.start-hotkey-capture();
+                                    }
+                                }
+                            }
+                        }
+                        if root.hotkey-capturing : Text {
+                            text: "Esc to cancel";
+                            font-size: Theme.font-size-xs;
+                            color: Theme.text-muted;
                         }
                     }
-                    Text {
-                        text: root.hotkey-capturing ? "Esc to cancel" : "Click to change";
-                        font-size: Theme.font-size-xs;
-                        color: Theme.text-muted;
-                    }
-                }
 
-                StackedSettingRow {
-                    label: "Hotkey Mode";
-                    help: "Toggle on/off or hold to talk";
-                    TabList {
-                        items: ["Toggle", "Hold"];
-                        selected <=> root.hotkey-mode-index;
-                        accessible-name: "Hotkey Mode";
-                        picked(i) => { root.hotkey-mode-changed(i); }
+                    StackedSettingRow {
+                        label: "Hotkey Mode";
+                        help: "Toggle on/off or hold to talk";
+                        TabList {
+                            items: ["Toggle", "Hold"];
+                            selected <=> root.hotkey-mode-index;
+                            accessible-name: "Hotkey Mode";
+                            picked(i) => { root.hotkey-mode-changed(i); }
+                        }
                     }
                 }
             }
@@ -522,24 +572,16 @@ export component GeneralTab inherits Rectangle {
                             toggled(v) => { root.save-voice-recordings-toggled(v); }
                         }
                     }
-                    StackedSettingRow {
-                        label: "Delivery Mode";
-                        help: "Paste all at once when you stop (Batch), or phrase by phrase while speaking (Live)";
-                        TabList {
-                            items: ["Batch", "Live"];
-                            selected <=> root.delivery-mode-index;
-                            accessible-name: "Delivery Mode";
-                            picked(i) => { root.delivery-mode-changed(i); }
-                        }
-                    }
-                    StackedSettingRow {
-                        label: "Paste Mode";
-                        help: "How dictated text enters the active app";
-                        TabList {
-                            items: ["Clipboard", "Typing"];
-                            selected <=> root.paste-mode-index;
-                            accessible-name: "Paste Mode";
-                            picked(i) => { root.paste-mode-changed(i); }
+                    CompactRow {
+                        label: "Live Stream";
+                        help: "Words appear as you speak";
+                        Toggle {
+                            checked: root.delivery-mode-index == 1;
+                            accessible-name: "Live Stream";
+                            toggled(v) => {
+                                root.delivery-mode-index = v ? 1 : 0;
+                                root.delivery-mode-changed(v ? 1 : 0);
+                            }
                         }
                     }
                 }
@@ -565,16 +607,15 @@ export component GeneralTab inherits Rectangle {
                         spacing: Theme.space-8;
                         Dropdown {
                             horizontal-stretch: 1;
+                            min-width: 0px;
+                            preferred-width: 0px;
                             model: root.mic-names;
                             current-index <=> root.mic-index;
                             window-height: root.window-height;
                             accessible-name: "Microphone";
                             selected(i) => { root.mic-selected(i); }
                         }
-                        Button {
-                            horizontal-stretch: 0;
-                            text: "Refresh";
-                            kind: ButtonKind.outline;
+                        MicRefreshButton {
                             clicked => { root.refresh-mics(); }
                         }
                     }
@@ -621,8 +662,8 @@ export component GeneralTab inherits Rectangle {
                             }
                         }
                     }
-                    Text {
-                        text: root.hotkey-capturing ? "Esc to cancel" : "Click to change";
+                    if root.hotkey-capturing : Text {
+                        text: "Esc to cancel";
                         font-size: Theme.font-size-xs;
                         color: Theme.text-muted;
                     }
@@ -875,6 +916,15 @@ export component GeneralTab inherits Rectangle {
                     }
                 }
                 CompactRow {
+                    label: "Wrong-Language Alert";
+                    help: "Play a soft sonar alert every ~2s if your speech doesn't match the selected language";
+                    Toggle {
+                        checked <=> root.wrong-language-alert;
+                        accessible-name: "Wrong-Language Alert";
+                        toggled(v) => { root.wrong-language-alert-toggled(v); }
+                    }
+                }
+                CompactRow {
                     label: "Save History";
                     help: "Keep local transcripts in the History tab";
                     Toggle {
@@ -883,24 +933,25 @@ export component GeneralTab inherits Rectangle {
                         toggled(v) => { root.history-enabled-toggled(v); }
                     }
                 }
-                StackedSettingRow {
-                    label: "Delivery Mode";
-                    help: "Paste all at once when you stop (Batch), or phrase by phrase while speaking (Live)";
-                    TabList {
-                        items: ["Batch", "Live"];
-                        selected <=> root.delivery-mode-index;
-                        accessible-name: "Delivery Mode";
-                        picked(i) => { root.delivery-mode-changed(i); }
+                CompactRow {
+                    label: "Save Voice Recordings";
+                    help: "Keep a local WAV recording per dictation to replay or re-transcribe later";
+                    Toggle {
+                        checked <=> root.save-voice-recordings;
+                        accessible-name: "Save Voice Recordings";
+                        toggled(v) => { root.save-voice-recordings-toggled(v); }
                     }
                 }
-                StackedSettingRow {
-                    label: "Paste Mode";
-                    help: "How dictated text enters the active app";
-                    TabList {
-                        items: ["Clipboard", "Typing"];
-                        selected <=> root.paste-mode-index;
-                        accessible-name: "Paste Mode";
-                        picked(i) => { root.paste-mode-changed(i); }
+                CompactRow {
+                    label: "Live Stream";
+                    help: "Words appear as you speak";
+                    Toggle {
+                        checked: root.delivery-mode-index == 1;
+                        accessible-name: "Live Stream";
+                        toggled(v) => {
+                            root.delivery-mode-index = v ? 1 : 0;
+                            root.delivery-mode-changed(v ? 1 : 0);
+                        }
                     }
                 }
             }

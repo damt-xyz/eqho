@@ -728,7 +728,7 @@ export component TopBar inherits Rectangle {
                                 PhIcon {
                                     glyph: nav-item.id == "general" ? Icons.mic
                                         : nav-item.id == "models" ? Icons.models
-                                        : nav-item.id == "transcribe" ? Icons.file-audio
+                                        : nav-item.id == "transcribe" ? Icons.waveform
                                         : Icons.history;
                                     size: 15px;
                                     icon-color: Theme.on-accent;
@@ -1103,6 +1103,34 @@ export component FlagDropdown inherits Rectangle {
         }
     }
 
+    pure function first-match-index(q: string) -> int {
+        let n = root.model.length;
+        if (q == "") { return root.hl; }
+        if (n > 0 && root.matches-query(root.model[0].label, root.model[0].code, q)) { return 0; }
+        if (n > 1 && root.matches-query(root.model[1].label, root.model[1].code, q)) { return 1; }
+        if (n > 2 && root.matches-query(root.model[2].label, root.model[2].code, q)) { return 2; }
+        if (n > 3 && root.matches-query(root.model[3].label, root.model[3].code, q)) { return 3; }
+        if (n > 4 && root.matches-query(root.model[4].label, root.model[4].code, q)) { return 4; }
+        if (n > 5 && root.matches-query(root.model[5].label, root.model[5].code, q)) { return 5; }
+        if (n > 6 && root.matches-query(root.model[6].label, root.model[6].code, q)) { return 6; }
+        if (n > 7 && root.matches-query(root.model[7].label, root.model[7].code, q)) { return 7; }
+        if (n > 8 && root.matches-query(root.model[8].label, root.model[8].code, q)) { return 8; }
+        if (n > 9 && root.matches-query(root.model[9].label, root.model[9].code, q)) { return 9; }
+        if (n > 10 && root.matches-query(root.model[10].label, root.model[10].code, q)) { return 10; }
+        if (n > 11 && root.matches-query(root.model[11].label, root.model[11].code, q)) { return 11; }
+        if (n > 12 && root.matches-query(root.model[12].label, root.model[12].code, q)) { return 12; }
+        if (n > 13 && root.matches-query(root.model[13].label, root.model[13].code, q)) { return 13; }
+        if (n > 14 && root.matches-query(root.model[14].label, root.model[14].code, q)) { return 14; }
+        if (n > 15 && root.matches-query(root.model[15].label, root.model[15].code, q)) { return 15; }
+        if (n > 16 && root.matches-query(root.model[16].label, root.model[16].code, q)) { return 16; }
+        if (n > 17 && root.matches-query(root.model[17].label, root.model[17].code, q)) { return 17; }
+        if (n > 18 && root.matches-query(root.model[18].label, root.model[18].code, q)) { return 18; }
+        if (n > 19 && root.matches-query(root.model[19].label, root.model[19].code, q)) { return 19; }
+        if (n > 20 && root.matches-query(root.model[20].label, root.model[20].code, q)) { return 20; }
+        if (n > 21 && root.matches-query(root.model[21].label, root.model[21].code, q)) { return 21; }
+        return -1;
+    }
+
     function open-popup() {
         if (!root.enabled || root.model.length == 0) { return; }
         root.search-query = "";
@@ -1248,11 +1276,15 @@ export component FlagDropdown inherits Rectangle {
                         vertical-stretch: 0;
                         background: Theme.surface-tertiary;
 
+                        TouchArea {
+                            mouse-cursor: text;
+                            clicked => { search-input.focus(); }
+                        }
+
                         HorizontalLayout {
                             padding-left: 10px;
                             padding-right: 8px;
                             spacing: 7px;
-                            alignment: start;
 
                             // Phosphor magnifying glass icon
                             VerticalLayout {
@@ -1267,11 +1299,13 @@ export component FlagDropdown inherits Rectangle {
 
                             Rectangle {
                                 horizontal-stretch: 1;
-                                height: parent.height;
+                                min-width: 0px;
+                                height: 36px;
                                 clip: true;
 
                                 if root.search-query == "" : Text {
                                     x: 0px;
+                                    y: 0px;
                                     width: parent.width;
                                     height: parent.height;
                                     text: "Search language…";
@@ -1283,6 +1317,7 @@ export component FlagDropdown inherits Rectangle {
 
                                 search-input := TextInput {
                                     x: 0px;
+                                    y: 0px;
                                     width: parent.width;
                                     height: parent.height;
                                     text <=> root.search-query;
@@ -1295,8 +1330,9 @@ export component FlagDropdown inherits Rectangle {
                                         root.scroll-y = 0px;
                                     }
                                     accepted => {
-                                        if (root.search-query == "") {
-                                            root.pick(root.hl);
+                                        let m = root.first-match-index(root.search-query.to-lowercase());
+                                        if (m >= 0) {
+                                            root.pick(m);
                                             popup.close();
                                             focus.focus();
                                         }
@@ -1395,10 +1431,10 @@ export component FlagDropdown inherits Rectangle {
                                         padding-left: 8px;
                                         padding-right: 6px;
                                         spacing: 8px;
-                                        alignment: start;
 
                                         if item.flag.width > 0 : VerticalLayout {
                                             alignment: center;
+                                            horizontal-stretch: 0;
                                             Image {
                                                 source: item.flag;
                                                 width: 21px;
@@ -1449,8 +1485,8 @@ export component FlagDropdown inherits Rectangle {
                                                         : transparent;
                                                     stroke: (item.is_favorite || star-touch.has-hover)
                                                         ? (Theme.dark ? #FBBF24 : #D97706)
-                                                        : Theme.text-muted;
-                                                    stroke-width: 1.8px;
+                                                        : Theme.text-subtle;
+                                                    stroke-width: item.is_favorite ? 1.1px : 0.9px;
                                                 }
 
                                                 star-touch := TouchArea {

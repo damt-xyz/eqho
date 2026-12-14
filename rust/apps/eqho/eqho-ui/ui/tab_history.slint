@@ -97,7 +97,7 @@ export component PlusTargetButton inherits Rectangle {
     in property <bool> active: false;
     callback clicked();
 
-    property <string> tip: "Add writer/reader app or document format";
+    property <string> tip: "Add app or format";
 
     width: 31px * Theme.scale;
     height: 31px * Theme.scale;
@@ -293,13 +293,13 @@ export component ExportTargetsPickerCard inherits Rectangle {
             VerticalLayout {
                 spacing: 2px;
                 Text {
-                    text: "Send to Writer / Reader Apps";
+                    text: "Export Apps & Formats";
                     font-size: Theme.font-size-base;
                     font-weight: 600;
                     color: Theme.text;
                 }
                 Text {
-                    text: "Word (.docx) is built in. Add quick formats or pick any writer/reader app (text editors like Notepad++ auto-use .txt):";
+                    text: "Word (.docx) is built in. Add formats or apps (text editors auto-use .txt).";
                     font-size: Theme.font-size-xs;
                     color: Theme.text-muted;
                     wrap: word-wrap;
@@ -355,7 +355,7 @@ export component ExportTargetsPickerCard inherits Rectangle {
                 accessible-name: "Document format for custom app";
             }
             Button {
-                text: "Choose Writer / Reader App…";
+                text: "Choose App…";
                 kind: ButtonKind.accent;
                 clicked => {
                     root.pick-custom-export-app(
@@ -486,13 +486,19 @@ export component HistoryTab inherits Rectangle {
     property <int> active-filter-count:
         (root.history-period-index != 0 ? 1 : 0) + (root.history-model-index != 0 ? 1 : 0);
 
-    ScrollArea {
+    VerticalLayout {
         width: parent.width;
         height: parent.height;
+        spacing: 0px;
 
+        // Sticky top region: search + toolbar icons, Filter popover, Export Apps panel, confirmations, count
         VerticalLayout {
-            padding: Theme.space-16;
-            spacing: Theme.space-12;
+            vertical-stretch: 0;
+            padding-left: Theme.space-16;
+            padding-right: Theme.space-16;
+            padding-top: Theme.space-16;
+            padding-bottom: Theme.space-10;
+            spacing: Theme.space-10;
 
             // Quiet, compact toolbar: Search + Filter icon + Trash icon + Export icon + Clear icon
             if !root.showing-trash : HorizontalLayout {
@@ -780,6 +786,25 @@ export component HistoryTab inherits Rectangle {
                     color: Theme.accent-text;
                 }
             }
+        }
+
+        // Hairline divider separating sticky controls from scrollable transcripts
+        Rectangle {
+            height: 1px;
+            vertical-stretch: 0;
+            background: Theme.border-subtle;
+        }
+
+        // Scrollable transcripts list
+        ScrollArea {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                padding-left: Theme.space-16;
+                padding-right: Theme.space-16;
+                padding-top: Theme.space-12;
+                padding-bottom: Theme.space-16;
+                spacing: Theme.space-12;
 
             // Empty state
             if root.history-rows.length == 0 : SectionCard {
@@ -1193,6 +1218,7 @@ export component HistoryTab inherits Rectangle {
                         }
                     }
                 }
+            }
             }
         }
     }

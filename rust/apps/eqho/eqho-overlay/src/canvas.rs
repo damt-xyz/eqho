@@ -320,7 +320,7 @@ impl PremulCanvas {
             for i in 0..10 {
                 let (x0, y0) = pts[i];
                 let (x1, y1) = pts[(i + 1) % 10];
-                self.stroke_segment(x0, y0, x1, y1, 1.05, color);
+                self.stroke_segment(x0, y0, x1, y1, 0.80, color);
             }
             return;
         }

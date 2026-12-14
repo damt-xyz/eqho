@@ -24,7 +24,8 @@ use eqho_core::modelstore::{
 };
 use eqho_core::proofread::{PROOFREAD_MODELS, proofread_model_path};
 use eqho_core::settings::{
-    CrashReportsConsent, ExportTarget, MAX_EXPORT_TARGETS, Settings, supported_language_name,
+    CrashReportsConsent, ExportTarget, MAX_EXPORT_TARGETS, Settings, is_english_only_model,
+    supported_language_name,
 };
 use eqho_core::vad::level_meter;
 use eqho_engine::{DictationCoordinator, DictationSessionStats, UiEventSink};
@@ -44,7 +45,8 @@ use eqho_ui::{
     build_language_options_with_favorites, build_model_cards_for_specs,
     build_onboarding_model_options_for_specs, build_proofread_model_cards_for_specs,
     build_transcribe_language_options, build_transcribe_model_options, build_transcribe_rows,
-    dashboard_window_title, delivery_mode_index, delivery_mode_key, engine_backend_key,
+    dashboard_window_title, default_transcribe_language_index, delivery_mode_index,
+    delivery_mode_key, engine_backend_key,
     filter_history_entries_with_model, filter_speech_model_cards, format_active_driver_display,
     group_speech_model_cards, history_trash_days_value, language_code_for_index_with_favorites,
     language_index_for_code_with_favorites, language_warning_text_for_specs, model_short_name,
@@ -1281,6 +1283,10 @@ impl AppController {
                 .unwrap_or("English")
                 .into(),
         );
+        dash.set_language_index(language_index_for_code_with_favorites(
+            &s.language,
+            &s.favorite_languages,
+        ));
         dash.set_transcribe_model_options(ModelRc::new(VecModel::from(
             build_transcribe_model_options(&cached)
                 .into_iter()
@@ -1294,6 +1300,11 @@ impl AppController {
                 .map(SharedString::from)
                 .collect::<Vec<_>>(),
         )));
+        if is_english_only_model(&s.model_size) {
+            let en_tr_idx =
+                default_transcribe_language_index(&s.model_size, &s.favorite_languages);
+            dash.set_transcribe_language_index(en_tr_idx);
+        }
         let tr_lang_code = transcribe_language_code_for_index(
             dash.get_transcribe_language_index(),
             &s.favorite_languages,
@@ -1624,6 +1635,10 @@ impl AppController {
                         let updated_settings = {
                             let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
                             s.model_size = model_key.clone();
+                            if is_english_only_model(&model_key) && s.language != "en" {
+                                s.language = "en".to_owned();
+                                s.record_recent_language("en");
+                            }
                             let _ = s.save_to_path(&settings_path);
                             s.clone()
                         };
@@ -2377,7 +2392,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_quality_selected(move |tier_idx| {
-            let (lang, model_key, is_cached) = {
+            let (model_key, is_cached) = {
                 let c = ctrl_w.borrow();
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 let lang = s.language.clone();
@@ -2386,7 +2401,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     eqho_ui::quality_tier_model_key_for_hardware(&lang, tier_idx, use_gpu).to_owned();
                 let model_dir = s.resolve_model_dir();
                 let cached = is_speech_model_cached(&model_dir, &key);
-                (lang, key, cached)
+                (key, cached)
             };
             if is_cached {
                 // If another model was downloading, cancel it immediately so switching Quality
@@ -2404,20 +2419,37 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     }
                 }
                 let c = ctrl_w.borrow();
-                {
+                let (effective_lang, lang_changed, was_en_only) = {
                     let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    let prev_en = is_english_only_model(&s.model_size);
                     s.model_size = model_key.clone();
-                }
+                    let changed = is_english_only_model(&model_key) && s.language != "en";
+                    if changed {
+                        s.language = "en".to_owned();
+                        s.record_recent_language("en");
+                    }
+                    (s.language.clone(), changed, prev_en)
+                };
                 {
                     let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
                     snap.downloading_key = None;
                     snap.loading_key = Some(model_key.clone());
                 }
                 c.save_settings(false);
+                if lang_changed {
+                    c.apply_theme_and_overlay();
+                }
+                if was_en_only
+                    && !is_english_only_model(&model_key)
+                    && let Some(d) = dash_w.upgrade()
+                {
+                    d.set_transcribe_language_index(0);
+                }
                 c.refresh_models();
                 if let Some(d) = dash_w.upgrade() {
                     d.set_language_warning(
-                        language_warning_text_for_specs(&lang, &model_key, c.hw_specs).into(),
+                        language_warning_text_for_specs(&effective_lang, &model_key, c.hw_specs)
+                            .into(),
                     );
                 }
                 let coord = c.coordinator.clone();
@@ -2617,10 +2649,16 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_select_model(move |key| {
             let c = ctrl_w.borrow();
-            let lang = {
+            let (lang, lang_changed, was_en_only) = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let prev_en = is_english_only_model(&s.model_size);
                 s.model_size = key.to_string();
-                s.language.clone()
+                let changed = is_english_only_model(&key) && s.language != "en";
+                if changed {
+                    s.language = "en".to_owned();
+                    s.record_recent_language("en");
+                }
+                (s.language.clone(), changed, prev_en)
             };
             {
                 let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
@@ -2631,6 +2669,15 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             }
             // Never reload model synchronously on the UI thread; the background thread below handles preload.
             c.save_settings(false);
+            if lang_changed {
+                c.apply_theme_and_overlay();
+            }
+            if was_en_only
+                && !is_english_only_model(&key)
+                && let Some(d) = dash_w.upgrade()
+            {
+                d.set_transcribe_language_index(0);
+            }
             c.refresh_models();
             if let Some(d) = dash_w.upgrade() {
                 d.set_language_warning(
@@ -2875,32 +2922,47 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_transcribe_model_selected(move |idx| {
             let key = transcribe_model_key_for_index(idx).to_owned();
-            let (is_cached, lang_for_general, favs) = {
+            let (is_cached, favs) = {
                 let c = ctrl_w.borrow();
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 let dir = s.resolve_model_dir();
-                (
-                    is_speech_model_cached(&dir, &key),
-                    s.language,
-                    s.favorite_languages,
-                )
+                (is_speech_model_cached(&dir, &key), s.favorite_languages)
             };
             if is_cached {
                 let coord = {
                     let c = ctrl_w.borrow();
-                    {
+                    let (effective_lang, lang_changed, was_en_only) = {
                         let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                        let prev_en = is_english_only_model(&s.model_size);
                         s.model_size = key.clone();
-                    }
+                        let changed = is_english_only_model(&key) && s.language != "en";
+                        if changed {
+                            s.language = "en".to_owned();
+                            s.record_recent_language("en");
+                        }
+                        (s.language.clone(), changed, prev_en)
+                    };
                     {
                         let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
                         snap.loading_key = Some(key.clone());
                     }
                     c.save_settings(false);
+                    if lang_changed {
+                        c.apply_theme_and_overlay();
+                    }
+                    if let Some(d) = dash_w.upgrade() {
+                        if is_english_only_model(&key) {
+                            d.set_transcribe_language_index(
+                                default_transcribe_language_index(&key, &favs),
+                            );
+                        } else if was_en_only {
+                            d.set_transcribe_language_index(0);
+                        }
+                    }
                     c.refresh_models();
                     if let Some(d) = dash_w.upgrade() {
                         d.set_language_warning(
-                            language_warning_text_for_specs(&lang_for_general, &key, c.hw_specs)
+                            language_warning_text_for_specs(&effective_lang, &key, c.hw_specs)
                                 .into(),
                         );
                         let tr_code = transcribe_language_code_for_index(
@@ -2910,9 +2972,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                         d.set_transcribe_language_hint(
                             transcribe_language_hint(&key, tr_code).into(),
                         );
-                        d.set_transcribe_status(
-                            format!("Switched to {}", model_short_name(&key)).into(),
-                        );
+                        d.set_transcribe_status("".into());
                     }
                     c.coordinator.clone()
                 };
@@ -4180,7 +4240,19 @@ fn run_audio_file_transcription(
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
                     d.set_history_status(status_msg.clone().into());
-                    d.set_transcribe_status(status_msg.into());
+                    d.set_transcribe_status(status_msg.clone().into());
+                    let dash_clear = dash_w.clone();
+                    let expected = SharedString::from(status_msg);
+                    slint::Timer::single_shot(std::time::Duration::from_secs(5), move || {
+                        if let Some(d2) = dash_clear.upgrade() {
+                            if d2.get_transcribe_status() == expected {
+                                d2.set_transcribe_status("".into());
+                            }
+                            if d2.get_history_status() == expected {
+                                d2.set_history_status("".into());
+                            }
+                        }
+                    });
                 }
             });
         }

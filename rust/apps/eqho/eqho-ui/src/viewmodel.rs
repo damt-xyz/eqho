@@ -1551,6 +1551,18 @@ pub fn build_transcribe_language_options(favorites: &[String]) -> Vec<String> {
     out
 }
 
+/// Default Transcribe Language dropdown index for a given speech model and favorites:
+/// English-only models automatically select `"English"`, while multilingual models default to
+/// index `0` (`"Auto-detect"`).
+#[must_use]
+pub fn default_transcribe_language_index(model_key: &str, favorites: &[String]) -> i32 {
+    if is_english_only_model(model_key) {
+        language_index_for_code_with_favorites("en", favorites) + 1
+    } else {
+        0
+    }
+}
+
 /// Resolve the Transcribe language code from dropdown index (`0` -> `"auto"`).
 #[must_use]
 pub fn transcribe_language_code_for_index(idx: i32, favorites: &[String]) -> &'static str {
@@ -2185,8 +2197,13 @@ pub fn apply_settings_to_window_with_specs(
             .map(slint::SharedString::from)
             .collect::<Vec<_>>(),
     )));
+    let default_tr_idx =
+        default_transcribe_language_index(&settings.model_size, &settings.favorite_languages);
+    let default_tr_code =
+        transcribe_language_code_for_index(default_tr_idx, &settings.favorite_languages);
+    window.set_transcribe_language_index(default_tr_idx);
     window.set_transcribe_language_hint(
-        transcribe_language_hint(&settings.model_size, "auto").into(),
+        transcribe_language_hint(&settings.model_size, default_tr_code).into(),
     );
     window.set_language_index(language_index_for_code_with_favorites(
         &settings.language,

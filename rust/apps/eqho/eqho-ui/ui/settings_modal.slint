@@ -270,6 +270,7 @@ export component SettingsModal inherits Rectangle {
     in-out property <bool> voice-commands: false;
     in-out property <string> replacements-text: "";
     in-out property <string> replacements-status: "";
+    in-out property <int> paste-mode-index: 0;
     in-out property <string> paste-rules-text: "";
     in-out property <string> paste-rules-status: "";
 
@@ -324,6 +325,7 @@ export component SettingsModal inherits Rectangle {
     callback remove-fillers-toggled(bool);
     callback voice-commands-toggled(bool);
     callback save-replacements(string);
+    callback paste-mode-changed(int);
     callback save-paste-rules(string);
     callback engine-backend-changed(int);
     callback volume-duck-selected(int);
@@ -687,6 +689,17 @@ export component SettingsModal inherits Rectangle {
                                             kind: ButtonKind.outline;
                                             clicked => { root.save-replacements(root.replacements-text); }
                                         }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                StackedSettingRow {
+                                    label: "Paste Mode";
+                                    help: "Clipboard (Ctrl+V) is fastest. Use Simulate Typing only for apps that block Ctrl+V.";
+                                    TabList {
+                                        items: ["Clipboard (Ctrl+V)", "Simulate Typing"];
+                                        selected <=> root.paste-mode-index;
+                                        accessible-name: "Paste Mode";
+                                        picked(i) => { root.paste-mode-changed(i); }
                                     }
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }

@@ -204,13 +204,19 @@ export component TranscribeTab inherits Rectangle {
     property <bool> show-export-picker: false;
     property <int> custom-app-format-index: 0;
 
-    ScrollArea {
+    VerticalLayout {
         width: parent.width;
         height: parent.height;
+        spacing: 0px;
 
+        // Sticky top region: hero studio card, Export Apps panel (when open), and archive filter bar
         VerticalLayout {
-            padding: Theme.space-16;
-            spacing: Theme.space-14;
+            vertical-stretch: 0;
+            padding-left: Theme.space-16;
+            padding-right: Theme.space-16;
+            padding-top: Theme.space-16;
+            padding-bottom: Theme.space-10;
+            spacing: Theme.space-12;
 
             // Featured Audio Transcription Hero Card
             Rectangle {
@@ -258,14 +264,14 @@ export component TranscribeTab inherits Rectangle {
                                 alignment: center;
 
                                 Text {
-                                    text: "Transcribe Audio Files Offline";
+                                    text: "Transcribe Audio";
                                     font-size: 17px * Theme.scale;
                                     font-weight: 700;
                                     color: Theme.text;
                                 }
 
                                 Text {
-                                    text: "Convert voice memos, interviews, lectures, or meetings directly on this PC with zero cloud uploads.";
+                                    text: "Turn recordings, meetings, or voice memos into text offline on this PC.";
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     wrap: word-wrap;
@@ -292,7 +298,7 @@ export component TranscribeTab inherits Rectangle {
 
                                 accessible-role: button;
                                 accessible-enabled: !root.transcribing-file;
-                                accessible-label: root.transcribing-file ? "Transcribing audio file" : "Choose audio file to transcribe";
+                                accessible-label: root.transcribing-file ? "Transcribing audio" : "Select audio file";
                                 accessible-action-default => {
                                     if (!root.transcribing-file) {
                                         root.transcribe-audio-file();
@@ -300,22 +306,22 @@ export component TranscribeTab inherits Rectangle {
                                 }
 
                                 cta-lay := HorizontalLayout {
-                                    padding-left: 18px * Theme.scale;
-                                    padding-right: 18px * Theme.scale;
+                                    padding-left: 16px * Theme.scale;
+                                    padding-right: 16px * Theme.scale;
                                     spacing: 8px * Theme.scale;
                                     alignment: center;
 
                                     VerticalLayout {
                                         alignment: center;
                                         PhIcon {
-                                            glyph: Icons.upload-simple;
-                                            size: 16px;
+                                            glyph: Icons.file-audio;
+                                            size: 17px;
                                             icon-color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
                                         }
                                     }
 
                                     Text {
-                                        text: root.transcribing-file ? "Transcribing…" : "Choose Audio File…";
+                                        text: root.transcribing-file ? "Transcribing…" : "Select Audio";
                                         font-size: Theme.font-size-base;
                                         font-weight: 600;
                                         color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
@@ -500,6 +506,25 @@ export component TranscribeTab inherits Rectangle {
                     }
                 }
             }
+        }
+
+        // Hairline divider separating sticky controls from scrollable transcribed recordings
+        Rectangle {
+            height: 1px;
+            vertical-stretch: 0;
+            background: Theme.border-subtle;
+        }
+
+        // Scrollable transcribed recordings archive
+        ScrollArea {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                padding-left: Theme.space-16;
+                padding-right: Theme.space-16;
+                padding-top: Theme.space-12;
+                padding-bottom: Theme.space-16;
+                spacing: Theme.space-12;
 
             // Empty state
             if root.transcribe-rows.length == 0 : SectionCard {
@@ -520,7 +545,7 @@ export component TranscribeTab inherits Rectangle {
                     Text {
                         text: root.transcribe-query != ""
                             ? "Try clearing your filter above."
-                            : "Click Choose Audio File above to transcribe recordings offline, or turn on Save voice recordings in General to list past voice clips here.";
+                            : "Click Select Audio above to transcribe a recording offline, or enable Save Voice Recordings in General.";
                         font-size: Theme.font-size-sm;
                         color: Theme.text-muted;
                         horizontal-alignment: center;
@@ -794,6 +819,7 @@ export component TranscribeTab inherits Rectangle {
                         accessible-label: tr-card.viewing-original ? "Original transcript text" : "Audio transcript text";
                     }
                 }
+            }
             }
         }
     }

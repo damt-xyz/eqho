@@ -465,7 +465,6 @@ export component DashboardWindow inherits Window {
                 history-enabled <=> root.history-enabled;
                 save-voice-recordings <=> root.save-voice-recordings;
                 delivery-mode-index <=> root.delivery-mode-index;
-                paste-mode-index <=> root.paste-mode-index;
 
                 mic-selected(i) => { root.mic-selected(i); }
                 refresh-mics => { root.refresh-mics(); }
@@ -492,7 +491,6 @@ export component DashboardWindow inherits Window {
                 history-enabled-toggled(b) => { root.history-enabled-toggled(b); }
                 save-voice-recordings-toggled(b) => { root.save-voice-recordings-toggled(b); }
                 delivery-mode-changed(i) => { root.delivery-mode-changed(i); }
-                paste-mode-changed(i) => { root.paste-mode-changed(i); }
             }
 
             if root.active-tab == "models" : ModelsTab {
@@ -656,6 +654,7 @@ export component DashboardWindow inherits Window {
         voice-commands <=> root.voice-commands;
         replacements-text <=> root.replacements-text;
         replacements-status <=> root.replacements-status;
+        paste-mode-index <=> root.paste-mode-index;
         paste-rules-text <=> root.paste-rules-text;
         paste-rules-status <=> root.paste-rules-status;
         hardware-summary <=> root.hardware-summary;
@@ -712,6 +711,7 @@ export component DashboardWindow inherits Window {
         remove-fillers-toggled(b) => { root.remove-fillers-toggled(b); }
         voice-commands-toggled(b) => { root.voice-commands-toggled(b); }
         save-replacements(s) => { root.save-replacements(s); }
+        paste-mode-changed(i) => { root.paste-mode-changed(i); }
         save-paste-rules(s) => { root.save-paste-rules(s); }
         engine-backend-changed(i) => { root.engine-backend-changed(i); }
         volume-duck-selected(i) => { root.volume-duck-selected(i); }
