@@ -400,6 +400,21 @@ pub fn normalize_delivery_mode(raw: &str) -> &'static str {
     }
 }
 
+pub const MAX_EXPORT_TARGETS: usize = 6;
+
+/// A user-added document format or writer/reader app destination shown alongside the built-in
+/// 1-click Word (`.docx`) button on History rows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExportTarget {
+    pub id: String,
+    pub name: String,
+    /// Document format: `"docx"`, `"md"`, `"txt"`, or `"rtf"`.
+    pub format: String,
+    /// Optional path to a writer/reader executable (empty = OS default app for `format`).
+    #[serde(default)]
+    pub app_path: String,
+}
+
 #[derive(Debug, Error)]
 pub enum SettingsError {
     #[error("I/O error: {0}")]
@@ -449,6 +464,9 @@ pub struct Settings {
     pub wrong_language_alert: bool,
     /// Opt-in: save a local 16 kHz mono WAV recording for each dictation (for replay/re-transcribe).
     pub save_voice_recordings: bool,
+    /// User-added document formats or writer/reader apps shown next to the built-in Word button in History.
+    #[serde(default)]
+    pub export_targets: Vec<ExportTarget>,
     pub format_cleanup: bool,
     pub remove_fillers: bool,
     pub engine_backend: String,
@@ -527,6 +545,7 @@ impl Default for Settings {
             sound_feedback: true,
             wrong_language_alert: true,
             save_voice_recordings: false,
+            export_targets: Vec::new(),
             format_cleanup: true,
             remove_fillers: false,
             engine_backend: "auto".to_owned(),
@@ -713,6 +732,9 @@ impl Settings {
         if let Some(v) = obj.get("save_voice_recordings") {
             s.save_voice_recordings = coerce_bool(v, s.save_voice_recordings);
         }
+        if let Some(v) = obj.get("export_targets") {
+            s.export_targets = coerce_export_targets(v);
+        }
         if let Some(v) = obj.get("format_cleanup") {
             s.format_cleanup = coerce_bool(v, s.format_cleanup);
         }
@@ -878,6 +900,24 @@ impl Settings {
             }
         }
         self.favorite_languages = clean_favs;
+        let mut clean_targets = Vec::with_capacity(self.export_targets.len().min(MAX_EXPORT_TARGETS));
+        for target in &self.export_targets {
+            let id = target.id.trim().to_owned();
+            let name = target.name.trim().to_owned();
+            if id.is_empty() || name.is_empty() || clean_targets.iter().any(|t: &ExportTarget| t.id == id) {
+                continue;
+            }
+            clean_targets.push(ExportTarget {
+                id,
+                name,
+                format: crate::docx::normalize_export_format(&target.format).to_owned(),
+                app_path: target.app_path.trim().to_owned(),
+            });
+            if clean_targets.len() >= MAX_EXPORT_TARGETS {
+                break;
+            }
+        }
+        self.export_targets = clean_targets;
     }
 
     /// Capture the current overlay settings into a sanitized [`OverlayPreset`].
@@ -1177,6 +1217,52 @@ fn coerce_favorite_languages(val: &Value) -> Vec<String> {
                 if supported_language_name(&code).is_some() && !out.contains(&code) {
                     out.push(code);
                 }
+            }
+        }
+    }
+    out
+}
+
+fn coerce_export_targets(val: &Value) -> Vec<ExportTarget> {
+    let mut out = Vec::new();
+    if let Value::Array(items) = val {
+        for item in items {
+            let Value::Object(map) = item else {
+                continue;
+            };
+            let id = map
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("");
+            let name = map
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("");
+            if id.is_empty() || name.is_empty() || out.iter().any(|t: &ExportTarget| t.id == id) {
+                continue;
+            }
+            let format = map
+                .get("format")
+                .and_then(Value::as_str)
+                .map(crate::docx::normalize_export_format)
+                .unwrap_or("docx")
+                .to_owned();
+            let app_path = map
+                .get("app_path")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("")
+                .to_owned();
+            out.push(ExportTarget {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                format,
+                app_path,
+            });
+            if out.len() >= MAX_EXPORT_TARGETS {
+                break;
             }
         }
     }

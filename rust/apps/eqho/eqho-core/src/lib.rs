@@ -6,6 +6,7 @@
 #![warn(missing_debug_implementations)]
 
 pub mod chime;
+pub mod docx;
 pub mod history;
 pub mod langdetect;
 pub mod modelpick;

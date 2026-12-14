@@ -13,13 +13,19 @@ use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
 use damt_app::{Acquire, ErrorLog, SingleInstance, SingleInstanceGuard, install_panic_hook};
 use damt_platform::{Clock, PlatformServices, SystemClock};
+use eqho_core::docx::{
+    default_target_name_for_format, friendly_app_name_from_path, normalize_export_format,
+    write_transcript_document,
+};
 use eqho_core::history::TranscriptHistory;
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
 use eqho_core::modelstore::{
     MODELS, is_onnx_speech_model, is_speech_model_cached, remove_speech_model_files,
 };
 use eqho_core::proofread::{PROOFREAD_MODELS, proofread_model_path};
-use eqho_core::settings::{CrashReportsConsent, Settings, supported_language_name};
+use eqho_core::settings::{
+    CrashReportsConsent, ExportTarget, MAX_EXPORT_TARGETS, Settings, supported_language_name,
+};
 use eqho_core::vad::level_meter;
 use eqho_engine::{DictationCoordinator, DictationSessionStats, UiEventSink};
 use eqho_host::downloader::{download_ggml_model_cancellable, download_proofread_model_cancellable};
@@ -44,8 +50,9 @@ use eqho_ui::{
     onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
-    render_flag_rgba, split_model_cards, status_summary_title, sync_overlay_settings_to_window,
-    theme_mode_key, ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
+    render_flag_rgba, split_model_cards, status_summary_title, sync_export_targets,
+    sync_overlay_settings_to_window, theme_mode_key, ui_scale_value, ui_zoom_factor,
+    volume_duck_key, wordmark_image,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -2919,6 +2926,180 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
+        dash.on_open_history_in_target(move |target_id, ts_key, meta_text, text| {
+            let c = ctrl_w.borrow();
+            let id = target_id.to_string();
+            let (target_name, format, app_path) = if id == "word" {
+                ("Word".to_owned(), "docx".to_owned(), String::new())
+            } else {
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(found) = s.export_targets.iter().find(|t| t.id == id) else {
+                    if let Some(d) = dash_w.upgrade() {
+                        d.set_history_status("Export target not found".into());
+                    }
+                    return;
+                };
+                (
+                    found.name.clone(),
+                    found.format.clone(),
+                    found.app_path.clone(),
+                )
+            };
+            let export_dir = resolve_transcript_export_dir(&c.config_dir);
+            match write_transcript_document(
+                &export_dir,
+                &format,
+                "Eqho Transcript",
+                meta_text.as_str(),
+                text.as_str(),
+            ) {
+                Ok(dest) => {
+                    open_file_in_app(&dest, &app_path);
+                    let cleared = c
+                        .history
+                        .clear_paste_failed_by_key(ts_key.as_str())
+                        .unwrap_or(false);
+                    if cleared {
+                        c.refresh_history();
+                    }
+                    let fname = dest
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("transcript");
+                    if let Some(d) = dash_w.upgrade() {
+                        d.set_history_status(format!("Opened in {target_name} ({fname})").into());
+                    }
+                }
+                Err(err) => {
+                    if let Some(d) = dash_w.upgrade() {
+                        d.set_history_status(format!("Export failed: {err}").into());
+                    }
+                }
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_add_export_format(move |fmt_raw| {
+            let fmt = normalize_export_format(fmt_raw.as_str()).to_owned();
+            let id = format!("fmt-{fmt}");
+            let name = default_target_name_for_format(&fmt).to_owned();
+            let c = ctrl_w.borrow();
+            let status = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                if s.export_targets.iter().any(|t| t.id == id) {
+                    format!("{name} is already added")
+                } else if s.export_targets.len() >= MAX_EXPORT_TARGETS {
+                    format!("Maximum of {MAX_EXPORT_TARGETS} custom export buttons reached")
+                } else {
+                    s.export_targets.push(ExportTarget {
+                        id,
+                        name: name.clone(),
+                        format: fmt.clone(),
+                        app_path: String::new(),
+                    });
+                    format!("Added {name} (.{fmt}) button")
+                }
+            };
+            c.save_settings(false);
+            if let Some(d) = dash_w.upgrade() {
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                sync_export_targets(&d, &s);
+                d.set_history_status(status.into());
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_pick_custom_export_app(move |fmt_raw| {
+            let fmt = normalize_export_format(fmt_raw.as_str()).to_owned();
+            let c = ctrl_w.borrow();
+            let settings_arc = Arc::clone(&c.settings);
+            let settings_path = c.settings_path.clone();
+            let coord = c.coordinator.clone();
+            let dash_w2 = dash_w.clone();
+            if let Some(d) = dash_w.upgrade() {
+                d.set_history_status("Choose a writer or reader application…".into());
+            }
+            let _ = thread::Builder::new()
+                .name("eqho-pick-export-app".into())
+                .spawn(move || {
+                    let Some(chosen) = pick_writer_app_file() else {
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(d) = dash_w2.upgrade() {
+                                d.set_history_status("".into());
+                            }
+                        });
+                        return;
+                    };
+                    let name = friendly_app_name_from_path(&chosen);
+                    let app_path_str = chosen.to_string_lossy().into_owned();
+                    let ts_id = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_millis())
+                        .unwrap_or(0);
+                    let id = format!("app-{fmt}-{ts_id}");
+                    let (updated, status) = {
+                        let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
+                        let msg = if s.export_targets.iter().any(|t| {
+                            t.format == fmt && t.app_path.eq_ignore_ascii_case(&app_path_str)
+                        }) {
+                            format!("{name} (.{fmt}) is already added")
+                        } else if s.export_targets.len() >= MAX_EXPORT_TARGETS {
+                            format!("Maximum of {MAX_EXPORT_TARGETS} custom export buttons reached")
+                        } else {
+                            s.export_targets.push(ExportTarget {
+                                id,
+                                name: name.clone(),
+                                format: fmt.clone(),
+                                app_path: app_path_str,
+                            });
+                            format!("Added {name} (.{fmt}) button")
+                        };
+                        (s.clone(), msg)
+                    };
+                    let _ = updated.save_to_path(&settings_path);
+                    coord.apply_settings(updated.clone(), false);
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(d) = dash_w2.upgrade() {
+                            sync_export_targets(&d, &updated);
+                            d.set_history_status(status.into());
+                        }
+                    });
+                });
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_remove_export_target(move |target_id| {
+            let id = target_id.to_string();
+            let c = ctrl_w.borrow();
+            let removed_name = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let name = s
+                    .export_targets
+                    .iter()
+                    .find(|t| t.id == id)
+                    .map(|t| t.name.clone());
+                s.export_targets.retain(|t| t.id != id);
+                name
+            };
+            c.save_settings(false);
+            if let Some(d) = dash_w.upgrade() {
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                sync_export_targets(&d, &s);
+                if let Some(name) = removed_name {
+                    d.set_history_status(format!("Removed {name}").into());
+                }
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
         dash.on_export_history(move || {
             let c = ctrl_w.borrow();
             let dest = c.config_dir.join("eqho-history.txt");
@@ -3931,6 +4112,132 @@ fn pick_audio_file() -> Option<PathBuf> {
                 ".",
                 "*.wav *.mp3 *.m4a *.mp4 *.ogg *.flac *.aac|Audio files",
             ])
+            .output()
+            .ok()?;
+        if !kdialog.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&kdialog.stdout).trim().to_owned();
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
+}
+
+fn resolve_transcript_export_dir(config_dir: &Path) -> PathBuf {
+    #[cfg(windows)]
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    #[cfg(not(windows))]
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    if let Some(home_dir) = home {
+        let docs = home_dir.join("Documents");
+        if docs.is_dir() {
+            return docs.join("Eqho");
+        }
+    }
+    config_dir.join("exports")
+}
+
+fn open_file_in_app(path: &Path, app_path: &str) {
+    let custom = app_path.trim();
+    if custom.is_empty() {
+        open_folder(path);
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let launched = if custom.ends_with(".app") {
+        Command::new("open").args(["-a", custom]).arg(path).spawn().is_ok()
+    } else {
+        Command::new(custom).arg(path).spawn().is_ok()
+    };
+    #[cfg(not(target_os = "macos"))]
+    let launched = Command::new(custom).arg(path).spawn().is_ok();
+    if !launched {
+        open_folder(path);
+    }
+}
+
+fn pick_writer_app_file() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoTaskMemFree, CoUninitialize,
+        };
+        use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+        use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+        use windows::core::PCWSTR;
+
+        let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+        // SAFETY: Runs on a dedicated background worker thread; initializes COM STA, opens the
+        // standard Win32 File Open Dialog, frees the shell string with `CoTaskMemFree`, and
+        // balances `CoUninitialize` before exiting.
+        unsafe {
+            let com_ok = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+            let result = (|| -> Option<PathBuf> {
+                let dialog: IFileOpenDialog =
+                    CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+                let title = wide("Choose a writer or reader application");
+                let _ = dialog.SetTitle(PCWSTR(title.as_ptr()));
+                let f1_name = wide("Applications (*.exe;*.lnk;*.bat;*.cmd)");
+                let f1_spec = wide("*.exe;*.lnk;*.bat;*.cmd");
+                let f2_name = wide("All files (*.*)");
+                let f2_spec = wide("*.*");
+                let filters = [
+                    COMDLG_FILTERSPEC {
+                        pszName: PCWSTR(f1_name.as_ptr()),
+                        pszSpec: PCWSTR(f1_spec.as_ptr()),
+                    },
+                    COMDLG_FILTERSPEC {
+                        pszName: PCWSTR(f2_name.as_ptr()),
+                        pszSpec: PCWSTR(f2_spec.as_ptr()),
+                    },
+                ];
+                let _ = dialog.SetFileTypes(&filters);
+                dialog.Show(None).ok()?;
+                let item = dialog.GetResult().ok()?;
+                let pwstr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+                let path_str = pwstr.to_string().ok();
+                CoTaskMemFree(Some(pwstr.0.cast()));
+                path_str.filter(|s| !s.is_empty()).map(PathBuf::from)
+            })();
+            if com_ok {
+                CoUninitialize();
+            }
+            result
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = Command::new("osascript")
+            .args([
+                "-e",
+                "POSIX path of (choose application with prompt \"Choose a writer or reader application\" as alias)",
+            ])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let zenity = Command::new("zenity")
+            .args([
+                "--file-selection",
+                "--title=Choose a writer or reader application",
+            ])
+            .output();
+        if let Ok(out) = zenity
+            && out.status.success()
+        {
+            let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            if !s.is_empty() {
+                return Some(PathBuf::from(s));
+            }
+        }
+        let kdialog = Command::new("kdialog")
+            .args(["--getopenfilename", "/usr/bin", "*|Applications"])
             .output()
             .ok()?;
         if !kdialog.status.success() {

@@ -1,6 +1,6 @@
 // Eqho Slint 1.19 Root UI: DashboardWindow & EqhoTray.
 import { Theme } from "@app-theme/theme.slint";
-import { ModelCardItem, HistoryRowItem, LanguageOption, QualityOption, OnboardingModelOption } from "types.slint";
+import { ModelCardItem, HistoryRowItem, ExportTargetItem, LanguageOption, QualityOption, OnboardingModelOption } from "types.slint";
 import { TopBar, TourCard, RecoveryBanner, StoreTrialBanner, StoreTrialFooter } from "components.slint";
 import { HoverTooltip, TooltipOverlay } from "icons.slint";
 import { GeneralTab } from "tab_general.slint";
@@ -10,7 +10,7 @@ import { SettingsModal } from "settings_modal.slint";
 import { OnboardingView } from "onboarding.slint";
 import { CrashPreviewItem, CrashReportCard } from "crash_card.slint";
 
-export { Theme, HoverTooltip, ModelCardItem, HistoryRowItem, LanguageOption, QualityOption, OnboardingModelOption, CrashPreviewItem, CrashReportCard }
+export { Theme, HoverTooltip, ModelCardItem, HistoryRowItem, ExportTargetItem, LanguageOption, QualityOption, OnboardingModelOption, CrashPreviewItem, CrashReportCard }
 
 export component DashboardWindow inherits Window {
     min-width: 600px;
@@ -177,11 +177,16 @@ export component DashboardWindow inherits Window {
     in-out property <string> copied-ts-key: "";
     in-out property <string> expanded-original-ts: "";
     in-out property <bool> transcribing-file: false;
+    in property <[ExportTargetItem]> export-targets: [];
 
     callback history-filter-changed();
     callback transcribe-audio-file();
     callback retranscribe-history-audio(string);
     callback open-history-audio(string);
+    callback open-history-in-target(string, string, string, string);
+    callback add-export-format(string);
+    callback pick-custom-export-app(string);
+    callback remove-export-target(string);
     callback export-history();
     callback clear-history();
     callback copy-history-entry(string, string);
@@ -540,11 +545,16 @@ export component DashboardWindow inherits Window {
                 copied-ts-key: root.copied-ts-key;
                 expanded-original-ts <=> root.expanded-original-ts;
                 transcribing-file: root.transcribing-file;
+                export-targets: root.export-targets;
 
                 history-filter-changed => { root.history-filter-changed(); }
                 transcribe-audio-file => { root.transcribe-audio-file(); }
                 retranscribe-history-audio(p) => { root.retranscribe-history-audio(p); }
                 open-history-audio(p) => { root.open-history-audio(p); }
+                open-history-in-target(id, ts, m, t) => { root.open-history-in-target(id, ts, m, t); }
+                add-export-format(f) => { root.add-export-format(f); }
+                pick-custom-export-app(f) => { root.pick-custom-export-app(f); }
+                remove-export-target(id) => { root.remove-export-target(id); }
                 export-history => { root.export-history(); }
                 clear-history => { root.clear-history(); }
                 copy-history-entry(ts, t) => { root.copy-history-entry(ts, t); }

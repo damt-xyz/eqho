@@ -214,6 +214,11 @@ Output ONLY the cleaned {lang_label} text inside <out>...</out>. Preserve the ex
     }
 }
 
+/// Maximum character budget per LLM proofreading call (~150-200 words / ~220 tokens).
+/// Keeps long Batch dictations and multi-minute audio transcriptions well inside `n_ctx = 2048`
+/// and avoids hitting per-call output token caps or timeouts.
+pub const PROOFREAD_CHUNK_MAX_CHARS: usize = 900;
+
 /// Stop sequences passed to `llama.cpp` during proofreading generation.
 pub const PROOFREAD_STOP_SEQUENCES: &[&str] = &[
     "</out>",
@@ -221,6 +226,79 @@ pub const PROOFREAD_STOP_SEQUENCES: &[&str] = &[
     "<|endoftext|>",
     "</transcript>",
 ];
+
+/// Split a long transcript into sentence-aligned chunks of at most `max_chars` Unicode characters
+/// so multi-minute audio files and long Batch dictations stay safely inside the local LLM context.
+#[must_use]
+pub fn split_text_for_proofread(text: &str, max_chars: usize) -> Vec<String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Vec::new();
+    }
+    let limit = max_chars.max(64);
+    if trimmed.chars().count() <= limit {
+        return vec![trimmed.to_owned()];
+    }
+
+    let mut chunks = Vec::new();
+    let mut rest = trimmed;
+    while !rest.is_empty() {
+        rest = rest.trim_start();
+        if rest.is_empty() {
+            break;
+        }
+        let char_indices: Vec<(usize, char)> = rest.char_indices().collect();
+        if char_indices.len() <= limit {
+            chunks.push(rest.trim_end().to_owned());
+            break;
+        }
+
+        let hard_byte = char_indices[limit].0;
+        let min_preferred_char = limit / 2;
+        let mut split_byte: Option<usize> = None;
+
+        // 1. Prefer a newline break in the second half of the window.
+        for &(byte_idx, ch) in char_indices[min_preferred_char..limit].iter().rev() {
+            if ch == '\n' {
+                split_byte = Some(byte_idx + ch.len_utf8());
+                break;
+            }
+        }
+        // 2. Otherwise prefer a sentence boundary (., !, ?, or CJK sentence marks).
+        if split_byte.is_none() {
+            for idx in (min_preferred_char..limit).rev() {
+                let (byte_idx, ch) = char_indices[idx];
+                let end_byte = byte_idx + ch.len_utf8();
+                let is_cjk_end = matches!(ch, '。' | '！' | '？');
+                let is_punct_end = matches!(ch, '.' | '!' | '?')
+                    && char_indices
+                        .get(idx + 1)
+                        .is_none_or(|&(_, next)| next.is_whitespace());
+                if is_cjk_end || is_punct_end {
+                    split_byte = Some(end_byte);
+                    break;
+                }
+            }
+        }
+        // 3. Otherwise fall back to the last whitespace inside the window.
+        if split_byte.is_none() {
+            for &(byte_idx, ch) in char_indices[1..limit].iter().rev() {
+                if ch.is_whitespace() {
+                    split_byte = Some(byte_idx + ch.len_utf8());
+                    break;
+                }
+            }
+        }
+
+        let cut = split_byte.unwrap_or(hard_byte);
+        let piece = rest[..cut].trim();
+        if !piece.is_empty() {
+            chunks.push(piece.to_owned());
+        }
+        rest = &rest[cut..];
+    }
+    chunks
+}
 
 /// Validate and sanitize raw LLM proofreading output.
 ///
@@ -452,5 +530,31 @@ mod tests {
         // Severe truncation rejected
         let long_in = "First we need to check the audio input settings, then verify the overlay blur slider, and finally test the history copy action.";
         assert_eq!(sanitize_proofread_output(long_in, "Check settings."), None);
+    }
+
+    #[test]
+    fn split_text_for_proofread_respects_sentence_boundaries_and_limits() {
+        assert!(split_text_for_proofread("   ", 900).is_empty());
+        assert_eq!(
+            split_text_for_proofread("Short dictation.", 900),
+            vec!["Short dictation.".to_owned()]
+        );
+
+        let sentence = "This is a complete spoken sentence with enough words to fill a chunk. ";
+        let long_text = sentence.repeat(40);
+        let chunks = split_text_for_proofread(&long_text, 900);
+        assert!(chunks.len() >= 3 && chunks.len() <= 5, "got {} chunks", chunks.len());
+        for c in &chunks {
+            assert!(c.chars().count() <= 900);
+            assert!(c.ends_with('.'), "expected sentence boundary split, got: {c}");
+        }
+        assert_eq!(chunks.join(" "), long_text.trim());
+
+        // Punctuation-free wall of text still splits cleanly on spaces without losing words.
+        let unpunctuated = "hello ".repeat(300);
+        let uchunks = split_text_for_proofread(&unpunctuated, 200);
+        assert!(uchunks.len() >= 9);
+        assert!(uchunks.iter().all(|c| c.chars().count() <= 200));
+        assert_eq!(uchunks.join(" "), unpunctuated.trim());
     }
 }

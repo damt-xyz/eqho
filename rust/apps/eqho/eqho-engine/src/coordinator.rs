@@ -352,7 +352,16 @@ impl DictationCoordinator {
 
         let (final_text, original_text) = if settings.proofread_enabled {
             on_progress("Proofreading…");
-            if let Some(polished) = self.inner.try_proofread(&raw_text, &settings)
+            let polished = self
+                .inner
+                .try_proofread_with_progress(&raw_text, &settings, |idx, total| {
+                    if total > 1 {
+                        on_progress(&format!("Proofreading ({idx} / {total})…"));
+                    } else {
+                        on_progress("Proofreading…");
+                    }
+                });
+            if let Some(polished) = polished
                 && eqho_core::proofread::has_meaningful_change(&raw_text, &polished)
             {
                 (polished, Some(raw_text.clone()))
@@ -1813,37 +1822,74 @@ impl CoordinatorInner {
     }
 
     fn try_proofread(&self, raw_text: &str, settings: &Settings) -> Option<String> {
-        let trimmed = raw_text.trim();
-        if trimmed.is_empty() {
+        self.try_proofread_with_progress(raw_text, settings, |_, _| {})
+    }
+
+    fn try_proofread_with_progress(
+        &self,
+        raw_text: &str,
+        settings: &Settings,
+        mut on_chunk: impl FnMut(usize, usize),
+    ) -> Option<String> {
+        let chunks = eqho_core::proofread::split_text_for_proofread(
+            raw_text,
+            eqho_core::proofread::PROOFREAD_CHUNK_MAX_CHARS,
+        );
+        if chunks.is_empty() {
             return None;
         }
         let use_gpu = has_discrete_gpu(self.platform.as_ref(), &settings.engine_backend);
         let model_dir = settings.resolve_model_dir();
         let threads = default_threads();
-        let mut backend = lock_unpoisoned(&self.proofread);
-        if let Err(err) =
-            backend.ensure_loaded(&settings.proofread_model, &model_dir, use_gpu, threads)
         {
-            drop(backend);
-            self.notify_proofread_failure_once(&err);
-            return None;
-        }
-        let raw_out = match backend.proofread(
-            trimmed,
-            &settings.proofread_mode,
-            &settings.language,
-            &settings.initial_prompt,
-        ) {
-            Ok(out) => out,
-            Err(err) => {
+            let mut backend = lock_unpoisoned(&self.proofread);
+            if let Err(err) =
+                backend.ensure_loaded(&settings.proofread_model, &model_dir, use_gpu, threads)
+            {
                 drop(backend);
                 self.notify_proofread_failure_once(&err);
                 return None;
             }
-        };
-        drop(backend);
-        lock_unpoisoned(&self.state).proofread_error_notified = false;
-        eqho_core::proofread::sanitize_proofread_output(trimmed, &raw_out)
+        }
+
+        let total = chunks.len();
+        let mut polished_parts = Vec::with_capacity(total);
+        let mut any_succeeded = false;
+        let mut had_error = false;
+        for (idx, chunk) in chunks.iter().enumerate() {
+            on_chunk(idx + 1, total);
+            let res = {
+                let mut backend = lock_unpoisoned(&self.proofread);
+                backend.proofread(
+                    chunk,
+                    &settings.proofread_mode,
+                    &settings.language,
+                    &settings.initial_prompt,
+                )
+            };
+            match res {
+                Ok(raw_out) => {
+                    if let Some(clean) = eqho_core::proofread::sanitize_proofread_output(chunk, &raw_out) {
+                        polished_parts.push(clean);
+                        any_succeeded = true;
+                    } else {
+                        polished_parts.push(chunk.clone());
+                    }
+                }
+                Err(err) => {
+                    had_error = true;
+                    self.notify_proofread_failure_once(&err);
+                    polished_parts.push(chunk.clone());
+                }
+            }
+        }
+        if !had_error {
+            lock_unpoisoned(&self.state).proofread_error_notified = false;
+        }
+        if !any_succeeded {
+            return None;
+        }
+        Some(polished_parts.join(" "))
     }
 
     fn ensure_model_loaded(&self, settings: &Settings) -> Result<ModelInfo, String> {

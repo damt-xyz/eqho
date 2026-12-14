@@ -25,8 +25,8 @@ use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::flags::flag_image_for_language;
 use crate::{
-    DashboardWindow, HistoryRowItem, LanguageOption, ModelCardItem, OnboardingModelOption,
-    QualityOption, Theme,
+    DashboardWindow, ExportTargetItem, HistoryRowItem, LanguageOption, ModelCardItem,
+    OnboardingModelOption, QualityOption, Theme,
 };
 
 const UI_SCALE_LEVELS: [f64; 5] = [1.0, 1.25, 1.5, 1.75, 2.0];
@@ -1936,6 +1936,30 @@ pub fn dashboard_window_title(model_key: &str, is_dictating: bool) -> String {
     }
 }
 
+/// Push user-added History export targets (`.md`, `.txt`, `.rtf`, or custom writer/reader apps)
+/// onto a live `DashboardWindow`.
+pub fn sync_export_targets(window: &DashboardWindow, settings: &Settings) {
+    let items: Vec<ExportTargetItem> = settings
+        .export_targets
+        .iter()
+        .map(|t| {
+            let fmt_label = eqho_core::docx::export_format_label(&t.format);
+            let detail = if t.app_path.trim().is_empty() {
+                format!("Default app ({fmt_label})")
+            } else {
+                format!("{} ({fmt_label})", t.app_path.trim())
+            };
+            ExportTargetItem {
+                id: t.id.clone().into(),
+                name: t.name.clone().into(),
+                format_label: fmt_label.into(),
+                detail: detail.into(),
+            }
+        })
+        .collect();
+    window.set_export_targets(ModelRc::new(VecModel::from(items)));
+}
+
 /// Push `Settings` and real probed PC specs onto a live `DashboardWindow`.
 pub fn apply_settings_to_window_with_specs(
     window: &DashboardWindow,
@@ -1980,6 +2004,7 @@ pub fn apply_settings_to_window_with_specs(
     window.set_wrong_language_alert(settings.wrong_language_alert);
     window.set_history_enabled(settings.history_enabled);
     window.set_save_voice_recordings(settings.save_voice_recordings);
+    sync_export_targets(window, settings);
     window.set_delivery_mode_index(delivery_mode_index(&settings.delivery_mode));
     window.set_paste_mode_index(if settings.auto_paste { 0 } else { 1 });
 

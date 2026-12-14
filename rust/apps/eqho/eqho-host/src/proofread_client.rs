@@ -16,7 +16,7 @@ use crate::error::ModelHostError;
 use crate::proofread_protocol::{self, ProofreadRequest, ProofreadResponse};
 
 const DEFAULT_LOAD_TIMEOUT: Duration = Duration::from_secs(60);
-const DEFAULT_PROOFREAD_TIMEOUT: Duration = Duration::from_secs(12);
+const DEFAULT_PROOFREAD_TIMEOUT: Duration = Duration::from_secs(25);
 
 /// Configuration for spawning the isolated `--proofread-host` child process.
 #[derive(Debug, Clone)]
