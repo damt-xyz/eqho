@@ -204,7 +204,8 @@ export component CustomExportTargetButton inherits Rectangle {
     in property <ExportTargetItem> target;
     callback clicked();
 
-    min-width: root.target.has_icon ? 31px * Theme.scale : label-lay.preferred-width;
+    min-width: 31px * Theme.scale;
+    max-width: root.target.has_icon ? 31px * Theme.scale : 140px * Theme.scale;
     height: 31px * Theme.scale;
     horizontal-stretch: 0;
     vertical-stretch: 0;
@@ -229,8 +230,7 @@ export component CustomExportTargetButton inherits Rectangle {
         accessible-role: none;
     }
 
-    label-lay := HorizontalLayout {
-        visible: !root.target.has_icon;
+    if !root.target.has_icon : HorizontalLayout {
         padding-left: 8px * Theme.scale;
         padding-right: 8px * Theme.scale;
         alignment: center;
@@ -410,21 +410,30 @@ export component ExportTargetsPickerCard inherits Rectangle {
                         color: Theme.text;
                         vertical-alignment: center;
                     }
-                    Rectangle {
-                        width: 18px * Theme.scale;
-                        height: 18px * Theme.scale;
-                        border-radius: 5px * Theme.scale;
-                        background: rm-touch.has-hover ? Theme.surface-hover : transparent;
-                        Text {
-                            text: "×";
-                            font-size: Theme.font-size-sm;
-                            color: rm-touch.has-hover ? Theme.text : Theme.text-muted;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                        }
-                        rm-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.remove-export-target(target.id); }
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 18px * Theme.scale;
+                            height: 18px * Theme.scale;
+                            border-radius: 5px * Theme.scale;
+                            background: rm-touch.has-hover ? Theme.surface-hover : transparent;
+                            Path {
+                                width: 8px * Theme.scale;
+                                height: 8px * Theme.scale;
+                                x: (parent.width - self.width) / 2;
+                                y: (parent.height - self.height) / 2;
+                                viewbox-width: 10;
+                                viewbox-height: 10;
+                                commands: "M 2 2 L 8 8 M 8 2 L 2 8";
+                                stroke: rm-touch.has-hover ? Theme.text : Theme.text-muted;
+                                stroke-width: 1.4px;
+                                stroke-line-cap: round;
+                                fill: transparent;
+                            }
+                            rm-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.remove-export-target(target.id); }
+                            }
                         }
                     }
                 }

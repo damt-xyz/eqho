@@ -1491,6 +1491,106 @@ pub fn ordered_languages_with_favorites(
     out
 }
 
+/// Canonical speech model order for the Transcribe tab Model selector dropdown.
+pub const TRANSCRIBE_MODEL_KEYS: [&str; 9] = [
+    "medium.en",
+    "large-v3",
+    "large-v3-turbo-q5",
+    "large-v3-turbo",
+    "parakeet-tdt-v2",
+    "parakeet-tdt-v3",
+    "moonshine-base.en",
+    "small.en-q5",
+    "small-q5",
+];
+
+/// Build dropdown labels for the Transcribe tab Speech Model picker, appending `(Download)` only
+/// on models not yet downloaded locally.
+#[must_use]
+pub fn build_transcribe_model_options(cached_keys: &[&str]) -> Vec<String> {
+    TRANSCRIBE_MODEL_KEYS
+        .iter()
+        .map(|&key| {
+            let name = model_short_name(key);
+            if cached_keys.contains(&key) {
+                name
+            } else {
+                format!("{name} (Download)")
+            }
+        })
+        .collect()
+}
+
+/// Map a speech `model_key` to its index in [`TRANSCRIBE_MODEL_KEYS`].
+#[must_use]
+pub fn transcribe_model_index_for_key(model_key: &str) -> i32 {
+    TRANSCRIBE_MODEL_KEYS
+        .iter()
+        .position(|&k| k == model_key)
+        .unwrap_or(0) as i32
+}
+
+/// Resolve a speech model key from the Transcribe tab Model dropdown index.
+#[must_use]
+pub fn transcribe_model_key_for_index(idx: i32) -> &'static str {
+    TRANSCRIBE_MODEL_KEYS
+        .get(idx.max(0) as usize)
+        .copied()
+        .unwrap_or("medium.en")
+}
+
+/// Build dropdown labels for the Transcribe tab Language picker (`"Auto-detect"` at index `0`,
+/// followed by all 21 curated languages with favorites pinned at the top).
+#[must_use]
+pub fn build_transcribe_language_options(favorites: &[String]) -> Vec<String> {
+    let mut out = Vec::with_capacity(LANGUAGE_TIERS.len() + 1);
+    out.push("Auto-detect".to_owned());
+    for entry in ordered_languages_with_favorites(favorites) {
+        out.push(entry.name.to_owned());
+    }
+    out
+}
+
+/// Resolve the Transcribe language code from dropdown index (`0` -> `"auto"`).
+#[must_use]
+pub fn transcribe_language_code_for_index(idx: i32, favorites: &[String]) -> &'static str {
+    if idx <= 0 {
+        "auto"
+    } else {
+        language_code_for_index_with_favorites(idx - 1, favorites)
+    }
+}
+
+/// Helpful one-line note when Auto-detect or a non-English language is selected on an English-only model.
+#[must_use]
+pub fn transcribe_language_hint(model_key: &str, lang_code: &str) -> String {
+    if !is_english_only_model(model_key) {
+        if model_key == "parakeet-tdt-v3"
+            && lang_code != "auto"
+            && !is_parakeet_v3_language(lang_code)
+        {
+            let name = supported_language_name(lang_code).unwrap_or(lang_code);
+            return format!(
+                "European Fast supports 13 European languages (not {name}). Pick Global Studio or Global Turbo."
+            );
+        }
+        return String::new();
+    }
+    let model_name = model_short_name(model_key);
+    if lang_code.eq_ignore_ascii_case("auto") {
+        format!(
+            "{model_name} is English-only. Pick Global Studio or Global Turbo to auto-detect all 21 languages."
+        )
+    } else if !lang_code.eq_ignore_ascii_case("en") {
+        let name = supported_language_name(lang_code).unwrap_or(lang_code);
+        format!(
+            "{model_name} only transcribes English (not {name}). Pick Global Studio or Global Turbo."
+        )
+    } else {
+        String::new()
+    }
+}
+
 /// Build Slint `LanguageOption` rows with crisp country flags for all 21 verified languages,
 /// with starred `favorites` pinned at the top.
 pub fn build_language_options_with_favorites(favorites: &[String]) -> Vec<LanguageOption> {
@@ -2079,6 +2179,15 @@ pub fn apply_settings_to_window_with_specs(
     window.set_language_options(ModelRc::new(VecModel::from(
         build_language_options_with_favorites(&settings.favorite_languages),
     )));
+    window.set_transcribe_language_options(ModelRc::new(VecModel::from(
+        build_transcribe_language_options(&settings.favorite_languages)
+            .into_iter()
+            .map(slint::SharedString::from)
+            .collect::<Vec<_>>(),
+    )));
+    window.set_transcribe_language_hint(
+        transcribe_language_hint(&settings.model_size, "auto").into(),
+    );
     window.set_language_index(language_index_for_code_with_favorites(
         &settings.language,
         &settings.favorite_languages,

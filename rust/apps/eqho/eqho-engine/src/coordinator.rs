@@ -291,6 +291,18 @@ impl DictationCoordinator {
         &self,
         path: &Path,
         existing_recording_rel: Option<&str>,
+        on_progress: impl FnMut(&str),
+    ) -> Result<TranscriptEntry, String> {
+        self.transcribe_audio_file_with_language(path, existing_recording_rel, None, on_progress)
+    }
+
+    /// Same as [`Self::transcribe_audio_file`], with an optional `language_override` such as
+    /// `Some("auto")` (Whisper acoustic auto-detection across chunks) or `Some("es")`.
+    pub fn transcribe_audio_file_with_language(
+        &self,
+        path: &Path,
+        existing_recording_rel: Option<&str>,
+        language_override: Option<&str>,
         mut on_progress: impl FnMut(&str),
     ) -> Result<TranscriptEntry, String> {
         if self.is_running() || self.is_finishing() {
@@ -312,11 +324,21 @@ impl DictationCoordinator {
             return Err("Audio file is empty.".to_owned());
         }
 
-        let lang = if is_english_only_model(&settings.model_size) {
-            "en"
+        let english_only = is_english_only_model(&settings.model_size);
+        let requested_lang = language_override
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(settings.language.as_str())
+            .to_ascii_lowercase();
+        let auto_mode = !english_only && requested_lang == "auto";
+        let mut locked_lang: Option<String> = if english_only {
+            Some("en".to_owned())
+        } else if auto_mode {
+            None
         } else {
-            settings.language.as_str()
+            Some(requested_lang.clone())
         };
+
         let beam_size = {
             let is_fast_arch = settings.model_size.starts_with("distil")
                 || settings.model_size.contains("turbo")
@@ -329,17 +351,39 @@ impl DictationCoordinator {
         let total = chunks.len();
         let mut parts = Vec::new();
         for (idx, chunk) in chunks.iter().enumerate() {
+            let chunk_lang = locked_lang.as_deref().unwrap_or("auto").to_owned();
             if total > 1 {
-                on_progress(&format!("Transcribing audio ({} / {total})…", idx + 1));
+                if auto_mode && let Some(ref detected) = locked_lang {
+                    let name = supported_language_name(detected).unwrap_or(detected.as_str());
+                    on_progress(&format!(
+                        "Detected {name} · transcribing ({} / {total})…",
+                        idx + 1
+                    ));
+                } else {
+                    on_progress(&format!("Transcribing audio ({} / {total})…", idx + 1));
+                }
+            } else if auto_mode {
+                on_progress("Detecting language & transcribing…");
             } else {
                 on_progress("Transcribing audio…");
             }
-            let segs = {
+            let (segs, acoustic_lang) = {
                 let mut backend = lock_unpoisoned(&self.inner.speech);
-                backend
-                    .transcribe(chunk, lang, beam_size, &settings.initial_prompt)
-                    .map_err(|e| format_transcribe_error(&e))?
+                let segs = backend
+                    .transcribe(chunk, &chunk_lang, beam_size, &settings.initial_prompt)
+                    .map_err(|e| format_transcribe_error(&e))?;
+                let det = backend.last_detected_language();
+                (segs, det)
             };
+            if auto_mode
+                && locked_lang.is_none()
+                && let Some((code, prob)) = acoustic_lang
+            {
+                let norm = code.trim().to_ascii_lowercase();
+                if !norm.is_empty() && norm != "auto" && prob >= 0.45 {
+                    locked_lang = Some(norm);
+                }
+            }
             let vad_segs: Vec<Segment> = segs.iter().map(Segment::from).collect();
             let chunk_dur = chunk.len() as f64 / SAMPLE_RATE as f64;
             if let Some(text) = filter_segments(&vad_segs, chunk_dur, None, 0.0) {
@@ -347,22 +391,46 @@ impl DictationCoordinator {
             }
         }
 
-        let raw_text = format_phrase_parts(&parts, &settings);
+        let provisional_lang = locked_lang.clone().unwrap_or_else(|| {
+            if auto_mode {
+                settings.language.clone()
+            } else {
+                requested_lang.clone()
+            }
+        });
+        let mut effective_settings = settings.clone();
+        effective_settings.language = provisional_lang.clone();
+
+        let raw_text = format_phrase_parts(&parts, &effective_settings);
         if raw_text.is_empty() {
             return Err("No speech detected in audio file.".to_owned());
         }
+        let effective_lang = if auto_mode && locked_lang.is_none() {
+            if let Some(m) =
+                detect_language_mismatch(&provisional_lang, None, &raw_text, duration_s)
+            {
+                m.detected_code
+            } else {
+                provisional_lang
+            }
+        } else {
+            provisional_lang
+        };
+        effective_settings.language = effective_lang.clone();
 
-        let (final_text, original_text) = if settings.proofread_enabled {
+        let (final_text, original_text) = if effective_settings.proofread_enabled {
             on_progress("Proofreading…");
-            let polished = self
-                .inner
-                .try_proofread_with_progress(&raw_text, &settings, |idx, total| {
+            let polished = self.inner.try_proofread_with_progress(
+                &raw_text,
+                &effective_settings,
+                |idx, total| {
                     if total > 1 {
                         on_progress(&format!("Proofreading ({idx} / {total})…"));
                     } else {
                         on_progress("Proofreading…");
                     }
-                });
+                },
+            );
             if let Some(polished) = polished
                 && eqho_core::proofread::has_meaningful_change(&raw_text, &polished)
             {
@@ -386,8 +454,8 @@ impl DictationCoordinator {
             .append_with_source(
                 &final_text,
                 duration_s,
-                &settings.model_size,
-                lang,
+                &effective_settings.model_size,
+                &effective_lang,
                 false,
                 original_text.as_deref(),
                 existing_recording_rel,

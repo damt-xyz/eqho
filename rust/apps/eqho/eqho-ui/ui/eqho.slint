@@ -182,12 +182,19 @@ export component DashboardWindow inherits Window {
     in-out property <string> transcribe-status: "";
     in-out property <string> transcribe-query: "";
     in-out property <bool> transcribe-oldest-first: false;
+    in property <[string]> transcribe-model-options: ["English Studio"];
+    in-out property <int> transcribe-model-index: 0;
+    in property <[string]> transcribe-language-options: ["Auto-detect", "English"];
+    in-out property <int> transcribe-language-index: 0;
+    in property <string> transcribe-language-hint: "";
     in property <[HistoryRowItem]> transcribe-rows: [];
     in property <image> word-export-icon;
     in property <[ExportTargetItem]> export-targets: [];
 
     callback history-filter-changed();
     callback transcribe-filter-changed();
+    callback transcribe-model-selected(int);
+    callback transcribe-language-selected(int);
     callback transcribe-audio-file();
     callback retranscribe-history-audio(string);
     callback open-history-audio(string);
@@ -541,9 +548,12 @@ export component DashboardWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 window-height: root.height;
-                active-model-name: root.active-speech-model-name;
-                active-language-name: root.current-language-name;
-                proofread-enabled: root.proofread-enabled;
+                model-options: root.transcribe-model-options;
+                model-index <=> root.transcribe-model-index;
+                language-options: root.transcribe-language-options;
+                language-index <=> root.transcribe-language-index;
+                language-hint: root.transcribe-language-hint;
+                proofread-enabled <=> root.proofread-enabled;
                 transcribing-file: root.transcribing-file;
                 transcribe-status <=> root.transcribe-status;
                 transcribe-query <=> root.transcribe-query;
@@ -556,10 +566,9 @@ export component DashboardWindow inherits Window {
 
                 transcribe-audio-file => { root.transcribe-audio-file(); }
                 transcribe-filter-changed => { root.transcribe-filter-changed(); }
-                open-models-tab => {
-                    root.active-tab = "models";
-                    root.tab-selected("models");
-                }
+                model-selected(i) => { root.transcribe-model-selected(i); }
+                language-selected(i) => { root.transcribe-language-selected(i); }
+                proofread-enabled-toggled(b) => { root.proofread-enabled-toggled(b); }
                 retranscribe-history-audio(p) => { root.retranscribe-history-audio(p); }
                 open-history-audio(p) => { root.open-history-audio(p); }
                 open-history-in-target(id, ts, m, t) => { root.open-history-in-target(id, ts, m, t); }

@@ -43,17 +43,18 @@ use eqho_ui::{
     build_history_model_filter_options, build_history_rows, build_history_rows_with_trash_meta,
     build_language_options_with_favorites, build_model_cards_for_specs,
     build_onboarding_model_options_for_specs, build_proofread_model_cards_for_specs,
-    build_transcribe_rows, dashboard_window_title, delivery_mode_index, delivery_mode_key,
-    engine_backend_key, filter_history_entries_with_model, filter_speech_model_cards,
-    format_active_driver_display, group_speech_model_cards, history_trash_days_value,
-    language_code_for_index_with_favorites, language_index_for_code_with_favorites,
-    language_warning_text_for_specs, model_short_name, onboarding_model_copy_for_key,
-    overlay_font_family_key, overlay_font_style_key, overlay_monitor_key, overlay_position_key,
-    overlay_subtitle_style_key, parse_paste_rules_text, parse_replacements_text,
-    proofread_mode_index, proofread_mode_key, proofread_status_text, render_flag_rgba,
-    split_model_cards, status_summary_title, sync_export_targets_with_icons,
-    sync_overlay_settings_to_window, theme_mode_key, ui_scale_value, ui_zoom_factor,
-    volume_duck_key, wordmark_image,
+    build_transcribe_language_options, build_transcribe_model_options, build_transcribe_rows,
+    dashboard_window_title, delivery_mode_index, delivery_mode_key, engine_backend_key,
+    filter_history_entries_with_model, filter_speech_model_cards, format_active_driver_display,
+    group_speech_model_cards, history_trash_days_value, language_code_for_index_with_favorites,
+    language_index_for_code_with_favorites, language_warning_text_for_specs, model_short_name,
+    onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
+    overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
+    parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
+    render_flag_rgba, split_model_cards, status_summary_title, sync_export_targets_with_icons,
+    sync_overlay_settings_to_window, theme_mode_key, transcribe_language_code_for_index,
+    transcribe_language_hint, transcribe_model_index_for_key, transcribe_model_key_for_index,
+    ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -1279,6 +1280,26 @@ impl AppController {
             supported_language_name(&s.language)
                 .unwrap_or("English")
                 .into(),
+        );
+        dash.set_transcribe_model_options(ModelRc::new(VecModel::from(
+            build_transcribe_model_options(&cached)
+                .into_iter()
+                .map(SharedString::from)
+                .collect::<Vec<_>>(),
+        )));
+        dash.set_transcribe_model_index(transcribe_model_index_for_key(&s.model_size));
+        dash.set_transcribe_language_options(ModelRc::new(VecModel::from(
+            build_transcribe_language_options(&s.favorite_languages)
+                .into_iter()
+                .map(SharedString::from)
+                .collect::<Vec<_>>(),
+        )));
+        let tr_lang_code = transcribe_language_code_for_index(
+            dash.get_transcribe_language_index(),
+            &s.favorite_languages,
+        );
+        dash.set_transcribe_language_hint(
+            transcribe_language_hint(&s.model_size, tr_lang_code).into(),
         );
         dash.set_total_speech_count(total_speech);
         let prefer_cpu = !eqho_ui::effective_uses_gpu(&s.engine_backend, self.hw_specs);
@@ -2851,6 +2872,81 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_transcribe_model_selected(move |idx| {
+            let key = transcribe_model_key_for_index(idx).to_owned();
+            let (is_cached, lang_for_general, favs) = {
+                let c = ctrl_w.borrow();
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let dir = s.resolve_model_dir();
+                (
+                    is_speech_model_cached(&dir, &key),
+                    s.language,
+                    s.favorite_languages,
+                )
+            };
+            if is_cached {
+                let coord = {
+                    let c = ctrl_w.borrow();
+                    {
+                        let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                        s.model_size = key.clone();
+                    }
+                    {
+                        let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                        snap.loading_key = Some(key.clone());
+                    }
+                    c.save_settings(false);
+                    c.refresh_models();
+                    if let Some(d) = dash_w.upgrade() {
+                        d.set_language_warning(
+                            language_warning_text_for_specs(&lang_for_general, &key, c.hw_specs)
+                                .into(),
+                        );
+                        let tr_code = transcribe_language_code_for_index(
+                            d.get_transcribe_language_index(),
+                            &favs,
+                        );
+                        d.set_transcribe_language_hint(
+                            transcribe_language_hint(&key, tr_code).into(),
+                        );
+                        d.set_transcribe_status(
+                            format!("Switched to {}", model_short_name(&key)).into(),
+                        );
+                    }
+                    c.coordinator.clone()
+                };
+                let _ = thread::Builder::new()
+                    .name("eqho-transcribe-model-reload".into())
+                    .spawn(move || {
+                        let _ = coord.preload_model();
+                    });
+            } else {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribe_status(
+                        format!("Downloading {}…", model_short_name(&key)).into(),
+                    );
+                }
+                ctrl_w.borrow_mut().start_download(key);
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_transcribe_language_selected(move |idx| {
+            let c = ctrl_w.borrow();
+            let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let code = transcribe_language_code_for_index(idx, &s.favorite_languages);
+            if let Some(d) = dash_w.upgrade() {
+                d.set_transcribe_language_hint(
+                    transcribe_language_hint(&s.model_size, code).into(),
+                );
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         dash.on_transcribe_filter_changed(move || {
             ctrl_w.borrow().refresh_history();
         });
@@ -2859,15 +2955,26 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_transcribe_audio_file(move || {
-            if let Some(d) = dash_w.upgrade() {
+            let tr_lang_idx = if let Some(d) = dash_w.upgrade() {
                 if d.get_transcribing_file() {
                     return;
                 }
                 d.set_transcribing_file(true);
                 d.set_history_status("Choose an audio file…".into());
                 d.set_transcribe_status("Choose an audio file…".into());
-            }
+                d.get_transcribe_language_index()
+            } else {
+                0
+            };
             let c = ctrl_w.borrow();
+            let favs = c
+                .settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .favorite_languages
+                .clone();
+            let lang_override =
+                transcribe_language_code_for_index(tr_lang_idx, &favs).to_owned();
             let coord = c.coordinator.clone();
             let platform = Arc::clone(&c.platform);
             let dash_w2 = dash_w.clone();
@@ -2884,7 +2991,14 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                         });
                         return;
                     };
-                    run_audio_file_transcription(coord, platform, dash_w2, chosen, None);
+                    run_audio_file_transcription(
+                        coord,
+                        platform,
+                        dash_w2,
+                        chosen,
+                        None,
+                        Some(lang_override),
+                    );
                 });
         });
     }
@@ -2892,14 +3006,17 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_retranscribe_history_audio(move |audio_rel| {
-            if let Some(d) = dash_w.upgrade() {
+            let tr_lang_idx = if let Some(d) = dash_w.upgrade() {
                 if d.get_transcribing_file() {
                     return;
                 }
                 d.set_transcribing_file(true);
                 d.set_history_status("Preparing saved recording…".into());
                 d.set_transcribe_status("Preparing saved recording…".into());
-            }
+                d.get_transcribe_language_index()
+            } else {
+                0
+            };
             let c = ctrl_w.borrow();
             let rel_str = audio_rel.to_string();
             let Some(full_path) = c.history.resolve_recording_path(&rel_str) else {
@@ -2918,6 +3035,14 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 }
                 return;
             }
+            let favs = c
+                .settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .favorite_languages
+                .clone();
+            let lang_override =
+                transcribe_language_code_for_index(tr_lang_idx, &favs).to_owned();
             let coord = c.coordinator.clone();
             let platform = Arc::clone(&c.platform);
             let dash_w2 = dash_w.clone();
@@ -2930,6 +3055,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                         dash_w2,
                         full_path,
                         Some(rel_str),
+                        Some(lang_override),
                     );
                 });
         });
@@ -4011,11 +4137,13 @@ fn run_audio_file_transcription(
     dash_w: slint::Weak<DashboardWindow>,
     path: PathBuf,
     existing_recording_rel: Option<String>,
+    language_override: Option<String>,
 ) {
     let dash_prog = dash_w.clone();
-    let res = coord.transcribe_audio_file(
+    let res = coord.transcribe_audio_file_with_language(
         &path,
         existing_recording_rel.as_deref(),
+        language_override.as_deref(),
         move |status| {
             let msg = status.to_owned();
             let dw = dash_prog.clone();
@@ -4041,11 +4169,12 @@ fn run_audio_file_transcription(
             } else {
                 "Transcribed"
             };
+            let lang_label = supported_language_name(&entry.lang).unwrap_or(&entry.lang);
             let label = entry
                 .source_file
                 .as_deref()
-                .map(|f| format!("{f} ({dur_label})"))
-                .unwrap_or_else(|| format!("{dur_label} audio"));
+                .map(|f| format!("{f} ({dur_label} · {lang_label})"))
+                .unwrap_or_else(|| format!("{dur_label} audio · {lang_label}"));
             let status_msg = format!("{verb} {label} · copied to clipboard");
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dash_w.upgrade() {
