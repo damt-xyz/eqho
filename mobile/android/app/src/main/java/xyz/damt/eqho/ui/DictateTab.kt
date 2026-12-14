@@ -161,8 +161,8 @@ fun DictateTab(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Concise blockers ONLY when missing mic or model
         if (!readiness.hasMicPermission) {

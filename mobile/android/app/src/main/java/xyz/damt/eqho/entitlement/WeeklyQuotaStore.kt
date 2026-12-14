@@ -51,12 +51,11 @@ data class WeeklyQuotaSnapshot(
         get() = (limitMs / 60_000L).toInt()
 
     fun formatUsageSummary(): String {
-        val usedStr = when {
-            usedMs <= 0L -> "0"
-            usedMs < 60_000L -> "< 1"
-            else -> "${usedMinutesRounded}"
+        val shownMinutes = when {
+            usedMs <= 0L -> 0
+            else -> usedMinutesRounded.coerceAtLeast(1)
         }
-        return "$usedStr / $limitMinutes min used"
+        return "$shownMinutes / $limitMinutes min used"
     }
 
     fun formatRemainingLabel(): String = when {

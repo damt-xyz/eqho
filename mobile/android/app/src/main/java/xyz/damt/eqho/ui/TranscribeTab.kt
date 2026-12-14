@@ -245,7 +245,7 @@ fun TranscribeTab(
             .fillMaxSize()
             .background(colors.canvas)
             .padding(horizontal = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item(key = "top_spacer") {
             Spacer(modifier = Modifier.height(6.dp))

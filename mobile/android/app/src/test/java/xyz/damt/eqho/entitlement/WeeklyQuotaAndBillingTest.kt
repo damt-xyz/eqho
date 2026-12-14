@@ -22,6 +22,10 @@ class WeeklyQuotaAndBillingTest {
         assertEquals(60L * minuteMs, snap.remainingMs)
         assertEquals("0 / 60 min used", snap.formatUsageSummary())
         assertEquals("Starts on first use", snap.formatResetLabel(t0))
+
+        val shortUse = WeeklyQuotaCalculator.recordUsage(WeeklyQuotaState(), durationMs = 12_000L, nowMs = t0)
+        val shortSnap = WeeklyQuotaCalculator.evaluate(shortUse, nowMs = t0 + 1_000L)
+        assertEquals("1 / 60 min used", shortSnap.formatUsageSummary())
     }
 
     @Test

@@ -122,7 +122,7 @@ fun SettingsTab(
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         // Capsule pill category nav matching the Main floating bottom navigation bar
         EqhoCapsuleTabBar(
