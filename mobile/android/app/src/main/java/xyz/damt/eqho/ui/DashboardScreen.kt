@@ -348,8 +348,22 @@ fun DashboardScreen(
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    PrimaryDesktopTabs.forEach { tab ->
+                    PrimaryDesktopTabs.forEachIndexed { index, tab ->
                         val isSelected = activeTab == tab
+                        val isFirst = index == 0
+                        val isLast = index == PrimaryDesktopTabs.lastIndex
+                        val startPad = when {
+                            isSelected && isFirst -> 16.dp
+                            isSelected -> 14.dp
+                            isFirst -> 18.dp
+                            else -> 12.dp
+                        }
+                        val endPad = when {
+                            isSelected && isLast -> 16.dp
+                            isSelected -> 14.dp
+                            isLast -> 18.dp
+                            else -> 12.dp
+                        }
                         Row(
                             modifier = Modifier
                                 .height(46.dp)
@@ -359,7 +373,7 @@ fun DashboardScreen(
                                     EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                     selectTab(tab)
                                 }
-                                .padding(horizontal = if (isSelected) 14.dp else 12.dp),
+                                .padding(start = startPad, end = endPad),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
