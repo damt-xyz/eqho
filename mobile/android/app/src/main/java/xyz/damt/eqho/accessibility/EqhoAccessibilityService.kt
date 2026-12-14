@@ -5,6 +5,7 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.graphics.Rect
+import android.graphics.Region
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -223,6 +224,47 @@ internal fun isVisibleSoftKeyboardBounds(
 }
 
 /**
+ * Pure-Kotlin filter distinguishing a real soft-keyboard top edge (e.g. `top = 1503` on a `2400px`
+ * display) from fullscreen transparent IME host frames (e.g. OxygenOS / Gboard `frame=[0, 103, 1080, 2400]`
+ * right under the status bar). Prevents the floating overlay button from jumping to the top of the screen
+ * whenever Android transiently reports the outer IME host frame during keystrokes.
+ */
+internal fun isPlausibleKeyboardAnchorTopY(
+    top: Int,
+    bottom: Int,
+    screenHeightPx: Int,
+    density: Float
+): Boolean {
+    if (!isVisibleSoftKeyboardBounds(0, top, 1080, bottom, screenHeightPx, density)) return false
+    if (screenHeightPx <= 0) return top > 0
+    val minPlausibleTopPx = (screenHeightPx * 0.30f).toInt()
+    val maxKeyboardHeightPx = (screenHeightPx * 0.72f).toInt()
+    val height = bottom - top
+    return top >= minPlausibleTopPx && height <= maxKeyboardHeightPx
+}
+
+/**
+ * Pure-Kotlin helper that decides whether an idle floating bubble anchored for the current typing
+ * session should reposition when a new keyboard top Y arrives.
+ *
+ * Once anchored for an open keyboard session, ignores small/transient Gboard height jitter
+ * (key-press popups, suggestion strip toggles, fullscreen host glitches) and only moves if the
+ * keyboard would actually collide with the bubble.
+ */
+internal fun shouldRepositionAnchoredBubble(
+    alreadyAnchoredInSession: Boolean,
+    currentBubbleY: Int,
+    bubbleHeightPx: Int,
+    imeTopY: Int,
+    density: Float
+): Boolean {
+    if (imeTopY <= 0) return false
+    if (!alreadyAnchoredInSession) return true
+    val minClearancePx = (16f * density.coerceAtLeast(0.75f)).toInt()
+    return (currentBubbleY + bubbleHeightPx) > (imeTopY - minClearancePx)
+}
+
+/**
  * Pure-Kotlin keyboard-only visibility predicate for the Floating Eqho Trigger.
  *
  * Shows the floating trigger strictly when the soft keyboard (IME) is actively open
@@ -337,42 +379,86 @@ class EqhoAccessibilityService : AccessibilityService() {
         super.onDestroy()
     }
 
-    private fun findSoftKeyboardTopY(
+    private data class SoftKeyboardWindowMetrics(
+        val visible: Boolean,
+        val anchorTopY: Int?
+    )
+
+    private fun inspectSoftKeyboardWindows(
         interactiveWindows: List<AccessibilityWindowInfo>
-    ): Int? {
+    ): SoftKeyboardWindowMetrics {
         val bounds = Rect()
+        val region = Region()
         val metrics = resources.displayMetrics
         val screenHeight = metrics.heightPixels
         val density = metrics.density
-        var topY: Int? = null
+        var anyVisible = false
+        var bestAnchorTopY: Int? = null
+
         for (win in interactiveWindows) {
             if (win.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
-            val valid = runCatching {
-                win.getBoundsInScreen(bounds)
-                isVisibleSoftKeyboardBounds(
-                    left = bounds.left,
+
+            // On API 33+, getRegionInScreen() returns the actual touchable keyboard region
+            // (e.g. [0, 1503, 1080, 2400]) rather than the fullscreen transparent IME container
+            // frame (e.g. [0, 103, 1080, 2400] on OxygenOS / Gboard).
+            val hasBounds = runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    region.setEmpty()
+                    win.getRegionInScreen(region)
+                    if (!region.isEmpty) {
+                        bounds.set(region.bounds)
+                        true
+                    } else {
+                        win.getBoundsInScreen(bounds)
+                        true
+                    }
+                } else {
+                    win.getBoundsInScreen(bounds)
+                    true
+                }
+            }.getOrDefault(false)
+            if (!hasBounds) continue
+
+            val visible = isVisibleSoftKeyboardBounds(
+                left = bounds.left,
+                top = bounds.top,
+                right = bounds.right,
+                bottom = bounds.bottom,
+                screenHeightPx = screenHeight,
+                density = density
+            )
+            if (!visible) continue
+            anyVisible = true
+
+            if (isPlausibleKeyboardAnchorTopY(
                     top = bounds.top,
-                    right = bounds.right,
                     bottom = bounds.bottom,
                     screenHeightPx = screenHeight,
                     density = density
                 )
-            }.getOrDefault(false)
-            if (valid) {
+            ) {
                 val candidate = bounds.top.coerceAtLeast(0)
-                if (topY == null || candidate < topY) {
-                    topY = candidate
+                // Prefer the lower/main keyboard edge rather than a floating key popup higher up
+                if (bestAnchorTopY == null || candidate > bestAnchorTopY) {
+                    bestAnchorTopY = candidate
                 }
             }
         }
-        return topY
+        return SoftKeyboardWindowMetrics(visible = anyVisible, anchorTopY = bestAnchorTopY)
     }
 
     private fun refreshTypingContext() {
         val interactiveWindows = runCatching { windows }.getOrNull().orEmpty()
-        val imeTop = findSoftKeyboardTopY(interactiveWindows)
-        val imeWindowVisible = imeTop != null
-        _imeTopY.value = imeTop ?: 0
+        val kb = inspectSoftKeyboardWindows(interactiveWindows)
+        val imeWindowVisible = kb.visible
+        if (!imeWindowVisible) {
+            _imeTopY.value = 0
+        } else if (kb.anchorTopY != null) {
+            _imeTopY.value = kb.anchorTopY
+        }
+        // When imeWindowVisible is true but kb.anchorTopY is null (transient fullscreen IME host
+        // frame right below the status bar), keep the previous valid _imeTopY so the floating
+        // button never jumps to the top of the screen mid-typing.
 
         val focusedNode = findLiveFocusedInputNode(interactiveWindows)
         val sensitiveFocused = focusedNode != null && isSensitiveNode(focusedNode)

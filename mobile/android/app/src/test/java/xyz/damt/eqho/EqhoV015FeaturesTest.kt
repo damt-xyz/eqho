@@ -86,6 +86,40 @@ class EqhoV015FeaturesTest {
                 left = 0, top = 1520, right = 1080, bottom = 2400, screenHeightPx = 2400, density = 3f
             )
         )
+
+        // OxygenOS / Gboard fullscreen transparent IME host frame (top=103 under status bar)
+        // must NEVER be accepted as a keyboard top anchor, while the real keyboard edge (top=1503) is.
+        assertFalse(
+            xyz.damt.eqho.accessibility.isPlausibleKeyboardAnchorTopY(
+                top = 103, bottom = 2400, screenHeightPx = 2400, density = 3f
+            )
+        )
+        assertTrue(
+            xyz.damt.eqho.accessibility.isPlausibleKeyboardAnchorTopY(
+                top = 1503, bottom = 2400, screenHeightPx = 2400, density = 3f
+            )
+        )
+
+        // Once anchored for a typing session, ignore small Gboard suggestion/popup jitter;
+        // only reposition if the keyboard genuinely rises into the bubble.
+        assertFalse(
+            xyz.damt.eqho.accessibility.shouldRepositionAnchoredBubble(
+                alreadyAnchoredInSession = true,
+                currentBubbleY = 1095,
+                bubbleHeightPx = 180,
+                imeTopY = 1420,
+                density = 3f
+            )
+        )
+        assertTrue(
+            xyz.damt.eqho.accessibility.shouldRepositionAnchoredBubble(
+                alreadyAnchoredInSession = true,
+                currentBubbleY = 1095,
+                bubbleHeightPx = 180,
+                imeTopY = 1260,
+                density = 3f
+            )
+        )
     }
 
     @Test

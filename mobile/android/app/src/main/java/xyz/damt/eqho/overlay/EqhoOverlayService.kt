@@ -54,6 +54,7 @@ import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.MainActivity
 import xyz.damt.eqho.R
 import xyz.damt.eqho.accessibility.EqhoAccessibilityService
+import xyz.damt.eqho.accessibility.shouldRepositionAnchoredBubble
 import xyz.damt.eqho.analytics.AnalyticsConfig
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.analytics.EqhoAnalyticsClient
@@ -166,6 +167,7 @@ class EqhoOverlayService : Service(),
     private var bubbleX: Int = 0
     private var bubbleY: Int = 0
     private var bubbleUserMoved: Boolean = false
+    private var bubbleAnchoredForCurrentTypingSession: Boolean = false
     private var pillX: Int = 0
     private var pillY: Int = 0
     private var pillUserMovedInSession: Boolean = false
@@ -349,8 +351,9 @@ class EqhoOverlayService : Service(),
             }.collect { (showWindow, typingActive, settings) ->
                 overlayView?.visibility = if (showWindow) View.VISIBLE else View.GONE
                 if (typingActive && !wasTyping) {
+                    bubbleAnchoredForCurrentTypingSession = false
                     if (!bubbleUserMoved && displayModeFlow.value == OverlayDisplayMode.BUBBLE) {
-                        anchorBubbleAboveKeyboardEdge()
+                        anchorBubbleAboveKeyboardEdge(force = true)
                     }
                     EngineRuntimeManager.prewarmActiveModelAsync(
                         context = this@EqhoOverlayService,
@@ -358,13 +361,15 @@ class EqhoOverlayService : Service(),
                         deviceRamMb = readDeviceRamMb(this@EqhoOverlayService),
                         useGpu = settings.useGpuAcceleration
                     )
+                } else if (!typingActive && wasTyping) {
+                    bubbleAnchoredForCurrentTypingSession = false
                 }
                 wasTyping = typingActive
             }
         }
 
         // Keep the compact active pill (and default idle tile) anchored cleanly above the live soft
-        // keyboard whenever IME height changes, unless the user manually dragged it elsewhere.
+        // keyboard while preventing top/bottom wiggling during keystrokes.
         serviceScope.launch {
             EqhoAccessibilityService.imeTopY.collect {
                 val mode = displayModeFlow.value
@@ -373,7 +378,7 @@ class EqhoOverlayService : Service(),
                 ) {
                     anchorActivePillAboveKeyboard(mode)
                 } else if (!bubbleUserMoved && mode == OverlayDisplayMode.BUBBLE) {
-                    anchorBubbleAboveKeyboardEdge()
+                    anchorBubbleAboveKeyboardEdge(force = false)
                 }
             }
         }
@@ -874,30 +879,44 @@ class EqhoOverlayService : Service(),
         )
     }
 
-    private fun anchorBubbleAboveKeyboardEdge() {
+    private fun anchorBubbleAboveKeyboardEdge(force: Boolean = false) {
         val imeTop = EqhoAccessibilityService.imeTopY.value
         if (imeTop <= 0) return
         val metrics = resources.displayMetrics
         val density = metrics.density
         val bubbleWindowPx = (60f * density).toInt()
+        if (!force && !shouldRepositionAnchoredBubble(
+                alreadyAnchoredInSession = bubbleAnchoredForCurrentTypingSession,
+                currentBubbleY = bubbleY,
+                bubbleHeightPx = bubbleWindowPx,
+                imeTopY = imeTop,
+                density = density
+            )
+        ) {
+            return
+        }
         val edgeMarginPx = (10f * density).toInt()
         val topSafePx = (64f * density).toInt()
         val bottomSafePx = (52f * density).toInt()
         val composerClearancePx = (COMPOSER_CLEARANCE_DP * density).toInt()
-        bubbleX = OverlaySnapMath.snapHorizontalEdgeX(
+        val targetX = OverlaySnapMath.snapHorizontalEdgeX(
             currentX = metrics.widthPixels,
             viewWidthPx = bubbleWindowPx,
             screenWidthPx = metrics.widthPixels,
             edgeMarginPx = edgeMarginPx
         )
-        bubbleOnLeftEdgeFlow.value = (bubbleX + bubbleWindowPx / 2) < (metrics.widthPixels / 2)
-        bubbleY = OverlaySnapMath.clampVerticalY(
+        val targetY = OverlaySnapMath.clampVerticalY(
             y = imeTop - bubbleWindowPx - composerClearancePx,
             viewHeightPx = bubbleWindowPx,
             screenHeightPx = metrics.heightPixels,
             topSafePx = topSafePx,
             bottomSafePx = bottomSafePx
         )
+        bubbleAnchoredForCurrentTypingSession = true
+        if (targetX == bubbleX && targetY == bubbleY) return
+        bubbleX = targetX
+        bubbleY = targetY
+        bubbleOnLeftEdgeFlow.value = (bubbleX + bubbleWindowPx / 2) < (metrics.widthPixels / 2)
         val view = overlayView ?: return
         val params = layoutParams ?: return
         if (displayModeFlow.value == OverlayDisplayMode.BUBBLE) {

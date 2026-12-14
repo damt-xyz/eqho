@@ -402,7 +402,7 @@ fun DashboardScreen(
                                     DashboardTab.MODELS ->
                                         EqhoModelCubeIcon(tint = Color.White, size = 15.dp)
                                     DashboardTab.TRANSCRIBE ->
-                                        EqhoFileAudioIcon(tint = Color.White, size = 15.dp)
+                                        EqhoWaveformIcon(tint = Color.White, size = 15.dp)
                                     DashboardTab.HISTORY ->
                                         EqhoHistoryClockIcon(tint = Color.White, size = 15.dp)
                                     DashboardTab.SETTINGS -> Unit

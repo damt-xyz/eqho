@@ -279,7 +279,7 @@ fun TranscribeTab(
                                 .border(1.dp, emblemBorder, RoundedCornerShape(13.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            EqhoFileAudioIcon(tint = colors.accentLine, size = 23.dp)
+                            EqhoWaveformIcon(tint = colors.accentLine, size = 23.dp)
                         }
 
                         Column(
