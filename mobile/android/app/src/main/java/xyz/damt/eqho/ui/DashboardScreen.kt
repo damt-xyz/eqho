@@ -59,7 +59,7 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 enum class DashboardTab(val label: String) {
     DICTATE("General"),
     MODELS("Models"),
-    TRANSCRIBE("Transcribe"),
+    TRANSCRIBE("Audio"),
     HISTORY("History"),
     SETTINGS("Settings")
 }
@@ -345,7 +345,7 @@ fun DashboardScreen(
             ) {
                 Row(
                     modifier = Modifier.padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(1.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PrimaryDesktopTabs.forEach { tab ->
@@ -359,9 +359,9 @@ fun DashboardScreen(
                                     EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                     selectTab(tab)
                                 }
-                                .padding(horizontal = if (isSelected) 11.dp else 9.dp),
+                                .padding(horizontal = if (isSelected) 14.dp else 12.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             if (isSelected) {
                                 when (tab) {

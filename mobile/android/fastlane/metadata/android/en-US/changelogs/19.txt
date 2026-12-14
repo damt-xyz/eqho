@@ -1,3 +1,3 @@
-- Added the dedicated Transcribe tab for 100% offline audio-file transcription (WAV, MP3, M4A, OPUS, OGG, FLAC) with Auto-detect language, silence-aware chunking, progress, and searchable file archive with .txt export.
+- Added the dedicated Audio tab for 100% offline audio-file transcription (WAV, MP3, M4A, OPUS, OGG, FLAC) with Auto-detect language, silence-aware chunking, progress, and searchable file archive with .txt export.
 - Added Share-to-Eqho support for WhatsApp, Telegram, and voice recorder audio notes.
-- Upgraded the floating bottom navigation pill to 4 tabs with a subtle floating drop shadow in Dark and Light themes.
+- Upgraded the floating bottom navigation pill to 4 tabs (General, Models, Audio, History) with a subtle floating drop shadow in Dark and Light themes.

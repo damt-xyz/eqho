@@ -488,7 +488,7 @@ class MainActivity : ComponentActivity() {
         return when (extra) {
             "dictate" -> DashboardTab.DICTATE
             "models" -> DashboardTab.MODELS
-            "transcribe" -> DashboardTab.TRANSCRIBE
+            "audio", "transcribe" -> DashboardTab.TRANSCRIBE
             "history" -> DashboardTab.HISTORY
             "settings" -> DashboardTab.SETTINGS
             else -> null
