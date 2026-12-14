@@ -101,6 +101,10 @@ object PhosphorGlyph {
     const val INFINITY = "\ue634"
     const val DEVICES = "\ueba4"
     const val X = "\ue4f6"
+    const val UPLOAD_SIMPLE = "\ue4c0"
+    const val FILE_AUDIO = "\uea20"
+    const val EXPORT = "\ueaf0"
+    const val ARROWS_DOWN_UP = "\ue098"
 }
 
 @Composable
@@ -314,6 +318,31 @@ fun EqhoDevicesIcon(tint: Color, modifier: Modifier = Modifier.size(17.dp), size
 @Composable
 fun EqhoCloseIcon(tint: Color, modifier: Modifier = Modifier.size(18.dp), size: Dp = 18.dp) {
     PhIcon(glyph = PhosphorGlyph.X, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoWaveformIcon(tint: Color, modifier: Modifier = Modifier.size(18.dp), size: Dp = 18.dp) {
+    PhIcon(glyph = PhosphorGlyph.WAVEFORM, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoUploadIcon(tint: Color, modifier: Modifier = Modifier.size(16.dp), size: Dp = 16.dp) {
+    PhIcon(glyph = PhosphorGlyph.UPLOAD_SIMPLE, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoFileAudioIcon(tint: Color, modifier: Modifier = Modifier.size(16.dp), size: Dp = 16.dp) {
+    PhIcon(glyph = PhosphorGlyph.FILE_AUDIO, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoExportIcon(tint: Color, modifier: Modifier = Modifier.size(16.dp), size: Dp = 16.dp) {
+    PhIcon(glyph = PhosphorGlyph.EXPORT, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoSortArrowsIcon(tint: Color, modifier: Modifier = Modifier.size(16.dp), size: Dp = 16.dp) {
+    PhIcon(glyph = PhosphorGlyph.ARROWS_DOWN_UP, tint = tint, size = size, modifier = modifier)
 }
 
 @Composable

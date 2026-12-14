@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color as AndroidColor
+import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -27,13 +28,16 @@ import kotlinx.coroutines.withContext
 import xyz.damt.eqho.analytics.AnalyticsConfig
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.analytics.EqhoAnalyticsClient
+import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoHistoryRepositoryFactory
 import xyz.damt.eqho.data.EqhoPreferencesStore
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.NativeInitCrashGuard
 import xyz.damt.eqho.data.ThemeMode
+import xyz.damt.eqho.data.TranscribedFileStore
 import xyz.damt.eqho.data.historyFile
+import java.io.File
 import xyz.damt.eqho.diagnostics.DiagnosticLevel
 import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.MobileModelInfo
@@ -71,11 +75,13 @@ class MainActivity : ComponentActivity() {
     private lateinit var entitlementProvider: EntitlementProvider
     private lateinit var quotaStore: WeeklyQuotaStore
     private lateinit var analyticsClient: EqhoAnalyticsClient
+    private lateinit var audioFileTranscriber: AudioFileTranscriber
 
     private val requestedTabFlow = MutableStateFlow<DashboardTab?>(null)
     private val forceOnboardingFlow = MutableStateFlow(false)
     private val requestedOnboardingPageFlow = MutableStateFlow<Int?>(null)
     private val requestedOpenUpgradeFlow = MutableStateFlow(false)
+    private val pendingSharedAudioUriFlow = MutableStateFlow<Uri?>(null)
     private val downloadStatesFlow = MutableStateFlow<Map<String, ModelDownloadProgress>>(emptyMap())
     private val offlineStorageBytesFlow = MutableStateFlow(0L)
 
@@ -98,6 +104,7 @@ class MainActivity : ComponentActivity() {
         parseInitialTab(intent)?.let { requestedTabFlow.value = it }
         parseOnboardingExtras(intent)
         parseUpgradeExtra(intent)
+        parseSharedAudioIntent(intent)
 
         EqhoDiagnostics.init(applicationContext)
         EngineRuntimeManager.bindAppContext(applicationContext)
@@ -170,6 +177,15 @@ class MainActivity : ComponentActivity() {
 
         // Strictly no-op when analyticsEnabled == false or POSTHOG_KEY is blank
         analyticsClient.capture("app_started")
+
+        audioFileTranscriber = AudioFileTranscriber(
+            appContext = applicationContext,
+            historyRepository = historyRepository,
+            archiveStore = TranscribedFileStore(File(filesDir, "transcribed_files.json")),
+            entitlementProvider = entitlementProvider,
+            quotaStore = quotaStore,
+            onAnalyticsEvent = { event, props -> analyticsClient.capture(event, props) }
+        )
 
         // Observe false -> true unlock transition during this session to track conversion (opt-in only)
         lifecycleScope.launch {
@@ -273,6 +289,7 @@ class MainActivity : ComponentActivity() {
             val forceOnboarding by forceOnboardingFlow.collectAsState()
             val requestedOnboardingPage by requestedOnboardingPageFlow.collectAsState()
             val requestedOpenUpgrade by requestedOpenUpgradeFlow.collectAsState()
+            val pendingSharedAudioUri by pendingSharedAudioUriFlow.collectAsState()
             val settings by preferencesStore.settings.collectAsState()
             val weeklyQuota by quotaStore.snapshot.collectAsState()
             val downloadStates by downloadStatesFlow.collectAsState()
@@ -352,6 +369,9 @@ class MainActivity : ComponentActivity() {
                         onRequestedTabConsumed = { requestedTabFlow.value = null },
                         requestedOpenUpgrade = requestedOpenUpgrade,
                         onRequestedOpenUpgradeConsumed = { requestedOpenUpgradeFlow.value = false },
+                        pendingSharedAudioUri = pendingSharedAudioUri,
+                        onSharedAudioUriConsumed = { pendingSharedAudioUriFlow.value = null },
+                        audioFileTranscriber = audioFileTranscriber,
                         settings = settings,
                         weeklyQuota = weeklyQuota,
                         quotaStore = quotaStore,
@@ -417,6 +437,21 @@ class MainActivity : ComponentActivity() {
         parseInitialTab(intent)?.let { requestedTabFlow.value = it }
         parseOnboardingExtras(intent)
         parseUpgradeExtra(intent)
+        parseSharedAudioIntent(intent)
+    }
+
+    private fun parseSharedAudioIntent(intent: Intent?) {
+        if (intent?.action != Intent.ACTION_SEND) return
+        val sharedUri: Uri? = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        } ?: intent.clipData?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.uri
+        if (sharedUri != null) {
+            requestedTabFlow.value = DashboardTab.TRANSCRIBE
+            pendingSharedAudioUriFlow.value = sharedUri
+        }
     }
 
     private fun parseUpgradeExtra(intent: Intent?) {
@@ -453,6 +488,7 @@ class MainActivity : ComponentActivity() {
         return when (extra) {
             "dictate" -> DashboardTab.DICTATE
             "models" -> DashboardTab.MODELS
+            "transcribe" -> DashboardTab.TRANSCRIBE
             "history" -> DashboardTab.HISTORY
             "settings" -> DashboardTab.SETTINGS
             else -> null

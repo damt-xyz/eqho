@@ -1,0 +1,323 @@
+package xyz.damt.eqho.audio
+
+import android.content.Context
+import android.net.Uri
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import xyz.damt.eqho.analytics.AnalyticsProp
+import xyz.damt.eqho.data.EqhoHistoryRepository
+import xyz.damt.eqho.data.EqhoSettings
+import xyz.damt.eqho.data.TranscribedFileEntry
+import xyz.damt.eqho.data.TranscribedFileStore
+import xyz.damt.eqho.diagnostics.DiagnosticLevel
+import xyz.damt.eqho.diagnostics.EqhoDiagnostics
+import xyz.damt.eqho.engine.LanguageInfo
+import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.entitlement.EntitlementProvider
+import xyz.damt.eqho.entitlement.WeeklyQuotaStore
+import xyz.damt.eqho.ime.EngineRuntimeManager
+import xyz.damt.eqho.ui.EqhoVerifiedCatalog
+import java.io.File
+import kotlin.math.roundToLong
+
+data class AudioFileTranscriptionState(
+    val isTranscribing: Boolean = false,
+    val fileName: String = "",
+    val statusText: String = "",
+    val progressFraction: Float? = null,
+    val errorMessage: String? = null,
+    val lastCompletedId: String? = null
+)
+
+/**
+ * Offline audio-file transcription coordinator matching Desktop Eqho 0.9.6.11:
+ * decodes local/shared audio via Android MediaCodec -> 16 kHz mono PCM16, splits long files
+ * at quiet pauses (~18-28s), runs local Whisper chunk-by-chunk with optional Auto-detect
+ * language locking, updates weekly quota, and saves results to both History and TranscribedFileStore.
+ */
+class AudioFileTranscriber(
+    private val appContext: Context,
+    private val historyRepository: EqhoHistoryRepository,
+    private val archiveStore: TranscribedFileStore,
+    private val entitlementProvider: EntitlementProvider,
+    private val quotaStore: WeeklyQuotaStore,
+    private val onAnalyticsEvent: (String, List<Pair<String, AnalyticsProp>>) -> Unit
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    private var activeJob: Job? = null
+
+    private val _state = MutableStateFlow(AudioFileTranscriptionState())
+    val state: StateFlow<AudioFileTranscriptionState> = _state.asStateFlow()
+
+    private val _archive = MutableStateFlow<List<TranscribedFileEntry>>(emptyList())
+    val archive: StateFlow<List<TranscribedFileEntry>> = _archive.asStateFlow()
+
+    init {
+        refreshArchive()
+    }
+
+    fun refreshArchive() {
+        scope.launch(Dispatchers.IO) {
+            _archive.value = archiveStore.readAll()
+        }
+    }
+
+    fun deleteEntry(id: String) {
+        scope.launch(Dispatchers.IO) {
+            _archive.value = archiveStore.delete(id)
+        }
+    }
+
+    fun clearBanner() {
+        if (!_state.value.isTranscribing) {
+            _state.value = _state.value.copy(statusText = "", errorMessage = null)
+        }
+    }
+
+    fun cancel() {
+        activeJob?.cancel()
+        activeJob = null
+        _state.value = AudioFileTranscriptionState(
+            isTranscribing = false,
+            statusText = "Transcription canceled."
+        )
+    }
+
+    /**
+     * Starts offline transcription for [uri]. Returns false if blocked by weekly quota
+     * so the caller can immediately show the UpgradeUnlockDialog.
+     */
+    fun transcribeUri(
+        uri: Uri,
+        settings: EqhoSettings,
+        deviceRamMb: Long,
+        selectedModel: MobileModelInfo?,
+        selectedLanguageCode: String,
+        languages: List<LanguageInfo>,
+        onQuotaBlocked: () -> Unit
+    ): Boolean {
+        if (_state.value.isTranscribing) return true
+
+        val quotaSnapshot = quotaStore.currentSnapshot()
+        if (!entitlementProvider.canStartDictation(quotaSnapshot)) {
+            onAnalyticsEvent(
+                "weekly_quota_reached",
+                listOf("source" to AnalyticsProp.from("transcribe_file"))
+            )
+            onQuotaBlocked()
+            return false
+        }
+
+        val modelKey = selectedModel?.key?.takeIf { it.isNotBlank() }
+            ?: settings.activeModelKey.ifBlank { EngineRuntimeManager.engine.recommendedModelKey(deviceRamMb) }
+        val (resolvedKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
+            context = appContext,
+            activeModelKey = modelKey,
+            deviceRamMb = deviceRamMb
+        )
+        if (!File(modelPath).isFile) {
+            _state.value = AudioFileTranscriptionState(
+                isTranscribing = false,
+                errorMessage = "Download a local speech model in the Models tab first."
+            )
+            return true
+        }
+
+        val displayName = AudioFileDecoder.queryDisplayName(appContext, uri)
+        activeJob?.cancel()
+        activeJob = scope.launch {
+            try {
+                _state.value = AudioFileTranscriptionState(
+                    isTranscribing = true,
+                    fileName = displayName,
+                    statusText = "Decoding audio file…",
+                    progressFraction = null
+                )
+
+                val decoded = AudioFileDecoder.decodeTo16kMono(appContext, uri)
+                coroutineContext.ensureActive()
+
+                val chunks = AudioChunkSplitter.splitIntoChunks(decoded.samples16kMono)
+                if (chunks.isEmpty()) {
+                    _state.value = AudioFileTranscriptionState(
+                        isTranscribing = false,
+                        fileName = decoded.fileName,
+                        errorMessage = "Audio file appears to be empty."
+                    )
+                    return@launch
+                }
+
+                _state.value = _state.value.copy(
+                    fileName = decoded.fileName,
+                    statusText = "Loading speech model…",
+                    progressFraction = null
+                )
+
+                val loadOutcome = EngineRuntimeManager.ensureLoadedMeasured(
+                    modelPath = modelPath,
+                    modelKey = resolvedKey,
+                    threads = 0,
+                    useGpu = settings.useGpuAcceleration
+                )
+                if (loadOutcome.isFailure) {
+                    val errMsg = loadOutcome.exceptionOrNull()?.message
+                        ?: "Could not load local speech model."
+                    _state.value = AudioFileTranscriptionState(
+                        isTranscribing = false,
+                        fileName = decoded.fileName,
+                        errorMessage = errMsg
+                    )
+                    return@launch
+                }
+
+                val isEnglishOnly = EqhoVerifiedCatalog.isEnglishOnlyModelKey(resolvedKey)
+                val requestedLang = selectedLanguageCode.trim().lowercase().ifBlank { "auto" }
+                val autoMode = !isEnglishOnly && requestedLang == "auto"
+                var lockedLang: String? = when {
+                    isEnglishOnly -> "en"
+                    autoMode -> null
+                    else -> requestedLang
+                }
+
+                val parts = ArrayList<String>(chunks.size)
+                val total = chunks.size
+                for ((idx, chunk) in chunks.withIndex()) {
+                    coroutineContext.ensureActive()
+                    val chunkLang = lockedLang ?: "auto"
+                    val progress = idx.toFloat() / total.toFloat()
+                    val statusLabel = when {
+                        total > 1 && autoMode && lockedLang != null -> {
+                            val langName = languages.firstOrNull {
+                                it.code.equals(lockedLang, ignoreCase = true)
+                            }?.name ?: lockedLang!!.uppercase()
+                            "Detected $langName · transcribing (${idx + 1} / $total)…"
+                        }
+                        total > 1 -> "Transcribing audio (${idx + 1} / $total)…"
+                        autoMode -> "Detecting language & transcribing…"
+                        else -> "Transcribing audio…"
+                    }
+                    _state.value = _state.value.copy(
+                        statusText = statusLabel,
+                        progressFraction = progress.coerceIn(0.02f, 0.98f)
+                    )
+
+                    val result = EngineRuntimeManager.engine.transcribePcm16(
+                        samples = chunk,
+                        language = chunkLang,
+                        initialPrompt = "",
+                        removeFillers = settings.removeFillers,
+                        voiceCommands = false
+                    )
+                    val transcript = result.getOrElse { err ->
+                        throw IllegalStateException(err.message ?: "Offline transcription failed.", err)
+                    }
+                    if (autoMode && lockedLang == null) {
+                        val detected = transcript.language.trim().lowercase()
+                        if (detected.isNotBlank() && detected != "auto") {
+                            lockedLang = detected
+                        }
+                    }
+                    val piece = transcript.text.trim()
+                    if (piece.isNotEmpty()) {
+                        parts += piece
+                    }
+                }
+
+                coroutineContext.ensureActive()
+
+                val effectiveLang = lockedLang
+                    ?: if (autoMode) settings.selectedLanguageCode.ifBlank { "en" } else requestedLang
+                val mergedRaw = parts.joinToString(" ").trim()
+                val formatted = if (mergedRaw.isNotEmpty()) {
+                    EngineRuntimeManager.engine.formatTranscript(
+                        rawText = mergedRaw,
+                        language = effectiveLang,
+                        removeFillers = settings.removeFillers,
+                        voiceCommands = false,
+                        replacements = emptyMap()
+                    ).trim().ifEmpty { mergedRaw }
+                } else {
+                    ""
+                }
+
+                if (formatted.isEmpty()) {
+                    _state.value = AudioFileTranscriptionState(
+                        isTranscribing = false,
+                        fileName = decoded.fileName,
+                        errorMessage = "No speech detected in ${decoded.fileName}."
+                    )
+                    return@launch
+                }
+
+                // Record weekly allowance usage on Play free tier (Pro/FOSS are unaffected)
+                val durationMs = (decoded.durationSeconds * 1000.0).roundToLong().coerceAtLeast(1000L)
+                quotaStore.recordDictationDuration(durationMs)
+
+                // Save to BOTH main History and the Transcribe tab file archive
+                historyRepository.append(
+                    text = formatted,
+                    durationSeconds = decoded.durationSeconds,
+                    model = resolvedKey,
+                    lang = effectiveLang,
+                    pasteFailed = false
+                )
+                val savedEntry = archiveStore.append(
+                    fileName = decoded.fileName,
+                    formatBadge = decoded.formatBadge,
+                    durationSeconds = decoded.durationSeconds,
+                    modelKey = resolvedKey,
+                    languageCode = effectiveLang,
+                    text = formatted
+                )
+                _archive.value = archiveStore.readAll()
+
+                EqhoDiagnostics.record(
+                    tag = "TranscribeFile",
+                    message = "Transcribed ${decoded.formatBadge} (${AudioFormatHelper.formatDurationLabel(decoded.durationSeconds)}, " +
+                        "$total chunks, model=$resolvedKey, lang=$effectiveLang, chars=${formatted.length})"
+                )
+                onAnalyticsEvent(
+                    "audio_file_transcribed",
+                    listOf(
+                        "format" to AnalyticsProp.from(decoded.formatBadge.lowercase()),
+                        "model" to AnalyticsProp.from(resolvedKey),
+                        "language" to AnalyticsProp.from(effectiveLang),
+                        "duration_sec" to AnalyticsProp.from(decoded.durationSeconds.roundToLong().toInt()),
+                        "chunks" to AnalyticsProp.from(total)
+                    )
+                )
+
+                _state.value = AudioFileTranscriptionState(
+                    isTranscribing = false,
+                    fileName = decoded.fileName,
+                    statusText = "Done · ${AudioFormatHelper.formatDurationLabel(decoded.durationSeconds)} · saved to History",
+                    progressFraction = 1f,
+                    lastCompletedId = savedEntry.id
+                )
+            } catch (ce: CancellationException) {
+                throw ce
+            } catch (t: Throwable) {
+                EqhoDiagnostics.record(
+                    tag = "TranscribeFile",
+                    message = "File transcription failed: ${t.message}",
+                    level = DiagnosticLevel.ERROR
+                )
+                _state.value = AudioFileTranscriptionState(
+                    isTranscribing = false,
+                    fileName = displayName,
+                    errorMessage = t.message?.takeIf { it.isNotBlank() }
+                        ?: "Could not transcribe this audio file."
+                )
+            }
+        }
+        return true
+    }
+}

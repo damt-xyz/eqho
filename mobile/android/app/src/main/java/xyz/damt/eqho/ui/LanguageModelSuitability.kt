@@ -96,6 +96,11 @@ object EqhoVerifiedCatalog {
         "ms" to "\uD83C\uDDF2\uD83C\uDDFE",
         "fi" to "\uD83C\uDDEB\uD83C\uDDEE"
     )
+
+    fun isEnglishOnlyModelKey(modelKey: String): Boolean {
+        val norm = modelKey.trim().lowercase(Locale.ROOT)
+        return norm == "small.en-q5" || norm == "base.en-q5" || norm == "tiny.en-q5" || norm.contains(".en")
+    }
 }
 
 fun languageFlagEmoji(code: String): String =

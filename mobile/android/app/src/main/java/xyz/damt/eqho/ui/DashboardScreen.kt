@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -41,6 +43,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
 import xyz.damt.eqho.analytics.AnalyticsProp
+import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.ThemeMode
@@ -56,6 +59,7 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 enum class DashboardTab(val label: String) {
     DICTATE("General"),
     MODELS("Models"),
+    TRANSCRIBE("Transcribe"),
     HISTORY("History"),
     SETTINGS("Settings")
 }
@@ -63,6 +67,7 @@ enum class DashboardTab(val label: String) {
 private val PrimaryDesktopTabs = listOf(
     DashboardTab.DICTATE,
     DashboardTab.MODELS,
+    DashboardTab.TRANSCRIBE,
     DashboardTab.HISTORY
 )
 
@@ -72,6 +77,9 @@ fun DashboardScreen(
     onRequestedTabConsumed: () -> Unit = {},
     requestedOpenUpgrade: Boolean = false,
     onRequestedOpenUpgradeConsumed: () -> Unit = {},
+    pendingSharedAudioUri: Uri? = null,
+    onSharedAudioUriConsumed: () -> Unit = {},
+    audioFileTranscriber: AudioFileTranscriber? = null,
     settings: EqhoSettings,
     weeklyQuota: WeeklyQuotaSnapshot,
     quotaStore: WeeklyQuotaStore? = null,
@@ -260,6 +268,24 @@ fun DashboardScreen(
                     onDeleteModel = onDeleteModel
                 )
 
+                DashboardTab.TRANSCRIBE -> {
+                    if (audioFileTranscriber != null) {
+                        TranscribeTab(
+                            settings = settings,
+                            deviceRamMb = deviceRamMb,
+                            languages = languages,
+                            models = models,
+                            recommendedModelKey = recommendedModelKey,
+                            downloadStates = downloadStates,
+                            transcriber = audioFileTranscriber,
+                            pendingSharedAudioUri = pendingSharedAudioUri,
+                            onSharedAudioUriConsumed = onSharedAudioUriConsumed,
+                            onNavigateToModels = { selectTab(DashboardTab.MODELS) },
+                            onOpenUpgrade = { openUpgradeDialog("transcribe_file") }
+                        )
+                    }
+                }
+
                 DashboardTab.HISTORY -> HistoryTab(
                     historyRepository = historyRepository,
                     historyTrashDays = settings.historyTrashDays
@@ -286,28 +312,40 @@ fun DashboardScreen(
                 )
             }
 
-            // Truly floating Desktop capsule pill nav bar with ZERO background strip below it
-            // Sized to Android's 48dp+ touch-target policy (56dp outer capsule / 46dp inner items).
+            // Truly floating Desktop 4-tab capsule pill nav bar (Option A: General | Models | Transcribe | History)
+            // Tuned cleanly for 360dp+ phones with a subtle floating drop shadow and lifted dark surface.
             val outerShape = RoundedCornerShape(28.dp)
             val innerShape = RoundedCornerShape(23.dp)
+            val navSurfaceColor = if (colors.isDark) Color(0xFF1E2028) else colors.surface
+            val navBorderColor = if (colors.isDark) Color(0xFF393C48) else colors.borderSubtle
+            val shadowSpot = if (colors.isDark) Color.Black.copy(alpha = 0.92f) else Color(0xFF0F172A).copy(alpha = 0.26f)
+            val shadowAmbient = if (colors.isDark) Color.Black.copy(alpha = 0.65f) else Color(0xFF0F172A).copy(alpha = 0.14f)
             Surface(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
+                    .padding(horizontal = 6.dp)
                     .padding(bottom = 14.dp)
-                    .height(56.dp)
+                    .height(54.dp)
+                    .shadow(
+                        elevation = if (colors.isDark) 22.dp else 14.dp,
+                        shape = outerShape,
+                        ambientColor = shadowAmbient,
+                        spotColor = shadowSpot,
+                        clip = false
+                    )
                     .border(
                         1.dp,
-                        if (colors.isDark) colors.border else colors.borderSubtle,
+                        navBorderColor,
                         outerShape
                     ),
                 shape = outerShape,
-                color = colors.surface.copy(alpha = 0.96f),
-                shadowElevation = if (colors.isDark) 12.dp else 8.dp
+                color = navSurfaceColor,
+                shadowElevation = 0.dp
             ) {
                 Row(
-                    modifier = Modifier.padding(5.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(1.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     PrimaryDesktopTabs.forEach { tab ->
@@ -321,27 +359,31 @@ fun DashboardScreen(
                                     EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                     selectTab(tab)
                                 }
-                                .padding(horizontal = 20.dp),
+                                .padding(horizontal = if (isSelected) 11.dp else 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
                             if (isSelected) {
                                 when (tab) {
                                     DashboardTab.DICTATE ->
-                                        EqhoMicIcon(tint = Color.White, size = 18.dp)
+                                        EqhoMicIcon(tint = Color.White, size = 15.dp)
                                     DashboardTab.MODELS ->
-                                        EqhoModelCubeIcon(tint = Color.White, size = 18.dp)
+                                        EqhoModelCubeIcon(tint = Color.White, size = 15.dp)
+                                    DashboardTab.TRANSCRIBE ->
+                                        EqhoFileAudioIcon(tint = Color.White, size = 15.dp)
                                     DashboardTab.HISTORY ->
-                                        EqhoHistoryClockIcon(tint = Color.White, size = 18.dp)
+                                        EqhoHistoryClockIcon(tint = Color.White, size = 15.dp)
                                     DashboardTab.SETTINGS -> Unit
                                 }
                             }
                             Text(
                                 text = tab.label,
                                 color = if (isSelected) Color.White else colors.textMuted,
-                                fontSize = 14.sp,
+                                fontSize = 12.sp,
+                                letterSpacing = (-0.15).sp,
                                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1
+                                maxLines = 1,
+                                softWrap = false
                             )
                         }
                     }
