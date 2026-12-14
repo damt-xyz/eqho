@@ -35,8 +35,8 @@ const THEME_MODES: [&str; 3] = ["light", "dark", "system"];
 /// Ordered plain-English Quality mapping for English (`en`) on GPU PCs/engines.
 pub const QUALITY_TIERS_EN: [(&str, &str, &str); 3] = [
     ("small.en-q5", "Compact", "181 MB · smallest English download for 2 GB GPUs"),
-    ("large-v3-turbo-q5", "Balanced", "547 MB · fast everyday accuracy for 4 GB+ GPUs"),
-    ("large-v3-turbo", "Best", "1.5 GB · full-precision GPU weights (6 GB+ VRAM)"),
+    ("large-v3-turbo-q5", "Balanced", "547 MB · fast everyday GPU dictation"),
+    ("medium.en", "Best", "1.5 GB · dedicated 24-layer English GPU precision"),
 ];
 
 /// Ordered plain-English Quality mapping for English (`en`) on CPU-only PCs/engines.
@@ -50,7 +50,7 @@ pub const QUALITY_TIERS_EN_CPU: [(&str, &str, &str); 3] = [
 pub const QUALITY_TIERS_MULTI_GPU: [(&str, &str, &str); 3] = [
     ("small-q5", "Compact", "181 MB · compact 21-language model (2 GB GPUs)"),
     ("large-v3-turbo-q5", "Balanced", "547 MB · fast everyday 21-language GPU default"),
-    ("large-v3-turbo", "Best", "1.5 GB · full-precision 21-language weights (6 GB+ VRAM)"),
+    ("large-v3", "Best", "2.9 GB · flagship 32-layer precision (6 GB+ VRAM)"),
 ];
 
 /// Ordered plain-English Quality mapping for European Multilingual (`!= "en"`, Parakeet v3 supported) on CPU.
@@ -144,7 +144,12 @@ pub fn quality_tier_index_for_model_and_hardware(
         "small.en-q5" if !use_gpu => 1,
         "small.en-q5" => 0,
         "large-v3-turbo-q5" if use_gpu => 1,
-        "large-v3-turbo-q5" | "large-v3-turbo" | "parakeet-tdt-v2" | "parakeet-tdt-v3" => max_idx,
+        "large-v3-turbo-q5"
+        | "large-v3-turbo"
+        | "large-v3"
+        | "medium.en"
+        | "parakeet-tdt-v2"
+        | "parakeet-tdt-v3" => max_idx,
         _ => 0,
     };
     fallback.min(max_idx)
@@ -163,8 +168,8 @@ pub fn model_quality_tier_for_hardware(model_key: &str, use_gpu: bool) -> &'stat
     match model_key {
         "small.en-q5" | "small-q5" => "Compact",
         "moonshine-base.en" => "Fast",
-        "large-v3-turbo-q5" => "Balanced",
-        "large-v3-turbo" | "parakeet-tdt-v2" => "Best",
+        "large-v3-turbo-q5" | "large-v3-turbo" => "Balanced",
+        "medium.en" | "large-v3" | "parakeet-tdt-v2" => "Best",
         "parakeet-tdt-v3" => {
             if use_gpu {
                 "Fast"
@@ -186,11 +191,13 @@ pub fn model_quality_tier(model_key: &str) -> &'static str {
 #[must_use]
 pub fn model_tagline(model_key: &str) -> &'static str {
     match model_key {
+        "medium.en" => "Dedicated 24-layer English GPU model · sharpest phrasing nuance for English",
         "parakeet-tdt-v2" => "Top CPU English accuracy · blazing ~480ms response without a GPU",
         "moonshine-base.en" => "Light and snappy English on any laptop CPU (~336ms)",
         "small.en-q5" => "Smallest English download · light 181 MB fit for older PCs",
         "large-v3-turbo-q5" => "Fast everyday 21-language GPU default · 3x smaller with ~99.5% accuracy",
-        "large-v3-turbo" => "Full uncompressed 21-language weights · maximum nuance on 6 GB+ GPUs",
+        "large-v3-turbo" => "Full uncompressed Turbo 21-language weights · crisp speed on 6 GB+ GPUs",
+        "large-v3" => "Flagship 32-layer Whisper Large v3 · maximum multilingual nuance (6 GB+ GPUs)",
         "parakeet-tdt-v3" => "Fast ~700ms CPU dictation across 13 verified European languages",
         "small-q5" => "Compact 181 MB multilingual fallback · runs across all 21 languages",
         _ => "Offline speech recognition model",
@@ -266,6 +273,10 @@ pub fn proofread_status_text(
 #[must_use]
 pub fn model_hardware_meta(model_key: &str) -> (bool, &'static str) {
     match model_key {
+        "medium.en" => (
+            true,
+            "GPU model (Whisper Medium English FP16): dedicated 24-layer English precision for 4 GB+ GPUs (1.5 GB)",
+        ),
         "large-v3-turbo-q5" => (
             true,
             "GPU model (Whisper Large v3 Turbo Q5): fast everyday 21-language model for 4 GB+ GPUs (547 MB)",
@@ -273,6 +284,10 @@ pub fn model_hardware_meta(model_key: &str) -> (bool, &'static str) {
         "large-v3-turbo" => (
             true,
             "GPU model (Whisper Large v3 Turbo): full-precision 21-language weights for 6 GB+ GPUs (1.5 GB)",
+        ),
+        "large-v3" => (
+            true,
+            "GPU model (Whisper Large v3 FP16): flagship 32-layer 21-language accuracy for 6 GB+ GPUs (2.9 GB)",
         ),
         "parakeet-tdt-v2" => (
             false,
@@ -712,8 +727,10 @@ pub fn hardware_summary_text(hw: HardwareClass) -> String {
 /// expandable "Model details" drawer on each Speech and Proofread card.
 pub fn model_source_label(model_key: &str) -> &str {
     match model_key {
+        "medium.en" => "OpenAI Whisper Medium English (24-layer FP16 · whisper.cpp)",
         "large-v3-turbo-q5" => "OpenAI Whisper Large v3 Turbo (5-bit quantized · whisper.cpp)",
         "large-v3-turbo" => "OpenAI Whisper Large v3 Turbo (FP16 full precision · whisper.cpp)",
+        "large-v3" => "OpenAI Whisper Large v3 (32-layer FP16 · whisper.cpp)",
         "parakeet-tdt-v2" => "NVIDIA Parakeet TDT 0.6B v2 (INT8 ONNX · sherpa-onnx)",
         "parakeet-tdt-v3" => "NVIDIA Parakeet TDT 0.6B v3 (INT8 ONNX · sherpa-onnx)",
         "moonshine-base.en" => "Useful Sensors Moonshine Base EN (INT8 ONNX · sherpa-onnx)",
@@ -969,8 +986,10 @@ pub fn split_model_cards(cards: Vec<ModelCardItem>) -> (Vec<ModelCardItem>, Vec<
     let (mut gpu, mut cpu): (Vec<_>, Vec<_>) = cards.into_iter().partition(|c| c.is_gpu_model);
     let rank = |key: &str| -> usize {
         match key {
-            "large-v3-turbo-q5" => 0,
-            "large-v3-turbo" => 1,
+            "medium.en" => 0,
+            "large-v3-turbo-q5" => 1,
+            "large-v3-turbo" => 2,
+            "large-v3" => 3,
             "parakeet-tdt-v2" => 0,
             "parakeet-tdt-v3" => 1,
             "moonshine-base.en" => 2,
@@ -995,13 +1014,15 @@ pub fn group_speech_model_cards(
 ) -> Vec<(String, Vec<ModelCardItem>)> {
     let rank = |key: &str| -> usize {
         match key {
-            "large-v3-turbo-q5" => 0,
-            "large-v3-turbo" => 1,
-            "parakeet-tdt-v2" => 2,
-            "parakeet-tdt-v3" => 3,
-            "moonshine-base.en" => 4,
-            "small-q5" => 5,
-            "small.en-q5" => 6,
+            "medium.en" => 0,
+            "large-v3-turbo-q5" => 1,
+            "large-v3-turbo" => 2,
+            "large-v3" => 3,
+            "parakeet-tdt-v2" => 4,
+            "parakeet-tdt-v3" => 5,
+            "moonshine-base.en" => 6,
+            "small-q5" => 7,
+            "small.en-q5" => 8,
             _ => 99,
         }
     };
@@ -1210,11 +1231,54 @@ pub fn build_history_rows_with_trash_meta(
                 text: e.text.clone().into(),
                 original_text: e.original_text.clone().unwrap_or_default().into(),
                 audio_path: e.audio_path.clone().unwrap_or_default().into(),
+                source_file: e.source_file.clone().unwrap_or_default().into(),
                 paste_failed: e.paste_failed,
                 trash_expiry_text: trash_expiry_text.into(),
             }
         })
         .collect()
+}
+
+/// Build ordered `HistoryRowItem` rows for the dedicated Transcribe tab (entries produced from
+/// audio-file transcription or saved voice recordings), filtered by optional query and sorted
+/// either newest-first or oldest-first.
+pub fn build_transcribe_rows(
+    entries: &[TranscriptEntry],
+    query: &str,
+    oldest_first: bool,
+) -> Vec<HistoryRowItem> {
+    let q = query.trim().to_ascii_lowercase();
+    let mut filtered: Vec<TranscriptEntry> = entries
+        .iter()
+        .filter(|e| e.source_file.is_some() || e.audio_path.is_some())
+        .filter(|e| {
+            if q.is_empty() {
+                return true;
+            }
+            let src_match = e
+                .source_file
+                .as_deref()
+                .is_some_and(|s| s.to_ascii_lowercase().contains(&q));
+            let orig_match = e
+                .original_text
+                .as_deref()
+                .is_some_and(|o| o.to_ascii_lowercase().contains(&q));
+            src_match
+                || orig_match
+                || e.text.to_ascii_lowercase().contains(&q)
+                || history_model_display_name(&e.model)
+                    .to_ascii_lowercase()
+                    .contains(&q)
+                || format_timestamp_local(e.ts).to_ascii_lowercase().contains(&q)
+        })
+        .cloned()
+        .collect();
+    if oldest_first {
+        filtered.sort_by(|a, b| a.ts.total_cmp(&b.ts));
+    } else {
+        filtered.sort_by(|a, b| b.ts.total_cmp(&a.ts));
+    }
+    build_history_rows(&filtered)
 }
 
 /// Filter transcript entries by search query (text, model name, or timestamp), period index,
@@ -1486,8 +1550,8 @@ pub fn build_onboarding_model_options_for_specs(
             vec![
                 ("moonshine-base.en", "Fast light English on any CPU (~336ms)"),
                 ("small.en-q5", "Compact 181 MB Whisper English for 2 GB GPUs"),
-                ("large-v3-turbo-q5", "Primary GPU pick: top accuracy in 547 MB"),
-                ("large-v3-turbo", "Full-precision 1.5 GB weights for 6 GB+ GPUs"),
+                ("large-v3-turbo-q5", "Fast GPU pick across 21 languages (547 MB)"),
+                ("medium.en", "Full 24-layer English studio accuracy (1.5 GB)"),
             ]
         } else {
             vec![
@@ -1502,13 +1566,14 @@ pub fn build_onboarding_model_options_for_specs(
                 ("small-q5", "Compact 181 MB Whisper for 2 GB GPUs or CPU"),
                 ("parakeet-tdt-v3", "Fast ~700ms CPU engine (13 European languages)"),
                 ("large-v3-turbo-q5", "Primary GPU pick: top 21-language accuracy"),
-                ("large-v3-turbo", "Full-precision 1.5 GB weights for 6 GB+ GPUs"),
+                ("large-v3", "Flagship 32-layer studio accuracy (2.9 GB)"),
             ]
         } else {
             vec![
                 ("small-q5", "Compact 181 MB Whisper for 2 GB GPUs or CPU"),
                 ("large-v3-turbo-q5", "Primary GPU pick: top 21-language accuracy"),
                 ("large-v3-turbo", "Full-precision 1.5 GB weights for 6 GB+ GPUs"),
+                ("large-v3", "Flagship 32-layer studio accuracy (2.9 GB)"),
             ]
         }
     } else if is_parakeet_eu {
@@ -1936,28 +2001,62 @@ pub fn dashboard_window_title(model_key: &str, is_dictating: bool) -> String {
     }
 }
 
-/// Push user-added History export targets (`.md`, `.txt`, `.rtf`, or custom writer/reader apps)
-/// onto a live `DashboardWindow`.
-pub fn sync_export_targets(window: &DashboardWindow, settings: &Settings) {
+/// Push user-added History/Transcribe export targets and resolved OS app icons onto `DashboardWindow`.
+pub fn sync_export_targets_with_icons<F>(
+    window: &DashboardWindow,
+    settings: &Settings,
+    word_icon: Option<slint::Image>,
+    mut resolve_app_icon: F,
+) where
+    F: FnMut(&str) -> Option<slint::Image>,
+{
+    window.set_word_export_icon(word_icon.unwrap_or_else(crate::logo::word_badge_image));
     let items: Vec<ExportTargetItem> = settings
         .export_targets
         .iter()
         .map(|t| {
-            let fmt_label = eqho_core::docx::export_format_label(&t.format);
-            let detail = if t.app_path.trim().is_empty() {
-                format!("Default app ({fmt_label})")
+            let norm_fmt = eqho_core::docx::normalize_export_format(&t.format);
+            let fmt_label = eqho_core::docx::export_format_label(norm_fmt);
+            let short_badge = eqho_core::docx::short_format_badge(norm_fmt);
+            let app_path = t.app_path.trim();
+            let (short_label, tooltip, detail, icon, has_icon) = if app_path.is_empty() {
+                (
+                    short_badge.to_owned(),
+                    format!("Open as {fmt_label}"),
+                    format!("Default app ({fmt_label})"),
+                    slint::Image::default(),
+                    false,
+                )
             } else {
-                format!("{} ({fmt_label})", t.app_path.trim())
+                let extracted = resolve_app_icon(app_path);
+                let has = extracted.is_some();
+                (
+                    t.name.clone(),
+                    format!("Open in {} (.{norm_fmt})", t.name),
+                    format!("{app_path} ({fmt_label})"),
+                    extracted.unwrap_or_default(),
+                    has,
+                )
             };
             ExportTargetItem {
                 id: t.id.clone().into(),
                 name: t.name.clone().into(),
+                short_label: short_label.into(),
                 format_label: fmt_label.into(),
+                tooltip: tooltip.into(),
                 detail: detail.into(),
+                icon,
+                has_icon,
             }
         })
         .collect();
     window.set_export_targets(ModelRc::new(VecModel::from(items)));
+}
+
+/// Push user-added History export targets (`.md`, `.txt`, `.rtf`, or custom writer/reader apps)
+/// onto a live `DashboardWindow` using default fallback icons.
+pub fn sync_export_targets(window: &DashboardWindow, settings: &Settings) {
+    sync_export_targets_with_icons(window, settings, None, |_| None);
 }
 
 /// Push `Settings` and real probed PC specs onto a live `DashboardWindow`.
@@ -1970,6 +2069,12 @@ pub fn apply_settings_to_window_with_specs(
 ) {
     window.global::<Theme>().set_dark(is_dark);
     window.set_window_title(dashboard_window_title(&settings.model_size, false).into());
+    window.set_active_speech_model_name(model_short_name(&settings.model_size).into());
+    window.set_current_language_name(
+        supported_language_name(&settings.language)
+            .unwrap_or("English")
+            .into(),
+    );
 
     window.set_language_options(ModelRc::new(VecModel::from(
         build_language_options_with_favorites(&settings.favorite_languages),
@@ -2108,9 +2213,9 @@ mod tests {
                     total_ram_mb: Some(32 * 1024),
                 },
                 "en",
-                None,
+                Some("medium.en"),
                 "large-v3-turbo-q5",
-                "large-v3-turbo-q5",
+                "medium.en",
             ),
             // 6 GB RTX 3060 Laptop reports ~5968 MiB dedicated VRAM and must still get GpuHigh recs.
             (
@@ -2122,9 +2227,9 @@ mod tests {
                     total_ram_mb: Some(16 * 1024),
                 },
                 "en",
-                None,
+                Some("medium.en"),
                 "large-v3-turbo-q5",
-                "large-v3-turbo-q5",
+                "medium.en",
             ),
             (
                 HardwareSpecs {
@@ -2180,7 +2285,7 @@ mod tests {
                 lang,
             );
             let (gpu_cards, cpu_cards) = split_model_cards(cards);
-            assert_eq!(gpu_cards.len(), 2);
+            assert_eq!(gpu_cards.len(), 4);
             assert_eq!(cpu_cards.len(), 5);
             let all_cards: Vec<_> = gpu_cards.iter().chain(cpu_cards.iter()).collect();
             let rec_en: Vec<_> = all_cards
@@ -2284,11 +2389,11 @@ mod tests {
         };
         assert_eq!(quality_tier_model_key("en", 0), "small.en-q5");
         assert_eq!(quality_tier_model_key("en", 1), "large-v3-turbo-q5");
-        assert_eq!(quality_tier_model_key("en", 2), "large-v3-turbo");
-        // Multilingual GPU maps Compact -> Small Q5, Balanced -> Turbo Q5, Best -> Turbo
+        assert_eq!(quality_tier_model_key("en", 2), "medium.en");
+        // Multilingual GPU maps Compact -> Small Q5, Balanced -> Turbo Q5, Best -> Large v3
         assert_eq!(quality_tier_model_key_for_hardware("bg", 0, true), "small-q5");
         assert_eq!(quality_tier_model_key_for_hardware("bg", 1, true), "large-v3-turbo-q5");
-        assert_eq!(quality_tier_model_key_for_hardware("bg", 2, true), "large-v3-turbo");
+        assert_eq!(quality_tier_model_key_for_hardware("bg", 2, true), "large-v3");
         // English CPU exposes 3 curated CPU tiers: Moonshine Base -> Small EN Q5 -> Parakeet TDT v2
         assert_eq!(quality_tier_model_key_for_hardware("en", 0, false), "moonshine-base.en");
         assert_eq!(quality_tier_model_key_for_hardware("en", 1, false), "small.en-q5");
@@ -2299,7 +2404,9 @@ mod tests {
         assert_eq!(quality_tier_model_key_for_hardware("ja", 0, false), "small-q5");
         assert_eq!(quality_tier_model_key_for_hardware("ja", 1, false), "large-v3-turbo-q5");
         assert_eq!(model_quality_tier("large-v3-turbo-q5"), "Balanced");
-        assert_eq!(model_quality_tier("large-v3-turbo"), "Best");
+        assert_eq!(model_quality_tier("large-v3-turbo"), "Balanced");
+        assert_eq!(model_quality_tier("medium.en"), "Best");
+        assert_eq!(model_quality_tier("large-v3"), "Best");
         assert_eq!(model_quality_tier_for_hardware("small-q5", false), "Compact");
         assert_eq!(model_quality_tier_for_hardware("parakeet-tdt-v2", false), "Best");
         assert_eq!(model_quality_tier_for_hardware("parakeet-tdt-v3", false), "Best");
@@ -2321,7 +2428,8 @@ mod tests {
         assert!(!en_state.is_downloading);
         assert_eq!(en_state.options[1].label.as_str(), "Balanced");
         assert_eq!(en_state.options[1].model_name.as_str(), "Global Turbo");
-        assert!(en_state.options[1].is_recommended);
+        assert!(en_state.options[2].is_recommended);
+        assert_eq!(en_state.options[2].model_name.as_str(), "English Studio");
         assert!(en_state.options[1].is_cached);
         assert!(!en_state.options[1].is_downloading);
         assert!(en_state.options[0].is_cached);
@@ -2439,6 +2547,7 @@ mod tests {
             paste_failed: false,
             deleted_at: None,
             audio_path: None,
+            source_file: None,
         }];
         let rows = build_history_rows(&entries);
         assert_eq!(
@@ -2480,7 +2589,7 @@ mod tests {
             gpu,
             "ar",
         );
-        assert_eq!(cards.len(), 7);
+        assert_eq!(cards.len(), 9);
         for c in &cards {
             assert!(!c.source_model.is_empty(), "missing source_model for {}", c.key);
             assert!(
@@ -2497,7 +2606,7 @@ mod tests {
             );
         }
 
-        // Matches current language ("ar"): hides English-only (3) and Parakeet v3 (1) -> leaves 3 global models
+        // Matches current language ("ar"): hides English-only (4) and Parakeet v3 (1) -> leaves 4 global models
         let match_ar = filter_speech_model_cards(
             cards.clone(),
             SpeechModelFilter {
@@ -2506,10 +2615,10 @@ mod tests {
             },
             "ar",
         );
-        assert_eq!(match_ar.len(), 3);
+        assert_eq!(match_ar.len(), 4);
         assert!(match_ar.iter().all(|c| !c.is_english_only && c.key != "parakeet-tdt-v3"));
 
-        // Compatible only on GPU + Arabic: hides Small Q5 (weak Arabic warning), English-only, Parakeet v3 -> 2 GPU models
+        // Compatible only on GPU + Arabic: hides Small Q5 (weak Arabic warning), English-only, Parakeet v3 -> 3 GPU models
         let compat_ar = filter_speech_model_cards(
             cards.clone(),
             SpeechModelFilter {
@@ -2518,7 +2627,7 @@ mod tests {
             },
             "ar",
         );
-        assert_eq!(compat_ar.len(), 2);
+        assert_eq!(compat_ar.len(), 3);
 
         // Multi-check Quality (Balanced + Compact) + Downloaded only -> leaves cached Global Turbo & Global Compact
         let multi = filter_speech_model_cards(
@@ -2562,6 +2671,7 @@ mod tests {
                 paste_failed: false,
                 deleted_at: None,
                 audio_path: Some("rec_1.wav".into()),
+                source_file: Some("interview.mp3".into()),
             },
             TranscriptEntry {
                 ts: 1_700_000_010.0,
@@ -2573,8 +2683,14 @@ mod tests {
                 paste_failed: false,
                 deleted_at: None,
                 audio_path: None,
+                source_file: None,
             },
         ];
+        let tr_rows = build_transcribe_rows(&entries, "", false);
+        assert_eq!(tr_rows.len(), 1);
+        assert_eq!(tr_rows[0].source_file.as_str(), "interview.mp3");
+        assert_eq!(build_transcribe_rows(&entries, "interview", false).len(), 1);
+        assert_eq!(build_transcribe_rows(&entries, "nonexistent", false).len(), 0);
         let rows = build_history_rows(&entries);
         assert!(rows[0].meta_text.as_str().contains("Global Turbo"));
         assert!(rows[0].meta_text.as_str().contains("English"));

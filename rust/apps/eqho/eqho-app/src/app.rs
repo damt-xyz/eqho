@@ -15,7 +15,7 @@ use damt_app::{Acquire, ErrorLog, SingleInstance, SingleInstanceGuard, install_p
 use damt_platform::{Clock, PlatformServices, SystemClock};
 use eqho_core::docx::{
     default_target_name_for_format, friendly_app_name_from_path, normalize_export_format,
-    write_transcript_document,
+    recommended_format_for_app, write_transcript_document,
 };
 use eqho_core::history::TranscriptHistory;
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
@@ -43,14 +43,15 @@ use eqho_ui::{
     build_history_model_filter_options, build_history_rows, build_history_rows_with_trash_meta,
     build_language_options_with_favorites, build_model_cards_for_specs,
     build_onboarding_model_options_for_specs, build_proofread_model_cards_for_specs,
-    dashboard_window_title, delivery_mode_index, delivery_mode_key, engine_backend_key,
-    filter_history_entries_with_model, filter_speech_model_cards, format_active_driver_display,
-    group_speech_model_cards, history_trash_days_value, language_code_for_index_with_favorites,
-    language_index_for_code_with_favorites, language_warning_text_for_specs, model_short_name,
-    onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
-    overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
-    parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
-    render_flag_rgba, split_model_cards, status_summary_title, sync_export_targets,
+    build_transcribe_rows, dashboard_window_title, delivery_mode_index, delivery_mode_key,
+    engine_backend_key, filter_history_entries_with_model, filter_speech_model_cards,
+    format_active_driver_display, group_speech_model_cards, history_trash_days_value,
+    language_code_for_index_with_favorites, language_index_for_code_with_favorites,
+    language_warning_text_for_specs, model_short_name, onboarding_model_copy_for_key,
+    overlay_font_family_key, overlay_font_style_key, overlay_monitor_key, overlay_position_key,
+    overlay_subtitle_style_key, parse_paste_rules_text, parse_replacements_text,
+    proofread_mode_index, proofread_mode_key, proofread_status_text, render_flag_rgba,
+    split_model_cards, status_summary_title, sync_export_targets_with_icons,
     sync_overlay_settings_to_window, theme_mode_key, ui_scale_value, ui_zoom_factor,
     volume_duck_key, wordmark_image,
 };
@@ -647,6 +648,7 @@ impl UiEventSink for AppUiSink {
     fn show_overlay(&self, text: &str) {
         self.overlay_preview_shown.store(false, Ordering::Release);
         self.overlay.set_finishing(false);
+        self.overlay.set_warning(false);
         self.overlay.show(text);
         self.set_step6_hint(text);
     }
@@ -667,8 +669,13 @@ impl UiEventSink for AppUiSink {
         self.overlay.set_waveform(loud, tone);
     }
 
+    fn set_overlay_warning(&self, active: bool) {
+        self.overlay.set_warning(active);
+    }
+
     fn hide_overlay(&self) {
         self.overlay.set_finishing(false);
+        self.overlay.set_warning(false);
         self.overlay.hide();
         let dash_weak_opt = self
             .dash_weak
@@ -1230,14 +1237,19 @@ impl AppController {
         dash.set_trash_count(trash_entries.len() as i32);
         dash.set_trash_retention_label(format_trash_retention_label(retention_days).into());
 
+        let active_entries = self.history.read_all();
         let rows = if dash.get_showing_trash() {
             build_history_rows_with_trash_meta(&trash_entries, retention_days, now_epoch_secs())
         } else {
-            let entries = self.history.read_all();
-            let filtered = sync_history_model_filter_and_filter(dash, &entries);
+            let filtered = sync_history_model_filter_and_filter(dash, &active_entries);
             build_history_rows(&filtered)
         };
         dash.set_history_rows(ModelRc::new(VecModel::from(rows)));
+
+        let tr_query = dash.get_transcribe_query().to_string();
+        let tr_oldest = dash.get_transcribe_oldest_first();
+        let tr_rows = build_transcribe_rows(&active_entries, &tr_query, tr_oldest);
+        dash.set_transcribe_rows(ModelRc::new(VecModel::from(tr_rows)));
     }
 
     fn refresh_models(&self) {
@@ -1262,6 +1274,7 @@ impl AppController {
         let total_speech = cards.len() as i32;
         let filter = read_speech_model_filter(dash);
         let filtered = filter_speech_model_cards(cards, filter, &s.language);
+        dash.set_active_speech_model_name(model_short_name(&s.model_size).into());
         dash.set_current_language_name(
             supported_language_name(&s.language)
                 .unwrap_or("English")
@@ -1780,6 +1793,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
                     gpu_name.as_deref(),
                     is_dark,
                 );
+                sync_dashboard_export_targets(dash, &s);
                 dash.set_onboarding_model_cached(initial_cached);
                 dash.set_onboarding_hotkey_ok(c.hotkey_ok);
                 dash.set_onboarding_is_dictating(snap.is_dictating);
@@ -2837,6 +2851,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_transcribe_filter_changed(move || {
+            ctrl_w.borrow().refresh_history();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_transcribe_audio_file(move || {
             if let Some(d) = dash_w.upgrade() {
@@ -2845,6 +2865,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 }
                 d.set_transcribing_file(true);
                 d.set_history_status("Choose an audio file…".into());
+                d.set_transcribe_status("Choose an audio file…".into());
             }
             let c = ctrl_w.borrow();
             let coord = c.coordinator.clone();
@@ -2858,6 +2879,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                             if let Some(d) = dash_w2.upgrade() {
                                 d.set_transcribing_file(false);
                                 d.set_history_status("".into());
+                                d.set_transcribe_status("".into());
                             }
                         });
                         return;
@@ -2876,6 +2898,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 }
                 d.set_transcribing_file(true);
                 d.set_history_status("Preparing saved recording…".into());
+                d.set_transcribe_status("Preparing saved recording…".into());
             }
             let c = ctrl_w.borrow();
             let rel_str = audio_rel.to_string();
@@ -2883,6 +2906,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
                     d.set_history_status("Saved recording not found".into());
+                    d.set_transcribe_status("Saved recording not found".into());
                 }
                 return;
             };
@@ -2890,6 +2914,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
                     d.set_history_status("Saved recording file is missing".into());
+                    d.set_transcribe_status("Saved recording file is missing".into());
                 }
                 return;
             }
@@ -2967,12 +2992,16 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                         .and_then(|n| n.to_str())
                         .unwrap_or("transcript");
                     if let Some(d) = dash_w.upgrade() {
-                        d.set_history_status(format!("Opened in {target_name} ({fname})").into());
+                        let msg = format!("Opened in {target_name} ({fname})");
+                        d.set_history_status(msg.clone().into());
+                        d.set_transcribe_status(msg.into());
                     }
                 }
                 Err(err) => {
                     if let Some(d) = dash_w.upgrade() {
-                        d.set_history_status(format!("Export failed: {err}").into());
+                        let msg = format!("Export failed: {err}");
+                        d.set_history_status(msg.clone().into());
+                        d.set_transcribe_status(msg.into());
                     }
                 }
             }
@@ -3005,8 +3034,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             c.save_settings(false);
             if let Some(d) = dash_w.upgrade() {
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                sync_export_targets(&d, &s);
-                d.set_history_status(status.into());
+                sync_dashboard_export_targets(&d, &s);
+                d.set_history_status(status.clone().into());
+                d.set_transcribe_status(status.into());
             }
         });
     }
@@ -3014,7 +3044,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_pick_custom_export_app(move |fmt_raw| {
-            let fmt = normalize_export_format(fmt_raw.as_str()).to_owned();
+            let requested_fmt = normalize_export_format(fmt_raw.as_str()).to_owned();
             let c = ctrl_w.borrow();
             let settings_arc = Arc::clone(&c.settings);
             let settings_path = c.settings_path.clone();
@@ -3022,6 +3052,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             let dash_w2 = dash_w.clone();
             if let Some(d) = dash_w.upgrade() {
                 d.set_history_status("Choose a writer or reader application…".into());
+                d.set_transcribe_status("Choose a writer or reader application…".into());
             }
             let _ = thread::Builder::new()
                 .name("eqho-pick-export-app".into())
@@ -3030,10 +3061,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(d) = dash_w2.upgrade() {
                                 d.set_history_status("".into());
+                                d.set_transcribe_status("".into());
                             }
                         });
                         return;
                     };
+                    let fmt = recommended_format_for_app(&chosen, &requested_fmt).to_owned();
                     let name = friendly_app_name_from_path(&chosen);
                     let app_path_str = chosen.to_string_lossy().into_owned();
                     let ts_id = SystemTime::now()
@@ -3064,8 +3097,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     coord.apply_settings(updated.clone(), false);
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(d) = dash_w2.upgrade() {
-                            sync_export_targets(&d, &updated);
-                            d.set_history_status(status.into());
+                            sync_dashboard_export_targets(&d, &updated);
+                            d.set_history_status(status.clone().into());
+                            d.set_transcribe_status(status.into());
                         }
                     });
                 });
@@ -3090,9 +3124,11 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             c.save_settings(false);
             if let Some(d) = dash_w.upgrade() {
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                sync_export_targets(&d, &s);
+                sync_dashboard_export_targets(&d, &s);
                 if let Some(name) = removed_name {
-                    d.set_history_status(format!("Removed {name}").into());
+                    let msg = format!("Removed {name}");
+                    d.set_history_status(msg.clone().into());
+                    d.set_transcribe_status(msg.into());
                 }
             }
         });
@@ -3985,7 +4021,8 @@ fn run_audio_file_transcription(
             let dw = dash_prog.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dw.upgrade() {
-                    d.set_history_status(msg.into());
+                    d.set_history_status(msg.clone().into());
+                    d.set_transcribe_status(msg.into());
                 }
             });
         },
@@ -4004,11 +4041,17 @@ fn run_audio_file_transcription(
             } else {
                 "Transcribed"
             };
-            let status_msg = format!("{verb} {dur_label} audio · copied to clipboard");
+            let label = entry
+                .source_file
+                .as_deref()
+                .map(|f| format!("{f} ({dur_label})"))
+                .unwrap_or_else(|| format!("{dur_label} audio"));
+            let status_msg = format!("{verb} {label} · copied to clipboard");
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
-                    d.set_history_status(status_msg.into());
+                    d.set_history_status(status_msg.clone().into());
+                    d.set_transcribe_status(status_msg.into());
                 }
             });
         }
@@ -4016,7 +4059,8 @@ fn run_audio_file_transcription(
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
-                    d.set_history_status(err.into());
+                    d.set_history_status(err.clone().into());
+                    d.set_transcribe_status(err.into());
                 }
             });
         }
@@ -4134,6 +4178,194 @@ fn resolve_transcript_export_dir(config_dir: &Path) -> PathBuf {
         }
     }
     config_dir.join("exports")
+}
+
+fn sync_dashboard_export_targets(dash: &DashboardWindow, settings: &Settings) {
+    #[cfg(windows)]
+    {
+        let word_icon = extract_word_app_icon();
+        sync_export_targets_with_icons(dash, settings, word_icon, extract_shell_app_icon);
+    }
+    #[cfg(not(windows))]
+    {
+        sync_export_targets_with_icons(dash, settings, None, |_| None);
+    }
+}
+
+#[cfg(windows)]
+fn extract_word_app_icon() -> Option<slint::Image> {
+    use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_EXECUTABLE, AssocQueryStringW};
+    use windows::core::{PCWSTR, PWSTR};
+
+    let ext: Vec<u16> = ".docx".encode_utf16().chain(std::iter::once(0)).collect();
+    let mut buf = vec![0u16; 1024];
+    let mut len = buf.len() as u32;
+    // SAFETY: `AssocQueryStringW` queries the registered `.docx` executable path into `buf`.
+    let hr = unsafe {
+        AssocQueryStringW(
+            ASSOCF_NONE,
+            ASSOCSTR_EXECUTABLE,
+            PCWSTR(ext.as_ptr()),
+            PCWSTR::null(),
+            Some(PWSTR(buf.as_mut_ptr())),
+            &mut len,
+        )
+    };
+    if hr.is_ok() && len > 1 {
+        let exe_path = String::from_utf16_lossy(&buf[..(len as usize - 1)])
+            .trim()
+            .to_owned();
+        if !exe_path.is_empty()
+            && let Some(img) = extract_shell_app_icon(&exe_path)
+        {
+            return Some(img);
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn extract_shell_app_icon(app_path: &str) -> Option<slint::Image> {
+    use std::collections::HashMap;
+    use std::mem::size_of;
+
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC,
+        GetDIBits, GetObjectW, HGDIOBJ, ReleaseDC,
+    };
+    use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
+    use windows::Win32::UI::Shell::{
+        SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGetFileInfoW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO};
+    use windows::core::PCWSTR;
+
+    type CachedIcon = Option<(u32, u32, Vec<u8>)>;
+    static CACHE: OnceLock<Mutex<HashMap<String, CachedIcon>>> = OnceLock::new();
+
+    let key = app_path.trim().to_ascii_lowercase();
+    if key.is_empty() {
+        return None;
+    }
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(hit) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return hit
+            .as_ref()
+            .map(|(w, h, rgba)| rgba_to_slint_image(*w, *h, rgba));
+    }
+
+    let wide: Vec<u16> = app_path
+        .trim()
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut shfi = SHFILEINFOW::default();
+    // SAFETY: Queries the Win32 shell large icon for `app_path` and cleans up every HICON/HBITMAP/HDC.
+    let extracted: CachedIcon = unsafe {
+        let res = SHGetFileInfoW(
+            PCWSTR(wide.as_ptr()),
+            FILE_ATTRIBUTE_NORMAL,
+            Some(&mut shfi),
+            size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON,
+        );
+        if res == 0 || shfi.hIcon.is_invalid() {
+            None
+        } else {
+            let mut info = ICONINFO::default();
+            let got_info = GetIconInfo(shfi.hIcon, &mut info).is_ok();
+            let out = if got_info && !info.hbmColor.is_invalid() {
+                let mut bmp = BITMAP::default();
+                let obj_ok = GetObjectW(
+                    HGDIOBJ(info.hbmColor.0),
+                    size_of::<BITMAP>() as i32,
+                    Some((&mut bmp as *mut BITMAP).cast()),
+                ) > 0;
+                let w = bmp.bmWidth.max(0) as u32;
+                let h = bmp.bmHeight.unsigned_abs();
+                if obj_ok && w > 0 && h > 0 && w <= 256 && h <= 256 {
+                    let hdc = GetDC(None);
+                    let mut bmi = BITMAPINFO {
+                        bmiHeader: BITMAPINFOHEADER {
+                            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                            biWidth: w as i32,
+                            biHeight: -(h as i32),
+                            biPlanes: 1,
+                            biBitCount: 32,
+                            biCompression: BI_RGB.0,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    };
+                    let mut bgra = vec![0u8; (w * h * 4) as usize];
+                    let lines = GetDIBits(
+                        hdc,
+                        info.hbmColor,
+                        0,
+                        h,
+                        Some(bgra.as_mut_ptr().cast()),
+                        &mut bmi,
+                        DIB_RGB_COLORS,
+                    );
+                    if lines > 0 {
+                        let has_alpha = bgra.chunks_exact(4).any(|px| px[3] != 0);
+                        if !has_alpha && !info.hbmMask.is_invalid() {
+                            let mut mask = vec![0u8; (w * h * 4) as usize];
+                            let mut mask_bmi = bmi;
+                            if GetDIBits(
+                                hdc,
+                                info.hbmMask,
+                                0,
+                                h,
+                                Some(mask.as_mut_ptr().cast()),
+                                &mut mask_bmi,
+                                DIB_RGB_COLORS,
+                            ) > 0
+                            {
+                                for (px, m) in bgra.chunks_exact_mut(4).zip(mask.chunks_exact(4)) {
+                                    px[3] = if m[0] == 0 { 255 } else { 0 };
+                                }
+                            } else {
+                                for px in bgra.chunks_exact_mut(4) {
+                                    px[3] = 255;
+                                }
+                            }
+                        }
+                        let mut rgba = vec![0u8; bgra.len()];
+                        for (dst, src) in rgba.chunks_exact_mut(4).zip(bgra.chunks_exact(4)) {
+                            dst[0] = src[2];
+                            dst[1] = src[1];
+                            dst[2] = src[0];
+                            dst[3] = src[3];
+                        }
+                        let _ = ReleaseDC(None, hdc);
+                        Some((w, h, rgba))
+                    } else {
+                        let _ = ReleaseDC(None, hdc);
+                        None
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            if !info.hbmColor.is_invalid() {
+                let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
+            }
+            if !info.hbmMask.is_invalid() {
+                let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
+            }
+            let _ = DestroyIcon(shfi.hIcon);
+            out
+        }
+    };
+
+    cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, extracted.clone());
+    extracted.map(|(w, h, rgba)| rgba_to_slint_image(w, h, &rgba))
 }
 
 fn open_file_in_app(path: &Path, app_path: &str) {

@@ -1,69 +1,156 @@
-// History Tab: Search, period filter, Trash bin with retention, failed-paste highlight,
-// Copy-state feedback, and inline delete confirmations.
+// History Tab: Search, combined Filter popover, quiet icon toolbar, Trash bin with retention,
+// failed-paste highlight, Copy-state feedback, real-icon document export, and inline confirmations.
 import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, CloseButton, Dropdown } from "@damt-ui/kit.slint";
 import { HistoryRowItem, ExportTargetItem } from "types.slint";
 import { ScrollArea, SectionCard, ThemedLineEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
-// Outline button matching ButtonKind.outline with a crisp Phosphor trash-can icon.
-component TrashButton inherits Rectangle {
-    in property <int> count: 0;
+// Compact quiet square (or badged) toolbar icon button with shared HoverTooltip.
+component ToolbarIconButton inherits Rectangle {
+    in property <string> glyph;
+    in property <string> tooltip;
+    in property <int> badge-count: 0;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
     callback clicked();
 
-    property <string> label-text: root.count > 0 ? "Recently Deleted (" + root.count + ")" : "Recently Deleted";
-
-    min-width: content.preferred-width + 20px * Theme.scale;
-    min-height: 31px * Theme.scale;
-    max-height: self.min-height;
+    min-width: root.badge-count > 0 ? lay.preferred-width : 31px * Theme.scale;
+    height: 31px * Theme.scale;
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: 9px * Theme.scale;
     border-width: 1px;
-    border-color: Theme.border;
-    background: touch.pressed ? Theme.button-outline-pressed
+    border-color: root.active
+        ? Theme.accent
+        : Theme.border;
+    background: !root.enabled
+        ? (Theme.dark ? #FFFFFF04 : #00000004)
+        : touch.pressed ? Theme.button-outline-pressed
+        : root.active ? Theme.accent-muted
         : touch.has-hover ? Theme.surface-hover
         : Theme.dark ? #FFFFFF08 : Theme.surface;
+    opacity: root.enabled ? 1.0 : 0.45;
 
     accessible-role: button;
-    accessible-label: root.label-text;
-    accessible-action-default => { root.clicked(); }
+    accessible-enabled: root.enabled;
+    accessible-label: root.tooltip;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
 
-    content := HorizontalLayout {
-        padding-left: 10px;
-        padding-right: 10px;
-        spacing: 6px;
+    lay := HorizontalLayout {
+        padding-left: root.badge-count > 0 ? 8px * Theme.scale : 0px;
+        padding-right: root.badge-count > 0 ? 8px * Theme.scale : 0px;
+        spacing: 5px * Theme.scale;
         alignment: center;
 
         VerticalLayout {
             alignment: center;
             PhIcon {
-                glyph: Icons.trash;
+                glyph: root.glyph;
                 size: 15px;
-                icon-color: Theme.text;
+                icon-color: root.active
+                    ? Theme.accent-text
+                    : touch.has-hover && root.enabled ? Theme.text : Theme.text-muted;
             }
         }
 
-        Text {
-            text: root.label-text;
-            font-size: Theme.font-size-label;
-            font-weight: 400;
-            color: Theme.text;
+        if root.badge-count > 0 : Text {
+            text: root.badge-count;
+            font-size: Theme.font-size-xs;
+            font-weight: 600;
+            color: root.active ? Theme.accent-text : Theme.text-muted;
             vertical-alignment: center;
             accessible-role: none;
         }
     }
 
     touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        mouse-cursor: root.enabled ? pointer : default;
+        changed has-hover => {
+            if (self.has-hover && root.tooltip != "") {
+                HoverTooltip.text = root.tooltip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tooltip) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            if (root.enabled) {
+                HoverTooltip.visible = false;
+                root.clicked();
+            }
+        }
     }
 }
 
-// Compact square outline icon button for adding writer/reader apps or document formats.
-component PlusTargetButton inherits Rectangle {
+// Inverted high-contrast "+" button placed on the far left of the export cluster to clearly
+// signal "add another writer/reader app or document format".
+export component PlusTargetButton inherits Rectangle {
     in property <bool> active: false;
     callback clicked();
+
+    property <string> tip: "Add writer/reader app or document format";
+
+    width: 31px * Theme.scale;
+    height: 31px * Theme.scale;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 9px * Theme.scale;
+    border-width: root.active ? 1.5px : 1px;
+    border-color: root.active
+        ? Theme.accent
+        : (Theme.dark ? #FFFFFFE0 : #17181EE0);
+    background: touch.pressed
+        ? (Theme.dark ? #D8DDE6 : #0B0C10)
+        : touch.has-hover
+            ? (Theme.dark ? #FFFFFF : #262832)
+            : (Theme.dark ? #F2F4F8 : #17181E);
+
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-action-default => { root.clicked(); }
+
+    PhIcon {
+        glyph: Icons.plus;
+        size: 14px;
+        icon-color: Theme.dark ? #111318 : #FFFFFF;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover) {
+                HoverTooltip.text = root.tip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tip) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            HoverTooltip.visible = false;
+            root.clicked();
+        }
+    }
+}
+
+// Compact square Word export button showing the real Microsoft Word icon (or crisp SVG fallback).
+export component WordExportButton inherits Rectangle {
+    in property <image> icon;
+    callback clicked();
+
+    property <string> tip: "Open in Word (.docx)";
 
     width: 31px * Theme.scale;
     height: 31px * Theme.scale;
@@ -71,39 +158,277 @@ component PlusTargetButton inherits Rectangle {
     vertical-stretch: 0;
     border-radius: 9px * Theme.scale;
     border-width: 1px;
-    border-color: root.active ? Theme.accent : Theme.border;
+    border-color: touch.has-hover ? Theme.border : Theme.border-subtle;
     background: touch.pressed ? Theme.button-outline-pressed
-        : root.active ? Theme.accent-muted
         : touch.has-hover ? Theme.surface-hover
         : Theme.dark ? #FFFFFF08 : Theme.surface;
 
     accessible-role: button;
-    accessible-label: "Add writer or reader app or document format";
+    accessible-label: root.tip;
     accessible-action-default => { root.clicked(); }
 
-    PhIcon {
-        glyph: Icons.plus;
-        size: 14px;
-        icon-color: root.active ? Theme.accent-text : Theme.text;
+    Image {
+        width: 18px * Theme.scale;
+        height: 18px * Theme.scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.icon;
+        image-fit: contain;
+        accessible-role: none;
     }
 
     touch := TouchArea {
         mouse-cursor: pointer;
         changed has-hover => {
             if (self.has-hover) {
-                HoverTooltip.text = "Add another document format or writer/reader app";
+                HoverTooltip.text = root.tip;
                 HoverTooltip.anchor-x = root.absolute-position.x;
                 HoverTooltip.anchor-y = root.absolute-position.y;
                 HoverTooltip.anchor-w = root.width;
                 HoverTooltip.anchor-h = root.height;
                 HoverTooltip.visible = true;
-            } else if (HoverTooltip.text == "Add another document format or writer/reader app") {
+            } else if (HoverTooltip.text == root.tip) {
                 HoverTooltip.visible = false;
             }
         }
         clicked => {
             HoverTooltip.visible = false;
             root.clicked();
+        }
+    }
+}
+
+// Compact export button for a custom writer/reader app (shows real app icon when available)
+// or quick format (shows crisp short extension like ".md", ".txt", ".rtf" with full tooltip).
+export component CustomExportTargetButton inherits Rectangle {
+    in property <ExportTargetItem> target;
+    callback clicked();
+
+    min-width: root.target.has_icon ? 31px * Theme.scale : label-lay.preferred-width;
+    height: 31px * Theme.scale;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 9px * Theme.scale;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.border : Theme.border-subtle;
+    background: touch.pressed ? Theme.button-outline-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : Theme.dark ? #FFFFFF08 : Theme.surface;
+
+    accessible-role: button;
+    accessible-label: root.target.tooltip != "" ? root.target.tooltip : root.target.name;
+    accessible-action-default => { root.clicked(); }
+
+    if root.target.has_icon : Image {
+        width: 18px * Theme.scale;
+        height: 18px * Theme.scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.target.icon;
+        image-fit: contain;
+        accessible-role: none;
+    }
+
+    label-lay := HorizontalLayout {
+        visible: !root.target.has_icon;
+        padding-left: 8px * Theme.scale;
+        padding-right: 8px * Theme.scale;
+        alignment: center;
+
+        Text {
+            text: root.target.short_label != "" ? root.target.short_label : root.target.name;
+            font-size: Theme.font-size-xs;
+            font-weight: 600;
+            color: touch.has-hover ? Theme.text : Theme.text-muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover) {
+                HoverTooltip.text = root.target.tooltip != "" ? root.target.tooltip : root.target.name;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == (root.target.tooltip != "" ? root.target.tooltip : root.target.name)) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            HoverTooltip.visible = false;
+            root.clicked();
+        }
+    }
+}
+
+// Shared inline picker card to add quick formats (.md, .txt, .rtf) or custom writer/reader apps.
+export component ExportTargetsPickerCard inherits Rectangle {
+    in property <length> window-height: 560px;
+    in property <[ExportTargetItem]> export-targets: [];
+    in-out property <int> custom-app-format-index: 0;
+
+    callback add-export-format(string);
+    callback pick-custom-export-app(string);
+    callback remove-export-target(string);
+    callback close-requested();
+
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.border;
+    min-height: export-picker-lay.preferred-height;
+
+    export-picker-lay := VerticalLayout {
+        padding: Theme.space-14;
+        spacing: Theme.space-10;
+
+        HorizontalLayout {
+            alignment: space-between;
+            spacing: Theme.space-8;
+            VerticalLayout {
+                spacing: 2px;
+                Text {
+                    text: "Send to Writer / Reader Apps";
+                    font-size: Theme.font-size-base;
+                    font-weight: 600;
+                    color: Theme.text;
+                }
+                Text {
+                    text: "Word (.docx) is built in. Add quick formats or pick any writer/reader app (text editors like Notepad++ auto-use .txt):";
+                    font-size: Theme.font-size-xs;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+            CloseButton {
+                accessible-name: "Close writer apps panel";
+                clicked => { root.close-requested(); }
+            }
+        }
+
+        // Quick format shortcuts (open in OS default app)
+        HorizontalLayout {
+            spacing: Theme.space-8;
+            alignment: start;
+            Text {
+                text: "Quick formats:";
+                font-size: Theme.font-size-xs;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+            Button {
+                text: "+ .md";
+                kind: ButtonKind.outline;
+                clicked => { root.add-export-format("md"); }
+            }
+            Button {
+                text: "+ .txt";
+                kind: ButtonKind.outline;
+                clicked => { root.add-export-format("txt"); }
+            }
+            Button {
+                text: "+ .rtf";
+                kind: ButtonKind.outline;
+                clicked => { root.add-export-format("rtf"); }
+            }
+        }
+
+        // Pick any custom writer/reader app (.exe / .app / binary)
+        HorizontalLayout {
+            spacing: Theme.space-8;
+            alignment: start;
+            Text {
+                text: "Custom app:";
+                font-size: Theme.font-size-xs;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+            Dropdown {
+                model: ["Word (.docx)", "Markdown (.md)", "Plain Text (.txt)", "Rich Text (.rtf)"];
+                current-index <=> root.custom-app-format-index;
+                window-height: root.window-height;
+                accessible-name: "Document format for custom app";
+            }
+            Button {
+                text: "Choose Writer / Reader App…";
+                kind: ButtonKind.accent;
+                clicked => {
+                    root.pick-custom-export-app(
+                        root.custom-app-format-index == 1 ? "md"
+                        : root.custom-app-format-index == 2 ? "txt"
+                        : root.custom-app-format-index == 3 ? "rtf"
+                        : "docx"
+                    );
+                }
+            }
+        }
+
+        // Added custom targets with real icon preview and quick remove
+        if root.export-targets.length > 0 : HorizontalLayout {
+            spacing: Theme.space-8;
+            alignment: start;
+            Text {
+                text: "Added:";
+                font-size: Theme.font-size-xs;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+            }
+            for target in root.export-targets : Rectangle {
+                min-width: chip-lay.preferred-width;
+                height: 26px * Theme.scale;
+                border-radius: 7px * Theme.scale;
+                background: Theme.dark ? #FFFFFF0C : Theme.surface-tertiary;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                horizontal-stretch: 0;
+
+                chip-lay := HorizontalLayout {
+                    padding-left: 7px;
+                    padding-right: 4px;
+                    spacing: 6px;
+                    alignment: center;
+
+                    if target.has_icon : VerticalLayout {
+                        alignment: center;
+                        Image {
+                            width: 14px * Theme.scale;
+                            height: 14px * Theme.scale;
+                            source: target.icon;
+                            image-fit: contain;
+                            accessible-role: none;
+                        }
+                    }
+
+                    Text {
+                        text: target.name + " · " + target.format_label;
+                        font-size: Theme.font-size-xs;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        width: 18px * Theme.scale;
+                        height: 18px * Theme.scale;
+                        border-radius: 5px * Theme.scale;
+                        background: rm-touch.has-hover ? Theme.surface-hover : transparent;
+                        Text {
+                            text: "×";
+                            font-size: Theme.font-size-sm;
+                            color: rm-touch.has-hover ? Theme.text : Theme.text-muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                        rm-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.remove-export-target(target.id); }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -123,10 +448,10 @@ export component HistoryTab inherits Rectangle {
     in-out property <string> copied-ts-key: "";
     in-out property <string> expanded-original-ts: "";
     in-out property <bool> transcribing-file: false;
+    in property <image> word-export-icon;
     in property <[ExportTargetItem]> export-targets: [];
 
     callback history-filter-changed();
-    callback transcribe-audio-file();
     callback retranscribe-history-audio(string);
     callback open-history-audio(string);
     callback open-history-in-target(string, string, string, string);
@@ -146,8 +471,11 @@ export component HistoryTab inherits Rectangle {
     property <string> confirm-delete-ts: "";
     property <bool> confirm-clear-all: false;
     property <bool> confirm-empty-trash: false;
+    property <bool> show-filter-panel: false;
     property <bool> show-export-picker: false;
     property <int> custom-app-format-index: 0;
+    property <int> active-filter-count:
+        (root.history-period-index != 0 ? 1 : 0) + (root.history-model-index != 0 ? 1 : 0);
 
     ScrollArea {
         width: parent.width;
@@ -157,7 +485,7 @@ export component HistoryTab inherits Rectangle {
             padding: Theme.space-16;
             spacing: Theme.space-12;
 
-            // Toolbar: normal History mode
+            // Quiet, compact toolbar: Search + Filter icon + Trash icon + Export icon + Clear icon
             if !root.showing-trash : HorizontalLayout {
                 spacing: Theme.space-8;
                 ThemedLineEdit {
@@ -166,48 +494,118 @@ export component HistoryTab inherits Rectangle {
                     placeholder-text: "Search transcripts by keyword or date…";
                     edited => { root.history-filter-changed(); }
                 }
-                Dropdown {
-                    model: ["All time", "Today", "Yesterday", "Last 7 days", "Last 30 days"];
-                    current-index <=> root.history-period-index;
-                    window-height: root.window-height;
-                    accessible-name: "Time period";
-                    selected => { root.history-filter-changed(); }
+                ToolbarIconButton {
+                    glyph: Icons.funnel;
+                    badge-count: root.active-filter-count;
+                    active: root.show-filter-panel || root.active-filter-count > 0;
+                    tooltip: root.active-filter-count > 0
+                        ? "Filters (" + root.active-filter-count + " active)"
+                        : "Filter by time period or speech model";
+                    clicked => {
+                        root.show-filter-panel = !root.show-filter-panel;
+                    }
                 }
-                Dropdown {
-                    model: root.history-model-options;
-                    current-index <=> root.history-model-index;
-                    window-height: root.window-height;
-                    accessible-name: "Model filter";
-                    selected => { root.history-filter-changed(); }
-                }
-                TrashButton {
-                    count: root.trash-count;
+                ToolbarIconButton {
+                    glyph: Icons.trash;
+                    badge-count: root.trash-count;
+                    tooltip: root.trash-count > 0
+                        ? "Recently Deleted (" + root.trash-count + ")"
+                        : "Recently Deleted";
                     clicked => {
                         root.confirm-delete-ts = "";
                         root.confirm-clear-all = false;
                         root.confirm-empty-trash = false;
+                        root.show-filter-panel = false;
+                        root.show-export-picker = false;
                         root.toggle-trash-view(true);
                     }
                 }
-                Button {
-                    text: root.transcribing-file ? "Transcribing…" : "Transcribe File";
-                    kind: ButtonKind.outline;
-                    enabled: !root.transcribing-file;
-                    clicked => { root.transcribe-audio-file(); }
-                }
-                Button {
-                    text: "Export .txt";
-                    kind: ButtonKind.outline;
+                ToolbarIconButton {
+                    glyph: Icons.export;
+                    tooltip: "Export all transcripts (.txt)";
                     enabled: root.history-rows.length > 0;
                     clicked => { root.export-history(); }
                 }
-                Button {
-                    text: "Clear All";
-                    kind: ButtonKind.outline;
+                ToolbarIconButton {
+                    glyph: Icons.broom;
+                    tooltip: "Clear all history";
                     enabled: root.history-rows.length > 0;
                     clicked => {
                         root.confirm-delete-ts = "";
                         root.confirm-clear-all = true;
+                    }
+                }
+            }
+
+            // Combined Filter popover card (Time period + Speech model + Reset)
+            if root.show-filter-panel && !root.showing-trash : Rectangle {
+                background: Theme.surface;
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: Theme.border;
+                min-height: filter-lay.preferred-height;
+
+                filter-lay := HorizontalLayout {
+                    padding-left: Theme.space-14;
+                    padding-right: Theme.space-12;
+                    padding-top: Theme.space-10;
+                    padding-bottom: Theme.space-10;
+                    spacing: Theme.space-12;
+                    alignment: space-between;
+
+                    HorizontalLayout {
+                        spacing: Theme.space-10;
+                        alignment: start;
+
+                        Text {
+                            text: "Time:";
+                            font-size: Theme.font-size-xs;
+                            font-weight: 600;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                        Dropdown {
+                            model: ["All time", "Today", "Yesterday", "Last 7 days", "Last 30 days"];
+                            current-index <=> root.history-period-index;
+                            window-height: root.window-height;
+                            accessible-name: "Time period";
+                            selected => { root.history-filter-changed(); }
+                        }
+
+                        Text {
+                            text: "Model:";
+                            font-size: Theme.font-size-xs;
+                            font-weight: 600;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                        Dropdown {
+                            model: root.history-model-options;
+                            current-index <=> root.history-model-index;
+                            window-height: root.window-height;
+                            accessible-name: "Model filter";
+                            selected => { root.history-filter-changed(); }
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: Theme.space-8;
+                        alignment: center;
+
+                        if root.active-filter-count > 0 : Button {
+                            text: "Reset";
+                            kind: ButtonKind.text;
+                            clicked => {
+                                root.history-period-index = 0;
+                                root.history-model-index = 0;
+                                root.history-filter-changed();
+                            }
+                        }
+
+                        CloseButton {
+                            accessible-name: "Close filters";
+                            clicked => { root.show-filter-panel = false; }
+                        }
                     }
                 }
             }
@@ -250,149 +648,14 @@ export component HistoryTab inherits Rectangle {
             }
 
             // Inline panel: add extra document formats or custom writer/reader apps
-            if root.show-export-picker && !root.showing-trash : Rectangle {
-                background: Theme.surface;
-                border-radius: Theme.radius-card;
-                border-width: 1px;
-                border-color: Theme.border;
-                min-height: export-picker-lay.preferred-height;
-
-                export-picker-lay := VerticalLayout {
-                    padding: Theme.space-14;
-                    spacing: Theme.space-10;
-
-                    HorizontalLayout {
-                        alignment: space-between;
-                        spacing: Theme.space-8;
-                        VerticalLayout {
-                            spacing: 2px;
-                            Text {
-                                text: "Send to Writer / Reader Apps";
-                                font-size: Theme.font-size-base;
-                                font-weight: 600;
-                                color: Theme.text;
-                            }
-                            Text {
-                                text: "Word (.docx) is built in. Add other document formats or pick any writer/reader app on your PC:";
-                                font-size: Theme.font-size-xs;
-                                color: Theme.text-muted;
-                                wrap: word-wrap;
-                            }
-                        }
-                        CloseButton {
-                            accessible-name: "Close writer apps panel";
-                            clicked => { root.show-export-picker = false; }
-                        }
-                    }
-
-                    // Quick format shortcuts (open in OS default app)
-                    HorizontalLayout {
-                        spacing: Theme.space-8;
-                        alignment: start;
-                        Text {
-                            text: "Quick formats:";
-                            font-size: Theme.font-size-xs;
-                            color: Theme.text-muted;
-                            vertical-alignment: center;
-                        }
-                        Button {
-                            text: "+ Markdown (.md)";
-                            kind: ButtonKind.outline;
-                            clicked => { root.add-export-format("md"); }
-                        }
-                        Button {
-                            text: "+ Plain Text (.txt)";
-                            kind: ButtonKind.outline;
-                            clicked => { root.add-export-format("txt"); }
-                        }
-                        Button {
-                            text: "+ Rich Text (.rtf)";
-                            kind: ButtonKind.outline;
-                            clicked => { root.add-export-format("rtf"); }
-                        }
-                    }
-
-                    // Pick any custom writer/reader app (.exe / .app / binary)
-                    HorizontalLayout {
-                        spacing: Theme.space-8;
-                        alignment: start;
-                        Text {
-                            text: "Custom app:";
-                            font-size: Theme.font-size-xs;
-                            color: Theme.text-muted;
-                            vertical-alignment: center;
-                        }
-                        Dropdown {
-                            model: ["Word (.docx)", "Markdown (.md)", "Plain Text (.txt)", "Rich Text (.rtf)"];
-                            current-index <=> root.custom-app-format-index;
-                            window-height: root.window-height;
-                            accessible-name: "Document format for custom app";
-                        }
-                        Button {
-                            text: "Choose Writer / Reader App…";
-                            kind: ButtonKind.accent;
-                            clicked => {
-                                root.pick-custom-export-app(
-                                    root.custom-app-format-index == 1 ? "md"
-                                    : root.custom-app-format-index == 2 ? "txt"
-                                    : root.custom-app-format-index == 3 ? "rtf"
-                                    : "docx"
-                                );
-                            }
-                        }
-                    }
-
-                    // Added custom targets with quick remove
-                    if root.export-targets.length > 0 : HorizontalLayout {
-                        spacing: Theme.space-8;
-                        alignment: start;
-                        Text {
-                            text: "Added:";
-                            font-size: Theme.font-size-xs;
-                            color: Theme.text-muted;
-                            vertical-alignment: center;
-                        }
-                        for target in root.export-targets : Rectangle {
-                            min-width: chip-lay.preferred-width;
-                            height: 26px * Theme.scale;
-                            border-radius: 7px * Theme.scale;
-                            background: Theme.dark ? #FFFFFF0C : Theme.surface-tertiary;
-                            border-width: 1px;
-                            border-color: Theme.border-subtle;
-                            horizontal-stretch: 0;
-
-                            chip-lay := HorizontalLayout {
-                                padding-left: 8px;
-                                padding-right: 4px;
-                                spacing: 6px;
-                                alignment: center;
-                                Text {
-                                    text: target.name + " · " + target.format_label;
-                                    font-size: Theme.font-size-xs;
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                }
-                                Rectangle {
-                                    width: 18px * Theme.scale;
-                                    height: 18px * Theme.scale;
-                                    border-radius: 5px * Theme.scale;
-                                    background: rm-touch.has-hover ? Theme.surface-hover : transparent;
-                                    Text {
-                                        text: "×";
-                                        font-size: Theme.font-size-sm;
-                                        color: rm-touch.has-hover ? Theme.text : Theme.text-muted;
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
-                                    }
-                                    rm-touch := TouchArea {
-                                        mouse-cursor: pointer;
-                                        clicked => { root.remove-export-target(target.id); }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
+            if root.show-export-picker && !root.showing-trash : ExportTargetsPickerCard {
+                window-height: root.window-height;
+                export-targets: root.export-targets;
+                custom-app-format-index <=> root.custom-app-format-index;
+                add-export-format(f) => { root.add-export-format(f); }
+                pick-custom-export-app(f) => { root.pick-custom-export-app(f); }
+                remove-export-target(id) => { root.remove-export-target(id); }
+                close-requested => { root.show-export-picker = false; }
             }
 
             // Inline confirmation banner: Clear All -> Recently Deleted
@@ -516,7 +779,7 @@ export component HistoryTab inherits Rectangle {
                         ? "No recently deleted transcripts."
                         : (root.history-query != "" || root.history-period-index != 0 || root.history-model-index != 0)
                             ? "No matches."
-                            : "No dictations yet. Press the hotkey and speak, or click Transcribe File.";
+                            : "No dictations yet. Press your hotkey and speak, or use the Transcribe tab for audio files.";
                     font-size: Theme.font-size-base;
                     color: Theme.text-muted;
                     horizontal-alignment: center;
@@ -552,6 +815,38 @@ export component HistoryTab inherits Rectangle {
                                 font-size: Theme.font-size-xs;
                                 color: Theme.text-muted;
                                 vertical-alignment: center;
+                            }
+
+                            if row.source_file != "" : Rectangle {
+                                min-width: src-chip-lay.preferred-width;
+                                height: 20px * Theme.scale;
+                                border-radius: 6px * Theme.scale;
+                                background: Theme.dark ? #FFFFFF0E : #0F11150A;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                horizontal-stretch: 0;
+
+                                src-chip-lay := HorizontalLayout {
+                                    padding-left: 6px * Theme.scale;
+                                    padding-right: 7px * Theme.scale;
+                                    spacing: 4px * Theme.scale;
+                                    alignment: center;
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        PhIcon {
+                                            glyph: Icons.file-audio;
+                                            size: 11px;
+                                            icon-color: Theme.text-muted;
+                                        }
+                                    }
+                                    Text {
+                                        text: row.source_file;
+                                        font-size: Theme.font-size-xs;
+                                        color: Theme.text-muted;
+                                        vertical-alignment: center;
+                                    }
+                                }
                             }
 
                             if row.original_text != "" : Rectangle {
@@ -722,25 +1017,32 @@ export component HistoryTab inherits Rectangle {
                         }
                     }
 
-                    // Normal History row controls (Play / Re-transcribe when saved audio exists, Word, custom apps, +, Copy, ×)
+                    // Normal History row controls:
+                    // Optional Play/Re-transcribe -> Inverted "+" (leftmost) -> Word icon -> custom app icons / short .md/.txt/.rtf -> Copy -> ×
                     if !root.showing-trash && root.confirm-delete-ts != row.ts_key : HorizontalLayout {
                         horizontal-stretch: 0;
                         spacing: 6px;
                         alignment: start;
-                        if row.audio_path != "" : Button {
-                            text: "Play";
-                            kind: ButtonKind.outline;
+
+                        if row.audio_path != "" : ToolbarIconButton {
+                            glyph: Icons.play;
+                            tooltip: "Play saved recording";
                             clicked => { root.open-history-audio(row.audio_path); }
                         }
-                        if row.audio_path != "" : Button {
-                            text: "Re-transcribe";
-                            kind: ButtonKind.outline;
+                        if row.audio_path != "" : ToolbarIconButton {
+                            glyph: Icons.retry;
+                            tooltip: "Re-transcribe with current speech model";
                             enabled: !root.transcribing-file;
                             clicked => { root.retranscribe-history-audio(row.audio_path); }
                         }
-                        Button {
-                            text: "Word";
-                            kind: ButtonKind.outline;
+                        PlusTargetButton {
+                            active: root.show-export-picker;
+                            clicked => {
+                                root.show-export-picker = !root.show-export-picker;
+                            }
+                        }
+                        WordExportButton {
+                            icon: root.word-export-icon;
                             clicked => {
                                 root.open-history-in-target(
                                     "word",
@@ -750,9 +1052,8 @@ export component HistoryTab inherits Rectangle {
                                 );
                             }
                         }
-                        for target in root.export-targets : Button {
-                            text: target.name;
-                            kind: ButtonKind.outline;
+                        for target in root.export-targets : CustomExportTargetButton {
+                            target: target;
                             clicked => {
                                 root.open-history-in-target(
                                     target.id,
@@ -760,12 +1061,6 @@ export component HistoryTab inherits Rectangle {
                                     row.meta_text != "" ? row.timestamp_text + " · " + row.meta_text : row.timestamp_text,
                                     row-card.viewing-original ? row.original_text : row.text
                                 );
-                            }
-                        }
-                        PlusTargetButton {
-                            active: root.show-export-picker;
-                            clicked => {
-                                root.show-export-picker = !root.show-export-picker;
                             }
                         }
                         Button {

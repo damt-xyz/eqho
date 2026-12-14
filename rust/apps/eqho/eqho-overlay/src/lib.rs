@@ -76,6 +76,7 @@ struct NonWinState {
     text: String,
     animator: PillAnimator,
     finishing: bool,
+    warning: bool,
     visibility: UnderbarVisibility,
     on_action: Option<OverlayActionCallback>,
     flag_provider: Option<FlagBitmapProvider>,
@@ -89,6 +90,7 @@ impl fmt::Debug for NonWinState {
             .field("text", &self.text)
             .field("animator", &self.animator)
             .field("finishing", &self.finishing)
+            .field("warning", &self.warning)
             .field("visibility", &self.visibility)
             .field("has_on_action", &self.on_action.is_some())
             .field("has_flag_provider", &self.flag_provider.is_some())
@@ -159,6 +161,7 @@ impl OverlayHandle {
                     text: String::new(),
                     animator: PillAnimator::new(),
                     finishing: false,
+                    warning: false,
                     visibility,
                     on_action,
                     flag_provider,
@@ -195,6 +198,7 @@ impl OverlayHandle {
         if let Ok(mut guard) = self.state.lock() {
             guard.animator.fade_target = 1.0;
             guard.finishing = false;
+            guard.warning = false;
             let controls_enabled = guard.config.controls_enabled;
             let controls_pinned = guard.config.controls_pinned;
             guard
@@ -306,6 +310,27 @@ impl OverlayHandle {
         if let Ok(mut guard) = self.state.lock() {
             guard.finishing = finishing;
             guard.visibility.set_finishing(finishing);
+        }
+    }
+
+    /// Highlight the live transcription box with a warm yellow/amber outer border when
+    /// wrong-language mismatch is detected, or clear the warning state.
+    pub fn set_warning(&self, active: bool) {
+        #[cfg(windows)]
+        if let Ok(guard) = self.client.lock()
+            && let Some(client) = guard.as_ref()
+        {
+            client.send(win::OverlayCmd::SetWarning(active));
+        }
+        #[cfg(target_os = "linux")]
+        if let Ok(guard) = self.linux_client.lock()
+            && let Some(client) = guard.as_ref()
+        {
+            client.send(linux::LinuxOverlayCmd::SetWarning(active));
+        }
+        #[cfg(not(windows))]
+        if let Ok(mut guard) = self.state.lock() {
+            guard.warning = active;
         }
     }
 

@@ -907,11 +907,18 @@ impl Settings {
             if id.is_empty() || name.is_empty() || clean_targets.iter().any(|t: &ExportTarget| t.id == id) {
                 continue;
             }
+            let app_path = target.app_path.trim().to_owned();
+            let format = if app_path.is_empty() {
+                crate::docx::normalize_export_format(&target.format).to_owned()
+            } else {
+                crate::docx::recommended_format_for_app(Path::new(&app_path), &target.format)
+                    .to_owned()
+            };
             clean_targets.push(ExportTarget {
                 id,
                 name,
-                format: crate::docx::normalize_export_format(&target.format).to_owned(),
-                app_path: target.app_path.trim().to_owned(),
+                format,
+                app_path,
             });
             if clean_targets.len() >= MAX_EXPORT_TARGETS {
                 break;
@@ -1429,11 +1436,11 @@ mod tests {
 
         let cases = [
             ("distil-large-v3", "large-v3-turbo"),
-            ("distil-medium.en", "large-v3-turbo-q5"),
+            ("distil-medium.en", "medium.en"),
             ("distil-small.en", "small.en-q5"),
             ("moonshine-tiny.en", "moonshine-base.en"),
             ("medium", "large-v3-turbo-q5"),
-            ("large-v3", "large-v3-turbo-q5"),
+            ("large-v3", "large-v3"),
             ("small", "small-q5"),
             ("base", "small-q5"),
             ("base-q5", "small-q5"),

@@ -60,6 +60,7 @@ pub trait UiEventSink: Send + Sync + 'static {
     fn update_overlay_text(&self, text: &str);
     fn set_overlay_level(&self, level: f32);
     fn set_overlay_waveform(&self, loud: f32, tone: f32);
+    fn set_overlay_warning(&self, _active: bool) {}
     fn hide_overlay(&self);
     fn set_tray_active(&self, active: bool);
     fn notify(&self, message: &str);

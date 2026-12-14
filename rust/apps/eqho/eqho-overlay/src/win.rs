@@ -79,6 +79,7 @@ pub(crate) enum OverlayCmd {
     SetLevel(f32),
     SetWaveform(f32, f32),
     SetFinishing(bool),
+    SetWarning(bool),
     UpdateSessionMeta {
         language: String,
         delivery_mode: String,
@@ -588,6 +589,7 @@ struct OverlayState {
     visible: bool,
     timer_running: bool,
     panel_shown: bool,
+    warning_active: bool,
     panel_rect: OverlayRect,
     last_panel_alpha: u8,
     panel_text: String,
@@ -778,6 +780,7 @@ impl OverlayState {
                 OverlayCmd::SetLevel(level) => self.animator.set_level(level),
                 OverlayCmd::SetWaveform(loud, tone) => self.animator.feed_voice(loud, tone),
                 OverlayCmd::SetFinishing(finishing) => self.cmd_set_finishing(finishing),
+                OverlayCmd::SetWarning(active) => self.cmd_set_warning(active),
                 OverlayCmd::UpdateSessionMeta {
                     language,
                     delivery_mode,
@@ -1268,6 +1271,7 @@ impl OverlayState {
         self.hide_recovery_now();
         self.hide_panel_now();
         self.close_lang_popup();
+        self.warning_active = false;
         self.update_pill_geometry();
         if !self.visible {
             self.visible = true;
@@ -1329,6 +1333,16 @@ impl OverlayState {
             if self.bar_shown {
                 self.render_bar_frame();
             }
+        }
+    }
+
+    fn cmd_set_warning(&mut self, active: bool) {
+        if self.warning_active == active {
+            return;
+        }
+        self.warning_active = active;
+        if self.panel_shown {
+            self.render_panel_frame();
         }
     }
 
@@ -1397,6 +1411,7 @@ impl OverlayState {
     }
 
     fn cmd_hide(&mut self) {
+        self.warning_active = false;
         self.hide_panel_now();
         self.hide_bar_now();
         self.visibility.reset_for_hide();
@@ -1608,6 +1623,32 @@ impl OverlayState {
                     );
                 }
             }
+        }
+
+        if self.warning_active {
+            let border_radius = if !used_liquid_glass
+                && self.config.subtitle_style == "box"
+                && opacity < 0.05
+            {
+                10.0
+            } else {
+                PANEL_RADIUS
+            };
+            let outer_amber = if dark {
+                Rgba::new(0xFB, 0xBF, 0x24, 248)
+            } else {
+                Rgba::new(0xE5, 0x94, 0x00, 250)
+            };
+            let inner_glow = if dark {
+                Rgba::new(0xFB, 0xBF, 0x24, 52)
+            } else {
+                Rgba::new(0xF5, 0x9E, 0x0B, 42)
+            };
+            let full_rect = LocalRect::new(0, 0, w, h);
+            self.panel_canvas
+                .stroke_rounded_rect(full_rect, border_radius, 6.0, inner_glow);
+            self.panel_canvas
+                .stroke_rounded_rect(full_rect, border_radius, 2.5, outer_amber);
         }
 
         let has_subtitle_style = matches!(
@@ -3161,6 +3202,7 @@ fn run_overlay_thread(
         visible: false,
         timer_running: false,
         panel_shown: false,
+        warning_active: false,
         panel_rect: OverlayRect {
             x: px,
             y: py,

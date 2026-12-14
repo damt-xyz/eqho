@@ -1,0 +1,726 @@
+// Transcribe Tab: Featured offline audio-file transcription studio + ordered list of
+// previously transcribed audio files and saved voice recordings.
+import { Theme } from "@app-theme/theme.slint";
+import { Button, ButtonKind, CloseButton } from "@damt-ui/kit.slint";
+import { HistoryRowItem, ExportTargetItem } from "types.slint";
+import { ScrollArea, SectionCard, ThemedLineEdit } from "components.slint";
+import { Icons, PhIcon, HoverTooltip } from "icons.slint";
+import {
+    PlusTargetButton,
+    WordExportButton,
+    CustomExportTargetButton,
+    ExportTargetsPickerCard,
+} from "tab_history.slint";
+
+component SmallIconAction inherits Rectangle {
+    in property <string> glyph;
+    in property <string> tooltip;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: 31px * Theme.scale;
+    height: 31px * Theme.scale;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 9px * Theme.scale;
+    border-width: 1px;
+    border-color: touch.has-hover && root.enabled ? Theme.border : Theme.border-subtle;
+    background: !root.enabled
+        ? (Theme.dark ? #FFFFFF04 : #00000004)
+        : touch.pressed ? Theme.button-outline-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : Theme.dark ? #FFFFFF08 : Theme.surface;
+    opacity: root.enabled ? 1.0 : 0.45;
+
+    accessible-role: button;
+    accessible-enabled: root.enabled;
+    accessible-label: root.tooltip;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    PhIcon {
+        glyph: root.glyph;
+        size: 15px;
+        icon-color: touch.has-hover && root.enabled ? Theme.text : Theme.text-muted;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        changed has-hover => {
+            if (self.has-hover && root.tooltip != "") {
+                HoverTooltip.text = root.tooltip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tooltip) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            if (root.enabled) {
+                HoverTooltip.visible = false;
+                root.clicked();
+            }
+        }
+    }
+}
+
+component PipelineBadge inherits Rectangle {
+    in property <string> glyph;
+    in property <string> label;
+    in property <bool> highlighted: false;
+    in property <bool> clickable: false;
+    callback clicked();
+
+    min-width: lay.preferred-width;
+    height: 24px * Theme.scale;
+    border-radius: 7px * Theme.scale;
+    background: root.highlighted
+        ? Theme.accent-muted
+        : (touch.has-hover && root.clickable
+            ? Theme.surface-hover
+            : (Theme.dark ? #FFFFFF0E : #FFFFFFC8));
+    border-width: 1px;
+    border-color: root.highlighted
+        ? (Theme.dark ? #3B82F644 : #2563EB33)
+        : (Theme.dark ? #FFFFFF18 : #0F111514);
+    horizontal-stretch: 0;
+
+    lay := HorizontalLayout {
+        padding-left: 8px * Theme.scale;
+        padding-right: 9px * Theme.scale;
+        spacing: 5px * Theme.scale;
+        alignment: center;
+
+        if root.glyph != "" : VerticalLayout {
+            alignment: center;
+            PhIcon {
+                glyph: root.glyph;
+                size: 12px;
+                icon-color: root.highlighted ? Theme.accent-text : Theme.text-muted;
+            }
+        }
+
+        Text {
+            text: root.label;
+            font-size: Theme.font-size-xs;
+            font-weight: 500;
+            color: root.highlighted ? Theme.accent-text : Theme.text;
+            vertical-alignment: center;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.clickable ? pointer : default;
+        clicked => {
+            if (root.clickable) {
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component TranscribeTab inherits Rectangle {
+    in property <length> window-height: 560px;
+
+    in property <string> active-model-name: "English Studio";
+    in property <string> active-language-name: "English";
+    in property <bool> proofread-enabled: false;
+    in-out property <bool> transcribing-file: false;
+    in-out property <string> transcribe-status: "";
+    in-out property <string> transcribe-query: "";
+    in-out property <bool> transcribe-oldest-first: false;
+    in property <[HistoryRowItem]> transcribe-rows: [];
+    in-out property <string> copied-ts-key: "";
+    in-out property <string> expanded-original-ts: "";
+    in property <image> word-export-icon;
+    in property <[ExportTargetItem]> export-targets: [];
+
+    callback transcribe-audio-file();
+    callback transcribe-filter-changed();
+    callback open-models-tab();
+    callback retranscribe-history-audio(string);
+    callback open-history-audio(string);
+    callback open-history-in-target(string, string, string, string);
+    callback add-export-format(string);
+    callback pick-custom-export-app(string);
+    callback remove-export-target(string);
+    callback copy-history-entry(string, string);
+    callback delete-history-entry(string);
+
+    property <string> confirm-delete-ts: "";
+    property <bool> show-export-picker: false;
+    property <int> custom-app-format-index: 0;
+
+    ScrollArea {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding: Theme.space-16;
+            spacing: Theme.space-14;
+
+            // Featured Audio Transcription Hero Card
+            Rectangle {
+                background: Theme.dark ? #131926 : #EFF6FF;
+                border-radius: 16px * Theme.scale;
+                border-width: 1.5px;
+                border-color: root.transcribing-file
+                    ? Theme.accent
+                    : (Theme.dark ? #3B82F644 : #2563EB33);
+                min-height: hero-lay.preferred-height;
+
+                hero-lay := VerticalLayout {
+                    padding: 18px * Theme.scale;
+                    spacing: 14px * Theme.scale;
+
+                    HorizontalLayout {
+                        spacing: 16px * Theme.scale;
+                        alignment: space-between;
+
+                        // Left: Emblem + Headline + Description
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 14px * Theme.scale;
+                            alignment: start;
+
+                            Rectangle {
+                                width: 50px * Theme.scale;
+                                height: 50px * Theme.scale;
+                                border-radius: 14px * Theme.scale;
+                                background: Theme.dark ? #2563EB2E : #2563EB18;
+                                border-width: 1px;
+                                border-color: Theme.dark ? #60A5FA44 : #2563EB30;
+                                horizontal-stretch: 0;
+
+                                PhIcon {
+                                    glyph: Icons.waveform;
+                                    size: 25px;
+                                    icon-color: Theme.accent-text;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 4px * Theme.scale;
+                                alignment: center;
+
+                                Text {
+                                    text: "Transcribe Audio Files Offline";
+                                    font-size: 17px * Theme.scale;
+                                    font-weight: 700;
+                                    color: Theme.text;
+                                }
+
+                                Text {
+                                    text: "Convert voice memos, interviews, lectures, or meetings directly on this PC with zero cloud uploads.";
+                                    font-size: Theme.font-size-sm;
+                                    color: Theme.text-muted;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+
+                        // Right: Prominent primary CTA button
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+
+                            cta-btn := Rectangle {
+                                min-width: cta-lay.preferred-width;
+                                height: 42px * Theme.scale;
+                                border-radius: 11px * Theme.scale;
+                                background: root.transcribing-file
+                                    ? Theme.accent-muted
+                                    : cta-touch.pressed ? Theme.accent.darker(0.10)
+                                    : cta-touch.has-hover ? Theme.accent.brighter(0.08)
+                                    : Theme.accent;
+                                border-width: root.transcribing-file ? 1px : 0px;
+                                border-color: Theme.accent;
+
+                                accessible-role: button;
+                                accessible-enabled: !root.transcribing-file;
+                                accessible-label: root.transcribing-file ? "Transcribing audio file" : "Choose audio file to transcribe";
+                                accessible-action-default => {
+                                    if (!root.transcribing-file) {
+                                        root.transcribe-audio-file();
+                                    }
+                                }
+
+                                cta-lay := HorizontalLayout {
+                                    padding-left: 18px * Theme.scale;
+                                    padding-right: 18px * Theme.scale;
+                                    spacing: 8px * Theme.scale;
+                                    alignment: center;
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        PhIcon {
+                                            glyph: Icons.upload-simple;
+                                            size: 16px;
+                                            icon-color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
+                                        }
+                                    }
+
+                                    Text {
+                                        text: root.transcribing-file ? "Transcribing…" : "Choose Audio File…";
+                                        font-size: Theme.font-size-base;
+                                        font-weight: 600;
+                                        color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
+                                        vertical-alignment: center;
+                                        accessible-role: none;
+                                    }
+                                }
+
+                                cta-touch := TouchArea {
+                                    mouse-cursor: root.transcribing-file ? default : pointer;
+                                    clicked => {
+                                        if (!root.transcribing-file) {
+                                            root.transcribe-audio-file();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Active pipeline summary strip + supported formats
+                    HorizontalLayout {
+                        spacing: 8px * Theme.scale;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 6px * Theme.scale;
+                            alignment: start;
+
+                            PipelineBadge {
+                                glyph: Icons.models;
+                                label: root.active-model-name;
+                                highlighted: true;
+                                clickable: true;
+                                clicked => { root.open-models-tab(); }
+                            }
+
+                            PipelineBadge {
+                                glyph: Icons.globe;
+                                label: root.active-language-name;
+                            }
+
+                            PipelineBadge {
+                                glyph: Icons.sparkle;
+                                label: root.proofread-enabled ? "AI Proofread On" : "AI Proofread Off";
+                                highlighted: root.proofread-enabled;
+                            }
+                        }
+
+                        Text {
+                            text: "WAV · MP3 · M4A · OGG · FLAC";
+                            font-size: Theme.font-size-xs;
+                            font-weight: 500;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Live transcription progress or completion status
+                    if root.transcribing-file || root.transcribe-status != "" : VerticalLayout {
+                        spacing: 6px * Theme.scale;
+
+                        if root.transcribing-file : Rectangle {
+                            height: 4px * Theme.scale;
+                            border-radius: 2px * Theme.scale;
+                            background: Theme.dark ? #FFFFFF18 : #2563EB20;
+                            clip: true;
+
+                            property <float> t: Math.mod(animation-tick() / 1ms, 1400) / 1400.0;
+
+                            Rectangle {
+                                width: parent.width * 0.34;
+                                height: parent.height;
+                                x: (parent.width + self.width) * parent.t - self.width;
+                                border-radius: parent.border-radius;
+                                background: Theme.accent;
+                            }
+                        }
+
+                        if root.transcribe-status != "" : Text {
+                            text: root.transcribe-status;
+                            font-size: Theme.font-size-xs;
+                            font-weight: 600;
+                            color: Theme.accent-text;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+
+            // Inline export targets picker (shared with History)
+            if root.show-export-picker : ExportTargetsPickerCard {
+                window-height: root.window-height;
+                export-targets: root.export-targets;
+                custom-app-format-index <=> root.custom-app-format-index;
+                add-export-format(f) => { root.add-export-format(f); }
+                pick-custom-export-app(f) => { root.pick-custom-export-app(f); }
+                remove-export-target(id) => { root.remove-export-target(id); }
+                close-requested => { root.show-export-picker = false; }
+            }
+
+            // Section header + search + order toggle for previously transcribed audio
+            HorizontalLayout {
+                spacing: Theme.space-8;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 8px * Theme.scale;
+                    alignment: start;
+
+                    Text {
+                        text: "TRANSCRIBED AUDIO";
+                        font-size: Theme.font-size-xs;
+                        font-weight: 700;
+                        letter-spacing: 0.6px;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+
+                    if root.transcribe-rows.length > 0 : Rectangle {
+                        min-width: cnt-txt.preferred-width + 12px * Theme.scale;
+                        height: 20px * Theme.scale;
+                        border-radius: 10px * Theme.scale;
+                        background: Theme.dark ? #FFFFFF10 : #0F11150C;
+
+                        cnt-txt := Text {
+                            text: root.transcribe-rows.length;
+                            font-size: Theme.font-size-xs;
+                            font-weight: 600;
+                            color: Theme.text-muted;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-8;
+                    alignment: end;
+
+                    ThemedLineEdit {
+                        width: 240px * Theme.scale;
+                        text <=> root.transcribe-query;
+                        placeholder-text: "Filter by filename or text…";
+                        edited => { root.transcribe-filter-changed(); }
+                    }
+
+                    Button {
+                        text: root.transcribe-oldest-first ? "Oldest first" : "Newest first";
+                        kind: ButtonKind.outline;
+                        clicked => {
+                            root.transcribe-oldest-first = !root.transcribe-oldest-first;
+                            root.transcribe-filter-changed();
+                        }
+                    }
+                }
+            }
+
+            // Empty state
+            if root.transcribe-rows.length == 0 : SectionCard {
+                VerticalLayout {
+                    spacing: 6px * Theme.scale;
+                    alignment: center;
+
+                    Text {
+                        text: root.transcribe-query != ""
+                            ? "No matching audio transcripts."
+                            : "No audio files transcribed yet.";
+                        font-size: Theme.font-size-base;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                    }
+
+                    Text {
+                        text: root.transcribe-query != ""
+                            ? "Try clearing your filter above."
+                            : "Click Choose Audio File above to transcribe recordings offline, or turn on Save voice recordings in General to list past voice clips here.";
+                        font-size: Theme.font-size-sm;
+                        color: Theme.text-muted;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Ordered transcribed audio rows
+            for row[idx] in root.transcribe-rows : tr-card := Rectangle {
+                property <bool> viewing-original: row.original_text != "" && root.expanded-original-ts == row.ts_key;
+                property <string> display-title: row.source_file != "" ? row.source_file : "Saved Voice Recording";
+                property <int> order-num: root.transcribe-oldest-first ? (idx + 1) : (root.transcribe-rows.length - idx);
+
+                background: Theme.surface;
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                min-height: tr-lay.preferred-height;
+
+                tr-lay := VerticalLayout {
+                    padding: Theme.space-14;
+                    spacing: 10px * Theme.scale;
+
+                    // Top row: Order badge + Source file title + Proofread/Original + Action buttons
+                    HorizontalLayout {
+                        spacing: Theme.space-10;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 8px * Theme.scale;
+                            alignment: start;
+
+                            // Order number badge
+                            Rectangle {
+                                min-width: num-lbl.preferred-width + 12px * Theme.scale;
+                                height: 22px * Theme.scale;
+                                border-radius: 6px * Theme.scale;
+                                background: Theme.accent-muted;
+                                horizontal-stretch: 0;
+
+                                num-lbl := Text {
+                                    text: "#" + tr-card.order-num;
+                                    font-size: Theme.font-size-xs;
+                                    font-weight: 700;
+                                    color: Theme.accent-text;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                PhIcon {
+                                    glyph: Icons.file-audio;
+                                    size: 15px;
+                                    icon-color: Theme.accent-text;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 1px;
+                                alignment: center;
+
+                                Text {
+                                    text: tr-card.display-title;
+                                    font-size: Theme.font-size-base;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                    overflow: elide;
+                                }
+
+                                Text {
+                                    text: row.meta_text != "" ? row.timestamp_text + "  ·  " + row.meta_text : row.timestamp_text;
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-muted;
+                                    overflow: elide;
+                                }
+                            }
+
+                            if row.original_text != "" : Rectangle {
+                                min-width: tr-seg-lay.preferred-width;
+                                height: 22px * Theme.scale;
+                                border-radius: 7px * Theme.scale;
+                                background: Theme.dark ? #14141A : Theme.surface-tertiary;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                horizontal-stretch: 0;
+
+                                tr-seg-lay := HorizontalLayout {
+                                    padding: 2px;
+                                    spacing: 2px;
+                                    alignment: center;
+
+                                    tr-pr-seg := Rectangle {
+                                        property <bool> active: !tr-card.viewing-original;
+                                        min-width: tr-pr-lay.preferred-width;
+                                        height: 18px * Theme.scale;
+                                        border-radius: 5px * Theme.scale;
+                                        background: self.active
+                                            ? Theme.accent-muted
+                                            : tr-pr-touch.has-hover ? Theme.surface-hover : transparent;
+
+                                        tr-pr-lay := HorizontalLayout {
+                                            padding-left: 6px * Theme.scale;
+                                            padding-right: 7px * Theme.scale;
+                                            spacing: 4px * Theme.scale;
+                                            alignment: center;
+                                            VerticalLayout {
+                                                alignment: center;
+                                                PhIcon {
+                                                    glyph: Icons.sparkle;
+                                                    size: 11px;
+                                                    icon-color: tr-pr-seg.active ? Theme.accent-text : Theme.text-muted;
+                                                }
+                                            }
+                                            Text {
+                                                text: "Proofread";
+                                                font-size: Theme.font-size-xs;
+                                                font-weight: tr-pr-seg.active ? 600 : 500;
+                                                color: tr-pr-seg.active ? Theme.accent-text
+                                                    : tr-pr-touch.has-hover ? Theme.text : Theme.text-muted;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+
+                                        tr-pr-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.expanded-original-ts = ""; }
+                                        }
+                                    }
+
+                                    tr-orig-seg := Rectangle {
+                                        property <bool> active: tr-card.viewing-original;
+                                        min-width: tr-orig-lay.preferred-width;
+                                        height: 18px * Theme.scale;
+                                        border-radius: 5px * Theme.scale;
+                                        background: self.active
+                                            ? (Theme.dark ? #FFFFFF1A : Theme.surface)
+                                            : tr-orig-touch.has-hover ? Theme.surface-hover : transparent;
+                                        border-width: self.active && !Theme.dark ? 1px : 0px;
+                                        border-color: Theme.border-subtle;
+
+                                        tr-orig-lay := HorizontalLayout {
+                                            padding-left: 7px * Theme.scale;
+                                            padding-right: 7px * Theme.scale;
+                                            alignment: center;
+                                            Text {
+                                                text: "Original";
+                                                font-size: Theme.font-size-xs;
+                                                font-weight: tr-orig-seg.active ? 600 : 500;
+                                                color: tr-orig-seg.active || tr-orig-touch.has-hover ? Theme.text : Theme.text-muted;
+                                                vertical-alignment: center;
+                                            }
+                                        }
+
+                                        tr-orig-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.expanded-original-ts = row.ts_key; }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Action bar (matches History row export icons)
+                        if root.confirm-delete-ts != row.ts_key : HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 6px;
+                            alignment: center;
+
+                            if row.audio_path != "" : SmallIconAction {
+                                glyph: Icons.play;
+                                tooltip: "Play saved recording";
+                                clicked => { root.open-history-audio(row.audio_path); }
+                            }
+                            if row.audio_path != "" : SmallIconAction {
+                                glyph: Icons.retry;
+                                tooltip: "Re-transcribe with current speech model";
+                                enabled: !root.transcribing-file;
+                                clicked => { root.retranscribe-history-audio(row.audio_path); }
+                            }
+                            PlusTargetButton {
+                                active: root.show-export-picker;
+                                clicked => { root.show-export-picker = !root.show-export-picker; }
+                            }
+                            WordExportButton {
+                                icon: root.word-export-icon;
+                                clicked => {
+                                    root.open-history-in-target(
+                                        "word",
+                                        row.ts_key,
+                                        row.meta_text != "" ? tr-card.display-title + " · " + row.timestamp_text + " · " + row.meta_text : tr-card.display-title + " · " + row.timestamp_text,
+                                        tr-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            for target in root.export-targets : CustomExportTargetButton {
+                                target: target;
+                                clicked => {
+                                    root.open-history-in-target(
+                                        target.id,
+                                        row.ts_key,
+                                        row.meta_text != "" ? tr-card.display-title + " · " + row.timestamp_text + " · " + row.meta_text : tr-card.display-title + " · " + row.timestamp_text,
+                                        tr-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            Button {
+                                text: root.copied-ts-key == row.ts_key ? "Copied" : "Copy";
+                                kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.outline;
+                                clicked => {
+                                    root.copy-history-entry(
+                                        row.ts_key,
+                                        tr-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            CloseButton {
+                                accessible-name: "Move to Recently Deleted";
+                                clicked => { root.confirm-delete-ts = row.ts_key; }
+                            }
+                        }
+
+                        if root.confirm-delete-ts == row.ts_key : HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 6px;
+                            alignment: center;
+                            Text {
+                                text: "Delete?";
+                                font-size: Theme.font-size-xs;
+                                font-weight: 600;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                            Button {
+                                text: "Confirm";
+                                kind: ButtonKind.accent;
+                                clicked => {
+                                    root.confirm-delete-ts = "";
+                                    root.delete-history-entry(row.ts_key);
+                                }
+                            }
+                            Button {
+                                text: "Cancel";
+                                kind: ButtonKind.outline;
+                                clicked => { root.confirm-delete-ts = ""; }
+                            }
+                        }
+                    }
+
+                    // Hairline divider
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border-subtle;
+                    }
+
+                    // Selectable transcript text
+                    TextInput {
+                        width: parent.width;
+                        text: tr-card.viewing-original ? row.original_text : row.text;
+                        read-only: true;
+                        font-size: Theme.font-size-base;
+                        color: tr-card.viewing-original ? Theme.text-muted : Theme.text;
+                        selection-background-color: Theme.accent-selected;
+                        selection-foreground-color: Theme.text;
+                        single-line: false;
+                        wrap: word-wrap;
+                        accessible-label: tr-card.viewing-original ? "Original transcript text" : "Audio transcript text";
+                    }
+                }
+            }
+        }
+    }
+}

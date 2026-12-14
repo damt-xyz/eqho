@@ -695,10 +695,11 @@ export component TopBar inherits Rectangle {
                     for nav-item in [
                         { id: "general", label: "General" },
                         { id: "models", label: "Models" },
+                        { id: "transcribe", label: "Transcribe" },
                         { id: "history", label: "History" },
                     ] : pill := Rectangle {
                         property <bool> is-active: root.active-tab == nav-item.id;
-                        min-width: Math.max(94px * Theme.scale, pill-row.preferred-width);
+                        min-width: Math.max(86px * Theme.scale, pill-row.preferred-width);
                         height: 34px * Theme.scale;
                         border-radius: 17px * Theme.scale;
                         background: pill.is-active ? Theme.accent
@@ -727,6 +728,7 @@ export component TopBar inherits Rectangle {
                                 PhIcon {
                                     glyph: nav-item.id == "general" ? Icons.mic
                                         : nav-item.id == "models" ? Icons.models
+                                        : nav-item.id == "transcribe" ? Icons.file-audio
                                         : Icons.history;
                                     size: 15px;
                                     icon-color: Theme.on-accent;

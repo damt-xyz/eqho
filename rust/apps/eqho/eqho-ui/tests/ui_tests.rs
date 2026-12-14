@@ -152,20 +152,20 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
         HardwareClass::Gpu,
         "en",
     );
-    assert_eq!(cards.len(), 7);
+    assert_eq!(cards.len(), 9);
     let active_card = cards.iter().find(|c| c.key == "large-v3-turbo-q5").unwrap();
     assert!(active_card.is_selected);
     assert!(active_card.is_cached);
     let dl_card = cards.iter().find(|c| c.key == "small.en-q5").unwrap();
     assert_eq!(dl_card.download_detail.as_str(), "Downloading 42% · 12.4 MB/s");
     let (gpu_cards, cpu_cards) = split_model_cards(cards);
-    assert_eq!(gpu_cards.len(), 2);
+    assert_eq!(gpu_cards.len(), 4);
     assert_eq!(cpu_cards.len(), 5);
 
     win.set_prefer_cpu_models(false);
     win.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
     win.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
-    assert_eq!(win.get_gpu_models().row_count(), 2);
+    assert_eq!(win.get_gpu_models().row_count(), 4);
     assert_eq!(win.get_cpu_models().row_count(), 5);
 
     let selected_model = Rc::new(RefCell::new(String::new()));
@@ -187,6 +187,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
             paste_failed: true,
             deleted_at: None,
             audio_path: None,
+            source_file: None,
         },
         TranscriptEntry {
             ts: 1_700_000_000.0,
@@ -198,6 +199,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
             paste_failed: false,
             deleted_at: None,
             audio_path: None,
+            source_file: None,
         },
     ];
     let rows: Vec<HistoryRowItem> = build_history_rows(&entries);
@@ -238,6 +240,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
         paste_failed: false,
         deleted_at: Some(1_700_000_000.0),
         audio_path: None,
+        source_file: None,
     }];
     let trash_rows = build_history_rows_with_trash_meta(&trashed, 30, 1_700_000_000.0 + 5.0 * 86_400.0);
     assert_eq!(trash_rows[0].trash_expiry_text.as_str(), "Auto-deletes in 25 days");
@@ -431,6 +434,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
             paste_failed: false,
             deleted_at: None,
             audio_path: None,
+            source_file: None,
         },
         TranscriptEntry {
             ts: 99.0 * 86_400.0 + 60.0, // yesterday
@@ -442,6 +446,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
             paste_failed: false,
             deleted_at: None,
             audio_path: None,
+            source_file: None,
         },
         TranscriptEntry {
             ts: 95.0 * 86_400.0 + 60.0, // 5 days ago
@@ -453,6 +458,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
             paste_failed: false,
             deleted_at: None,
             audio_path: None,
+            source_file: None,
         },
         TranscriptEntry {
             ts: 60.0 * 86_400.0 + 60.0, // 40 days ago
@@ -464,6 +470,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
             paste_failed: false,
             deleted_at: None,
             audio_path: None,
+            source_file: None,
         },
     ];
 

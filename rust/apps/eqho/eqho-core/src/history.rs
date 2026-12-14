@@ -50,6 +50,10 @@ pub struct TranscriptEntry {
     /// (written only when `save_voice_recordings` is enabled).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub audio_path: Option<String>,
+    /// Optional source audio filename (e.g. `"meeting_notes.m4a"`) when created from the
+    /// Transcribe audio-file workflow so the Transcribe tab can list and order file transcripts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_file: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -152,6 +156,35 @@ impl TranscriptHistory {
             .map(|_| ())
     }
 
+    /// Append a transcript entry with optional `original_text`, `audio_path`, and `source_file`.
+    /// Returns the persisted [`TranscriptEntry`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_with_source(
+        &self,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+        audio_path: Option<&str>,
+        source_file: Option<&str>,
+    ) -> Result<Option<TranscriptEntry>, HistoryError> {
+        let now = Timestamp::now();
+        let ts = now.as_second() as f64 + f64::from(now.subsec_nanosecond()) / 1_000_000_000.0;
+        self.append_with_ts_source(
+            ts,
+            text,
+            duration,
+            model,
+            lang,
+            paste_failed,
+            original_text,
+            audio_path,
+            source_file,
+        )
+    }
+
     /// Append a transcript entry with optional `original_text` and saved `audio_path` filename.
     /// Returns the persisted [`TranscriptEntry`].
     #[allow(clippy::too_many_arguments)]
@@ -165,10 +198,7 @@ impl TranscriptHistory {
         original_text: Option<&str>,
         audio_path: Option<&str>,
     ) -> Result<Option<TranscriptEntry>, HistoryError> {
-        let now = Timestamp::now();
-        let ts = now.as_second() as f64 + f64::from(now.subsec_nanosecond()) / 1_000_000_000.0;
-        self.append_with_ts_full(
-            ts,
+        self.append_with_source(
             text,
             duration,
             model,
@@ -176,6 +206,7 @@ impl TranscriptHistory {
             paste_failed,
             original_text,
             audio_path,
+            None,
         )
     }
 
@@ -238,6 +269,32 @@ impl TranscriptHistory {
         original_text: Option<&str>,
         audio_path: Option<&str>,
     ) -> Result<Option<TranscriptEntry>, HistoryError> {
+        self.append_with_ts_source(
+            ts,
+            text,
+            duration,
+            model,
+            lang,
+            paste_failed,
+            original_text,
+            audio_path,
+            None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_with_ts_source(
+        &self,
+        ts: f64,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+        audio_path: Option<&str>,
+        source_file: Option<&str>,
+    ) -> Result<Option<TranscriptEntry>, HistoryError> {
         if text.is_empty() {
             return Ok(None);
         }
@@ -249,6 +306,10 @@ impl TranscriptHistory {
             .map(str::trim)
             .filter(|p| !p.is_empty())
             .map(ToOwned::to_owned);
+        let stored_source = source_file
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned);
         let entry = TranscriptEntry {
             ts,
             text: text.to_owned(),
@@ -259,6 +320,7 @@ impl TranscriptHistory {
             deleted_at: None,
             original_text: stored_original,
             audio_path: stored_audio,
+            source_file: stored_source,
         };
 
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());

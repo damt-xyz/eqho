@@ -43,6 +43,7 @@ export struct HistoryRowItem {
     text: string,
     original_text: string,
     audio_path: string,
+    source_file: string,
     paste_failed: bool,
     trash_expiry_text: string,
 }
@@ -50,8 +51,12 @@ export struct HistoryRowItem {
 export struct ExportTargetItem {
     id: string,
     name: string,
+    short_label: string,
     format_label: string,
+    tooltip: string,
     detail: string,
+    icon: image,
+    has_icon: bool,
 }
 
 export struct LanguageOption {

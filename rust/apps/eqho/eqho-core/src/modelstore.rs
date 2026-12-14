@@ -152,10 +152,23 @@ pub fn is_parakeet_v3_language(lang: &str) -> bool {
         .any(|code| code.eq_ignore_ascii_case(norm))
 }
 
-/// Curated 7-model speech catalog empirically verified across accuracy, latency, and exact
+/// Curated 9-model speech catalog empirically verified across accuracy, latency, and exact
 /// Hugging Face download sizes (MiB, matching Windows Explorer and Eqho's live downloader).
 pub const MODELS: &[ModelInfo] = &[
-    // English-optimized (fast ONNX CPU + compact quantized Whisper EN for 2 GB GPUs)
+    // English-optimized (dedicated 24-layer GPU English + fast ONNX CPU + compact Whisper EN)
+    ModelInfo {
+        key: "medium.en",
+        label: "English Studio (1.5 GB, high-precision GPU English)",
+        size_mb: 1462,
+        engine: ModelEngine::WhisperCpp,
+        ggml_name: "medium.en",
+        ggml_filename: "ggml-medium.en.bin",
+        download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.en.bin",
+        browse_repo_url: "",
+        onnx_files: &[],
+        english_only: true,
+        quantized: false,
+    },
     ModelInfo {
         key: "parakeet-tdt-v2",
         label: "English Ultra (631 MB, blazing-fast CPU English)",
@@ -223,6 +236,19 @@ pub const MODELS: &[ModelInfo] = &[
         quantized: false,
     },
     ModelInfo {
+        key: "large-v3",
+        label: "Global Studio (2.9 GB, flagship 32-layer GPU multilingual)",
+        size_mb: 2952,
+        engine: ModelEngine::WhisperCpp,
+        ggml_name: "large-v3",
+        ggml_filename: "ggml-large-v3.bin",
+        download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin",
+        browse_repo_url: "",
+        onnx_files: &[],
+        english_only: false,
+        quantized: false,
+    },
+    ModelInfo {
         key: "parakeet-tdt-v3",
         label: "European Fast (640 MB, fast CPU, 13 European languages)",
         size_mb: 640,
@@ -250,12 +276,14 @@ pub const MODELS: &[ModelInfo] = &[
     },
 ];
 
-pub const MODEL_SIZES_MB: [(&str, u64); 7] = [
+pub const MODEL_SIZES_MB: [(&str, u64); 9] = [
+    ("medium.en", 1462),
     ("parakeet-tdt-v2", 631),
     ("moonshine-base.en", 274),
     ("small.en-q5", 181),
     ("large-v3-turbo-q5", 547),
     ("large-v3-turbo", 1549),
+    ("large-v3", 2952),
     ("parakeet-tdt-v3", 640),
     ("small-q5", 181),
 ];
@@ -263,8 +291,8 @@ pub const MODEL_SIZES_MB: [(&str, u64); 7] = [
 /// Map any current or legacy/removed speech model key onto a valid key in [`MODELS`].
 ///
 /// Existing users upgrading from older releases with removed models (such as `distil-large-v3`,
-/// `medium`, `tiny`, `base`, or `moonshine-tiny.en`) migrate cleanly to the closest verified
-/// replacement (`distil-large-v3` reuses the exact same `ggml-large-v3-turbo.bin` already on disk).
+/// `distil-medium.en`, `medium`, `tiny`, `base`, or `moonshine-tiny.en`) migrate cleanly to the
+/// closest verified replacement reusing cached files already on disk.
 #[must_use]
 pub fn normalize_speech_model_key(raw: &str) -> &'static str {
     let trimmed = raw.trim();
@@ -273,7 +301,8 @@ pub fn normalize_speech_model_key(raw: &str) -> &'static str {
     }
     match trimmed.to_ascii_lowercase().as_str() {
         "distil-large-v3" => "large-v3-turbo",
-        "distil-medium.en" | "medium" | "large-v3" => "large-v3-turbo-q5",
+        "distil-medium.en" => "medium.en",
+        "medium" => "large-v3-turbo-q5",
         "distil-small.en" | "small.en" | "base.en" | "base.en-q5" | "tiny.en" => "small.en-q5",
         "moonshine-tiny.en" => "moonshine-base.en",
         "small" | "base" | "base-q5" | "tiny" => "small-q5",
@@ -412,8 +441,8 @@ mod tests {
 
     #[test]
     fn model_table_and_paths() {
-        assert_eq!(MODELS.len(), 7);
-        assert_eq!(MODEL_SIZES_MB.len(), 7);
+        assert_eq!(MODELS.len(), 9);
+        assert_eq!(MODEL_SIZES_MB.len(), 9);
         for (k, sz) in MODEL_SIZES_MB {
             assert_eq!(model_info(k).unwrap().size_mb, sz);
         }

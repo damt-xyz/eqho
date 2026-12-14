@@ -134,6 +134,45 @@ impl PremulCanvas {
         }
     }
 
+    /// Stroke an antialiased rounded rectangle outline inside `rect` with the given pixel thickness.
+    pub(crate) fn stroke_rounded_rect(
+        &mut self,
+        rect: LocalRect,
+        radius: f32,
+        thickness: f32,
+        color: Rgba,
+    ) {
+        if rect.width == 0 || rect.height == 0 || color.a == 0 || thickness <= 0.0 {
+            return;
+        }
+        let x0 = rect.x.max(0);
+        let y0 = rect.y.max(0);
+        let x1 = rect.right().min(self.width as i32);
+        let y1 = rect.bottom().min(self.height as i32);
+        let hw = rect.width as f32 * 0.5;
+        let hh = rect.height as f32 * 0.5;
+        let cx = rect.x as f32 + hw;
+        let cy = rect.y as f32 + hh;
+        let r = radius.min(hw).min(hh).max(0.0);
+
+        for py in y0..y1 {
+            let fy = (py as f32) + 0.5 - cy;
+            for px in x0..x1 {
+                let fx = (px as f32) + 0.5 - cx;
+                let dist = sdf_rounded_box(fx, fy, hw, hh, r);
+                let outer_cov = (0.5 - dist).clamp(0.0, 1.0);
+                if outer_cov <= 0.0 {
+                    continue;
+                }
+                let inner_cov = (0.5 - thickness - dist).clamp(0.0, 1.0);
+                let stroke_cov = (outer_cov - inner_cov).clamp(0.0, 1.0);
+                if stroke_cov > 0.0 {
+                    self.blend_pixel(px, py, color, stroke_cov);
+                }
+            }
+        }
+    }
+
     /// Draw a crisp 1px axis-aligned rectangle (e.g. hairline divider).
     pub(crate) fn fill_rect(&mut self, rect: LocalRect, color: Rgba) {
         let x0 = rect.x.max(0);

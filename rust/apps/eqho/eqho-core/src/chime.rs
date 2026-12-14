@@ -4,9 +4,9 @@ use std::f32::consts::PI;
 
 pub const CHIME_SAMPLE_RATE: u32 = 44_100;
 pub const CHIME_VOLUME: f32 = 0.06;
-/// Peak amplitude for the exponential-decay wrong-language alert chime (matched in perceived RMS
-/// loudness to the wider Hann-enveloped start/stop chimes so it stays audible while speaking).
-pub const WRONG_LANGUAGE_CHIME_VOLUME: f32 = 0.09;
+/// Peak amplitude for the exponential-decay wrong-language alert chime (elevated so the soft
+/// liquid-glass sonar echo stays unmistakably audible even while actively dictating).
+pub const WRONG_LANGUAGE_CHIME_VOLUME: f32 = 0.22;
 
 pub fn synthesize_tone(freq_hz: f32, duration_s: f32) -> Vec<f32> {
     let n = (CHIME_SAMPLE_RATE as f32 * duration_s) as usize;

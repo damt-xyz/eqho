@@ -83,6 +83,51 @@ pub fn wordmark_image(dark: bool) -> Image {
     Image::from_rgba8(buf)
 }
 
+/// Crisp Microsoft-Word-inspired fallback badge (`48×48` RGBA8) rendered via `resvg` when
+/// no native OS `.docx` handler icon is extracted (Linux/macOS or PCs without Office).
+pub fn word_badge_image() -> Image {
+    const SIZE: u32 = 48;
+    const WORD_SVG: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" width="48" height="48">
+  <rect x="11" y="4" width="33" height="40" rx="5" fill="#2B579A"/>
+  <rect x="11" y="4" width="33" height="11" rx="4" fill="#41A5EE"/>
+  <rect x="11" y="14" width="33" height="10" fill="#2B7CD3"/>
+  <rect x="11" y="24" width="33" height="10" fill="#185ABD"/>
+  <rect x="11" y="34" width="33" height="10" rx="4" fill="#103F91"/>
+  <rect x="4" y="12" width="24" height="24" rx="4.5" fill="#185ABD"/>
+  <path fill="#FFFFFF" d="M8.5 17.5h2.6l2.0 9.0 2.1-9.0h2.2l2.1 9.0 2.0-9.0h2.5l-3.1 13h-2.4l-2.2-9.1-2.2 9.1h-2.4l-3.2-13z"/>
+</svg>"##;
+    static WORD_CACHE: OnceLock<Vec<u8>> = OnceLock::new();
+    let rgba = WORD_CACHE.get_or_init(|| {
+        let opts = resvg::usvg::Options::default();
+        let Ok(tree) = resvg::usvg::Tree::from_str(WORD_SVG, &opts) else {
+            return vec![0u8; (SIZE * SIZE * 4) as usize];
+        };
+        let Some(mut pixmap) = resvg::tiny_skia::Pixmap::new(SIZE, SIZE) else {
+            return vec![0u8; (SIZE * SIZE * 4) as usize];
+        };
+        resvg::render(&tree, resvg::tiny_skia::Transform::identity(), &mut pixmap.as_mut());
+        let src = pixmap.data();
+        let mut out = vec![0u8; src.len()];
+        for (dst_px, src_px) in out.chunks_exact_mut(4).zip(src.chunks_exact(4)) {
+            let a = src_px[3];
+            if a == 0 {
+                dst_px.copy_from_slice(&[0, 0, 0, 0]);
+            } else if a == 255 {
+                dst_px.copy_from_slice(src_px);
+            } else {
+                let af = u32::from(a);
+                dst_px[0] = ((u32::from(src_px[0]) * 255 + af / 2) / af).min(255) as u8;
+                dst_px[1] = ((u32::from(src_px[1]) * 255 + af / 2) / af).min(255) as u8;
+                dst_px[2] = ((u32::from(src_px[2]) * 255 + af / 2) / af).min(255) as u8;
+                dst_px[3] = a;
+            }
+        }
+        out
+    });
+    let buf = SharedPixelBuffer::<Rgba8Pixel>::clone_from_slice(rgba, SIZE, SIZE);
+    Image::from_rgba8(buf)
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {

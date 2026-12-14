@@ -84,6 +84,7 @@ struct CoordinatorState {
     proofread_error_notified: bool,
     last_wrong_lang_beep: Option<Instant>,
     wrong_lang_notified: bool,
+    wrong_lang_active: bool,
     session_audio: Vec<f32>,
     saved_volume: Option<f32>,
     last_injected: String,
@@ -113,6 +114,7 @@ impl Default for CoordinatorState {
             proofread_error_notified: false,
             last_wrong_lang_beep: None,
             wrong_lang_notified: false,
+            wrong_lang_active: false,
             session_audio: Vec::new(),
             saved_volume: None,
             last_injected: String::new(),
@@ -372,10 +374,16 @@ impl DictationCoordinator {
             (raw_text, None)
         };
 
+        let source_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
         let entry = self
             .inner
             .history
-            .append_full(
+            .append_with_source(
                 &final_text,
                 duration_s,
                 &settings.model_size,
@@ -383,6 +391,7 @@ impl DictationCoordinator {
                 false,
                 original_text.as_deref(),
                 existing_recording_rel,
+                source_name,
             )
             .map_err(|e| format!("Failed to save transcript to History: {e}"))?
             .ok_or_else(|| "No speech detected in audio file.".to_owned())?;
@@ -600,6 +609,7 @@ impl CoordinatorInner {
             st.session_proofread_ran = false;
             st.last_wrong_lang_beep = None;
             st.wrong_lang_notified = false;
+            st.wrong_lang_active = false;
             st.session_audio.clear();
             st.finishing_session = 0;
             st.next_session_id += 1;
@@ -1428,6 +1438,7 @@ impl CoordinatorInner {
             st.live_original_committed.clear();
             st.live_had_proofread_change = false;
             st.session_proofread_ran = false;
+            st.wrong_lang_active = false;
             st.session_audio.clear();
         }
 
@@ -1439,6 +1450,7 @@ impl CoordinatorInner {
         }
 
         self.restore_volume();
+        self.ui.set_overlay_warning(false);
         if hide_overlay {
             self.ui.hide_overlay();
         }
@@ -1767,10 +1779,24 @@ impl CoordinatorInner {
         let Some(mismatch) =
             detect_language_mismatch(&settings.language, acoustic_lang, text, duration_s)
         else {
+            if duration_s >= 1.2 {
+                let clear_border = {
+                    let mut st = lock_unpoisoned(&self.state);
+                    if st.active_session == sid && st.wrong_lang_active {
+                        st.wrong_lang_active = false;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if clear_border {
+                    self.ui.set_overlay_warning(false);
+                }
+            }
             return;
         };
 
-        let (should_beep, should_notify) = {
+        let (should_beep, should_notify, activate_border) = {
             let mut st = lock_unpoisoned(&self.state);
             if st.active_session != sid || st.finishing {
                 return;
@@ -1786,9 +1812,14 @@ impl CoordinatorInner {
             if notify {
                 st.wrong_lang_notified = true;
             }
-            (beep, notify)
+            let border = !st.wrong_lang_active;
+            st.wrong_lang_active = true;
+            (beep, notify, border)
         };
 
+        if activate_border {
+            self.ui.set_overlay_warning(true);
+        }
         if should_beep {
             let _ = self
                 .platform
@@ -2032,7 +2063,9 @@ impl CoordinatorInner {
             let mut st = lock_unpoisoned(&self.state);
             st.last_wrong_lang_beep = None;
             st.wrong_lang_notified = false;
+            st.wrong_lang_active = false;
         }
+        self.ui.set_overlay_warning(false);
         let _ = updated.save_to_path(&self.settings_path);
         self.ui.on_settings_changed(&updated);
         true

@@ -124,14 +124,16 @@ impl HardwareSpecs {
 
 /// Recommend the best English-only model key for real probed [`HardwareSpecs`].
 ///
-/// - `GpuHigh` / `GpuMid` (3 GB+ VRAM): `None` (`large-v3-turbo-q5` in Multilingual is the GPU king)
+/// - `GpuHigh` (>= 6 GiB VRAM): `medium.en` (dedicated 24-layer full-precision English GPU model)
+/// - `GpuMid` (3..6 GiB VRAM): `None` (`large-v3-turbo-q5` leaves comfortable VRAM headroom)
 /// - `GpuEntry` (2..3 GiB VRAM): `small.en-q5`
 /// - `CpuFast` (>= 4 threads, AVX2/ARM64): `parakeet-tdt-v2` (blazing ~480ms ONNX CPU)
 /// - `CpuLight` (older/dual-core/low RAM): `moonshine-base.en` (274 MB, ~336ms ONNX CPU)
 #[must_use]
 pub fn recommend_english_model_for_specs(specs: HardwareSpecs) -> Option<&'static str> {
     match specs.tier() {
-        HardwareTier::GpuHigh | HardwareTier::GpuMid => None,
+        HardwareTier::GpuHigh => Some("medium.en"),
+        HardwareTier::GpuMid => None,
         HardwareTier::GpuEntry => Some("small.en-q5"),
         HardwareTier::CpuFast => Some("parakeet-tdt-v2"),
         HardwareTier::CpuLight => Some("moonshine-base.en"),
@@ -162,7 +164,14 @@ pub fn recommend_multilingual_model_for_specs(specs: HardwareSpecs) -> &'static 
 pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static str {
     let is_en = lang.eq_ignore_ascii_case("en");
     match specs.tier() {
-        HardwareTier::GpuHigh | HardwareTier::GpuMid => "large-v3-turbo-q5",
+        HardwareTier::GpuHigh => {
+            if is_en {
+                "medium.en"
+            } else {
+                "large-v3-turbo-q5"
+            }
+        }
+        HardwareTier::GpuMid => "large-v3-turbo-q5",
         HardwareTier::GpuEntry => {
             if is_en {
                 "small.en-q5"
@@ -211,6 +220,24 @@ pub fn speech_model_hardware_warning(
 ) -> &'static str {
     let tier = specs.tier();
     match model_key {
+        "large-v3" => {
+            if !use_gpu {
+                "Flagship 32-layer GPU model (2.9 GB): very slow on CPU. English Ultra or European Fast is much faster."
+            } else if specs.gpu_vram_mb < GPU_HIGH_MIN_VRAM_MB {
+                "Needs a 6 GB+ GPU: may run tight on VRAM. Global Turbo uses 5x less memory."
+            } else {
+                ""
+            }
+        }
+        "medium.en" => {
+            if !use_gpu {
+                "Built for 4 GB+ GPUs: expect noticeable lag on CPU. English Ultra is much faster on CPU."
+            } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
+                "Built for 4 GB+ GPUs: may feel tight on VRAM. English Mini uses much less memory."
+            } else {
+                ""
+            }
+        }
         "large-v3-turbo" => {
             if !use_gpu {
                 "Built for 6 GB+ GPUs: expect noticeable lag on CPU. English Ultra or European Fast is much faster."
@@ -441,7 +468,7 @@ mod tests {
 
     #[test]
     fn recommends_expected_models() {
-        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "large-v3-turbo-q5");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "medium.en");
         assert_eq!(recommend_model(HardwareClass::Gpu, "de"), "large-v3-turbo-q5");
         assert_eq!(recommend_model(HardwareClass::Cpu, "en"), "parakeet-tdt-v2");
         assert_eq!(recommend_model(HardwareClass::Cpu, "fr"), "parakeet-tdt-v3");
@@ -460,7 +487,7 @@ mod tests {
             total_ram_mb: Some(16 * 1024),
         };
         assert_eq!(rtx_3060_laptop.tier(), HardwareTier::GpuHigh);
-        assert_eq!(recommend_english_model_for_specs(rtx_3060_laptop), None);
+        assert_eq!(recommend_english_model_for_specs(rtx_3060_laptop), Some("medium.en"));
         assert_eq!(
             recommend_multilingual_model_for_specs(rtx_3060_laptop),
             "large-v3-turbo-q5"
@@ -476,7 +503,7 @@ mod tests {
         };
         assert_eq!(high_gpu.tier(), HardwareTier::GpuHigh);
         assert_eq!(high_gpu.hardware_class(), HardwareClass::Gpu);
-        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "large-v3-turbo-q5");
+        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "medium.en");
         assert_eq!(recommend_model_for_specs(high_gpu, "bg"), "large-v3-turbo-q5");
 
         // Mid-VRAM laptop GPU (4 GB GTX 1650 / RTX 3050) or 8 GB Apple Silicon (~5.3 GB Metal)

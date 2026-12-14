@@ -43,9 +43,18 @@ pub fn default_target_name_for_format(format: &str) -> &'static str {
     }
 }
 
-/// Derive a clean human-readable app name from a picked writer/reader executable path.
+/// Compact file-extension badge shown on small quick-format export buttons (`.md`, `.txt`, `.rtf`, `.docx`).
 #[must_use]
-pub fn friendly_app_name_from_path(path: &Path) -> String {
+pub fn short_format_badge(format: &str) -> &'static str {
+    match normalize_export_format(format) {
+        "md" => ".md",
+        "txt" => ".txt",
+        "rtf" => ".rtf",
+        _ => ".docx",
+    }
+}
+
+fn app_stem_raw(path: &Path) -> String {
     let full = path.to_string_lossy();
     let tail = full
         .trim()
@@ -53,8 +62,7 @@ pub fn friendly_app_name_from_path(path: &Path) -> String {
         .rsplit(['/', '\\'])
         .next()
         .unwrap_or("");
-    let raw = tail
-        .strip_suffix(".exe")
+    tail.strip_suffix(".exe")
         .or_else(|| tail.strip_suffix(".EXE"))
         .or_else(|| tail.strip_suffix(".app"))
         .or_else(|| tail.strip_suffix(".APP"))
@@ -63,7 +71,37 @@ pub fn friendly_app_name_from_path(path: &Path) -> String {
         .or_else(|| tail.strip_suffix(".bat"))
         .or_else(|| tail.strip_suffix(".cmd"))
         .unwrap_or(tail)
-        .trim();
+        .trim()
+        .to_owned()
+}
+
+/// Choose a safe export format for `path`, automatically switching plain-text, code, and
+/// Markdown editors away from binary `.docx` ZIP archives so they open readable text cleanly.
+#[must_use]
+pub fn recommended_format_for_app(path: &Path, requested_format: &str) -> &'static str {
+    let norm = normalize_export_format(requested_format);
+    if norm != "docx" {
+        return norm;
+    }
+    match app_stem_raw(path).to_ascii_lowercase().as_str() {
+        "notepad++" | "notepad" | "notepad2" | "notepad3" | "notepad4" | "code"
+        | "code - insiders" | "cursor" | "windsurf" | "subl" | "sublime_text" | "gedit"
+        | "kate" | "kwrite" | "mousepad" | "xed" | "pluma" | "leafpad" | "featherpad"
+        | "vim" | "gvim" | "nvim" | "emacs" | "nano" | "textmate" | "bbedit" | "nova"
+        | "zed" | "atom" | "brackets" | "geany" | "scite" | "ultraedit" | "editplus"
+        | "emeditor" | "textpad" | "pspad" | "akelpad" => "txt",
+        "obsidian" | "typora" | "marktext" | "logseq" | "zettlr" | "joplin" | "bear"
+        | "ia writer" | "iawriter" | "ulysses" | "apostrophe" | "ghostwriter" | "qownnotes" => {
+            "md"
+        }
+        _ => norm,
+    }
+}
+
+/// Derive a clean human-readable app name from a picked writer/reader executable path.
+#[must_use]
+pub fn friendly_app_name_from_path(path: &Path) -> String {
+    let raw = app_stem_raw(path);
     if raw.is_empty() {
         return "App".to_owned();
     }
@@ -537,6 +575,27 @@ mod tests {
         assert_eq!(friendly_app_name_from_path(Path::new("C:\\Program Files\\Notepad++\\notepad++.exe")), "Notepad++");
         assert_eq!(friendly_app_name_from_path(Path::new("C:\\Program Files\\LibreOffice\\program\\swriter.exe")), "LibreOffice Writer");
         assert_eq!(friendly_app_name_from_path(Path::new("/usr/bin/obsidian")), "Obsidian");
+
+        assert_eq!(
+            recommended_format_for_app(Path::new("C:\\Program Files\\Notepad++\\notepad++.exe"), "docx"),
+            "txt"
+        );
+        assert_eq!(
+            recommended_format_for_app(Path::new("C:\\Program Files\\Notepad++\\notepad++.exe"), "md"),
+            "md"
+        );
+        assert_eq!(
+            recommended_format_for_app(Path::new("/usr/bin/obsidian"), "docx"),
+            "md"
+        );
+        assert_eq!(
+            recommended_format_for_app(Path::new("C:\\Program Files\\Microsoft Office\\WINWORD.EXE"), "docx"),
+            "docx"
+        );
+        assert_eq!(short_format_badge("md"), ".md");
+        assert_eq!(short_format_badge("txt"), ".txt");
+        assert_eq!(short_format_badge("rtf"), ".rtf");
+        assert_eq!(short_format_badge("docx"), ".docx");
 
         let dir = std::env::temp_dir().join(format!("eqho_docx_test_{}", std::process::id()));
         let _ = fs::remove_dir_all(&dir);

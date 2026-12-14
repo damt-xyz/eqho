@@ -50,7 +50,7 @@ pub enum CliCommand {
     Version,
 }
 
-const VALID_TABS: [&str; 4] = ["general", "models", "history", "settings"];
+const VALID_TABS: [&str; 5] = ["general", "models", "transcribe", "history", "settings"];
 
 /// Format CLI usage text.
 #[must_use]
@@ -63,7 +63,7 @@ USAGE:
 
 OPTIONS:
     --open-dashboard        Open the dashboard window immediately on startup
-    --tab=<name>            Select initial dashboard tab (general|models|history|settings)
+    --tab=<name>            Select initial dashboard tab (general|models|transcribe|history|settings)
     --dll-dir <dir>         Override directory containing whisper.dll / ggml*.dll
     --smoke                 Run headless self-checks and print JSON report
     --e2e-wav <path.wav>    Run headless E2E transcription benchmark via --model-host

@@ -241,6 +241,7 @@ pub(crate) enum LinuxOverlayCmd {
     SetLevel(f32),
     SetWaveform(f32, f32),
     SetFinishing(bool),
+    SetWarning(bool),
     UpdateSessionMeta {
         language: String,
         delivery_mode: String,
@@ -1184,6 +1185,7 @@ struct LinuxOverlayState {
 
     // Live transcription panel (above bottom pill / below top pill)
     panel_shown: bool,
+    warning_active: bool,
     panel_text: String,
     panel_rect: OverlayRect,
     panel_logical_canvas: PremulCanvas,
@@ -1433,6 +1435,7 @@ impl LinuxOverlayState {
         self.hide_recovery_now();
         self.hide_panel_now();
         self.close_lang_popup();
+        self.warning_active = false;
         self.update_pill_geometry();
 
         if !self.visible {
@@ -1612,6 +1615,7 @@ impl LinuxOverlayState {
     }
 
     fn cmd_hide(&mut self) {
+        self.warning_active = false;
         self.hide_panel_now();
         self.hide_bar_now();
         self.visibility.reset_for_hide();
@@ -1731,6 +1735,25 @@ impl LinuxOverlayState {
                     panel_border,
                 );
             }
+        }
+
+        if self.warning_active {
+            let border_radius = if is_caption_box { 10.0 } else { PANEL_RADIUS };
+            let outer_amber = if dark {
+                Rgba::new(0xFB, 0xBF, 0x24, 248)
+            } else {
+                Rgba::new(0xE5, 0x94, 0x00, 250)
+            };
+            let inner_glow = if dark {
+                Rgba::new(0xFB, 0xBF, 0x24, 52)
+            } else {
+                Rgba::new(0xF5, 0x9E, 0x0B, 42)
+            };
+            let full_rect = LocalRect::new(0, 0, lw, lh);
+            self.panel_logical_canvas
+                .stroke_rounded_rect(full_rect, border_radius, 6.0, inner_glow);
+            self.panel_logical_canvas
+                .stroke_rounded_rect(full_rect, border_radius, 2.5, outer_amber);
         }
 
         let fg_color = if has_subtitle_style {
@@ -3240,6 +3263,14 @@ impl LinuxOverlayState {
             LinuxOverlayCmd::SetLevel(lvl) => self.animator.set_level(lvl),
             LinuxOverlayCmd::SetWaveform(l, t) => self.animator.feed_voice(l, t),
             LinuxOverlayCmd::SetFinishing(f) => self.cmd_set_finishing(f),
+            LinuxOverlayCmd::SetWarning(w) => {
+                if self.warning_active != w {
+                    self.warning_active = w;
+                    if self.panel_shown {
+                        self.render_panel_frame();
+                    }
+                }
+            }
             LinuxOverlayCmd::UpdateSessionMeta {
                 language,
                 delivery_mode,
@@ -3401,6 +3432,7 @@ fn run_linux_overlay_thread(
             bar_entered: false,
             popup_entered: false,
             panel_shown: false,
+            warning_active: false,
             panel_text: String::new(),
             panel_rect: zero_rect,
             panel_logical_canvas: PremulCanvas::new(1, 1),
