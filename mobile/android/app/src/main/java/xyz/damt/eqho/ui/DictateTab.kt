@@ -639,20 +639,12 @@ fun DictateTab(
                         }
                         if (weeklyQuota.usedFraction >= 0.75f || weeklyQuota.isLimitReached) {
                             EqhoPrimaryButton(
-                                text = buildUnlockPriceLabel(
-                                    prefix = "Unlock · ",
-                                    offer = offerState,
-                                    strikethroughColor = Color.White.copy(alpha = 0.72f)
-                                ),
+                                text = "Unlock · ${offerState.formattedPrice}",
                                 onClick = onOpenUpgrade
                             )
                         } else {
                             EqhoSecondaryButton(
-                                text = buildUnlockPriceLabel(
-                                    prefix = "Unlock · ",
-                                    offer = offerState,
-                                    strikethroughColor = colors.textSubtle
-                                ),
+                                text = "Unlock · ${offerState.formattedPrice}",
                                 onClick = onOpenUpgrade
                             )
                         }

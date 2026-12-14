@@ -78,6 +78,7 @@ fun SettingsTab(
     onRetentionChanged: (Int) -> Unit,
     onOpenModelsTab: () -> Unit,
     onOpenUpgrade: () -> Unit = {},
+    onRestorePurchase: () -> Unit = {},
     onRerunOnboarding: () -> Unit,
     onOpenDiagnostics: () -> Unit = {}
 ) {
@@ -592,55 +593,81 @@ fun SettingsTab(
                     SettingDivider()
 
                     // Plan & One-Time Unlock status row
-                    Row(
+                    Column(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(end = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
                             ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = when {
+                                            BuildConfig.IS_FOSS -> "Open Source (FOSS)"
+                                            isPro -> "Eqho Unlimited"
+                                            else -> "Free Plan"
+                                        },
+                                        color = colors.text,
+                                        fontSize = 14.sp,
+                                        fontWeight = FontWeight.Medium
+                                    )
+                                    if (isPro || BuildConfig.IS_FOSS) {
+                                        EqhoCheckIcon(tint = colors.accentLine, size = 14.dp)
+                                    }
+                                }
                                 Text(
                                     text = when {
-                                        BuildConfig.IS_FOSS -> "Open Source (FOSS)"
-                                        isPro -> "Eqho Unlimited"
-                                        else -> "Free Plan"
+                                        BuildConfig.IS_FOSS -> "Free & unlimited · GNU AGPL-3.0"
+                                        isPro -> "One-time purchase · unlimited dictation"
+                                        else -> "${weeklyQuota.formatUsageSummary()}\n${weeklyQuota.formatResetLabel(System.currentTimeMillis())}"
                                     },
-                                    color = colors.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium
+                                    color = colors.textMuted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 16.sp
                                 )
-                                if (isPro || BuildConfig.IS_FOSS) {
-                                    EqhoCheckIcon(tint = colors.accentLine, size = 14.dp)
-                                }
                             }
-                            Text(
-                                text = when {
-                                    BuildConfig.IS_FOSS -> "Free & unlimited · GNU AGPL-3.0"
-                                    isPro -> "One-time purchase · unlimited dictation"
-                                    else -> "${weeklyQuota.formatUsageSummary()}\n${weeklyQuota.formatResetLabel(System.currentTimeMillis())}"
-                                },
-                                color = colors.textMuted,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp
-                            )
+                            if (!isPro && !BuildConfig.IS_FOSS) {
+                                EqhoSecondaryButton(
+                                    text = "Unlock · ${offerState.formattedPrice}",
+                                    onClick = onOpenUpgrade
+                                )
+                            }
                         }
+
                         if (!isPro && !BuildConfig.IS_FOSS) {
-                            EqhoSecondaryButton(
-                                text = buildUnlockPriceLabel(
-                                    prefix = "Unlock · ",
-                                    offer = offerState,
-                                    strikethroughColor = colors.textSubtle
-                                ),
-                                onClick = onOpenUpgrade
+                            Text(
+                                text = "Restore purchase",
+                                color = colors.accentLine,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .clickable {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        onRestorePurchase()
+                                        entitlementProvider.refreshPurchases(userInitiated = true)
+                                    }
+                                    .padding(vertical = 4.dp)
                             )
+                            if (!offerState.statusMessage.isNullOrBlank()) {
+                                Text(
+                                    text = offerState.statusMessage!!,
+                                    color = colors.textMuted,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 16.sp
+                                )
+                            }
                         }
                     }
 

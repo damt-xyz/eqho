@@ -1,0 +1,3 @@
+- Redesigned the Eqho Unlimited unlock dialog with the obsidian infinity emblem, Phosphor icons, and concise single-line benefits.
+- Improved currency layout so launch discounts and localized prices display cleanly without truncation.
+- Moved Restore purchase into Settings -> About under the plan section for a cleaner upgrade flow.

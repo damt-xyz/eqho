@@ -45,21 +45,16 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
-import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.theme.LocalEqhoColors
 
 /**
@@ -103,6 +98,9 @@ object PhosphorGlyph {
     const val SPARKLE = "\ue6a2"
     const val LOCK_SIMPLE = "\ue308"
     const val FUNNEL = "\ue266"
+    const val INFINITY = "\ue634"
+    const val DEVICES = "\ueba4"
+    const val X = "\ue4f6"
 }
 
 @Composable
@@ -304,6 +302,21 @@ fun EqhoFilterIcon(tint: Color, modifier: Modifier = Modifier.size(16.dp), size:
 }
 
 @Composable
+fun EqhoInfinityIcon(tint: Color, modifier: Modifier = Modifier.size(17.dp), size: Dp = 17.dp) {
+    PhIcon(glyph = PhosphorGlyph.INFINITY, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoDevicesIcon(tint: Color, modifier: Modifier = Modifier.size(17.dp), size: Dp = 17.dp) {
+    PhIcon(glyph = PhosphorGlyph.DEVICES, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoCloseIcon(tint: Color, modifier: Modifier = Modifier.size(18.dp), size: Dp = 18.dp) {
+    PhIcon(glyph = PhosphorGlyph.X, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
 fun EqhoChevronIcon(
     tint: Color,
     modifier: Modifier = Modifier.size(15.dp),
@@ -466,36 +479,6 @@ internal fun EqhoSegmentedTrack(
                 )
             }
         }
-    }
-}
-
-/**
- * Builds a single-line unlock CTA label showing an optional strikethrough regular price
- * right before the live discounted price whenever a Google Play discount offer is active.
- */
-internal fun buildUnlockPriceLabel(
-    prefix: String,
-    offer: BillingOfferState,
-    strikethroughColor: Color
-): AnnotatedString = buildAnnotatedString {
-    append(prefix)
-    val fullPrice = offer.formattedFullPrice
-    if (offer.hasActiveDiscount && !fullPrice.isNullOrBlank()) {
-        withStyle(
-            SpanStyle(
-                color = strikethroughColor,
-                fontWeight = FontWeight.Normal,
-                textDecoration = TextDecoration.LineThrough
-            )
-        ) {
-            append(fullPrice)
-        }
-        append(" ")
-        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
-            append(offer.formattedPrice)
-        }
-    } else {
-        append(offer.formattedPrice)
     }
 }
 

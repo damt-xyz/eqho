@@ -461,8 +461,8 @@ fun DiagnosticsDialog(
                                         } else {
                                             entitlementProvider.setDebugOfferOverride(
                                                 BillingOfferState(
-                                                    formattedPrice = "$4.99",
-                                                    formattedFullPrice = "$6.99",
+                                                    formattedPrice = "135,00 CZK",
+                                                    formattedFullPrice = "189,99 CZK",
                                                     discountPercent = 29,
                                                     offerId = "launch-discount",
                                                     isStoreProductReady = true

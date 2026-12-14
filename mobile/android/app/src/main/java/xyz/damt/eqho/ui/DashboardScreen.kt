@@ -276,6 +276,9 @@ fun DashboardScreen(
                     onRetentionChanged = onRetentionChanged,
                     onOpenModelsTab = { selectTab(DashboardTab.MODELS) },
                     onOpenUpgrade = { openUpgradeDialog("settings_about") },
+                    onRestorePurchase = {
+                        onAnalyticsEvent("purchase_restore_tapped", emptyList())
+                    },
                     onRerunOnboarding = {
                         onUpdateSettings { it.copy(onboardingDone = false) }
                     },
@@ -368,9 +371,6 @@ fun DashboardScreen(
                     "purchase_started",
                     listOf("product_id" to AnalyticsProp.from(EqhoBillingConfig.PRODUCT_ID_UNLIMITED))
                 )
-            },
-            onRestoreTapped = {
-                onAnalyticsEvent("purchase_restore_tapped", emptyList())
             },
             onDismiss = { showUpgradeDialog = false }
         )
