@@ -3,7 +3,9 @@
 use std::f32::consts::PI;
 
 pub const CHIME_SAMPLE_RATE: u32 = 44_100;
-pub const CHIME_VOLUME: f32 = 0.06;
+/// Peak amplitude for start/stop feedback chimes (raised from 0.06 so both tones stay clear and
+/// audible on headphones and Bluetooth earbuds without ever sounding harsh).
+pub const CHIME_VOLUME: f32 = 0.18;
 /// Peak amplitude for the exponential-decay wrong-language alert chime (elevated so the soft
 /// liquid-glass sonar echo stays unmistakably audible even while actively dictating).
 pub const WRONG_LANGUAGE_CHIME_VOLUME: f32 = 0.22;
@@ -37,6 +39,20 @@ pub fn start_chime() -> Vec<f32> {
 pub fn stop_chime() -> Vec<f32> {
     let mut out = synthesize_tone(494.0, 0.12);
     out.extend_from_slice(&synthesize_tone(392.0, 0.16));
+    out
+}
+
+/// Prepends `lead_ms` of silence (at [`CHIME_SAMPLE_RATE`]) before `samples` so Bluetooth or USB
+/// audio endpoints finish unmuting / waking up before the first chime note starts.
+#[must_use]
+pub fn with_lead_silence(samples: Vec<f32>, lead_ms: u32) -> Vec<f32> {
+    if lead_ms == 0 || samples.is_empty() {
+        return samples;
+    }
+    let lead_len = ((u64::from(CHIME_SAMPLE_RATE) * u64::from(lead_ms)) / 1000) as usize;
+    let mut out = Vec::with_capacity(lead_len + samples.len());
+    out.resize(lead_len, 0.0);
+    out.extend_from_slice(&samples);
     out
 }
 
@@ -108,6 +124,12 @@ mod tests {
         assert!(start.iter().all(|&s| s.abs() <= CHIME_VOLUME + 1e-6));
         assert!(start[0].abs() < 1e-6);
         assert!(start[start.len() - 1].abs() < 1e-4);
+
+        let padded = with_lead_silence(stop.clone(), 140);
+        let expected_lead = (44_100_u64 * 140 / 1000) as usize;
+        assert_eq!(padded.len(), expected_lead + stop.len());
+        assert!(padded[..expected_lead].iter().all(|&s| s == 0.0));
+        assert_eq!(&padded[expected_lead..], stop.as_slice());
 
         let warn = wrong_language_chime();
         assert!(!warn.is_empty());

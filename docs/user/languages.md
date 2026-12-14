@@ -14,7 +14,7 @@ Arabic, Turkish, Malay, Finnish.
 
 ## Model language coverage
 
-- **Global models (all 21 languages):** **Global Turbo** (`large-v3-turbo-q5`), **Global Studio** (`large-v3-turbo`), and **Global Compact** (`small-q5`).
-- **European CPU model (13 European languages):** **European Fast** (`parakeet-tdt-v3`, fast ONNX CPU inference) covers Bulgarian, Dutch, English, Finnish, French, German, Italian, Polish, Portuguese, Russian, Slovak, Spanish, and Ukrainian.
-- **English-only models:** **English Ultra** (`parakeet-tdt-v2`), **English Light** (`moonshine-base.en`), and **English Compact** (`small.en-q5`). If you select a non-English language while an English-only model is active, Eqho shows a clear compatibility warning and recommends a matching multilingual model.
+- **Global models (all 21 languages):** **Global Mini** (`small-q5`), **Global Balanced** (`large-v3-turbo-q5`), **Global Turbo** (`large-v3-turbo`), and **Global Ultra** (`large-v3`).
+- **European CPU model (13 European languages):** **European Turbo** (`parakeet-tdt-v3`, fast ONNX CPU inference) covers Bulgarian, Dutch, English, Finnish, French, German, Italian, Polish, Portuguese, Russian, Slovak, Spanish, and Ukrainian.
+- **English-only models:** **English Mini** (`small.en-q5`), **English Light** (`moonshine-base.en`), **English Turbo** (`parakeet-tdt-v2`), and **English Ultra** (`medium.en`). If you select a non-English language while an English-only model is active, Eqho automatically switches language to English or warns you to pick a multilingual model.
 - **Local AI Proofread:** All 4 local proofreading models (`Smart Fix`, `Deep Polish`, `Steady Fix`, `Quick Fix`) support all 21 languages offline while preserving your active script and alphabet.

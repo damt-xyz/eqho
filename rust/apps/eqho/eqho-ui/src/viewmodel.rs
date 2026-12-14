@@ -701,12 +701,12 @@ pub fn hardware_summary_for_specs(specs: HardwareSpecs, gpu_name: Option<&str>) 
         HardwareTier::CpuFast => {
             let simd = if specs.cpu_fast_simd { " · fast SIMD" } else { "" };
             format!(
-                "Detected: {} CPU threads{simd}{ram_str}. English Ultra & European Fast run fastest here.",
+                "Detected: {} CPU threads{simd}{ram_str}. English Turbo & European Turbo run fastest here.",
                 specs.cpu_threads
             )
         }
         HardwareTier::CpuLight => format!(
-            "Detected: {} CPU threads{ram_str}. English Light or Global Compact is recommended for smooth dictation.",
+            "Detected: {} CPU threads{ram_str}. English Light or Global Mini is recommended for smooth dictation.",
             specs.cpu_threads
         ),
     }
@@ -717,7 +717,7 @@ pub fn hardware_summary_text(hw: HardwareClass) -> String {
     match hw {
         HardwareClass::Gpu => "On this PC, speech models run on your graphics card.".to_owned(),
         HardwareClass::Cpu => {
-            "On this PC, speech models run on the processor. English Ultra and European Fast are much faster here."
+            "On this PC, speech models run on the processor. English Turbo and European Turbo are much faster here."
                 .to_owned()
         }
     }
@@ -1583,7 +1583,7 @@ pub fn transcribe_language_hint(model_key: &str, lang_code: &str) -> String {
         {
             let name = supported_language_name(lang_code).unwrap_or(lang_code);
             return format!(
-                "European Fast supports 13 European languages (not {name}). Pick Global Studio or Global Turbo."
+                "European Turbo supports 13 European languages (not {name}). Pick Global Ultra or Global Balanced."
             );
         }
         return String::new();
@@ -1591,12 +1591,12 @@ pub fn transcribe_language_hint(model_key: &str, lang_code: &str) -> String {
     let model_name = model_short_name(model_key);
     if lang_code.eq_ignore_ascii_case("auto") {
         format!(
-            "{model_name} is English-only. Pick Global Studio or Global Turbo to auto-detect all 21 languages."
+            "{model_name} is English-only. Pick Global Ultra or Global Balanced to auto-detect all 21 languages."
         )
     } else if !lang_code.eq_ignore_ascii_case("en") {
         let name = supported_language_name(lang_code).unwrap_or(lang_code);
         format!(
-            "{model_name} only transcribes English (not {name}). Pick Global Studio or Global Turbo."
+            "{model_name} only transcribes English (not {name}). Pick Global Ultra or Global Balanced."
         )
     } else {
         String::new()
@@ -2553,9 +2553,9 @@ mod tests {
         assert_eq!(en_state.current_index, 1);
         assert!(!en_state.is_downloading);
         assert_eq!(en_state.options[1].label.as_str(), "Balanced");
-        assert_eq!(en_state.options[1].model_name.as_str(), "Global Turbo");
+        assert_eq!(en_state.options[1].model_name.as_str(), "Global Balanced");
         assert!(en_state.options[2].is_recommended);
-        assert_eq!(en_state.options[2].model_name.as_str(), "English Studio");
+        assert_eq!(en_state.options[2].model_name.as_str(), "English Ultra");
         assert!(en_state.options[1].is_cached);
         assert!(!en_state.options[1].is_downloading);
         assert!(en_state.options[0].is_cached);
@@ -2755,7 +2755,7 @@ mod tests {
         );
         assert_eq!(compat_ar.len(), 3);
 
-        // Multi-check Quality (Balanced + Compact) + Downloaded only -> leaves cached Global Turbo & Global Compact
+        // Multi-check Quality (Balanced + Compact) + Downloaded only -> leaves cached Global Balanced & Global Mini
         let multi = filter_speech_model_cards(
             cards,
             SpeechModelFilter {
@@ -2781,9 +2781,9 @@ mod tests {
 
     #[test]
     fn history_friendly_model_names_filter_and_model_grouping_work() {
-        assert_eq!(history_model_display_name("large-v3-turbo-q5"), "Global Turbo");
-        assert_eq!(history_model_display_name("parakeet-tdt-v2"), "English Ultra");
-        assert_eq!(history_model_display_name("parakeet-tdt-v3"), "European Fast");
+        assert_eq!(history_model_display_name("large-v3-turbo-q5"), "Global Balanced");
+        assert_eq!(history_model_display_name("parakeet-tdt-v2"), "English Turbo");
+        assert_eq!(history_model_display_name("parakeet-tdt-v3"), "European Turbo");
         assert_eq!(history_model_display_name("distil-large-v3"), "Distil Large v3");
 
         let entries = vec![
@@ -2818,22 +2818,22 @@ mod tests {
         assert_eq!(build_transcribe_rows(&entries, "interview", false).len(), 1);
         assert_eq!(build_transcribe_rows(&entries, "nonexistent", false).len(), 0);
         let rows = build_history_rows(&entries);
-        assert!(rows[0].meta_text.as_str().contains("Global Turbo"));
+        assert!(rows[0].meta_text.as_str().contains("Global Balanced"));
         assert!(rows[0].meta_text.as_str().contains("English"));
-        assert!(rows[1].meta_text.as_str().contains("English Ultra"));
+        assert!(rows[1].meta_text.as_str().contains("English Turbo"));
 
         let opts = build_history_model_filter_options(&entries);
-        assert_eq!(opts, vec!["All models", "English Ultra", "Global Turbo"]);
+        assert_eq!(opts, vec!["All models", "English Turbo", "Global Balanced"]);
 
-        let only_ultra = filter_history_entries_with_model(
+        let only_turbo = filter_history_entries_with_model(
             &entries,
             "",
             0,
-            "English Ultra",
+            "English Turbo",
             1_700_000_020.0,
         );
-        assert_eq!(only_ultra.len(), 1);
-        assert_eq!(only_ultra[0].text, "Second note");
+        assert_eq!(only_turbo.len(), 1);
+        assert_eq!(only_turbo[0].text, "Second note");
 
         let gpu = HardwareSpecs::from_class(HardwareClass::Gpu);
         let cards = build_model_cards_for_specs(

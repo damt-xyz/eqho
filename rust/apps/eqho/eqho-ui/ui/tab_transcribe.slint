@@ -170,7 +170,7 @@ component ProofreadToggleButton inherits Rectangle {
 export component TranscribeTab inherits Rectangle {
     in property <length> window-height: 560px;
 
-    in property <[string]> model-options: ["English Studio"];
+    in property <[string]> model-options: ["English Ultra"];
     in-out property <int> model-index: 0;
     in property <[string]> language-options: ["Auto-detect", "English"];
     in-out property <int> language-index: 0;
@@ -264,14 +264,14 @@ export component TranscribeTab inherits Rectangle {
                                 alignment: center;
 
                                 Text {
-                                    text: "Transcribe Audio";
+                                    text: "Audio File Transcription";
                                     font-size: 17px * Theme.scale;
                                     font-weight: 700;
                                     color: Theme.text;
                                 }
 
                                 Text {
-                                    text: "Turn recordings, meetings, or voice memos into text offline on this PC.";
+                                    text: "Turn pre-recorded audio files into text offline. For live mic dictation anywhere, press your hotkey.";
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     wrap: word-wrap;

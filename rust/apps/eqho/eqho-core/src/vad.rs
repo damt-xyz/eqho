@@ -17,12 +17,13 @@ pub const SILENCE_THRESHOLD: f32 = 0.003;
 pub const VAD_THRESHOLD_MIN: f32 = 0.0009;
 pub const VAD_NOISE_MULTIPLIER: f32 = 3.5;
 pub const SILENCE_TIMEOUT_S: f64 = 1.2;
-/// Shorter pause commit threshold used when Live delivery mode is active (~0.45 s).
-pub const LIVE_SILENCE_TIMEOUT_S: f64 = 0.45;
+/// Pause commit threshold used when Live delivery mode is active (~0.85 s) so short natural
+/// breaths stay within one sentence while clause endings still commit promptly.
+pub const LIVE_SILENCE_TIMEOUT_S: f64 = 0.85;
 /// Soft pause commit threshold in Live mode after continuous speech exceeds this duration.
-pub const LIVE_SOFT_FLUSH_S: f64 = 3.5;
+pub const LIVE_SOFT_FLUSH_S: f64 = 7.5;
 /// Maximum continuous speech duration before forcing a Live delivery flush.
-pub const LIVE_MAX_PHRASE_S: f64 = 6.0;
+pub const LIVE_MAX_PHRASE_S: f64 = 12.0;
 pub const MIN_PHRASE_DURATION_S: f64 = 0.4;
 pub const PARTIAL_INTERVAL_S: f64 = 1.0;
 pub const LIVE_PARTIAL_INTERVAL_S: f64 = 0.75;
@@ -355,7 +356,7 @@ impl PhraseSegmenter {
             let buf_duration = self.total_samples as f64 / SAMPLE_RATE as f64;
             let live_soft_dip = self.live_mode
                 && buf_duration >= LIVE_SOFT_FLUSH_S
-                && rms < threshold * 1.45;
+                && rms < threshold * 1.15;
             if self.total_samples >= effective_max_samples || live_soft_dip {
                 if let Some(ev) = self.emit_phrase(threshold) {
                     events.push(ev);
@@ -940,33 +941,37 @@ mod tests {
         let speech = sine_wave(300.0, 0.05, FINE_CHUNK_SAMPLES);
         let silence = vec![0.0_f32; FINE_CHUNK_SAMPLES];
 
-        // Batch mode: 0.5 s of silence (2 x 250 ms) must NOT commit yet
+        // Batch mode: 1.0 s of silence (4 x 250 ms < 1.2 s) must NOT commit yet
         let mut batch = PhraseSegmenter::new(1.0, 2, 30.0);
         for _ in 0..3 {
             batch.push_chunk(&speech);
         }
-        assert!(batch.push_chunk(&silence).is_empty());
-        assert!(batch.push_chunk(&silence).is_empty());
+        for _ in 0..4 {
+            assert!(batch.push_chunk(&silence).is_empty());
+        }
 
-        // Live mode: same 0.5 s of silence (>= 0.45 s) commits immediately!
+        // Live mode: brief 0.5 s breath (2 x 250 ms) must stay inside the sentence,
+        // while a 1.0 s pause (4 x 250 ms >= 0.85 s) commits promptly.
         let mut live = PhraseSegmenter::new(1.0, 2, 30.0);
         live.set_live_mode(true);
         for _ in 0..3 {
             live.push_chunk(&speech);
         }
         assert!(live.push_chunk(&silence).is_empty());
+        assert!(live.push_chunk(&silence).is_empty());
+        assert!(live.push_chunk(&silence).is_empty());
         let evs = live.push_chunk(&silence);
         assert!(
             evs.iter()
                 .any(|e| matches!(e, VadEvent::PhraseReady { .. })),
-            "Live mode should commit phrase after 0.5s pause"
+            "Live mode should commit phrase after ~1.0s pause (>= 0.85s)"
         );
 
-        // Live mode continuous speech flushes by LIVE_MAX_PHRASE_S (6.0 s = 24 x 250 ms)
+        // Live mode continuous speech flushes by LIVE_MAX_PHRASE_S (12.0 s = 48 x 250 ms)
         let mut live_cont = PhraseSegmenter::new(1.0, 0, 30.0);
         live_cont.set_live_mode(true);
         let mut committed = false;
-        for _ in 0..24 {
+        for _ in 0..48 {
             if live_cont
                 .push_chunk(&speech)
                 .iter()
@@ -976,7 +981,7 @@ mod tests {
                 break;
             }
         }
-        assert!(committed, "Live mode should cap continuous phrase at 6s");
+        assert!(committed, "Live mode should cap continuous phrase at 12s");
     }
 
     proptest! {

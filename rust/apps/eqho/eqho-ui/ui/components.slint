@@ -7,6 +7,7 @@ import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 // Scrollable container with a thin themed scrollbar when content overflows.
 export component ScrollArea inherits Rectangle {
     in property <length> content-height: inner.preferred-height;
+    in property <bool> show-scrollbar: true;
     out property <length> scroll-y: -flick.content-y;
     out property <bool> has-scroll: root.content-height > root.height;
 
@@ -23,13 +24,13 @@ export component ScrollArea inherits Rectangle {
 
         inner := VerticalLayout {
             x: 0px;
-            width: flick.width - 10px;
+            width: root.show-scrollbar ? (flick.width - 10px) : flick.width;
             alignment: start;
             @children
         }
     }
 
-    if root.has-scroll : Rectangle {
+    if root.has-scroll && root.show-scrollbar : Rectangle {
         property <length> track-h: Math.max(1px, root.height - 8px);
         property <length> thumb-h: Math.max(24px, self.track-h * root.height / Math.max(1px, root.content-height));
         property <length> max-scroll: Math.max(1px, root.content-height - root.height);
@@ -695,7 +696,7 @@ export component TopBar inherits Rectangle {
                     for nav-item in [
                         { id: "general", label: "General" },
                         { id: "models", label: "Models" },
-                        { id: "transcribe", label: "Transcribe" },
+                        { id: "transcribe", label: "Audio" },
                         { id: "history", label: "History" },
                     ] : pill := Rectangle {
                         property <bool> is-active: root.active-tab == nav-item.id;

@@ -222,16 +222,16 @@ pub fn speech_model_hardware_warning(
     match model_key {
         "large-v3" => {
             if !use_gpu {
-                "Flagship 32-layer GPU model (2.9 GB): very slow on CPU. English Ultra or European Fast is much faster."
+                "Flagship 32-layer GPU model (2.9 GB): very slow on CPU. English Turbo or European Turbo is much faster."
             } else if specs.gpu_vram_mb < GPU_HIGH_MIN_VRAM_MB {
-                "Needs a 6 GB+ GPU: may run tight on VRAM. Global Turbo uses 5x less memory."
+                "Needs a 6 GB+ GPU: may run tight on VRAM. Global Balanced uses 5x less memory."
             } else {
                 ""
             }
         }
         "medium.en" => {
             if !use_gpu {
-                "Built for 4 GB+ GPUs: expect noticeable lag on CPU. English Ultra is much faster on CPU."
+                "Built for 4 GB+ GPUs: expect noticeable lag on CPU. English Turbo is much faster on CPU."
             } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
                 "Built for 4 GB+ GPUs: may feel tight on VRAM. English Mini uses much less memory."
             } else {
@@ -240,16 +240,16 @@ pub fn speech_model_hardware_warning(
         }
         "large-v3-turbo" => {
             if !use_gpu {
-                "Built for 6 GB+ GPUs: expect noticeable lag on CPU. English Ultra or European Fast is much faster."
+                "Built for 6 GB+ GPUs: expect noticeable lag on CPU. English Turbo or European Turbo is much faster."
             } else if specs.gpu_vram_mb < GPU_HIGH_MIN_VRAM_MB {
-                "Built for 6 GB+ GPUs: may feel tight on VRAM. Global Turbo uses 3x less memory."
+                "Built for 6 GB+ GPUs: may feel tight on VRAM. Global Balanced uses 3x less memory."
             } else {
                 ""
             }
         }
         "large-v3-turbo-q5" => {
             if !use_gpu {
-                "Designed for 4 GB+ GPUs: may feel slow on CPU. European Fast or Global Compact is much faster."
+                "Designed for 4 GB+ GPUs: may feel slow on CPU. European Turbo or Global Mini is much faster."
             } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
                 "Designed for 4 GB+ GPUs: may lag on lower-VRAM graphics cards."
             } else {
@@ -257,7 +257,7 @@ pub fn speech_model_hardware_warning(
             }
         }
         "parakeet-tdt-v2" | "parakeet-tdt-v3" if matches!(tier, HardwareTier::CpuLight) => {
-            "May feel heavy on this PC: English Light or Global Compact uses less memory."
+            "May feel heavy on this PC: English Light or Global Mini uses less memory."
         }
         _ => "",
     }
@@ -276,11 +276,11 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
     if crate::settings::is_english_only_model(model_key) && code != "en" {
         if is_parakeet_v3_language(&code) {
             return format!(
-                "English-only model: does not transcribe {lang_name}. Use Global Turbo (GPU) or European Fast (CPU)."
+                "English-only model: does not transcribe {lang_name}. Use Global Balanced (GPU) or European Turbo (CPU)."
             );
         }
         return format!(
-            "English-only model: does not transcribe {lang_name}. Use Global Turbo (GPU) or Global Compact (CPU)."
+            "English-only model: does not transcribe {lang_name}. Use Global Balanced (GPU) or Global Mini (CPU)."
         );
     }
 
@@ -288,25 +288,25 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
         "parakeet-tdt-v3" => {
             if !is_parakeet_v3_language(&code) {
                 format!(
-                    "Supports 13 European languages only: does not transcribe {lang_name}. Use Global Turbo (GPU) or Global Compact (CPU)."
+                    "Supports 13 European languages only: does not transcribe {lang_name}. Use Global Balanced (GPU) or Global Mini (CPU)."
                 )
             } else if code == "fi" {
-                "Fair accuracy for Finnish on CPU (~20% error). Global Turbo on a GPU is much sharper.".to_owned()
+                "Fair accuracy for Finnish on CPU (~20% error). Global Balanced on a GPU is much sharper.".to_owned()
             } else {
                 String::new()
             }
         }
         "small-q5" => match code.as_str() {
             "bg" | "sk" | "fi" => format!(
-                "Lower accuracy for {lang_name} on Global Compact. Use European Fast on CPU or Global Turbo on GPU."
+                "Lower accuracy for {lang_name} on Global Mini. Use European Turbo on CPU or Global Balanced on GPU."
             ),
             "ar" | "tr" => format!(
-                "Lower accuracy for {lang_name} on Global Compact (~22% to 28% error). Global Turbo on a GPU is much sharper."
+                "Lower accuracy for {lang_name} on Global Mini (~22% to 28% error). Global Balanced on a GPU is much sharper."
             ),
             "nl" | "pl" | "uk" => format!(
-                "Fair accuracy for {lang_name} on Global Compact (~19% error). European Fast (CPU) or Global Turbo (GPU) is sharper."
+                "Fair accuracy for {lang_name} on Global Mini (~19% error). European Turbo (CPU) or Global Balanced (GPU) is sharper."
             ),
-            "ms" => "Fair accuracy for Malay on Global Compact (~20% error). Global Turbo on a GPU is much sharper.".to_owned(),
+            "ms" => "Fair accuracy for Malay on Global Mini (~20% error). Global Balanced on a GPU is much sharper.".to_owned(),
             _ => String::new(),
         },
         _ => String::new(),

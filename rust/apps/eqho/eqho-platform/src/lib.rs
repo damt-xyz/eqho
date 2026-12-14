@@ -6,6 +6,8 @@
 #![forbid(unsafe_code)]
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
+pub mod resample;
+
 pub use damt_platform::PlatformError;
 
 /// Hardware graphics adapter returned by [`GpuProbe`].

@@ -4,7 +4,7 @@
 
 **Does it cost anything?** The GitHub downloads, winget, and source builds are free and open source under AGPL-3.0, with no trial, no word limits, and no licensing code. The Microsoft Store version is a one-time purchase after a 15-day free trial, with no subscription; it is signed, updates itself, and supports development.
 
-**Does it work on AMD or Intel graphics, or without a graphics card?** Yes. `whisper.cpp` with Vulkan accelerates NVIDIA, AMD Radeon, and Intel Arc graphics without extra downloads such as the CUDA Toolkit; Macs use Metal. On PCs with integrated graphics or no dedicated GPU, Eqho recommends fast local ONNX CPU models (**English Ultra**, **European Fast**, or **English Light**) or compact Whisper models.
+**Does it work on AMD or Intel graphics, or without a graphics card?** Yes. `whisper.cpp` with Vulkan accelerates NVIDIA, AMD Radeon, and Intel Arc graphics without extra downloads such as the CUDA Toolkit; Macs use Metal. On PCs with integrated graphics or no dedicated GPU, Eqho recommends fast local ONNX CPU models (**English Turbo**, **European Turbo**, or **English Light**) or compact Whisper models.
 
 **How does Local AI Proofread work?** It is optional and off by default. Turn it on in **Models -> Proofread (AI)** to run an offline Qwen GGUF model on your GPU or CPU via `llama.cpp`. It stitches broken pauses, fixes typos, and resolves mid-sentence self-corrections in **Light Fix** or **Clear & Concise** style (works best in **Batch** mode so it sees your full thought). Your verbatim original is always preserved in **History** behind a `Proofread | Original` switch.
 

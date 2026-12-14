@@ -9,6 +9,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use eqho_core::vad::{SAMPLE_RATE, WAVE_BLOCK_SAMPLES};
+use eqho_platform::resample::resample_mono;
 use eqho_platform::{AudioBlockCallback, AudioStreamHandle, PlatformError};
 
 const WAVE_FORMAT_PCM: u16 = 1;
@@ -87,7 +88,7 @@ fn decode_wav_bytes(bytes: &[u8]) -> Result<Vec<f32>, String> {
         }
     };
 
-    Ok(resample_linear(&mono, sample_rate, SAMPLE_RATE as u32))
+    Ok(resample_mono(&mono, sample_rate, SAMPLE_RATE as u32))
 }
 
 fn decode_pcm16_mono(data: &[u8], channels: usize) -> Vec<f32> {
@@ -140,31 +141,6 @@ fn decode_f32_mono(data: &[u8], channels: usize) -> Vec<f32> {
             }
         }
         out.push((sum * inv_ch).clamp(-1.0, 1.0));
-    }
-    out
-}
-
-fn resample_linear(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> {
-    if input.is_empty() || src_rate == dst_rate {
-        return input.to_vec();
-    }
-    if input.len() == 1 {
-        let out_len = ((dst_rate as f64 / src_rate as f64).ceil() as usize).max(1);
-        return vec![input[0]; out_len];
-    }
-
-    let ratio = src_rate as f64 / dst_rate as f64;
-    let out_len = ((input.len() as f64 * dst_rate as f64) / src_rate as f64).round() as usize;
-    let mut out = Vec::with_capacity(out_len);
-    let max_idx = input.len() - 1;
-
-    for i in 0..out_len {
-        let pos = i as f64 * ratio;
-        let idx = (pos.floor() as usize).min(max_idx);
-        let frac = (pos - idx as f64) as f32;
-        let next = (idx + 1).min(max_idx);
-        let sample = input[idx] + (input[next] - input[idx]) * frac;
-        out.push(sample);
     }
     out
 }
@@ -334,7 +310,7 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
     if mono.is_empty() {
         return Err("audio file contains no decodable samples".to_owned());
     }
-    Ok(resample_linear(&mono, src_rate, SAMPLE_RATE as u32))
+    Ok(resample_mono(&mono, src_rate, SAMPLE_RATE as u32))
 }
 
 /// Split a long 16 kHz mono recording into ~25-second chunks, preferring quiet local RMS valleys

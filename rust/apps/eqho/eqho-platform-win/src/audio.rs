@@ -1,11 +1,12 @@
 //! WASAPI shared-mode microphone capture (16 kHz mono `f32`) and chime PCM playback.
 
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, mpsc};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
+use eqho_platform::resample::{StreamingResampler, resample_mono};
 use eqho_platform::{
     AudioBackend, AudioBlockCallback, AudioDeviceInfo, AudioStreamHandle, PlatformError,
 };
@@ -24,7 +25,6 @@ use windows::core::{GUID, HRESULT, Interface, PWSTR};
 use crate::com::{ComGuard, activate_mm_device};
 use crate::pure::{
     downmix_f32_to_mono, downmix_i16_to_mono, downmix_i24_to_mono, downmix_i32_to_mono,
-    linear_resample_mono,
 };
 
 const KSDATAFORMAT_SUBTYPE_IEEE_FLOAT: GUID =
@@ -36,6 +36,17 @@ const BLOCK_SAMPLES: usize = 800; // 50 ms @ 16 kHz
 const WASAPI_BUFFER_100NS: i64 = 1_000_000; // 100 ms
 const WAVE_FORMAT_PCM_TAG: u16 = 1;
 const WAVE_FORMAT_IEEE_FLOAT_TAG: u16 = 3;
+
+/// Silent wake-up lead-in prepended to chimes so sleeping Bluetooth A2DP / USB audio endpoints
+/// wake cleanly before note 1 begins.
+const CHIME_LEAD_SILENCE_MS: u32 = 40;
+/// Silent hardware-drain tail appended to chimes so Bluetooth earbuds (~120-160 ms latency)
+/// finish playing the final note before volume ducking mutes the endpoint.
+const CHIME_TAIL_SILENCE_MS: u32 = 160;
+
+/// Serializes chime playback and cancels any superseded async chime so start/stop tones never overlap.
+static PLAY_GENERATION: AtomicU64 = AtomicU64::new(0);
+static PLAY_LOCK: Mutex<()> = Mutex::new(());
 
 /// WASAPI audio backend for microphone capture and chime playback.
 #[derive(Debug, Default, Clone, Copy)]
@@ -271,14 +282,15 @@ impl AudioBackend for WinAudioBackend {
         if samples.is_empty() || sample_rate == 0 {
             return Ok(());
         }
+        let generation = PLAY_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
         if blocking {
-            return play_pcm_blocking(samples, sample_rate);
+            return play_pcm_blocking(samples, sample_rate, generation);
         }
         let owned = samples.to_vec();
         thread::Builder::new()
             .name("eqho-wasapi-play".to_owned())
             .spawn(move || {
-                let _ = play_pcm_blocking(&owned, sample_rate);
+                let _ = play_pcm_blocking(&owned, sample_rate, generation);
             })
             .map_err(|e| PlatformError(format!("failed to spawn playback thread: {e}")))?;
         Ok(())
@@ -345,6 +357,7 @@ fn run_capture_loop(
 
     let _ = ready_tx.send(Ok(()));
 
+    let mut resampler = StreamingResampler::new(fmt.sample_rate, TARGET_SAMPLE_RATE);
     let mut pending_16k: Vec<f32> = Vec::with_capacity(BLOCK_SAMPLES * 2);
     while !stop.load(Ordering::Relaxed) {
         // SAFETY: `capture_client` is active.
@@ -398,12 +411,22 @@ fn run_capture_loop(
         let _ = unsafe { capture_client.ReleaseBuffer(num_frames) };
 
         if !mono.is_empty() {
-            let resampled = linear_resample_mono(&mono, fmt.sample_rate, TARGET_SAMPLE_RATE);
+            let resampled = resampler.process(&mono);
             pending_16k.extend_from_slice(&resampled);
             while pending_16k.len() >= BLOCK_SAMPLES {
                 let block: Vec<f32> = pending_16k.drain(..BLOCK_SAMPLES).collect();
                 on_block(&block);
             }
+        }
+    }
+
+    // Flush the final sub-millisecond FIR tail on capture stop so trailing consonants are kept.
+    let tail = resampler.flush();
+    if !tail.is_empty() {
+        pending_16k.extend_from_slice(&tail);
+        while pending_16k.len() >= BLOCK_SAMPLES {
+            let block: Vec<f32> = pending_16k.drain(..BLOCK_SAMPLES).collect();
+            on_block(&block);
         }
     }
 
@@ -416,7 +439,18 @@ fn run_capture_loop(
     Ok(())
 }
 
-fn play_pcm_blocking(samples: &[f32], sample_rate: u32) -> Result<(), PlatformError> {
+fn play_pcm_blocking(
+    samples: &[f32],
+    sample_rate: u32,
+    generation: u64,
+) -> Result<(), PlatformError> {
+    let _play_guard = PLAY_LOCK
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
+    if PLAY_GENERATION.load(Ordering::Acquire) != generation {
+        return Ok(());
+    }
+
     let _com = ComGuard::init().map_err(|e| PlatformError(format!("COM init failed: {e}")))?;
     // SAFETY: COM is initialized on this thread.
     let enumerator: IMMDeviceEnumerator =
@@ -433,10 +467,16 @@ fn play_pcm_blocking(samples: &[f32], sample_rate: u32) -> Result<(), PlatformEr
     let _mix_guard = CoTaskMemGuard(mix_fmt_ptr);
     let fmt = inspect_mix_format(mix_fmt_ptr)?;
 
-    let resampled = linear_resample_mono(samples, sample_rate, fmt.sample_rate);
-    if resampled.is_empty() {
+    let body = resample_mono(samples, sample_rate, fmt.sample_rate);
+    if body.is_empty() {
         return Ok(());
     }
+    let lead_frames = ((u64::from(fmt.sample_rate) * u64::from(CHIME_LEAD_SILENCE_MS)) / 1000) as usize;
+    let tail_frames = ((u64::from(fmt.sample_rate) * u64::from(CHIME_TAIL_SILENCE_MS)) / 1000) as usize;
+    let mut resampled = Vec::with_capacity(lead_frames + body.len() + tail_frames);
+    resampled.resize(lead_frames, 0.0);
+    resampled.extend_from_slice(&body);
+    resampled.resize(resampled.len() + tail_frames, 0.0);
 
     // SAFETY: `mix_fmt_ptr` is the format returned by `GetMixFormat`.
     unsafe {
@@ -463,6 +503,9 @@ fn play_pcm_blocking(samples: &[f32], sample_rate: u32) -> Result<(), PlatformEr
 
     let mut offset = 0usize;
     while offset < resampled.len() {
+        if PLAY_GENERATION.load(Ordering::Acquire) != generation {
+            break;
+        }
         // SAFETY: `audio_client` is active.
         let padding = unsafe { audio_client.GetCurrentPadding() }.unwrap_or(buffer_frames);
         let available = buffer_frames.saturating_sub(padding) as usize;
@@ -537,6 +580,9 @@ fn play_pcm_blocking(samples: &[f32], sample_rate: u32) -> Result<(), PlatformEr
 
     let drain_deadline = Instant::now() + Duration::from_secs(5);
     while Instant::now() < drain_deadline {
+        if PLAY_GENERATION.load(Ordering::Acquire) != generation {
+            break;
+        }
         // SAFETY: `audio_client` is active.
         let padding = unsafe { audio_client.GetCurrentPadding() }.unwrap_or(0);
         if padding == 0 {

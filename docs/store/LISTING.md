@@ -81,7 +81,7 @@ Calm, 100% offline voice-to-text dictation for Windows. Press Alt+Q, speak, and 
 
 ## What's New in This Version (0.9.6)
 - Optional 100% offline Local AI Proofread (powered by local llama.cpp models): fixes broken pauses, typos, and mid-sentence self-corrections in Light Fix or Clear & Concise styles, while keeping every verbatim original in History behind a Proofread / Original switch
-- Fast ONNX CPU speech models (English Ultra, European Fast, and English Light via sherpa-onnx) alongside Vulkan GPU Whisper models, making CPU-only laptops dramatically faster
+- Fast ONNX CPU speech models (English Turbo, European Turbo, and English Light via sherpa-onnx) alongside Vulkan GPU Whisper models (Global Balanced, Global Turbo, English Ultra, Global Ultra), making CPU-only laptops dramatically faster
 - Curated 21 high-accuracy languages (pruning unreliable low-accuracy languages), redesigned 3-column mid-dictation language picker, and synced Favorite languages pinned to the top
 - Redesigned Models tab with friendly model names, 3-way view grouping (GPU/CPU, Language, Quality), inline Model Details drawers, and matching friendly model names + Model filter in History
 - Smoother floating pill animations (organic idle breathing + vocal-cord cadence + Soft Ice Pebble light theme), gentle periodic wrong-language alert beep, optional local WAV voice recording with Play & Re-transcribe, Transcribe Audio File (.wav, .mp3, .m4a, .ogg, .flac), and non-blocking focus-lost recovery that auto-resumes when you click back into your text box

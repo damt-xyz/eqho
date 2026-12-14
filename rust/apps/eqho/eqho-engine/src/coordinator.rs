@@ -8,7 +8,9 @@ use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use eqho_core::chime::{CHIME_SAMPLE_RATE, start_chime, stop_chime, wrong_language_chime};
+use eqho_core::chime::{
+    CHIME_SAMPLE_RATE, start_chime, stop_chime, with_lead_silence, wrong_language_chime,
+};
 use eqho_core::history::{TranscriptEntry, TranscriptHistory};
 use eqho_core::langdetect::detect_language_mismatch;
 use eqho_core::modelpick::{HardwareClass, recommend_model};
@@ -794,7 +796,7 @@ impl CoordinatorInner {
     }
 
     fn deactivate(self: &Arc<Self>) {
-        let (sid, sound_feedback) = {
+        let (sid, sound_feedback, was_ducked) = {
             let _guard = lock_unpoisoned(&self.session_lock);
             let sound_feedback = lock_unpoisoned(&self.settings).sound_feedback;
 
@@ -828,17 +830,23 @@ impl CoordinatorInner {
                 flag.store(true, Ordering::Release);
             }
 
-            self.restore_volume();
+            let was_ducked = self.restore_volume();
             self.ui.set_tray_active(false);
             self.ui.update_overlay_text(WRITING_TEXT);
 
-            (sid, sound_feedback)
+            (sid, sound_feedback, was_ducked)
         };
 
         if sound_feedback {
+            // Give unmuted Bluetooth/USB render endpoints ~140 ms to wake before note 1 starts.
+            let samples = if was_ducked {
+                with_lead_silence(stop_chime(), 140)
+            } else {
+                stop_chime()
+            };
             let _ = self
                 .platform
-                .play_pcm(&stop_chime(), CHIME_SAMPLE_RATE, false);
+                .play_pcm(&samples, CHIME_SAMPLE_RATE, false);
         }
 
         let inner = Arc::clone(self);
@@ -2222,15 +2230,16 @@ impl CoordinatorInner {
         }
     }
 
-    fn restore_volume(&self) {
+    fn restore_volume(&self) -> bool {
         let saved = lock_unpoisoned(&self.state).saved_volume;
         let Some(level) = saved else {
-            return;
+            return false;
         };
         let _ = self.platform.set_mute(false);
         if self.platform.set_volume(level) {
             lock_unpoisoned(&self.state).saved_volume = None;
         }
+        true
     }
 
     fn mic_unavailable_message(&self) -> String {
@@ -3276,8 +3285,8 @@ mod tests {
         {
             let notes = ui.notifications.lock().unwrap();
             assert_eq!(notes.len(), 1);
-            assert!(notes[0].contains("Global Max"));
-            assert!(notes[0].contains("English Ultra"));
+            assert!(notes[0].contains("Global Turbo"));
+            assert!(notes[0].contains("English Turbo"));
         }
 
         // Second slow utterance for same model: does NOT spam.

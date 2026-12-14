@@ -155,10 +155,10 @@ pub fn is_parakeet_v3_language(lang: &str) -> bool {
 /// Curated 9-model speech catalog empirically verified across accuracy, latency, and exact
 /// Hugging Face download sizes (MiB, matching Windows Explorer and Eqho's live downloader).
 pub const MODELS: &[ModelInfo] = &[
-    // English-optimized (dedicated 24-layer GPU English + fast ONNX CPU + compact Whisper EN)
+    // English-optimized (Mini -> Light -> Turbo -> Ultra)
     ModelInfo {
         key: "medium.en",
-        label: "English Studio (1.5 GB, high-precision GPU English)",
+        label: "English Ultra (1.5 GB, full-precision 24-layer GPU English)",
         size_mb: 1462,
         engine: ModelEngine::WhisperCpp,
         ggml_name: "medium.en",
@@ -171,7 +171,7 @@ pub const MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         key: "parakeet-tdt-v2",
-        label: "English Ultra (631 MB, blazing-fast CPU English)",
+        label: "English Turbo (631 MB, blazing-fast CPU English)",
         size_mb: 631,
         engine: ModelEngine::SherpaParakeetTdt,
         ggml_name: "",
@@ -184,7 +184,7 @@ pub const MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         key: "moonshine-base.en",
-        label: "English Light (274 MB, fast light CPU English)",
+        label: "English Light (274 MB, fast lightweight CPU English)",
         size_mb: 274,
         engine: ModelEngine::SherpaMoonshine,
         ggml_name: "",
@@ -208,10 +208,10 @@ pub const MODELS: &[ModelInfo] = &[
         english_only: true,
         quantized: true,
     },
-    // Multilingual (GPU Whisper Turbo + CPU-instant Parakeet TDT v3 13-EU + CPU Whisper Q5)
+    // Multilingual (Mini -> Balanced -> Turbo -> Ultra)
     ModelInfo {
         key: "large-v3-turbo-q5",
-        label: "Global Turbo (547 MB, fast everyday GPU multilingual)",
+        label: "Global Balanced (547 MB, everyday GPU multilingual)",
         size_mb: 547,
         engine: ModelEngine::WhisperCpp,
         ggml_name: "large-v3-turbo-q5_0",
@@ -224,7 +224,7 @@ pub const MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         key: "large-v3-turbo",
-        label: "Global Max (1.5 GB, full-precision GPU multilingual)",
+        label: "Global Turbo (1.5 GB, full-precision fast GPU multilingual)",
         size_mb: 1549,
         engine: ModelEngine::WhisperCpp,
         ggml_name: "large-v3-turbo",
@@ -237,7 +237,7 @@ pub const MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         key: "large-v3",
-        label: "Global Studio (2.9 GB, flagship 32-layer GPU multilingual)",
+        label: "Global Ultra (2.9 GB, flagship 32-layer GPU multilingual)",
         size_mb: 2952,
         engine: ModelEngine::WhisperCpp,
         ggml_name: "large-v3",
@@ -250,7 +250,7 @@ pub const MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         key: "parakeet-tdt-v3",
-        label: "European Fast (640 MB, fast CPU, 13 European languages)",
+        label: "European Turbo (640 MB, fast CPU, 13 European languages)",
         size_mb: 640,
         engine: ModelEngine::SherpaParakeetTdt,
         ggml_name: "",
@@ -263,7 +263,7 @@ pub const MODELS: &[ModelInfo] = &[
     },
     ModelInfo {
         key: "small-q5",
-        label: "Global Compact (181 MB, compact CPU multilingual)",
+        label: "Global Mini (181 MB, smallest 21-language download)",
         size_mb: 181,
         engine: ModelEngine::WhisperCpp,
         ggml_name: "small-q5_1",

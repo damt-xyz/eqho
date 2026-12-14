@@ -5,8 +5,8 @@
 
 use std::ffi::{CStr, c_char, c_void};
 use std::ptr::{null, null_mut};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
@@ -17,6 +17,9 @@ use eqho_platform::{
 const TARGET_SAMPLE_RATE: f64 = 16_000.0;
 const BLOCK_SAMPLES: u32 = 800; // 50 ms at 16 kHz
 const NUM_BUFFERS: usize = 3;
+
+static PLAY_GENERATION: AtomicU64 = AtomicU64::new(0);
+static PLAY_LOCK: Mutex<()> = Mutex::new(());
 
 const K_AUDIO_FORMAT_LINEAR_PCM: u32 = u32::from_be_bytes(*b"lpcm");
 const K_AUDIO_FORMAT_FLAG_IS_FLOAT: u32 = 1 << 0;
@@ -482,7 +485,14 @@ impl AudioBackend for MacAudioBackend {
             return Ok(());
         }
         let owned = samples.to_vec();
+        let generation = PLAY_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
         let play_fn = move || -> Result<(), PlatformError> {
+            let _play_guard = PLAY_LOCK
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if PLAY_GENERATION.load(Ordering::Acquire) != generation {
+                return Ok(());
+            }
             let desc = AudioStreamBasicDescription {
                 sample_rate: f64::from(sample_rate),
                 format_id: K_AUDIO_FORMAT_LINEAR_PCM,
@@ -533,7 +543,10 @@ impl AudioBackend for MacAudioBackend {
 
                 let timeout_ms = ((owned.len() as u64 * 1000) / u64::from(sample_rate)) + 400;
                 let mut waited = 0u64;
-                while !(*done_ptr).load(Ordering::Acquire) && waited < timeout_ms {
+                while !(*done_ptr).load(Ordering::Acquire)
+                    && waited < timeout_ms
+                    && PLAY_GENERATION.load(Ordering::Acquire) == generation
+                {
                     thread::sleep(Duration::from_millis(10));
                     waited += 10;
                 }
