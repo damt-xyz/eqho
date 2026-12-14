@@ -43,16 +43,23 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
+import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.theme.LocalEqhoColors
 
 /**
@@ -462,9 +469,56 @@ internal fun EqhoSegmentedTrack(
     }
 }
 
+/**
+ * Builds a single-line unlock CTA label showing an optional strikethrough regular price
+ * right before the live discounted price whenever a Google Play discount offer is active.
+ */
+internal fun buildUnlockPriceLabel(
+    prefix: String,
+    offer: BillingOfferState,
+    strikethroughColor: Color
+): AnnotatedString = buildAnnotatedString {
+    append(prefix)
+    val fullPrice = offer.formattedFullPrice
+    if (offer.hasActiveDiscount && !fullPrice.isNullOrBlank()) {
+        withStyle(
+            SpanStyle(
+                color = strikethroughColor,
+                fontWeight = FontWeight.Normal,
+                textDecoration = TextDecoration.LineThrough
+            )
+        ) {
+            append(fullPrice)
+        }
+        append(" ")
+        withStyle(SpanStyle(fontWeight = FontWeight.SemiBold)) {
+            append(offer.formattedPrice)
+        }
+    } else {
+        append(offer.formattedPrice)
+    }
+}
+
 @Composable
 internal fun EqhoPrimaryButton(
     text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    leadingIcon: (@Composable () -> Unit)? = null
+) {
+    EqhoPrimaryButton(
+        text = AnnotatedString(text),
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        leadingIcon = leadingIcon
+    )
+}
+
+@Composable
+internal fun EqhoPrimaryButton(
+    text: AnnotatedString,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -496,7 +550,10 @@ internal fun EqhoPrimaryButton(
         Text(
             text = text,
             fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -504,6 +561,25 @@ internal fun EqhoPrimaryButton(
 @Composable
 internal fun EqhoSecondaryButton(
     text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    textColor: Color? = null,
+    leadingIcon: (@Composable () -> Unit)? = null
+) {
+    EqhoSecondaryButton(
+        text = AnnotatedString(text),
+        onClick = onClick,
+        modifier = modifier,
+        enabled = enabled,
+        textColor = textColor,
+        leadingIcon = leadingIcon
+    )
+}
+
+@Composable
+internal fun EqhoSecondaryButton(
+    text: AnnotatedString,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
@@ -523,7 +599,7 @@ internal fun EqhoSecondaryButton(
         modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 44.dp),
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, colors.border),
-        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 10.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = if (colors.isDark) Color.White.copy(alpha = 0.04f) else colors.surface,
             contentColor = resolvedTextColor,
@@ -539,7 +615,10 @@ internal fun EqhoSecondaryButton(
             text = text,
             color = if (enabled) resolvedTextColor else colors.textSubtle,
             fontSize = 13.sp,
-            fontWeight = FontWeight.Medium
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

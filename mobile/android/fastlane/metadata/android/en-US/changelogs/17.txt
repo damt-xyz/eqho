@@ -1,0 +1,3 @@
+- Automatically select the lowest active Google Play offer (such as launch discounts) during checkout.
+- Display strikethrough regular pricing and launch offer badge whenever a Play Console discount is active.
+- Seamless fallback to standard one-time pricing once promotional offers end.

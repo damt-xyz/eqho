@@ -72,17 +72,21 @@ class PlayBillingEntitlementProvider(
     private var cachedProductDetails: ProductDetails? = null
 
     @Volatile
+    private var cachedResolvedOffer: ResolvedStoreOffer? = null
+
+    @Volatile
     private var debugOverride: Boolean? = null
+
+    @Volatile
+    private var debugOfferOverride: BillingOfferState? = null
+
+    @Volatile
+    private var liveOfferState: BillingOfferState = loadInitialCachedOfferState()
 
     private val _isPro = MutableStateFlow(computeEffectivePro())
     override val isPro: StateFlow<Boolean> = _isPro.asStateFlow()
 
-    private val _offerState = MutableStateFlow(
-        BillingOfferState(
-            formattedPrice = prefs.getString(KEY_CACHED_PRICE, EqhoBillingConfig.FALLBACK_PRICE_LABEL)
-                ?.takeIf { it.isNotBlank() } ?: EqhoBillingConfig.FALLBACK_PRICE_LABEL
-        )
-    )
+    private val _offerState = MutableStateFlow(liveOfferState)
     override val offerState: StateFlow<BillingOfferState> = _offerState.asStateFlow()
 
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
@@ -110,6 +114,43 @@ class PlayBillingEntitlementProvider(
         connectAndSync(userInitiated = false)
     }
 
+    private fun loadInitialCachedOfferState(): BillingOfferState {
+        val cachedPrice = prefs.getString(KEY_CACHED_PRICE, EqhoBillingConfig.FALLBACK_PRICE_LABEL)
+            ?.takeIf { it.isNotBlank() } ?: EqhoBillingConfig.FALLBACK_PRICE_LABEL
+        val cachedEndMs = prefs.getLong(KEY_CACHED_DISCOUNT_END_MS, 0L)
+        val discountStillValid = cachedEndMs <= 0L || System.currentTimeMillis() < cachedEndMs
+        val cachedFullPrice = if (discountStillValid) {
+            prefs.getString(KEY_CACHED_FULL_PRICE, null)
+                ?.takeIf { it.isNotBlank() && it != cachedPrice }
+        } else {
+            null
+        }
+        val cachedDiscountPct = if (cachedFullPrice != null) {
+            prefs.getInt(KEY_CACHED_DISCOUNT_PERCENT, 0).takeIf { it in 1..99 }
+        } else {
+            null
+        }
+        val cachedOfferId = if (cachedFullPrice != null) {
+            prefs.getString(KEY_CACHED_OFFER_ID, null)?.takeIf { it.isNotBlank() }
+        } else {
+            null
+        }
+        return BillingOfferState(
+            formattedPrice = cachedPrice,
+            formattedFullPrice = cachedFullPrice,
+            discountPercent = cachedDiscountPct,
+            offerId = cachedOfferId
+        )
+    }
+
+    private fun updateLiveOfferState(transform: (BillingOfferState) -> BillingOfferState) {
+        val updated = transform(liveOfferState)
+        liveOfferState = updated
+        if (!BuildConfig.DEBUG || debugOfferOverride == null) {
+            _offerState.value = updated
+        }
+    }
+
     private fun computeEffectivePro(): Boolean {
         if (BuildConfig.DEBUG) {
             debugOverride?.let { return it }
@@ -132,9 +173,9 @@ class PlayBillingEntitlementProvider(
     override fun refreshPurchases(userInitiated: Boolean) {
         if (userInitiated) {
             pendingUserRestore = true
-            _offerState.value = _offerState.value.copy(
-                statusMessage = "Checking Google Play purchases…"
-            )
+            updateLiveOfferState {
+                it.copy(statusMessage = "Checking Google Play purchases…")
+            }
         }
         if (billingClient.isReady) {
             queryProductDetailsInternal()
@@ -146,16 +187,16 @@ class PlayBillingEntitlementProvider(
 
     override fun launchPurchase(activity: Activity) {
         if (_isPro.value) {
-            _offerState.value = _offerState.value.copy(
-                statusMessage = "Eqho Unlimited is already unlocked."
-            )
+            updateLiveOfferState {
+                it.copy(statusMessage = "Eqho Unlimited is already unlocked.")
+            }
             return
         }
 
         if (!billingClient.isReady) {
-            _offerState.value = _offerState.value.copy(
-                statusMessage = "Connecting to Google Play…"
-            )
+            updateLiveOfferState {
+                it.copy(statusMessage = "Connecting to Google Play…")
+            }
             connectAndSync(userInitiated = false)
             return
         }
@@ -166,10 +207,12 @@ class PlayBillingEntitlementProvider(
                 if (loaded != null) {
                     launchBillingFlowInternal(activity, loaded)
                 } else {
-                    _offerState.value = _offerState.value.copy(
-                        isPurchaseInProgress = false,
-                        statusMessage = "Google Play purchase is unavailable on this build. Install from Google Play to unlock."
-                    )
+                    updateLiveOfferState {
+                        it.copy(
+                            isPurchaseInProgress = false,
+                            statusMessage = "Google Play purchase is unavailable on this build. Install from Google Play to unlock."
+                        )
+                    }
                 }
             }
             return
@@ -179,8 +222,13 @@ class PlayBillingEntitlementProvider(
     }
 
     override fun clearStatusMessage() {
-        if (_offerState.value.statusMessage != null) {
-            _offerState.value = _offerState.value.copy(statusMessage = null)
+        if (liveOfferState.statusMessage != null) {
+            updateLiveOfferState { it.copy(statusMessage = null) }
+        }
+        if (BuildConfig.DEBUG && debugOfferOverride?.statusMessage != null) {
+            val cleared = debugOfferOverride?.copy(statusMessage = null)
+            debugOfferOverride = cleared
+            if (cleared != null) _offerState.value = cleared
         }
     }
 
@@ -191,6 +239,15 @@ class PlayBillingEntitlementProvider(
     }
 
     override fun debugProOverrideValue(): Boolean? = if (BuildConfig.DEBUG) debugOverride else null
+
+    override fun setDebugOfferOverride(overrideValue: BillingOfferState?) {
+        if (!BuildConfig.DEBUG) return
+        debugOfferOverride = overrideValue
+        _offerState.value = overrideValue ?: liveOfferState
+    }
+
+    override fun debugOfferOverrideValue(): BillingOfferState? =
+        if (BuildConfig.DEBUG) debugOfferOverride else null
 
     override fun close() {
         prefs.unregisterOnSharedPreferenceChangeListener(prefsListener)
@@ -223,9 +280,11 @@ class PlayBillingEntitlementProvider(
                         )
                         if (pendingUserRestore || userInitiated) {
                             pendingUserRestore = false
-                            _offerState.value = _offerState.value.copy(
-                                statusMessage = "Could not connect to Google Play. Check your connection and try again."
-                            )
+                            updateLiveOfferState {
+                                it.copy(
+                                    statusMessage = "Could not connect to Google Play. Check your connection and try again."
+                                )
+                            }
                         }
                     }
                 }
@@ -267,16 +326,42 @@ class PlayBillingEntitlementProvider(
                     )
                 }
                 cachedProductDetails = matched
-                val primaryOffer = matched?.oneTimePurchaseOfferDetailsList?.firstOrNull()
-                    ?: matched?.oneTimePurchaseOfferDetails
-                val livePrice = primaryOffer?.formattedPrice?.takeIf { it.isNotBlank() }
-                if (livePrice != null) {
-                    prefs.edit().putString(KEY_CACHED_PRICE, livePrice).apply()
+                val resolved = matched?.let { resolveBestOffer(it) }
+                cachedResolvedOffer = resolved
+                if (resolved != null) {
+                    prefs.edit()
+                        .putString(KEY_CACHED_PRICE, resolved.formattedPrice)
+                        .apply {
+                            if (resolved.hasActiveDiscount) {
+                                putString(KEY_CACHED_FULL_PRICE, resolved.formattedFullPrice)
+                                putInt(KEY_CACHED_DISCOUNT_PERCENT, resolved.discountPercent ?: 0)
+                                putString(KEY_CACHED_OFFER_ID, resolved.offerId.orEmpty())
+                                putLong(KEY_CACHED_DISCOUNT_END_MS, resolved.validEndTimeMillis ?: 0L)
+                            } else {
+                                remove(KEY_CACHED_FULL_PRICE)
+                                remove(KEY_CACHED_DISCOUNT_PERCENT)
+                                remove(KEY_CACHED_OFFER_ID)
+                                remove(KEY_CACHED_DISCOUNT_END_MS)
+                            }
+                        }
+                        .apply()
+
+                    val offerSummary = if (resolved.hasActiveDiscount) {
+                        "${resolved.formattedPrice}, was ${resolved.formattedFullPrice}, offer=${resolved.offerId ?: "discount"}"
+                    } else {
+                        "${resolved.formattedPrice}, base option"
+                    }
+                    EqhoDiagnostics.record("Billing", "Product ready: ${EqhoBillingConfig.PRODUCT_ID_UNLIMITED} ($offerSummary)")
                 }
-                _offerState.value = _offerState.value.copy(
-                    formattedPrice = livePrice ?: _offerState.value.formattedPrice,
-                    isStoreProductReady = matched != null
-                )
+                updateLiveOfferState { current ->
+                    current.copy(
+                        formattedPrice = resolved?.formattedPrice ?: current.formattedPrice,
+                        formattedFullPrice = resolved?.formattedFullPrice,
+                        discountPercent = resolved?.discountPercent,
+                        offerId = resolved?.offerId,
+                        isStoreProductReady = matched != null
+                    )
+                }
                 onLoaded?.invoke(matched)
             } else {
                 EqhoDiagnostics.record(
@@ -298,9 +383,11 @@ class PlayBillingEntitlementProvider(
             if (billingResult.responseCode != BillingClient.BillingResponseCode.OK) {
                 // Keep cached offline Pro entitlement untouched when offline / service error
                 if (userInitiated) {
-                    _offerState.value = _offerState.value.copy(
-                        statusMessage = "Unable to verify purchases right now. Try again when online."
-                    )
+                    updateLiveOfferState {
+                        it.copy(
+                            statusMessage = "Unable to verify purchases right now. Try again when online."
+                        )
+                    }
                 }
                 return@queryPurchasesAsync
             }
@@ -317,37 +404,67 @@ class PlayBillingEntitlementProvider(
                 activePurchased != null -> {
                     grantEntitlement(activePurchased)
                     if (userInitiated) {
-                        _offerState.value = _offerState.value.copy(
-                            isPendingPurchase = false,
-                            statusMessage = "Purchase restored. Eqho Unlimited is active."
-                        )
+                        updateLiveOfferState {
+                            it.copy(
+                                isPendingPurchase = false,
+                                statusMessage = "Purchase restored. Eqho Unlimited is active."
+                            )
+                        }
                     }
                 }
 
                 pending != null -> {
-                    _offerState.value = _offerState.value.copy(
-                        isPendingPurchase = true,
-                        isPurchaseInProgress = false,
-                        statusMessage = "Purchase is pending confirmation from Google Play."
-                    )
+                    updateLiveOfferState {
+                        it.copy(
+                            isPendingPurchase = true,
+                            isPurchaseInProgress = false,
+                            statusMessage = "Purchase is pending confirmation from Google Play."
+                        )
+                    }
                 }
 
                 else -> {
                     // Online authoritative OK response with zero owned products -> sync revoked/refunded state
                     prefs.edit().putBoolean(KEY_PRO_UNLOCKED, false).apply()
                     _isPro.value = computeEffectivePro()
-                    _offerState.value = _offerState.value.copy(
-                        isPendingPurchase = false,
-                        statusMessage = if (userInitiated) "No previous Eqho Unlimited purchase found on this Google account." else _offerState.value.statusMessage
-                    )
+                    updateLiveOfferState { current ->
+                        current.copy(
+                            isPendingPurchase = false,
+                            statusMessage = if (userInitiated) "No previous Eqho Unlimited purchase found on this Google account." else current.statusMessage
+                        )
+                    }
                 }
             }
         }
     }
 
+    private fun resolveBestOffer(details: ProductDetails): ResolvedStoreOffer? {
+        val rawOffers = details.oneTimePurchaseOfferDetailsList
+            ?.takeIf { it.isNotEmpty() }
+            ?: listOfNotNull(details.oneTimePurchaseOfferDetails)
+        if (rawOffers.isEmpty()) return null
+        val candidates = rawOffers.map { offer ->
+            StoreOneTimeOfferCandidate(
+                purchaseOptionId = offer.purchaseOptionId,
+                offerId = offer.offerId,
+                offerToken = offer.offerToken,
+                formattedPrice = offer.formattedPrice,
+                priceAmountMicros = offer.priceAmountMicros,
+                fullPriceMicros = offer.fullPriceMicros,
+                priceCurrencyCode = offer.priceCurrencyCode,
+                percentageDiscount = offer.discountDisplayInfo?.percentageDiscount,
+                validEndTimeMillis = offer.validTimeWindow?.endTimeMillis,
+                isRental = offer.rentalDetails != null
+            )
+        }
+        return StoreOfferSelector.selectBestBuyOffer(candidates)
+    }
+
     private fun launchBillingFlowInternal(activity: Activity, details: ProductDetails) {
-        val offerToken = (details.oneTimePurchaseOfferDetailsList?.firstOrNull()
-            ?: details.oneTimePurchaseOfferDetails)?.offerToken
+        val resolved = resolveBestOffer(details) ?: cachedResolvedOffer
+        val offerToken = resolved?.offerToken
+            ?: details.oneTimePurchaseOfferDetailsList?.minByOrNull { it.priceAmountMicros }?.offerToken
+            ?: details.oneTimePurchaseOfferDetails?.offerToken
         val productParams = BillingFlowParams.ProductDetailsParams.newBuilder()
             .setProductDetails(details)
             .apply {
@@ -360,24 +477,28 @@ class PlayBillingEntitlementProvider(
             .setProductDetailsParamsList(listOf(productParams))
             .build()
 
-        _offerState.value = _offerState.value.copy(
-            isPurchaseInProgress = true,
-            statusMessage = null
-        )
+        updateLiveOfferState {
+            it.copy(
+                isPurchaseInProgress = true,
+                statusMessage = null
+            )
+        }
 
         val result = billingClient.launchBillingFlow(activity, flowParams)
         if (result.responseCode != BillingClient.BillingResponseCode.OK) {
-            _offerState.value = _offerState.value.copy(
-                isPurchaseInProgress = false,
-                statusMessage = when (result.responseCode) {
-                    BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
-                        queryOwnedPurchasesInternal(userInitiated = true)
-                        "You already own Eqho Unlimited. Restoring now…"
+            updateLiveOfferState {
+                it.copy(
+                    isPurchaseInProgress = false,
+                    statusMessage = when (result.responseCode) {
+                        BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
+                            queryOwnedPurchasesInternal(userInitiated = true)
+                            "You already own Eqho Unlimited. Restoring now…"
+                        }
+                        BillingClient.BillingResponseCode.USER_CANCELED -> null
+                        else -> "Could not start Google Play checkout (code ${result.responseCode})."
                     }
-                    BillingClient.BillingResponseCode.USER_CANCELED -> null
-                    else -> "Could not start Google Play checkout (code ${result.responseCode})."
-                }
-            )
+                )
+            }
         }
     }
 
@@ -399,34 +520,40 @@ class PlayBillingEntitlementProvider(
                 when {
                     purchased != null -> {
                         grantEntitlement(purchased)
-                        _offerState.value = _offerState.value.copy(
-                            isPurchaseInProgress = false,
-                            isPendingPurchase = false,
-                            statusMessage = "Thank you! Eqho Unlimited is unlocked."
-                        )
+                        updateLiveOfferState {
+                            it.copy(
+                                isPurchaseInProgress = false,
+                                isPendingPurchase = false,
+                                statusMessage = "Thank you! Eqho Unlimited is unlocked."
+                            )
+                        }
                     }
                     pending != null -> {
-                        _offerState.value = _offerState.value.copy(
-                            isPurchaseInProgress = false,
-                            isPendingPurchase = true,
-                            statusMessage = "Purchase pending confirmation from Google Play."
-                        )
+                        updateLiveOfferState {
+                            it.copy(
+                                isPurchaseInProgress = false,
+                                isPendingPurchase = true,
+                                statusMessage = "Purchase pending confirmation from Google Play."
+                            )
+                        }
                     }
                     else -> {
-                        _offerState.value = _offerState.value.copy(isPurchaseInProgress = false)
+                        updateLiveOfferState { it.copy(isPurchaseInProgress = false) }
                     }
                 }
             }
 
             BillingClient.BillingResponseCode.USER_CANCELED -> {
-                _offerState.value = _offerState.value.copy(
-                    isPurchaseInProgress = false,
-                    statusMessage = null
-                )
+                updateLiveOfferState {
+                    it.copy(
+                        isPurchaseInProgress = false,
+                        statusMessage = null
+                    )
+                }
             }
 
             BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
-                _offerState.value = _offerState.value.copy(isPurchaseInProgress = false)
+                updateLiveOfferState { it.copy(isPurchaseInProgress = false) }
                 queryOwnedPurchasesInternal(userInitiated = true)
             }
 
@@ -436,10 +563,12 @@ class PlayBillingEntitlementProvider(
                     "Purchase flow error (code=${billingResult.responseCode})",
                     DiagnosticLevel.WARN
                 )
-                _offerState.value = _offerState.value.copy(
-                    isPurchaseInProgress = false,
-                    statusMessage = "Google Play could not complete the purchase. Please try again."
-                )
+                updateLiveOfferState {
+                    it.copy(
+                        isPurchaseInProgress = false,
+                        statusMessage = "Google Play could not complete the purchase. Please try again."
+                    )
+                }
             }
         }
     }
@@ -474,5 +603,9 @@ class PlayBillingEntitlementProvider(
         private const val KEY_PRO_UNLOCKED = "pro_unlocked"
         private const val KEY_ORDER_ID = "verified_order_id"
         private const val KEY_CACHED_PRICE = "cached_formatted_price"
+        private const val KEY_CACHED_FULL_PRICE = "cached_formatted_full_price"
+        private const val KEY_CACHED_DISCOUNT_PERCENT = "cached_discount_percent"
+        private const val KEY_CACHED_OFFER_ID = "cached_offer_id"
+        private const val KEY_CACHED_DISCOUNT_END_MS = "cached_discount_end_ms"
     }
 }

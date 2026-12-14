@@ -2,8 +2,10 @@ package xyz.damt.eqho.entitlement
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class WeeklyQuotaAndBillingTest {
 
@@ -105,5 +107,125 @@ class WeeklyQuotaAndBillingTest {
     fun billingConfigUsesSingleOneTimeProductAnd499LaunchFallback() {
         assertEquals("eqho_unlimited_unlock", EqhoBillingConfig.PRODUCT_ID_UNLIMITED)
         assertEquals("$4.99", EqhoBillingConfig.FALLBACK_PRICE_LABEL)
+    }
+
+    @Test
+    fun storeOfferSelectorAlwaysPicksLaunchDiscountRegardlessOfListOrder() {
+        val baseOption = StoreOneTimeOfferCandidate(
+            purchaseOptionId = "lifetime-unlock",
+            offerId = null,
+            offerToken = "tok_base",
+            formattedPrice = "$6.99",
+            priceAmountMicros = 6_990_000L,
+            fullPriceMicros = null,
+            priceCurrencyCode = "USD"
+        )
+        val launchDiscount = StoreOneTimeOfferCandidate(
+            purchaseOptionId = "lifetime-unlock",
+            offerId = "launch-discount",
+            offerToken = "tok_launch_discount",
+            formattedPrice = "$4.99",
+            priceAmountMicros = 4_990_000L,
+            fullPriceMicros = 6_990_000L,
+            priceCurrencyCode = "USD",
+            validEndTimeMillis = 1_798_761_600_000L
+        )
+
+        // Base option listed FIRST (the exact case where .firstOrNull() would have picked $6.99!)
+        val resolvedBaseFirst = StoreOfferSelector.selectBestBuyOffer(
+            listOf(baseOption, launchDiscount),
+            locale = Locale.US
+        )!!
+        assertEquals("tok_launch_discount", resolvedBaseFirst.offerToken)
+        assertEquals("launch-discount", resolvedBaseFirst.offerId)
+        assertEquals("$4.99", resolvedBaseFirst.formattedPrice)
+        assertEquals("$6.99", resolvedBaseFirst.formattedFullPrice)
+        assertEquals(29, resolvedBaseFirst.discountPercent)
+        assertTrue(resolvedBaseFirst.hasActiveDiscount)
+
+        // Discount listed FIRST -> identical resolution
+        val resolvedDiscountFirst = StoreOfferSelector.selectBestBuyOffer(
+            listOf(launchDiscount, baseOption),
+            locale = Locale.US
+        )!!
+        assertEquals(resolvedBaseFirst, resolvedDiscountFirst)
+    }
+
+    @Test
+    fun storeOfferSelectorReturnsCleanBasePriceWhenDiscountExpires() {
+        val baseOnly = StoreOneTimeOfferCandidate(
+            purchaseOptionId = "lifetime-unlock",
+            offerId = null,
+            offerToken = "tok_base",
+            formattedPrice = "$6.99",
+            priceAmountMicros = 6_990_000L,
+            fullPriceMicros = null,
+            priceCurrencyCode = "USD"
+        )
+
+        val resolved = StoreOfferSelector.selectBestBuyOffer(listOf(baseOnly), locale = Locale.US)!!
+        assertEquals("tok_base", resolved.offerToken)
+        assertNull(resolved.offerId)
+        assertEquals("$6.99", resolved.formattedPrice)
+        assertNull(resolved.formattedFullPrice)
+        assertNull(resolved.discountPercent)
+        assertFalse(resolved.hasActiveDiscount)
+    }
+
+    @Test
+    fun storeOfferSelectorPreservesExactLocalizedPlayFormattingAndIgnoresRentals() {
+        val rental = StoreOneTimeOfferCandidate(
+            purchaseOptionId = "rent-7d",
+            offerId = null,
+            offerToken = "tok_rent",
+            formattedPrice = "49,00 Kč",
+            priceAmountMicros = 49_000_000L,
+            priceCurrencyCode = "CZK",
+            isRental = true
+        )
+        val baseCzk = StoreOneTimeOfferCandidate(
+            purchaseOptionId = "lifetime-unlock",
+            offerId = null,
+            offerToken = "tok_base_czk",
+            formattedPrice = "169,00 Kč",
+            priceAmountMicros = 169_000_000L,
+            priceCurrencyCode = "CZK"
+        )
+        val discountCzk = StoreOneTimeOfferCandidate(
+            purchaseOptionId = "lifetime-unlock",
+            offerId = "launch-discount",
+            offerToken = "tok_disc_czk",
+            formattedPrice = "119,00 Kč",
+            priceAmountMicros = 119_000_000L,
+            fullPriceMicros = 169_000_000L,
+            priceCurrencyCode = "CZK",
+            percentageDiscount = 30
+        )
+
+        val resolved = StoreOfferSelector.selectBestBuyOffer(listOf(rental, baseCzk, discountCzk))!!
+        assertEquals("tok_disc_czk", resolved.offerToken)
+        assertEquals("119,00 Kč", resolved.formattedPrice)
+        assertEquals("169,00 Kč", resolved.formattedFullPrice)
+        assertEquals(30, resolved.discountPercent)
+        assertTrue(resolved.hasActiveDiscount)
+    }
+
+    @Test
+    fun storeOfferSelectorFormatsFullPriceMicrosWhenSiblingBaseOptionNotPresent() {
+        val discountOnly = StoreOneTimeOfferCandidate(
+            purchaseOptionId = "lifetime-unlock",
+            offerId = "launch-discount",
+            offerToken = "tok_disc_only",
+            formattedPrice = "$4.99",
+            priceAmountMicros = 4_990_000L,
+            fullPriceMicros = 6_990_000L,
+            priceCurrencyCode = "USD"
+        )
+
+        val resolved = StoreOfferSelector.selectBestBuyOffer(listOf(discountOnly), locale = Locale.US)!!
+        assertEquals("$4.99", resolved.formattedPrice)
+        assertEquals("$6.99", resolved.formattedFullPrice)
+        assertEquals(29, resolved.discountPercent)
+        assertTrue(resolved.hasActiveDiscount)
     }
 }

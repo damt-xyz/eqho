@@ -63,7 +63,7 @@ import kotlinx.coroutines.delay
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
-import xyz.damt.eqho.entitlement.EqhoBillingConfig
+import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
@@ -86,7 +86,7 @@ fun DictateTab(
         resetsAtMs = 0L,
         usedMs = 0L
     ),
-    formattedUnlockPrice: String = EqhoBillingConfig.FALLBACK_PRICE_LABEL,
+    offerState: BillingOfferState = BillingOfferState(),
     deviceRamMb: Long = EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB,
     languages: List<LanguageInfo>,
     models: List<MobileModelInfo>,
@@ -610,24 +610,49 @@ fun DictateTab(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text(
-                            text = "Pay once · no subscription",
-                            color = colors.textSubtle,
-                            fontSize = 11.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                        Column(
                             modifier = Modifier
                                 .weight(1f)
-                                .padding(end = 8.dp)
-                        )
+                                .padding(end = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                        ) {
+                            Text(
+                                text = if (offerState.hasActiveDiscount) {
+                                    "Launch offer"
+                                } else {
+                                    "One-time unlock"
+                                },
+                                color = if (offerState.hasActiveDiscount) colors.accentLine else colors.textMuted,
+                                fontSize = 11.5.sp,
+                                lineHeight = 15.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "No subscription",
+                                color = colors.textSubtle,
+                                fontSize = 11.sp,
+                                lineHeight = 14.sp,
+                                maxLines = 1
+                            )
+                        }
                         if (weeklyQuota.usedFraction >= 0.75f || weeklyQuota.isLimitReached) {
                             EqhoPrimaryButton(
-                                text = "Unlock · $formattedUnlockPrice",
+                                text = buildUnlockPriceLabel(
+                                    prefix = "Unlock · ",
+                                    offer = offerState,
+                                    strikethroughColor = Color.White.copy(alpha = 0.72f)
+                                ),
                                 onClick = onOpenUpgrade
                             )
                         } else {
                             EqhoSecondaryButton(
-                                text = "Unlock · $formattedUnlockPrice",
+                                text = buildUnlockPriceLabel(
+                                    prefix = "Unlock · ",
+                                    offer = offerState,
+                                    strikethroughColor = colors.textSubtle
+                                ),
                                 onClick = onOpenUpgrade
                             )
                         }

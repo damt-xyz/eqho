@@ -64,6 +64,7 @@ import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.diagnostics.VoiceSelfTestResult
 import xyz.damt.eqho.diagnostics.analyzePcm16Signal
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
 import xyz.damt.eqho.ime.EngineRuntimeManager
@@ -414,10 +415,16 @@ fun DiagnosticsDialog(
                     // Debug-only QA helper for verifying 60 min/week quota & Unlimited unlock live
                     if (BuildConfig.DEBUG && entitlementProvider != null && quotaStore != null) {
                         val debugIsPro by entitlementProvider.isPro.collectAsState()
+                        val debugOffer by entitlementProvider.offerState.collectAsState()
                         val debugQuota by quotaStore.snapshot.collectAsState()
                         EqhoSectionCard(title = "Debug QA · Plan & 60m Quota") {
+                            val offerLine = if (debugOffer.hasActiveDiscount) {
+                                "${debugOffer.formattedPrice} (was ${debugOffer.formattedFullPrice}, ${debugOffer.discountPercent ?: 0}% off)"
+                            } else {
+                                debugOffer.formattedPrice
+                            }
                             Text(
-                                text = "Plan: ${if (debugIsPro) "Unlimited (Pro)" else "Free (60 min / 7d)"} · ${debugQuota.formatUsageSummary()} · ${debugQuota.formatResetLabel(System.currentTimeMillis())}",
+                                text = "Plan: ${if (debugIsPro) "Unlimited (Pro)" else "Free (60 min / 7d)"} · $offerLine · ${debugQuota.formatUsageSummary()}",
                                 color = colors.textMuted,
                                 fontSize = 11.sp,
                                 lineHeight = 16.sp
@@ -444,6 +451,24 @@ fun DiagnosticsDialog(
                                     onClick = {
                                         val nextOverride = !debugIsPro
                                         entitlementProvider.setDebugProOverride(nextOverride)
+                                    }
+                                )
+                                EqhoSecondaryButton(
+                                    text = if (debugOffer.hasActiveDiscount) "Clear Offer Sim" else "Sim Launch Offer",
+                                    onClick = {
+                                        if (debugOffer.hasActiveDiscount) {
+                                            entitlementProvider.setDebugOfferOverride(null)
+                                        } else {
+                                            entitlementProvider.setDebugOfferOverride(
+                                                BillingOfferState(
+                                                    formattedPrice = "$4.99",
+                                                    formattedFullPrice = "$6.99",
+                                                    discountPercent = 29,
+                                                    offerId = "launch-discount",
+                                                    isStoreProductReady = true
+                                                )
+                                            )
+                                        }
                                     }
                                 )
                             }

@@ -230,7 +230,7 @@ fun DashboardScreen(
                     settings = settings,
                     isPro = isPro,
                     weeklyQuota = weeklyQuota,
-                    formattedUnlockPrice = offerState.formattedPrice,
+                    offerState = offerState,
                     deviceRamMb = deviceRamMb,
                     languages = languages,
                     models = models,

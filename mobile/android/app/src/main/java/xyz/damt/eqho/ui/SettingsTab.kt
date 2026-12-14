@@ -625,7 +625,7 @@ fun SettingsTab(
                                 text = when {
                                     BuildConfig.IS_FOSS -> "Free & unlimited · GNU AGPL-3.0"
                                     isPro -> "One-time purchase · unlimited dictation"
-                                    else -> "${weeklyQuota.formatUsageSummary()} · ${weeklyQuota.formatResetLabel(System.currentTimeMillis())}"
+                                    else -> "${weeklyQuota.formatUsageSummary()}\n${weeklyQuota.formatResetLabel(System.currentTimeMillis())}"
                                 },
                                 color = colors.textMuted,
                                 fontSize = 12.sp,
@@ -634,7 +634,11 @@ fun SettingsTab(
                         }
                         if (!isPro && !BuildConfig.IS_FOSS) {
                             EqhoSecondaryButton(
-                                text = "Unlock · ${offerState.formattedPrice}",
+                                text = buildUnlockPriceLabel(
+                                    prefix = "Unlock · ",
+                                    offer = offerState,
+                                    strikethroughColor = colors.textSubtle
+                                ),
                                 onClick = onOpenUpgrade
                             )
                         }

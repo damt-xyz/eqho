@@ -26,7 +26,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -124,6 +126,25 @@ fun UpgradeUnlockDialog(
                         lineHeight = 18.sp,
                         textAlign = TextAlign.Center
                     )
+                    if (!isPro && offer.hasActiveDiscount) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        val discountLabel = offer.discountPercent?.let { pct ->
+                            "Launch offer · $pct% off"
+                        } ?: "Launch offer"
+                        Surface(
+                            shape = RoundedCornerShape(999.dp),
+                            color = colors.canvas,
+                            border = androidx.compose.foundation.BorderStroke(1.dp, colors.accentLine)
+                        ) {
+                            Text(
+                                text = discountLabel,
+                                color = colors.text,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
                 }
 
                 if (!isPro) {
@@ -192,12 +213,17 @@ fun UpgradeUnlockDialog(
                             .height(48.dp)
                     )
                 } else {
+                    val ctaLabel = when {
+                        offer.isPurchaseInProgress -> AnnotatedString("Opening Google Play…")
+                        offer.isPendingPurchase -> AnnotatedString("Purchase pending…")
+                        else -> buildUnlockPriceLabel(
+                            prefix = "Unlock Unlimited · ",
+                            offer = offer,
+                            strikethroughColor = Color.White.copy(alpha = 0.72f)
+                        )
+                    }
                     EqhoPrimaryButton(
-                        text = when {
-                            offer.isPurchaseInProgress -> "Opening Google Play…"
-                            offer.isPendingPurchase -> "Purchase pending…"
-                            else -> "Unlock Unlimited · ${offer.formattedPrice}"
-                        },
+                        text = ctaLabel,
                         enabled = !offer.isPurchaseInProgress && !offer.isPendingPurchase,
                         onClick = {
                             val activity = context.findActivity()
