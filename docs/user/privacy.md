@@ -23,5 +23,6 @@ anonymous usage stats. The open-source build has no billing and no analytics.
 
 Two things differ from the desktop app. The optional accessibility service and the voice keyboard read the focused
 text box in memory only, to place your words at the cursor. And when Eqho cannot insert text directly, it leaves the
-dictated text on the clipboard as plain text. Details are in the
+dictated text on the clipboard as plain text. While analytics sharing is on, Settings shows your anonymous ID with
+a Copy button and a Request deletion button. Details are in the
 [Android section of the privacy policy](https://eqho.damt.xyz/privacy/#android).

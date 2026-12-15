@@ -200,7 +200,7 @@
   "privacy.android.billing.p1": "The Google Play version includes 60 minutes of dictation a week for free, counted on your phone in a 7-day cycle that starts with your first dictation. A single one-time purchase removes the limit. There are no subscriptions and no ads. The count never leaves your phone, apart from the optional analytics event that you reached the limit. The open-source build has no limit.",
   "privacy.android.delete.title": "Deleting your data",
   "privacy.android.delete.p1": "Everything Eqho stores is on your phone. In Eqho you can delete history entries (they stay in Recently Deleted for the days you set, then are erased), delete transcribed-file entries, and remove voice models. To remove everything at once, open Android Settings → Apps → Eqho → Storage and tap Clear storage, or uninstall Eqho.",
-  "privacy.android.delete.p2": "Eqho has no account, so there is nothing to delete on a server. Anonymous analytics are covered under Your choices in the analytics section above.",
+  "privacy.android.delete.p2": "Eqho has no account, so there is nothing to delete on a server. For anonymous analytics, use Request deletion in Settings, described under Your choices in the analytics section above.",
   "privacy.ai.title": "Development & generative AI disclosure",
   "privacy.ai.p1": "Eqho is designed, directed, tested, and maintained by **damt.xyz** with extensive use of generative AI tools, from start to finish: most of the application code and tests, the documentation, packaging and build automation, this website, the store listing and other marketing materials, and ongoing maintenance.",
   "privacy.ai.p2": "This applies strictly to how Eqho is developed and marketed. When you run Eqho, no cloud AI or generative language model is called — speech recognition runs locally via `whisper.cpp` on your own hardware, and text formatting is deterministic.",
@@ -290,7 +290,7 @@
   "privacy.usage.pcHeading": "On your PC",
   "privacy.usage.pcBody": "While sharing is on, Eqho keeps the random ID as {key} in its {file}. Turning sharing off clears it.",
   "privacy.usage.phoneHeading": "On your phone",
-  "privacy.usage.phoneBody": "While sharing is on, Eqho keeps the random ID as {key} in its private app settings, which other apps cannot read. Turning sharing off clears it.",
+  "privacy.usage.phoneBody": "While sharing is on, Eqho keeps the random ID as {key} in its private app settings, which other apps cannot read, and shows it in Settings so you can ask for deletion. Turning sharing off clears it.",
   "privacy.usage.choicesHeading": "Your choices",
   "privacy.usage.platformDesktop": "Desktop:",
   "privacy.usage.platformAndroid": "Android:",
@@ -299,7 +299,7 @@
   "privacy.usage.stopAndroidBody": "Turn off {switch} in Eqho's Settings (the last step of first-run setup asks the same question). Nothing more is sent, and the random ID is cleared from your phone. The open-source build has no analytics to turn off.",
   "privacy.usage.deleteTitle": "Delete what was sent, or ask a question",
   "privacy.usage.deleteBody": "Email {support} with your anonymous ID, the {key} value in {file}. Send it before you turn sharing off: once the ID is cleared, the data can no longer be linked to you, not even by us.",
-  "privacy.usage.deleteAndroidBody": "The Android app doesn't show your anonymous ID, so a request for specific events can't be matched to you, not even by us. Turning sharing off clears the ID on your phone, and from then on everything already sent is anonymous to us for good. Events are deleted automatically after 2 years. Questions are welcome at {support}.",
+  "privacy.usage.deleteAndroidBody": "In the Android app, open Settings while sharing is on. It shows your anonymous ID with a Copy button, and a Request deletion button that opens an email to {support} with the ID filled in. Do this before you turn sharing off: once the ID is cleared, the data can no longer be linked to you, not even by us.",
   "privacy.usage.rightsHeading": "Legal basis and your rights",
-  "privacy.usage.rightsBody": "We process this data only with your consent, and you can withdraw it at any time by turning the switch off. You can ask what we hold for your anonymous ID, ask us to delete it, and complain to your data protection authority. The desktop app lets you find that ID yourself; the Android app does not show it, so see Your choices below. Contact: {support}"
+  "privacy.usage.rightsBody": "We process this data only with your consent, and you can withdraw it at any time by turning the switch off. You can ask what we hold for your anonymous ID, ask us to delete it, and complain to your data protection authority. Both apps let you find that ID yourself: the desktop app in its settings file, the Android app in Settings. Contact: {support}"
 }

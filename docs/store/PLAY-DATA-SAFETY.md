@@ -14,7 +14,7 @@ In-app link target for the Android part: `https://eqho.damt.xyz/privacy/#android
 |---|---|---|
 | Collects or shares any required user data types? | Yes | Only the optional analytics below. |
 | Data encrypted in transit? | Yes | HTTPS to `eu.i.posthog.com` only. |
-| Users can request data deletion? | No | The anonymous ID is never shown in the app, so a request cannot be matched to a person; turning sharing off clears it, events auto-delete after 2 years. The policy says exactly this. There are no accounts, so the account-deletion rules do not apply. |
+| Users can request data deletion? | Yes | Settings shows the anonymous ID with Copy and Request deletion (opens an email to support@damt.xyz with the ID). Events also auto-delete after 2 years. The policy says exactly this. |
 | Data shared with third parties? | No | PostHog (EU) only stores and processes events on our behalf (a service provider), which Google does not count as sharing. |
 
 Data types to declare, all **collected, optional (user can turn it off), purpose: Analytics, not shared**:
