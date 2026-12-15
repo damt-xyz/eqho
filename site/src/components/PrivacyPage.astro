@@ -1,56 +1,128 @@
 ---
-import { SUPPORT_EMAIL } from '../lib/site';
+import { SUPPORT_EMAIL, REPO_URL } from '../lib/site';
 import { ANALYTICS_OPT_IN } from '../lib/features';
 import UsageAnalytics from './UsageAnalytics.astro';
 import { t, tRich } from '../lib/i18n';
 interface Props { lang: string }
 const { lang } = Astro.props;
-const mail = { link: { href: `mailto:${SUPPORT_EMAIL}`, text: SUPPORT_EMAIL } };
+// Named links the policy text can use as {link}, {hf}, {gp}, {repo}.
+const links = {
+  link: { href: `mailto:${SUPPORT_EMAIL}`, text: SUPPORT_EMAIL },
+  hf: { href: 'https://huggingface.co/privacy', text: 'privacy policy' },
+  gp: { href: 'https://policies.google.com/privacy', text: "Google's privacy policy" },
+  repo: { href: REPO_URL, text: 'source repository' },
+};
 // Each block is [kind, key]; kind p = paragraph, ul = list of keys.
 type Block = ['p', string] | ['ul', string[]];
+type Section = { id: string; key: string; blocks: Block[] };
 // i18n-keys: privacy.mic.title privacy.mic.p1 privacy.mic.p2
 // i18n-keys: privacy.files.title privacy.files.p1 privacy.files.li1 privacy.files.li2 privacy.files.li3 privacy.files.li4 privacy.files.li5 privacy.files.p2
 // i18n-keys: privacy.network.title privacy.network.intro privacy.network.introNoAnalytics privacy.network.li1 privacy.network.li2 privacy.network.analytics privacy.network.analyticsLink
 // i18n-keys: privacy.clipboard.title privacy.clipboard.p1 privacy.ai.title privacy.ai.p1 privacy.ai.p2 privacy.ai.p3
-// i18n-keys: privacy.lede privacy.ledeAnalytics
-// i18n-keys: privacy.site.title privacy.site.p1 privacy.site.p2
-const sections: { id: string; blocks: Block[] }[] = [
-  { id: 'mic', blocks: [['p', 'p1'], ['p', 'p2']] },
-  { id: 'files', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5']], ['p', 'p2']] },
+// i18n-keys: privacy.lede privacy.ledeAnalytics privacy.scope privacy.updated
+// i18n-keys: privacy.nav.label privacy.nav.analytics privacy.nav.desktop privacy.nav.android privacy.nav.contact
+// i18n-keys: privacy.desktop.group privacy.desktop.note privacy.android.group privacy.android.note
+// i18n-keys: privacy.android.mic.title privacy.android.mic.p1 privacy.android.mic.p2 privacy.android.mic.p3
+// i18n-keys: privacy.android.perms.title privacy.android.perms.p1 privacy.android.perms.li1 privacy.android.perms.li2 privacy.android.perms.li3 privacy.android.perms.li4 privacy.android.perms.li5 privacy.android.perms.p2
+// i18n-keys: privacy.android.access.title privacy.android.access.p1 privacy.android.access.p2 privacy.android.access.p3
+// i18n-keys: privacy.android.ime.title privacy.android.ime.p1 privacy.android.clip.title privacy.android.clip.p1 privacy.android.clip.p2
+// i18n-keys: privacy.android.files.title privacy.android.files.p1 privacy.android.files.li1 privacy.android.files.li2 privacy.android.files.li3 privacy.android.files.li4 privacy.android.files.li5 privacy.android.files.li6 privacy.android.files.p2
+// i18n-keys: privacy.android.network.title privacy.android.network.p1 privacy.android.network.li1 privacy.android.network.li2 privacy.android.network.li3
+// i18n-keys: privacy.android.billing.title privacy.android.billing.p1 privacy.android.delete.title privacy.android.delete.p1 privacy.android.delete.p2
+// i18n-keys: privacy.children.title privacy.children.p1 privacy.changes.title privacy.changes.p1
+// i18n-keys: privacy.site.title privacy.site.dev privacy.site.p1 privacy.site.p2
+const desktop: Section[] = [
+  { id: 'mic', key: 'mic', blocks: [['p', 'p1'], ['p', 'p2']] },
+  { id: 'files', key: 'files', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5']], ['p', 'p2']] },
   {
     id: 'network',
+    key: 'network',
     blocks: [
       ['p', ANALYTICS_OPT_IN ? 'intro' : 'introNoAnalytics'],
       ['ul', ANALYTICS_OPT_IN ? ['li1', 'li2', 'analytics'] : ['li1', 'li2']],
     ],
   },
-  { id: 'clipboard', blocks: [['p', 'p1']] },
-  { id: 'ai', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
-  { id: 'site', blocks: [['p', 'p1'], ['p', 'p2']] },
+  { id: 'clipboard', key: 'clipboard', blocks: [['p', 'p1']] },
 ];
-const r = (id: string, k: string) => tRich(lang, `privacy.${id}.${k}`, mail);
+const android: Section[] = [
+  { id: 'android-mic', key: 'android.mic', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
+  { id: 'android-perms', key: 'android.perms', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5']], ['p', 'p2']] },
+  { id: 'android-access', key: 'android.access', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
+  { id: 'android-ime', key: 'android.ime', blocks: [['p', 'p1']] },
+  { id: 'android-clipboard', key: 'android.clip', blocks: [['p', 'p1'], ['p', 'p2']] },
+  { id: 'android-files', key: 'android.files', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5', 'li6']], ['p', 'p2']] },
+  { id: 'android-network', key: 'android.network', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3']]] },
+  { id: 'android-billing', key: 'android.billing', blocks: [['p', 'p1']] },
+  { id: 'android-delete', key: 'android.delete', blocks: [['p', 'p1'], ['p', 'p2']] },
+];
+const shared: Section[] = [
+  { id: 'ai', key: 'ai', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
+  { id: 'children', key: 'children', blocks: [['p', 'p1']] },
+  { id: 'changes', key: 'changes', blocks: [['p', 'p1']] },
+  { id: 'site', key: 'site', blocks: [['p', 'dev'], ['p', 'p1'], ['p', 'p2']] },
+];
+// A group with a title is a platform part (its sections are h3); the last group is shared by all platforms.
+const groups: { id?: string; title?: string; note?: string; sections: Section[] }[] = [
+  { id: 'desktop', title: 'privacy.desktop.group', note: 'privacy.desktop.note', sections: desktop },
+  { id: 'android', title: 'privacy.android.group', note: 'privacy.android.note', sections: android },
+  { sections: shared },
+];
+const r = (key: string, k: string) => tRich(lang, `privacy.${key}.${k}`, links);
 ---
 <div class="doc">
   <header class="doc-head">
     <h1>{t(lang, 'privacy.title')}</h1>
     <p class="lede">{t(lang, ANALYTICS_OPT_IN ? 'privacy.ledeAnalytics' : 'privacy.lede')}</p>
+    <p class="scope muted">{t(lang, 'privacy.scope')}</p>
+    <nav class="jump" aria-label={t(lang, 'privacy.nav.label')}>
+      <ul>
+        {ANALYTICS_OPT_IN && <li><a href="#usage-analytics">{t(lang, 'privacy.nav.analytics')}</a></li>}
+        <li><a href="#desktop">{t(lang, 'privacy.nav.desktop')}</a></li>
+        <li><a href="#android">{t(lang, 'privacy.nav.android')}</a></li>
+        <li><a href="#site">{t(lang, 'privacy.nav.contact')}</a></li>
+      </ul>
+    </nav>
   </header>
   {ANALYTICS_OPT_IN && <UsageAnalytics lang={lang} filesId="files" />}
-  {sections.map((s) => (
-    <section class="doc-sec" id={s.id}>
-      <h2>{t(lang, `privacy.${s.id}.title`)}</h2>
-      <div class="body">
-        {s.blocks.map((b) =>
-          b[0] === 'p' ? <p set:html={r(s.id, b[1])} /> : <ul>{b[1].map((k) => k === 'analytics'
-            ? <li><span set:html={r(s.id, k)} /> <a href="#usage-analytics">{t(lang, 'privacy.network.analyticsLink')}</a></li>
-            : <li set:html={r(s.id, k)} />)}</ul>
-        )}
-      </div>
-    </section>
+  {groups.map((g) => (
+    <div class="doc-group" id={g.id}>
+      {g.title && g.note && (
+        <div class="group-head">
+          <h2 class="group-title">{t(lang, g.title)}</h2>
+          <p class="group-note">{t(lang, g.note)}</p>
+        </div>
+      )}
+      {g.sections.map((s) => (
+        <section class="doc-sec" id={s.id}>
+          {g.title ? <h3>{t(lang, `privacy.${s.key}.title`)}</h3> : <h2>{t(lang, `privacy.${s.key}.title`)}</h2>}
+          <div class="body">
+            {s.blocks.map((b) =>
+              b[0] === 'p' ? <p set:html={r(s.key, b[1])} /> : <ul>{b[1].map((k) => k === 'analytics'
+                ? <li><span set:html={r(s.key, k)} /> <a href="#usage-analytics">{t(lang, 'privacy.network.analyticsLink')}</a></li>
+                : <li set:html={r(s.key, k)} />)}</ul>
+            )}
+          </div>
+        </section>
+      ))}
+    </div>
   ))}
   <p class="updated muted">{t(lang, 'privacy.updated')}</p>
 </div>
 
 <style>
+  .scope { max-width: 66ch; margin-block-start: 12px; font-size: 0.9375rem; }
+  .jump ul { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  .jump a {
+    display: inline-block; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px;
+    font-size: 0.875rem; color: var(--muted); text-decoration: none;
+  }
+  .jump a:hover { color: var(--text); border-color: var(--muted); }
+  .doc-group { scroll-margin-block-start: 80px; }
+  .group-head { display: flex; flex-direction: column; gap: 6px; border-block-start: 1px solid var(--line); padding-block: 32px 0; }
+  .group-head > * { max-width: 68ch; }
+  .group-title { font-size: clamp(1.35rem, 1rem + 1vw, 1.9rem); }
+  .group-note { color: var(--muted); }
+  .group-head + .doc-sec { margin-block-start: 24px; }
+  .doc-sec h3 { font-size: 1.125rem; letter-spacing: -0.01em; }
   .updated { border-block-start: 1px solid var(--line); padding-block-start: 24px; font-size: 0.875rem; }
 </style>
