@@ -1579,7 +1579,7 @@ private fun PageAnalyticsOptIn() {
             WelcomeFeatureRow(
                 icon = { EqhoChartBarIcon(tint = colors.accentLine, size = 18.dp) },
                 title = "Shared anonymously",
-                subtitle = "App version, phone memory tier and CPU type, models and languages used, dictation and file lengths, and unlock-screen taps."
+                subtitle = "App version, phone memory tier and CPU type, models and languages used, dictation and file lengths and formats, whether inserting text failed, and free-limit and unlock events. Full list in the privacy policy."
             )
             HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
             WelcomeFeatureRow(

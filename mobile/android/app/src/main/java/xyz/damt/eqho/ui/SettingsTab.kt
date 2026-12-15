@@ -29,6 +29,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -60,6 +61,7 @@ import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
 import xyz.damt.eqho.ime.EngineRuntimeManager
 import xyz.damt.eqho.theme.LocalEqhoColors
+import kotlinx.coroutines.delay
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -522,6 +524,13 @@ fun SettingsTab(
 
                         if (settings.analyticsEnabled && settings.analyticsDistinctId.isNotBlank()) {
                             val anonymousId = settings.analyticsDistinctId
+                            var idCopied by remember { mutableStateOf(false) }
+                            LaunchedEffect(idCopied) {
+                                if (idCopied) {
+                                    delay(2000)
+                                    idCopied = false
+                                }
+                            }
                             val copyIdToClipboard = {
                                 runCatching {
                                     val clipboard =
@@ -529,7 +538,7 @@ fun SettingsTab(
                                     clipboard.setPrimaryClip(
                                         ClipData.newPlainText("Eqho anonymous ID", anonymousId)
                                     )
-                                }
+                                }.isSuccess.also { if (it) idCopied = true }
                             }
 
                             Spacer(modifier = Modifier.height(11.dp))
@@ -551,7 +560,7 @@ fun SettingsTab(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 EqhoSecondaryButton(
-                                    text = "Copy",
+                                    text = if (idCopied) "Copied" else "Copy",
                                     onClick = { copyIdToClipboard() },
                                     modifier = Modifier.weight(1f)
                                 )
@@ -561,14 +570,18 @@ fun SettingsTab(
                                         val mailto = DeletionRequest.mailtoUri(anonymousId)
                                         val launched = mailto != null && runCatching {
                                             context.startActivity(
-                                                Intent(Intent.ACTION_SENDTO, mailto.toUri())
+                                                Intent(Intent.ACTION_SENDTO, mailto.toUri()).apply {
+                                                    putExtra(Intent.EXTRA_EMAIL, arrayOf(DeletionRequest.SUPPORT_EMAIL))
+                                                    putExtra(Intent.EXTRA_SUBJECT, DeletionRequest.subject())
+                                                    putExtra(Intent.EXTRA_TEXT, DeletionRequest.body(anonymousId))
+                                                }
                                             )
                                         }.isSuccess
                                         if (!launched) {
-                                            copyIdToClipboard()
+                                            val copied = copyIdToClipboard()
                                             Toast.makeText(
                                                 context,
-                                                "No email app found. ID copied.",
+                                                if (copied) "No email app found. ID copied." else "No email app found.",
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         }
