@@ -144,7 +144,8 @@ private fun escapeJsonString(s: String): String {
 
 /**
  * Build the PostHog /capture/ JSON payload with stateless, IP-free privacy flags.
- * Caller cannot override mandatory "$process_person_profile": false and "$ip": null.
+ * Caller cannot override mandatory "$process_person_profile": false, "$ip": null and "$geoip_disable": true
+ * (same flags as desktop rust/crates/damt-app/src/analytics.rs).
  */
 fun buildCapturePayload(
     apiKey: String,
@@ -156,10 +157,10 @@ fun buildCapturePayload(
     sb.append("{\"api_key\":").append(escapeJsonString(apiKey))
     sb.append(",\"event\":").append(escapeJsonString(event))
     sb.append(",\"distinct_id\":").append(escapeJsonString(distinctId))
-    sb.append(",\"properties\":{\"\$process_person_profile\":false,\"\$ip\":null")
+    sb.append(",\"properties\":{\"\$process_person_profile\":false,\"\$geoip_disable\":true,\"\$ip\":null")
 
     for ((k, v) in props) {
-        if (k == "\$process_person_profile" || k == "\$ip") {
+        if (k == "\$process_person_profile" || k == "\$ip" || k == "\$geoip_disable") {
             continue
         }
         sb.append(',')

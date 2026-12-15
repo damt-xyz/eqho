@@ -87,12 +87,15 @@ class EqhoAnalyticsTest {
                 "note" to AnalyticsProp.from("line1\n\"quoted\"\\end"),
                 // Caller attempt to override privacy flags must be blocked:
                 "\$ip" to AnalyticsProp.from("1.2.3.4"),
-                "\$process_person_profile" to AnalyticsProp.from(true)
+                "\$process_person_profile" to AnalyticsProp.from(true),
+                "\$geoip_disable" to AnalyticsProp.from(false)
             )
         )
 
         assertTrue(json.contains("\"\$process_person_profile\":false"))
         assertTrue(json.contains("\"\$ip\":null"))
+        assertTrue(json.contains("\"\$geoip_disable\":true"))
+        assertFalse(json.contains("\"\$geoip_disable\":false"))
         assertFalse(json.contains("1.2.3.4"))
         assertTrue(json.contains("\"model\":\"small.en-q5\""))
         assertTrue(json.contains("\"threads\":8"))
