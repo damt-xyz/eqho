@@ -1,6 +1,10 @@
 package xyz.damt.eqho.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
+import android.widget.Toast
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +41,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -47,6 +52,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.R
+import xyz.damt.eqho.analytics.DeletionRequest
 import xyz.damt.eqho.data.DictationTriggerMode
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.ThemeMode
@@ -513,6 +519,70 @@ fun SettingsTab(
                             checked = settings.analyticsEnabled,
                             onCheckedChange = onAnalyticsOptInChanged
                         )
+
+                        if (settings.analyticsEnabled && settings.analyticsDistinctId.isNotBlank()) {
+                            val anonymousId = settings.analyticsDistinctId
+                            val copyIdToClipboard = {
+                                runCatching {
+                                    val clipboard =
+                                        context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    clipboard.setPrimaryClip(
+                                        ClipData.newPlainText("Eqho anonymous ID", anonymousId)
+                                    )
+                                }
+                            }
+
+                            Spacer(modifier = Modifier.height(11.dp))
+                            Text(
+                                text = "Your anonymous ID",
+                                color = colors.text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                            Text(
+                                text = anonymousId,
+                                color = colors.textMuted,
+                                fontSize = 12.sp,
+                                fontFamily = FontFamily.Monospace
+                            )
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                EqhoSecondaryButton(
+                                    text = "Copy",
+                                    onClick = { copyIdToClipboard() },
+                                    modifier = Modifier.weight(1f)
+                                )
+                                EqhoSecondaryButton(
+                                    text = "Request deletion",
+                                    onClick = {
+                                        val mailto = DeletionRequest.mailtoUri(anonymousId)
+                                        val launched = mailto != null && runCatching {
+                                            context.startActivity(
+                                                Intent(Intent.ACTION_SENDTO, mailto.toUri())
+                                            )
+                                        }.isSuccess
+                                        if (!launched) {
+                                            copyIdToClipboard()
+                                            Toast.makeText(
+                                                context,
+                                                "No email app found. ID copied.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    },
+                                    modifier = Modifier.weight(1f)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Text(
+                                text = "Turning sharing off clears this ID, so request deletion first.",
+                                color = colors.textMuted,
+                                fontSize = 12.sp
+                            )
+                        }
                     }
                     Spacer(modifier = Modifier.height(6.dp))
                     Row(
