@@ -40,19 +40,63 @@ const fields: [string[], string[], string][] = [
   [['skipped'], ['false'], 'skipped'],
   [['volume_duck'], ['true'], 'volumeDuck'],
 ];
+// Android (Google Play version): the events and fields exactly as mobile/android/.../analytics sends them.
+// i18n-keys: privacy.usage.a.started privacy.usage.a.onboarding privacy.usage.a.model privacy.usage.a.dictation privacy.usage.a.file
+// i18n-keys: privacy.usage.a.quota privacy.usage.a.upgrade privacy.usage.a.purchaseStart privacy.usage.a.purchaseDone privacy.usage.a.restore
+const androidEvents: [string, string][] = [
+  ['started', 'app_started'], ['onboarding', 'onboarding_completed'], ['model', 'model_downloaded'],
+  ['dictation', 'dictation_completed'], ['file', 'audio_file_transcribed'], ['quota', 'weekly_quota_reached'],
+  ['upgrade', 'upgrade_dialog_opened'], ['purchaseStart', 'purchase_started'], ['purchaseDone', 'purchase_completed'],
+  ['restore', 'purchase_restore_tapped'],
+];
+// i18n-keys: privacy.usage.f.aDistinctId privacy.usage.f.aEdition privacy.usage.f.aOs privacy.usage.f.aHardwareTier privacy.usage.f.source
+// i18n-keys: privacy.usage.f.durationMs privacy.usage.f.pasteFailed privacy.usage.f.format privacy.usage.f.durationSec privacy.usage.f.chunks
+// i18n-keys: privacy.usage.f.trigger privacy.usage.f.productId
+const androidFields: [string[], string[], string][] = [
+  [['distinct_id'], ['3f1c9a52-…'], 'aDistinctId'],
+  [['$process_person_profile'], ['false'], 'personProfile'],
+  [['$geoip_disable'], ['true'], 'geoip'],
+  [['$ip'], ['null'], 'ip'],
+  [['app'], ['eqho'], 'app'],
+  [['app_version'], ['0.1.19'], 'appVersion'],
+  [['edition'], ['play'], 'aEdition'],
+  [['os'], ['android'], 'aOs'],
+  [['arch'], ['aarch64'], 'arch'],
+  [['hardware_tier'], ['mid'], 'aHardwareTier'],
+  [['source'], ['keyboard'], 'source'],
+  [['model'], ['small-q5'], 'model'],
+  [['language'], ['en'], 'language'],
+  [['duration_ms'], ['4200'], 'durationMs'],
+  [['paste_failed'], ['false'], 'pasteFailed'],
+  [['format'], ['mp3'], 'format'],
+  [['duration_sec'], ['95'], 'durationSec'],
+  [['chunks'], ['4'], 'chunks'],
+  [['trigger'], ['quota_limit'], 'trigger'],
+  [['product_id'], ['eqho_unlimited_unlock'], 'productId'],
+];
+// i18n-keys: privacy.usage.table.caption privacy.usage.table.captionAndroid privacy.usage.commonNote privacy.usage.commonNoteAndroid
+const tables = [
+  { caption: 'privacy.usage.table.caption', rows: fields, note: 'privacy.usage.commonNote' },
+  { caption: 'privacy.usage.table.captionAndroid', rows: androidFields, note: 'privacy.usage.commonNoteAndroid' },
+];
 const codes = (list: string[]) => list.map(code).join(', ');
 const cols = { field: t(lang, 'privacy.usage.table.field'), example: t(lang, 'privacy.usage.table.example'), meaning: t(lang, 'privacy.usage.table.meaning') };
-// i18n-keys: privacy.usage.howBody privacy.usage.whereBody privacy.usage.pcBody privacy.usage.rightsBody privacy.usage.neverBody privacy.usage.stopBody privacy.usage.deleteBody
-// i18n-keys: privacy.usage.howHeading privacy.usage.whereHeading privacy.usage.pcHeading privacy.usage.rightsHeading
+// i18n-keys: privacy.usage.scope privacy.usage.e.desktopLabel privacy.usage.e.androidLabel privacy.usage.platformDesktop privacy.usage.platformAndroid
+// i18n-keys: privacy.usage.howBody privacy.usage.whereBody privacy.usage.pcBody privacy.usage.phoneBody privacy.usage.rightsBody privacy.usage.neverBody
+// i18n-keys: privacy.usage.stopBody privacy.usage.stopAndroidBody privacy.usage.deleteBody privacy.usage.deleteAndroidBody
+// i18n-keys: privacy.usage.howHeading privacy.usage.whereHeading privacy.usage.pcHeading privacy.usage.phoneHeading privacy.usage.rightsHeading
 const cards: [string, string][] = [
   ['how', u('howBody', { host: code('eu.i.posthog.com') })],
   ['where', u('whereBody', { retention: escHtml(t(lang, 'privacy.usage.retention')) })],
   ['pc', u('pcBody', { key, file })],
+  ['phone', u('phoneBody', { key })],
   ['rights', u('rightsBody', { support })],
 ];
+const plat = (p: 'Desktop' | 'Android') => `${strong(t(lang, `privacy.usage.platform${p}`))} `;
 ---
 <article class="usage" id="usage-analytics" aria-labelledby="usage-analytics-h">
   <h2 id="usage-analytics-h" class="usage-title">{t(lang, 'privacy.usage.heading')}</h2>
+  <p class="usage-scope">{t(lang, 'privacy.usage.scope')}</p>
   <div class="usage-plain">
     <p class="eyebrow">{t(lang, 'privacy.usage.plainLabel')}</p>
     <p class="plain-text">{t(lang, 'privacy.usage.plain')}</p>
@@ -65,23 +109,32 @@ const cards: [string, string][] = [
     </div>
     <div class="usage-block">
       <h3>{t(lang, 'privacy.usage.eventsHeading')}</h3>
+      <p class="plat-label">{t(lang, 'privacy.usage.e.desktopLabel')}</p>
       <ul class="usage-list">
         {events.map(([k, name]) => <li set:html={u(`e.${k}`, { name: code(name) })} />)}
       </ul>
-      <table class="field-table">
-        <caption>{t(lang, 'privacy.usage.table.caption')}</caption>
-        <thead><tr><th scope="col">{cols.field}</th><th scope="col">{cols.example}</th><th scope="col">{cols.meaning}</th></tr></thead>
-        <tbody>
-          {fields.map(([f, ex, k]) => (
-            <tr>
-              <th scope="row" data-label={cols.field}><span class="cell" set:html={codes(f)} /></th>
-              <td data-label={cols.example}><span class="cell" set:html={codes(ex)} /></td>
-              <td data-label={cols.meaning}><span class="cell">{t(lang, `privacy.usage.f.${k}`)}</span></td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p>{t(lang, 'privacy.usage.commonNote')}</p>
+      <p class="plat-label">{t(lang, 'privacy.usage.e.androidLabel')}</p>
+      <ul class="usage-list">
+        {androidEvents.map(([k, name]) => <li set:html={u(`a.${k}`, { name: code(name) })} />)}
+      </ul>
+      {tables.map((tb) => (
+        <>
+          <table class="field-table">
+            <caption>{t(lang, tb.caption)}</caption>
+            <thead><tr><th scope="col">{cols.field}</th><th scope="col">{cols.example}</th><th scope="col">{cols.meaning}</th></tr></thead>
+            <tbody>
+              {tb.rows.map(([f, ex, k]) => (
+                <tr>
+                  <th scope="row" data-label={cols.field}><span class="cell" set:html={codes(f)} /></th>
+                  <td data-label={cols.example}><span class="cell" set:html={codes(ex)} /></td>
+                  <td data-label={cols.meaning}><span class="cell">{t(lang, `privacy.usage.f.${k}`)}</span></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p>{t(lang, tb.note)}</p>
+        </>
+      ))}
       <h3 class="never-head">{t(lang, 'privacy.usage.neverHeading')}</h3>
       <p set:html={u('neverBody')} />
     </div>
@@ -100,11 +153,13 @@ const cards: [string, string][] = [
     <ul class="choice-list">
       <li>
         <strong class="choice-title">{t(lang, 'privacy.usage.stopTitle')}</strong>
-        <p set:html={u('stopBody', { switch: strong('Share Anonymous Usage Analytics'), path: strong('Settings → Data & Storage') })} />
+        <p set:html={plat('Desktop') + u('stopBody', { switch: strong('Share Anonymous Usage Analytics'), path: strong('Settings → Data & Storage') })} />
+        <p set:html={plat('Android') + u('stopAndroidBody', { switch: strong('Anonymous Analytics') })} />
       </li>
       <li>
         <strong class="choice-title">{t(lang, 'privacy.usage.deleteTitle')}</strong>
-        <p set:html={u('deleteBody', { support, key, file })} />
+        <p set:html={plat('Desktop') + u('deleteBody', { support, key, file })} />
+        <p set:html={plat('Android') + u('deleteAndroidBody', { support })} />
       </li>
     </ul>
   </section>
@@ -117,6 +172,9 @@ const cards: [string, string][] = [
   }
   .usage p, .usage li, .usage td { color: var(--muted); }
   .usage-title { font-size: clamp(1.35rem, 1rem + 1vw, 1.9rem); }
+  .usage-scope { max-width: 68ch; }
+  .plat-label { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); margin-block-start: 6px; }
+  .choice-list li p + p { margin-block-start: 6px; }
   .usage-plain { max-width: 68ch; padding-block: 14px; padding-inline: 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
   .eyebrow { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--accent); margin-block-end: 4px; }
   .usage .plain-text { font-size: 1.0625rem; line-height: 1.6; color: var(--text); }

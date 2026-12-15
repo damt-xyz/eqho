@@ -14,3 +14,14 @@ Eqho uses the network only to:
 
 Your settings, history, logs and models stay on your computer; [Install and uninstall](install.md) lists where. The
 full [privacy policy](https://eqho.damt.xyz/privacy/) is on the website.
+
+## Eqho for Android
+
+Android works the same way: speech recognition runs on the phone and there is no account. It uses the network to
+download a voice model and, in the Google Play version only, for Google Play billing and (only if you opt in)
+anonymous usage stats. The open-source build has no billing and no analytics.
+
+Two things differ from the desktop app. The optional accessibility service and the voice keyboard read the focused
+text box in memory only, to place your words at the cursor. And when Eqho cannot insert text directly, it leaves the
+dictated text on the clipboard as plain text. Details are in the
+[Android section of the privacy policy](https://eqho.damt.xyz/privacy/#android).
