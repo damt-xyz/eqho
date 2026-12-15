@@ -2,7 +2,6 @@
 //! zero-focus-stealing searchable 99-language popup menu, and rounded translucent panel.
 
 use std::cell::Cell;
-use std::collections::HashMap;
 use std::ffi::c_void;
 use std::ptr::{copy_nonoverlapping, null_mut};
 use std::sync::{Arc, mpsc};
@@ -551,8 +550,6 @@ struct OverlayState {
     rx: mpsc::Receiver<OverlayCmd>,
     config: OverlayConfig,
     on_action: Option<OverlayActionCallback>,
-    flag_provider: Option<FlagBitmapProvider>,
-    flag_cache: HashMap<String, Option<(u32, u32, Vec<u8>)>>,
     pill_hwnd: HWND,
     panel_hwnd: HWND,
     bar_hwnd: HWND,
@@ -638,22 +635,6 @@ struct OverlayState {
 }
 
 impl OverlayState {
-    fn get_flag(&mut self, code: &str) -> Option<(u32, u32, Vec<u8>)> {
-        let key = code.trim().to_ascii_lowercase();
-        if key.is_empty() {
-            return None;
-        }
-        if let Some(cached) = self.flag_cache.get(&key) {
-            return cached.clone();
-        }
-        let fetched = self
-            .flag_provider
-            .as_ref()
-            .and_then(|provider| provider(&key));
-        self.flag_cache.insert(key, fetched.clone());
-        fetched
-    }
-
     fn emit_action(&self, action: OverlayAction) {
         if let Some(cb) = self.on_action.as_ref().map(Arc::clone) {
             cb(action);
@@ -2171,20 +2152,8 @@ impl OverlayState {
         let active_code = self.config.language.trim().to_ascii_lowercase();
         let has_query = !self.search_query.is_empty();
 
-        // Pre-fetch visible grid flags and recent chip flags into cache before borrowing canvases.
         let start_idx = self.list_scroll.saturating_mul(layout.cols);
         let visible_cap = layout.visible_rows.saturating_mul(layout.cols);
-        let end_idx = (start_idx + visible_cap).min(filtered.len());
-        let mut row_flags: Vec<Option<(u32, u32, Vec<u8>)>> =
-            Vec::with_capacity(end_idx.saturating_sub(start_idx));
-        for entry in filtered.iter().skip(start_idx).take(visible_cap) {
-            row_flags.push(self.get_flag(entry.code));
-        }
-        let mut recent_flags: Vec<Option<(u32, u32, Vec<u8>)>> =
-            Vec::with_capacity(layout.recent_strip.chips.len());
-        for chip in &layout.recent_strip.chips {
-            recent_flags.push(self.get_flag(&chip.code));
-        }
 
         // Outer rounded card matching Eqho's 14px UI card radius with Apple Liquid Glass backdrop.
         let mut drew_glass = false;
@@ -2324,32 +2293,8 @@ impl OverlayState {
                         .fill_rounded_rect(cell_rect, 6.0, theme.row_hover_bg, None);
                 }
 
-                // Flag bitmap or crisp 2-letter code fallback.
-                let name_x =
-                    if let Some((fw, fh, rgba)) = row_flags.get(vis_idx).and_then(|o| o.as_ref()) {
-                        let flag_rect = LocalRect::new(cell_rect.x + 6, cell_rect.y + 8, 18, 12);
-                        self.popup_canvas
-                            .blit_flag_rgba(flag_rect, *fw, *fh, rgba, theme.flag_rim);
-                        flag_rect.right() + 6
-                    } else {
-                        let badge_rect = LocalRect::new(cell_rect.x + 6, cell_rect.y + 6, 22, 16);
-                        self.popup_canvas.fill_rounded_rect(
-                            badge_rect,
-                            4.0,
-                            theme.chip_bg,
-                            Some(theme.bar_border),
-                        );
-                        let code_upper = underbar::format_language_code(entry.code);
-                        self.text_mask.draw_text_into_canvas(
-                            &mut self.popup_canvas,
-                            &code_upper,
-                            badge_rect,
-                            self.ui_fonts.chip_regular,
-                            theme.text_muted,
-                            DT_CENTER,
-                        );
-                        badge_rect.right() + 5
-                    };
+                // Clean text-only language label inside each grid cell.
+                let name_x = cell_rect.x + 10;
 
                 let name_right = star_rect.x - 2;
                 let name_w = (name_right - name_x).max(1) as u32;
@@ -2445,45 +2390,18 @@ impl OverlayState {
                     .fill_rounded_rect(chip_rect, 6.0, bg, border);
 
                 let code_upper = underbar::format_language_code(&chip.code);
-                if let Some((fw, fh, rgba)) = recent_flags.get(idx).and_then(|o| o.as_ref()) {
-                    // Center `[14×10 flag] [4px] [code]` cleanly inside the chip.
-                    let content_w = 14 + 4 + 20;
-                    let start_x = chip_rect.x + ((chip_rect.width as i32 - content_w) / 2).max(4);
-                    let flag_rect = LocalRect::new(start_x, 6, 14, 10);
-                    self.strip_canvas
-                        .blit_flag_rgba(flag_rect, *fw, *fh, rgba, theme.flag_rim);
-                    let label_rect = LocalRect::new(
-                        flag_rect.right() + 4,
-                        0,
-                        (chip_rect.right() - (flag_rect.right() + 4) - 2).max(1) as u32,
-                        chip_rect.height,
-                    );
-                    self.text_mask.draw_text_into_canvas(
-                        &mut self.strip_canvas,
-                        &code_upper,
-                        label_rect,
-                        self.ui_fonts.chip_regular,
-                        if is_active {
-                            theme.accent_text
-                        } else {
-                            theme.text_primary
-                        },
-                        DT_LEFT,
-                    );
-                } else {
-                    self.text_mask.draw_text_into_canvas(
-                        &mut self.strip_canvas,
-                        &code_upper,
-                        chip_rect,
-                        self.ui_fonts.chip_regular,
-                        if is_active {
-                            theme.accent_text
-                        } else {
-                            theme.text_primary
-                        },
-                        DT_CENTER,
-                    );
-                }
+                self.text_mask.draw_text_into_canvas(
+                    &mut self.strip_canvas,
+                    &code_upper,
+                    chip_rect,
+                    self.ui_fonts.chip_regular,
+                    if is_active {
+                        theme.accent_text
+                    } else {
+                        theme.text_primary
+                    },
+                    DT_CENTER,
+                );
             }
 
             let fade_l = if strip.show_left_fade {
@@ -2913,7 +2831,7 @@ fn query_primary_work_area() -> WorkArea {
 fn run_overlay_thread(
     config: OverlayConfig,
     on_action: Option<OverlayActionCallback>,
-    flag_provider: Option<FlagBitmapProvider>,
+    _flag_provider: Option<FlagBitmapProvider>,
     rx: mpsc::Receiver<OverlayCmd>,
     ready_tx: mpsc::SyncSender<Result<isize, String>>,
 ) {
@@ -3164,8 +3082,6 @@ fn run_overlay_thread(
         rx,
         config,
         on_action,
-        flag_provider,
-        flag_cache: HashMap::new(),
         pill_hwnd,
         panel_hwnd,
         bar_hwnd,

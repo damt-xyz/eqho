@@ -35,7 +35,7 @@ Optional 100% offline Local AI Proofread:
 21 curated dictation-grade languages:
 • 17 tuned GPU and CPU languages: English, Spanish, German, Italian, Portuguese, French, Dutch, Polish, Russian, Ukrainian, Bulgarian, Slovak, Mandarin, Japanese, Korean, Vietnamese, and Indonesian
 • 4 strong GPU-recommended languages: Arabic, Turkish, Malay, and Finnish
-• Switch languages mid-dictation in a clean 3-column menu with vector flags, live search, recent chips, and starred Favorite languages synced to the top
+• Switch languages mid-dictation in a clean text-only 3-column menu with live search, recent chips, and starred Favorite languages synced to the top
 
 Thoughtful details for daily use:
 • Batch mode (paste cleanly when you stop) or Live mode (deliver phrase by phrase while speaking)
@@ -61,7 +61,7 @@ Calm, 100% offline voice-to-text dictation for Windows. Press Alt+Q, speak, and 
 - 100% offline speech recognition on your PC (Vulkan GPU + fast ONNX CPU models)
 - Optional 100% offline Local AI Proofread (Light Fix or Clear & Concise) with original text preserved in History
 - Smart PC-spec model recommendations across NVIDIA, AMD, Intel GPUs and CPU-only laptops
-- 21 curated dictation-grade languages with vector flags, live search, and starred Favorites
+- 21 curated dictation-grade languages with clean text-only pickers, live search, and starred Favorites
 - Hover-reveal or pinnable under-pill bar with silent cancel, language grid, and quick controls
 - Batch mode (paste on stop) or Live mode (deliver phrase by phrase)
 - Never steals keyboard focus and auto-resumes seamlessly if you click away and click back
@@ -116,7 +116,7 @@ voice to text · offline dictation · speech to text · voice typing · local wh
 
 ## Screenshots Plan (3840x2160 & 1920x1080)
 1. **01: Press Alt+Q Anywhere:** *"Speak anywhere. It just types."* (Eqho tray monogram, live Liquid Glass preview, iridescent listening pill, under-pill bar, 100% offline, no account, 15-day free trial).
-2. **02: Quick Floating Controls:** *"Switch across 21 curated languages with starred Favorites"* (Listening pill, under-pill bar, 3-column language picker with vector SVG flags & favorite stars).
+2. **02: Quick Floating Controls:** *"Switch across 21 curated languages with starred Favorites"* (Listening pill, under-pill bar, clean text-only 3-column language picker with favorite stars).
 3. **03: Local AI Proofread:** *"Clean up typos and self-corrections 100% offline"* (AI Proofread toggle, Light Fix / Clear & Concise, and History `Proofread | Original` comparison switch).
 4. **04: Fast Local Models:** *"Fast on your GPU or any laptop CPU"* (Models tab showing GPU Vulkan + CPU ONNX cards, 3-way grouping, and inline Model Details).
 5. **05: Private & Never Lost:** *"Private by design. Never lose a word."* (History with Model & Time filters, Recently Deleted Trash, and auto-resuming focus recovery).

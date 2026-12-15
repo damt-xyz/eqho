@@ -32,7 +32,7 @@ use eqho_engine::{DictationCoordinator, DictationSessionStats, UiEventSink};
 use eqho_host::downloader::{download_ggml_model_cancellable, download_proofread_model_cancellable};
 use eqho_host::{HostError, ModelHost, ModelHostConfig, ProofreadHost, ProofreadHostConfig};
 use eqho_overlay::{
-    FlagBitmapProvider, OverlayAction, OverlayActionCallback, OverlayConfig, OverlayHandle,
+    OverlayAction, OverlayActionCallback, OverlayConfig, OverlayHandle,
 };
 use eqho_platform::{
     AudioBackend, AudioDeviceInfo, AudioStreamHandle, ClipboardService, GpuProbe, MemoryProbe,
@@ -53,7 +53,7 @@ use eqho_ui::{
     onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
-    render_flag_rgba, split_model_cards, status_summary_title, sync_export_targets_with_icons,
+    split_model_cards, status_summary_title, sync_export_targets_with_icons,
     sync_overlay_settings_to_window, theme_mode_key, transcribe_language_code_for_index,
     transcribe_language_hint, transcribe_model_index_for_key, transcribe_model_key_for_index,
     ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
@@ -5336,12 +5336,10 @@ pub fn run_desktop_app(
                 });
         })
     };
-    let flag_provider: FlagBitmapProvider = Arc::new(render_flag_rgba);
-
     let overlay = Arc::new(OverlayHandle::start_with_callbacks(
         OverlayConfig::from_settings(&settings, is_dark),
         Some(on_action),
-        Some(flag_provider),
+        None,
     ));
     let _ = overlay_slot.set(Arc::clone(&overlay));
 

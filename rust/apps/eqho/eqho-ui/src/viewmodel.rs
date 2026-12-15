@@ -23,7 +23,6 @@ use eqho_core::settings::{
 };
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::flags::flag_image_for_language;
 use crate::{
     DashboardWindow, ExportTargetItem, HistoryRowItem, LanguageOption, ModelCardItem,
     OnboardingModelOption, QualityOption, Theme,
@@ -1603,7 +1602,7 @@ pub fn transcribe_language_hint(model_key: &str, lang_code: &str) -> String {
     }
 }
 
-/// Build Slint `LanguageOption` rows with crisp country flags for all 21 verified languages,
+/// Build Slint `LanguageOption` rows (clean text-only) for all 21 verified languages,
 /// with starred `favorites` pinned at the top.
 pub fn build_language_options_with_favorites(favorites: &[String]) -> Vec<LanguageOption> {
     ordered_languages_with_favorites(favorites)
@@ -1615,14 +1614,14 @@ pub fn build_language_options_with_favorites(favorites: &[String]) -> Vec<Langua
             LanguageOption {
                 code: e.code.into(),
                 label: e.name.into(),
-                flag: flag_image_for_language(e.code),
+                flag: slint::Image::default(),
                 is_favorite,
             }
         })
         .collect()
 }
 
-/// Build Slint `LanguageOption` rows with crisp country flags for all 21 verified languages.
+/// Build Slint `LanguageOption` rows (clean text-only) for all 21 verified languages.
 pub fn build_language_options() -> Vec<LanguageOption> {
     build_language_options_with_favorites(&[])
 }

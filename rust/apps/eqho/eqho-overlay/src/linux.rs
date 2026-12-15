@@ -12,7 +12,6 @@
 //! `override_redirect = 1` so hovering or clicking overlay controls never steals keyboard focus
 //! from the user's active application. Degrades silently to no-op when `$DISPLAY` is absent.
 
-use std::collections::HashMap;
 use std::ffi::{CString, c_char, c_int, c_long, c_uchar, c_uint, c_ulong, c_void};
 use std::ptr::{null, null_mut};
 use std::sync::{Arc, OnceLock, mpsc};
@@ -1164,8 +1163,6 @@ struct LinuxOverlayState {
 
     config: OverlayConfig,
     on_action: Option<OverlayActionCallback>,
-    flag_provider: Option<FlagBitmapProvider>,
-    flag_cache: HashMap<String, Option<(u32, u32, Vec<u8>)>>,
 
     dpi_scale: f64,
     active_work_area: WorkArea,
@@ -1231,19 +1228,6 @@ struct LinuxOverlayState {
 }
 
 impl LinuxOverlayState {
-    fn get_flag(&mut self, code: &str) -> Option<(u32, u32, Vec<u8>)> {
-        let key = code.trim().to_ascii_lowercase();
-        if key.is_empty() {
-            return None;
-        }
-        if let Some(cached) = self.flag_cache.get(&key) {
-            return cached.clone();
-        }
-        let fetched = self.flag_provider.as_ref().and_then(|p| p(&key));
-        self.flag_cache.insert(key, fetched.clone());
-        fetched
-    }
-
     fn emit_action(&self, action: OverlayAction) {
         if let Some(cb) = self.on_action.as_ref().map(Arc::clone) {
             cb(action);
@@ -2131,17 +2115,6 @@ impl LinuxOverlayState {
 
         let start_idx = self.list_scroll.saturating_mul(layout.cols);
         let visible_cap = layout.visible_rows.saturating_mul(layout.cols);
-        let end_idx = (start_idx + visible_cap).min(filtered.len());
-        let mut row_flags: Vec<Option<(u32, u32, Vec<u8>)>> =
-            Vec::with_capacity(end_idx.saturating_sub(start_idx));
-        for entry in filtered.iter().skip(start_idx).take(visible_cap) {
-            row_flags.push(self.get_flag(entry.code));
-        }
-        let mut recent_flags: Vec<Option<(u32, u32, Vec<u8>)>> =
-            Vec::with_capacity(layout.recent_strip.chips.len());
-        for chip in &layout.recent_strip.chips {
-            recent_flags.push(self.get_flag(&chip.code));
-        }
 
         self.popup_logical_canvas.reset(layout.width, layout.height);
 
@@ -2259,34 +2232,7 @@ impl LinuxOverlayState {
                     );
                 }
 
-                let name_x =
-                    if let Some((fw, fh, rgba)) = row_flags.get(vis_idx).and_then(|o| o.as_ref()) {
-                        let flag_rect = LocalRect::new(cell_rect.x + 6, cell_rect.y + 8, 18, 12);
-                        self.popup_logical_canvas.blit_flag_rgba(
-                            flag_rect,
-                            *fw,
-                            *fh,
-                            rgba,
-                            theme.flag_rim,
-                        );
-                        flag_rect.right() + 6
-                    } else {
-                        let badge_rect = LocalRect::new(cell_rect.x + 6, cell_rect.y + 6, 22, 16);
-                        self.popup_logical_canvas.fill_rounded_rect(
-                            badge_rect,
-                            4.0,
-                            theme.chip_bg,
-                            Some(theme.bar_border),
-                        );
-                        owned_texts.push((
-                            underbar::format_language_code(entry.code),
-                            badge_rect,
-                            10,
-                            theme.text_muted,
-                            TextAlign::Center,
-                        ));
-                        badge_rect.right() + 5
-                    };
+                let name_x = cell_rect.x + 10;
 
                 let name_w = (star_rect.x - 2 - name_x).max(1) as u32;
                 let name_rect = LocalRect::new(name_x, cell_rect.y, name_w, cell_rect.height);
@@ -2418,22 +2364,7 @@ impl LinuxOverlayState {
                 } else {
                     theme.text_primary
                 };
-                if let Some((fw, fh, rgba)) = recent_flags.get(idx).and_then(|o| o.as_ref()) {
-                    let content_w = 14 + 4 + 20;
-                    let start_x = chip_rect.x + ((chip_rect.width as i32 - content_w) / 2).max(4);
-                    let flag_rect = LocalRect::new(start_x, 6, 14, 10);
-                    self.strip_logical_canvas
-                        .blit_flag_rgba(flag_rect, *fw, *fh, rgba, theme.flag_rim);
-                    let label_rect = LocalRect::new(
-                        flag_rect.right() + 4,
-                        0,
-                        (chip_rect.right() - (flag_rect.right() + 4) - 2).max(1) as u32,
-                        chip_rect.height,
-                    );
-                    strip_texts.push((code_upper, label_rect, fg, TextAlign::Left));
-                } else {
-                    strip_texts.push((code_upper, chip_rect, fg, TextAlign::Center));
-                }
+                strip_texts.push((code_upper, chip_rect, fg, TextAlign::Center));
             }
 
             let sx = f64::from(phys.width) / f64::from(layout.width.max(1));
@@ -3323,7 +3254,7 @@ impl LinuxOverlayState {
 fn run_linux_overlay_thread(
     config: OverlayConfig,
     on_action: Option<OverlayActionCallback>,
-    flag_provider: Option<FlagBitmapProvider>,
+    _flag_provider: Option<FlagBitmapProvider>,
     rx: mpsc::Receiver<LinuxOverlayCmd>,
 ) {
     let Some(api) = X11OverlayApi::load() else {
@@ -3417,8 +3348,6 @@ fn run_linux_overlay_thread(
             recovery_gc,
             config,
             on_action,
-            flag_provider,
-            flag_cache: HashMap::new(),
             dpi_scale: 1.0,
             active_work_area: zero_area,
             pill_rect: zero_rect,

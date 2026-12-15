@@ -1039,7 +1039,7 @@ export component TourCard inherits Rectangle {
     }
 }
 
-// Language dropdown displaying a crisp 21x14 country flag before each language name.
+// Searchable language dropdown displaying clean text-only language names with starred favorites.
 export component FlagDropdown inherits Rectangle {
     in property <[LanguageOption]> model: [];
     in-out property <int> current-index: 0;
@@ -1167,19 +1167,6 @@ export component FlagDropdown inherits Rectangle {
             spacing: 8px;
             horizontal-stretch: 1;
             alignment: start;
-
-            if root.current-index >= 0 && root.current-index < root.model.length
-                && root.model[root.current-index].flag.width > 0 : VerticalLayout {
-                alignment: center;
-                Image {
-                    source: root.model[root.current-index].flag;
-                    width: 21px;
-                    height: 14px;
-                    image-fit: contain;
-                    image-rendering: smooth;
-                    accessible-role: none;
-                }
-            }
 
             Text {
                 text: root.current-index >= 0 && root.current-index < root.model.length
@@ -1429,22 +1416,9 @@ export component FlagDropdown inherits Rectangle {
                                     }
 
                                     HorizontalLayout {
-                                        padding-left: 8px;
+                                        padding-left: 10px;
                                         padding-right: 6px;
                                         spacing: 8px;
-
-                                        if item.flag.width > 0 : VerticalLayout {
-                                            alignment: center;
-                                            horizontal-stretch: 0;
-                                            Image {
-                                                source: item.flag;
-                                                width: 21px;
-                                                height: 14px;
-                                                image-fit: contain;
-                                                image-rendering: smooth;
-                                                accessible-role: none;
-                                            }
-                                        }
 
                                         Text {
                                             text: item.label;

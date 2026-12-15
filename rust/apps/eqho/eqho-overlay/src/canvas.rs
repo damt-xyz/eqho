@@ -363,6 +363,7 @@ impl PremulCanvas {
 
     /// Downsample and blit a straight-RGBA8 flag bitmap (`src_w × src_h`) into `dst` with
     /// crisp box-filter averaging, `2px` rounded corners, and a subtle hairline rim.
+    #[allow(dead_code)]
     pub(crate) fn blit_flag_rgba(
         &mut self,
         dst: LocalRect,

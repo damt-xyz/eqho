@@ -1,6 +1,6 @@
 // 6-Step First-Time Onboarding View:
 //   Step 1: Welcome
-//   Step 2: Language picker with 21x14 full-color country flags
+//   Step 2: Language picker (clean text-only list with search and favorites)
 //   Step 3: Microphone picker + Refresh devices + live level bar
 //   Step 4: Curated light-to-heavy model picker + clickable blob/main Hugging Face link (↗)
 //   Step 5: Exclusive checkmarked audio ducking choice (always one checked)
@@ -348,7 +348,7 @@ export component OnboardingView inherits Rectangle {
                     }
                 }
 
-                // Step 2 (index 1): Language with country flags
+                // Step 2 (index 1): Language picker
                 if root.step == 1 : VerticalLayout {
                     spacing: Theme.space-12;
                     Text {
