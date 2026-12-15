@@ -13,8 +13,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -46,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -56,10 +59,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import xyz.damt.eqho.data.DictationTriggerMode
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
@@ -70,10 +76,9 @@ import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.DesktopIridescentWavePill
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.overlay.PillSideActionCircle
-import xyz.damt.eqho.theme.EqhoNoticeBanner
-import xyz.damt.eqho.theme.EqhoSectionCard
-import xyz.damt.eqho.theme.EqhoSeverity
+import xyz.damt.eqho.theme.EqhoSegmentedControl
 import xyz.damt.eqho.theme.LocalEqhoColors
+import xyz.damt.eqho.ui.status.SetupChecklistCard
 import java.util.Locale
 
 @Composable
@@ -156,257 +161,121 @@ fun DictateTab(
 
     val floatingToggleChecked = isOverlayRunning ||
         (settings.floatingPillEnabled && readiness.canDrawOverlays && readiness.isAccessibilityEnabled)
+    var showPillHint by remember { mutableStateOf(!settings.dictatePillHintDismissed) }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(start = 16.dp, end = 16.dp, top = 10.dp),
+            .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // Concise blockers ONLY when missing mic or model
-        if (!readiness.hasMicPermission) {
-            EqhoNoticeBanner(
-                severity = EqhoSeverity.WARNING,
-                title = "Microphone access",
-                body = "Needed for offline dictation.",
-                action = {
-                    EqhoPrimaryButton(
-                        text = "Allow",
-                        onClick = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) }
-                    )
-                }
+        val setupIncomplete = !readiness.hasMicPermission || !anyModelInstalled
+
+        // 1. FINISH SETUP (replaces the old notice banners; gone once both steps are done)
+        if (setupIncomplete) {
+            val setupModel = activeModel ?: models.firstOrNull { it.recommended } ?: models.firstOrNull()
+            val setupDownloadPercent = downloadingPair?.second?.let { progress ->
+                if (progress.status == ModelDownloadStatus.QUEUED) 0 else progress.progressPercent
+            }
+            SetupChecklistCard(
+                micAllowed = readiness.hasMicPermission,
+                modelInstalled = anyModelInstalled,
+                downloadingPercent = setupDownloadPercent,
+                modelSizeMb = (setupModel?.sizeMb ?: 0L).toInt(),
+                onAllowMic = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                onDownloadModel = { setupModel?.let(onDownloadModel) },
+                onChooseAnotherModel = { showModelDialog = true }
             )
         }
 
-        if (!anyModelInstalled) {
-            if (downloadingPair != null) {
-                val (downloadingModel, progress) = downloadingPair
-                EqhoNoticeBanner(
-                    severity = EqhoSeverity.INFO,
-                    title = "Downloading ${downloadingModel.name}",
-                    body = "${progress.progressPercent}%",
-                    action = {
-                        EqhoLinearProgressBar(
-                            progressFraction = if (progress.status == ModelDownloadStatus.QUEUED) 0.05f else progress.progressPercent / 100f
-                        )
-                    }
-                )
-            } else {
-                val targetModel = activeModel ?: models.firstOrNull { it.recommended } ?: models.firstOrNull()
-                EqhoNoticeBanner(
-                    severity = EqhoSeverity.WARNING,
-                    title = "No model installed",
-                    body = "Download one offline model to begin.",
-                    action = {
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (targetModel != null) {
-                                EqhoPrimaryButton(
-                                    text = "Download (${targetModel.sizeMb} MB)",
-                                    onClick = { onDownloadModel(targetModel) }
-                                )
-                            }
-                            EqhoSecondaryButton(
-                                text = "Models",
-                                onClick = { onNavigateToTab(DashboardTab.MODELS) }
-                            )
-                        }
-                    }
+        // 2. SCRATCHPAD (dimmed and read-only until setup is done)
+        DictateCard(
+            title = "Scratchpad",
+            dimmed = setupIncomplete,
+            trailing = {
+                Text(
+                    text = "Clear",
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable { scratchpadText = "" }
+                        .padding(horizontal = 8.dp, vertical = 2.dp)
                 )
             }
-        }
-
-        // 1. FLOATING PILL (Exact Desktop SectionCard: header integrated inside card)
-        EqhoSectionCard(title = "Floating Pill") {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                            Text(
-                                text = "Floating Button",
-                                color = colors.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "Shows only with keyboard",
-                                color = colors.textMuted,
-                                fontSize = 12.sp
-                            )
-                        }
-                        EqhoSwitchControl(
-                            checked = floatingToggleChecked,
-                            onCheckedChange = { enabled ->
-                                if (enabled) {
-                                    when {
-                                        !readiness.canDrawOverlays -> openOverlayPermissionSettings(context)
-                                        !readiness.hasMicPermission -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                        !readiness.isAccessibilityEnabled -> {
-                                            onUpdateSettings { it.copy(floatingPillEnabled = true, floatingBubbleOnlyWhenTyping = true) }
-                                            showAccessibilityDisclosure = true
-                                        }
-                                        else -> {
-                                            onUpdateSettings { it.copy(floatingPillEnabled = true, floatingBubbleOnlyWhenTyping = true) }
-                                            EqhoOverlayService.startBubble(context)
-                                        }
-                                    }
-                                } else {
-                                    onUpdateSettings { it.copy(floatingPillEnabled = false) }
-                                    EqhoOverlayService.stop(context)
-                                }
-                            }
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 78.dp)
+                ) {
+                    if (scratchpadText.isEmpty()) {
+                        Text(
+                            text = "Tap to test dictation...",
+                            color = colors.textSubtle,
+                            fontSize = 14.sp
                         )
                     }
-
-                    // Interactive visual stage showing exact pill + X / Check controls (tap to preview live)
-                    val stageShape = RoundedCornerShape(8.dp)
-                    val previewBars = remember {
-                        listOf(0.28f, 0.56f, 0.80f, 0.62f, 0.88f, 0.64f, 0.42f, 0.74f, 0.50f, 0.34f)
-                    }
-                    Box(
+                    BasicTextField(
+                        value = scratchpadText,
+                        onValueChange = { scratchpadText = it },
+                        enabled = !setupIncomplete,
+                        textStyle = TextStyle(
+                            color = colors.text,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp
+                        ),
+                        cursorBrush = SolidColor(colors.accentLine),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(stageShape)
-                            .background(if (colors.isDark) colors.canvas else colors.surfaceTertiary)
-                            .border(1.dp, colors.borderSubtle, stageShape)
-                            .clickable {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
-                                when {
-                                    !readiness.canDrawOverlays -> openOverlayPermissionSettings(context)
-                                    !readiness.hasMicPermission -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                    else -> EqhoOverlayService.startQuickDictation(context)
-                                }
-                            }
-                            .padding(horizontal = 12.dp, vertical = 14.dp),
-                        contentAlignment = Alignment.Center
+                            .heightIn(min = 78.dp)
+                    )
+                }
+                if (setupIncomplete) {
+                    Text(
+                        text = "Available after setup.",
+                        color = colors.textSubtle,
+                        fontSize = 12.sp
+                    )
+                }
+                if (scratchpadText.isNotEmpty()) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            val tileShape = RoundedCornerShape(12.dp)
-                            val previewBtnBg = if (colors.isDark) Color(0xFF06070A) else Color(0xFFFFFFFF)
-                            val previewBtnBorder = if (colors.isDark) Color(0xFF343742) else Color(0xFFCED4E0)
-                            Surface(
-                                modifier = Modifier
-                                    .size(44.dp)
-                                    .border(1.dp, previewBtnBorder, tileShape),
-                                shape = tileShape,
-                                color = previewBtnBg
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    EqhoBrandMark(modifier = Modifier.size(24.dp), contentDescription = null)
+                        EqhoSecondaryButton(
+                            text = if (copiedFeedback) "Copied" else "Copy",
+                            compact = true,
+                            onClick = {
+                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                clipboard?.setPrimaryClip(ClipData.newPlainText("Eqho Scratchpad", scratchpadText))
+                                copiedFeedback = true
+                            },
+                            leadingIcon = {
+                                if (copiedFeedback) {
+                                    EqhoCheckIcon(tint = colors.accentLine, size = 13.dp)
+                                } else {
+                                    EqhoCopyIcon(tint = colors.textMuted, size = 13.dp)
                                 }
                             }
-
-                            val arrowColor = colors.textSubtle
-                            Canvas(
-                                modifier = Modifier
-                                    .width(16.dp)
-                                    .height(10.dp)
-                            ) {
-                                val cy = size.height / 2f
-                                drawLine(
-                                    color = arrowColor,
-                                    start = Offset(0f, cy),
-                                    end = Offset(size.width - 3.dp.toPx(), cy),
-                                    strokeWidth = 1.3.dp.toPx(),
-                                    pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 4f), 0f),
-                                    cap = StrokeCap.Round
-                                )
-                                val tipX = size.width - 1.dp.toPx()
-                                drawLine(
-                                    color = arrowColor,
-                                    start = Offset(tipX - 3.5.dp.toPx(), cy - 3.dp.toPx()),
-                                    end = Offset(tipX, cy),
-                                    strokeWidth = 1.3.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                                drawLine(
-                                    color = arrowColor,
-                                    start = Offset(tipX - 3.5.dp.toPx(), cy + 3.dp.toPx()),
-                                    end = Offset(tipX, cy),
-                                    strokeWidth = 1.3.dp.toPx(),
-                                    cap = StrokeCap.Round
-                                )
-                            }
-
-                            DesktopIridescentWavePill(
-                                bars = previewBars,
-                                isDark = colors.isDark,
-                                level = 0.55f,
-                                pillWidth = 92.dp,
-                                pillHeight = 46.dp
-                            )
-
-                            PillSideActionCircle(
-                                background = previewBtnBg,
-                                borderColor = previewBtnBorder,
-                                visualSize = 36.dp,
-                                touchSize = 38.dp,
-                                onClick = {}
-                            ) {
-                                EqhoCancelIcon(
-                                    tint = if (colors.isDark) Color(0xFFD0D5E0) else Color(0xFF4B4F58),
-                                    modifier = Modifier.size(12.dp)
-                                )
-                            }
-
-                            PillSideActionCircle(
-                                background = previewBtnBg,
-                                borderColor = previewBtnBorder,
-                                visualSize = 36.dp,
-                                touchSize = 38.dp,
-                                onClick = {}
-                            ) {
-                                EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
-                            }
-                        }
+                        )
                     }
-
-                    // Single compact permission row ONLY when Overlay or Auto-Insert is still needed
-                    if (!readiness.canDrawOverlays || !readiness.isAccessibilityEnabled) {
-                        HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                Text(
-                                    text = if (!readiness.canDrawOverlays) "Overlay permission" else "Auto-Insert",
-                                    color = colors.text,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                                Text(
-                                    text = if (!readiness.canDrawOverlays) "Draw above keyboard" else "Keyboard trigger & live insert",
-                                    color = colors.textMuted,
-                                    fontSize = 11.sp
-                                )
-                            }
-                            EqhoSecondaryButton(
-                                text = "Enable",
-                                onClick = {
-                                    if (!readiness.canDrawOverlays) {
-                                        openOverlayPermissionSettings(context)
-                                    } else {
-                                        showAccessibilityDisclosure = true
-                                    }
-                                }
-                            )
-                        }
-                    }
+                }
             }
         }
 
-        // 2. SPEECH (Exact Desktop SectionCard: header inside card + horizontal label/control rows)
-        EqhoSectionCard(title = "Speech") {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                // Language row (same horizontal row as Desktop `tab_general.slint`)
+        // 3. SPEECH
+        DictateCard(title = "Speech") {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -415,7 +284,7 @@ fun DictateTab(
                     Text(
                         text = "Language",
                         color = colors.text,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier.width(74.dp)
                     )
@@ -460,40 +329,26 @@ fun DictateTab(
                     }
                 }
 
-                // Model row (same horizontal row; opens inline ModelSelectorDialog right in place)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.width(74.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            Text(
-                                text = "Model",
-                                color = colors.text,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            if (suitabilityWarning != null) {
-                                EqhoWarningTriangleIcon(tint = colors.warning, size = 13.dp)
-                            }
-                        }
-                        val modelBorder = if (suitabilityWarning != null) {
-                            colors.warning.copy(alpha = 0.65f)
-                        } else {
-                            colors.borderSubtle
-                        }
+                        Text(
+                            text = "Model",
+                            color = colors.text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            modifier = Modifier.width(74.dp)
+                        )
                         Row(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(10.dp))
                                 .background(colors.surfaceTertiary)
-                                .border(0.8.dp, modelBorder, RoundedCornerShape(10.dp))
+                                .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp))
                                 .clickable {
                                     EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                     showModelDialog = true
@@ -503,8 +358,11 @@ fun DictateTab(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = activeModel?.name ?: effectiveModelKey,
-                                color = colors.text,
+                                text = when {
+                                    !anyModelInstalled -> "No model yet"
+                                    else -> activeModel?.name ?: effectiveModelKey
+                                },
+                                color = if (anyModelInstalled) colors.text else colors.textMuted,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
@@ -522,16 +380,17 @@ fun DictateTab(
                     if (suitabilityWarning != null) {
                         Text(
                             text = suitabilityWarning.body,
-                            color = colors.warning,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp,
+                            color = colors.textMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            style = TextStyle(lineBreak = LineBreak.Paragraph),
                             modifier = Modifier.padding(start = 84.dp)
                         )
                     }
                 }
 
-                // Live Streaming toggle (unified with Settings -> Dictation; replaces cryptic Live | Batch)
                 HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -544,19 +403,21 @@ fun DictateTab(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "Live Streaming",
+                            text = "Live streaming",
                             color = colors.text,
-                            fontSize = 13.sp,
+                            fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = if (settings.streamingClausesEnabled) {
                                 "Words appear as you speak"
                             } else {
-                                "Insert full text after tapping ✓"
+                                "Insert full text after tapping the check"
                             },
                             color = colors.textMuted,
-                            fontSize = 11.sp
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            style = TextStyle(lineBreak = LineBreak.Paragraph)
                         )
                     }
                     EqhoSwitchControl(
@@ -569,83 +430,191 @@ fun DictateTab(
             }
         }
 
-        // 2b. WEEKLY ALLOWANCE (shown cleanly for free tier; hidden completely once Unlimited is unlocked)
-        if (!isPro) {
-            EqhoSectionCard(title = "Weekly Allowance") {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (weeklyQuota.isLimitReached) {
-                                EqhoWarningTriangleIcon(tint = colors.warning, size = 14.dp)
+        // 4. FLOATING BUTTON
+        DictateCard(
+            title = "Floating button",
+            trailing = if (!showPillHint) {
+                {
+                    Text(
+                        text = "How it works",
+                        color = colors.accentLine,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable {
+                                showPillHint = true
+                                onUpdateSettings { it.copy(dictatePillHintDismissed = false) }
                             }
-                            Text(
-                                text = weeklyQuota.formatUsageSummary(),
-                                color = if (weeklyQuota.isLimitReached) colors.warning else colors.text,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                        Text(
-                            text = weeklyQuota.formatResetLabel(System.currentTimeMillis()),
-                            color = colors.textMuted,
-                            fontSize = 11.sp,
-                            maxLines = 1
+                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                    )
+                }
+            } else {
+                null
+            }
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                DictateRow(
+                    title = "Floating button",
+                    helper = "Shows only while you type",
+                    trailing = {
+                        EqhoSwitchControl(
+                            checked = floatingToggleChecked,
+                            onCheckedChange = { enabled ->
+                                if (enabled) {
+                                    when {
+                                        !readiness.canDrawOverlays -> openOverlayPermissionSettings(context)
+                                        !readiness.hasMicPermission -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                        !readiness.isAccessibilityEnabled -> {
+                                            onUpdateSettings { it.copy(floatingPillEnabled = true, floatingBubbleOnlyWhenTyping = true) }
+                                            showAccessibilityDisclosure = true
+                                        }
+                                        else -> {
+                                            onUpdateSettings { it.copy(floatingPillEnabled = true, floatingBubbleOnlyWhenTyping = true) }
+                                            EqhoOverlayService.startBubble(context)
+                                        }
+                                    }
+                                } else {
+                                    onUpdateSettings { it.copy(floatingPillEnabled = false) }
+                                    EqhoOverlayService.stop(context)
+                                }
+                            }
                         )
                     }
+                )
 
-                    EqhoLinearProgressBar(
-                        progressFraction = weeklyQuota.usedFraction,
-                        fillColor = if (weeklyQuota.isLimitReached) colors.warning else colors.accentLine
+                if (showPillHint) {
+                    HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+                    FloatingButtonHintBox(
+                        onDismiss = {
+                            showPillHint = false
+                            onUpdateSettings { it.copy(dictatePillHintDismissed = true) }
+                        },
+                        onPreviewTap = {
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
+                            when {
+                                !readiness.canDrawOverlays -> openOverlayPermissionSettings(context)
+                                !readiness.hasMicPermission -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                else -> EqhoOverlayService.startQuickDictation(context)
+                            }
+                        }
                     )
+                }
 
+                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+
+                DictateRow(
+                    title = "Auto-Insert",
+                    helper = "Types straight into the text box",
+                    trailing = {
+                        if (readiness.isAccessibilityEnabled) {
+                            Text(
+                                text = "On",
+                                color = colors.text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        } else {
+                            EqhoSecondaryButton(
+                                text = "Enable",
+                                compact = true,
+                                onClick = { showAccessibilityDisclosure = true }
+                            )
+                        }
+                    }
+                )
+
+                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+
+                DictateRow(
+                    title = "Mic button",
+                    helper = "Tap to start and stop, or hold to talk",
+                    trailing = {
+                        EqhoSegmentedControl(
+                            options = listOf("Tap", "Hold"),
+                            selectedIndex = if (settings.triggerMode == DictationTriggerMode.HOLD) 1 else 0,
+                            onSelect = { index ->
+                                onUpdateSettings {
+                                    it.copy(
+                                        triggerMode = if (index == 1) DictationTriggerMode.HOLD else DictationTriggerMode.TAP
+                                    )
+                                }
+                            },
+                            modifier = Modifier.width(132.dp)
+                        )
+                    }
+                )
+            }
+        }
+
+        // 5. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
+        if (!isPro) {
+            val allowanceShape = RoundedCornerShape(12.dp)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .border(0.8.dp, colors.borderSubtle, allowanceShape),
+                shape = allowanceShape,
+                color = colors.surface
+            ) {
+                Column(
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(0.dp)
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
                             Text(
-                                text = if (offerState.hasActiveDiscount) {
-                                    "Launch offer"
-                                } else {
-                                    "One-time unlock"
-                                },
-                                color = if (offerState.hasActiveDiscount) colors.accentLine else colors.textMuted,
-                                fontSize = 11.5.sp,
-                                lineHeight = 15.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
+                                text = "Free this week",
+                                color = colors.text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "No subscription",
-                                color = colors.textSubtle,
-                                fontSize = 11.sp,
-                                lineHeight = 14.sp,
-                                maxLines = 1
+                                text = "${weeklyQuota.usedMinutesRounded} of ${weeklyQuota.limitMinutes} min",
+                                color = colors.textMuted,
+                                fontSize = 12.sp
                             )
                         }
-                        if (weeklyQuota.usedFraction >= 0.75f || weeklyQuota.isLimitReached) {
-                            EqhoPrimaryButton(
-                                text = "Unlock · ${offerState.formattedPrice}",
-                                onClick = onOpenUpgrade
-                            )
-                        } else {
-                            EqhoSecondaryButton(
-                                text = "Unlock · ${offerState.formattedPrice}",
-                                onClick = onOpenUpgrade
+                        Text(
+                            text = "Unlock · ${offerState.formattedPrice}",
+                            color = colors.accentLine,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(start = 10.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(onClick = onOpenUpgrade)
+                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(colors.surfaceTertiary)
+                    ) {
+                        val usedFraction = weeklyQuota.usedFraction
+                        if (usedFraction > 0f) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(usedFraction)
+                                    .fillMaxHeight()
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(
+                                        Brush.horizontalGradient(
+                                            listOf(colors.accentFill, colors.accentLine)
+                                        )
+                                    )
                             )
                         }
                     }
@@ -653,79 +622,9 @@ fun DictateTab(
             }
         }
 
-        // 3. SCRATCHPAD (Exact Desktop SectionCard: header inside card)
-        EqhoSectionCard(title = "Scratchpad") {
-            Column {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 78.dp)
-                    ) {
-                        if (scratchpadText.isEmpty()) {
-                            Text(
-                                text = "Tap to test dictation...",
-                                color = colors.textSubtle,
-                                fontSize = 14.sp
-                            )
-                        }
-                        BasicTextField(
-                            value = scratchpadText,
-                            onValueChange = { scratchpadText = it },
-                            textStyle = TextStyle(
-                                color = colors.text,
-                                fontSize = 14.sp,
-                                lineHeight = 20.sp
-                            ),
-                            cursorBrush = SolidColor(colors.accentLine),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 78.dp)
-                        )
-                    }
-
-                    if (scratchpadText.isNotEmpty()) {
-                        Spacer(modifier = Modifier.height(8.dp))
-                        HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Clear",
-                                color = colors.textMuted,
-                                fontSize = 12.sp,
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable { scratchpadText = "" }
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            EqhoSecondaryButton(
-                                text = if (copiedFeedback) "Copied" else "Copy",
-                                onClick = {
-                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                    clipboard?.setPrimaryClip(ClipData.newPlainText("Eqho Scratchpad", scratchpadText))
-                                    copiedFeedback = true
-                                },
-                                leadingIcon = {
-                                    if (copiedFeedback) {
-                                        EqhoCheckIcon(tint = colors.accentLine, size = 13.dp)
-                                    } else {
-                                        EqhoCopyIcon(tint = colors.textMuted, size = 13.dp)
-                                    }
-                                }
-                            )
-                        }
-                    }
-                }
-        }
-
         // Scroll clearance so content glides behind and scrolls clear above the floating nav pill
         Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))
     }
-
     if (showAccessibilityDisclosure) {
         AccessibilityDisclosureDialog(
             onConfirmOpenSettings = {
@@ -1060,4 +959,231 @@ private fun LanguageSelectorDialog(
             }
         }
     )
+}
+
+/**
+ * Section card for the Dictate screen (android redesign spec): 12 dp radius,
+ * uppercase 11 sp section header, optional trailing header control (links),
+ * optional dimming for content gated behind setup.
+ */
+@Composable
+private fun DictateCard(
+    title: String,
+    modifier: Modifier = Modifier,
+    dimmed: Boolean = false,
+    trailing: (@Composable () -> Unit)? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .alpha(if (dimmed) 0.5f else 1f)
+            .border(0.8.dp, colors.borderSubtle, shape),
+        shape = shape,
+        color = colors.surface
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = title.uppercase(),
+                    color = colors.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.65.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                trailing?.invoke()
+            }
+            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+            content()
+        }
+    }
+}
+
+/** One settings row: 14 sp medium title, 12 sp muted helper, trailing control. */
+@Composable
+private fun DictateRow(
+    title: String,
+    helper: String? = null,
+    trailing: (@Composable () -> Unit)? = null
+) {
+    val colors = LocalEqhoColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                color = colors.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            if (helper != null) {
+                Text(
+                    text = helper,
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    style = TextStyle(lineBreak = LineBreak.Paragraph)
+                )
+            }
+        }
+        trailing?.invoke()
+    }
+}
+
+/**
+ * Dismissible explanation box for the floating button: the real pill preview
+ * (tile > pill with cross and check, same colors as the overlay), a caption,
+ * and a close control at its top right.
+ */
+@Composable
+private fun FloatingButtonHintBox(
+    onDismiss: () -> Unit,
+    onPreviewTap: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val stageShape = RoundedCornerShape(8.dp)
+    val previewBars = remember {
+        listOf(0.28f, 0.56f, 0.80f, 0.62f, 0.88f, 0.64f, 0.42f, 0.74f, 0.50f, 0.34f)
+    }
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(stageShape)
+            .background(if (colors.isDark) colors.canvas else colors.surfaceTertiary)
+            .border(1.dp, colors.borderSubtle, stageShape)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable(onClick = onPreviewTap)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val tileShape = RoundedCornerShape(12.dp)
+                val previewBtnBg = if (colors.isDark) Color(0xFF06070A) else Color(0xFFFFFFFF)
+                val previewBtnBorder = if (colors.isDark) Color(0xFF343742) else Color(0xFFCED4E0)
+                Surface(
+                    modifier = Modifier
+                        .size(44.dp)
+                        .border(1.dp, previewBtnBorder, tileShape),
+                    shape = tileShape,
+                    color = previewBtnBg
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        EqhoBrandMark(modifier = Modifier.size(24.dp), contentDescription = null)
+                    }
+                }
+
+                val arrowColor = colors.textSubtle
+                Canvas(
+                    modifier = Modifier
+                        .width(16.dp)
+                        .height(10.dp)
+                ) {
+                    val cy = size.height / 2f
+                    drawLine(
+                        color = arrowColor,
+                        start = Offset(0f, cy),
+                        end = Offset(size.width - 3.dp.toPx(), cy),
+                        strokeWidth = 1.3.dp.toPx(),
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 4f), 0f),
+                        cap = StrokeCap.Round
+                    )
+                    val tipX = size.width - 1.dp.toPx()
+                    drawLine(
+                        color = arrowColor,
+                        start = Offset(tipX - 3.5.dp.toPx(), cy - 3.dp.toPx()),
+                        end = Offset(tipX, cy),
+                        strokeWidth = 1.3.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                    drawLine(
+                        color = arrowColor,
+                        start = Offset(tipX - 3.5.dp.toPx(), cy + 3.dp.toPx()),
+                        end = Offset(tipX, cy),
+                        strokeWidth = 1.3.dp.toPx(),
+                        cap = StrokeCap.Round
+                    )
+                }
+
+                DesktopIridescentWavePill(
+                    bars = previewBars,
+                    isDark = colors.isDark,
+                    level = 0.55f,
+                    pillWidth = 92.dp,
+                    pillHeight = 46.dp
+                )
+
+                PillSideActionCircle(
+                    background = previewBtnBg,
+                    borderColor = previewBtnBorder,
+                    visualSize = 36.dp,
+                    touchSize = 38.dp,
+                    onClick = {}
+                ) {
+                    EqhoCancelIcon(
+                        tint = if (colors.isDark) Color(0xFFD0D5E0) else Color(0xFF4B4F58),
+                        modifier = Modifier.size(12.dp)
+                    )
+                }
+
+                PillSideActionCircle(
+                    background = previewBtnBg,
+                    borderColor = previewBtnBorder,
+                    visualSize = 36.dp,
+                    touchSize = 38.dp,
+                    onClick = {}
+                ) {
+                    EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
+                }
+            }
+            Text(
+                text = "Tap the button to dictate. The check inserts the text, the cross cancels.",
+                color = colors.textMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                textAlign = TextAlign.Center,
+                style = TextStyle(lineBreak = LineBreak.Paragraph),
+                modifier = Modifier.padding(horizontal = 8.dp)
+            )
+        }
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center
+        ) {
+            EqhoCancelIcon(
+                tint = colors.textMuted,
+                modifier = Modifier.size(12.dp)
+            )
+        }
+    }
 }

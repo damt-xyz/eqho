@@ -1,7 +1,9 @@
 package xyz.damt.eqho.theme
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -321,6 +323,58 @@ fun EqhoStatusPill(
                 maxLines = 1,
                 softWrap = false
             )
+        }
+    }
+}
+
+/**
+ * Compact segmented control (android redesign spec): 34 dp visual pills inside a
+ * 48 dp tall touch surface so every segment meets the minimum touch target.
+ * The selected segment is filled `accentFill` with white text.
+ */
+@Composable
+fun EqhoSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalEqhoColors.current
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        color = colors.surfaceTertiary,
+        border = BorderStroke(1.dp, colors.borderSubtle)
+    ) {
+        Row(modifier = Modifier.height(48.dp)) {
+            options.forEachIndexed { index, label ->
+                val selected = index == selectedIndex
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                        .clickable { onSelect(index) }
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(horizontal = 3.dp)
+                            .fillMaxWidth()
+                            .height(34.dp)
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(if (selected) colors.accentFill else Color.Transparent),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = label,
+                            color = if (selected) Color.White else colors.textMuted,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
         }
     }
 }
