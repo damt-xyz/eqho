@@ -4,8 +4,8 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val eqhoVersionCode = 20
-val eqhoVersionName = "0.1.19"
+val eqhoVersionCode = 21
+val eqhoVersionName = "0.1.20"
 
 base {
     archivesName.set("eqho-android-v$eqhoVersionName")

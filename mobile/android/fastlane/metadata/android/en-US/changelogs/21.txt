@@ -1,0 +1,4 @@
+- Clearer explanation when you turn on Auto-Insert: it now says exactly what the accessibility service reads and that nothing is stored or sent.
+- Settings now shows your anonymous analytics ID with Copy and Request deletion buttons (Google Play version).
+- Analytics now sends the same privacy flags as the desktop app.
+- Backup and phone-to-phone transfer now exclude all of Eqho's private files.
