@@ -14,11 +14,41 @@ param(
     [string]$ModelDir = (Join-Path $env:LOCALAPPDATA "Eqho\models")
 )
 
-$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Continue"
 
 if (-not (Test-Path $ExePath)) {
     Write-Error "Eqho.exe not found at: $ExePath"
     exit 1
+}
+
+function Invoke-EqhoCli {
+    param(
+        [string]$FilePath,
+        [string]$Arguments,
+        [int]$TimeoutMs = 90000
+    )
+    $psi = New-Object System.Diagnostics.ProcessStartInfo
+    $psi.FileName = $FilePath
+    $psi.Arguments = $Arguments
+    $psi.UseShellExecute = $false
+    $psi.CreateNoWindow = $true
+    $psi.RedirectStandardOutput = $true
+    $psi.RedirectStandardError = $true
+    $proc = New-Object System.Diagnostics.Process
+    $proc.StartInfo = $psi
+    [void]$proc.Start()
+    $stdoutTask = $proc.StandardOutput.ReadToEndAsync()
+    $stderrTask = $proc.StandardError.ReadToEndAsync()
+    $exited = $proc.WaitForExit($TimeoutMs)
+    if (-not $exited) {
+        try { $proc.Kill() } catch {}
+        return [PSCustomObject]@{ ExitCode = -1; StdOut = ""; StdErr = "Timed out after ${TimeoutMs}ms" }
+    }
+    return [PSCustomObject]@{
+        ExitCode = $proc.ExitCode
+        StdOut   = $stdoutTask.Result
+        StdErr   = $stderrTask.Result
+    }
 }
 
 $results = @()
@@ -40,44 +70,33 @@ Write-Host "Models : $ModelDir"
 Write-Host ""
 
 # 1. --version
-try {
-    $verOut = (& $ExePath --version 2>&1 | Out-String).Trim()
-    Add-Result "CLI --version" ($LASTEXITCODE -eq 0 -and $verOut -match "^Eqho ") $verOut
-} catch {
-    Add-Result "CLI --version" $false $_.Exception.Message
-}
+$r = Invoke-EqhoCli -FilePath $ExePath -Arguments "--version" -TimeoutMs 20000
+$verOut = $r.StdOut.Trim()
+Add-Result "CLI --version" ($r.ExitCode -eq 0 -and $verOut -match "^Eqho ") $verOut
 
 # 2. --smoke
-try {
-    $smokeRaw = (& $ExePath --smoke 2>&1 | Out-String)
-    $jsonStart = $smokeRaw.IndexOf("{")
-    if ($jsonStart -ge 0) {
-        $smoke = $smokeRaw.Substring($jsonStart) | ConvertFrom-Json
-        $passedCount = ($smoke.checks | Where-Object { $_.ok }).Count
-        Add-Result "CLI --smoke" ([bool]$smoke.ok) "$passedCount/$($smoke.checks.Count) checks ok"
-    } else {
-        Add-Result "CLI --smoke" $false "No JSON report emitted"
-    }
-} catch {
-    Add-Result "CLI --smoke" $false $_.Exception.Message
+$r = Invoke-EqhoCli -FilePath $ExePath -Arguments "--smoke" -TimeoutMs 45000
+$jsonStart = $r.StdOut.IndexOf("{")
+if ($r.ExitCode -eq 0 -and $jsonStart -ge 0) {
+    $smoke = $r.StdOut.Substring($jsonStart) | ConvertFrom-Json
+    $passedCount = @($smoke.checks | Where-Object { $_.ok }).Count
+    Add-Result "CLI --smoke" ([bool]$smoke.ok) "$passedCount/$($smoke.checks.Count) checks ok"
+} else {
+    Add-Result "CLI --smoke" $false "exit=$($r.ExitCode) err=$($r.StdErr.Trim())"
 }
 
 # 3. --soak N
-try {
-    $sw = [System.Diagnostics.Stopwatch]::StartNew()
-    $soakRaw = (& $ExePath --soak $SoakCycles 2>&1 | Out-String)
-    $sw.Stop()
-    $jsonStart = $soakRaw.IndexOf("{")
-    if ($jsonStart -ge 0) {
-        $soak = $soakRaw.Substring($jsonStart) | ConvertFrom-Json
-        $deltaKb = [math]::Round($soak.delta_bytes / 1024.0, 1)
-        $detail = "$($soak.cycles) cycles in $([math]::Round($sw.Elapsed.TotalSeconds, 1))s, RAM delta = ${deltaKb} KB"
-        Add-Result "Overlay --soak $SoakCycles" ([bool]$soak.ok -and $LASTEXITCODE -eq 0) $detail
-    } else {
-        Add-Result "Overlay --soak $SoakCycles" $false "No JSON report emitted"
-    }
-} catch {
-    Add-Result "Overlay --soak $SoakCycles" $false $_.Exception.Message
+$sw = [System.Diagnostics.Stopwatch]::StartNew()
+$r = Invoke-EqhoCli -FilePath $ExePath -Arguments "--soak $SoakCycles" -TimeoutMs 120000
+$sw.Stop()
+$jsonStart = $r.StdOut.IndexOf("{")
+if ($r.ExitCode -eq 0 -and $jsonStart -ge 0) {
+    $soak = $r.StdOut.Substring($jsonStart) | ConvertFrom-Json
+    $deltaKb = [math]::Round($soak.delta_bytes / 1024.0, 1)
+    $detail = "$($soak.cycles) cycles in $([math]::Round($sw.Elapsed.TotalSeconds, 1))s, RAM delta = ${deltaKb} KB"
+    Add-Result "Overlay --soak $SoakCycles" ([bool]$soak.ok) $detail
+} else {
+    Add-Result "Overlay --soak $SoakCycles" $false "exit=$($r.ExitCode) err=$($r.StdErr.Trim())"
 }
 
 # 4. --e2e-wav across cached GPU and CPU speech models
@@ -93,19 +112,16 @@ if (Test-Path $WavPath) {
             Add-Result "E2E $($entry.Key)" $true "SKIPPED (model not cached on disk)"
             continue
         }
-        try {
-            $raw = (& $ExePath --e2e-wav $WavPath --model $entry.Key --gpu $entry.Gpu 2>&1 | Out-String)
-            $jsonStart = $raw.IndexOf("{")
-            if ($jsonStart -ge 0) {
-                $e2e = $raw.Substring($jsonStart) | ConvertFrom-Json
-                $ok = [bool]$e2e.ok -and ($e2e.clean_text.Length -gt 20)
-                $detail = "device=$($e2e.device), load=$($e2e.load_ms)ms, infer=$($e2e.infer_ms)ms for $($e2e.audio_sec)s"
-                Add-Result "E2E $($entry.Key)" $ok $detail
-            } else {
-                Add-Result "E2E $($entry.Key)" $false "No JSON report emitted"
-            }
-        } catch {
-            Add-Result "E2E $($entry.Key)" $false $_.Exception.Message
+        $argsStr = "--e2e-wav `"$WavPath`" --model $($entry.Key) --gpu $($entry.Gpu)"
+        $r = Invoke-EqhoCli -FilePath $ExePath -Arguments $argsStr -TimeoutMs 90000
+        $jsonStart = $r.StdOut.IndexOf("{")
+        if ($r.ExitCode -eq 0 -and $jsonStart -ge 0) {
+            $e2e = $r.StdOut.Substring($jsonStart) | ConvertFrom-Json
+            $ok = [bool]$e2e.ok -and ($e2e.clean_text.Length -gt 20)
+            $detail = "device=$($e2e.device), load=$($e2e.load_ms)ms, infer=$($e2e.infer_ms)ms for $($e2e.audio_sec)s"
+            Add-Result "E2E $($entry.Key)" $ok $detail
+        } else {
+            Add-Result "E2E $($entry.Key)" $false "exit=$($r.ExitCode) err=$($r.StdErr.Trim())"
         }
     }
 } else {
