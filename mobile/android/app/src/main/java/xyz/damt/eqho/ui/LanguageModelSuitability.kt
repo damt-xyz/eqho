@@ -73,38 +73,14 @@ object EqhoVerifiedCatalog {
         "fi" to "Finnish"
     )
 
-    val LANGUAGE_FLAG_EMOJIS: Map<String, String> = mapOf(
-        "en" to "\uD83C\uDDFA\uD83C\uDDF8",
-        "es" to "\uD83C\uDDEA\uD83C\uDDF8",
-        "de" to "\uD83C\uDDE9\uD83C\uDDEA",
-        "it" to "\uD83C\uDDEE\uD83C\uDDF9",
-        "pt" to "\uD83C\uDDF5\uD83C\uDDF9",
-        "fr" to "\uD83C\uDDEB\uD83C\uDDF7",
-        "nl" to "\uD83C\uDDF3\uD83C\uDDF1",
-        "pl" to "\uD83C\uDDF5\uD83C\uDDF1",
-        "ru" to "\uD83C\uDDF7\uD83C\uDDFA",
-        "uk" to "\uD83C\uDDFA\uD83C\uDDE6",
-        "bg" to "\uD83C\uDDE7\uD83C\uDDEC",
-        "sk" to "\uD83C\uDDF8\uD83C\uDDF0",
-        "zh" to "\uD83C\uDDE8\uD83C\uDDF3",
-        "ja" to "\uD83C\uDDEF\uD83C\uDDF5",
-        "ko" to "\uD83C\uDDF0\uD83C\uDDF7",
-        "vi" to "\uD83C\uDDFB\uD83C\uDDF3",
-        "id" to "\uD83C\uDDEE\uD83C\uDDE9",
-        "ar" to "\uD83C\uDDF8\uD83C\uDDE6",
-        "tr" to "\uD83C\uDDF9\uD83C\uDDF7",
-        "ms" to "\uD83C\uDDF2\uD83C\uDDFE",
-        "fi" to "\uD83C\uDDEB\uD83C\uDDEE"
-    )
-
     fun isEnglishOnlyModelKey(modelKey: String): Boolean {
         val norm = modelKey.trim().lowercase(Locale.ROOT)
         return norm == "small.en-q5" || norm == "base.en-q5" || norm == "tiny.en-q5" || norm.contains(".en")
     }
 }
 
-fun languageFlagEmoji(code: String): String =
-    EqhoVerifiedCatalog.LANGUAGE_FLAG_EMOJIS[code.trim().lowercase(Locale.ROOT)] ?: "\uD83C\uDF10"
+fun languageCodeTag(code: String): String =
+    code.trim().uppercase(Locale.ROOT).ifBlank { "AUTO" }
 
 fun supportedLanguagesForModel(
     modelKey: String,

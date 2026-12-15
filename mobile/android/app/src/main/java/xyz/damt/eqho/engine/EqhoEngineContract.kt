@@ -58,13 +58,17 @@ data class StreamingChunkResult(
     val speechDetected: Boolean,
     val silenceMs: Long,
     val shouldAutoStop: Boolean,
-    val readyClausePcm16Le: ByteArray
+    val readyClausePcm16Le: ByteArray,
+    val loud: Float = level,
+    val tone: Float = 0.5f
 ) {
     override fun equals(other: Any?): Boolean {
         if (this === other) return true
         if (other !is StreamingChunkResult) return false
         return rms == other.rms &&
             level == other.level &&
+            loud == other.loud &&
+            tone == other.tone &&
             isSpeech == other.isSpeech &&
             speechDetected == other.speechDetected &&
             silenceMs == other.silenceMs &&
@@ -75,6 +79,8 @@ data class StreamingChunkResult(
     override fun hashCode(): Int {
         var result = rms.hashCode()
         result = 31 * result + level.hashCode()
+        result = 31 * result + loud.hashCode()
+        result = 31 * result + tone.hashCode()
         result = 31 * result + isSpeech.hashCode()
         result = 31 * result + speechDetected.hashCode()
         result = 31 * result + silenceMs.hashCode()

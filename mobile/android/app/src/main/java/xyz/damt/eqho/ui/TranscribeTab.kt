@@ -322,10 +322,9 @@ fun TranscribeTab(
                         val langDisplay = if (selectedLanguageCode == "auto") {
                             "Auto-detect"
                         } else {
-                            val name = curatedLanguages.firstOrNull {
+                            curatedLanguages.firstOrNull {
                                 it.code.equals(selectedLanguageCode, ignoreCase = true)
                             }?.name ?: selectedLanguageCode.uppercase()
-                            "${languageFlagEmoji(selectedLanguageCode)} $name"
                         }
                         TranscribeSelectorChip(
                             label = "Language",
@@ -809,18 +808,17 @@ private fun TranscribedFileCard(
                 }
             }
 
-            // Metadata line: flag + duration + model + time
-            val meta = buildString {
-                append(languageFlagEmoji(entry.languageCode))
-                append(" ")
-                append(AudioFormatHelper.formatDurationLabel(entry.durationSeconds))
-                if (entry.modelKey.isNotBlank()) {
-                    append(" · ")
-                    append(friendlyModelNameForKey(entry.modelKey))
+            // Metadata line: ISO language code + duration + model + time
+            val meta = buildList {
+                if (entry.languageCode.isNotBlank()) {
+                    add(languageCodeTag(entry.languageCode))
                 }
-                append(" · ")
-                append(entry.formattedTime)
-            }
+                add(AudioFormatHelper.formatDurationLabel(entry.durationSeconds))
+                if (entry.modelKey.isNotBlank()) {
+                    add(friendlyModelNameForKey(entry.modelKey))
+                }
+                add(entry.formattedTime)
+            }.joinToString(" · ")
             Text(
                 text = meta,
                 color = colors.textSubtle,
@@ -1150,7 +1148,13 @@ private fun TranscribeLanguagePickerDialog(
                                     horizontalArrangement = Arrangement.spacedBy(9.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(text = languageFlagEmoji(lang.code), fontSize = 15.sp)
+                                    Text(
+                                        text = languageCodeTag(lang.code),
+                                        color = if (selected) colors.accentLine else colors.textSubtle,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        modifier = Modifier.width(28.dp)
+                                    )
                                     Text(
                                         text = lang.name,
                                         color = colors.text,

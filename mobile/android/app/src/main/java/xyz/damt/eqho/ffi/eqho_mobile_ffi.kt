@@ -797,6 +797,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_render_rgba(
     ): Int
+    external fun uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_render_rgba_morphed(
+    ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_reset(
     ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_method_mobilestreamingsegmenter_flush_final_pcm16_le(
@@ -847,6 +849,8 @@ internal object UniffiLib {
     external fun uniffi_eqho_mobile_ffi_fn_method_mobilepillrenderer_feed_voice(`ptr`: Long,`loud`: Float,`tone`: Float,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_eqho_mobile_ffi_fn_method_mobilepillrenderer_render_rgba(`ptr`: Long,`width`: Int,`height`: Int,`timeS`: Float,`dtS`: Float,`level`: Float,`light`: Float,`opacity`: Float,`useVoiceCurves`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_eqho_mobile_ffi_fn_method_mobilepillrenderer_render_rgba_morphed(`ptr`: Long,`width`: Int,`height`: Int,`timeS`: Float,`dtS`: Float,`level`: Float,`light`: Float,`opacity`: Float,`morph`: Float,`useVoiceCurves`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_eqho_mobile_ffi_fn_method_mobilepillrenderer_reset(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
@@ -1142,6 +1146,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_render_rgba() and 0xFFFF) != 53777) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_render_rgba_morphed() and 0xFFFF) != 62817) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_reset() and 0xFFFF) != 7838) {
@@ -1683,6 +1690,12 @@ public interface MobilePillRendererInterface {
     fun `renderRgba`(`width`: kotlin.UInt, `height`: kotlin.UInt, `timeS`: kotlin.Float, `dtS`: kotlin.Float, `level`: kotlin.Float, `light`: kotlin.Float, `opacity`: kotlin.Float, `useVoiceCurves`: kotlin.Boolean): kotlin.ByteArray
     
     /**
+     * Advance `VoiceFollower` by `dt_s` seconds and render one premultiplied RGBA8 frame
+     * with continuous SDF capsule-to-circle morphing (`morph` in `0.0..=1.0`).
+     */
+    fun `renderRgbaMorphed`(`width`: kotlin.UInt, `height`: kotlin.UInt, `timeS`: kotlin.Float, `dtS`: kotlin.Float, `level`: kotlin.Float, `light`: kotlin.Float, `opacity`: kotlin.Float, `morph`: kotlin.Float, `useVoiceCurves`: kotlin.Boolean): kotlin.ByteArray
+    
+    /**
      * Reset `VoiceFollower` state between dictation sessions.
      */
     fun `reset`()
@@ -1844,6 +1857,32 @@ open class MobilePillRenderer: Disposable, AutoCloseable, MobilePillRendererInte
         FfiConverterFloat.lower(`level`),
         FfiConverterFloat.lower(`light`),
         FfiConverterFloat.lower(`opacity`),
+        FfiConverterBoolean.lower(`useVoiceCurves`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    /**
+     * Advance `VoiceFollower` by `dt_s` seconds and render one premultiplied RGBA8 frame
+     * with continuous SDF capsule-to-circle morphing (`morph` in `0.0..=1.0`).
+     */override fun `renderRgbaMorphed`(`width`: kotlin.UInt, `height`: kotlin.UInt, `timeS`: kotlin.Float, `dtS`: kotlin.Float, `level`: kotlin.Float, `light`: kotlin.Float, `opacity`: kotlin.Float, `morph`: kotlin.Float, `useVoiceCurves`: kotlin.Boolean): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_eqho_mobile_ffi_fn_method_mobilepillrenderer_render_rgba_morphed(
+        it,
+        
+        FfiConverterUInt.lower(`width`),
+        FfiConverterUInt.lower(`height`),
+        FfiConverterFloat.lower(`timeS`),
+        FfiConverterFloat.lower(`dtS`),
+        FfiConverterFloat.lower(`level`),
+        FfiConverterFloat.lower(`light`),
+        FfiConverterFloat.lower(`opacity`),
+        FfiConverterFloat.lower(`morph`),
         FfiConverterBoolean.lower(`useVoiceCurves`),_status)
 }
     }
@@ -2905,6 +2944,16 @@ data class StreamChunkUpdate (
     , 
     var `level`: kotlin.Float
     , 
+    /**
+     * Desktop 0.9.6.13 dB-calibrated voice loudness (`0.0..=1.0`) from `eqho_core::vad::voice_features`.
+     */
+    var `loud`: kotlin.Float
+    , 
+    /**
+     * Desktop 0.9.6.13 FFT spectral-centroid vocal pitch/tone (`0.0..=1.0`) from `voice_features`.
+     */
+    var `tone`: kotlin.Float
+    , 
     var `isSpeech`: kotlin.Boolean
     , 
     var `speechDetected`: kotlin.Boolean
@@ -2937,6 +2986,8 @@ public object FfiConverterTypeStreamChunkUpdate: FfiConverterRustBuffer<StreamCh
         return StreamChunkUpdate(
             FfiConverterFloat.read(buf),
             FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
+            FfiConverterFloat.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterULong.read(buf),
@@ -2948,6 +2999,8 @@ public object FfiConverterTypeStreamChunkUpdate: FfiConverterRustBuffer<StreamCh
     override fun allocationSize(value: StreamChunkUpdate) = (
             FfiConverterFloat.allocationSize(value.`rms`) +
             FfiConverterFloat.allocationSize(value.`level`) +
+            FfiConverterFloat.allocationSize(value.`loud`) +
+            FfiConverterFloat.allocationSize(value.`tone`) +
             FfiConverterBoolean.allocationSize(value.`isSpeech`) +
             FfiConverterBoolean.allocationSize(value.`speechDetected`) +
             FfiConverterULong.allocationSize(value.`silenceMs`) +
@@ -2958,6 +3011,8 @@ public object FfiConverterTypeStreamChunkUpdate: FfiConverterRustBuffer<StreamCh
     override fun write(value: StreamChunkUpdate, buf: ByteBuffer) {
             FfiConverterFloat.write(value.`rms`, buf)
             FfiConverterFloat.write(value.`level`, buf)
+            FfiConverterFloat.write(value.`loud`, buf)
+            FfiConverterFloat.write(value.`tone`, buf)
             FfiConverterBoolean.write(value.`isSpeech`, buf)
             FfiConverterBoolean.write(value.`speechDetected`, buf)
             FfiConverterULong.write(value.`silenceMs`, buf)

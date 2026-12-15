@@ -204,7 +204,9 @@ class UniFfiEqhoEngine(
                     speechDetected = update.speechDetected,
                     silenceMs = update.silenceMs.toLong(),
                     shouldAutoStop = update.shouldAutoStop,
-                    readyClausePcm16Le = update.readyClausePcm16Le
+                    readyClausePcm16Le = update.readyClausePcm16Le,
+                    loud = update.loud,
+                    tone = update.tone
                 )
             }
 

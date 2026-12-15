@@ -57,7 +57,9 @@ sealed class DictationUiState {
         val level: Float,
         val waveformBars: List<Float>,
         val livePreviewText: String = "",
-        val isModelWarming: Boolean = false
+        val isModelWarming: Boolean = false,
+        val voiceLoud: Float = 0f,
+        val voiceTone: Float = 0.5f
     ) : DictationUiState()
     data object Transcribing : DictationUiState()
     data class RecoveryCopied(val text: String) : DictationUiState()
@@ -633,7 +635,9 @@ class DictationSessionController(
                     level = chunkResult.level,
                     waveformBars = barsCopy,
                     livePreviewText = currentLivePreview,
-                    isModelWarming = !modelReadyFlag
+                    isModelWarming = !modelReadyFlag,
+                    voiceLoud = chunkResult.loud,
+                    voiceTone = chunkResult.tone
                 )
             }
         }

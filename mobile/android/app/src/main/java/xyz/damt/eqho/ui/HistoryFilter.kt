@@ -41,7 +41,6 @@ enum class HistoryLengthFilter(val label: String) {
 data class HistoryLanguageOption(
     val code: String,
     val displayName: String,
-    val flagEmoji: String,
     val count: Int
 )
 
@@ -89,7 +88,6 @@ fun extractHistoryLanguageOptions(
                 code = code,
                 displayName = EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code]
                     ?: code.uppercase(Locale.ROOT),
-                flagEmoji = languageFlagEmoji(code),
                 count = count
             )
         }

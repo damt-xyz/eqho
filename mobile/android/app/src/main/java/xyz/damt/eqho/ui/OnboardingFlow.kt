@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -830,7 +831,7 @@ private fun PageLanguageAndModel(
         }
     }
 
-    // Language selector with crisp country flag (48dp touch height)
+    // Language selector with crisp country flag (centered 2-line label, no bottom sag)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
@@ -841,13 +842,13 @@ private fun PageLanguageAndModel(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(52.dp)
+                .heightIn(min = 56.dp)
                 .clip(RoundedCornerShape(12.dp))
                 .clickable {
                     EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                     showLanguageDialog = true
                 }
-                .padding(horizontal = 14.dp),
+                .padding(horizontal = 14.dp, vertical = 9.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -855,21 +856,25 @@ private fun PageLanguageAndModel(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = languageFlagEmoji(selectedLanguageCode),
-                    fontSize = 20.sp
+                EqhoGlobeIcon(
+                    tint = colors.accentLine,
+                    size = 18.dp
                 )
-                Column {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
                         text = "Language",
                         color = colors.textSubtle,
-                        fontSize = 11.sp
+                        fontSize = 11.sp,
+                        lineHeight = 13.sp,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
                     Text(
                         text = selectedLanguageName,
                         color = colors.text,
                         fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium
+                        lineHeight = 17.sp,
+                        fontWeight = FontWeight.Medium,
+                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
                     )
                 }
             }
@@ -987,10 +992,12 @@ private fun PageLanguageAndModel(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(3.dp)
                             ) {
-                                Text(
-                                    text = if (model.englishOnly) languageFlagEmoji("en") else "\uD83C\uDF10",
-                                    fontSize = 10.sp
-                                )
+                                if (!model.englishOnly) {
+                                    EqhoGlobeIcon(
+                                        tint = colors.textMuted,
+                                        size = 10.dp
+                                    )
+                                }
                                 Text(
                                     text = modelCompactLanguageLabel(model.key),
                                     color = colors.textMuted,
@@ -1256,8 +1263,11 @@ internal fun ModelSupportedLanguagesDialog(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Text(
-                                text = languageFlagEmoji(lang.code),
-                                fontSize = 18.sp
+                                text = languageCodeTag(lang.code),
+                                color = colors.textSubtle,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.width(30.dp)
                             )
                             Text(
                                 text = lang.name,
@@ -1762,8 +1772,10 @@ private fun OnboardingLanguagePickerDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = languageFlagEmoji(lang.code),
-                                    fontSize = 18.sp,
+                                    text = languageCodeTag(lang.code),
+                                    color = if (isSelected) colors.accentLine else colors.textSubtle,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.width(30.dp)
                                 )
                                 Text(

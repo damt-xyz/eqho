@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 
 use eqho_core::vad::{
     AdaptiveVad, BlockAssembler, FINE_CHUNK_SAMPLES, PhraseSegmenter, SAMPLE_RATE, VadEvent,
-    level_meter,
+    level_meter, voice_features,
 };
 
 /// Default sustained silence duration (milliseconds) after speech before
@@ -25,6 +25,10 @@ const MAX_BATCH_BYTES: usize = MAX_BATCH_SAMPLES * 2;
 pub struct StreamChunkUpdate {
     pub rms: f32,
     pub level: f32,
+    /// Desktop 0.9.6.13 dB-calibrated voice loudness (`0.0..=1.0`) from `eqho_core::vad::voice_features`.
+    pub loud: f32,
+    /// Desktop 0.9.6.13 FFT spectral-centroid vocal pitch/tone (`0.0..=1.0`) from `voice_features`.
+    pub tone: f32,
     pub is_speech: bool,
     pub speech_detected: bool,
     pub silence_ms: u64,
@@ -144,6 +148,8 @@ impl MobileStreamingSegmenter {
             return StreamChunkUpdate {
                 rms: 0.0,
                 level: 0.0,
+                loud: 0.0,
+                tone: 0.5,
                 is_speech: false,
                 speech_detected: guard.speech_detected,
                 silence_ms: guard.silence_ms,
@@ -155,6 +161,7 @@ impl MobileStreamingSegmenter {
         let float_samples = pcm16_le_to_f32(&pcm16_le_bytes);
         let rms = chunk_rms(&float_samples);
         let level = level_meter(rms);
+        let (loud, tone) = voice_features(&float_samples);
         let threshold = guard.vad.update(rms);
         let is_speech = rms > threshold;
 
@@ -183,6 +190,8 @@ impl MobileStreamingSegmenter {
         StreamChunkUpdate {
             rms,
             level,
+            loud,
+            tone,
             is_speech,
             speech_detected: guard.speech_detected,
             silence_ms: guard.silence_ms,

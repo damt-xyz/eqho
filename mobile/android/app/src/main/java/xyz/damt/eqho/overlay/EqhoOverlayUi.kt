@@ -2,9 +2,6 @@ package xyz.damt.eqho.overlay
 
 import android.graphics.Bitmap
 import android.view.MotionEvent
-import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -45,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInteropFilter
@@ -69,6 +65,7 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.EqhoBrandMark
 import xyz.damt.eqho.ui.EqhoCancelIcon
 import xyz.damt.eqho.ui.EqhoCheckIcon
+import xyz.damt.eqho.ui.EqhoCopyIcon
 import xyz.damt.eqho.ui.EqhoHaptics
 import java.nio.ByteBuffer
 import kotlin.math.hypot
@@ -98,8 +95,13 @@ fun EqhoOverlayUi(
     onDismissMenu: () -> Unit,
     onDismissResultToast: () -> Unit
 ) {
-    when (displayMode) {
-        OverlayDisplayMode.BUBBLE -> FloatingEqhoTile(
+    val isCenteredMorphPhase =
+        displayMode == OverlayDisplayMode.RESULT_TOAST ||
+            (displayMode == OverlayDisplayMode.EXPANDED_PILL &&
+                (uiState is DictationUiState.LoadingModel || uiState is DictationUiState.Transcribing))
+
+    when {
+        displayMode == OverlayDisplayMode.BUBBLE -> FloatingEqhoTile(
             hapticsEnabled = settings.hapticsEnabled,
             onTap = onBubbleTap,
             onLongPress = onBubbleLongPress,
@@ -107,14 +109,23 @@ fun EqhoOverlayUi(
             onDragEnd = onBubbleDragEnd
         )
 
-        OverlayDisplayMode.MENU -> FloatingBubbleMenu(
+        displayMode == OverlayDisplayMode.MENU -> FloatingBubbleMenu(
             onDictateNow = onBubbleTap,
             onOpenEqho = onOpenEqho,
             onHideBubble = onHideBubble,
             onCloseMenu = onDismissMenu
         )
 
-        OverlayDisplayMode.EXPANDED_PILL -> CompactFloatingDictationPill(
+        isCenteredMorphPhase -> CenteredMorphingPillOrOrb(
+            isDone = displayMode == OverlayDisplayMode.RESULT_TOAST,
+            insertedDirectly = lastInsertWasDirect,
+            hapticsEnabled = settings.hapticsEnabled,
+            onDragBy = onPillDragBy,
+            onCancelDictation = onCancelDictation,
+            onDismissResult = onDismissResultToast
+        )
+
+        else -> CompactFloatingDictationPill(
             uiState = uiState,
             hapticsEnabled = settings.hapticsEnabled,
             bubbleOnLeftEdge = bubbleOnLeftEdge,
@@ -125,13 +136,6 @@ fun EqhoOverlayUi(
             onOpenEqho = onOpenEqho,
             onOpenModels = onOpenModels,
             onOpenUpgrade = onOpenUpgrade
-        )
-
-        OverlayDisplayMode.RESULT_TOAST -> CompactResultPill(
-            insertedDirectly = lastInsertWasDirect,
-            hapticsEnabled = settings.hapticsEnabled,
-            onDragBy = onPillDragBy,
-            onDismiss = onDismissResultToast
         )
     }
 }
@@ -368,12 +372,13 @@ private fun MenuActionItem(
 }
 
 /**
- * Compact edge-anchored Desktop `pillfx.rs` floating pill (94dp x 60dp SDF frame -> ~47dp visible
- * glass height, matching the 48dp circle buttons and 1/3 shorter than v0.1.12):
- * - Listening: expands inward from the tapped floating button so the Checkmark (`✓`) sits directly
+ * Compact Desktop `pillfx.rs` floating pill (116dp x 60dp SDF frame -> ~47dp visible glass
+ * height, matching the 48dp circle buttons with generous room for the dual voice ribbons):
+ * - Listening: expands inward from the tapped floating button so the Checkmark sits directly
  *   underneath the user's thumb (mirrors cleanly when docked to the left edge).
- * - Transcribing / Loading: X & ✓ collapse away and the iridescent pill gently shrinks toward a
- *   circle while analyzing speech.
+ * - Transcribing / Loading: X & Checkmark collapse away and the window glides horizontally to
+ *   the center of the screen while the glass pill shrinks symmetrically inward into a calm
+ *   thinking capsule.
  */
 @Composable
 private fun CompactFloatingDictationPill(
@@ -411,9 +416,11 @@ private fun CompactFloatingDictationPill(
                         DesktopIridescentWavePill(
                             bars = uiState.waveformBars,
                             level = uiState.level,
+                            voiceLoud = uiState.voiceLoud,
+                            voiceTone = uiState.voiceTone,
                             isDark = colors.isDark,
                             isTranscribing = false,
-                            pillWidth = 94.dp,
+                            pillWidth = 116.dp,
                             pillHeight = 60.dp
                         )
                     }
@@ -470,16 +477,8 @@ private fun CompactFloatingDictationPill(
 
         is DictationUiState.LoadingModel,
         is DictationUiState.Transcribing -> {
-            // Pure iridescent pill gently shrinking inward while analyzing speech
-            var startedShrink by remember { mutableStateOf(false) }
-            LaunchedEffect(Unit) {
-                startedShrink = true
-            }
-            val shrinkScaleX by animateFloatAsState(
-                targetValue = if (startedShrink) 0.68f else 1.0f,
-                animationSpec = tween(durationMillis = 1050, easing = FastOutSlowInEasing),
-                label = "transcribingPillShrinkX"
-            )
+            // Keep the exact same full glass pill shape (no squishing) centered in the middle
+            // while thinking; it morphs into the 1:1 circle orb once transcription finishes.
             Box(
                 modifier = Modifier
                     .floatingDragTapGesture(
@@ -496,12 +495,8 @@ private fun CompactFloatingDictationPill(
                     level = 0.36f,
                     isDark = colors.isDark,
                     isTranscribing = true,
-                    pillWidth = 94.dp,
-                    pillHeight = 60.dp,
-                    modifier = Modifier.graphicsLayer {
-                        scaleX = shrinkScaleX
-                        transformOrigin = TransformOrigin(if (bubbleOnLeftEdge) 0f else 1f, 0.5f)
-                    }
+                    pillWidth = 116.dp,
+                    pillHeight = 60.dp
                 )
             }
         }
@@ -550,7 +545,7 @@ private fun CompactFloatingDictationPill(
                     level = 0.22f,
                     isDark = colors.isDark,
                     isTranscribing = true,
-                    pillWidth = 94.dp,
+                    pillWidth = 116.dp,
                     pillHeight = 60.dp
                 )
             }
@@ -593,83 +588,97 @@ internal fun PillSideActionCircle(
 }
 
 /**
- * Seamless completion orb/pill rendered directly by the exact Desktop `pillfx` glass shader
- * (zero flat grey result box, zero green checkmark, zero green dot).
+ * Continuous 60 FPS centered processing-to-completion SDF morph (`0% = full 116dp glass pill` ->
+ * `100% = mathematically exact 3D glass circle orb`) hosted in one unbroken composable & window
+ * across `LoadingModel`/`Transcribing` -> `RESULT_TOAST` (zero 1-frame snap, zero squished caps):
  *
- * - Direct insert: completes the analyzing shrink into a true 1:1 iridescent 3D glass circle
- *   (60dp x 60dp SDF frame -> ~48dp glowing orb) with a crisp checkmark centered on top.
- * - Clipboard fallback: compact iridescent glass pill with crisp checkmark + "Copied".
+ * - While processing (`isDone == false`): smoothly collapses both circular ends inward along a
+ *   natural loading-bar curve (`0.0 -> ~0.84`) directly inside the Rust `pillfx` SDF shader.
+ * - On completion (`isDone == true`): smoothly finishes the final collapse into a perfect 3D
+ *   circle (`1.0`) and blooms the crisp Checkmark (direct insert) or Copy icon (clipboard) dead
+ *   center inside the glowing glass orb.
  */
 @Composable
-private fun CompactResultPill(
+private fun CenteredMorphingPillOrOrb(
+    isDone: Boolean,
     insertedDirectly: Boolean,
     hapticsEnabled: Boolean,
     onDragBy: (dxPx: Int, dyPx: Int) -> Unit,
-    onDismiss: () -> Unit
+    onCancelDictation: () -> Unit,
+    onDismissResult: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    var morphed by remember { mutableStateOf(false) }
+    val latestIsDone by rememberUpdatedState(isDone)
+    var morphProgress by remember { mutableFloatStateOf(0f) }
+
     LaunchedEffect(Unit) {
-        morphed = true
+        var startNanos = 0L
+        var lastNanos = 0L
+        while (isActive) {
+            withFrameNanos { frameNanos ->
+                if (startNanos == 0L) {
+                    startNanos = frameNanos
+                    lastNanos = frameNanos
+                }
+                val elapsedS = ((frameNanos - startNanos) / 1_000_000_000.0).toFloat()
+                val dtS = (((frameNanos - lastNanos) / 1_000_000_000.0).toFloat()).coerceIn(0.001f, 0.05f)
+                lastNanos = frameNanos
+                morphProgress = OverlaySnapMath.stepProcessingMorph(
+                    currentMorph = morphProgress,
+                    isDone = latestIsDone,
+                    elapsedProcessingSec = elapsedS,
+                    dtSec = dtS
+                )
+            }
+        }
     }
 
-    val targetWidth = if (insertedDirectly) 60.dp else 126.dp
-    val targetHeight = if (insertedDirectly) 60.dp else 52.dp
-    val morphScaleX by animateFloatAsState(
-        targetValue = if (morphed) 1f else if (insertedDirectly) 1.18f else 1.08f,
-        animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing),
-        label = "resultPillMorphScaleX"
-    )
-    val contentAlpha by animateFloatAsState(
-        targetValue = if (morphed) 1f else 0f,
-        animationSpec = tween(durationMillis = 170),
-        label = "resultPillIconAlpha"
-    )
+    val iconReveal = if (isDone) {
+        ((morphProgress - 0.84f) / 0.16f).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
+    val iconScale = 0.72f + 0.28f * iconReveal
     val fgTint = if (colors.isDark) Color.White else Color(0xFF0A2454)
 
     Box(
         modifier = Modifier
             .floatingDragTapGesture(
                 hapticsEnabled = hapticsEnabled,
-                onTap = onDismiss,
+                onTap = if (isDone) onDismissResult else null,
+                onLongPress = if (!isDone) onCancelDictation else null,
                 onDragBy = onDragBy
             )
-            .padding(horizontal = 4.dp, vertical = 4.dp),
+            .padding(horizontal = 6.dp, vertical = 4.dp),
         contentAlignment = Alignment.Center
     ) {
         DesktopIridescentWavePill(
             bars = emptyList(),
-            level = 0.28f,
+            level = if (isDone) 0.28f else 0.36f,
             isDark = colors.isDark,
             isTranscribing = true,
-            pillWidth = targetWidth,
-            pillHeight = targetHeight,
-            modifier = Modifier.graphicsLayer { scaleX = morphScaleX }
+            morph = morphProgress,
+            pillWidth = 116.dp,
+            pillHeight = 60.dp
         )
-        if (insertedDirectly) {
-            EqhoCheckIcon(
-                tint = fgTint,
-                size = 21.dp,
-                modifier = Modifier.alpha(contentAlpha)
-            )
-        } else {
-            Row(
-                modifier = Modifier
-                    .alpha(contentAlpha)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
+        if (iconReveal > 0.01f) {
+            val iconMod = Modifier
+                .alpha(iconReveal)
+                .graphicsLayer {
+                    scaleX = iconScale
+                    scaleY = iconScale
+                }
+            if (insertedDirectly) {
                 EqhoCheckIcon(
                     tint = fgTint,
-                    size = 15.dp
+                    size = 21.dp,
+                    modifier = iconMod
                 )
-                Text(
-                    text = "Copied",
-                    color = fgTint,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
+            } else {
+                EqhoCopyIcon(
+                    tint = fgTint,
+                    size = 20.dp,
+                    modifier = iconMod
                 )
             }
         }
@@ -756,35 +765,47 @@ internal fun DesktopIridescentWavePill(
     bars: List<Float>,
     isDark: Boolean,
     level: Float = 0.35f,
+    voiceLoud: Float? = null,
+    voiceTone: Float? = null,
     isTranscribing: Boolean = false,
+    morph: Float = 0.0f,
     pillWidth: Dp = 130.dp,
     pillHeight: Dp = 38.dp,
     modifier: Modifier = Modifier
 ) {
     // Aspect-matched native SDF pixel buffer down to 1:1 (true iridescent 3D glass circle orb!).
-    // 94dp x 60dp -> 107 x 68 = 7.3k px (~0.4 ms on ARM64); 60dp x 60dp -> 68 x 68 = 4.6k px.
+    // 116dp x 60dp -> 131 x 68 = 8.9k px (~0.5 ms on ARM64).
     val bufH = 68
     val bufW = remember(pillWidth, pillHeight) {
         val ratio = (pillWidth.value / pillHeight.value.coerceAtLeast(1f)).coerceIn(1.0f, 8.0f)
         (bufH * ratio).roundToInt().coerceIn(68, 360)
     }
 
-    val liveLoud = remember(bars, level, isTranscribing) {
-        if (isTranscribing) {
-            0.35f
-        } else if (bars.isEmpty()) {
-            level.coerceIn(0.18f, 1.0f)
-        } else {
-            val tail = bars.takeLast(6)
-            val avg = tail.sum() / tail.size.toFloat()
-            val peak = tail.maxOrNull() ?: level
-            (avg * 0.45f + peak * 0.55f).coerceIn(0.18f, 1.0f)
+    // Match Desktop 0.9.6.13 1:1: when live mic `voiceLoud` / `voiceTone` are provided, feed the
+    // raw dB loudness (0..1, allowing natural calm pauses down to 0.0!) and FFT spectral centroid
+    // tone directly into Rust `VoiceFollower` with zero stale 6-bar averaging or 0.18 floor.
+    val liveLoud = remember(bars, level, voiceLoud, isTranscribing) {
+        when {
+            isTranscribing -> 0.34f
+            voiceLoud != null -> voiceLoud.coerceIn(0.0f, 1.0f)
+            bars.isEmpty() -> level.coerceIn(0.0f, 1.0f)
+            else -> {
+                val tail = bars.takeLast(6)
+                val avg = tail.sum() / tail.size.toFloat()
+                val peak = tail.maxOrNull() ?: level
+                (avg * 0.45f + peak * 0.55f).coerceIn(0.18f, 1.0f)
+            }
         }
+    }
+    val liveTone = remember(voiceTone) {
+        (voiceTone ?: 0.50f).coerceIn(0.0f, 1.0f)
     }
 
     val latestLoud by rememberUpdatedState(liveLoud)
+    val latestTone by rememberUpdatedState(liveTone)
     val latestIsDark by rememberUpdatedState(isDark)
     val latestIsTranscribing by rememberUpdatedState(isTranscribing)
+    val latestMorph by rememberUpdatedState(morph.coerceIn(0f, 1f))
 
     val renderer = remember {
         runCatching { MobilePillRenderer() }.getOrNull()
@@ -819,10 +840,11 @@ internal fun DesktopIridescentWavePill(
                 val light = if (latestIsDark) 0.0f else 1.0f
                 val transcribing = latestIsTranscribing
                 val loud = latestLoud
+                val tone = latestTone
                 if (!transcribing) {
-                    nativeRenderer.feedVoice(loud = loud, tone = 0.52f)
+                    nativeRenderer.feedVoice(loud = loud, tone = tone)
                 }
-                val rgbaBytes = nativeRenderer.renderRgba(
+                val rgbaBytes = nativeRenderer.renderRgbaMorphed(
                     width = bufW.toUInt(),
                     height = bufH.toUInt(),
                     timeS = elapsedS + 1.2f,
@@ -830,6 +852,7 @@ internal fun DesktopIridescentWavePill(
                     level = if (transcribing) 0.34f else loud,
                     light = light,
                     opacity = 0.96f,
+                    morph = latestMorph,
                     useVoiceCurves = !transcribing
                 )
                 if (rgbaBytes.size == bufW * bufH * 4) {

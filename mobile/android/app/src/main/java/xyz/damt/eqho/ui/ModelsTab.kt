@@ -232,7 +232,7 @@ private fun DesktopStyleModelCard(
                 .padding(horizontal = 14.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            // Row 1: Larger model title + Recommended rosette + compact language chip (`🇺🇸 EN` / `🌐 11 lang ▸`) + flush-right ⓘ
+            // Row 1: Larger model title + Recommended rosette + compact language chip (`EN` / `11 lang >`) + flush-right ⓘ
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -280,10 +280,12 @@ private fun DesktopStyleModelCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        Text(
-                            text = if (model.englishOnly) languageFlagEmoji("en") else "\uD83C\uDF10",
-                            fontSize = 11.sp
-                        )
+                        if (!model.englishOnly) {
+                            EqhoGlobeIcon(
+                                tint = colors.textMuted,
+                                size = 11.dp
+                            )
+                        }
                         Text(
                             text = modelCompactLanguageLabel(model.key),
                             color = colors.textMuted,

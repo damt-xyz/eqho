@@ -163,6 +163,71 @@ class OverlayLogicTest {
     }
 
     @Test
+    fun computeCenteredThinkingPillPosition_centersHorizontallyAtSameBubbleHeight() {
+        val (cx, cy) = OverlaySnapMath.computeCenteredThinkingPillPosition(
+            pillWidthPx = 384,
+            pillHeightPx = 204,
+            screenWidthPx = 1080,
+            screenHeightPx = 2400,
+            bubbleY = 1100,
+            bubbleHeightPx = 180,
+            topSafePx = 144,
+            bottomSafePx = 156
+        )
+        assertEquals(348, cx) // (1080 - 384) / 2
+        assertEquals(1088, cy) // preserves exact vertical center (1100 + 90 - 102)
+
+        // Completion / Copied icon orb (w=204) also stays dead-center at the exact same Y
+        val (ox, oy) = OverlaySnapMath.computeCenteredThinkingPillPosition(
+            pillWidthPx = 204,
+            pillHeightPx = 204,
+            screenWidthPx = 1080,
+            screenHeightPx = 2400,
+            bubbleY = 1100,
+            bubbleHeightPx = 180,
+            topSafePx = 144,
+            bottomSafePx = 156
+        )
+        assertEquals(438, ox) // (1080 - 204) / 2
+        assertEquals(1088, oy)
+    }
+
+    @Test
+    fun stepProcessingMorph_advancesSmoothlyFromPillToCircleAndCompletesOnDone() {
+        var morph = 0f
+        var elapsed = 0f
+        // Simulate 1.0s of active processing at 60 FPS: must progress steadily without prematurely reaching 1.0
+        repeat(60) {
+            elapsed += 0.016f
+            val next = OverlaySnapMath.stepProcessingMorph(
+                currentMorph = morph,
+                isDone = false,
+                elapsedProcessingSec = elapsed,
+                dtSec = 0.016f
+            )
+            assertTrue("Morph must never go backwards ($next < $morph)", next >= morph)
+            assertTrue("Morph must stay below 0.90 while still processing ($next)", next < 0.90f)
+            morph = next
+        }
+        assertTrue("After 1s of processing pill should visibly contract (morph=$morph)", morph in 0.35f..0.75f)
+
+        // Once transcription finishes, morph smoothly completes to 1.0 (full circle) over ~200-400ms
+        var stepsToCircle = 0
+        while (morph < 1f && stepsToCircle < 60) {
+            elapsed += 0.016f
+            morph = OverlaySnapMath.stepProcessingMorph(
+                currentMorph = morph,
+                isDone = true,
+                elapsedProcessingSec = elapsed,
+                dtSec = 0.016f
+            )
+            stepsToCircle++
+        }
+        assertEquals(1f, morph, 0.0001f)
+        assertTrue("Final collapse should be smooth (>3 frames) and brisk (<35 frames): $stepsToCircle", stepsToCircle in 4..35)
+    }
+
+    @Test
     fun shouldDisplayOverlayWindow_strictlyHidesIdleBubbleUnlessKeyboardIsActive() {
         // Idle BUBBLE must NEVER appear when Accessibility is disconnected or keyboard is closed
         assertFalse(

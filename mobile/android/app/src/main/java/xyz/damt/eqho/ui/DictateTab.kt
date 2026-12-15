@@ -338,7 +338,7 @@ fun DictateTab(
                                 bars = previewBars,
                                 isDark = colors.isDark,
                                 level = 0.55f,
-                                pillWidth = 74.dp,
+                                pillWidth = 92.dp,
                                 pillHeight = 46.dp
                             )
 
@@ -439,9 +439,9 @@ fun DictateTab(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text(
-                                text = languageFlagEmoji(settings.selectedLanguageCode),
-                                fontSize = 17.sp
+                            EqhoGlobeIcon(
+                                tint = colors.textMuted,
+                                size = 16.dp
                             )
                             Text(
                                 text = selectedLanguageName,
@@ -811,7 +811,7 @@ private fun ModelSelectorDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "Offline models for ${languageFlagEmoji(selectedLanguageCode)} ${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[selectedLanguageCode] ?: selectedLanguageCode.uppercase(Locale.ROOT)}",
+                    text = "Offline models for ${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[selectedLanguageCode] ?: selectedLanguageCode.uppercase(Locale.ROOT)}",
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )
@@ -1017,8 +1017,10 @@ private fun LanguageSelectorDialog(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = languageFlagEmoji(lang.code),
-                                    fontSize = 18.sp,
+                                    text = languageCodeTag(lang.code),
+                                    color = if (isSelected) colors.accentLine else colors.textSubtle,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.width(30.dp)
                                 )
                                 Text(

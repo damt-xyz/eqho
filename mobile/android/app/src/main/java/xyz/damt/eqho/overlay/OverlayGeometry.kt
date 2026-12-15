@@ -1,5 +1,7 @@
 package xyz.damt.eqho.overlay
 
+import kotlin.math.exp
+
 enum class OverlayDisplayMode {
     BUBBLE,
     MENU,
@@ -185,6 +187,40 @@ object OverlaySnapMath {
     }
 
     /**
+     * Centers the glass pill horizontally in the middle of the screen during Transcribing
+     * ("thinking") and completion orb feedback while keeping the exact same vertical height
+     * as the tapped floating button so it glides horizontally without jumping up or down.
+     */
+    fun computeCenteredThinkingPillPosition(
+        pillWidthPx: Int,
+        pillHeightPx: Int,
+        screenWidthPx: Int,
+        screenHeightPx: Int,
+        bubbleY: Int,
+        bubbleHeightPx: Int,
+        topSafePx: Int,
+        bottomSafePx: Int
+    ): Pair<Int, Int> {
+        val safeW = pillWidthPx.coerceAtLeast(0)
+        val safeH = pillHeightPx.coerceAtLeast(0)
+        val centeredX = ((screenWidthPx - safeW) / 2).coerceAtLeast(0)
+        val bubbleCenterY = bubbleY + (bubbleHeightPx / 2)
+        val preferredY = if (bubbleCenterY > 0) {
+            bubbleCenterY - (safeH / 2)
+        } else {
+            (screenHeightPx * 0.44f).toInt() - (safeH / 2)
+        }
+        val clampedY = clampVerticalY(
+            y = preferredY,
+            viewHeightPx = safeH,
+            screenHeightPx = screenHeightPx,
+            topSafePx = topSafePx,
+            bottomSafePx = bottomSafePx
+        )
+        return centeredX to clampedY
+    }
+
+    /**
      * Strict visibility predicate for the floating overlay window:
      * - Idle floating button (`BUBBLE`) is visible ONLY when Accessibility is connected AND
      *   a real non-sensitive soft keyboard is actively open onscreen.
@@ -197,5 +233,36 @@ object OverlaySnapMath {
     ): Boolean = when (displayMode) {
         OverlayDisplayMode.BUBBLE -> accessibilityConnected && typingContextActive
         else -> true
+    }
+
+    /**
+     * Advances the continuous 0..1 SDF capsule-to-circle processing morph at 60 FPS:
+     * - `0.0` = full sleek glass pill (0% processed)
+     * - While transcribing (`isDone == false`), smoothly approaches ~0.84 along a natural
+     *   ease-out loading curve so the pill visibly contracts from both ends as work runs.
+     * - Once transcription completes (`isDone == true`), smoothly finishes the remaining
+     *   collapse right into `1.0` (100% mathematically circular 3D glass orb) without snapping.
+     */
+    fun stepProcessingMorph(
+        currentMorph: Float,
+        isDone: Boolean,
+        elapsedProcessingSec: Float,
+        dtSec: Float
+    ): Float {
+        val cur = currentMorph.coerceIn(0f, 1f)
+        val dt = dtSec.coerceIn(0.001f, 0.05f)
+        if (!isDone) {
+            val t = elapsedProcessingSec.coerceAtLeast(0f)
+            val target = 0.84f * (1f - exp(-t / 0.78f))
+            val alpha = 1f - exp(-dt / 0.14f)
+            val next = cur + (target - cur) * alpha
+            return next.coerceIn(cur, 0.86f)
+        }
+        if (cur >= 0.996f) return 1f
+        val remaining = 1f - cur
+        val easedStep = remaining * (1f - exp(-dt / 0.085f))
+        val minStep = dt * 2.1f
+        val next = (cur + maxOf(easedStep, minStep)).coerceAtMost(1f)
+        return if (next >= 0.996f) 1f else next
     }
 }

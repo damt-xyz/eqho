@@ -1,5 +1,6 @@
 package xyz.damt.eqho.overlay
 
+import android.animation.ValueAnimator
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -16,12 +17,15 @@ import android.content.pm.ServiceInfo
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.os.Build
+import android.os.Handler
 import android.os.IBinder
+import android.os.Looper
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.DecelerateInterpolator
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -88,8 +92,8 @@ class EqhoOverlayService : Service(),
 
         private const val NOTIFICATION_CHANNEL_ID = "eqho_floating_pill"
         private const val NOTIFICATION_ID = 4102
-        private const val RESULT_TOAST_CLIPBOARD_MS = 1_650L
-        private const val RESULT_TOAST_DIRECT_INSERT_MS = 540L
+        private const val RESULT_TOAST_CLIPBOARD_MS = 1_550L
+        private const val RESULT_TOAST_DIRECT_INSERT_MS = 860L
         // Vertical clearance above the soft keyboard top so neither the idle floating Eqho button
         // nor the expanded pill ever covers WhatsApp / Messenger / Telegram chat input bars (~68dp).
         private const val COMPOSER_CLEARANCE_DP = 76f
@@ -171,6 +175,7 @@ class EqhoOverlayService : Service(),
     private var pillX: Int = 0
     private var pillY: Int = 0
     private var pillUserMovedInSession: Boolean = false
+    private var pillPositionAnimator: ValueAnimator? = null
 
     private val displayModeFlow = MutableStateFlow(OverlayDisplayMode.BUBBLE)
     private val bubbleOnLeftEdgeFlow = MutableStateFlow(false)
@@ -293,22 +298,26 @@ class EqhoOverlayService : Service(),
             }
         ).apply {
             onTranscriptCommitted = { text, durationMs, modelKey, languageCode, pasteFailed ->
-                EqhoHaptics.perform(
-                    this@EqhoOverlayService,
-                    preferencesStore.settings.value.hapticsEnabled,
-                    EqhoHaptics.Pattern.CONFIRM
-                )
-                handleOverlayTranscriptCommitted(
-                    text = text,
-                    durationMs = durationMs,
-                    modelKey = modelKey,
-                    languageCode = languageCode,
-                    pasteFailed = pasteFailed
-                )
+                // DictationSessionController finishes inference on Dispatchers.Default; hop back
+                // to Main Looper before touching ValueAnimator, WindowManager, or haptics.
+                serviceScope.launch(Dispatchers.Main.immediate) {
+                    EqhoHaptics.perform(
+                        this@EqhoOverlayService,
+                        preferencesStore.settings.value.hapticsEnabled,
+                        EqhoHaptics.Pattern.CONFIRM
+                    )
+                    handleOverlayTranscriptCommitted(
+                        text = text,
+                        durationMs = durationMs,
+                        modelKey = modelKey,
+                        languageCode = languageCode,
+                        pasteFailed = pasteFailed
+                    )
+                }
             }
         }
 
-        // Observe silent/empty finishes and keep active pill centered when switching from Listening -> Transcribing
+        // Observe silent/empty finishes and glide glass pill smoothly into center when switching Listening -> Transcribing
         serviceScope.launch {
             var prevState: DictationUiState = DictationUiState.Idle
             dictationController.uiState.collect { current ->
@@ -316,7 +325,12 @@ class EqhoOverlayService : Service(),
                     !pillUserMovedInSession &&
                     (prevState is DictationUiState.Listening) != (current is DictationUiState.Listening)
                 ) {
-                    anchorActivePillAboveKeyboard(OverlayDisplayMode.EXPANDED_PILL)
+                    val animateToCenter = prevState is DictationUiState.Listening &&
+                        (current is DictationUiState.Transcribing || current is DictationUiState.LoadingModel)
+                    anchorActivePillAboveKeyboard(
+                        mode = OverlayDisplayMode.EXPANDED_PILL,
+                        animateSlide = animateToCenter
+                    )
                 }
                 if (prevState is DictationUiState.Transcribing &&
                     current is DictationUiState.Idle &&
@@ -789,7 +803,18 @@ class EqhoOverlayService : Service(),
         }
     }
 
+    private fun cancelPillPositionAnimator() {
+        val anim = pillPositionAnimator ?: return
+        pillPositionAnimator = null
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            anim.cancel()
+        } else {
+            Handler(Looper.getMainLooper()).post { anim.cancel() }
+        }
+    }
+
     private fun switchDisplayMode(targetMode: OverlayDisplayMode) {
+        cancelPillPositionAnimator()
         displayModeFlow.value = targetMode
         val view = overlayView ?: return
         val params = layoutParams ?: return
@@ -845,17 +870,17 @@ class EqhoOverlayService : Service(),
     private fun computeDefaultPillCoords(mode: OverlayDisplayMode): Pair<Int, Int> {
         val metrics = resources.displayMetrics
         val density = metrics.density
-        val isListening = dictationController.uiState.value is DictationUiState.Listening
-        // Exact window footprints matching v0.1.13 EqhoOverlayUi (94dp x 60dp pill + 50dp X + 50dp Check):
-        // Listening: 94dp pill + 4dp + 50dp (X) + 4dp + 50dp (Check) + 12dp horiz pad = 214dp
-        // Transcribing / Analyzing (shrinking pill): 94dp + 12dp = 106dp
-        // Done direct insert (1:1 iridescent circle orb): 60dp + 8dp = 68dp
-        // Done copied fallback (compact glass pill): 126dp + 12dp = 138dp
-        val estWidthDp = when {
-            mode == OverlayDisplayMode.RESULT_TOAST && lastInsertWasDirectFlow.value -> 68f
-            mode == OverlayDisplayMode.RESULT_TOAST -> 138f
-            isListening -> 214f
-            else -> 106f
+        val currentUi = dictationController.uiState.value
+        val isListening = currentUi is DictationUiState.Listening
+        val isThinking = currentUi is DictationUiState.Transcribing || currentUi is DictationUiState.LoadingModel
+        // Exact window footprints matching EqhoOverlayUi (116dp x 60dp pill + 50dp X + 50dp Check):
+        // Listening: 116dp pill + 4dp + 50dp (X) + 4dp + 50dp (Check) + 12dp horiz pad = 236dp (edge-anchored)
+        // Transcribing / Loading AND Result Orb share the exact same 128dp centered canvas so the
+        // glass pill smoothly SDF-morphs 0% -> 100% into a centered circle with ZERO window jump!
+        val estWidthDp = if (mode == OverlayDisplayMode.EXPANDED_PILL && isListening) {
+            236f
+        } else {
+            128f
         }
         val pillWidthPx = (estWidthDp * density).toInt()
         val pillHeightPx = (68f * density).toInt()
@@ -863,6 +888,19 @@ class EqhoOverlayService : Service(),
         val edgeMarginPx = (10f * density).toInt()
         val topSafePx = (48f * density).toInt()
         val bottomSafePx = (52f * density).toInt()
+
+        if (mode == OverlayDisplayMode.RESULT_TOAST || isThinking) {
+            return OverlaySnapMath.computeCenteredThinkingPillPosition(
+                pillWidthPx = pillWidthPx,
+                pillHeightPx = pillHeightPx,
+                screenWidthPx = metrics.widthPixels,
+                screenHeightPx = metrics.heightPixels,
+                bubbleY = bubbleY,
+                bubbleHeightPx = bubbleWindowPx,
+                topSafePx = topSafePx,
+                bottomSafePx = bottomSafePx
+            )
+        }
 
         return OverlaySnapMath.computeEdgeAnchoredPillPosition(
             pillWidthPx = pillWidthPx,
@@ -926,12 +964,41 @@ class EqhoOverlayService : Service(),
         }
     }
 
-    private fun anchorActivePillAboveKeyboard(mode: OverlayDisplayMode) {
+    private fun anchorActivePillAboveKeyboard(
+        mode: OverlayDisplayMode,
+        animateSlide: Boolean = false
+    ) {
         val view = overlayView ?: return
         val params = layoutParams ?: return
-        val (centeredX, aboveKbY) = computeDefaultPillCoords(mode)
-        pillX = centeredX
-        pillY = aboveKbY
+        val (targetX, targetY) = computeDefaultPillCoords(mode)
+        cancelPillPositionAnimator()
+
+        val startX = params.x
+        val startY = params.y
+        if (animateSlide && (startX != targetX || startY != targetY)) {
+            val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 220L
+                interpolator = DecelerateInterpolator(2.0f)
+                addUpdateListener { anim ->
+                    val frac = anim.animatedValue as Float
+                    val curX = (startX + (targetX - startX) * frac).toInt()
+                    val curY = (startY + (targetY - startY) * frac).toInt()
+                    pillX = curX
+                    pillY = curY
+                    params.x = curX
+                    params.y = curY
+                    runCatching {
+                        windowManager.updateViewLayout(view, params)
+                    }
+                }
+            }
+            pillPositionAnimator = animator
+            animator.start()
+            return
+        }
+
+        pillX = targetX
+        pillY = targetY
         params.x = pillX
         params.y = pillY
         runCatching {
@@ -942,6 +1009,7 @@ class EqhoOverlayService : Service(),
     private fun moveActivePillBy(dxPx: Int, dyPx: Int) {
         val mode = displayModeFlow.value
         if (mode != OverlayDisplayMode.EXPANDED_PILL && mode != OverlayDisplayMode.RESULT_TOAST) return
+        cancelPillPositionAnimator()
         val view = overlayView ?: return
         val params = layoutParams ?: return
         val metrics = resources.displayMetrics
@@ -1076,6 +1144,7 @@ class EqhoOverlayService : Service(),
     }
 
     override fun onDestroy() {
+        cancelPillPositionAnimator()
         resultToastJob?.cancel()
         resultToastJob = null
 

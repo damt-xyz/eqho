@@ -596,7 +596,7 @@ private fun ActiveHistoryFilterStrip(
         filterState.languages.sorted().forEach { code ->
             val name = EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code] ?: code.uppercase(Locale.ROOT)
             ActiveFilterTag(
-                label = "${languageFlagEmoji(code)} $name",
+                label = name,
                 onRemove = {
                     EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                     onRemoveLanguage(code)
@@ -776,9 +776,9 @@ private fun HistoryFilterDialog(
                                 languageOptions.forEach { lang ->
                                     val isSelected = lang.code in draft.languages
                                     val label = if (lang.count > 0) {
-                                        "${lang.flagEmoji} ${lang.displayName} (${lang.count})"
+                                        "${lang.displayName} (${lang.count})"
                                     } else {
-                                        "${lang.flagEmoji} ${lang.displayName}"
+                                        lang.displayName
                                     }
                                     HistoryFilterChoiceChip(
                                         label = label,
@@ -984,7 +984,7 @@ private fun DesktopHistoryRowCard(
     val metaLine = buildList {
         add(formatShortClockTime(entry))
         if (entry.lang.isNotBlank()) {
-            add("${languageFlagEmoji(entry.lang)} ${entry.lang.uppercase(Locale.ROOT)}")
+            add(languageCodeTag(entry.lang))
         }
         add(durationLabel)
     }.joinToString(" · ")

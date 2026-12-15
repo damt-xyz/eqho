@@ -3,7 +3,7 @@
 
 use std::sync::{Arc, Mutex};
 
-use eqho_core::pillfx::{VoiceFollower, render_premul_rgba};
+use eqho_core::pillfx::{VoiceFollower, render_premul_rgba, render_premul_rgba_morphed};
 
 const MAX_PILL_WIDTH: u32 = 640;
 const MAX_PILL_HEIGHT: u32 = 256;
@@ -57,6 +57,34 @@ impl MobilePillRenderer {
         opacity: f32,
         use_voice_curves: bool,
     ) -> Vec<u8> {
+        self.render_rgba_morphed(
+            width,
+            height,
+            time_s,
+            dt_s,
+            level,
+            light,
+            opacity,
+            0.0,
+            use_voice_curves,
+        )
+    }
+
+    /// Advance `VoiceFollower` by `dt_s` seconds and render one premultiplied RGBA8 frame
+    /// with continuous SDF capsule-to-circle morphing (`morph` in `0.0..=1.0`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn render_rgba_morphed(
+        &self,
+        width: u32,
+        height: u32,
+        time_s: f32,
+        dt_s: f32,
+        level: f32,
+        light: f32,
+        opacity: f32,
+        morph: f32,
+        use_voice_curves: bool,
+    ) -> Vec<u8> {
         let w = width.clamp(1, MAX_PILL_WIDTH);
         let h = height.clamp(1, MAX_PILL_HEIGHT);
         let voice = if use_voice_curves {
@@ -68,7 +96,7 @@ impl MobilePillRenderer {
         } else {
             None
         };
-        render_premul_rgba(w, h, time_s, level, light, opacity, voice)
+        render_premul_rgba_morphed(w, h, time_s, level, light, opacity, morph, voice)
     }
 }
 
