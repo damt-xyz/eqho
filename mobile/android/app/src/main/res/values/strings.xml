@@ -9,5 +9,5 @@
     <string name="ime_subtype_voice">Eqho Voice Dictation</string>
     <string name="qs_tile_label">Eqho Dictate</string>
     <string name="accessibility_service_label">Eqho</string>
-    <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. It notes whether a keyboard is open and which box has focus, and reads that box's text to place your words, in memory only. Skips password fields. Nothing is stored or sent.</string>
+    <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. It notes whether a keyboard is open and which box has focus, and reads that box\'s text to place your words, in memory only. Skips password fields. Nothing is stored or sent.</string>
 </resources>
