@@ -33,10 +33,18 @@ fn main() -> ExitCode {
         let code = eqho_host::run_child_stdio_loop();
         return ExitCode::from(u8::try_from(code).unwrap_or(1));
     }
+    if std::env::args().any(|a| a == "--proofread-host") {
+        let code = eqho_host::run_proofread_child_stdio_loop();
+        return ExitCode::from(u8::try_from(code).unwrap_or(1));
+    }
 
     match parse_args(std::env::args_os().skip(1)) {
         Ok(CliCommand::ModelHost) => {
             let code = eqho_host::run_child_stdio_loop();
+            ExitCode::from(u8::try_from(code).unwrap_or(1))
+        }
+        Ok(CliCommand::ProofreadHost) => {
+            let code = eqho_host::run_proofread_child_stdio_loop();
             ExitCode::from(u8::try_from(code).unwrap_or(1))
         }
         Ok(CliCommand::Help) => {
@@ -46,7 +54,7 @@ fn main() -> ExitCode {
         }
         Ok(CliCommand::Version) => {
             attach_parent_console();
-            println!("Eqho {}", env!("CARGO_PKG_VERSION"));
+            println!("Eqho {}", env!("EQHO_DISPLAY_VERSION"));
             ExitCode::SUCCESS
         }
         Ok(CliCommand::Smoke { dll_dir }) => {
@@ -71,19 +79,37 @@ fn main() -> ExitCode {
             attach_parent_console();
             eqho_app::app::send_toggle_ipc()
         }
+        #[cfg(feature = "crash-test")]
+        Ok(CliCommand::CrashTest { kind }) => {
+            attach_parent_console();
+            let paths = eqho_app::paths::resolve_runtime_paths();
+            let error_log = damt_app::ErrorLog::new(&paths.log_dir, "eqho");
+            damt_app::install_panic_hook(error_log);
+            let settings = eqho_core::settings::Settings::load_from_path(&paths.settings_path);
+            eqho_app::crash_reports::install(paths.config_dir, &settings);
+            eqho_app::crash_reports::run_crash_test(kind)
+        }
         Ok(CliCommand::Desktop {
             open_dashboard,
             tab,
             dll_dir,
             demo_dashboard,
             demo_license,
+            demo_crash_card,
         }) => {
             if demo_license.is_some()
                 && !eqho_app::license::demo_license_is_honoured(demo_dashboard)
             {
                 attach_parent_console();
             }
-            run_desktop_app(open_dashboard, tab, dll_dir, demo_dashboard, demo_license)
+            run_desktop_app(
+                open_dashboard,
+                tab,
+                dll_dir,
+                demo_dashboard,
+                demo_license,
+                demo_crash_card,
+            )
         }
         Err(err) => {
             attach_parent_console();

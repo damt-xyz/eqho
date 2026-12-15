@@ -9,58 +9,149 @@ use std::rc::Weak as RcWeak;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
 use std::thread;
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Instant, SystemTime, UNIX_EPOCH};
 
-use damt_app::{
-    Acquire, AnalyticsClient, AnalyticsConfig, AnalyticsProp, DEFAULT_POSTHOG_EU_HOST, ErrorLog,
-    SingleInstance, SingleInstanceGuard, generate_anonymous_id, install_panic_hook,
+use damt_app::{Acquire, ErrorLog, SingleInstance, SingleInstanceGuard, install_panic_hook};
+use damt_platform::{Clock, PlatformServices, SystemClock};
+use eqho_core::docx::{
+    default_target_name_for_format, friendly_app_name_from_path, normalize_export_format,
+    recommended_format_for_app, write_transcript_document,
 };
-#[cfg(feature = "store")]
-use damt_platform::{Clock, SystemClock};
-use damt_platform::PlatformServices;
 use eqho_core::history::TranscriptHistory;
-use eqho_core::modelpick::{HardwareClass, HardwareSpecs, HardwareTier, recommend_model_for_specs};
-use eqho_core::modelstore::{MODELS, whispercpp_model_path};
-use eqho_core::settings::Settings;
+use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
+use eqho_core::modelstore::{
+    MODELS, is_onnx_speech_model, is_speech_model_cached, remove_speech_model_files,
+};
+use eqho_core::proofread::{PROOFREAD_MODELS, proofread_model_path};
+use eqho_core::settings::{
+    CrashReportsConsent, ExportTarget, MAX_EXPORT_TARGETS, Settings, is_english_only_model,
+    supported_language_name,
+};
 use eqho_core::vad::level_meter;
-use eqho_engine::{DictationCoordinator, UiEventSink};
-use eqho_host::downloader::download_ggml_model_cancellable;
-use eqho_host::{HostError, ModelHost, ModelHostConfig};
+use eqho_engine::{DictationCoordinator, DictationSessionStats, UiEventSink};
+use eqho_host::downloader::{download_ggml_model_cancellable, download_proofread_model_cancellable};
+use eqho_host::{HostError, ModelHost, ModelHostConfig, ProofreadHost, ProofreadHostConfig};
 use eqho_overlay::{
-    FlagBitmapProvider, OverlayAction, OverlayActionCallback, OverlayConfig, OverlayHandle,
+    OverlayAction, OverlayActionCallback, OverlayConfig, OverlayHandle,
 };
 use eqho_platform::{
     AudioBackend, AudioDeviceInfo, AudioStreamHandle, ClipboardService, GpuProbe, MemoryProbe,
     MicPrivacyProbe,
 };
 use eqho_ui::{
-    DashboardWindow, EqhoTray, Theme, apply_settings_to_window_with_specs, blur_snapshot,
-    blur_snapshot_strong, build_history_rows, build_history_rows_with_trash_meta,
-    build_model_cards_for_specs, build_onboarding_model_options_for_specs, dashboard_window_title,
-    delivery_mode_index, delivery_mode_key, engine_backend_key, filter_history_entries,
-    format_active_driver_display, history_trash_days_value, language_code_for_index,
-    language_index_for_code, language_warning_text_for_specs, model_short_name,
+    DashboardWindow, EqhoTray, ModelCardItem, SpeechModelFilter, Theme,
+    apply_settings_to_window_with_specs, blur_snapshot, blur_snapshot_strong,
+    build_history_model_filter_options, build_history_rows, build_history_rows_with_trash_meta,
+    build_language_options_with_favorites, build_model_cards_for_specs,
+    build_onboarding_model_options_for_specs, build_proofread_model_cards_for_specs,
+    build_transcribe_language_options, build_transcribe_model_options, build_transcribe_rows,
+    dashboard_window_title, default_transcribe_language_index, delivery_mode_index,
+    delivery_mode_key, engine_backend_key,
+    filter_history_entries_with_model, filter_speech_model_cards, format_active_driver_display,
+    group_speech_model_cards, history_trash_days_value, language_code_for_index_with_favorites,
+    language_index_for_code_with_favorites, language_warning_text_for_specs, model_short_name,
     onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
-    parse_replacements_text,
-    render_flag_rgba, split_model_cards, status_summary_title, sync_overlay_settings_to_window,
-    theme_mode_key, ui_scale_value, ui_zoom_factor, volume_duck_key,
-    wordmark_image,
+    parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
+    split_model_cards, status_summary_title, sync_export_targets_with_icons,
+    sync_overlay_settings_to_window, theme_mode_key, transcribe_language_code_for_index,
+    transcribe_language_hint, transcribe_model_index_for_key, transcribe_model_key_for_index,
+    ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
 };
-use slint::{ComponentHandle, ModelRc, SharedString, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::assets::{
     LOGO_64_DARK, LOGO_64_WHITE, build_tray_icon_rgba, decode_png_rgba, rgba_to_slint_image,
 };
+use crate::crash_card::{CrashCardDeps, DemoCrashCard};
 use crate::license::{DemoLicense, demo_license_is_honoured};
 #[cfg(feature = "store")]
 use crate::license::{
     LICENSE_CACHE_FILE_NAME, LicenseState, STORE_FEATURE_ENABLED, StoreLicenseTexts,
     demo_license_state,
 };
-use crate::paths::{RuntimePaths, resolve_dll_dir, resolve_runtime_paths, resolve_theme_is_dark};
+use crate::paths::{
+    RuntimePaths, resolve_dll_dir, resolve_llm_dll_dir, resolve_onnx_dll_dir, resolve_runtime_paths,
+    resolve_theme_is_dark,
+};
 
 const SINGLE_INSTANCE_ID: &str = "xyz.damt.eqho";
+
+fn read_speech_model_filter(dash: &DashboardWindow) -> SpeechModelFilter {
+    SpeechModelFilter {
+        lang_mode: dash.get_filter_lang_mode(),
+        quality_compact: dash.get_filter_q_compact(),
+        quality_fast: dash.get_filter_q_fast(),
+        quality_balanced: dash.get_filter_q_balanced(),
+        quality_best: dash.get_filter_q_best(),
+        downloaded_only: dash.get_filter_downloaded_only(),
+        compatible_only: dash.get_filter_compatible_only(),
+    }
+}
+
+fn apply_grouped_speech_models(
+    dash: &DashboardWindow,
+    filtered: Vec<ModelCardItem>,
+    prefer_cpu: bool,
+) {
+    let group_mode = dash.get_speech_group_mode();
+    let grouped = group_speech_model_cards(filtered.clone(), group_mode, prefer_cpu);
+    let (gpu_cards, cpu_cards) = split_model_cards(filtered);
+    dash.set_prefer_cpu_models(prefer_cpu);
+    dash.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
+    dash.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
+
+    let slot = |idx: usize| -> (SharedString, ModelRc<ModelCardItem>) {
+        if let Some((title, items)) = grouped.get(idx) {
+            (title.as_str().into(), ModelRc::new(VecModel::from(items.clone())))
+        } else {
+            ("".into(), ModelRc::new(VecModel::from(Vec::new())))
+        }
+    };
+    let (t1, m1) = slot(0);
+    let (t2, m2) = slot(1);
+    let (t3, m3) = slot(2);
+    let (t4, m4) = slot(3);
+    dash.set_speech_g1_title(t1);
+    dash.set_speech_g1_models(m1);
+    dash.set_speech_g2_title(t2);
+    dash.set_speech_g2_models(m2);
+    dash.set_speech_g3_title(t3);
+    dash.set_speech_g3_models(m3);
+    dash.set_speech_g4_title(t4);
+    dash.set_speech_g4_models(m4);
+}
+
+fn sync_history_model_filter_and_filter(
+    dash: &DashboardWindow,
+    entries: &[eqho_core::history::TranscriptEntry],
+) -> Vec<eqho_core::history::TranscriptEntry> {
+    let prev_opts = dash.get_history_model_options();
+    let prev_idx = dash.get_history_model_index();
+    let prev_label = usize::try_from(prev_idx)
+        .ok()
+        .and_then(|i| prev_opts.row_data(i))
+        .map(|s| s.to_string())
+        .unwrap_or_default();
+
+    let options = build_history_model_filter_options(entries);
+    let new_idx = if prev_label.is_empty() {
+        0
+    } else {
+        options
+            .iter()
+            .position(|opt| opt.eq_ignore_ascii_case(&prev_label))
+            .unwrap_or(0)
+    };
+    let selected_label = options.get(new_idx).cloned().unwrap_or_default();
+    let slint_opts: Vec<SharedString> = options.into_iter().map(Into::into).collect();
+    dash.set_history_model_options(ModelRc::new(VecModel::from(slint_opts)));
+    dash.set_history_model_index(new_idx as i32);
+
+    let query = dash.get_history_query().to_string();
+    let period = dash.get_history_period_index();
+    filter_history_entries_with_model(entries, &query, period, &selected_label, now_epoch_secs())
+}
 
 #[cfg(all(windows, feature = "store"))]
 const STARTUP_TASK_ID: &str = "EqhoStartup";
@@ -184,46 +275,15 @@ fn detect_hardware_specs(
     let cpu_threads = default_cpu_threads();
     let cpu_fast_simd = platform.cpu_has_avx2() || cfg!(target_arch = "aarch64");
     let available_ram_mb = platform.free_memory_mb();
+    let total_ram_mb = platform.total_memory_mb();
     let specs = HardwareSpecs {
         gpu_vram_mb,
         cpu_threads,
         cpu_fast_simd,
         available_ram_mb,
+        total_ram_mb,
     };
     (specs, gpu_name)
-}
-
-fn hardware_tier_tag(specs: HardwareSpecs) -> &'static str {
-    match specs.tier() {
-        HardwareTier::GpuHigh => "gpu_high",
-        HardwareTier::GpuMid => "gpu_mid",
-        HardwareTier::GpuEntry => "gpu_entry",
-        HardwareTier::CpuFast => "cpu_fast",
-        HardwareTier::CpuLight => "cpu_light",
-    }
-}
-
-fn build_analytics_client(settings: &Settings, is_isolated: bool) -> AnalyticsClient {
-    if is_isolated {
-        return AnalyticsClient::disabled();
-    }
-    let api_key = option_env!("EQHO_POSTHOG_KEY").or(option_env!("DAMT_POSTHOG_KEY"));
-    let edition = if cfg!(feature = "store") {
-        "store"
-    } else {
-        "direct"
-    };
-    let mut cfg = AnalyticsConfig::new(api_key, "eqho", env!("CARGO_PKG_VERSION"), edition);
-    if let Some(host) = option_env!("EQHO_POSTHOG_HOST").or(option_env!("DAMT_POSTHOG_HOST"))
-        && !host.trim().is_empty()
-    {
-        cfg.host = host.trim().to_owned();
-    } else {
-        cfg.host = DEFAULT_POSTHOG_EU_HOST.to_owned();
-    }
-    cfg.enabled = settings.analytics_enabled;
-    cfg.distinct_id = settings.analytics_distinct_id.clone();
-    AnalyticsClient::new(cfg)
 }
 
 fn default_cpu_threads() -> u32 {
@@ -244,9 +304,19 @@ fn format_trash_retention_label(days: i32) -> String {
 fn cached_model_keys(model_dir: &Path) -> Vec<&'static str> {
     MODELS
         .iter()
+        .filter(|m| is_speech_model_cached(model_dir, m.key))
+        .map(|m| m.key)
+        .collect()
+}
+
+fn cached_proofread_model_keys(model_dir: &Path) -> Vec<&'static str> {
+    PROOFREAD_MODELS
+        .iter()
         .filter(|m| {
-            let p = whispercpp_model_path(model_dir, m.key);
-            p.metadata().map(|meta| meta.is_file() && meta.len() > 1_048_576).unwrap_or(false)
+            let p = proofread_model_path(model_dir, m.key);
+            p.metadata()
+                .map(|meta| meta.is_file() && meta.len() > 10_000_000)
+                .unwrap_or(false)
         })
         .map(|m| m.key)
         .collect()
@@ -271,6 +341,11 @@ struct UiSyncSnapshot {
     download_detail: String,
     download_done_key: Option<String>,
     download_error_key: Option<String>,
+    proofread_downloading_key: Option<String>,
+    proofread_loading_key: Option<String>,
+    proofread_download_progress: f32,
+    proofread_download_detail: String,
+    proofread_download_error_key: Option<String>,
     hotkey: String,
     light_taskbar: bool,
 }
@@ -288,7 +363,6 @@ struct AppUiSink {
     history: TranscriptHistory,
     settings: Arc<Mutex<Settings>>,
     hw_specs: HardwareSpecs,
-    analytics: AnalyticsClient,
 }
 
 impl AppUiSink {
@@ -360,9 +434,45 @@ impl AppUiSink {
                     specs,
                     &settings.language,
                 );
-                let (en_cards, multi_cards) = split_model_cards(cards);
-                dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
-                dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
+                let total_speech = cards.len() as i32;
+                let filter = read_speech_model_filter(&dash);
+                let filtered = filter_speech_model_cards(cards, filter, &settings.language);
+                dash.set_current_language_name(
+                    supported_language_name(&settings.language)
+                        .unwrap_or("English")
+                        .into(),
+                );
+                dash.set_total_speech_count(total_speech);
+                let prefer_cpu = !eqho_ui::effective_uses_gpu(&settings.engine_backend, specs);
+                apply_grouped_speech_models(&dash, filtered, prefer_cpu);
+                let cached_pr = cached_proofread_model_keys(&model_dir);
+                let pr_cards = build_proofread_model_cards_for_specs(
+                    &settings.proofread_model,
+                    &cached_pr,
+                    snap.proofread_downloading_key.as_deref(),
+                    snap.proofread_loading_key.as_deref(),
+                    snap.proofread_download_progress,
+                    &snap.proofread_download_detail,
+                    snap.proofread_download_error_key.as_deref(),
+                    specs,
+                );
+                dash.set_proofread_models(ModelRc::new(VecModel::from(pr_cards)));
+                dash.set_proofread_enabled(settings.proofread_enabled);
+                dash.set_proofread_mode_index(proofread_mode_index(&settings.proofread_mode));
+                dash.set_proofread_downloading(snap.proofread_downloading_key.is_some());
+                dash.set_proofread_download_progress(snap.proofread_download_progress);
+                dash.set_proofread_has_error(snap.proofread_download_error_key.is_some());
+                dash.set_proofread_status_text(
+                    proofread_status_text(
+                        settings.proofread_enabled,
+                        &settings.proofread_model,
+                        &cached_pr,
+                        snap.proofread_downloading_key.as_deref(),
+                        &snap.proofread_download_detail,
+                        snap.proofread_download_error_key.as_deref(),
+                    )
+                    .into(),
+                );
                 eqho_ui::sync_quality_picker_to_window_for_engine(
                     &dash,
                     &settings.language,
@@ -413,6 +523,54 @@ impl AppUiSink {
         }
     }
 
+    fn on_proofread_progress(&self, model_key: &str, msg: &str, frac: Option<f32>) {
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            let low = msg.to_ascii_lowercase();
+            if low.contains("failed") || low.contains("error") {
+                snap.proofread_downloading_key = None;
+                snap.proofread_loading_key = None;
+                snap.proofread_download_progress = 0.0;
+                snap.proofread_download_detail.clear();
+                snap.proofread_download_error_key = Some(model_key.to_owned());
+            } else if low.contains("loading") {
+                snap.proofread_downloading_key = None;
+                snap.proofread_loading_key = Some(model_key.to_owned());
+                snap.proofread_download_progress = 1.0;
+                snap.proofread_download_detail = msg.to_owned();
+                snap.proofread_download_error_key = None;
+            } else if low == "ready" {
+                snap.proofread_downloading_key = None;
+                snap.proofread_loading_key = None;
+                snap.proofread_download_progress = 1.0;
+                snap.proofread_download_detail.clear();
+                snap.proofread_download_error_key = None;
+            } else {
+                snap.proofread_downloading_key = Some(model_key.to_owned());
+                snap.proofread_loading_key = None;
+                snap.proofread_download_error_key = None;
+                if let Some(f) = frac {
+                    snap.proofread_download_progress = f.clamp(0.0, 1.0);
+                }
+                snap.proofread_download_detail = msg.to_owned();
+            }
+        }
+        self.refresh_models_in_dash();
+    }
+
+    fn clear_cancelled_proofread_download(&self, model_key: &str) {
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            if snap.proofread_downloading_key.as_deref() == Some(model_key) {
+                snap.proofread_downloading_key = None;
+                snap.proofread_download_progress = 0.0;
+                snap.proofread_download_detail.clear();
+                snap.proofread_download_error_key = None;
+            }
+        }
+        self.refresh_models_in_dash();
+    }
+
     fn set_step6_hint(&self, text: &str) {
         let dash_weak_opt = self
             .dash_weak
@@ -432,7 +590,7 @@ impl AppUiSink {
         }
     }
 
-    fn append_step6_text(&self, text: &str, hint: Option<&str>) {
+    fn append_step6_text(&self, text: &str, hint: Option<&str>, skip_if_box_focused: bool) {
         if text.trim().is_empty() {
             return;
         }
@@ -449,14 +607,11 @@ impl AppUiSink {
                     && dash.get_onboarding_active()
                     && dash.get_onboarding_step() == 5
                 {
-                    let cur = dash.get_onboarding_try_text().to_string();
-                    if !cur.ends_with(&owned) && !cur.contains(&owned) {
-                        let next = if cur.trim().is_empty() {
-                            owned
-                        } else {
-                            format!("{cur} {owned}")
-                        };
-                        dash.set_onboarding_try_text(next.into());
+                    if !(skip_if_box_focused && dash.get_onboarding_try_focused()) {
+                        let cur = dash.get_onboarding_try_text().to_string();
+                        if let Some(next) = merge_step6_text(&cur, &owned) {
+                            dash.set_onboarding_try_text(next.into());
+                        }
                     }
                     if let Some(h) = hint_owned {
                         dash.set_onboarding_try_hint(h.into());
@@ -467,16 +622,42 @@ impl AppUiSink {
     }
 }
 
+/// Merge a fallback dictation chunk into the Onboarding Step 6 try-box without introducing
+/// double spaces or duplicating text already pasted into the box.
+pub(crate) fn merge_step6_text(current: &str, chunk: &str) -> Option<String> {
+    let clean_chunk = chunk.trim();
+    if clean_chunk.is_empty() {
+        return None;
+    }
+    let norm_cur = normalize_single_spaces(current);
+    let norm_chunk = normalize_single_spaces(clean_chunk);
+    if !norm_cur.is_empty() && (norm_cur.ends_with(&norm_chunk) || norm_cur.contains(&norm_chunk)) {
+        return None;
+    }
+    let cur_trimmed = current.trim_end();
+    let next = if cur_trimmed.is_empty() {
+        clean_chunk.to_owned()
+    } else {
+        format!("{cur_trimmed} {clean_chunk}")
+    };
+    Some(next)
+}
+
+fn normalize_single_spaces(s: &str) -> String {
+    s.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
 impl UiEventSink for AppUiSink {
     fn show_overlay(&self, text: &str) {
         self.overlay_preview_shown.store(false, Ordering::Release);
         self.overlay.set_finishing(false);
+        self.overlay.set_warning(false);
         self.overlay.show(text);
         self.set_step6_hint(text);
     }
 
     fn update_overlay_text(&self, text: &str) {
-        if text == "Writing it down…" {
+        if matches!(text, "Writing it down…" | "Proofreading…") {
             self.overlay.set_finishing(true);
         }
         self.overlay.update_text(text);
@@ -491,8 +672,13 @@ impl UiEventSink for AppUiSink {
         self.overlay.set_waveform(loud, tone);
     }
 
+    fn set_overlay_warning(&self, active: bool) {
+        self.overlay.set_warning(active);
+    }
+
     fn hide_overlay(&self) {
         self.overlay.set_finishing(false);
+        self.overlay.set_warning(false);
         self.overlay.hide();
         let dash_weak_opt = self
             .dash_weak
@@ -508,7 +694,7 @@ impl UiEventSink for AppUiSink {
                     let cur = dash.get_onboarding_try_hint().to_string();
                     if matches!(
                         cur.as_str(),
-                        "Listening..." | "Loading model…" | "Writing it down…"
+                        "Listening..." | "Loading model…" | "Writing it down…" | "Proofreading…"
                     ) {
                         dash.set_onboarding_try_hint("".into());
                     }
@@ -685,12 +871,7 @@ impl UiEventSink for AppUiSink {
                     if let Some(dash) = dash_weak.upgrade() {
                         if dash.get_onboarding_active() && dash.get_onboarding_step() == 5 {
                             let cur = dash.get_onboarding_try_text().to_string();
-                            if !cur.ends_with(&txt_for_ui) && !cur.contains(&txt_for_ui) {
-                                let next = if cur.trim().is_empty() {
-                                    txt_for_ui.clone()
-                                } else {
-                                    format!("{cur} {txt_for_ui}")
-                                };
+                            if let Some(next) = merge_step6_text(&cur, &txt_for_ui) {
                                 dash.set_onboarding_try_text(next.into());
                             }
                             dash.set_onboarding_try_hint(
@@ -726,30 +907,12 @@ impl UiEventSink for AppUiSink {
         self.append_step6_text(
             text,
             Some("✓ Dictation worked! Try another sentence or click Finish."),
+            true,
         );
-        // Never inspect or transmit dictated text — strictly anonymous metadata only.
-        let (model, delivery_mode, engine_backend, language) = {
-            let s = self.settings.lock().unwrap_or_else(|e| e.into_inner());
-            (
-                s.model_size.clone(),
-                s.delivery_mode.clone(),
-                s.engine_backend.clone(),
-                s.language.clone(),
-            )
-        };
-        self.analytics.capture(
-            "dictation_completed",
-            &[
-                ("model", AnalyticsProp::from(model)),
-                ("delivery_mode", AnalyticsProp::from(delivery_mode)),
-                ("engine_backend", AnalyticsProp::from(engine_backend)),
-                ("language", AnalyticsProp::from(language)),
-                (
-                    "hardware_tier",
-                    AnalyticsProp::from(hardware_tier_tag(self.hw_specs)),
-                ),
-            ],
-        );
+    }
+
+    fn on_dictation_finished(&self, stats: &DictationSessionStats) {
+        crate::usage_stats::record_dictation(stats);
     }
 
     fn on_history_changed(&self) {
@@ -779,10 +942,7 @@ impl UiEventSink for AppUiSink {
                         now_epoch_secs(),
                     )
                 } else {
-                    let query = dash.get_history_query().to_string();
-                    let period = dash.get_history_period_index();
-                    let filtered =
-                        filter_history_entries(&active_entries, &query, period, now_epoch_secs());
+                    let filtered = sync_history_model_filter_and_filter(&dash, &active_entries);
                     build_history_rows(&filtered)
                 };
                 dash.set_history_rows(ModelRc::new(VecModel::from(rows)));
@@ -799,6 +959,7 @@ impl UiEventSink for AppUiSink {
             &updated.delivery_mode,
             updated.overlay_controls_pinned,
             updated.recent_languages.clone(),
+            updated.favorite_languages.clone(),
         );
         let dash_weak_opt = self
             .dash_weak
@@ -807,6 +968,7 @@ impl UiEventSink for AppUiSink {
             .clone();
         if let Some(dash_weak) = dash_weak_opt {
             let lang = updated.language.clone();
+            let favorites = updated.favorite_languages.clone();
             let model_size = updated.model_size.clone();
             let delivery = updated.delivery_mode.clone();
             let controls_enabled = updated.overlay_controls_enabled;
@@ -814,7 +976,12 @@ impl UiEventSink for AppUiSink {
             let specs = self.hw_specs;
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(dash) = dash_weak.upgrade() {
-                    dash.set_language_index(language_index_for_code(&lang));
+                    dash.set_language_options(ModelRc::new(VecModel::from(
+                        build_language_options_with_favorites(&favorites),
+                    )));
+                    dash.set_language_index(language_index_for_code_with_favorites(
+                        &lang, &favorites,
+                    ));
                     dash.set_language_warning(
                         language_warning_text_for_specs(&lang, &model_size, specs).into(),
                     );
@@ -829,7 +996,7 @@ impl UiEventSink for AppUiSink {
 }
 
 const OVERLAY_PREVIEW_TEXT: &str =
-    "Live preview — drag any slider to tune pill size, transparency, and text.";
+    "Live preview: drag any slider to tune pill size, transparency, and text.";
 
 struct AppController {
     settings: Arc<Mutex<Settings>>,
@@ -854,9 +1021,10 @@ struct AppController {
     is_isolated: bool,
     hotkey_capture_cancel: Option<Arc<AtomicBool>>,
     download_cancel: Option<Arc<AtomicBool>>,
+    proofread_download_cancel: Option<Arc<AtomicBool>>,
     error_log: ErrorLog,
     ui_sink: Arc<AppUiSink>,
-    analytics: AnalyticsClient,
+    dashboard_opened_at: Option<Instant>,
     #[cfg(feature = "store")]
     license_state: LicenseState,
     #[cfg(feature = "store")]
@@ -907,7 +1075,26 @@ impl AppController {
         if let Err(err) = s.save_to_path(&self.settings_path) {
             self.error_log.log_error("save_settings", &err);
         }
+        if !self.is_isolated {
+            crate::usage_stats::apply_consent_from_settings(&s);
+            crate::crash_reports::apply_crash_consent_from_settings(&s);
+        }
         self.coordinator.apply_settings(s, reload_model);
+    }
+
+    fn mark_dashboard_shown(&mut self) {
+        if self.dashboard_opened_at.is_none() {
+            self.dashboard_opened_at = Some(Instant::now());
+        }
+    }
+
+    fn flush_dashboard_active_time(&mut self) {
+        if let Some(opened_at) = self.dashboard_opened_at.take() {
+            let secs = opened_at.elapsed().as_secs();
+            if secs > 0 && !self.is_isolated {
+                crate::usage_stats::record_active_seconds(secs);
+            }
+        }
     }
 
     fn resolved_is_dark(&self) -> bool {
@@ -978,6 +1165,7 @@ impl AppController {
             &s.delivery_mode,
             s.overlay_controls_pinned,
             s.recent_languages.clone(),
+            s.favorite_languages.clone(),
         );
         let preview_text = if s.overlay_show_text {
             OVERLAY_PREVIEW_TEXT
@@ -1014,19 +1202,28 @@ impl AppController {
         let Some(dash) = &self.dashboard else {
             return;
         };
-        let backend = self
-            .settings
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .engine_backend
-            .clone();
-        let driver = format_active_driver_display(
-            &backend,
-            self.hw_class,
-            self.gpu_name.as_deref(),
-            default_cpu_threads(),
-        );
-        dash.set_active_engine_display("whisper.cpp 1.8.4".into());
+        let (backend, model_size) = {
+            let s = self.settings.lock().unwrap_or_else(|e| e.into_inner());
+            (s.engine_backend.clone(), s.model_size.clone())
+        };
+        let threads = eqho_core::modelpick::optimal_cpu_inference_threads();
+        let (engine_label, driver) = if is_onnx_speech_model(&model_size) {
+            (
+                "sherpa-onnx 2.0.3 (ONNX CPU)".to_owned(),
+                format!("ONNX CPU ({threads} threads)"),
+            )
+        } else {
+            (
+                "whisper.cpp 1.8.4".to_owned(),
+                format_active_driver_display(
+                    &backend,
+                    self.hw_class,
+                    self.gpu_name.as_deref(),
+                    threads,
+                ),
+            )
+        };
+        dash.set_active_engine_display(engine_label.into());
         dash.set_active_driver_display(driver.into());
     }
 
@@ -1043,16 +1240,19 @@ impl AppController {
         dash.set_trash_count(trash_entries.len() as i32);
         dash.set_trash_retention_label(format_trash_retention_label(retention_days).into());
 
+        let active_entries = self.history.read_all();
         let rows = if dash.get_showing_trash() {
             build_history_rows_with_trash_meta(&trash_entries, retention_days, now_epoch_secs())
         } else {
-            let entries = self.history.read_all();
-            let query = dash.get_history_query().to_string();
-            let period = dash.get_history_period_index();
-            let filtered = filter_history_entries(&entries, &query, period, now_epoch_secs());
+            let filtered = sync_history_model_filter_and_filter(dash, &active_entries);
             build_history_rows(&filtered)
         };
         dash.set_history_rows(ModelRc::new(VecModel::from(rows)));
+
+        let tr_query = dash.get_transcribe_query().to_string();
+        let tr_oldest = dash.get_transcribe_oldest_first();
+        let tr_rows = build_transcribe_rows(&active_entries, &tr_query, tr_oldest);
+        dash.set_transcribe_rows(ModelRc::new(VecModel::from(tr_rows)));
     }
 
     fn refresh_models(&self) {
@@ -1074,9 +1274,75 @@ impl AppController {
             self.hw_specs,
             &s.language,
         );
-        let (en_cards, multi_cards) = split_model_cards(cards);
-        dash.set_english_models(ModelRc::new(VecModel::from(en_cards)));
-        dash.set_multilingual_models(ModelRc::new(VecModel::from(multi_cards)));
+        let total_speech = cards.len() as i32;
+        let filter = read_speech_model_filter(dash);
+        let filtered = filter_speech_model_cards(cards, filter, &s.language);
+        dash.set_active_speech_model_name(model_short_name(&s.model_size).into());
+        dash.set_current_language_name(
+            supported_language_name(&s.language)
+                .unwrap_or("English")
+                .into(),
+        );
+        dash.set_language_index(language_index_for_code_with_favorites(
+            &s.language,
+            &s.favorite_languages,
+        ));
+        dash.set_transcribe_model_options(ModelRc::new(VecModel::from(
+            build_transcribe_model_options(&cached)
+                .into_iter()
+                .map(SharedString::from)
+                .collect::<Vec<_>>(),
+        )));
+        dash.set_transcribe_model_index(transcribe_model_index_for_key(&s.model_size));
+        dash.set_transcribe_language_options(ModelRc::new(VecModel::from(
+            build_transcribe_language_options(&s.favorite_languages)
+                .into_iter()
+                .map(SharedString::from)
+                .collect::<Vec<_>>(),
+        )));
+        if is_english_only_model(&s.model_size) {
+            let en_tr_idx =
+                default_transcribe_language_index(&s.model_size, &s.favorite_languages);
+            dash.set_transcribe_language_index(en_tr_idx);
+        }
+        let tr_lang_code = transcribe_language_code_for_index(
+            dash.get_transcribe_language_index(),
+            &s.favorite_languages,
+        );
+        dash.set_transcribe_language_hint(
+            transcribe_language_hint(&s.model_size, tr_lang_code).into(),
+        );
+        dash.set_total_speech_count(total_speech);
+        let prefer_cpu = !eqho_ui::effective_uses_gpu(&s.engine_backend, self.hw_specs);
+        apply_grouped_speech_models(dash, filtered, prefer_cpu);
+        let cached_pr = cached_proofread_model_keys(&model_dir);
+        let pr_cards = build_proofread_model_cards_for_specs(
+            &s.proofread_model,
+            &cached_pr,
+            snap.proofread_downloading_key.as_deref(),
+            snap.proofread_loading_key.as_deref(),
+            snap.proofread_download_progress,
+            &snap.proofread_download_detail,
+            snap.proofread_download_error_key.as_deref(),
+            self.hw_specs,
+        );
+        dash.set_proofread_models(ModelRc::new(VecModel::from(pr_cards)));
+        dash.set_proofread_enabled(s.proofread_enabled);
+        dash.set_proofread_mode_index(proofread_mode_index(&s.proofread_mode));
+        dash.set_proofread_downloading(snap.proofread_downloading_key.is_some());
+        dash.set_proofread_download_progress(snap.proofread_download_progress);
+        dash.set_proofread_has_error(snap.proofread_download_error_key.is_some());
+        dash.set_proofread_status_text(
+            proofread_status_text(
+                s.proofread_enabled,
+                &s.proofread_model,
+                &cached_pr,
+                snap.proofread_downloading_key.as_deref(),
+                &snap.proofread_download_detail,
+                snap.proofread_download_error_key.as_deref(),
+            )
+            .into(),
+        );
         eqho_ui::sync_quality_picker_to_window_for_engine(
             dash,
             &s.language,
@@ -1161,10 +1427,7 @@ impl AppController {
             }
             (s.model_size.clone(), s.resolve_model_dir())
         };
-        let cached = whispercpp_model_path(&model_dir, &model_key)
-            .metadata()
-            .map(|m| m.is_file() && m.len() > 1_048_576)
-            .unwrap_or(false);
+        let cached = is_speech_model_cached(&model_dir, &model_key);
         if !cached {
             dash.set_onboarding_model_ready(false);
             dash.set_onboarding_model_loading(false);
@@ -1278,11 +1541,11 @@ impl AppController {
             dash.set_mic_index(mic_idx);
             let status = if user_triggered {
                 if count == 0 {
-                    "Refreshed — no microphones detected yet. Check the connection and try again."
+                    "Refreshed: no microphones detected yet. Check the connection and try again."
                         .to_owned()
                 } else {
                     format!(
-                        "Refreshed — {count} microphone{} detected.",
+                        "Refreshed: {count} microphone{} detected.",
                         if count == 1 { "" } else { "s" }
                     )
                 }
@@ -1346,8 +1609,6 @@ impl AppController {
         let settings_arc = Arc::clone(&self.settings);
         let settings_path = self.settings_path.clone();
         let coordinator = self.coordinator.clone();
-        let analytics = self.analytics.clone();
-        let hw_tier = hardware_tier_tag(self.hw_specs);
 
         let _ = thread::Builder::new()
             .name("eqho-model-download".into())
@@ -1367,19 +1628,17 @@ impl AppController {
                         ui.clear_cancelled_download(&model_key);
                     }
                     Ok(_) => {
-                        analytics.capture(
-                            "model_downloaded",
-                            &[
-                                ("model", AnalyticsProp::from(model_key.as_str())),
-                                ("hardware_tier", AnalyticsProp::from(hw_tier)),
-                            ],
-                        );
+                        crate::usage_stats::record_model_downloaded();
                         // CRITICAL: Drop `settings_arc` lock BEFORE calling into `coordinator`
                         // or `ui` so `on_model_progress -> refresh_models_in_dash` can never
                         // re-entrantly deadlock on `settings_arc`!
                         let updated_settings = {
                             let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
                             s.model_size = model_key.clone();
+                            if is_english_only_model(&model_key) && s.language != "en" {
+                                s.language = "en".to_owned();
+                                s.record_recent_language("en");
+                            }
                             let _ = s.save_to_path(&settings_path);
                             s.clone()
                         };
@@ -1425,6 +1684,104 @@ impl AppController {
         }
         self.refresh_models();
     }
+
+    fn start_proofread_download(&mut self, model_key: String) {
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            if snap.proofread_downloading_key.as_deref() == Some(model_key.as_str()) {
+                return;
+            }
+            snap.proofread_downloading_key = Some(model_key.clone());
+            snap.proofread_loading_key = None;
+            snap.proofread_download_progress = 0.0;
+            snap.proofread_download_detail = "Downloading 0% · Connecting…".to_owned();
+            snap.proofread_download_error_key = None;
+        }
+        if let Some(prev) = self.proofread_download_cancel.take() {
+            prev.store(true, Ordering::Release);
+        }
+        let cancel_flag = Arc::new(AtomicBool::new(false));
+        self.proofread_download_cancel = Some(Arc::clone(&cancel_flag));
+
+        let model_dir = self
+            .settings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .resolve_model_dir();
+        self.refresh_models();
+
+        let ui = Arc::clone(&self.ui_sink);
+        let settings_arc = Arc::clone(&self.settings);
+        let settings_path = self.settings_path.clone();
+        let coordinator = self.coordinator.clone();
+
+        let _ = thread::Builder::new()
+            .name("eqho-proofread-download".into())
+            .spawn(move || {
+                let res = download_proofread_model_cancellable(
+                    &model_key,
+                    &model_dir,
+                    &cancel_flag,
+                    &mut |msg, frac| {
+                        if !cancel_flag.load(Ordering::Acquire) {
+                            ui.on_proofread_progress(&model_key, msg, frac);
+                        }
+                    },
+                );
+                match res {
+                    Ok(_) if cancel_flag.load(Ordering::Acquire) => {
+                        ui.clear_cancelled_proofread_download(&model_key);
+                    }
+                    Ok(_) => {
+                        crate::usage_stats::record_model_downloaded();
+                        let updated_settings = {
+                            let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
+                            s.proofread_model = model_key.clone();
+                            let _ = s.save_to_path(&settings_path);
+                            s.clone()
+                        };
+                        coordinator.apply_settings(updated_settings.clone(), false);
+                        if updated_settings.proofread_enabled {
+                            ui.on_proofread_progress(
+                                &model_key,
+                                "Loading proofread model…",
+                                Some(1.0),
+                            );
+                            let _ = coordinator.preload_proofread_model();
+                        }
+                        ui.on_proofread_progress(&model_key, "Ready", None);
+                    }
+                    Err(HostError::DownloadCancelled) => {
+                        ui.clear_cancelled_proofread_download(&model_key);
+                    }
+                    Err(err) => {
+                        if cancel_flag.load(Ordering::Acquire) {
+                            ui.clear_cancelled_proofread_download(&model_key);
+                        } else {
+                            let msg = format!("Download failed: {err}");
+                            ui.on_proofread_progress(&model_key, &msg, None);
+                        }
+                    }
+                }
+            });
+    }
+
+    fn cancel_proofread_download(&mut self, model_key: &str) {
+        if let Some(flag) = self.proofread_download_cancel.take() {
+            flag.store(true, Ordering::Release);
+        }
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            if snap.proofread_downloading_key.as_deref() == Some(model_key) || model_key.is_empty()
+            {
+                snap.proofread_downloading_key = None;
+                snap.proofread_download_progress = 0.0;
+                snap.proofread_download_detail.clear();
+                snap.proofread_download_error_key = None;
+            }
+        }
+        self.refresh_models();
+    }
 }
 
 fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
@@ -1456,21 +1813,15 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
             let gpu_name = c.gpu_name.clone();
             let model_dir = s.resolve_model_dir();
             let rec_key = recommend_model_for_specs(specs, &s.language);
-            let s_cached = whispercpp_model_path(&model_dir, &s.model_size)
-                .metadata()
-                .map(|m| m.is_file() && m.len() > 1_048_576)
-                .unwrap_or(false);
+            let s_cached = is_speech_model_cached(&model_dir, &s.model_size);
             let initial_model_key = if s_cached {
                 s.model_size.clone()
             } else {
                 rec_key.to_owned()
             };
-            let initial_cached = whispercpp_model_path(&model_dir, &initial_model_key)
-                .metadata()
-                .map(|m| m.is_file() && m.len() > 1_048_576)
-                .unwrap_or(false);
+            let initial_cached = is_speech_model_cached(&model_dir, &initial_model_key);
             if let Some(dash) = &c.dashboard {
-                dash.set_app_version(env!("CARGO_PKG_VERSION").into());
+                dash.set_app_version(env!("EQHO_DISPLAY_VERSION").into());
                 apply_settings_to_window_with_specs(
                     dash,
                     &s,
@@ -1478,6 +1829,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
                     gpu_name.as_deref(),
                     is_dark,
                 );
+                sync_dashboard_export_targets(dash, &s);
                 dash.set_onboarding_model_cached(initial_cached);
                 dash.set_onboarding_hotkey_ok(c.hotkey_ok);
                 dash.set_onboarding_is_dictating(snap.is_dictating);
@@ -1488,6 +1840,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
                 }
 
                 dash.set_logo_image(wordmark_image(is_dark));
+                dash.set_telemetry_available(crate::posthog::is_available());
 
                 if let Some(ref key) = snap.downloading_key {
                     dash.set_bg_download_active(true);
@@ -1536,7 +1889,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
         wire_dashboard_callbacks(ctrl);
     }
 
-    let c = ctrl.borrow();
+    let mut c = ctrl.borrow_mut();
     if let Some(dash) = &c.dashboard {
         if let Some(t) = tab {
             if t == "settings" {
@@ -1549,6 +1902,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
             }
         }
         let _ = dash.show();
+        c.mark_dashboard_shown();
     }
 }
 
@@ -1585,6 +1939,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.window().on_close_requested(move || {
             let mut c = ctrl_w.borrow_mut();
+            c.flush_dashboard_active_time();
             c.stop_mic_test();
             c.stop_overlay_preview();
             if let Some(cancel) = c.hotkey_capture_cancel.take() {
@@ -1618,6 +1973,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .name("eqho-paste-recovery".into())
                 .spawn(move || match coord.paste_recovery_to_previous_window() {
                     Ok(_) => {
+                        crate::usage_stats::record_recovered();
                         let _ = slint::invoke_from_event_loop(move || {
                             if let Some(d) = dash_w2.upgrade() {
                                 d.set_recovery_text("".into());
@@ -1636,7 +1992,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_copy_recovery(move || {
             let c = ctrl_w.borrow();
-            let _ = c.coordinator.copy_last_dictation();
+            if c.coordinator.copy_last_dictation().is_ok() {
+                crate::usage_stats::record_recovered();
+            }
             c.overlay.hide_recovery();
             {
                 let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
@@ -1991,12 +2349,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_language_selected(move |idx| {
             let c = ctrl_w.borrow();
-            let code = language_code_for_index(idx);
-            let model_size = {
+            let (code, model_size) = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let code = language_code_for_index_with_favorites(idx, &s.favorite_languages);
                 s.language = code.to_owned();
                 s.record_recent_language(code);
-                s.model_size.clone()
+                (code, s.model_size.clone())
             };
             c.save_settings(false);
             c.apply_theme_and_overlay();
@@ -2013,8 +2371,28 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
+        dash.on_language_favorite_toggled(move |code| {
+            let c = ctrl_w.borrow();
+            let (lang, favorites) = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let _ = s.toggle_favorite_language(code.as_str());
+                (s.language.clone(), s.favorite_languages.clone())
+            };
+            c.save_settings(false);
+            c.apply_theme_and_overlay();
+            if let Some(d) = dash_w.upgrade() {
+                d.set_language_options(ModelRc::new(VecModel::from(
+                    build_language_options_with_favorites(&favorites),
+                )));
+                d.set_language_index(language_index_for_code_with_favorites(&lang, &favorites));
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
         dash.on_quality_selected(move |tier_idx| {
-            let (lang, model_key, is_cached) = {
+            let (model_key, is_cached) = {
                 let c = ctrl_w.borrow();
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 let lang = s.language.clone();
@@ -2022,11 +2400,8 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let key =
                     eqho_ui::quality_tier_model_key_for_hardware(&lang, tier_idx, use_gpu).to_owned();
                 let model_dir = s.resolve_model_dir();
-                let cached = whispercpp_model_path(&model_dir, &key)
-                    .metadata()
-                    .map(|m| m.is_file() && m.len() > 1_048_576)
-                    .unwrap_or(false);
-                (lang, key, cached)
+                let cached = is_speech_model_cached(&model_dir, &key);
+                (key, cached)
             };
             if is_cached {
                 // If another model was downloading, cancel it immediately so switching Quality
@@ -2044,20 +2419,37 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     }
                 }
                 let c = ctrl_w.borrow();
-                {
+                let (effective_lang, lang_changed, was_en_only) = {
                     let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    let prev_en = is_english_only_model(&s.model_size);
                     s.model_size = model_key.clone();
-                }
+                    let changed = is_english_only_model(&model_key) && s.language != "en";
+                    if changed {
+                        s.language = "en".to_owned();
+                        s.record_recent_language("en");
+                    }
+                    (s.language.clone(), changed, prev_en)
+                };
                 {
                     let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
                     snap.downloading_key = None;
                     snap.loading_key = Some(model_key.clone());
                 }
                 c.save_settings(false);
+                if lang_changed {
+                    c.apply_theme_and_overlay();
+                }
+                if was_en_only
+                    && !is_english_only_model(&model_key)
+                    && let Some(d) = dash_w.upgrade()
+                {
+                    d.set_transcribe_language_index(0);
+                }
                 c.refresh_models();
                 if let Some(d) = dash_w.upgrade() {
                     d.set_language_warning(
-                        language_warning_text_for_specs(&lang, &model_key, c.hw_specs).into(),
+                        language_warning_text_for_specs(&effective_lang, &model_key, c.hw_specs)
+                            .into(),
                     );
                 }
                 let coord = c.coordinator.clone();
@@ -2107,6 +2499,59 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_enabled_toggled(move |v| {
+            let (model_key, is_cached, coord, ui) = {
+                let c = ctrl_w.borrow();
+                let (key, dir) = {
+                    let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    s.proofread_enabled = v;
+                    (s.proofread_model.clone(), s.resolve_model_dir())
+                };
+                c.save_settings(false);
+                let cached = cached_proofread_model_keys(&dir).contains(&key.as_str());
+                (key, cached, c.coordinator.clone(), Arc::clone(&c.ui_sink))
+            };
+            if v {
+                if is_cached {
+                    ui.on_proofread_progress(&model_key, "Loading proofread model…", Some(1.0));
+                    let _ = thread::Builder::new()
+                        .name("eqho-proofread-preload".into())
+                        .spawn(move || {
+                            let _ = coord.preload_proofread_model();
+                            ui.on_proofread_progress(&model_key, "Ready", None);
+                        });
+                } else {
+                    ctrl_w.borrow_mut().start_proofread_download(model_key);
+                }
+            } else {
+                ctrl_w.borrow().refresh_models();
+                let _ = thread::Builder::new()
+                    .name("eqho-proofread-unload".into())
+                    .spawn(move || {
+                        coord.unload_proofread_model();
+                    });
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_mode_changed(move |idx| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .proofread_mode = proofread_mode_key(idx).to_owned();
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_cancel_proofread_download(move || {
+            ctrl_w.borrow_mut().cancel_proofread_download("");
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         dash.on_sound_feedback_toggled(move |v| {
             let c = ctrl_w.borrow();
             c.settings
@@ -2118,12 +2563,34 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_wrong_language_alert_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .wrong_language_alert = v;
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         dash.on_history_enabled_toggled(move |v| {
             let c = ctrl_w.borrow();
             c.settings
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
                 .history_enabled = v;
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_save_voice_recordings_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .save_voice_recordings = v;
             c.save_settings(false);
         });
     }
@@ -2173,13 +2640,25 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_speech_filter_changed(move || {
+            ctrl_w.borrow().refresh_models();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_select_model(move |key| {
             let c = ctrl_w.borrow();
-            let lang = {
+            let (lang, lang_changed, was_en_only) = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let prev_en = is_english_only_model(&s.model_size);
                 s.model_size = key.to_string();
-                s.language.clone()
+                let changed = is_english_only_model(&key) && s.language != "en";
+                if changed {
+                    s.language = "en".to_owned();
+                    s.record_recent_language("en");
+                }
+                (s.language.clone(), changed, prev_en)
             };
             {
                 let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
@@ -2190,6 +2669,15 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             }
             // Never reload model synchronously on the UI thread; the background thread below handles preload.
             c.save_settings(false);
+            if lang_changed {
+                c.apply_theme_and_overlay();
+            }
+            if was_en_only
+                && !is_english_only_model(&key)
+                && let Some(d) = dash_w.upgrade()
+            {
+                d.set_transcribe_language_index(0);
+            }
             c.refresh_models();
             if let Some(d) = dash_w.upgrade() {
                 d.set_language_warning(
@@ -2227,7 +2715,60 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             if selected == key.as_str() {
                 return;
             }
-            let path = whispercpp_model_path(&model_dir, &key);
+            let _ = remove_speech_model_files(&model_dir, &key);
+            c.refresh_models();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_select_proofread_model(move |key| {
+            let (enabled, coord, ui) = {
+                let c = ctrl_w.borrow();
+                let enabled = {
+                    let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    s.proofread_model = key.to_string();
+                    s.proofread_enabled
+                };
+                c.save_settings(false);
+                c.refresh_models();
+                (enabled, c.coordinator.clone(), Arc::clone(&c.ui_sink))
+            };
+            if enabled {
+                let key_s = key.to_string();
+                ui.on_proofread_progress(&key_s, "Loading proofread model…", Some(1.0));
+                let _ = thread::Builder::new()
+                    .name("eqho-proofread-reload".into())
+                    .spawn(move || {
+                        let _ = coord.preload_proofread_model();
+                        ui.on_proofread_progress(&key_s, "Ready", None);
+                    });
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_download_proofread_model(move |key| {
+            ctrl_w.borrow_mut().start_proofread_download(key.to_string());
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_cancel_download_proofread_model(move |key| {
+            ctrl_w.borrow_mut().cancel_proofread_download(&key);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_delete_proofread_model(move |key| {
+            let c = ctrl_w.borrow();
+            let (selected, model_dir) = {
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                (s.proofread_model.clone(), s.resolve_model_dir())
+            };
+            if selected == key.as_str() {
+                return;
+            }
+            let path = proofread_model_path(&model_dir, &key);
             let _ = std::fs::remove_file(path);
             c.refresh_models();
         });
@@ -2264,7 +2805,8 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             {
                 let c = ctrl_w.borrow();
                 let _ = c.platform.set_text(&txt, false);
-                if matches!(c.history.clear_paste_failed_by_key(&ts_key), Ok(true)) {
+                let base_key = ts_key.strip_suffix(":orig").unwrap_or(ts_key.as_str());
+                if matches!(c.history.clear_paste_failed_by_key(base_key), Ok(true)) {
                     c.refresh_history();
                 }
             }
@@ -2372,6 +2914,408 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             c.refresh_history();
             if let Some(d) = dash_w.upgrade() {
                 d.set_history_status("Trash emptied".into());
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_transcribe_model_selected(move |idx| {
+            let key = transcribe_model_key_for_index(idx).to_owned();
+            let (is_cached, favs) = {
+                let c = ctrl_w.borrow();
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let dir = s.resolve_model_dir();
+                (is_speech_model_cached(&dir, &key), s.favorite_languages)
+            };
+            if is_cached {
+                let coord = {
+                    let c = ctrl_w.borrow();
+                    let (effective_lang, lang_changed, was_en_only) = {
+                        let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                        let prev_en = is_english_only_model(&s.model_size);
+                        s.model_size = key.clone();
+                        let changed = is_english_only_model(&key) && s.language != "en";
+                        if changed {
+                            s.language = "en".to_owned();
+                            s.record_recent_language("en");
+                        }
+                        (s.language.clone(), changed, prev_en)
+                    };
+                    {
+                        let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                        snap.loading_key = Some(key.clone());
+                    }
+                    c.save_settings(false);
+                    if lang_changed {
+                        c.apply_theme_and_overlay();
+                    }
+                    if let Some(d) = dash_w.upgrade() {
+                        if is_english_only_model(&key) {
+                            d.set_transcribe_language_index(
+                                default_transcribe_language_index(&key, &favs),
+                            );
+                        } else if was_en_only {
+                            d.set_transcribe_language_index(0);
+                        }
+                    }
+                    c.refresh_models();
+                    if let Some(d) = dash_w.upgrade() {
+                        d.set_language_warning(
+                            language_warning_text_for_specs(&effective_lang, &key, c.hw_specs)
+                                .into(),
+                        );
+                        let tr_code = transcribe_language_code_for_index(
+                            d.get_transcribe_language_index(),
+                            &favs,
+                        );
+                        d.set_transcribe_language_hint(
+                            transcribe_language_hint(&key, tr_code).into(),
+                        );
+                        d.set_transcribe_status("".into());
+                    }
+                    c.coordinator.clone()
+                };
+                let _ = thread::Builder::new()
+                    .name("eqho-transcribe-model-reload".into())
+                    .spawn(move || {
+                        let _ = coord.preload_model();
+                    });
+            } else {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribe_status(
+                        format!("Downloading {}…", model_short_name(&key)).into(),
+                    );
+                }
+                ctrl_w.borrow_mut().start_download(key);
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_transcribe_language_selected(move |idx| {
+            let c = ctrl_w.borrow();
+            let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let code = transcribe_language_code_for_index(idx, &s.favorite_languages);
+            if let Some(d) = dash_w.upgrade() {
+                d.set_transcribe_language_hint(
+                    transcribe_language_hint(&s.model_size, code).into(),
+                );
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_transcribe_filter_changed(move || {
+            ctrl_w.borrow().refresh_history();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_transcribe_audio_file(move || {
+            let tr_lang_idx = if let Some(d) = dash_w.upgrade() {
+                if d.get_transcribing_file() {
+                    return;
+                }
+                d.set_transcribing_file(true);
+                d.set_history_status("Choose an audio file…".into());
+                d.set_transcribe_status("Choose an audio file…".into());
+                d.get_transcribe_language_index()
+            } else {
+                0
+            };
+            let c = ctrl_w.borrow();
+            let favs = c
+                .settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .favorite_languages
+                .clone();
+            let lang_override =
+                transcribe_language_code_for_index(tr_lang_idx, &favs).to_owned();
+            let coord = c.coordinator.clone();
+            let platform = Arc::clone(&c.platform);
+            let dash_w2 = dash_w.clone();
+            let _ = thread::Builder::new()
+                .name("eqho-transcribe-file".into())
+                .spawn(move || {
+                    let Some(chosen) = pick_audio_file() else {
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(d) = dash_w2.upgrade() {
+                                d.set_transcribing_file(false);
+                                d.set_history_status("".into());
+                                d.set_transcribe_status("".into());
+                            }
+                        });
+                        return;
+                    };
+                    run_audio_file_transcription(
+                        coord,
+                        platform,
+                        dash_w2,
+                        chosen,
+                        None,
+                        Some(lang_override),
+                    );
+                });
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_retranscribe_history_audio(move |audio_rel| {
+            let tr_lang_idx = if let Some(d) = dash_w.upgrade() {
+                if d.get_transcribing_file() {
+                    return;
+                }
+                d.set_transcribing_file(true);
+                d.set_history_status("Preparing saved recording…".into());
+                d.set_transcribe_status("Preparing saved recording…".into());
+                d.get_transcribe_language_index()
+            } else {
+                0
+            };
+            let c = ctrl_w.borrow();
+            let rel_str = audio_rel.to_string();
+            let Some(full_path) = c.history.resolve_recording_path(&rel_str) else {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribing_file(false);
+                    d.set_history_status("Saved recording not found".into());
+                    d.set_transcribe_status("Saved recording not found".into());
+                }
+                return;
+            };
+            if !full_path.is_file() {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribing_file(false);
+                    d.set_history_status("Saved recording file is missing".into());
+                    d.set_transcribe_status("Saved recording file is missing".into());
+                }
+                return;
+            }
+            let favs = c
+                .settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .favorite_languages
+                .clone();
+            let lang_override =
+                transcribe_language_code_for_index(tr_lang_idx, &favs).to_owned();
+            let coord = c.coordinator.clone();
+            let platform = Arc::clone(&c.platform);
+            let dash_w2 = dash_w.clone();
+            let _ = thread::Builder::new()
+                .name("eqho-retranscribe".into())
+                .spawn(move || {
+                    run_audio_file_transcription(
+                        coord,
+                        platform,
+                        dash_w2,
+                        full_path,
+                        Some(rel_str),
+                        Some(lang_override),
+                    );
+                });
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_open_history_audio(move |audio_rel| {
+            let c = ctrl_w.borrow();
+            if let Some(full_path) = c.history.resolve_recording_path(audio_rel.as_str())
+                && full_path.is_file()
+            {
+                open_folder(&full_path);
+            } else if let Some(d) = dash_w.upgrade() {
+                d.set_history_status("Saved recording file not found".into());
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_open_history_in_target(move |target_id, ts_key, meta_text, text| {
+            let c = ctrl_w.borrow();
+            let id = target_id.to_string();
+            let (target_name, format, app_path) = if id == "word" {
+                ("Word".to_owned(), "docx".to_owned(), String::new())
+            } else {
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let Some(found) = s.export_targets.iter().find(|t| t.id == id) else {
+                    if let Some(d) = dash_w.upgrade() {
+                        d.set_history_status("Export target not found".into());
+                    }
+                    return;
+                };
+                (
+                    found.name.clone(),
+                    found.format.clone(),
+                    found.app_path.clone(),
+                )
+            };
+            let export_dir = resolve_transcript_export_dir(&c.config_dir);
+            match write_transcript_document(
+                &export_dir,
+                &format,
+                "Eqho Transcript",
+                meta_text.as_str(),
+                text.as_str(),
+            ) {
+                Ok(dest) => {
+                    open_file_in_app(&dest, &app_path);
+                    let cleared = c
+                        .history
+                        .clear_paste_failed_by_key(ts_key.as_str())
+                        .unwrap_or(false);
+                    if cleared {
+                        c.refresh_history();
+                    }
+                    let fname = dest
+                        .file_name()
+                        .and_then(|n| n.to_str())
+                        .unwrap_or("transcript");
+                    if let Some(d) = dash_w.upgrade() {
+                        let msg = format!("Opened in {target_name} ({fname})");
+                        d.set_history_status(msg.clone().into());
+                        d.set_transcribe_status(msg.into());
+                    }
+                }
+                Err(err) => {
+                    if let Some(d) = dash_w.upgrade() {
+                        let msg = format!("Export failed: {err}");
+                        d.set_history_status(msg.clone().into());
+                        d.set_transcribe_status(msg.into());
+                    }
+                }
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_add_export_format(move |fmt_raw| {
+            let fmt = normalize_export_format(fmt_raw.as_str()).to_owned();
+            let id = format!("fmt-{fmt}");
+            let name = default_target_name_for_format(&fmt).to_owned();
+            let c = ctrl_w.borrow();
+            let status = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                if s.export_targets.iter().any(|t| t.id == id) {
+                    format!("{name} is already added")
+                } else if s.export_targets.len() >= MAX_EXPORT_TARGETS {
+                    format!("Maximum of {MAX_EXPORT_TARGETS} custom export buttons reached")
+                } else {
+                    s.export_targets.push(ExportTarget {
+                        id,
+                        name: name.clone(),
+                        format: fmt.clone(),
+                        app_path: String::new(),
+                    });
+                    format!("Added {name} (.{fmt}) button")
+                }
+            };
+            c.save_settings(false);
+            if let Some(d) = dash_w.upgrade() {
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                sync_dashboard_export_targets(&d, &s);
+                d.set_history_status(status.clone().into());
+                d.set_transcribe_status(status.into());
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_pick_custom_export_app(move |fmt_raw| {
+            let requested_fmt = normalize_export_format(fmt_raw.as_str()).to_owned();
+            let c = ctrl_w.borrow();
+            let settings_arc = Arc::clone(&c.settings);
+            let settings_path = c.settings_path.clone();
+            let coord = c.coordinator.clone();
+            let dash_w2 = dash_w.clone();
+            if let Some(d) = dash_w.upgrade() {
+                d.set_history_status("Choose a writer or reader application…".into());
+                d.set_transcribe_status("Choose a writer or reader application…".into());
+            }
+            let _ = thread::Builder::new()
+                .name("eqho-pick-export-app".into())
+                .spawn(move || {
+                    let Some(chosen) = pick_writer_app_file() else {
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(d) = dash_w2.upgrade() {
+                                d.set_history_status("".into());
+                                d.set_transcribe_status("".into());
+                            }
+                        });
+                        return;
+                    };
+                    let fmt = recommended_format_for_app(&chosen, &requested_fmt).to_owned();
+                    let name = friendly_app_name_from_path(&chosen);
+                    let app_path_str = chosen.to_string_lossy().into_owned();
+                    let ts_id = SystemTime::now()
+                        .duration_since(UNIX_EPOCH)
+                        .map(|d| d.as_millis())
+                        .unwrap_or(0);
+                    let id = format!("app-{fmt}-{ts_id}");
+                    let (updated, status) = {
+                        let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
+                        let msg = if s.export_targets.iter().any(|t| {
+                            t.format == fmt && t.app_path.eq_ignore_ascii_case(&app_path_str)
+                        }) {
+                            format!("{name} (.{fmt}) is already added")
+                        } else if s.export_targets.len() >= MAX_EXPORT_TARGETS {
+                            format!("Maximum of {MAX_EXPORT_TARGETS} custom export buttons reached")
+                        } else {
+                            s.export_targets.push(ExportTarget {
+                                id,
+                                name: name.clone(),
+                                format: fmt.clone(),
+                                app_path: app_path_str,
+                            });
+                            format!("Added {name} (.{fmt}) button")
+                        };
+                        (s.clone(), msg)
+                    };
+                    let _ = updated.save_to_path(&settings_path);
+                    coord.apply_settings(updated.clone(), false);
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(d) = dash_w2.upgrade() {
+                            sync_dashboard_export_targets(&d, &updated);
+                            d.set_history_status(status.clone().into());
+                            d.set_transcribe_status(status.into());
+                        }
+                    });
+                });
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_remove_export_target(move |target_id| {
+            let id = target_id.to_string();
+            let c = ctrl_w.borrow();
+            let removed_name = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let name = s
+                    .export_targets
+                    .iter()
+                    .find(|t| t.id == id)
+                    .map(|t| t.name.clone());
+                s.export_targets.retain(|t| t.id != id);
+                name
+            };
+            c.save_settings(false);
+            if let Some(d) = dash_w.upgrade() {
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                sync_dashboard_export_targets(&d, &s);
+                if let Some(name) = removed_name {
+                    let msg = format!("Removed {name}");
+                    d.set_history_status(msg.clone().into());
+                    d.set_transcribe_status(msg.into());
+                }
             }
         });
     }
@@ -2547,30 +3491,22 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         dash.on_analytics_enabled_toggled(move |enabled| {
             let c = ctrl_w.borrow();
-            let distinct_id = {
-                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
-                s.analytics_enabled = enabled;
-                if enabled {
-                    if s.analytics_distinct_id.trim().is_empty() {
-                        s.analytics_distinct_id = generate_anonymous_id();
-                    }
-                    Some(s.analytics_distinct_id.clone())
-                } else {
-                    s.analytics_distinct_id.clear();
-                    None
-                }
-            };
-            c.analytics.set_enabled(enabled, distinct_id.as_deref());
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .analytics_enabled = enabled;
             c.save_settings(false);
-            if enabled {
-                c.analytics.capture(
-                    "analytics_opted_in",
-                    &[(
-                        "hardware_tier",
-                        AnalyticsProp::from(hardware_tier_tag(c.hw_specs)),
-                    )],
-                );
-            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_crash_reports_changed(move |idx| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .crash_reports = CrashReportsConsent::from_ui_index(idx);
+            c.save_settings(false);
         });
     }
     {
@@ -2885,10 +3821,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             c.stop_overlay_preview();
             let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
             let model_dir = s.resolve_model_dir();
-            let s_cached = whispercpp_model_path(&model_dir, &s.model_size)
-                .metadata()
-                .map(|m| m.is_file() && m.len() > 1_048_576)
-                .unwrap_or(false);
+            let s_cached = is_speech_model_cached(&model_dir, &s.model_size);
             let initial_key = if s_cached {
                 s.model_size.clone()
             } else {
@@ -3071,34 +4004,19 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     let finish_onboarding = {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
-        move |skipped: bool| {
+        move |_skipped: bool| {
             let mut c = ctrl_w.borrow_mut();
             c.stop_mic_test();
-            let (model_size, model_dir, show_tour, language, volume_duck) = {
+            let (model_size, model_dir, show_tour) = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 s.onboarding_done = true;
                 (
                     s.model_size.clone(),
                     s.resolve_model_dir(),
                     !s.tour_done,
-                    s.language.clone(),
-                    s.volume_duck.clone(),
                 )
             };
             c.save_settings(false);
-            c.analytics.capture(
-                "onboarding_completed",
-                &[
-                    ("skipped", AnalyticsProp::from(skipped)),
-                    ("language", AnalyticsProp::from(language)),
-                    ("model", AnalyticsProp::from(model_size.as_str())),
-                    ("volume_duck", AnalyticsProp::from(volume_duck)),
-                    (
-                        "hardware_tier",
-                        AnalyticsProp::from(hardware_tier_tag(c.hw_specs)),
-                    ),
-                ],
-            );
             if let Some(d) = dash_w.upgrade() {
                 d.set_onboarding_active(false);
                 if show_tour {
@@ -3107,7 +4025,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     d.set_tour_active(true);
                 }
             }
-            if whispercpp_model_path(&model_dir, &model_size).is_file() {
+            if is_speech_model_cached(&model_dir, &model_size) {
                 let coord = c.coordinator.clone();
                 let _ = thread::Builder::new()
                     .name("eqho-model-preload".into())
@@ -3271,6 +4189,496 @@ fn slint_key_to_hotkey_combo(
     }
     parts.push(key_name);
     Some(parts.join("+"))
+}
+
+fn run_audio_file_transcription(
+    coord: DictationCoordinator,
+    platform: Arc<EqhoPlatformImpl>,
+    dash_w: slint::Weak<DashboardWindow>,
+    path: PathBuf,
+    existing_recording_rel: Option<String>,
+    language_override: Option<String>,
+) {
+    let dash_prog = dash_w.clone();
+    let res = coord.transcribe_audio_file_with_language(
+        &path,
+        existing_recording_rel.as_deref(),
+        language_override.as_deref(),
+        move |status| {
+            let msg = status.to_owned();
+            let dw = dash_prog.clone();
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(d) = dw.upgrade() {
+                    d.set_history_status(msg.clone().into());
+                    d.set_transcribe_status(msg.into());
+                }
+            });
+        },
+    );
+    match res {
+        Ok(entry) => {
+            let _ = platform.set_text(&entry.text, false);
+            let secs = entry.duration.round() as u64;
+            let dur_label = if secs >= 60 {
+                format!("{}m {:02}s", secs / 60, secs % 60)
+            } else {
+                format!("{secs}s")
+            };
+            let verb = if existing_recording_rel.is_some() {
+                "Re-transcribed"
+            } else {
+                "Transcribed"
+            };
+            let lang_label = supported_language_name(&entry.lang).unwrap_or(&entry.lang);
+            let label = entry
+                .source_file
+                .as_deref()
+                .map(|f| format!("{f} ({dur_label} · {lang_label})"))
+                .unwrap_or_else(|| format!("{dur_label} audio · {lang_label}"));
+            let status_msg = format!("{verb} {label} · copied to clipboard");
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribing_file(false);
+                    d.set_history_status(status_msg.clone().into());
+                    d.set_transcribe_status(status_msg.clone().into());
+                    let dash_clear = dash_w.clone();
+                    let expected = SharedString::from(status_msg);
+                    slint::Timer::single_shot(std::time::Duration::from_secs(5), move || {
+                        if let Some(d2) = dash_clear.upgrade() {
+                            if d2.get_transcribe_status() == expected {
+                                d2.set_transcribe_status("".into());
+                            }
+                            if d2.get_history_status() == expected {
+                                d2.set_history_status("".into());
+                            }
+                        }
+                    });
+                }
+            });
+        }
+        Err(err) => {
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribing_file(false);
+                    d.set_history_status(err.clone().into());
+                    d.set_transcribe_status(err.into());
+                }
+            });
+        }
+    }
+}
+
+fn pick_audio_file() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoTaskMemFree, CoUninitialize,
+        };
+        use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+        use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+        use windows::core::PCWSTR;
+
+        let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+        // SAFETY: Runs on a dedicated background worker thread; initializes COM STA, opens the
+        // standard Win32 File Open Dialog, frees the shell string with `CoTaskMemFree`, and
+        // balances `CoUninitialize` before exiting.
+        unsafe {
+            let com_ok = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+            let result = (|| -> Option<PathBuf> {
+                let dialog: IFileOpenDialog =
+                    CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+                let title = wide("Choose an audio recording to transcribe");
+                let _ = dialog.SetTitle(PCWSTR(title.as_ptr()));
+                let f1_name = wide("Audio files (*.wav;*.mp3;*.m4a;*.ogg;*.flac)");
+                let f1_spec = wide("*.wav;*.mp3;*.m4a;*.mp4;*.ogg;*.flac;*.aac");
+                let f2_name = wide("All files (*.*)");
+                let f2_spec = wide("*.*");
+                let filters = [
+                    COMDLG_FILTERSPEC {
+                        pszName: PCWSTR(f1_name.as_ptr()),
+                        pszSpec: PCWSTR(f1_spec.as_ptr()),
+                    },
+                    COMDLG_FILTERSPEC {
+                        pszName: PCWSTR(f2_name.as_ptr()),
+                        pszSpec: PCWSTR(f2_spec.as_ptr()),
+                    },
+                ];
+                let _ = dialog.SetFileTypes(&filters);
+                dialog.Show(None).ok()?;
+                let item = dialog.GetResult().ok()?;
+                let pwstr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+                let path_str = pwstr.to_string().ok();
+                CoTaskMemFree(Some(pwstr.0.cast()));
+                path_str.filter(|s| !s.is_empty()).map(PathBuf::from)
+            })();
+            if com_ok {
+                CoUninitialize();
+            }
+            result
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = Command::new("osascript")
+            .args([
+                "-e",
+                "POSIX path of (choose file with prompt \"Choose an audio recording to transcribe\" of type {\"wav\",\"mp3\",\"m4a\",\"mp4\",\"ogg\",\"flac\",\"aac\"})",
+            ])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let zenity = Command::new("zenity")
+            .args([
+                "--file-selection",
+                "--title=Choose an audio recording to transcribe",
+                "--file-filter=Audio files | *.wav *.mp3 *.m4a *.mp4 *.ogg *.flac *.aac",
+                "--file-filter=All files | *",
+            ])
+            .output();
+        if let Ok(out) = zenity
+            && out.status.success()
+        {
+            let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            if !s.is_empty() {
+                return Some(PathBuf::from(s));
+            }
+        }
+        let kdialog = Command::new("kdialog")
+            .args([
+                "--getopenfilename",
+                ".",
+                "*.wav *.mp3 *.m4a *.mp4 *.ogg *.flac *.aac|Audio files",
+            ])
+            .output()
+            .ok()?;
+        if !kdialog.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&kdialog.stdout).trim().to_owned();
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
+}
+
+fn resolve_transcript_export_dir(config_dir: &Path) -> PathBuf {
+    #[cfg(windows)]
+    let home = std::env::var_os("USERPROFILE").map(PathBuf::from);
+    #[cfg(not(windows))]
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    if let Some(home_dir) = home {
+        let docs = home_dir.join("Documents");
+        if docs.is_dir() {
+            return docs.join("Eqho");
+        }
+    }
+    config_dir.join("exports")
+}
+
+fn sync_dashboard_export_targets(dash: &DashboardWindow, settings: &Settings) {
+    #[cfg(windows)]
+    {
+        let word_icon = extract_word_app_icon();
+        sync_export_targets_with_icons(dash, settings, word_icon, extract_shell_app_icon);
+    }
+    #[cfg(not(windows))]
+    {
+        sync_export_targets_with_icons(dash, settings, None, |_| None);
+    }
+}
+
+#[cfg(windows)]
+fn extract_word_app_icon() -> Option<slint::Image> {
+    use windows::Win32::UI::Shell::{ASSOCF_NONE, ASSOCSTR_EXECUTABLE, AssocQueryStringW};
+    use windows::core::{PCWSTR, PWSTR};
+
+    let ext: Vec<u16> = ".docx".encode_utf16().chain(std::iter::once(0)).collect();
+    let mut buf = vec![0u16; 1024];
+    let mut len = buf.len() as u32;
+    // SAFETY: `AssocQueryStringW` queries the registered `.docx` executable path into `buf`.
+    let hr = unsafe {
+        AssocQueryStringW(
+            ASSOCF_NONE,
+            ASSOCSTR_EXECUTABLE,
+            PCWSTR(ext.as_ptr()),
+            PCWSTR::null(),
+            Some(PWSTR(buf.as_mut_ptr())),
+            &mut len,
+        )
+    };
+    if hr.is_ok() && len > 1 {
+        let exe_path = String::from_utf16_lossy(&buf[..(len as usize - 1)])
+            .trim()
+            .to_owned();
+        if !exe_path.is_empty()
+            && let Some(img) = extract_shell_app_icon(&exe_path)
+        {
+            return Some(img);
+        }
+    }
+    None
+}
+
+#[cfg(windows)]
+fn extract_shell_app_icon(app_path: &str) -> Option<slint::Image> {
+    use std::collections::HashMap;
+    use std::mem::size_of;
+
+    use windows::Win32::Graphics::Gdi::{
+        BI_RGB, BITMAP, BITMAPINFO, BITMAPINFOHEADER, DIB_RGB_COLORS, DeleteObject, GetDC,
+        GetDIBits, GetObjectW, HGDIOBJ, ReleaseDC,
+    };
+    use windows::Win32::Storage::FileSystem::FILE_ATTRIBUTE_NORMAL;
+    use windows::Win32::UI::Shell::{
+        SHFILEINFOW, SHGFI_ICON, SHGFI_LARGEICON, SHGetFileInfoW,
+    };
+    use windows::Win32::UI::WindowsAndMessaging::{DestroyIcon, GetIconInfo, ICONINFO};
+    use windows::core::PCWSTR;
+
+    type CachedIcon = Option<(u32, u32, Vec<u8>)>;
+    static CACHE: OnceLock<Mutex<HashMap<String, CachedIcon>>> = OnceLock::new();
+
+    let key = app_path.trim().to_ascii_lowercase();
+    if key.is_empty() {
+        return None;
+    }
+    let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+    if let Some(hit) = cache.lock().unwrap_or_else(|e| e.into_inner()).get(&key) {
+        return hit
+            .as_ref()
+            .map(|(w, h, rgba)| rgba_to_slint_image(*w, *h, rgba));
+    }
+
+    let wide: Vec<u16> = app_path
+        .trim()
+        .encode_utf16()
+        .chain(std::iter::once(0))
+        .collect();
+    let mut shfi = SHFILEINFOW::default();
+    // SAFETY: Queries the Win32 shell large icon for `app_path` and cleans up every HICON/HBITMAP/HDC.
+    let extracted: CachedIcon = unsafe {
+        let res = SHGetFileInfoW(
+            PCWSTR(wide.as_ptr()),
+            FILE_ATTRIBUTE_NORMAL,
+            Some(&mut shfi),
+            size_of::<SHFILEINFOW>() as u32,
+            SHGFI_ICON | SHGFI_LARGEICON,
+        );
+        if res == 0 || shfi.hIcon.is_invalid() {
+            None
+        } else {
+            let mut info = ICONINFO::default();
+            let got_info = GetIconInfo(shfi.hIcon, &mut info).is_ok();
+            let out = if got_info && !info.hbmColor.is_invalid() {
+                let mut bmp = BITMAP::default();
+                let obj_ok = GetObjectW(
+                    HGDIOBJ(info.hbmColor.0),
+                    size_of::<BITMAP>() as i32,
+                    Some((&mut bmp as *mut BITMAP).cast()),
+                ) > 0;
+                let w = bmp.bmWidth.max(0) as u32;
+                let h = bmp.bmHeight.unsigned_abs();
+                if obj_ok && w > 0 && h > 0 && w <= 256 && h <= 256 {
+                    let hdc = GetDC(None);
+                    let mut bmi = BITMAPINFO {
+                        bmiHeader: BITMAPINFOHEADER {
+                            biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                            biWidth: w as i32,
+                            biHeight: -(h as i32),
+                            biPlanes: 1,
+                            biBitCount: 32,
+                            biCompression: BI_RGB.0,
+                            ..Default::default()
+                        },
+                        ..Default::default()
+                    };
+                    let mut bgra = vec![0u8; (w * h * 4) as usize];
+                    let lines = GetDIBits(
+                        hdc,
+                        info.hbmColor,
+                        0,
+                        h,
+                        Some(bgra.as_mut_ptr().cast()),
+                        &mut bmi,
+                        DIB_RGB_COLORS,
+                    );
+                    if lines > 0 {
+                        let has_alpha = bgra.chunks_exact(4).any(|px| px[3] != 0);
+                        if !has_alpha && !info.hbmMask.is_invalid() {
+                            let mut mask = vec![0u8; (w * h * 4) as usize];
+                            let mut mask_bmi = bmi;
+                            if GetDIBits(
+                                hdc,
+                                info.hbmMask,
+                                0,
+                                h,
+                                Some(mask.as_mut_ptr().cast()),
+                                &mut mask_bmi,
+                                DIB_RGB_COLORS,
+                            ) > 0
+                            {
+                                for (px, m) in bgra.chunks_exact_mut(4).zip(mask.chunks_exact(4)) {
+                                    px[3] = if m[0] == 0 { 255 } else { 0 };
+                                }
+                            } else {
+                                for px in bgra.chunks_exact_mut(4) {
+                                    px[3] = 255;
+                                }
+                            }
+                        }
+                        let mut rgba = vec![0u8; bgra.len()];
+                        for (dst, src) in rgba.chunks_exact_mut(4).zip(bgra.chunks_exact(4)) {
+                            dst[0] = src[2];
+                            dst[1] = src[1];
+                            dst[2] = src[0];
+                            dst[3] = src[3];
+                        }
+                        let _ = ReleaseDC(None, hdc);
+                        Some((w, h, rgba))
+                    } else {
+                        let _ = ReleaseDC(None, hdc);
+                        None
+                    }
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            if !info.hbmColor.is_invalid() {
+                let _ = DeleteObject(HGDIOBJ(info.hbmColor.0));
+            }
+            if !info.hbmMask.is_invalid() {
+                let _ = DeleteObject(HGDIOBJ(info.hbmMask.0));
+            }
+            let _ = DestroyIcon(shfi.hIcon);
+            out
+        }
+    };
+
+    cache
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .insert(key, extracted.clone());
+    extracted.map(|(w, h, rgba)| rgba_to_slint_image(w, h, &rgba))
+}
+
+fn open_file_in_app(path: &Path, app_path: &str) {
+    let custom = app_path.trim();
+    if custom.is_empty() {
+        open_folder(path);
+        return;
+    }
+    #[cfg(target_os = "macos")]
+    let launched = if custom.ends_with(".app") {
+        Command::new("open").args(["-a", custom]).arg(path).spawn().is_ok()
+    } else {
+        Command::new(custom).arg(path).spawn().is_ok()
+    };
+    #[cfg(not(target_os = "macos"))]
+    let launched = Command::new(custom).arg(path).spawn().is_ok();
+    if !launched {
+        open_folder(path);
+    }
+}
+
+fn pick_writer_app_file() -> Option<PathBuf> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Com::{
+            CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, CoCreateInstance, CoInitializeEx,
+            CoTaskMemFree, CoUninitialize,
+        };
+        use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+        use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, SIGDN_FILESYSPATH};
+        use windows::core::PCWSTR;
+
+        let wide = |s: &str| -> Vec<u16> { s.encode_utf16().chain(std::iter::once(0)).collect() };
+        // SAFETY: Runs on a dedicated background worker thread; initializes COM STA, opens the
+        // standard Win32 File Open Dialog, frees the shell string with `CoTaskMemFree`, and
+        // balances `CoUninitialize` before exiting.
+        unsafe {
+            let com_ok = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+            let result = (|| -> Option<PathBuf> {
+                let dialog: IFileOpenDialog =
+                    CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
+                let title = wide("Choose a writer or reader application");
+                let _ = dialog.SetTitle(PCWSTR(title.as_ptr()));
+                let f1_name = wide("Applications (*.exe;*.lnk;*.bat;*.cmd)");
+                let f1_spec = wide("*.exe;*.lnk;*.bat;*.cmd");
+                let f2_name = wide("All files (*.*)");
+                let f2_spec = wide("*.*");
+                let filters = [
+                    COMDLG_FILTERSPEC {
+                        pszName: PCWSTR(f1_name.as_ptr()),
+                        pszSpec: PCWSTR(f1_spec.as_ptr()),
+                    },
+                    COMDLG_FILTERSPEC {
+                        pszName: PCWSTR(f2_name.as_ptr()),
+                        pszSpec: PCWSTR(f2_spec.as_ptr()),
+                    },
+                ];
+                let _ = dialog.SetFileTypes(&filters);
+                dialog.Show(None).ok()?;
+                let item = dialog.GetResult().ok()?;
+                let pwstr = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+                let path_str = pwstr.to_string().ok();
+                CoTaskMemFree(Some(pwstr.0.cast()));
+                path_str.filter(|s| !s.is_empty()).map(PathBuf::from)
+            })();
+            if com_ok {
+                CoUninitialize();
+            }
+            result
+        }
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let out = Command::new("osascript")
+            .args([
+                "-e",
+                "POSIX path of (choose application with prompt \"Choose a writer or reader application\" as alias)",
+            ])
+            .output()
+            .ok()?;
+        if !out.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
+    {
+        let zenity = Command::new("zenity")
+            .args([
+                "--file-selection",
+                "--title=Choose a writer or reader application",
+            ])
+            .output();
+        if let Ok(out) = zenity
+            && out.status.success()
+        {
+            let s = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+            if !s.is_empty() {
+                return Some(PathBuf::from(s));
+            }
+        }
+        let kdialog = Command::new("kdialog")
+            .args(["--getopenfilename", "/usr/bin", "*|Applications"])
+            .output()
+            .ok()?;
+        if !kdialog.status.success() {
+            return None;
+        }
+        let s = String::from_utf8_lossy(&kdialog.stdout).trim().to_owned();
+        (!s.is_empty()).then(|| PathBuf::from(s))
+    }
 }
 
 fn open_folder(path: &Path) {
@@ -3628,10 +5036,11 @@ pub fn run_desktop_app(
     dll_dir_override: Option<PathBuf>,
     demo_dashboard: bool,
     demo_license: Option<DemoLicense>,
+    demo_crash_card: Option<DemoCrashCard>,
 ) -> ExitCode {
-    let is_isolated = demo_dashboard;
+    let is_isolated = demo_dashboard || demo_crash_card.is_some();
     let honoured_demo_license = if let Some(demo) = demo_license {
-        if demo_license_is_honoured(is_isolated) {
+        if demo_license_is_honoured(demo_dashboard) {
             Some(demo)
         } else {
             eprintln!(
@@ -3726,28 +5135,22 @@ pub fn run_desktop_app(
     if is_first_run {
         settings.apply_first_run_hardware_defaults(hw_specs);
     }
-    let analytics = build_analytics_client(&settings, is_isolated);
-    analytics.capture(
-        "app_started",
-        &[
-            (
-                "hardware_tier",
-                AnalyticsProp::from(hardware_tier_tag(hw_specs)),
-            ),
-            (
-                "engine_backend",
-                AnalyticsProp::from(settings.engine_backend.as_str()),
-            ),
-            (
-                "delivery_mode",
-                AnalyticsProp::from(settings.delivery_mode.as_str()),
-            ),
-            (
-                "overlay_show_text",
-                AnalyticsProp::from(settings.overlay_show_text),
-            ),
-        ],
-    );
+
+    let app_clock: Arc<dyn Clock> = Arc::new(SystemClock);
+    if !is_isolated {
+        crate::crash_reports::install(paths.config_dir.clone(), &settings);
+        let _ = crate::crash_sender::start_from_build(paths.config_dir.clone(), error_log.clone());
+        if crate::usage_stats::start_from_build(
+            paths.config_dir.clone(),
+            Arc::clone(&app_clock),
+            hw_specs.tier(),
+            error_log.clone(),
+        )
+        .is_some()
+        {
+            crate::usage_stats::apply_consent_from_settings(&settings);
+        }
+    }
 
     let is_dark = resolve_theme_is_dark(
         &settings.theme,
@@ -3821,6 +5224,9 @@ pub fn run_desktop_app(
                         OverlayAction::SelectLanguage(code) => {
                             let _ = coord.set_language_live(&code);
                         }
+                        OverlayAction::ToggleFavoriteLanguage(code) => {
+                            let _ = coord.toggle_favorite_language(&code);
+                        }
                         OverlayAction::TogglePin(pinned) => {
                             let updated = {
                                 let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
@@ -3837,6 +5243,7 @@ pub fn run_desktop_app(
                                     &updated.delivery_mode,
                                     updated.overlay_controls_pinned,
                                     updated.recent_languages.clone(),
+                                    updated.favorite_languages.clone(),
                                 );
                             }
                             let dash_weak_opt = dash_weak
@@ -3859,7 +5266,9 @@ pub fn run_desktop_app(
                             let _ = thread::Builder::new()
                                 .name("eqho-paste-recovery".into())
                                 .spawn(move || {
-                                    let _ = coord_c.paste_recovery_to_previous_window();
+                                    if coord_c.paste_recovery_to_previous_window().is_ok() {
+                                        crate::usage_stats::record_recovered();
+                                    }
                                 });
                         }
                         OverlayAction::RecoveryShowText => {
@@ -3891,8 +5300,10 @@ pub fn run_desktop_app(
                             });
                         }
                         OverlayAction::RecoveryCopy | OverlayAction::RecoveryDiscard => {
-                            if matches!(action, OverlayAction::RecoveryCopy) {
-                                let _ = coord.copy_last_dictation();
+                            if matches!(action, OverlayAction::RecoveryCopy)
+                                && coord.copy_last_dictation().is_ok()
+                            {
+                                crate::usage_stats::record_recovered();
                             }
                             if let Some(ov) = overlay_slot.get() {
                                 ov.hide_recovery();
@@ -3925,18 +5336,21 @@ pub fn run_desktop_app(
                 });
         })
     };
-    let flag_provider: FlagBitmapProvider = Arc::new(render_flag_rgba);
-
     let overlay = Arc::new(OverlayHandle::start_with_callbacks(
         OverlayConfig::from_settings(&settings, is_dark),
         Some(on_action),
-        Some(flag_provider),
+        None,
     ));
     let _ = overlay_slot.set(Arc::clone(&overlay));
 
     let exe_path = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("Eqho"));
     let dll_dir = resolve_dll_dir(dll_dir_override.as_deref(), &exe_path);
-    let model_host = ModelHost::new(ModelHostConfig::new(exe_path, dll_dir));
+    let llm_dll_dir = resolve_llm_dll_dir(&dll_dir, &exe_path);
+    let onnx_dll_dir = resolve_onnx_dll_dir(&dll_dir, &exe_path);
+    let model_host = ModelHost::new(
+        ModelHostConfig::new(exe_path.clone(), dll_dir).with_onnx_dll_dir(onnx_dll_dir),
+    );
+    let proofread_host = ProofreadHost::new(ProofreadHostConfig::new(exe_path, llm_dll_dir));
 
     let tray = match EqhoTray::new() {
         Ok(t) => t,
@@ -3968,6 +5382,11 @@ pub fn run_desktop_app(
         download_detail: String::new(),
         download_done_key: None,
         download_error_key: None,
+        proofread_downloading_key: None,
+        proofread_loading_key: None,
+        proofread_download_progress: 0.0,
+        proofread_download_detail: String::new(),
+        proofread_download_error_key: None,
         hotkey: settings.hotkey.clone(),
         light_taskbar,
     }));
@@ -3984,7 +5403,6 @@ pub fn run_desktop_app(
         history: TranscriptHistory::with_default_cap(&paths.history_path),
         settings: Arc::clone(&settings_arc),
         hw_specs,
-        analytics: analytics.clone(),
     });
 
     let coordinator = DictationCoordinator::new(
@@ -3995,6 +5413,7 @@ pub fn run_desktop_app(
         Box::new(model_host),
         ui_sink.clone(),
     );
+    coordinator.set_proofread_backend(Box::new(proofread_host));
     let _ = coord_slot.set(coordinator.clone());
 
     // Start the Unix IPC listener BEFORE registering global hotkeys so GNOME Wayland custom
@@ -4045,9 +5464,7 @@ pub fn run_desktop_app(
     };
 
     #[cfg(feature = "store")]
-    let store_clock: Arc<dyn Clock> = Arc::new(SystemClock);
-    #[cfg(feature = "store")]
-    let startup_now = store_clock.now().timestamp();
+    let startup_now = app_clock.now().timestamp();
 
     let ctrl = Rc::new(RefCell::new(AppController {
         settings: settings_arc,
@@ -4072,9 +5489,10 @@ pub fn run_desktop_app(
         is_isolated,
         hotkey_capture_cancel: None,
         download_cancel: None,
+        proofread_download_cancel: None,
         error_log: error_log.clone(),
         ui_sink,
-        analytics,
+        dashboard_opened_at: None,
         #[cfg(feature = "store")]
         license_state: LicenseState::Unknown,
         #[cfg(feature = "store")]
@@ -4089,11 +5507,11 @@ pub fn run_desktop_app(
         let initial_license = store_license::init(
             Rc::downgrade(&ctrl),
             cache_path,
-            Arc::clone(&store_clock),
+            Arc::clone(&app_clock),
             error_log.clone(),
         );
         ctrl.borrow_mut()
-            .apply_license_state(initial_license, store_clock.now().timestamp());
+            .apply_license_state(initial_license, app_clock.now().timestamp());
         store_license::refresh();
         let timer = slint::Timer::default();
         timer.start(
@@ -4106,7 +5524,7 @@ pub fn run_desktop_app(
         // Honoured `--demo-license` run: set the state directly before the dashboard paints.
         // Isolated runs never call `store_license::init` / `refresh`, so no Store API call runs
         // and `license.json` is never written.
-        let now = store_clock.now().timestamp();
+        let now = app_clock.now().timestamp();
         let state = demo_license_state(demo, now);
         ctrl.borrow_mut().apply_license_state(state, now);
         None
@@ -4152,13 +5570,16 @@ pub fn run_desktop_app(
     {
         let coord = coordinator.clone();
         tray.on_copy_last_dictation(move || {
-            let _ = coord.copy_last_dictation();
+            if coord.copy_last_dictation().is_ok() {
+                crate::usage_stats::record_recovered();
+            }
         });
     }
     {
         let ctrl_w = Rc::clone(&ctrl);
         tray.on_quit_clicked(move || {
             let mut c = ctrl_w.borrow_mut();
+            c.flush_dashboard_active_time();
             c.stop_mic_test();
             c.coordinator.shutdown();
             c.overlay.shutdown();
@@ -4190,15 +5611,75 @@ pub fn run_desktop_app(
     }
 
     // Lazy dashboard: only create at startup if onboarding is incomplete, --open-dashboard was
-    // passed, or this is an isolated --demo-dashboard run.
-    if !settings.onboarding_done || open_dashboard || is_isolated {
+    // passed, or this is a --demo-dashboard run (skip for standalone --demo-crash-card).
+    if !settings.onboarding_done || open_dashboard || demo_dashboard {
         ensure_dashboard(&ctrl, initial_tab.as_deref());
     }
+
+    // Schedule the calm once-per-start crash report ask card (only when keyed + Ask + pending,
+    // or in --demo-crash-card mode).
+    let _crash_card_scheduler = if !is_isolated || demo_crash_card.is_some() {
+        let damt_services: Arc<dyn PlatformServices> =
+            Arc::clone(&ctrl.borrow().damt_platform) as Arc<dyn PlatformServices>;
+        let snap_for_card = Arc::clone(&ctrl.borrow().snapshot);
+        let ctrl_dark = Rc::clone(&ctrl);
+        let ctrl_scale = Rc::clone(&ctrl);
+        let ctrl_consent = Rc::clone(&ctrl);
+        let ctrl_save = Rc::clone(&ctrl);
+        let plat_copy = Arc::clone(&ctrl.borrow().platform);
+        Some(crate::crash_card::start(
+            CrashCardDeps {
+                damt_platform: damt_services,
+                error_log: error_log.clone(),
+                is_dictating: Rc::new(move || {
+                    snap_for_card
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .is_dictating
+                }),
+                is_dark: Rc::new(move || ctrl_dark.borrow().resolved_is_dark()),
+                ui_scale: Rc::new(move || {
+                    let s = ctrl_scale
+                        .borrow()
+                        .settings
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .ui_scale;
+                    ui_zoom_factor(s)
+                }),
+                consent: Rc::new(move || {
+                    ctrl_consent
+                        .borrow()
+                        .settings
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .crash_reports
+                }),
+                save_consent: Rc::new(move |new_consent| {
+                    let c = ctrl_save.borrow();
+                    c.settings
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .crash_reports = new_consent;
+                    c.save_settings(false);
+                    if let Some(d) = &c.dashboard {
+                        d.set_crash_reports_index(new_consent.ui_index());
+                    }
+                }),
+                copy_to_clipboard: Rc::new(move |text| {
+                    let _ = plat_copy.set_text(text, false);
+                }),
+            },
+            demo_crash_card,
+        ))
+    } else {
+        None
+    };
 
     // Preload model in background if onboarding is done (non-demo runs) and the model is cached.
     if settings.onboarding_done && !is_isolated {
         let model_dir = settings.resolve_model_dir();
-        if whispercpp_model_path(&model_dir, &settings.model_size).is_file() {
+        if is_speech_model_cached(&model_dir, &settings.model_size) {
             let coord = coordinator.clone();
             let _ = thread::Builder::new()
                 .name("eqho-model-preload".into())
@@ -4213,6 +5694,8 @@ pub fn run_desktop_app(
         error_log.log_error("run_event_loop_until_quit", err);
     }
 
+    ctrl.borrow_mut().flush_dashboard_active_time();
+    drop(_crash_card_scheduler);
     #[cfg(feature = "store")]
     store_license::clear();
     coordinator.shutdown();
@@ -4518,5 +6001,24 @@ mod hotkey_match_tests {
             true,
             "\u{F704}"
         ));
+    }
+
+    #[test]
+    fn merge_step6_text_avoids_double_spaces_and_duplicates() {
+        assert_eq!(
+            super::merge_step6_text("", "Hello world."),
+            Some("Hello world.".to_owned())
+        );
+        // Live continuation chunks start with a leading space; joining must NEVER double-space.
+        assert_eq!(
+            super::merge_step6_text("Hello world.", " Boarding page."),
+            Some("Hello world. Boarding page.".to_owned())
+        );
+        // Re-delivering the same phrase with extra spaces must be ignored (no duplicate).
+        assert_eq!(
+            super::merge_step6_text("Hello world. Boarding page.", "  Boarding   page. "),
+            None
+        );
+        assert_eq!(super::merge_step6_text("Hello world.", "   "), None);
     }
 }

@@ -14,6 +14,8 @@ jobs:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
       WHISPER_CPP_TAG: v1.8.4
+      LLAMA_CPP_TAG: b12894
+      SHERPA_ONNX_TAG: v2.0.3
       EQHO_POSTHOG_KEY: ${{ secrets.EQHO_POSTHOG_KEY }}
 
     steps:
@@ -35,7 +37,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             cmake ninja-build pkg-config \
-            libvulkan-dev glslc \
+            libvulkan-dev glslc spirv-headers \
             libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev \
             libpulse0 xclip wl-clipboard libfuse2
           curl -fsSL -o /tmp/appimagetool \
@@ -66,8 +68,39 @@ jobs:
           find "$RUNNER_TEMP/whisper-build" \( -name 'libwhisper.so*' -o -name 'libggml*.so*' \) -exec cp -a {} "$RUNNER_TEMP/whisper-libs/" \;
           ls -lh "$RUNNER_TEMP/whisper-libs"
 
-      - name: Build & package Eqho Linux x64 (tar.gz + AppImage)
-        run: bash packaging/linux/build-rust.sh --lib-dir "$RUNNER_TEMP/whisper-libs"
+      - name: Build llama.cpp b12894 shared libraries (Vulkan + OpenMP OFF + All CPU ISA)
+        run: |
+          git clone --depth 1 --branch "$LLAMA_CPP_TAG" https://github.com/ggml-org/llama.cpp.git "$RUNNER_TEMP/llama.cpp"
+          cmake -S "$RUNNER_TEMP/llama.cpp" -B "$RUNNER_TEMP/llama-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON \
+            -DGGML_VULKAN=ON \
+            -DGGML_OPENMP=OFF \
+            -DGGML_CPU_ALL_VARIANTS=ON \
+            -DGGML_BACKEND_DL=ON \
+            -DCMAKE_INSTALL_RPATH='$ORIGIN' \
+            -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+            -DLLAMA_BUILD_COMMON=OFF \
+            -DLLAMA_BUILD_TESTS=OFF \
+            -DLLAMA_BUILD_TOOLS=OFF \
+            -DLLAMA_BUILD_EXAMPLES=OFF \
+            -DLLAMA_BUILD_SERVER=OFF \
+            -DLLAMA_CURL=OFF
+          cmake --build "$RUNNER_TEMP/llama-build" --config Release --target llama
+          mkdir -p "$RUNNER_TEMP/llama-libs"
+          find "$RUNNER_TEMP/llama-build" \( -name 'libllama.so*' -o -name 'libggml*.so*' \) -exec cp -a {} "$RUNNER_TEMP/llama-libs/" \;
+          ls -lh "$RUNNER_TEMP/llama-libs"
+
+      - name: Fetch sherpa-onnx v2.0.3 Linux x64 shared libraries
+        run: |
+          mkdir -p "$RUNNER_TEMP/sherpa-extract" "$RUNNER_TEMP/onnx-libs"
+          curl -fsSL "https://github.com/k2-fsa/sherpa-onnx/releases/download/${SHERPA_ONNX_TAG}/sherpa-onnx-${SHERPA_ONNX_TAG}-linux-x64-shared-no-tts-lib.tar.bz2" \
+            | tar -xjf - -C "$RUNNER_TEMP/sherpa-extract"
+          find "$RUNNER_TEMP/sherpa-extract" -name '*.so*' -exec cp -a {} "$RUNNER_TEMP/onnx-libs/" \;
+          ls -lh "$RUNNER_TEMP/onnx-libs"
+
+      - name: Build & package Eqho Linux x64 (tar.gz + AppImage + deb)
+        run: bash packaging/linux/build-rust.sh --lib-dir "$RUNNER_TEMP/whisper-libs" --llm-lib-dir "$RUNNER_TEMP/llama-libs" --onnx-lib-dir "$RUNNER_TEMP/onnx-libs"
 
       - name: Upload Linux Rust artifacts
         uses: actions/upload-artifact@v4

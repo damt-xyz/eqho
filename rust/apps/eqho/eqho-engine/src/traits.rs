@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use eqho_host::{HostSegment, ModelHost, ModelHostError, ModelInfo};
+use eqho_host::{HostSegment, ModelHost, ModelHostError, ModelInfo, ProofreadHost};
 use eqho_platform::{
     AudioBackend, ClipboardService, FocusTracker, GpuProbe, HotkeyService, InputInjector,
     MemoryProbe, MicPrivacyProbe, VolumeControl,
@@ -41,6 +41,18 @@ impl<T> EqhoPlatform for T where
 {
 }
 
+/// Anonymous session metadata emitted once per completed dictation (never contains audio or text).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DictationSessionStats {
+    pub delivery_mode: String,
+    pub used_gpu: bool,
+    pub proofread: bool,
+    pub language: String,
+    pub model: String,
+    pub paste_failed: bool,
+    pub duration_secs: f64,
+}
+
 /// UI event callbacks emitted by [`crate::DictationCoordinator`] for the overlay,
 /// system tray, notifications, recovery banner, and history list.
 pub trait UiEventSink: Send + Sync + 'static {
@@ -48,6 +60,7 @@ pub trait UiEventSink: Send + Sync + 'static {
     fn update_overlay_text(&self, text: &str);
     fn set_overlay_level(&self, level: f32);
     fn set_overlay_waveform(&self, loud: f32, tone: f32);
+    fn set_overlay_warning(&self, _active: bool) {}
     fn hide_overlay(&self);
     fn set_tray_active(&self, active: bool);
     fn notify(&self, message: &str);
@@ -59,6 +72,8 @@ pub trait UiEventSink: Send + Sync + 'static {
         self.on_recovery_available(text);
     }
     fn on_dictation_committed(&self, _text: &str) {}
+    /// Emitted once per completed dictation session with anonymous metadata (never audio or text).
+    fn on_dictation_finished(&self, _stats: &DictationSessionStats) {}
     fn on_history_changed(&self);
     fn on_settings_changed(&self, _settings: &eqho_core::settings::Settings) {}
 }
@@ -99,6 +114,11 @@ pub trait SpeechBackend: Send {
         beam_size: u32,
         initial_prompt: &str,
     ) -> Result<Vec<HostSegment>, ModelHostError>;
+    /// Optional acoustic `(language_code, probability)` detected during the most recent
+    /// [`Self::transcribe`] call (supported by multilingual Whisper models).
+    fn last_detected_language(&self) -> Option<(String, f32)> {
+        None
+    }
     fn info(&self) -> Option<&ModelInfo>;
     fn shutdown(&mut self);
 }
@@ -129,11 +149,91 @@ impl SpeechBackend for ModelHost {
         ModelHost::transcribe(self, audio, language, beam_size, initial_prompt)
     }
 
+    fn last_detected_language(&self) -> Option<(String, f32)> {
+        ModelHost::last_detected_language(self)
+    }
+
     fn info(&self) -> Option<&ModelInfo> {
         ModelHost::info(self)
     }
 
     fn shutdown(&mut self) {
         ModelHost::shutdown(self);
+    }
+}
+
+/// Abstract local LLM proofreading backend so production uses [`eqho_host::ProofreadHost`]
+/// while tests can inject deterministic fake or fault-injecting backends.
+pub trait ProofreadBackend: Send {
+    fn ensure_loaded(
+        &mut self,
+        model_key: &str,
+        model_dir: &Path,
+        use_gpu: bool,
+        threads: u32,
+    ) -> Result<(), ModelHostError>;
+
+    fn proofread(
+        &mut self,
+        raw_text: &str,
+        mode: &str,
+        language: &str,
+        custom_vocab: &str,
+    ) -> Result<String, ModelHostError>;
+
+    fn shutdown(&mut self);
+}
+
+/// Default no-op proofreading backend (used when AI Proofread is disabled or unconfigured).
+#[derive(Debug, Default, Clone, Copy)]
+pub struct NoopProofreadBackend;
+
+impl ProofreadBackend for NoopProofreadBackend {
+    fn ensure_loaded(
+        &mut self,
+        _model_key: &str,
+        _model_dir: &Path,
+        _use_gpu: bool,
+        _threads: u32,
+    ) -> Result<(), ModelHostError> {
+        Err(ModelHostError::NotReady)
+    }
+
+    fn proofread(
+        &mut self,
+        _raw_text: &str,
+        _mode: &str,
+        _language: &str,
+        _custom_vocab: &str,
+    ) -> Result<String, ModelHostError> {
+        Err(ModelHostError::NotReady)
+    }
+
+    fn shutdown(&mut self) {}
+}
+
+impl ProofreadBackend for ProofreadHost {
+    fn ensure_loaded(
+        &mut self,
+        model_key: &str,
+        model_dir: &Path,
+        use_gpu: bool,
+        threads: u32,
+    ) -> Result<(), ModelHostError> {
+        ProofreadHost::ensure_loaded(self, model_key, model_dir, use_gpu, threads).map(|_| ())
+    }
+
+    fn proofread(
+        &mut self,
+        raw_text: &str,
+        mode: &str,
+        language: &str,
+        custom_vocab: &str,
+    ) -> Result<String, ModelHostError> {
+        ProofreadHost::proofread(self, raw_text, mode, language, custom_vocab)
+    }
+
+    fn shutdown(&mut self) {
+        ProofreadHost::shutdown(self);
     }
 }

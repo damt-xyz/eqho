@@ -6,8 +6,8 @@
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::process::{Command, Stdio};
 use std::ptr::null;
-use std::sync::{Arc, OnceLock};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::{self, JoinHandle};
 
 use eqho_platform::{
@@ -19,6 +19,9 @@ use crate::pure::{is_monitor_source, parse_pactl_sources};
 
 const TARGET_SAMPLE_RATE: u32 = 16_000;
 const BLOCK_SAMPLES: usize = 800; // 50 ms at 16 kHz
+
+static PLAY_GENERATION: AtomicU64 = AtomicU64::new(0);
+static PLAY_LOCK: Mutex<()> = Mutex::new(());
 
 const PA_STREAM_PLAYBACK: c_int = 1;
 const PA_STREAM_RECORD: c_int = 2;
@@ -486,7 +489,14 @@ impl AudioBackend for LinuxAudioBackend {
             return Ok(());
         }
         let owned = samples.to_vec();
+        let generation = PLAY_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
         let play_fn = move || -> Result<(), PlatformError> {
+            let _play_guard = PLAY_LOCK
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if PLAY_GENERATION.load(Ordering::Acquire) != generation {
+                return Ok(());
+            }
             let api = PulseSimpleApi::load()?;
             let ss = PaSampleSpec {
                 format: PA_SAMPLE_FLOAT32LE,

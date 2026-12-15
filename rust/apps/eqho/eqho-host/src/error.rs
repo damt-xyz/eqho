@@ -20,7 +20,7 @@ pub enum HostError {
     #[error("audio buffer exceeds c_int length ({0} samples)")]
     AudioTooLarge(usize),
 
-    #[error("failed to load whisper library from {path}: {source}")]
+    #[error("failed to load native library from {path}: {source}")]
     LoadLibrary {
         path: String,
         source: libloading::Error,

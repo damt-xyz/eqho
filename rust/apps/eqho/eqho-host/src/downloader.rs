@@ -3,7 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use eqho_core::modelstore::{model_info, whispercpp_model_path};
+use eqho_core::modelstore::{
+    is_speech_model_cached, model_info, onnx_model_dir, whispercpp_model_path,
+};
+use eqho_core::proofread::{proofread_model_info, proofread_model_path};
 
 use crate::error::HostError;
 
@@ -157,6 +160,64 @@ pub fn download_ggml_model_cancellable(
     if cancel.load(Ordering::Acquire) {
         return Err(HostError::DownloadCancelled);
     }
+    let info = model_info(model_key)
+        .ok_or_else(|| HostError::DownloadFailed(format!("unknown model key: {model_key}")))?;
+
+    if !info.onnx_files.is_empty() {
+        let target_dir = onnx_model_dir(model_dir, model_key);
+        if is_speech_model_cached(model_dir, model_key) {
+            return Ok(target_dir);
+        }
+        std::fs::create_dir_all(&target_dir)?;
+
+        let total_weight: f32 = info
+            .onnx_files
+            .iter()
+            .map(|f| f.size_mb.max(1) as f32)
+            .sum();
+        let mut completed_weight: f32 = 0.0;
+        let file_count = info.onnx_files.len();
+
+        for (idx, file) in info.onnx_files.iter().enumerate() {
+            if cancel.load(Ordering::Acquire) {
+                return Err(HostError::DownloadCancelled);
+            }
+            let file_weight = file.size_mb.max(1) as f32;
+            let dest = target_dir.join(file.filename);
+            let already_valid = dest
+                .metadata()
+                .map(|m| m.is_file() && m.len() >= file.min_bytes)
+                .unwrap_or(false);
+            if already_valid {
+                completed_weight += file_weight;
+                continue;
+            }
+            let step_num = idx + 1;
+            let base_w = completed_weight;
+            let mut file_progress = |msg: &str, frac: Option<f32>| {
+                let combined_frac = frac.map(|f| {
+                    ((base_w + f.clamp(0.0, 1.0) * file_weight) / total_weight.max(1.0))
+                        .clamp(0.0, 1.0)
+                });
+                let label = if file_count > 1 && msg.starts_with("Downloading") {
+                    format!("{msg} ({step_num}/{file_count})")
+                } else {
+                    msg.to_owned()
+                };
+                on_progress(&label, combined_frac);
+            };
+            download_https_to_file(
+                file.download_url,
+                &dest,
+                file.min_bytes,
+                cancel,
+                &mut file_progress,
+            )?;
+            completed_weight += file_weight;
+        }
+        return Ok(target_dir);
+    }
+
     let target = whispercpp_model_path(model_dir, model_key);
     if let Ok(meta) = std::fs::metadata(&target)
         && meta.is_file()
@@ -165,10 +226,45 @@ pub fn download_ggml_model_cancellable(
         return Ok(target);
     }
 
-    let info = model_info(model_key)
-        .ok_or_else(|| HostError::DownloadFailed(format!("unknown model key: {model_key}")))?;
+    download_https_to_file(
+        info.download_url,
+        &target,
+        MIN_CACHED_MODEL_BYTES,
+        cancel,
+        on_progress,
+    )?;
+    Ok(target)
+}
 
-    download_https_to_file(info.download_url, &target, cancel, on_progress)?;
+/// Ensure the local GGUF proofreading model for `model_key` exists under `model_dir/proofread/`,
+/// downloading it over HTTPS with live progress and cancellable cleanup if missing.
+pub fn download_proofread_model_cancellable(
+    model_key: &str,
+    model_dir: &Path,
+    cancel: &AtomicBool,
+    on_progress: &mut dyn FnMut(&str, Option<f32>),
+) -> Result<PathBuf, HostError> {
+    if cancel.load(Ordering::Acquire) {
+        return Err(HostError::DownloadCancelled);
+    }
+    let target = proofread_model_path(model_dir, model_key);
+    if let Ok(meta) = std::fs::metadata(&target)
+        && meta.is_file()
+        && meta.len() > MIN_CACHED_MODEL_BYTES
+    {
+        return Ok(target);
+    }
+
+    let info = proofread_model_info(model_key)
+        .ok_or_else(|| HostError::DownloadFailed(format!("unknown proofread model: {model_key}")))?;
+
+    download_https_to_file(
+        info.download_url,
+        &target,
+        MIN_CACHED_MODEL_BYTES,
+        cancel,
+        on_progress,
+    )?;
     Ok(target)
 }
 
@@ -176,6 +272,7 @@ pub fn download_ggml_model_cancellable(
 fn download_https_to_file(
     url: &str,
     target: &Path,
+    min_bytes: u64,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(&str, Option<f32>),
 ) -> Result<(), HostError> {
@@ -418,6 +515,13 @@ fn download_https_to_file(
         writer.get_ref().sync_all()?;
     }
 
+    let final_size = std::fs::metadata(&tmp_path).map(|m| m.len()).unwrap_or(0);
+    if final_size < min_bytes {
+        return Err(HostError::DownloadFailed(format!(
+            "downloaded file is unexpectedly small ({final_size} bytes, expected at least {min_bytes})"
+        )));
+    }
+
     if target.exists() {
         let _ = std::fs::remove_file(target);
     }
@@ -490,6 +594,7 @@ impl Drop for UnixTempFileGuard {
 fn download_https_to_file(
     url: &str,
     target: &Path,
+    min_bytes: u64,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(&str, Option<f32>),
 ) -> Result<(), HostError> {
@@ -611,9 +716,9 @@ fn download_https_to_file(
     }
 
     let final_size = std::fs::metadata(&tmp_path).map(|m| m.len()).unwrap_or(0);
-    if final_size < MIN_CACHED_MODEL_BYTES {
+    if final_size < min_bytes {
         return Err(HostError::DownloadFailed(format!(
-            "downloaded model is unexpectedly small ({final_size} bytes)"
+            "downloaded file is unexpectedly small ({final_size} bytes, expected at least {min_bytes})"
         )));
     }
 
@@ -682,12 +787,12 @@ mod tests {
     fn cached_model_file_returns_without_network() {
         let tmp = std::env::temp_dir().join(format!("eqho_dl_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
-        let model_path = whispercpp_model_path(&tmp, "tiny");
+        let model_path = whispercpp_model_path(&tmp, "small-q5");
         std::fs::create_dir_all(model_path.parent().unwrap()).unwrap();
         std::fs::write(&model_path, vec![0u8; (MIN_CACHED_MODEL_BYTES + 1) as usize]).unwrap();
 
         let mut progress_called = false;
-        let res = download_ggml_model("tiny", &tmp, &mut |_, _| {
+        let res = download_ggml_model("small-q5", &tmp, &mut |_, _| {
             progress_called = true;
         });
         assert_eq!(res.unwrap(), model_path);
@@ -701,7 +806,7 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("eqho_dl_cancel_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let cancel = AtomicBool::new(true);
-        let err = download_ggml_model_cancellable("tiny", &tmp, &cancel, &mut |_, _| {}).unwrap_err();
+        let err = download_ggml_model_cancellable("small-q5", &tmp, &cancel, &mut |_, _| {}).unwrap_err();
         assert!(matches!(err, HostError::DownloadCancelled));
         let _ = std::fs::remove_dir_all(&tmp);
     }
@@ -714,9 +819,14 @@ mod tests {
         std::fs::create_dir_all(&tmp).unwrap();
         let target = tmp.join("ggml-tiny.bin");
         let cancel = AtomicBool::new(false);
-        let err =
-            download_https_to_file("http://example.invalid/model.bin", &target, &cancel, &mut |_, _| {})
-                .unwrap_err();
+        let err = download_https_to_file(
+            "http://example.invalid/model.bin",
+            &target,
+            MIN_CACHED_MODEL_BYTES,
+            &cancel,
+            &mut |_, _| {},
+        )
+        .unwrap_err();
         assert!(matches!(err, HostError::InvalidUrl(_)), "unexpected error: {err:?}");
         let _ = std::fs::remove_dir_all(&tmp);
     }
@@ -734,6 +844,7 @@ mod tests {
         let err = download_https_to_file(
             "https://example.invalid/ggml-tiny.bin",
             &target,
+            MIN_CACHED_MODEL_BYTES,
             &cancel,
             &mut |_, _| {
                 cancel.store(true, Ordering::Release);

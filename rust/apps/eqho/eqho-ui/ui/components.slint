@@ -7,6 +7,7 @@ import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 // Scrollable container with a thin themed scrollbar when content overflows.
 export component ScrollArea inherits Rectangle {
     in property <length> content-height: inner.preferred-height;
+    in property <bool> show-scrollbar: true;
     out property <length> scroll-y: -flick.content-y;
     out property <bool> has-scroll: root.content-height > root.height;
 
@@ -23,13 +24,13 @@ export component ScrollArea inherits Rectangle {
 
         inner := VerticalLayout {
             x: 0px;
-            width: flick.width - 10px;
+            width: root.show-scrollbar ? (flick.width - 10px) : flick.width;
             alignment: start;
             @children
         }
     }
 
-    if root.has-scroll : Rectangle {
+    if root.has-scroll && root.show-scrollbar : Rectangle {
         property <length> track-h: Math.max(1px, root.height - 8px);
         property <length> thumb-h: Math.max(24px, self.track-h * root.height / Math.max(1px, root.content-height));
         property <length> max-scroll: Math.max(1px, root.content-height - root.height);
@@ -407,7 +408,7 @@ export component RecoveryBanner inherits Rectangle {
             }
             banner-title := Text {
                 text: root.paste-target-label != ""
-                    ? "Not pasted — no text box was focused"
+                    ? "Not pasted: no text box was focused"
                     : "Dictation couldn't be pasted automatically";
                 font-size: Theme.font-size-sm;
                 font-weight: 600;
@@ -571,7 +572,9 @@ export component ThemedTextEdit inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder-text;
     in property <length> font-size: Theme.font-size-sm;
+    out property <bool> has-focus: input.has-focus;
     callback edited(string);
+    callback focus-changed(bool);
 
     min-height: 64px * Theme.scale;
     border-radius: 9px * Theme.scale;
@@ -598,6 +601,7 @@ export component ThemedTextEdit inherits Rectangle {
         height: parent.height - 16px;
         text <=> root.text;
         font-size: root.font-size;
+        changed has-focus => { root.focus-changed(self.has-focus); }
         color: Theme.text;
         single-line: false;
         wrap: word-wrap;
@@ -605,8 +609,8 @@ export component ThemedTextEdit inherits Rectangle {
     }
 }
 
-// Pure native vector Eqho wordmark (exact Illustrator SVG geometry rendered at native display DPI —
-// zero bitmap downscaling or pixelation at any zoom 100%–200%).
+// Pure native vector Eqho wordmark (exact Illustrator SVG geometry rendered at native display DPI,
+// zero bitmap downscaling or pixelation at any zoom 100% to 200%).
 export component EqhoWordmark inherits Rectangle {
     property <color> primary: Theme.dark ? #029cff : #0062b1;
     property <color> secondary: Theme.dark ? #0062b1 : #029cff;
@@ -692,10 +696,11 @@ export component TopBar inherits Rectangle {
                     for nav-item in [
                         { id: "general", label: "General" },
                         { id: "models", label: "Models" },
+                        { id: "transcribe", label: "Audio" },
                         { id: "history", label: "History" },
                     ] : pill := Rectangle {
                         property <bool> is-active: root.active-tab == nav-item.id;
-                        min-width: Math.max(94px * Theme.scale, pill-row.preferred-width);
+                        min-width: Math.max(86px * Theme.scale, pill-row.preferred-width);
                         height: 34px * Theme.scale;
                         border-radius: 17px * Theme.scale;
                         background: pill.is-active ? Theme.accent
@@ -724,6 +729,7 @@ export component TopBar inherits Rectangle {
                                 PhIcon {
                                     glyph: nav-item.id == "general" ? Icons.mic
                                         : nav-item.id == "models" ? Icons.models
+                                        : nav-item.id == "transcribe" ? Icons.waveform
                                         : Icons.history;
                                     size: 15px;
                                     icon-color: Theme.on-accent;
@@ -843,7 +849,7 @@ export component TourCard inherits Rectangle {
     property <string> card-body: root.step == 0
         ? "Pick your mic, tune sensitivity, set your global hotkey, and switch between Batch or Live dictation."
         : root.step == 1
-            ? "Download and switch between local English and multilingual Whisper models — everything stays 100% offline."
+            ? "Download and switch between local English and multilingual Whisper, Parakeet, and Moonshine models. Everything stays 100% offline."
             : root.step == 2
                 ? "Search local transcripts, recover unpasted dictations with one click, or restore items from Recently Deleted."
                 : "Click the gear icon anytime to tune the floating pill, inference engine, replacements, startup, and storage.";
@@ -1033,7 +1039,7 @@ export component TourCard inherits Rectangle {
     }
 }
 
-// Language dropdown displaying a crisp 21x14 country flag before each language name.
+// Searchable language dropdown displaying clean text-only language names with starred favorites.
 export component FlagDropdown inherits Rectangle {
     in property <[LanguageOption]> model: [];
     in-out property <int> current-index: 0;
@@ -1042,6 +1048,7 @@ export component FlagDropdown inherits Rectangle {
     in property <length> window-height: 0px;
     in property <string> accessible-name: "Language";
     callback selected(int);
+    callback favorite-toggled(string);
 
     property <length> row-h: 28px;
     property <length> pad: 4px;
@@ -1097,6 +1104,34 @@ export component FlagDropdown inherits Rectangle {
         }
     }
 
+    pure function first-match-index(q: string) -> int {
+        let n = root.model.length;
+        if (q == "") { return root.hl; }
+        if (n > 0 && root.matches-query(root.model[0].label, root.model[0].code, q)) { return 0; }
+        if (n > 1 && root.matches-query(root.model[1].label, root.model[1].code, q)) { return 1; }
+        if (n > 2 && root.matches-query(root.model[2].label, root.model[2].code, q)) { return 2; }
+        if (n > 3 && root.matches-query(root.model[3].label, root.model[3].code, q)) { return 3; }
+        if (n > 4 && root.matches-query(root.model[4].label, root.model[4].code, q)) { return 4; }
+        if (n > 5 && root.matches-query(root.model[5].label, root.model[5].code, q)) { return 5; }
+        if (n > 6 && root.matches-query(root.model[6].label, root.model[6].code, q)) { return 6; }
+        if (n > 7 && root.matches-query(root.model[7].label, root.model[7].code, q)) { return 7; }
+        if (n > 8 && root.matches-query(root.model[8].label, root.model[8].code, q)) { return 8; }
+        if (n > 9 && root.matches-query(root.model[9].label, root.model[9].code, q)) { return 9; }
+        if (n > 10 && root.matches-query(root.model[10].label, root.model[10].code, q)) { return 10; }
+        if (n > 11 && root.matches-query(root.model[11].label, root.model[11].code, q)) { return 11; }
+        if (n > 12 && root.matches-query(root.model[12].label, root.model[12].code, q)) { return 12; }
+        if (n > 13 && root.matches-query(root.model[13].label, root.model[13].code, q)) { return 13; }
+        if (n > 14 && root.matches-query(root.model[14].label, root.model[14].code, q)) { return 14; }
+        if (n > 15 && root.matches-query(root.model[15].label, root.model[15].code, q)) { return 15; }
+        if (n > 16 && root.matches-query(root.model[16].label, root.model[16].code, q)) { return 16; }
+        if (n > 17 && root.matches-query(root.model[17].label, root.model[17].code, q)) { return 17; }
+        if (n > 18 && root.matches-query(root.model[18].label, root.model[18].code, q)) { return 18; }
+        if (n > 19 && root.matches-query(root.model[19].label, root.model[19].code, q)) { return 19; }
+        if (n > 20 && root.matches-query(root.model[20].label, root.model[20].code, q)) { return 20; }
+        if (n > 21 && root.matches-query(root.model[21].label, root.model[21].code, q)) { return 21; }
+        return -1;
+    }
+
     function open-popup() {
         if (!root.enabled || root.model.length == 0) { return; }
         root.search-query = "";
@@ -1132,19 +1167,6 @@ export component FlagDropdown inherits Rectangle {
             spacing: 8px;
             horizontal-stretch: 1;
             alignment: start;
-
-            if root.current-index >= 0 && root.current-index < root.model.length
-                && root.model[root.current-index].flag.width > 0 : VerticalLayout {
-                alignment: center;
-                Image {
-                    source: root.model[root.current-index].flag;
-                    width: 21px;
-                    height: 14px;
-                    image-fit: contain;
-                    image-rendering: smooth;
-                    accessible-role: none;
-                }
-            }
 
             Text {
                 text: root.current-index >= 0 && root.current-index < root.model.length
@@ -1242,11 +1264,15 @@ export component FlagDropdown inherits Rectangle {
                         vertical-stretch: 0;
                         background: Theme.surface-tertiary;
 
+                        TouchArea {
+                            mouse-cursor: text;
+                            clicked => { search-input.focus(); }
+                        }
+
                         HorizontalLayout {
                             padding-left: 10px;
                             padding-right: 8px;
                             spacing: 7px;
-                            alignment: start;
 
                             // Phosphor magnifying glass icon
                             VerticalLayout {
@@ -1261,11 +1287,13 @@ export component FlagDropdown inherits Rectangle {
 
                             Rectangle {
                                 horizontal-stretch: 1;
-                                height: parent.height;
+                                min-width: 0px;
+                                height: 36px;
                                 clip: true;
 
                                 if root.search-query == "" : Text {
                                     x: 0px;
+                                    y: 0px;
                                     width: parent.width;
                                     height: parent.height;
                                     text: "Search language…";
@@ -1277,6 +1305,7 @@ export component FlagDropdown inherits Rectangle {
 
                                 search-input := TextInput {
                                     x: 0px;
+                                    y: 0px;
                                     width: parent.width;
                                     height: parent.height;
                                     text <=> root.search-query;
@@ -1289,8 +1318,9 @@ export component FlagDropdown inherits Rectangle {
                                         root.scroll-y = 0px;
                                     }
                                     accepted => {
-                                        if (root.search-query == "") {
-                                            root.pick(root.hl);
+                                        let m = root.first-match-index(root.search-query.to-lowercase());
+                                        if (m >= 0) {
+                                            root.pick(m);
                                             popup.close();
                                             focus.focus();
                                         }
@@ -1376,42 +1406,72 @@ export component FlagDropdown inherits Rectangle {
                                     accessible-item-selected: i == root.current-index;
                                     accessible-action-default => { root.pick(i); popup.close(); }
 
-                                    HorizontalLayout {
-                                        padding-left: 8px;
-                                        padding-right: 8px;
-                                        spacing: 8px;
-                                        alignment: start;
-
-                                        if item.flag.width > 0 : VerticalLayout {
-                                            alignment: center;
-                                            Image {
-                                                source: item.flag;
-                                                width: 21px;
-                                                height: 14px;
-                                                image-fit: contain;
-                                                image-rendering: smooth;
-                                                accessible-role: none;
-                                            }
-                                        }
-
-                                        Text {
-                                            text: item.label;
-                                            font-size: Theme.font-size-label;
-                                            font-weight: i == root.current-index ? 600 : 400;
-                                            color: i == root.current-index ? Theme.accent-text : Theme.text;
-                                            vertical-alignment: center;
-                                            overflow: elide;
-                                            horizontal-stretch: 1;
-                                            accessible-role: none;
-                                        }
-                                    }
-
                                     row := TouchArea {
                                         enabled: parent.matched;
                                         mouse-cursor: pointer;
                                         clicked => {
                                             root.pick(i);
                                             popup.close();
+                                        }
+                                    }
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 6px;
+                                        spacing: 8px;
+
+                                        Text {
+                                            text: item.label;
+                                            font-size: Theme.font-size-label;
+                                            font-weight: i == root.current-index ? 700 : 400;
+                                            color: i == root.current-index ? Theme.accent-text : Theme.text;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                            horizontal-stretch: 1;
+                                            accessible-role: none;
+                                        }
+
+                                        // Clickable favorite star pinned on the right (keeps dropdown open)
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 0;
+                                            Rectangle {
+                                                width: 22px;
+                                                height: 22px;
+                                                border-radius: 6px;
+                                                background: star-touch.has-hover ? Theme.surface-hover : transparent;
+                                                visible: item.is_favorite || row.has-hover || star-touch.has-hover;
+                                                accessible-role: button;
+                                                accessible-label: item.is_favorite ? "Remove from favorites" : "Add to favorites";
+                                                accessible-action-default => {
+                                                    root.favorite-toggled(item.code);
+                                                }
+
+                                                Path {
+                                                    width: 12px;
+                                                    height: 12px;
+                                                    x: 5px;
+                                                    y: 5px;
+                                                    viewbox-width: 24;
+                                                    viewbox-height: 24;
+                                                    commands: "M12 2 L15.09 8.26 L22 9.27 L17 14.14 L18.18 21.02 L12 17.77 L5.82 21.02 L7 14.14 L2 9.27 L8.91 8.26 Z";
+                                                    fill: item.is_favorite
+                                                        ? (Theme.dark ? #FBBF24 : #D97706)
+                                                        : transparent;
+                                                    stroke: (item.is_favorite || star-touch.has-hover)
+                                                        ? (Theme.dark ? #FBBF24 : #D97706)
+                                                        : Theme.text-subtle;
+                                                    stroke-width: item.is_favorite ? 1.1px : 0.9px;
+                                                }
+
+                                                star-touch := TouchArea {
+                                                    enabled: parent.visible;
+                                                    mouse-cursor: pointer;
+                                                    clicked => {
+                                                        root.favorite-toggled(item.code);
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1571,7 +1631,7 @@ export component QualityDropdown inherits Rectangle {
     accessible-label: root.accessible-name;
     accessible-value: root.current-index >= 0 && root.current-index < root.model.length
         ? (root.model[root.current-index].model_name != ""
-            ? root.model[root.current-index].label + " — " + root.model[root.current-index].model_name
+            ? root.model[root.current-index].label + " · " + root.model[root.current-index].model_name
             : root.model[root.current-index].label)
         : "";
     accessible-enabled: root.enabled;
@@ -1623,7 +1683,7 @@ export component QualityDropdown inherits Rectangle {
 
             if root.current-index >= 0 && root.current-index < root.model.length
                 && root.model[root.current-index].model_name != "" : Text {
-                text: "— " + root.model[root.current-index].model_name;
+                text: "· " + root.model[root.current-index].model_name;
                 font-size: Theme.font-size-sm;
                 color: Theme.text-muted;
                 vertical-alignment: center;
@@ -1655,6 +1715,41 @@ export component QualityDropdown inherits Rectangle {
                                 HoverTooltip.anchor-h = trigger-rec.height;
                                 HoverTooltip.visible = true;
                             } else if (HoverTooltip.text == "Recommended for this PC") {
+                                HoverTooltip.visible = false;
+                            }
+                        }
+                        clicked => {
+                            HoverTooltip.visible = false;
+                            focus.focus();
+                            root.open-popup();
+                        }
+                    }
+                }
+            }
+
+            if root.current-index >= 0 && root.current-index < root.model.length
+                && root.model[root.current-index].hardware_warning != "" : VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                trigger-warn := Rectangle {
+                    width: 16px * Theme.scale;
+                    height: 16px * Theme.scale;
+                    PhIcon {
+                        glyph: Icons.warning;
+                        size: 14px;
+                        icon-color: Theme.dark ? #FBBF24 : #B45309;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                HoverTooltip.text = root.model[root.current-index].hardware_warning;
+                                HoverTooltip.anchor-x = trigger-warn.absolute-position.x;
+                                HoverTooltip.anchor-y = trigger-warn.absolute-position.y;
+                                HoverTooltip.anchor-w = trigger-warn.width;
+                                HoverTooltip.anchor-h = trigger-warn.height;
+                                HoverTooltip.visible = true;
+                            } else if (HoverTooltip.text == root.model[root.current-index].hardware_warning) {
                                 HoverTooltip.visible = false;
                             }
                         }
@@ -1792,7 +1887,7 @@ export component QualityDropdown inherits Rectangle {
                                 }
 
                                 if item.model_name != "" : Text {
-                                    text: "— " + item.model_name;
+                                    text: "· " + item.model_name;
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     vertical-alignment: center;
@@ -1808,6 +1903,16 @@ export component QualityDropdown inherits Rectangle {
                                         glyph: Icons.seal-check;
                                         size: 14px;
                                         icon-color: Theme.accent-text;
+                                    }
+                                }
+
+                                if item.hardware_warning != "" : VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 0;
+                                    PhIcon {
+                                        glyph: Icons.warning;
+                                        size: 14px;
+                                        icon-color: Theme.dark ? #FBBF24 : #B45309;
                                     }
                                 }
                             }

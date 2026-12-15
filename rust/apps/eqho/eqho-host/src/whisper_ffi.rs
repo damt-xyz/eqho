@@ -260,6 +260,17 @@ struct WhisperApi {
         i_token: c_int,
     ) -> WhisperTokenData,
     whisper_token_eot: unsafe extern "C" fn(ctx: *mut WhisperContext) -> WhisperToken,
+    whisper_is_multilingual: Option<unsafe extern "C" fn(ctx: *mut WhisperContext) -> c_int>,
+    whisper_lang_max_id: Option<unsafe extern "C" fn() -> c_int>,
+    whisper_lang_str: Option<unsafe extern "C" fn(id: c_int) -> *const c_char>,
+    whisper_lang_auto_detect: Option<
+        unsafe extern "C" fn(
+            ctx: *mut WhisperContext,
+            offset_ms: c_int,
+            n_threads: c_int,
+            lang_probs: *mut f32,
+        ) -> c_int,
+    >,
 }
 
 unsafe fn load_sym<T: Copy>(lib: &Library, name: &'static str) -> Result<T, HostError> {
@@ -276,6 +287,7 @@ unsafe fn load_sym<T: Copy>(lib: &Library, name: &'static str) -> Result<T, Host
 
 impl WhisperApi {
     fn load(dll_dir: &Path) -> Result<Self, HostError> {
+        set_windows_dll_directory(dll_dir)?;
         let ggml_base_lib = preload_ggml_base(dll_dir);
         let ggml_lib = load_ggml_dynamic_backends(dll_dir);
         let lib = load_whisper_library(dll_dir)?;
@@ -309,6 +321,10 @@ impl WhisperApi {
                 whisper_full_n_tokens: load_sym(&lib, "whisper_full_n_tokens")?,
                 whisper_full_get_token_data: load_sym(&lib, "whisper_full_get_token_data")?,
                 whisper_token_eot: load_sym(&lib, "whisper_token_eot")?,
+                whisper_is_multilingual: load_sym(&lib, "whisper_is_multilingual").ok(),
+                whisper_lang_max_id: load_sym(&lib, "whisper_lang_max_id").ok(),
+                whisper_lang_str: load_sym(&lib, "whisper_lang_str").ok(),
+                whisper_lang_auto_detect: load_sym(&lib, "whisper_lang_auto_detect").ok(),
                 _lib: lib,
                 _ggml_lib: ggml_lib,
                 _ggml_base_lib: ggml_base_lib,
@@ -421,7 +437,7 @@ fn load_ggml_dynamic_backends(dll_dir: &Path) -> Option<Library> {
 }
 
 #[cfg(windows)]
-fn load_whisper_library(dll_dir: &Path) -> Result<Library, HostError> {
+fn set_windows_dll_directory(dll_dir: &Path) -> Result<(), HostError> {
     use std::os::windows::ffi::OsStrExt;
     use windows::Win32::System::LibraryLoader::SetDllDirectoryW;
     use windows::core::PCWSTR;
@@ -433,12 +449,24 @@ fn load_whisper_library(dll_dir: &Path) -> Result<Library, HostError> {
         .chain(std::iter::once(0))
         .collect();
 
-    // SAFETY: `wide_dir` is a valid null-terminated UTF-16 path.
+    // SAFETY: `wide_dir` is a valid null-terminated UTF-16 path. Calling this before
+    // `load_ggml_dynamic_backends` ensures `ggml.dll` and `ggml-vulkan.dll` resolve sibling
+    // `ggml-base.dll` even when the process working directory differs from `dll_dir`.
     unsafe {
         SetDllDirectoryW(PCWSTR(wide_dir.as_ptr()))
             .map_err(|e| HostError::DllDirSetup(e.to_string()))?;
     }
+    Ok(())
+}
 
+#[cfg(not(windows))]
+fn set_windows_dll_directory(_dll_dir: &Path) -> Result<(), HostError> {
+    Ok(())
+}
+
+#[cfg(windows)]
+fn load_whisper_library(dll_dir: &Path) -> Result<Library, HostError> {
+    let abs_dir = std::fs::canonicalize(dll_dir).unwrap_or_else(|_| dll_dir.to_path_buf());
     let dll_path = abs_dir.join("whisper.dll");
     let path_str = dll_path.display().to_string();
     // SAFETY: Loading `whisper.dll` from the validated `dll_dir` directory.
@@ -482,6 +510,7 @@ pub struct WhisperEngine {
     version: String,
     system_info: String,
     use_gpu: bool,
+    last_detected_language: Option<(String, f32)>,
 }
 
 impl fmt::Debug for WhisperEngine {
@@ -552,6 +581,7 @@ impl WhisperEngine {
             version,
             system_info,
             use_gpu,
+            last_detected_language: None,
         };
 
         // 0.5 s silence warm-up (verifies GPU/CPU backend and warms shaders/buffers).
@@ -588,6 +618,48 @@ impl WhisperEngine {
 
     pub fn use_gpu(&self) -> bool {
         self.use_gpu
+    }
+
+    pub fn last_detected_language(&self) -> Option<(&str, f32)> {
+        self.last_detected_language
+            .as_ref()
+            .map(|(c, p)| (c.as_str(), *p))
+    }
+
+    /// Run Whisper's built-in acoustic language ID on the mel spectrogram already populated by
+    /// `whisper_full`. Returns `Some((lang_code, probability))` on multilingual models.
+    fn detect_mel_language(&self, n_threads: c_int) -> Option<(String, f32)> {
+        let is_multi_fn = self.api.whisper_is_multilingual?;
+        let max_id_fn = self.api.whisper_lang_max_id?;
+        let lang_str_fn = self.api.whisper_lang_str?;
+        let detect_fn = self.api.whisper_lang_auto_detect?;
+        // SAFETY: `self.ctx` is valid after a successful `whisper_full` call.
+        if unsafe { is_multi_fn(self.ctx) } == 0 {
+            return None;
+        }
+        // SAFETY: Pure query returning the maximum language index in whisper.cpp.
+        let max_id = unsafe { max_id_fn() };
+        if !(0..=512).contains(&max_id) {
+            return None;
+        }
+        let mut probs = vec![0.0_f32; (max_id as usize) + 1];
+        // SAFETY: `self.ctx` holds the mel spectrogram from `whisper_full` and `probs` has
+        // length `whisper_lang_max_id() + 1` as required by `whisper.h`.
+        let top_id = unsafe { detect_fn(self.ctx, 0, n_threads.max(1), probs.as_mut_ptr()) };
+        if top_id < 0 {
+            return None;
+        }
+        let prob = *probs.get(top_id as usize)?;
+        if !prob.is_finite() {
+            return None;
+        }
+        // SAFETY: `top_id` is a valid language index returned by `whisper_lang_auto_detect`.
+        let code = unsafe { cstr_to_string(lang_str_fn(top_id)) };
+        if code.is_empty() {
+            None
+        } else {
+            Some((code, prob))
+        }
     }
 
     /// Transcribe mono 16 kHz `f32` PCM samples and return segments with real
@@ -650,6 +722,10 @@ impl WhisperEngine {
         full_params.suppress_nst = true;
         full_params.no_speech_thold = 0.55;
         full_params.entropy_thold = 2.2;
+        // Disable temperature-fallback retries (default 0.2 runs up to 5 full re-decodes on
+        // noisy/quiet dictation clips, causing multi-second latency spikes on laptops).
+        full_params.temperature = 0.0;
+        full_params.temperature_inc = 0.0;
         if beam_size > 1 {
             full_params.beam_search.beam_size = beam_size.min(i32::MAX as u32) as c_int;
         } else {
@@ -664,6 +740,14 @@ impl WhisperEngine {
         if rc != 0 {
             return Err(HostError::InferenceFailed(rc));
         }
+
+        // Reuse the mel spectrogram computed by `whisper_full` to detect the spoken language
+        // acoustically on 1.3s+ phrases when running a multilingual Whisper model.
+        self.last_detected_language = if audio.len() >= 20_800 {
+            self.detect_mel_language(full_params.n_threads)
+        } else {
+            None
+        };
 
         // SAFETY: `self.ctx` is valid after a successful `whisper_full` call.
         let n_segments = unsafe { (self.api.whisper_full_n_segments)(self.ctx) };

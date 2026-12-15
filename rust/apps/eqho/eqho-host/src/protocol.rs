@@ -22,6 +22,8 @@ pub enum HostRequest {
         model_key: String,
         model_dir: String,
         dll_dir: String,
+        #[serde(default)]
+        onnx_dll_dir: String,
         use_gpu: bool,
         threads: u32,
     },
@@ -78,6 +80,10 @@ pub enum HostResponse {
     },
     Segments {
         segments: Vec<HostSegment>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detected_lang: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        detected_lang_prob: Option<f32>,
     },
     Error {
         message: String,
@@ -215,6 +221,7 @@ mod tests {
             model_key: "distil-large-v3".into(),
             model_dir: "/models".into(),
             dll_dir: "/dlls".into(),
+            onnx_dll_dir: "/dlls/onnx".into(),
             use_gpu: true,
             threads: 4,
         };
@@ -270,6 +277,8 @@ mod tests {
                     no_speech_prob: 0.05,
                     avg_logprob: -0.15,
                 }],
+                detected_lang: Some("en".into()),
+                detected_lang_prob: Some(0.95),
             },
             HostResponse::Error {
                 message: "std::bad_alloc".into(),

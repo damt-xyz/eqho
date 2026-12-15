@@ -31,18 +31,19 @@ pub use pure::{
 };
 pub use underbar::{
     FINISHING_LABEL, LANG_ROW_HEIGHT, LANG_VISIBLE_ROWS, LangPopupLayout, LocalRect,
-    POPUP_BOTTOM_PAD, POPUP_GAP, POPUP_PADDING_TOP, POPUP_PADDING_X, POPUP_SEARCH_GAP,
-    POPUP_SEARCH_HEIGHT, POPUP_WIDTH, PopupHit, RECENT_CHIP_GAP, RECENT_CHIP_HEIGHT,
-    RECENT_FADE_WIDTH, RECENT_STRIP_HEIGHT, RECOVERY_CARD_HEIGHT, RECOVERY_CARD_RADIUS,
-    RECOVERY_CARD_WIDTH, RecentChip, RecentStripLayout, RecoveryCardButton, RecoveryCardLayout,
-    Rgba, UNDERBAR_BOTTOM_RESERVE, UNDERBAR_EDGE_MARGIN, UNDERBAR_GAP, UNDERBAR_HEIGHT,
-    UNDERBAR_HOVER_ALPHA_RATIO, UNDERBAR_LINGER_MS, UNDERBAR_RADIUS, UNDERBAR_REST_ALPHA_RATIO,
-    UnderbarControl, UnderbarLayout, UnderbarPlacement, UnderbarSide, UnderbarTheme,
-    UnderbarVisibility, calc_lang_popup_rect, calc_panel_rect_with_underbar,
+    POPUP_BOTTOM_PAD, POPUP_COL_GAP, POPUP_GAP, POPUP_GRID_COLS, POPUP_PADDING_TOP,
+    POPUP_PADDING_X, POPUP_SEARCH_GAP, POPUP_SEARCH_HEIGHT, POPUP_WIDTH, PROOFREADING_LABEL,
+    PopupHit, RECENT_CHIP_GAP, RECENT_CHIP_HEIGHT, RECENT_FADE_WIDTH, RECENT_STRIP_HEIGHT,
+    RECOVERY_CARD_HEIGHT, RECOVERY_CARD_RADIUS, RECOVERY_CARD_WIDTH, RecentChip, RecentStripLayout,
+    RecoveryCardButton, RecoveryCardLayout, Rgba, UNDERBAR_BOTTOM_RESERVE, UNDERBAR_EDGE_MARGIN,
+    UNDERBAR_GAP, UNDERBAR_HEIGHT, UNDERBAR_HOVER_ALPHA_RATIO, UNDERBAR_LIGHT_HOVER_ALPHA_RATIO,
+    UNDERBAR_LIGHT_REST_ALPHA_RATIO, UNDERBAR_LINGER_MS, UNDERBAR_RADIUS,
+    UNDERBAR_REST_ALPHA_RATIO, UnderbarControl, UnderbarLayout, UnderbarPlacement, UnderbarSide,
+    UnderbarTheme, UnderbarVisibility, calc_lang_popup_rect, calc_panel_rect_with_underbar,
     calc_pill_position_with_controls, calc_recent_strip_layout, calc_recovery_card_rect,
     calc_underbar_placement, calc_underbar_rect, delivery_mode_label, filter_languages,
-    format_elapsed, format_language_code, format_paste_previous_button_label,
-    is_cursor_in_hover_zone, next_delivery_mode,
+    filter_languages_with_favorites, format_elapsed, format_language_code,
+    format_paste_previous_button_label, is_cursor_in_hover_zone, next_delivery_mode,
     normalize_delivery_mode, point_in_overlay_rect, sanitize_recent_languages, step_recent_scroll,
     wheel_delta_to_notches,
 };
@@ -56,6 +57,7 @@ pub enum OverlayAction {
     TogglePin(bool),
     ToggleDeliveryMode(String),
     SelectLanguage(String),
+    ToggleFavoriteLanguage(String),
     RecoveryPastePrevious,
     RecoveryShowText,
     RecoveryCopy,
@@ -74,6 +76,7 @@ struct NonWinState {
     text: String,
     animator: PillAnimator,
     finishing: bool,
+    warning: bool,
     visibility: UnderbarVisibility,
     on_action: Option<OverlayActionCallback>,
     flag_provider: Option<FlagBitmapProvider>,
@@ -87,6 +90,7 @@ impl fmt::Debug for NonWinState {
             .field("text", &self.text)
             .field("animator", &self.animator)
             .field("finishing", &self.finishing)
+            .field("warning", &self.warning)
             .field("visibility", &self.visibility)
             .field("has_on_action", &self.on_action.is_some())
             .field("has_flag_provider", &self.flag_provider.is_some())
@@ -157,6 +161,7 @@ impl OverlayHandle {
                     text: String::new(),
                     animator: PillAnimator::new(),
                     finishing: false,
+                    warning: false,
                     visibility,
                     on_action,
                     flag_provider,
@@ -193,6 +198,7 @@ impl OverlayHandle {
         if let Ok(mut guard) = self.state.lock() {
             guard.animator.fade_target = 1.0;
             guard.finishing = false;
+            guard.warning = false;
             let controls_enabled = guard.config.controls_enabled;
             let controls_pinned = guard.config.controls_pinned;
             guard
@@ -307,14 +313,36 @@ impl OverlayHandle {
         }
     }
 
-    /// Lightweight live update for language, delivery mode, pin state, and recent languages
-    /// without tearing down or recreating the pill.
+    /// Highlight the live transcription box with a warm yellow/amber outer border when
+    /// wrong-language mismatch is detected, or clear the warning state.
+    pub fn set_warning(&self, active: bool) {
+        #[cfg(windows)]
+        if let Ok(guard) = self.client.lock()
+            && let Some(client) = guard.as_ref()
+        {
+            client.send(win::OverlayCmd::SetWarning(active));
+        }
+        #[cfg(target_os = "linux")]
+        if let Ok(guard) = self.linux_client.lock()
+            && let Some(client) = guard.as_ref()
+        {
+            client.send(linux::LinuxOverlayCmd::SetWarning(active));
+        }
+        #[cfg(not(windows))]
+        if let Ok(mut guard) = self.state.lock() {
+            guard.warning = active;
+        }
+    }
+
+    /// Lightweight live update for language, delivery mode, pin state, recent languages, and
+    /// favorite languages without tearing down or recreating the pill.
     pub fn update_session_meta(
         &self,
         language: &str,
         delivery_mode: &str,
         pinned: bool,
         recent_languages: Vec<String>,
+        favorite_languages: Vec<String>,
     ) {
         let lang = if language.trim().is_empty() {
             "en".to_owned()
@@ -323,6 +351,7 @@ impl OverlayHandle {
         };
         let mode = underbar::normalize_delivery_mode(delivery_mode).to_owned();
         let recents = underbar::sanitize_recent_languages(&recent_languages);
+        let favorites = underbar::sanitize_recent_languages(&favorite_languages);
 
         #[cfg(windows)]
         if let Ok(guard) = self.client.lock()
@@ -333,6 +362,7 @@ impl OverlayHandle {
                 delivery_mode: mode,
                 pinned,
                 recent_languages: recents,
+                favorite_languages: favorites,
             });
         }
         #[cfg(target_os = "linux")]
@@ -344,6 +374,7 @@ impl OverlayHandle {
                 delivery_mode: mode.clone(),
                 pinned,
                 recent_languages: recents.clone(),
+                favorite_languages: favorites.clone(),
             });
         }
         #[cfg(not(windows))]
@@ -352,6 +383,7 @@ impl OverlayHandle {
             guard.config.delivery_mode = mode;
             guard.config.controls_pinned = pinned;
             guard.config.recent_languages = recents;
+            guard.config.favorite_languages = favorites;
             guard.visibility.set_pinned(pinned);
         }
     }
@@ -569,6 +601,7 @@ mod tests {
             "live",
             true,
             vec!["bg".to_owned(), "en".to_owned(), "de".to_owned()],
+            vec!["bg".to_owned(), "en".to_owned()],
         );
         handle.set_finishing(true);
 
@@ -579,6 +612,7 @@ mod tests {
             assert_eq!(guard.config.delivery_mode, "live");
             assert!(guard.config.controls_pinned);
             assert_eq!(guard.config.recent_languages, vec!["bg", "en", "de"]);
+            assert_eq!(guard.config.favorite_languages, vec!["bg", "en"]);
             assert!(guard.finishing);
             assert!(guard.visibility.visible);
             assert!(guard.visibility.finishing);

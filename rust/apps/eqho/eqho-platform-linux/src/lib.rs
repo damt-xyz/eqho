@@ -100,6 +100,10 @@ impl eqho_platform::MemoryProbe for LinuxEqhoPlatform {
     fn free_memory_mb(&self) -> Option<u64> {
         self.memory.free_memory_mb()
     }
+
+    fn total_memory_mb(&self) -> Option<u64> {
+        self.memory.total_memory_mb()
+    }
 }
 
 #[cfg(target_os = "linux")]

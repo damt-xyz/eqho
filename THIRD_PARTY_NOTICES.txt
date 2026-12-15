@@ -1,4 +1,4 @@
-Eqho — Third-Party Software Notices
+Eqho: Third-Party Software Notices
 ====================================
 
 Eqho itself is licensed under the Apache License, Version 2.0
@@ -9,28 +9,60 @@ following third-party components:
    - License: MIT License
    - Copyright (c) 2023-2026 The ggml authors / Georgi Gerganov
    - Source: https://github.com/ggml-org/whisper.cpp
-   - Bundled runtime libraries: whisper.dll, ggml.dll, ggml-base.dll,
-     ggml-cpu.dll, ggml-vulkan.dll
+   - Bundled runtime libraries: whisper.dll / libwhisper.so / libwhisper.dylib,
+     ggml, ggml-base, ggml-cpu, ggml-vulkan (and Metal on macOS)
    - Vendored C header: rust/vendor/whisper-1.8.4/whisper.h
 
-2. Slint (v1.19.0)
+2. llama.cpp (b12894) & ggml (isolated local AI proofreading runtime)
+   - License: MIT License
+   - Copyright (c) 2023-2026 The ggml authors / Georgi Gerganov
+   - Source: https://github.com/ggml-org/llama.cpp
+   - Bundled runtime libraries (isolated in llm/): llama, ggml, ggml-base,
+     ggml-cpu, ggml-vulkan (and Metal on macOS)
+   - Vendored C header: rust/vendor/llama-b12894/llama.h
+
+3. sherpa-onnx (v2.0.3) & ONNX Runtime (fast CPU speech runtime)
+   - sherpa-onnx License: Apache License, Version 2.0
+     Copyright (c) 2023-2026 Xiaomi Corporation / Next-gen Kaldi authors
+     Source: https://github.com/k2-fsa/sherpa-onnx
+   - ONNX Runtime License: MIT License
+     Copyright (c) Microsoft Corporation
+     Source: https://github.com/microsoft/onnxruntime
+   - Bundled runtime libraries (isolated in onnx/): sherpa-onnx-c-api,
+     onnxruntime
+   - Vendored C header: rust/vendor/sherpa-onnx-v2.0.3/c-api.h
+
+4. Slint (v1.19.0)
    - License: Slint Royalty-Free Desktop License v2.0 (with "Made with Slint"
      attribution) or GNU General Public License v3.0 or Commercial License
    - Copyright (c) SixtyFPS GmbH
    - Source: https://github.com/slint-ui/slint
 
-3. Phosphor Icons
+5. Phosphor Icons
    - License: MIT License
    - Copyright (c) 2020-2026 Phosphor Icons (Helena Zhang & Tobias Fried)
    - Source: https://phosphoricons.com / https://github.com/phosphor-icons/core
    - Bundled font: assets/fonts/Phosphor.ttf
 
-4. Whisper speech recognition models (downloaded on demand by the user)
+6. Local speech recognition & proofreading models (downloaded on demand by the user)
    - OpenAI Whisper / Distil-Whisper weights converted to GGML format by the
      whisper.cpp community (https://huggingface.co/ggerganov/whisper.cpp)
-   - License: MIT License
+     License: MIT License
+   - NVIDIA NeMo Parakeet TDT 0.6B v2 & v3 (int8 ONNX exports by k2-fsa / csukuangfj)
+     Original model by NVIDIA Corporation
+     (https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2,
+      https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
+     License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+     https://creativecommons.org/licenses/by/4.0/
+   - Useful Sensors / Moonshine AI (Moonshine Tiny EN & Moonshine Base EN int8 ONNX)
+     Copyright (c) Useful Sensors Inc. / Moonshine AI
+     (https://github.com/moonshine-ai/moonshine)
+     License: MIT License
+   - Qwen3 (0.6B, 1.7B, 4B) and Qwen2.5 (1.5B) local proofreading GGUF weights
+     (https://huggingface.co/Qwen and https://huggingface.co/unsloth)
+     License: Apache License 2.0
 
-5. Direct Rust crate dependencies (compiled statically into Eqho.exe)
+7. Direct Rust crate dependencies (compiled statically into Eqho)
    - windows / windows-core (Microsoft): MIT OR Apache-2.0
    - cpal (RustAudio): Apache-2.0
    - libloading: ISC

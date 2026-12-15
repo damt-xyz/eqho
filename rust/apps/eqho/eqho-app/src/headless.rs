@@ -13,7 +13,7 @@ use eqho_overlay::{OverlayConfig, OverlayHandle};
 use eqho_platform::GpuProbe;
 use serde::Serialize;
 
-use crate::paths::resolve_dll_dir;
+use crate::paths::{resolve_dll_dir, resolve_onnx_dll_dir};
 
 #[cfg(windows)]
 type PlatformBundle = eqho_platform_win::WinEqhoPlatform;
@@ -44,8 +44,9 @@ fn has_discrete_gpu(platform: &dyn GpuProbe) -> bool {
 pub fn run_smoke_cli(dll_dir_override: Option<PathBuf>) -> ExitCode {
     let exe = current_exe_path();
     let dll_dir = resolve_dll_dir(dll_dir_override.as_deref(), &exe);
+    let onnx_dll_dir = resolve_onnx_dll_dir(&dll_dir, &exe);
     let platform = create_platform();
-    let cfg = ModelHostConfig::new(exe, dll_dir);
+    let cfg = ModelHostConfig::new(exe, dll_dir).with_onnx_dll_dir(onnx_dll_dir);
     let report = run_smoke(&platform, Some(&cfg));
     match serde_json::to_string_pretty(&report) {
         Ok(json) => println!("{json}"),
@@ -114,10 +115,14 @@ pub fn run_e2e_wav_cli(
     };
 
     let audio_sec = samples.len() as f64 / SAMPLE_RATE as f64;
-    let mut host = ModelHost::new(ModelHostConfig::new(exe, dll_dir));
+    let onnx_dll_dir = resolve_onnx_dll_dir(&dll_dir, &exe);
+    let mut host = ModelHost::new(
+        ModelHostConfig::new(exe, dll_dir).with_onnx_dll_dir(onnx_dll_dir),
+    );
 
     let load_start = Instant::now();
-    let info = match host.load_model(&model_key, &model_dir, use_gpu, 4, &mut |_, _| {}) {
+    let threads = eqho_core::modelpick::optimal_cpu_inference_threads();
+    let info = match host.load_model(&model_key, &model_dir, use_gpu, threads, &mut |_, _| {}) {
         Ok(info) => info,
         Err(err) => {
             host.shutdown();

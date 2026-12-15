@@ -12,6 +12,8 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CARGO_TOML="$ROOT/rust/Cargo.toml"
 LIB_DIR=""
+LLM_LIB_DIR=""
+ONNX_LIB_DIR=""
 OUT_DIR="$ROOT/dist"
 RUST_TARGET=""
 SKIP_BUILD=0
@@ -19,6 +21,8 @@ SKIP_BUILD=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --lib-dir) LIB_DIR="$2"; shift 2 ;;
+    --llm-lib-dir) LLM_LIB_DIR="$2"; shift 2 ;;
+    --onnx-lib-dir) ONNX_LIB_DIR="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --target) RUST_TARGET="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
@@ -72,6 +76,18 @@ else
   exit 1
 fi
 
+if [[ -n "$LLM_LIB_DIR" && -d "$LLM_LIB_DIR" ]]; then
+  mkdir -p "$APP_BUNDLE/Contents/Frameworks/llm"
+  find "$LLM_LIB_DIR" -maxdepth 2 \( -name 'libllama*.dylib' -o -name 'libggml*.dylib' -o -name 'libggml*.so' \) -exec cp -a {} "$APP_BUNDLE/Contents/Frameworks/llm/" \;
+  echo "[ok] Bundled llama.cpp libraries into Frameworks/llm/"
+fi
+
+if [[ -n "$ONNX_LIB_DIR" && -d "$ONNX_LIB_DIR" ]]; then
+  mkdir -p "$APP_BUNDLE/Contents/Frameworks/onnx"
+  find "$ONNX_LIB_DIR" -maxdepth 2 -name '*.dylib' -exec cp -a {} "$APP_BUNDLE/Contents/Frameworks/onnx/" \;
+  echo "[ok] Bundled sherpa-onnx libraries into Frameworks/onnx/"
+fi
+
 # Add @executable_path/../Frameworks rpath if not already present.
 install_name_tool -add_rpath "@executable_path/../Frameworks" "$APP_BUNDLE/Contents/MacOS/Eqho" 2>/dev/null || true
 
@@ -110,11 +126,11 @@ PLIST
 
 # Ad-hoc sign every bundled dynamic library/module first, then the app bundle,
 # so Apple Silicon executes cleanly without Gatekeeper invalid-signature kills.
-for lib in "$APP_BUNDLE/Contents/Frameworks"/*.dylib "$APP_BUNDLE/Contents/Frameworks"/*.so; do
+while IFS= read -r -d '' lib; do
   if [[ -f "$lib" && ! -L "$lib" ]]; then
     codesign --force --sign - "$lib"
   fi
-done
+done < <(find "$APP_BUNDLE/Contents/Frameworks" -maxdepth 2 \( -name '*.dylib' -o -name '*.so' \) -print0)
 codesign --force --deep --sign - "$APP_BUNDLE"
 
 ISO_CFG="$(mktemp -d)"

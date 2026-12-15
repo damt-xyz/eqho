@@ -20,4 +20,15 @@ impl MemoryProbe for WinMemoryProbe {
         unsafe { GlobalMemoryStatusEx(&mut status) }.ok()?;
         Some(status.ullAvailPhys / (1024 * 1024))
     }
+
+    fn total_memory_mb(&self) -> Option<u64> {
+        let mut status = MEMORYSTATUSEX {
+            dwLength: size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: `status.dwLength` is initialized to `size_of::<MEMORYSTATUSEX>()` and `status`
+        // is a valid mutable stack struct.
+        unsafe { GlobalMemoryStatusEx(&mut status) }.ok()?;
+        Some(status.ullTotalPhys / (1024 * 1024))
+    }
 }

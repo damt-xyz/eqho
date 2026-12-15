@@ -10,5 +10,11 @@ pub mod wav_source;
 
 pub use coordinator::DictationCoordinator;
 pub use smoke::{SmokeCheck, SmokeReport, run_smoke};
-pub use traits::{EqhoPlatform, NoopUiSink, SpeechBackend, UiEventSink};
-pub use wav_source::{TestAudioStream, load_wav_16k_mono};
+pub use traits::{
+    DictationSessionStats, EqhoPlatform, NoopProofreadBackend, NoopUiSink, ProofreadBackend,
+    SpeechBackend, UiEventSink,
+};
+pub use wav_source::{
+    TestAudioStream, load_audio_16k_mono, load_wav_16k_mono, split_audio_into_chunks,
+    write_wav_16k_mono,
+};

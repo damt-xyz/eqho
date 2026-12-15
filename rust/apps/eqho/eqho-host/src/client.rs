@@ -22,6 +22,7 @@ pub struct ModelHostConfig {
     pub child_exe: PathBuf,
     pub child_args: Vec<String>,
     pub dll_dir: PathBuf,
+    pub onnx_dll_dir: PathBuf,
     pub load_inactivity_timeout: Duration,
     pub transcribe_timeout: Duration,
 }
@@ -29,13 +30,22 @@ pub struct ModelHostConfig {
 impl ModelHostConfig {
     /// Create a configuration with `["--model-host"]` and 120 s default timeouts.
     pub fn new(child_exe: PathBuf, dll_dir: PathBuf) -> Self {
+        let onnx_dll_dir = dll_dir.join("onnx");
         Self {
             child_exe,
             child_args: vec!["--model-host".into()],
             dll_dir,
+            onnx_dll_dir,
             load_inactivity_timeout: DEFAULT_TIMEOUT,
             transcribe_timeout: DEFAULT_TIMEOUT,
         }
+    }
+
+    /// Override the isolated `sherpa-onnx` shared-library directory.
+    #[must_use]
+    pub fn with_onnx_dll_dir(mut self, onnx_dll_dir: PathBuf) -> Self {
+        self.onnx_dll_dir = onnx_dll_dir;
+        self
     }
 }
 
@@ -139,6 +149,7 @@ pub struct ModelHost {
     current_use_gpu: bool,
     info: Option<ModelInfo>,
     last_load_error: Option<String>,
+    last_detected_language: Option<(String, f32)>,
 }
 
 impl Drop for ModelHost {
@@ -157,7 +168,12 @@ impl ModelHost {
             current_use_gpu: false,
             info: None,
             last_load_error: None,
+            last_detected_language: None,
         }
+    }
+
+    pub fn last_detected_language(&self) -> Option<(String, f32)> {
+        self.last_detected_language.clone()
     }
 
     /// Return the error message from the most recent failed [`Self::load_model`], if any.
@@ -222,6 +238,7 @@ impl ModelHost {
             model_key: model_key.to_owned(),
             model_dir: model_dir.to_string_lossy().into_owned(),
             dll_dir: self.config.dll_dir.to_string_lossy().into_owned(),
+            onnx_dll_dir: self.config.onnx_dll_dir.to_string_lossy().into_owned(),
             use_gpu,
             threads,
         };
@@ -329,8 +346,21 @@ impl ModelHost {
             return Err(ModelHostError::Protocol(err.to_string()));
         }
 
+        self.last_detected_language = None;
         match sess.rx.recv_timeout(self.config.transcribe_timeout) {
-            Ok(Ok(HostResponse::Segments { segments })) => Ok(segments),
+            Ok(Ok(HostResponse::Segments {
+                segments,
+                detected_lang,
+                detected_lang_prob,
+            })) => {
+                if let (Some(code), Some(prob)) = (detected_lang, detected_lang_prob)
+                    && !code.is_empty()
+                    && prob.is_finite()
+                {
+                    self.last_detected_language = Some((code, prob));
+                }
+                Ok(segments)
+            }
             Ok(Ok(HostResponse::Error { message, is_oom })) => {
                 self.kill_child();
                 if is_oom || looks_like_memory_error(&message) {
@@ -412,7 +442,7 @@ fn main() {
             match scenario.as_str() {
                 "progress_then_ready" => {
                     for i in 1..=3 {
-                        thread::sleep(Duration::from_millis(80));
+                        thread::sleep(Duration::from_millis(300));
                         let msg = format!(
                             "{{\"type\":\"progress\",\"message\":\"step {i}\",\"fraction\":0.{i}}}\n"
                         );
@@ -494,6 +524,7 @@ fn main() {
             child_exe: mock_child_exe().clone(),
             child_args: vec![scenario.to_owned()],
             dll_dir: PathBuf::from("."),
+            onnx_dll_dir: PathBuf::from("./onnx"),
             load_inactivity_timeout,
             transcribe_timeout,
         }
@@ -528,9 +559,11 @@ fn main() {
 
     #[test]
     fn subprocess_progress_resets_inactivity_timeout() {
+        // 3 progress ticks at 300ms each = 900ms total (> 650ms inactivity limit),
+        // proving progress resets the deadline while tolerating slow CI process startup.
         let mut host = ModelHost::new(cfg_for(
             "progress_then_ready",
-            Duration::from_millis(180),
+            Duration::from_millis(650),
             Duration::from_secs(2),
         ));
 
