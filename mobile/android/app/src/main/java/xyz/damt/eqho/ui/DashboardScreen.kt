@@ -57,10 +57,14 @@ import xyz.damt.eqho.entitlement.EqhoBillingConfig
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
 import xyz.damt.eqho.models.ModelDownloadProgress
+import xyz.damt.eqho.models.ModelDownloadStatus
+import xyz.damt.eqho.ui.status.EqhoHeader
+import xyz.damt.eqho.ui.status.EqhoStatus
+import xyz.damt.eqho.ui.status.deriveEqhoStatus
 import xyz.damt.eqho.theme.LocalEqhoColors
 
 enum class DashboardTab(val label: String) {
-    DICTATE("General"),
+    DICTATE("Dictate"),
     MODELS("Models"),
     TRANSCRIBE("Audio"),
     HISTORY("History"),
@@ -116,6 +120,36 @@ fun DashboardScreen(
 
     val isSettingsOpen = activeTab == DashboardTab.SETTINGS
 
+    // Header status: derived from the real app state (mic permission, installed
+    // models, download states, audio-file transcription). No in-app dictation
+    // session is observed today; dictation runs via the overlay/IME, so
+    // dictationActive stays false here.
+    val (headerReadiness, _) = rememberSystemReadiness()
+    val anyModelInstalled = models.any {
+        downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED
+    }
+    val activeDownloadProgress = downloadStates.values
+        .firstOrNull {
+            it.status == ModelDownloadStatus.DOWNLOADING ||
+                it.status == ModelDownloadStatus.QUEUED
+        }
+        ?.let {
+            if (it.status == ModelDownloadStatus.QUEUED) 0.03f else it.progressPercent / 100f
+        }
+    val downloadFailed = downloadStates.values.any { it.status == ModelDownloadStatus.FAILED }
+    val transcriptionState = audioFileTranscriber?.state?.collectAsState()
+    val headerStatus = deriveEqhoStatus(
+        hasMicPermission = headerReadiness.hasMicPermission,
+        anyModelInstalled = anyModelInstalled,
+        activeDownloadProgress = activeDownloadProgress,
+        downloadFailed = downloadFailed,
+        dictationActive = false,
+        transcribingFile = transcriptionState?.value?.isTranscribing == true
+    )
+    val failedDownloadModel = models.firstOrNull {
+        downloadStates[it.key]?.status == ModelDownloadStatus.FAILED
+    }
+
     fun selectTab(target: DashboardTab) {
         if (target != DashboardTab.SETTINGS) {
             lastPrimaryTab = target
@@ -149,82 +183,40 @@ fun DashboardScreen(
         containerColor = colors.canvas,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            // Exact Desktop Eqho TopBar: left wordmark, right calm Theme + Settings circle icons
+            // Redesigned header: wordmark + status dot, theme & settings circle buttons,
+            // and ONE 2 dp full-width gradient line (spec section 1), shared by every tab.
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .background(colors.canvas)
                     .statusBarsPadding()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        EqhoWordmark(
-                            modifier = Modifier.height(23.dp),
-                            contentDescription = stringResource(R.string.app_name)
-                        )
+                EqhoHeader(
+                    status = headerStatus,
+                    settingsOpen = isSettingsOpen,
+                    onToggleTheme = {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        val nextTheme = if (colors.isDark) ThemeMode.LIGHT else ThemeMode.DARK
+                        onUpdateSettings { it.copy(themeMode = nextTheme) }
+                    },
+                    onOpenSettings = {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                         if (isSettingsOpen) {
-                            Box(
-                                modifier = Modifier
-                                    .width(1.dp)
-                                    .height(17.dp)
-                                    .background(colors.border)
-                            )
-                            Text(
-                                text = "Settings",
-                                color = colors.textMuted,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Medium
-                            )
+                            activeTab = lastPrimaryTab
+                        } else {
+                            activeTab = DashboardTab.SETTINGS
                         }
+                    },
+                    onStatusAction = when (headerStatus) {
+                        is EqhoStatus.Problem -> failedDownloadModel?.let { model ->
+                            { onDownloadModel(model) }
+                        }
+                        is EqhoStatus.SetupNeeded -> {
+                            { selectTab(DashboardTab.DICTATE) }
+                        }
+                        else -> null
                     }
-
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        DesktopTopCircleButton(
-                            active = false,
-                            onClick = {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                val nextTheme = if (colors.isDark) ThemeMode.LIGHT else ThemeMode.DARK
-                                onUpdateSettings { it.copy(themeMode = nextTheme) }
-                            }
-                        ) {
-                            if (colors.isDark) {
-                                EqhoSunIcon(tint = colors.textMuted, size = 20.dp)
-                            } else {
-                                EqhoMoonIcon(tint = colors.textMuted, size = 20.dp)
-                            }
-                        }
-
-                        DesktopTopCircleButton(
-                            active = isSettingsOpen,
-                            onClick = {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                if (isSettingsOpen) {
-                                    activeTab = lastPrimaryTab
-                                } else {
-                                    activeTab = DashboardTab.SETTINGS
-                                }
-                            }
-                        ) {
-                            EqhoSettingsGearIcon(
-                                tint = if (isSettingsOpen) Color.White else colors.textMuted,
-                                size = 20.dp
-                            )
-                        }
-                    }
-                }
-                HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
+                )
             }
         }
     ) { innerPadding ->
@@ -448,37 +440,5 @@ fun DashboardScreen(
             },
             onDismiss = { showUpgradeDialog = false }
         )
-    }
-}
-
-@Composable
-private fun DesktopTopCircleButton(
-    active: Boolean,
-    onClick: () -> Unit,
-    icon: @Composable () -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    // Full 48dp Android accessibility touch target around a crisp 42dp visual circle
-    Box(
-        modifier = Modifier
-            .requiredSize(48.dp)
-            .clip(CircleShape)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(
-            modifier = Modifier
-                .requiredSize(42.dp)
-                .clip(CircleShape)
-                .background(if (active) colors.accentFill else colors.surface)
-                .border(
-                    1.dp,
-                    if (active) colors.accentLine else colors.borderSubtle,
-                    CircleShape
-                ),
-            contentAlignment = Alignment.Center
-        ) {
-            icon()
-        }
     }
 }

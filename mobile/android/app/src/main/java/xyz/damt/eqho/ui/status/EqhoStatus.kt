@@ -1,0 +1,113 @@
+package xyz.damt.eqho.ui.status
+
+/**
+ * Single header status shown by the dot + gradient line on every main screen
+ * (android redesign spec, section 1).
+ *
+ * "Dot = can Eqho hear me?" One meaning only. Never color alone: every state
+ * has its own dot shape and a spoken label.
+ */
+sealed class EqhoStatus {
+    data object Ready : EqhoStatus()
+
+    /** In-app dictation is active. */
+    data object Listening : EqhoStatus()
+
+    /**
+     * A model download or audio-file transcription is running.
+     * [progress] is the 0..1 fraction, or `null` when indeterminate
+     * (for example an audio file whose chunk count is not known upfront).
+     */
+    data class Working(val progress: Float?) : EqhoStatus()
+
+    /** Mic permission or offline model is missing; [stepsDone] of [stepsTotal] setup steps are complete. */
+    data class SetupNeeded(val stepsDone: Int, val stepsTotal: Int) : EqhoStatus()
+
+    /** A real problem (for example a failed download) with one action. */
+    data class Problem(
+        val title: String,
+        val detail: String,
+        val actionLabel: String
+    ) : EqhoStatus()
+}
+
+/** The two first-run setup steps tracked by the header and the Finish setup card. */
+const val EQHO_SETUP_STEP_COUNT = 2
+
+/**
+ * PURE derivation of the current [EqhoStatus].
+ *
+ * Priority (owner decision): Problem > SetupNeeded > Listening > Working > Ready.
+ *
+ * @param hasMicPermission RECORD_AUDIO granted.
+ * @param anyModelInstalled at least one offline model is INSTALLED.
+ * @param activeDownloadProgress 0..1 download fraction, or null when nothing is downloading.
+ * @param downloadFailed any model download ended in FAILED state.
+ * @param dictationActive an in-app dictation session is currently listening.
+ * @param transcribingFile an audio-file transcription is currently running.
+ */
+fun deriveEqhoStatus(
+    hasMicPermission: Boolean,
+    anyModelInstalled: Boolean,
+    activeDownloadProgress: Float?,
+    downloadFailed: Boolean,
+    dictationActive: Boolean,
+    transcribingFile: Boolean
+): EqhoStatus {
+    if (downloadFailed) {
+        return EqhoStatus.Problem(
+            title = "Download stopped",
+            detail = "The offline model did not finish downloading. Your progress is kept.",
+            actionLabel = "Retry"
+        )
+    }
+
+    val stepsDone = (if (hasMicPermission) 1 else 0) + (if (anyModelInstalled) 1 else 0)
+    if (stepsDone < EQHO_SETUP_STEP_COUNT) {
+        return EqhoStatus.SetupNeeded(stepsDone = stepsDone, stepsTotal = EQHO_SETUP_STEP_COUNT)
+    }
+
+    if (dictationActive) {
+        return EqhoStatus.Listening
+    }
+
+    if (activeDownloadProgress != null) {
+        return EqhoStatus.Working(progress = activeDownloadProgress.coerceIn(0f, 1f))
+    }
+
+    if (transcribingFile) {
+        return EqhoStatus.Working(progress = null)
+    }
+
+    return EqhoStatus.Ready
+}
+
+/** Spoken label for semantics/contentDescription, e.g. "Eqho status: ready". */
+fun eqhoStatusAccessibilityLabel(status: EqhoStatus): String = when (status) {
+    is EqhoStatus.Ready -> "Eqho status: ready"
+    is EqhoStatus.Listening -> "Eqho status: listening"
+    is EqhoStatus.Working -> "Eqho status: working"
+    is EqhoStatus.SetupNeeded -> "Eqho status: setup needed, ${status.stepsDone} of ${status.stepsTotal} steps done"
+    is EqhoStatus.Problem -> "Eqho status: problem, ${status.title}"
+}
+
+/** Bold first line of the status popup. */
+fun eqhoStatusPopupTitle(status: EqhoStatus): String = when (status) {
+    is EqhoStatus.Ready -> "Ready"
+    is EqhoStatus.Listening -> "Listening"
+    is EqhoStatus.Working -> {
+        val percent = status.progress?.let { (it * 100f).toInt().coerceIn(0, 100) }
+        if (percent != null) "Working · $percent%" else "Working"
+    }
+    is EqhoStatus.SetupNeeded -> "Setup needed · ${status.stepsDone} of ${status.stepsTotal}"
+    is EqhoStatus.Problem -> status.title
+}
+
+/** Muted second line of the status popup. */
+fun eqhoStatusPopupDetail(status: EqhoStatus): String = when (status) {
+    is EqhoStatus.Ready -> "Dictation works offline on this phone."
+    is EqhoStatus.Listening -> "Eqho is turning your speech into text."
+    is EqhoStatus.Working -> "A download or transcription is running."
+    is EqhoStatus.SetupNeeded -> "Microphone and the offline model get you started."
+    is EqhoStatus.Problem -> status.detail
+}

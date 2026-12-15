@@ -1,0 +1,544 @@
+package xyz.damt.eqho.ui.status
+
+import android.provider.Settings
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TileMode
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
+import xyz.damt.eqho.theme.LocalEqhoColors
+import xyz.damt.eqho.ui.EqhoMoonIcon
+import xyz.damt.eqho.ui.EqhoSettingsGearIcon
+import xyz.damt.eqho.ui.EqhoSunIcon
+
+/**
+ * Shared main header (android redesign spec, section 1):
+ * wordmark + status dot on the left, theme + settings circle buttons on the right,
+ * and ONE 2 dp full-width gradient line (accentFill -> accentLine) underneath.
+ *
+ * Motion is rare: the line is completely still while idle; its two blues slide
+ * along the bar only when the status becomes READY (after launch/setup or when a
+ * dictation ends) and while LISTENING/WORKING. Everything is static when the
+ * system animator duration scale is 0 (reduce motion).
+ */
+@Composable
+fun EqhoHeader(
+    status: EqhoStatus,
+    settingsOpen: Boolean,
+    onToggleTheme: () -> Unit,
+    onOpenSettings: () -> Unit,
+    modifier: Modifier = Modifier,
+    onStatusAction: (() -> Unit)? = null
+) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val motionAllowed = remember(context) {
+        Settings.Global.getFloat(
+            context.contentResolver,
+            Settings.Global.ANIMATOR_DURATION_SCALE,
+            1f
+        ) != 0f
+    }
+    var popupVisible by remember { mutableStateOf(false) }
+
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text(
+                    text = "eqho",
+                    color = colors.accentLine,
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = 0.5.sp
+                )
+                StatusDot(
+                    status = status,
+                    motionAllowed = motionAllowed,
+                    popupVisible = popupVisible,
+                    onTogglePopup = { popupVisible = !popupVisible },
+                    onAction = onStatusAction
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                HeaderCircleButton(
+                    contentDescription = "Toggle theme",
+                    onClick = onToggleTheme
+                ) {
+                    if (colors.isDark) {
+                        EqhoSunIcon(tint = colors.textMuted, size = 19.dp)
+                    } else {
+                        EqhoMoonIcon(tint = colors.textMuted, size = 19.dp)
+                    }
+                }
+                HeaderCircleButton(
+                    contentDescription = "Settings",
+                    onClick = onOpenSettings
+                ) {
+                    EqhoSettingsGearIcon(
+                        tint = if (settingsOpen) colors.accentLine else colors.textMuted,
+                        size = 19.dp
+                    )
+                }
+            }
+        }
+        StatusLine(status = status, motionAllowed = motionAllowed)
+    }
+}
+
+/** 48 dp touch target wrapping a crisp 40 dp, 1 dp-border circle button (Phosphor icon inside). */
+@Composable
+private fun HeaderCircleButton(
+    contentDescription: String,
+    onClick: () -> Unit,
+    icon: @Composable () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(onClick = onClick)
+            .semantics {
+                this.contentDescription = contentDescription
+                role = Role.Button
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape)
+                .border(1.dp, colors.border, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            icon()
+        }
+    }
+}
+
+/**
+ * The 10 dp status dot. Never color alone: each state has its own shape
+ * (solid, pulsing halo, ring, hollow, solid red) plus a spoken label.
+ * Tapping opens the reason + one action in a small popup.
+ */
+@Composable
+private fun StatusDot(
+    status: EqhoStatus,
+    motionAllowed: Boolean,
+    popupVisible: Boolean,
+    onTogglePopup: () -> Unit,
+    onAction: (() -> Unit)?
+) {
+    val colors = LocalEqhoColors.current
+    val spokenLabel = eqhoStatusAccessibilityLabel(status)
+
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clickable(onClick = onTogglePopup)
+            .semantics {
+                contentDescription = spokenLabel
+                role = Role.Button
+            },
+        contentAlignment = Alignment.CenterStart
+    ) {
+        when (status) {
+            is EqhoStatus.Ready -> SolidDot(accent = colors.accentLine)
+            is EqhoStatus.Listening -> ListeningDot(motionAllowed = motionAllowed)
+            is EqhoStatus.Working -> WorkingDot(motionAllowed = motionAllowed)
+            is EqhoStatus.SetupNeeded -> {
+                Box(
+                    modifier = Modifier
+                        .size(10.dp)
+                        .clip(CircleShape)
+                        .border(1.5.dp, colors.textSubtle, CircleShape)
+                )
+            }
+            is EqhoStatus.Problem -> SolidDot(accent = colors.error)
+        }
+
+        if (popupVisible) {
+            StatusPopup(
+                status = status,
+                onAction = onAction,
+                onDismiss = onTogglePopup
+            )
+        }
+    }
+}
+
+/** Solid 10 dp dot in [accent]. */
+@Composable
+private fun SolidDot(accent: androidx.compose.ui.graphics.Color) {
+    Box(
+        modifier = Modifier
+            .size(10.dp)
+            .clip(CircleShape)
+            .background(accent)
+    )
+}
+
+/** Solid accent dot with a soft pulsing halo; still rings when reduce-motion is on. */
+@Composable
+private fun ListeningDot(motionAllowed: Boolean) {
+    val colors = LocalEqhoColors.current
+    val pulse = if (motionAllowed) {
+        rememberInfiniteTransition(label = "listeningHalo").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1300, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "haloPulse"
+        ).value
+    } else {
+        0f
+    }
+    Box(
+        modifier = Modifier
+            .size(10.dp)
+            .clip(CircleShape)
+            .background(colors.accentLine)
+            .drawBehind {
+                // Halo rings extend past the 10 dp dot bounds (no clipping above).
+                val core = size.minDimension / 2f
+                if (motionAllowed) {
+                    drawCircle(
+                        color = colors.accentLine.copy(alpha = 0.30f * (1f - pulse)),
+                        radius = core + pulse * 3.dp.toPx()
+                    )
+                    drawCircle(
+                        color = colors.accentLine.copy(alpha = 0.12f * (1f - pulse)),
+                        radius = core + pulse * 7.dp.toPx()
+                    )
+                } else {
+                    drawCircle(
+                        color = colors.accentLine.copy(alpha = 0.28f),
+                        radius = core + 3.dp.toPx()
+                    )
+                    drawCircle(
+                        color = colors.accentLine.copy(alpha = 0.12f),
+                        radius = core + 7.dp.toPx()
+                    )
+                }
+            }
+    )
+}
+
+/** Ring dot, open at the top; may rotate while the app is busy. */
+@Composable
+private fun WorkingDot(motionAllowed: Boolean) {
+    val colors = LocalEqhoColors.current
+    val rotation = if (motionAllowed) {
+        rememberInfiniteTransition(label = "workingRing").animateFloat(
+            initialValue = 0f,
+            targetValue = 360f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1100, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "ringRotation"
+        ).value
+    } else {
+        0f
+    }
+    Canvas(modifier = Modifier.size(10.dp)) {
+        val stroke = 2.dp.toPx()
+        val inset = stroke / 2f
+        drawArc(
+            color = colors.accentLine,
+            startAngle = -60f + rotation,
+            sweepAngle = 300f,
+            useCenter = false,
+            topLeft = Offset(inset, inset),
+            size = Size(size.width - stroke, size.height - stroke),
+            style = Stroke(width = stroke, cap = StrokeCap.Butt)
+        )
+    }
+}
+
+/** Small popup (arrow up, surfaceTertiary): bold line + muted line + optional link action. */
+@Composable
+private fun StatusPopup(
+    status: EqhoStatus,
+    onAction: (() -> Unit)?,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val density = LocalDensity.current
+    val actionLabel = when (status) {
+        is EqhoStatus.SetupNeeded -> "Finish setup >"
+        is EqhoStatus.Problem -> status.actionLabel + " >"
+        else -> null
+    }
+
+    Popup(
+        alignment = Alignment.TopStart,
+        offset = IntOffset(
+            x = with(density) { (-44.dp).roundToPx() },
+            y = with(density) { 52.dp.roundToPx() }
+        ),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
+    ) {
+        Box {
+            Surface(
+                color = colors.surfaceTertiary,
+                shape = RoundedCornerShape(10.dp),
+                border = BorderStroke(1.dp, colors.border),
+                shadowElevation = 8.dp,
+                modifier = Modifier.padding(top = 5.dp)
+            ) {
+                Column(
+                    modifier = Modifier
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .widthIn(min = 190.dp)
+                ) {
+                    Text(
+                        text = eqhoStatusPopupTitle(status),
+                        color = colors.text,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = eqhoStatusPopupDetail(status),
+                        color = colors.textMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
+                    if (actionLabel != null && onAction != null) {
+                        Text(
+                            text = actionLabel,
+                            color = colors.accentLine,
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .padding(top = 6.dp)
+                                .clickable(onClick = onAction)
+                        )
+                    }
+                }
+            }
+            // Arrow up: rotated square whose lower half hides behind the popup surface.
+            Box(
+                modifier = Modifier
+                    .offset(x = 44.dp)
+                    .size(10.dp)
+                    .rotate(45f)
+                    .background(colors.surfaceTertiary)
+                    .border(1.dp, colors.border)
+            )
+        }
+    }
+}
+
+/**
+ * The 2 dp full-width line. ONE gradient from accentFill to accentLine,
+ * left to right; the same two blues slide along the bar while listening or
+ * in the one-shot "became ready" moment. No other color is ever added
+ * (except borderSubtle for the unfilled part and error for problems).
+ */
+@Composable
+private fun StatusLine(status: EqhoStatus, motionAllowed: Boolean) {
+    val colors = LocalEqhoColors.current
+
+    // One slow slide of the line colors when the status becomes READY after
+    // launch/setup and when a dictation ends. Never loops while idle.
+    val slide = remember { Animatable(1f) }
+    var previousStatus by remember { mutableStateOf<EqhoStatus?>(null) }
+    LaunchedEffect(status, motionAllowed) {
+        val previous = previousStatus
+        previousStatus = status
+        val becameReady = status is EqhoStatus.Ready &&
+            (previous == null || previous !is EqhoStatus.Ready)
+        if (becameReady && motionAllowed) {
+            slide.snapTo(1f)
+            slide.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(durationMillis = 900, easing = FastOutSlowInEasing)
+            )
+        }
+    }
+
+    val listenPhase = if (motionAllowed && status is EqhoStatus.Listening) {
+        rememberInfiniteTransition(label = "listeningLine").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "listenLinePhase"
+        ).value
+    } else {
+        0f
+    }
+
+    val workingPhase = if (motionAllowed && status is EqhoStatus.Working) {
+        rememberInfiniteTransition(label = "workingLine").animateFloat(
+            initialValue = 0f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(
+                animation = tween(durationMillis = 1300, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart
+            ),
+            label = "workingLinePhase"
+        ).value
+    } else {
+        0f
+    }
+
+    Canvas(modifier = Modifier.fillMaxWidth().height(2.dp)) {
+        val w = size.width
+        val h = size.height
+        when (status) {
+            is EqhoStatus.Ready -> {
+                val offsetPx = slide.value * w
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(colors.accentFill, colors.accentLine),
+                        start = Offset(offsetPx - w, 0f),
+                        end = Offset(offsetPx, 0f),
+                        tileMode = TileMode.Repeated
+                    )
+                )
+            }
+
+            is EqhoStatus.Listening -> {
+                val offsetPx = listenPhase * w
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colorStops = arrayOf(
+                            0f to colors.accentLine,
+                            0.5f to colors.accentFill,
+                            1f to colors.accentLine
+                        ),
+                        start = Offset(offsetPx - w, 0f),
+                        end = Offset(offsetPx, 0f),
+                        tileMode = TileMode.Repeated
+                    )
+                )
+            }
+
+            is EqhoStatus.Working -> {
+                drawRect(color = colors.borderSubtle)
+                if (status.progress != null) {
+                    val frac = status.progress
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(colors.accentFill, colors.accentLine),
+                            start = Offset.Zero,
+                            end = Offset(w * frac, 0f)
+                        ),
+                        size = Size(w * frac, h)
+                    )
+                } else {
+                    val bandWidth = w * 0.3f
+                    val x = workingPhase * (w + bandWidth) - bandWidth
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(colors.accentFill, colors.accentLine),
+                            start = Offset(x, 0f),
+                            end = Offset(x + bandWidth, 0f)
+                        ),
+                        topLeft = Offset(x, 0f),
+                        size = Size(bandWidth, h)
+                    )
+                }
+            }
+
+            is EqhoStatus.SetupNeeded -> {
+                drawRect(color = colors.borderSubtle)
+                val frac = (status.stepsDone.toFloat() / status.stepsTotal.toFloat())
+                    .coerceIn(0f, 1f)
+                if (frac > 0f) {
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(colors.accentFill, colors.accentLine),
+                            start = Offset.Zero,
+                            end = Offset(w * frac, 0f)
+                        ),
+                        size = Size(w * frac, h)
+                    )
+                }
+            }
+
+            is EqhoStatus.Problem -> {
+                drawRect(
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            colors.error.copy(alpha = 0.6f),
+                            colors.error.copy(alpha = 0.15f)
+                        ),
+                        start = Offset.Zero,
+                        end = Offset(w, 0f)
+                    )
+                )
+            }
+        }
+    }
+}

@@ -38,6 +38,7 @@ data class EqhoSettings(
     val onboardingDone: Boolean = false,
     val floatingPillEnabled: Boolean = true,
     val floatingBubbleOnlyWhenTyping: Boolean = true,
+    val dictatePillHintDismissed: Boolean = false,
     val analyticsEnabled: Boolean = false,
     val analyticsDistinctId: String = ""
 ) {
@@ -95,6 +96,7 @@ class EqhoPreferencesStore(context: Context) {
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_FLOATING_PILL_ENABLED = "floating_pill_enabled"
         private const val KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING = "floating_bubble_only_when_typing"
+        private const val KEY_DICTATE_PILL_HINT_DISMISSED = "dictate_pill_hint_dismissed"
         private const val KEY_ANALYTICS_ENABLED = "analytics_enabled"
         private const val KEY_ANALYTICS_DISTINCT_ID = "analytics_distinct_id"
 
@@ -149,6 +151,7 @@ class EqhoPreferencesStore(context: Context) {
         val onboardingDone = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
         val floatingPillEnabled = prefs.getBoolean(KEY_FLOATING_PILL_ENABLED, true)
         val floatingBubbleOnlyWhenTyping = prefs.getBoolean(KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING, true)
+        val dictatePillHintDismissed = prefs.getBoolean(KEY_DICTATE_PILL_HINT_DISMISSED, false)
         val analyticsEnabled = prefs.getBoolean(KEY_ANALYTICS_ENABLED, false)
         val analyticsDistinctId = if (analyticsEnabled) {
             prefs.getString(KEY_ANALYTICS_DISTINCT_ID, "").orEmpty()
@@ -176,6 +179,7 @@ class EqhoPreferencesStore(context: Context) {
             onboardingDone = onboardingDone,
             floatingPillEnabled = floatingPillEnabled,
             floatingBubbleOnlyWhenTyping = floatingBubbleOnlyWhenTyping,
+            dictatePillHintDismissed = dictatePillHintDismissed,
             analyticsEnabled = analyticsEnabled,
             analyticsDistinctId = analyticsDistinctId
         )
@@ -220,6 +224,7 @@ class EqhoPreferencesStore(context: Context) {
             putBoolean(KEY_ONBOARDING_DONE, sanitized.onboardingDone)
             putBoolean(KEY_FLOATING_PILL_ENABLED, sanitized.floatingPillEnabled)
             putBoolean(KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING, sanitized.floatingBubbleOnlyWhenTyping)
+            putBoolean(KEY_DICTATE_PILL_HINT_DISMISSED, sanitized.dictatePillHintDismissed)
             putBoolean(KEY_ANALYTICS_ENABLED, sanitized.analyticsEnabled)
             putString(KEY_ANALYTICS_DISTINCT_ID, sanitized.analyticsDistinctId)
             apply()

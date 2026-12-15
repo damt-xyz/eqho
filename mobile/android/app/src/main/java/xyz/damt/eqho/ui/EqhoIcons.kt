@@ -517,6 +517,7 @@ internal fun EqhoPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    compact: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
     EqhoPrimaryButton(
@@ -524,6 +525,7 @@ internal fun EqhoPrimaryButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        compact = compact,
         leadingIcon = leadingIcon
     )
 }
@@ -534,6 +536,7 @@ internal fun EqhoPrimaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    compact: Boolean = false,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
     val colors = LocalEqhoColors.current
@@ -545,9 +548,16 @@ internal fun EqhoPrimaryButton(
             onClick()
         },
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 44.dp),
+        modifier = modifier.defaultMinSize(
+            minWidth = 48.dp,
+            minHeight = if (compact) 34.dp else 44.dp
+        ),
         shape = RoundedCornerShape(10.dp),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+        contentPadding = if (compact) {
+            PaddingValues(horizontal = 13.dp, vertical = 4.dp)
+        } else {
+            PaddingValues(horizontal = 16.dp, vertical = 10.dp)
+        },
         colors = ButtonDefaults.buttonColors(
             containerColor = colors.accentFill,
             contentColor = Color.White,
@@ -576,6 +586,7 @@ internal fun EqhoSecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    compact: Boolean = false,
     textColor: Color? = null,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
@@ -584,6 +595,7 @@ internal fun EqhoSecondaryButton(
         onClick = onClick,
         modifier = modifier,
         enabled = enabled,
+        compact = compact,
         textColor = textColor,
         leadingIcon = leadingIcon
     )
@@ -595,6 +607,7 @@ internal fun EqhoSecondaryButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    compact: Boolean = false,
     textColor: Color? = null,
     leadingIcon: (@Composable () -> Unit)? = null
 ) {
@@ -608,10 +621,17 @@ internal fun EqhoSecondaryButton(
             onClick()
         },
         enabled = enabled,
-        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 44.dp),
+        modifier = modifier.defaultMinSize(
+            minWidth = 48.dp,
+            minHeight = if (compact) 34.dp else 44.dp
+        ),
         shape = RoundedCornerShape(10.dp),
         border = BorderStroke(1.dp, colors.border),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp),
+        contentPadding = if (compact) {
+            PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+        } else {
+            PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+        },
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = if (colors.isDark) Color.White.copy(alpha = 0.04f) else colors.surface,
             contentColor = resolvedTextColor,
