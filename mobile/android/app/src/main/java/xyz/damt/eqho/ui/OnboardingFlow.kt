@@ -1555,7 +1555,7 @@ private fun PageAnalyticsOptIn() {
                     textAlign = TextAlign.Center
                 )
                 Text(
-                    text = "One quick optional step. Anonymous stats help us catch crashes and tune offline speed on your phone.",
+                    text = "One quick optional step. Anonymous stats help us tune offline speed and model choices on your phone.",
                     color = colors.textMuted,
                     fontSize = 13.sp,
                     lineHeight = 18.sp,
@@ -1579,7 +1579,7 @@ private fun PageAnalyticsOptIn() {
             WelcomeFeatureRow(
                 icon = { EqhoChartBarIcon(tint = colors.accentLine, size = 18.dp) },
                 title = "Shared anonymously",
-                subtitle = "App version, phone RAM & CPU tier, model speed, and crash reports."
+                subtitle = "App version, phone memory tier and CPU type, models and languages used, dictation and file lengths, and unlock-screen taps."
             )
             HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
             WelcomeFeatureRow(

@@ -59,7 +59,7 @@ fun AccessibilityDisclosureDialog(
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Privacy guarantee: Eqho hides automatically in password and PIN fields, never reads or stores screen content, and sends zero data off your phone.",
+                    text = "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard is open and which box has focus, and to insert your words it reads that box's text, all in memory. Nothing it reads is stored or sent anywhere.",
                     color = colors.text,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,

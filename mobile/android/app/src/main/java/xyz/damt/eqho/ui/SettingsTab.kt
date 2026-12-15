@@ -509,7 +509,7 @@ fun SettingsTab(
 
                         CompactToggleRow(
                             title = "Anonymous Analytics",
-                            hint = "Usage stats & crash reports · zero audio or text",
+                            hint = "Anonymous usage stats · zero audio or text",
                             checked = settings.analyticsEnabled,
                             onCheckedChange = onAnalyticsOptInChanged
                         )
