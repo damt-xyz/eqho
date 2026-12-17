@@ -15,6 +15,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
@@ -36,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -55,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,9 +67,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -100,7 +106,7 @@ private enum class SettingsSection(
     APPEARANCE("Appearance", "Appearance", PhosphorGlyph.PALETTE),
     DICTATION("Dictation", "Dictation", PhosphorGlyph.MICROPHONE),
     KEYBOARD("Keyboard", "Keyboard", PhosphorGlyph.KEYBOARD),
-    DATA("Data and privacy", "Data", PhosphorGlyph.SHIELD_CHECK),
+    DATA("Data and privacy", "Privacy", PhosphorGlyph.SHIELD_CHECK),
     HELP("Help and about", "Help", PhosphorGlyph.INFO)
 }
 
@@ -157,17 +163,22 @@ fun SettingsTab(
         if (openSection != null) openSectionName = null else onClose()
     }
 
-    key(openSection) {
+    Column(modifier = Modifier.fillMaxSize()) {
+        // EQ-G2 pinned header: a fixed area OUTSIDE the scroll with its own opaque
+        // canvas background and status-bar clearance, so nothing is ever drawn under
+        // the status bar; only the content below scrolls, clipped under the header.
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .padding(start = 16.dp, end = 16.dp, top = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .fillMaxWidth()
+                .background(colors.canvas)
+                .statusBarsPadding()
+                .padding(top = 6.dp, bottom = 10.dp)
         ) {
             if (openSection == null) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 16.dp, end = 16.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -179,70 +190,79 @@ fun SettingsTab(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
-                SettingsListCard(
-                    onOpen = { section ->
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        openSectionName = section.name
-                    }
-                )
             } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    SettingsBackButton(onClick = { openSectionName = null })
-                    SettingsMenuPill(
-                        selected = openSection,
-                        onSelect = { section -> openSectionName = section.name },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                when (openSection) {
-                    SettingsSection.APPEARANCE -> AppearanceSection(
-                        settings = settings,
-                        systemHapticsEnabled = systemHapticsEnabled,
-                        onSystemHapticsRefresh = {
-                            systemHapticsEnabled = EqhoHaptics.isSystemHapticsEnabled(context)
-                        },
-                        onUpdateSettings = onUpdateSettings,
-                        onShowAccessibilityDisclosure = { showAccessibilityDisclosure = true }
-                    )
-
-                    SettingsSection.DICTATION -> DictationSection(
-                        settings = settings,
-                        onUpdateSettings = onUpdateSettings
-                    )
-
-                    SettingsSection.KEYBOARD -> KeyboardSection(
-                        settings = settings,
-                        onUpdateSettings = onUpdateSettings,
-                        onShowAccessibilityDisclosure = { showAccessibilityDisclosure = true }
-                    )
-
-                    SettingsSection.DATA -> DataSection(
-                        settings = settings,
-                        offlineStorageBytes = offlineStorageBytes,
-                        onAnalyticsOptInChanged = onAnalyticsOptInChanged,
-                        onRetentionChanged = onRetentionChanged,
-                        onOpenModelsTab = onOpenModelsTab
-                    )
-
-                    SettingsSection.HELP -> HelpSection(
-                        weeklyQuota = weeklyQuota,
-                        entitlementProvider = entitlementProvider,
-                        onOpenUpgrade = onOpenUpgrade,
-                        onRestorePurchase = onRestorePurchase,
-                        onRerunOnboarding = onRerunOnboarding,
-                        onOpenDiagnostics = onOpenDiagnostics
-                    )
-                }
+                SettingsSectionHeader(
+                    selected = openSection,
+                    onSelect = { section -> openSectionName = section.name },
+                    onBack = { openSectionName = null }
+                )
             }
+        }
 
-            // Bottom clearance for the system gesture bar (Settings is its own full
-            // screen with no floating nav pill above it).
-            Spacer(modifier = Modifier.navigationBarsPadding())
+        // Only the content below the pinned header scrolls. key(openSection) recreates
+        // the scroll state, so switching sections always returns to the top.
+        key(openSection) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f)
+                    .verticalScroll(rememberScrollState())
+                    .padding(start = 16.dp, end = 16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (openSection == null) {
+                    SettingsListCard(
+                        onOpen = { section ->
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                            openSectionName = section.name
+                        }
+                    )
+                } else {
+                    when (openSection) {
+                        SettingsSection.APPEARANCE -> AppearanceSection(
+                            settings = settings,
+                            systemHapticsEnabled = systemHapticsEnabled,
+                            onSystemHapticsRefresh = {
+                                systemHapticsEnabled = EqhoHaptics.isSystemHapticsEnabled(context)
+                            },
+                            onUpdateSettings = onUpdateSettings,
+                            onShowAccessibilityDisclosure = { showAccessibilityDisclosure = true }
+                        )
+
+                        SettingsSection.DICTATION -> DictationSection(
+                            settings = settings,
+                            onUpdateSettings = onUpdateSettings
+                        )
+
+                        SettingsSection.KEYBOARD -> KeyboardSection(
+                            settings = settings,
+                            onUpdateSettings = onUpdateSettings,
+                            onShowAccessibilityDisclosure = { showAccessibilityDisclosure = true }
+                        )
+
+                        SettingsSection.DATA -> DataSection(
+                            settings = settings,
+                            offlineStorageBytes = offlineStorageBytes,
+                            onAnalyticsOptInChanged = onAnalyticsOptInChanged,
+                            onRetentionChanged = onRetentionChanged,
+                            onOpenModelsTab = onOpenModelsTab
+                        )
+
+                        SettingsSection.HELP -> HelpSection(
+                            weeklyQuota = weeklyQuota,
+                            entitlementProvider = entitlementProvider,
+                            onOpenUpgrade = onOpenUpgrade,
+                            onRestorePurchase = onRestorePurchase,
+                            onRerunOnboarding = onRerunOnboarding,
+                            onOpenDiagnostics = onOpenDiagnostics
+                        )
+                    }
+                }
+
+                // Bottom clearance for the system gesture bar (Settings is its own full
+                // screen with no floating nav pill above it).
+                Spacer(modifier = Modifier.navigationBarsPadding())
+            }
         }
     }
 
@@ -327,7 +347,7 @@ private fun SettingsListCard(onOpen: (SettingsSection) -> Unit) {
     }
 }
 
-/** Round 40 dp back button (1 dp border) inside a 48 dp touch target, like the header buttons. */
+/** Round 38 dp back button (approved settings header `.bk`, 1 dp border) in a 48 dp touch target. */
 @Composable
 private fun SettingsBackButton(onClick: () -> Unit) {
     val colors = LocalEqhoColors.current
@@ -346,14 +366,14 @@ private fun SettingsBackButton(onClick: () -> Unit) {
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(38.dp)
                 .border(1.dp, colors.border, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             PhIcon(
                 glyph = PhosphorGlyph.CARET_LEFT,
                 tint = colors.text,
-                size = 20.dp,
+                size = 19.dp,
                 modifier = Modifier.clearAndSetSemantics {}
             )
         }
@@ -361,8 +381,68 @@ private fun SettingsBackButton(onClick: () -> Unit) {
 }
 
 /**
- * Section switcher shaped like the bottom navbar: the open section is an accentFill pill with
- * icon and name, the others are icon-only. Every item is a 48 dp tall touch target.
+ * The pinned one-row section header (approved settings header, CSS `.hb` + `head1`):
+ * a full-bleed canvas-colored container with a 1 dp border and 16 dp radius holding
+ * the round back button and the section pill in one row.
+ */
+@Composable
+private fun SettingsSectionHeader(
+    selected: SettingsSection,
+    onSelect: (SettingsSection) -> Unit,
+    onBack: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(colors.canvas, shape)
+            .border(1.dp, colors.border, shape)
+            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        SettingsBackButton(onClick = onBack)
+        SettingsMenuPill(
+            selected = selected,
+            onSelect = onSelect,
+            modifier = Modifier.weight(1f)
+        )
+    }
+}
+
+/**
+ * The open-section label grows at most 1.1x with the system font scale (EQ-G2
+ * never-cut rule): the sp value is pre-divided so the rendered size equals
+ * 13 dp x min(fontScale, 1.1).
+ */
+internal fun cappedSettingsPillLabelSp(fontScale: Float): TextUnit {
+    if (fontScale <= 0f) return 13.sp
+    val capped = fontScale.coerceAtMost(1.1f)
+    return (13f * capped / fontScale).sp
+}
+
+/**
+ * EQ-G2 never-cut decision, pure so it is unit-testable: the four closed icon-only
+ * buttons share the pill width left after the open section. When they would each get
+ * under [minClosedButtonWidthDp], the open section drops its icon — never its name.
+ */
+internal fun settingsPillDropsOpenIcon(
+    pillInnerWidthDp: Float,
+    openSectionWidthDp: Float,
+    closedButtonCount: Int = 4,
+    minClosedButtonWidthDp: Float = 36f
+): Boolean {
+    if (closedButtonCount <= 0) return false
+    val closedButtonWidthDp = (pillInnerWidthDp - openSectionWidthDp) / closedButtonCount
+    return closedButtonWidthDp < minClosedButtonWidthDp
+}
+
+/**
+ * Section switcher pill (approved settings header, CSS `.pill` + `head1`): the open
+ * section is an accentFill capsule (16 dp icon + 13 sp semibold name, sized to its
+ * content, never truncated); the four closed sections share the remaining width as
+ * icon-only buttons in the 48 dp tall pill.
  */
 @Composable
 private fun SettingsMenuPill(
@@ -373,68 +453,104 @@ private fun SettingsMenuPill(
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    val density = LocalDensity.current
+    val textMeasurer = rememberTextMeasurer()
     val capsule = RoundedCornerShape(999.dp)
+
     Surface(
         modifier = modifier.height(48.dp),
         shape = capsule,
         color = colors.surface,
         border = BorderStroke(0.8.dp, if (colors.isDark) colors.border else colors.borderSubtle)
     ) {
-        Row(
+        BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(3.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                .padding(4.dp)
         ) {
-            SettingsSection.entries.forEach { section ->
-                val isSelected = section == selected
-                Row(
-                    modifier = Modifier
-                        // The open section sizes to its icon + full label (never
-                        // truncated, "Appearance" is the longest); the four closed
-                        // sections share the rest equally as icon-only items
-                        // (>= 40 dp each on a 360 dp screen).
-                        .then(if (isSelected) Modifier else Modifier.weight(1f))
-                        .fillMaxHeight()
-                        .clip(capsule)
-                        .background(if (isSelected) colors.accentFill else Color.Transparent)
-                        .selectable(
-                            selected = isSelected,
-                            role = Role.Tab,
-                            onClick = {
-                                if (!isSelected) {
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    onSelect(section)
+            // Keyboard's glyph is wider, so its icon-to-name gap is slightly larger.
+            val iconGap = if (selected == SettingsSection.KEYBOARD) 4.5.dp else 3.dp
+            val labelSp = cappedSettingsPillLabelSp(density.fontScale)
+            val labelStyle = LocalTextStyle.current.copy(
+                fontSize = labelSp,
+                fontWeight = FontWeight.SemiBold
+            )
+            val labelWidth = with(density) {
+                remember(selected, labelStyle) {
+                    textMeasurer.measure(selected.pillLabel, labelStyle).size.width.toDp()
+                }
+            }
+            // Full open capsule: 12 dp side padding + 16 dp icon + icon-name gap + label.
+            val openSectionWidth = 12.dp * 2 + 16.dp + iconGap + labelWidth
+            val dropOpenIcon = settingsPillDropsOpenIcon(
+                pillInnerWidthDp = maxWidth.value,
+                openSectionWidthDp = openSectionWidth.value
+            )
+
+            Row(
+                modifier = Modifier.fillMaxSize(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                SettingsSection.entries.forEach { section ->
+                    val isSelected = section == selected
+                    Row(
+                        modifier = Modifier
+                            .then(
+                                if (isSelected) {
+                                    Modifier.height(36.dp)
+                                } else {
+                                    Modifier.weight(1f).fillMaxHeight()
                                 }
+                            )
+                            .clip(if (isSelected) RoundedCornerShape(20.dp) else capsule)
+                            .background(if (isSelected) colors.accentFill else Color.Transparent)
+                            .selectable(
+                                selected = isSelected,
+                                role = Role.Tab,
+                                onClick = {
+                                    if (!isSelected) {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        onSelect(section)
+                                    }
+                                }
+                            )
+                            .then(
+                                if (isSelected) {
+                                    Modifier
+                                } else {
+                                    Modifier.semantics { contentDescription = section.title }
+                                }
+                            )
+                            .padding(horizontal = if (isSelected) 12.dp else 0.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(iconGap, Alignment.CenterHorizontally)
+                    ) {
+                        if (isSelected) {
+                            // Too-narrow rows drop the open section's icon, never the name.
+                            if (!dropOpenIcon) {
+                                PhIcon(
+                                    glyph = section.glyph,
+                                    tint = Color.White,
+                                    size = 16.dp,
+                                    modifier = Modifier.clearAndSetSemantics {}
+                                )
                             }
-                        )
-                        .then(
-                            if (isSelected) {
-                                Modifier
-                            } else {
-                                Modifier.semantics { contentDescription = section.title }
-                            }
-                        )
-                        .padding(horizontal = if (isSelected) 4.dp else 0.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
-                ) {
-                    PhIcon(
-                        glyph = section.glyph,
-                        tint = if (isSelected) Color.White else colors.textMuted,
-                        size = 17.dp,
-                        modifier = Modifier.clearAndSetSemantics {}
-                    )
-                    if (isSelected) {
-                        Text(
-                            text = section.pillLabel,
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                            Text(
+                                text = section.pillLabel,
+                                color = Color.White,
+                                fontSize = labelSp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        } else {
+                            PhIcon(
+                                glyph = section.glyph,
+                                tint = colors.textMuted,
+                                size = 18.dp,
+                                modifier = Modifier.clearAndSetSemantics {}
+                            )
+                        }
                     }
                 }
             }

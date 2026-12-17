@@ -193,15 +193,11 @@ fun DashboardScreen(
         containerColor = colors.canvas,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            if (isSettingsOpen) {
-                // Settings is its own full screen: no eqho header, only status-bar clearance.
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(colors.canvas)
-                        .statusBarsPadding()
-                )
-            } else {
+            // Settings is its own full screen (EQ-G2): the pinned header inside
+            // SettingsTab draws the opaque canvas background and status-bar clearance
+            // itself, so it gets no top bar at all and nothing may ever be drawn
+            // under the status bar.
+            if (!isSettingsOpen) {
                 // Redesigned header: wordmark + status dot, theme & settings circle buttons,
                 // and ONE 2 dp full-width gradient line (spec section 1), shared by every tab.
                 Column(
