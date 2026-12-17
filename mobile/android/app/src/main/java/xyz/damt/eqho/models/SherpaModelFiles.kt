@@ -17,6 +17,13 @@ object SherpaModelFiles {
     private const val FIELD_SEPARATOR = '|'
     private const val LINE_SEPARATOR = '\n'
 
+    /**
+     * Marker file written into a model directory only after every file of the set passed
+     * full SHA-256 verification. "Installed" and engine loading both require it, so a
+     * partially downloaded or tampered file set is never treated as usable.
+     */
+    const val VERIFIED_MARKER = ".verified"
+
     fun encode(files: List<ModelFileSpec>): String =
         files.joinToString(LINE_SEPARATOR.toString()) { f ->
             listOf(f.filename, f.bytes.toString(), f.sha256, f.url)
@@ -76,10 +83,59 @@ object SherpaModelFiles {
         }
     }
 
-    /** Bytes of a fully downloaded (non-`.part`) file set. */
+    /** True when the model directory carries the [.verified] marker. */
+    fun isVerified(modelDir: File): Boolean = File(modelDir, VERIFIED_MARKER).isFile
+
+    /** Write the [.verified] marker after the whole file set passed verification. */
+    fun markVerified(modelDir: File): Boolean {
+        if (!modelDir.isDirectory) return false
+        return runCatching {
+            File(modelDir, VERIFIED_MARKER).writeText(
+                "verified at ${System.currentTimeMillis()}\n"
+            )
+        }.isSuccess
+    }
+
+    /** Drop the [.verified] marker (files changed or may be corrupt; require re-verification). */
+    fun clearVerified(modelDir: File) {
+        val marker = File(modelDir, VERIFIED_MARKER)
+        if (marker.isFile) {
+            runCatching { marker.delete() }
+        }
+    }
+
+    /**
+     * Files of the set that are already present, size-matched AND SHA-256 verified, so a
+     * resumed multi-file download skips them. A same-size file whose hash does not match is
+     * corrupt: it is deleted (the download re-fetches it on this or the next attempt) and
+     * the `.verified` marker is cleared.
+     */
+    fun verifiedCompletedFiles(modelDir: File, files: List<ModelFileSpec>): Set<ModelFileSpec> {
+        if (files.isEmpty()) return emptySet()
+        val completed = mutableSetOf<ModelFileSpec>()
+        for (spec in files) {
+            val file = File(modelDir, spec.filename)
+            if (!file.isFile || file.length() != spec.bytes) continue
+            val actualSha = runCatching { sha256Of(file) }.getOrNull()
+            when {
+                actualSha == spec.sha256 -> completed.add(spec)
+                // Hash computed and wrong: corrupt, delete so the download repairs it.
+                actualSha != null -> {
+                    file.delete()
+                    clearVerified(modelDir)
+                }
+                // Hashing failed (I/O error): treat as not done, keep the file.
+            }
+        }
+        return completed
+    }
+
+    /** Bytes of a fully downloaded (non-`.part`) file set, excluding the marker file. */
     fun installedBytes(modelDir: File): Long {
         if (!modelDir.isDirectory) return 0L
-        return modelDir.listFiles { f -> f.isFile && !f.name.endsWith(".part") }
+        return modelDir.listFiles { f ->
+            f.isFile && !f.name.endsWith(".part") && f.name != VERIFIED_MARKER
+        }
             ?.sumOf { it.length() } ?: 0L
     }
 

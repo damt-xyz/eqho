@@ -658,8 +658,9 @@ pub fn resolve_mobile_threads(requested: u32) -> u32 {
 /// (>= 22 s). Otherwise derives the encoder frame count (50 frames/s,
 /// 320 samples/frame), adds a 128-frame (~2.56 s) safety margin so EOT and
 /// positional embeddings never clip, rounds up to a multiple of 64, and clamps
-/// to `320..=1500` (320 is the empirically verified minimum floor that avoids
-/// short-clip decoder repetition on `base-q5`).
+/// to `448..=1500` (448 is the empirically verified minimum floor that avoids
+/// short-clip decoder repetition loops; 320 still looped on owner-device
+/// `base-q5`/`small.en-q5` reports).
 pub fn compute_dynamic_audio_ctx(num_samples: usize) -> c_int {
     if num_samples == 0 || num_samples >= 22 * TARGET_SAMPLE_RATE {
         return 0;
@@ -667,7 +668,7 @@ pub fn compute_dynamic_audio_ctx(num_samples: usize) -> c_int {
     let speech_frames = num_samples.div_ceil(320);
     let padded = speech_frames.saturating_add(128);
     let rounded = padded.div_ceil(64).saturating_mul(64);
-    rounded.clamp(320, 1500) as c_int
+    rounded.clamp(448, 1500) as c_int
 }
 
 /// Compute a generous upper bound on decoded tokens for an utterance of
@@ -1098,21 +1099,21 @@ mod tests {
         assert_eq!(compute_dynamic_audio_ctx(22 * TARGET_SAMPLE_RATE), 0);
         assert_eq!(compute_dynamic_audio_ctx(30 * TARGET_SAMPLE_RATE), 0);
 
-        // 1 s (50 frames + 128 padding = 178 -> 192 -> clamped up to safe floor 320)
-        assert_eq!(compute_dynamic_audio_ctx(TARGET_SAMPLE_RATE), 320);
-        // 2.5 s (125 + 128 = 253 -> 256 -> clamped up to safe floor 320)
-        assert_eq!(compute_dynamic_audio_ctx(TARGET_SAMPLE_RATE * 5 / 2), 320);
-        // 5 s (250 + 128 = 378 -> 384)
-        assert_eq!(compute_dynamic_audio_ctx(5 * TARGET_SAMPLE_RATE), 384);
+        // 1 s (50 frames + 128 padding = 178 -> 192 -> clamped up to safe floor 448)
+        assert_eq!(compute_dynamic_audio_ctx(TARGET_SAMPLE_RATE), 448);
+        // 2.5 s (125 + 128 = 253 -> 256 -> clamped up to safe floor 448)
+        assert_eq!(compute_dynamic_audio_ctx(TARGET_SAMPLE_RATE * 5 / 2), 448);
+        // 5 s (250 + 128 = 378 -> 384 -> clamped up to safe floor 448)
+        assert_eq!(compute_dynamic_audio_ctx(5 * TARGET_SAMPLE_RATE), 448);
         // 11 s (550 + 128 = 678 -> 704)
         assert_eq!(compute_dynamic_audio_ctx(11 * TARGET_SAMPLE_RATE), 704);
         // 21.9 s (1095 + 128 = 1223 -> 1280, still < 22 s threshold)
         assert_eq!(compute_dynamic_audio_ctx(219 * TARGET_SAMPLE_RATE / 10), 1280);
 
-        // Budget always lands on 64-frame multiples within 320..=1500.
+        // Budget always lands on 64-frame multiples within 448..=1500.
         for secs in [1_usize, 2, 3, 5, 7, 11, 15, 21] {
             let ctx = compute_dynamic_audio_ctx(secs * TARGET_SAMPLE_RATE);
-            assert!((320..=1500).contains(&ctx));
+            assert!((448..=1500).contains(&ctx));
             assert_eq!(ctx % 64, 0);
         }
 

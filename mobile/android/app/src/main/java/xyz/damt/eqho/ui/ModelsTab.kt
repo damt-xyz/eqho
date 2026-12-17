@@ -86,9 +86,18 @@ fun ModelsTab(
     var modelPreviewLanguages by remember { mutableStateOf<MobileModelInfo?>(null) }
 
     // English-only models show only when the language is English; Parakeet v3 only
-    // for its 13 European languages.
-    val visibleModels = remember(models, settings.selectedLanguageCode) {
-        models.filter { isModelVisibleForLanguage(it, settings.selectedLanguageCode) }
+    // for its 13 European languages. Installed and active models are ALWAYS listed,
+    // whatever the language, so an upgrade never orphans them.
+    val effectiveActiveKey = settings.activeModelKey.ifBlank { recommendedModelKey }
+    val visibleModels = remember(models, settings.selectedLanguageCode, downloadStates, effectiveActiveKey) {
+        models.filter {
+            isModelListedInUi(
+                model = it,
+                languageCode = settings.selectedLanguageCode,
+                installed = downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED,
+                isActive = it.key == effectiveActiveKey
+            )
+        }
     }
     val englishModels = remember(visibleModels) { visibleModels.filter { it.englishOnly } }
     val multilingualModels = remember(visibleModels) {
@@ -97,7 +106,6 @@ fun ModelsTab(
     val onnxMultilingualModels = remember(visibleModels) {
         visibleModels.filter { !it.englishOnly && it.isOnnxModel }
     }
-    val effectiveActiveKey = settings.activeModelKey.ifBlank { recommendedModelKey }
     val recommendedForLang = remember(settings.selectedLanguageCode, deviceRamMb) {
         recommendedModelKeyForLanguage(settings.selectedLanguageCode, deviceRamMb)
     }

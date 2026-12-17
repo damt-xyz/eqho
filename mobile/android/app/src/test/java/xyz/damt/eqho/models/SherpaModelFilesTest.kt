@@ -102,4 +102,51 @@ class SherpaModelFilesTest {
         assertFalse(part.exists())
         assertTrue(File(modelDir, done.filename).isFile)
     }
+
+    @Test
+    fun verifiedMarkerRoundTrips() {
+        val files = listOf(spec("marker-a.bin", "aaa".toByteArray()))
+        assertFalse(SherpaModelFiles.isVerified(modelDir))
+        assertTrue(SherpaModelFiles.markVerified(modelDir))
+        assertTrue(SherpaModelFiles.isVerified(modelDir))
+        SherpaModelFiles.clearVerified(modelDir)
+        assertFalse(SherpaModelFiles.isVerified(modelDir))
+        // Marker bytes never count as installed model bytes
+        SherpaModelFiles.markVerified(modelDir)
+        assertEquals(files.sumOf { it.bytes }, SherpaModelFiles.installedBytes(modelDir))
+    }
+
+    @Test
+    fun verifiedCompletedFilesHashesSameSizeFilesAndDeletesMismatches() {
+        // A good, verified file: kept and reported as completed.
+        val good = spec("good.bin", "good bytes".toByteArray())
+        // A same-size file with a wrong hash: corrupt, must be deleted and excluded.
+        val corrupt = File(modelDir, "corrupt.bin")
+        corrupt.writeBytes(ByteArray(32) { 0x5A.toByte() })
+        val corruptSpec = ModelFileSpec(
+            filename = "corrupt.bin",
+            bytes = 32L,
+            sha256 = "1".repeat(64),
+            url = "https://huggingface.co/a/corrupt"
+        )
+        // A marker from an earlier verification run must be cleared when corruption is found.
+        SherpaModelFiles.markVerified(modelDir)
+
+        val completed = SherpaModelFiles.verifiedCompletedFiles(modelDir, listOf(good, corruptSpec))
+
+        assertEquals(setOf(good), completed)
+        assertFalse("Corrupt same-size file must be deleted", corrupt.exists())
+        assertFalse("Stale marker must be cleared", SherpaModelFiles.isVerified(modelDir))
+        assertTrue(File(modelDir, good.filename).isFile)
+    }
+
+    @Test
+    fun verifiedCompletedFilesKeepsVerifiedMarkerWhenWholeSetIsIntact() {
+        val a = spec("a.bin", "aaa".toByteArray())
+        val b = spec("b.bin", "bbb".toByteArray())
+        SherpaModelFiles.markVerified(modelDir)
+        val completed = SherpaModelFiles.verifiedCompletedFiles(modelDir, listOf(a, b))
+        assertEquals(setOf(a, b), completed)
+        assertTrue(SherpaModelFiles.isVerified(modelDir))
+    }
 }

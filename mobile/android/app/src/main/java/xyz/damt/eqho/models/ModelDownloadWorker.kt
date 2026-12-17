@@ -6,7 +6,6 @@ import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import xyz.damt.eqho.data.modelsDir
 import xyz.damt.eqho.data.onnxModelDir
-import java.io.File
 
 class ModelDownloadWorker(
     appContext: Context,
@@ -144,10 +143,14 @@ class ModelDownloadWorker(
         }
         val downloader = ResumableModelDownloader(allowInsecureHttp = false)
         val totalBytes = SherpaModelFiles.totalBytes(files)
-        val completed = files.filter {
-            val f = File(modelDir, it.filename)
-            f.isFile && f.length() == it.bytes
-        }.toSet()
+        // Existing files count as done only when their SHA-256 verifies; a same-size
+        // file with a wrong hash is corrupt, gets deleted, and is re-downloaded below.
+        val completed = SherpaModelFiles.verifiedCompletedFiles(modelDir, files)
+        // The set is not complete (or a corrupt file was just deleted): any stale
+        // `.verified` marker no longer reflects the files on disk.
+        if (completed.size < files.size) {
+            SherpaModelFiles.clearVerified(modelDir)
+        }
 
         var doneBytes = completed.sumOf { it.bytes }
 
@@ -200,8 +203,10 @@ class ModelDownloadWorker(
             }
         }
 
-        // "Installed" only when every file of the set is verified.
+        // "Installed" only when every file of the set verified; the `.verified` marker
+        // written here is required for the installed state and for engine loading.
         return if (SherpaModelFiles.verifyAll(modelDir, files)) {
+            SherpaModelFiles.markVerified(modelDir)
             Result.success(
                 workDataOf(
                     PROGRESS_MODEL_KEY to modelKey,

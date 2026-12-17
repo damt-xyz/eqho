@@ -76,6 +76,9 @@ object EqhoVerifiedCatalog {
 
     fun isEnglishOnlyModelKey(modelKey: String): Boolean {
         val norm = modelKey.trim().lowercase(Locale.ROOT)
+        // English-only comes from the catalog's englishOnly flag first (Parakeet 110M/v2 and
+        // Moonshine carry no ".en" in their keys), then the known Whisper key rules.
+        SherpaOnnxCatalog.specForKey(norm)?.let { return it.englishOnly }
         return norm == "small.en-q5" || norm == "base.en-q5" || norm == "tiny.en-q5" || norm.contains(".en")
     }
 }
@@ -114,6 +117,19 @@ fun isModelVisibleForLanguage(model: MobileModelInfo, languageCode: String): Boo
     if (model.englishOnly) return code == "en"
     return true
 }
+
+/**
+ * Listing rule for every model picker: a model visible for the current language is listed,
+ * and an installed or currently active model is ALWAYS listed (whatever the language), so
+ * upgrades never orphan an installed or in-use model from the UI.
+ */
+fun isModelListedInUi(
+    model: MobileModelInfo,
+    languageCode: String,
+    installed: Boolean,
+    isActive: Boolean
+): Boolean =
+    isModelVisibleForLanguage(model, languageCode) || installed || isActive
 
 fun modelLanguageCountLabel(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
@@ -225,7 +241,8 @@ fun normalizeToVerifiedLanguageCode(code: String): String {
  */
 fun curateVerifiedMobileModels(
     rawModels: List<MobileModelInfo>,
-    deviceRamMb: Long
+    deviceRamMb: Long,
+    includeSherpaModels: Boolean = SherpaOnnxCatalog.isNativeLibraryPackaged()
 ): List<MobileModelInfo> {
     val recKey = recommendedVerifiedModelKey(deviceRamMb)
     val byKey = rawModels.associateBy { it.key.trim().lowercase(Locale.ROOT) }
@@ -281,8 +298,10 @@ fun curateVerifiedMobileModels(
         )
     )
 
-    // Sherpa-onnx models are offered NEXT TO the Whisper models, never recommended.
-    val sherpaSpecs = SherpaOnnxCatalog.modelSpecs()
+    // Sherpa-onnx models are offered NEXT TO the Whisper models, never recommended — but
+    // ONLY when the sherpa native library is packaged/loadable in this build (hidden on
+    // --no-sherpa F-Droid builds).
+    val sherpaSpecs = if (includeSherpaModels) SherpaOnnxCatalog.modelSpecs() else emptyList()
     return curatedSpecs + sherpaSpecs
 }
 

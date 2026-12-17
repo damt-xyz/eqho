@@ -593,8 +593,17 @@ private fun ModelSelectorDialog(
     val recommendedKey = remember(selectedLanguageCode, deviceRamMb) {
         recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb)
     }
-    val visibleModels = remember(models, selectedLanguageCode) {
-        models.filter { isModelVisibleForLanguage(it, selectedLanguageCode) }
+    // Visible for the selected language, plus installed and active models are ALWAYS listed,
+    // whatever the language, so an upgrade never orphans them.
+    val visibleModels = remember(models, selectedLanguageCode, downloadStates, currentModelKey) {
+        models.filter {
+            isModelListedInUi(
+                model = it,
+                languageCode = selectedLanguageCode,
+                installed = downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED,
+                isActive = it.key == currentModelKey
+            )
+        }
     }
 
     AlertDialog(

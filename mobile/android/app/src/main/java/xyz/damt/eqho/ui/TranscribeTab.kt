@@ -553,8 +553,10 @@ fun TranscribeTab(
     }
 
     if (showLanguagePicker) {
+        // Only the languages the chosen model supports (e.g. English-only models list
+        // exactly English; Parakeet v3 lists its 13 European languages).
         TranscribeLanguagePickerDialog(
-            languages = curatedLanguages,
+            languages = supportedLanguagesForModel(activeModel?.key.orEmpty(), curatedLanguages),
             selectedCode = selectedLanguageCode,
             onSelect = { code ->
                 selectedLanguageCode = code

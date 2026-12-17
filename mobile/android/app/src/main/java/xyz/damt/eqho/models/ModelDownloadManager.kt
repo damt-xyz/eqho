@@ -127,8 +127,10 @@ class ModelDownloadManager(
     fun isModelInstalled(model: MobileModelInfo): Boolean {
         if (model.isOnnxModel) {
             // Installed only when every file of the set is present with the exact size
-            // (SHA-256 verified by the worker at download time).
-            return SherpaModelFiles.isComplete(onnxModelDir(context, model.key), model.onnxFiles)
+            // AND the worker wrote the `.verified` marker after full SHA-256 verification.
+            val dir = onnxModelDir(context, model.key)
+            return SherpaModelFiles.isComplete(dir, model.onnxFiles) &&
+                SherpaModelFiles.isVerified(dir)
         }
         val file = resolvedModelFile(context, model.ggmlFilename)
         return file.exists() && file.isFile && file.length() >= MIN_INSTALLED_BYTES
@@ -191,8 +193,12 @@ class ModelDownloadManager(
                         )
                     }
                     installed -> {
-                        val file = resolvedModelFile(context, model.ggmlFilename)
-                        val size = file.length()
+                        // Never resolve onnx models through the empty ggmlFilename.
+                        val size = if (model.isOnnxModel) {
+                            SherpaModelFiles.installedBytes(onnxModelDir(context, model.key))
+                        } else {
+                            resolvedModelFile(context, model.ggmlFilename).length()
+                        }
                         ModelDownloadProgress(
                             modelKey = model.key,
                             status = ModelDownloadStatus.INSTALLED,

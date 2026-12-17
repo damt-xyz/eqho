@@ -314,7 +314,11 @@ class FallbackEqhoEngine : EqhoNativeEngine {
                 downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
                 englishOnly = false
             )
-        ) + SherpaOnnxCatalog.modelSpecs()
+        ) + if (SherpaOnnxCatalog.isNativeLibraryPackaged()) {
+            SherpaOnnxCatalog.modelSpecs()
+        } else {
+            emptyList()
+        }
     }
 
     override fun recommendedModelKey(deviceRamMb: Long): String = when {

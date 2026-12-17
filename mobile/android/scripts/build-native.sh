@@ -20,6 +20,7 @@ WHISPER_SRC="${WHISPER_SRC_DIR:-$HOME/.cache/eqho-android/whisper.cpp-v1.8.4}"
 BUILD_ROOT="${EQHO_ANDROID_BUILD_ROOT:-$HOME/.cache/eqho-android/native-build}"
 SKIP_BINDGEN=0
 VULKAN_ENABLED=1
+SHERPA_ENABLED=1
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -51,6 +52,10 @@ while [[ $# -gt 0 ]]; do
       VULKAN_ENABLED=0
       shift
       ;;
+    --no-sherpa)
+      SHERPA_ENABLED=0
+      shift
+      ;;
     -h|--help)
       cat <<EOF
 Usage: $(basename "$0") [options]
@@ -61,6 +66,9 @@ Usage: $(basename "$0") [options]
   --build-root <dir>       Scratch CMake & Cargo target directory (keep off /mnt/d!)
   --skip-bindgen           Skip UniFFI Kotlin binding generation
   --no-vulkan              Disable the Vulkan GPU backend (default: enabled on arm64-v8a)
+  --no-sherpa              Do not fetch/package the sherpa-onnx runtime (libsherpa-onnx-jni.so,
+                           libonnxruntime.so). F-Droid builds use this; the app then hides the
+                           four sherpa speech models at runtime.
 EOF
       exit 0
       ;;
@@ -338,7 +346,9 @@ if [[ ${#ABIS[@]} -eq 0 ]]; then
   exit 2
 fi
 
-fetch_sherpa_onnx_android
+if (( SHERPA_ENABLED == 1 )); then
+  fetch_sherpa_onnx_android
+fi
 
 FFI_MANIFEST="$REPO_ROOT/rust/apps/eqho/eqho-mobile-ffi/Cargo.toml"
 UNIFFI_CONFIG="$REPO_ROOT/rust/apps/eqho/eqho-mobile-ffi/uniffi.toml"
@@ -366,6 +376,10 @@ for ABI in "${ABIS[@]}"; do
   CMAKE_BUILD_DIR="$BUILD_ROOT/whisper-cmake-$ABI"
   ABI_OUT_DIR="$OUT_JNI_DIR/$ABI"
   mkdir -p "$CMAKE_BUILD_DIR" "$ABI_OUT_DIR"
+  if (( SHERPA_ENABLED == 0 )); then
+    # --no-sherpa builds must not ship a stale sherpa runtime from an earlier build
+    rm -f "$ABI_OUT_DIR/libsherpa-onnx-jni.so" "$ABI_OUT_DIR/libonnxruntime.so"
+  fi
 
   # Per-ABI GGML backend configuration:
   # - arm64-v8a: dynamic backend dispatch (GGML_BACKEND_DL) with all ARMv8 CPU

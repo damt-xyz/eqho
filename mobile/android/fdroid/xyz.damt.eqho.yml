@@ -32,6 +32,7 @@ Builds:
     prebuild:
       - rm -rf src/main/jniLibs
       - bash ../scripts/build-native.sh --whisper-src $$whisper.cpp$$ --abis arm64-v8a --skip-bindgen
+        --no-sherpa
 
 AutoUpdateMode: Version android-v%v
 UpdateCheckMode: Tags ^android-v[0-9]+\.[0-9]+\.[0-9]+$

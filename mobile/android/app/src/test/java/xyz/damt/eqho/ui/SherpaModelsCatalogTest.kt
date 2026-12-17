@@ -15,7 +15,7 @@ class SherpaModelsCatalogTest {
     private val engine = FallbackEqhoEngine()
     private val languages: List<LanguageInfo> = engine.listLanguages()
 
-    private fun models() = curateVerifiedMobileModels(engine.listMobileModels(6144L), 6144L)
+    private fun models() = curateVerifiedMobileModels(engine.listMobileModels(6144L), 6144L, includeSherpaModels = true)
 
     @Test
     fun catalogContainsTheFourSherpaModelsNextToWhisper() {
@@ -25,6 +25,61 @@ class SherpaModelsCatalogTest {
         assertTrue(keys.containsAll(listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5")))
         assertTrue(keys.containsAll(SherpaOnnxCatalog.SHERPA_MODEL_KEYS))
         assertEquals(8, models.size)
+    }
+
+    @Test
+    fun sherpaModelsAreHiddenWhenTheNativeLibraryIsNotPackaged() {
+        // --no-sherpa builds (F-Droid) package no libsherpa-onnx-jni.so: the four sherpa
+        // models disappear from the curated list, the Whisper catalog is untouched.
+        val curated = curateVerifiedMobileModels(engine.listMobileModels(6144L), 6144L, includeSherpaModels = false)
+        assertEquals(
+            listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5"),
+            curated.map { it.key }
+        )
+    }
+
+    @Test
+    fun downloadUrlsArePinnedToAnExactCommitNeverResolveMain() {
+        SherpaOnnxCatalog.SHERPA_MODEL_KEYS.forEach { key ->
+            SherpaOnnxCatalog.specForKey(key)!!.onnxFiles.forEach { file ->
+                assertTrue(file.url.startsWith("https://huggingface.co/"))
+                assertFalse("URL must not use resolve/main: ${file.url}", file.url.contains("/resolve/main/"))
+                val commit = file.url.substringAfter("/resolve/", "").substringBefore('/')
+                assertTrue("URL must pin a 40-hex commit: ${file.url}", commit.length == 40 && commit.all { it.isDigit() || it in 'a'..'f' })
+            }
+        }
+    }
+
+    @Test
+    fun englishOnlyComesFromTheCatalogNotOnlyFromDotEnKeys() {
+        // Parakeet 110M/v2 carry no ".en" in their keys but are English-only in the catalog.
+        assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey(SherpaOnnxCatalog.PARAKEET_110M_EN))
+        assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey(SherpaOnnxCatalog.PARAKEET_TDT_V2))
+        assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey(SherpaOnnxCatalog.MOONSHINE_BASE_EN))
+        // Parakeet v3 is multilingual
+        assertFalse(EqhoVerifiedCatalog.isEnglishOnlyModelKey(SherpaOnnxCatalog.PARAKEET_TDT_V3))
+        // Whisper rules unchanged
+        assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey("small.en-q5"))
+        assertFalse(EqhoVerifiedCatalog.isEnglishOnlyModelKey("small-q5"))
+    }
+
+    @Test
+    fun installedOrActiveModelsAreAlwaysListedWhateverTheLanguage() {
+        val byKey = models().associateBy { it.key }
+        val parakeetEn = byKey.getValue(SherpaOnnxCatalog.PARAKEET_110M_EN)
+        val v3 = byKey.getValue(SherpaOnnxCatalog.PARAKEET_TDT_V3)
+        // Hidden for German by language, but listed once installed or active.
+        assertFalse(isModelVisibleForLanguage(parakeetEn, "de"))
+        assertFalse(isModelListedInUi(parakeetEn, "de", installed = false, isActive = false))
+        assertTrue(isModelListedInUi(parakeetEn, "de", installed = true, isActive = false))
+        assertTrue(isModelListedInUi(parakeetEn, "de", installed = false, isActive = true))
+        // v3 outside its 13 languages, same rule.
+        assertFalse(isModelVisibleForLanguage(v3, "zh"))
+        assertTrue(isModelListedInUi(v3, "zh", installed = true, isActive = false))
+        assertTrue(isModelListedInUi(v3, "zh", installed = false, isActive = true))
+        // Visible-for-language models stay listed regardless.
+        val englishMini = byKey.getValue("small.en-q5")
+        assertTrue(isModelListedInUi(englishMini, "en", installed = false, isActive = false))
     }
 
     @Test

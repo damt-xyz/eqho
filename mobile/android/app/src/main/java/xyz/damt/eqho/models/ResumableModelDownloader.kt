@@ -279,6 +279,22 @@ class ResumableModelDownloader(
             )
         }
 
+        // SHA-256 integrity check (multi-file model sets), BEFORE the atomic promotion: the
+        // `.part` file must verify before it is renamed into place, so an unverified file is
+        // never treated as done. A mismatch is permanent, not retryable, so the worker does
+        // not loop on a corrupt source; the corrupt `.part` is deleted so the next attempt
+        // re-downloads it from scratch. Single-file Whisper downloads pass no hash and are
+        // unaffected.
+        if (expectedSha256.isNotBlank()) {
+            val actualSha = runCatching { SherpaModelFiles.sha256Of(partFile) }.getOrNull()
+            if (actualSha != expectedSha256) {
+                partFile.delete()
+                return DownloadOutcome.PermanentFailure(
+                    "${ModelDownloadError.IntegrityFailed}: SHA-256 mismatch for ${finalFile.name}"
+                )
+            }
+        }
+
         // Atomic promotion
         if (finalFile.exists()) {
             finalFile.delete()
@@ -287,18 +303,6 @@ class ResumableModelDownloader(
         if (!promoted) {
             partFile.copyTo(finalFile, overwrite = true)
             partFile.delete()
-        }
-
-        // SHA-256 integrity check (multi-file model sets): a mismatch is permanent,
-        // not retryable, so the worker does not loop on a corrupt source.
-        if (expectedSha256.isNotBlank()) {
-            val actualSha = runCatching { SherpaModelFiles.sha256Of(finalFile) }.getOrNull()
-            if (actualSha != expectedSha256) {
-                finalFile.delete()
-                return DownloadOutcome.PermanentFailure(
-                    "${ModelDownloadError.IntegrityFailed}: SHA-256 mismatch for ${finalFile.name}"
-                )
-            }
         }
 
         return DownloadOutcome.Success(finalFile, finalFile.length())

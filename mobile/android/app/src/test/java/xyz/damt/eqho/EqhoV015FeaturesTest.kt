@@ -153,7 +153,7 @@ class EqhoV015FeaturesTest {
 
     @Test
     fun curatedModels_prunesTinyAndBaseMultilingualWithExactVerifiedSizes() {
-        val curated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L)
+        val curated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L, includeSherpaModels = true)
         // The Whisper catalog stays exactly as before (pruned, exact verified sizes);
         // the sherpa-onnx models are offered NEXT TO them, after the Whisper entries.
         val whisperModels = curated.filter { !SherpaOnnxCatalog.isSherpaModelKey(it.key) }
@@ -164,6 +164,11 @@ class EqhoV015FeaturesTest {
         assertEquals(181L, curated.first { it.key == "small-q5" }.sizeMb)
         assertEquals(547L, curated.first { it.key == "large-v3-turbo-q5" }.sizeMb)
         assertEquals(SherpaOnnxCatalog.SHERPA_MODEL_KEYS.size, curated.count { SherpaOnnxCatalog.isSherpaModelKey(it.key) })
+
+        // Without the sherpa native library (--no-sherpa F-Droid builds) the sherpa
+        // models are hidden and the Whisper catalog is untouched.
+        val gated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L, includeSherpaModels = false)
+        assertEquals(listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5"), gated.map { it.key })
     }
 
     @Test

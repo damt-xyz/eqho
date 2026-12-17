@@ -31,14 +31,33 @@ object SherpaOnnxCatalog {
     fun isSherpaModelKey(modelKey: String): Boolean =
         modelKey.trim().lowercase() in SHERPA_MODEL_KEYS
 
+    @Volatile
+    private var nativeLibraryPackaged: Boolean? = null
+
+    /**
+     * True when the sherpa-onnx JNI library is actually packaged and loadable in this build.
+     * Normal FOSS builds package `libsherpa-onnx-jni.so` + `libonnxruntime.so`; F-Droid
+     * builds (`build-native.sh --no-sherpa`) do not, and the four sherpa models are hidden
+     * from every model list. Probing `System.loadLibrary` is idempotent — the engine loads
+     * the same library again when a sherpa model actually starts.
+     */
+    fun isNativeLibraryPackaged(): Boolean {
+        nativeLibraryPackaged?.let { return it }
+        val packaged = runCatching { System.loadLibrary("sherpa-onnx-jni") }.isSuccess
+        nativeLibraryPackaged = packaged
+        return packaged
+    }
+
+    // Pinned to the exact upstream commits (Hugging Face `sha`) so a repo-side file swap can
+    // never silently break the SHA-256-verified file sets below.
     private const val PARAKEET_110M_EN_URL =
-        "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/main"
+        "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d"
     private const val MOONSHINE_BASE_EN_URL =
-        "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27/resolve/main"
+        "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27/resolve/8f4d6c58c03d40bcea40043bb7120a878f2bbef6"
     private const val PARAKEET_TDT_V2_URL =
-        "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/main"
+        "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114"
     private const val PARAKEET_TDT_V3_URL =
-        "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main"
+        "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0"
 
     /**
      * The four sherpa-onnx models, sized to the sum of their verified file sets.

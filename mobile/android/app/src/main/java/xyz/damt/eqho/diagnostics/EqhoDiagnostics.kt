@@ -10,8 +10,10 @@ import kotlinx.coroutines.flow.asStateFlow
 import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.modelsDir
+import xyz.damt.eqho.data.onnxModelDir
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.ime.EngineRuntimeManager
+import xyz.damt.eqho.models.SherpaModelFiles
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.ui.readSystemReadiness
 import java.io.File
@@ -323,8 +325,19 @@ object EqhoDiagnostics {
         sb.appendLine("- Vulkan GPU (Experimental): ${settings.useGpuAcceleration} · Idle Unload: ${settings.effectiveIdleUnloadMinutes}m")
         val modelDir = modelsDir(context)
         val installed = models.mapNotNull { m ->
-            val f = File(modelDir, m.ggmlFilename)
-            if (f.isFile) "${m.key} (${f.length() / (1024 * 1024)} MB)" else null
+            // Never resolve onnx models through the (empty) ggmlFilename: their size
+            // is the verified file set under filesDir/models/onnx/<key>/.
+            if (m.isOnnxModel) {
+                val dir = onnxModelDir(context, m.key)
+                if (dir.isDirectory) {
+                    "${m.key} (${SherpaModelFiles.installedBytes(dir) / (1024 * 1024)} MB)"
+                } else {
+                    null
+                }
+            } else {
+                val f = File(modelDir, m.ggmlFilename)
+                if (f.isFile) "${m.key} (${f.length() / (1024 * 1024)} MB)" else null
+            }
         }
         sb.appendLine("- Installed Models: ${if (installed.isEmpty()) "none" else installed.joinToString(", ")}")
 

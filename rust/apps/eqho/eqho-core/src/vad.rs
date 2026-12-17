@@ -540,7 +540,7 @@ fn scrub_segment_hallucinations(raw: &str) -> String {
         }
     }
 
-    // 2. Collapse consecutive 1..=6 word Whisper decoder loops when repeated >= 3 times in a row.
+    // 2. Collapse consecutive 1..=24 word Whisper decoder loops when repeated >= 3 times in a row.
     let words: Vec<&str> = text.split_whitespace().collect();
     if words.is_empty() {
         return String::new();
@@ -554,7 +554,7 @@ fn scrub_segment_hallucinations(raw: &str) -> String {
     let mut i = 0usize;
     while i < words.len() {
         let mut collapsed = false;
-        for n in 1..=6 {
+        for n in 1..=24 {
             if i + n * 3 <= words.len() {
                 let pat = &norm_words[i..i + n];
                 if pat.iter().all(|w| w.is_empty()) {
@@ -567,11 +567,10 @@ fn scrub_segment_hallucinations(raw: &str) -> String {
                     reps += 1;
                 }
                 if reps >= 3 {
-                    // Drop the runaway repetition loop entirely if it's a multi-word hallucination
-                    // (>= 2 words repeated 3+ times); for a single word repeated 3+ times keep one.
-                    if n == 1 {
-                        out.push(words[i]);
-                    }
+                    // A 3+ consecutive repetition is always a decoder loop, but the first copy
+                    // may be real speech: keep exactly one copy of the phrase (single word or
+                    // multi-word sentence alike) and drop the runaway repetitions.
+                    out.extend_from_slice(&words[i..i + n]);
                     i += reps * n;
                     collapsed = true;
                     break;
@@ -914,7 +913,7 @@ mod tests {
             Some("Тестирам дали функционира.")
         );
 
-        // Generic 3x multi-word decoder loop stripped cleanly
+        // Generic 3x multi-word decoder loop collapses to one copy
         let generic_loop = vec![Segment {
             text: "Hello world. test loop test loop test loop".to_owned(),
             no_speech_prob: 0.05,
@@ -922,8 +921,31 @@ mod tests {
         }];
         assert_eq!(
             filter_segments(&generic_loop, 4.0, Some(0.05), 0.003).as_deref(),
-            Some("Hello world.")
+            Some("Hello world. test loop")
         );
+    }
+
+    #[test]
+    fn eight_word_sentence_repeated_five_times_collapses_to_once() {
+        let sentence = "the quick brown fox jumps over the lazy dog";
+        let raw = format!("{} {} {} {} {}.", sentence, sentence, sentence, sentence, sentence);
+        assert_eq!(
+            scrub_segment_hallucinations(&raw),
+            sentence.to_owned()
+        );
+    }
+
+    #[test]
+    fn long_phrase_repetition_up_to_24_words_collapses_to_once() {
+        // A 12-word phrase repeated 4 times: 3 <= reps -> collapses to one copy.
+        let phrase = "one two three four five six seven eight nine ten eleven twelve";
+        let raw = format!("{phrase} {phrase} {phrase} {phrase}");
+        assert_eq!(scrub_segment_hallucinations(&raw), phrase.to_owned());
+
+        // A 25-word phrase is beyond the 24-word collapse window: kept as-is.
+        let long_words = (1..=25).map(|i| i.to_string()).collect::<Vec<_>>().join(" ");
+        let raw_long = format!("{long_words} {long_words} {long_words}");
+        assert_eq!(scrub_segment_hallucinations(&raw_long), raw_long);
     }
 
     #[test]

@@ -54,7 +54,7 @@ class RoutingEqhoEngineTest {
     }
 
     /** A model directory whose files exist (empty) so sherpa config building is reached. */
-    private fun sherpaModelDir(key: String, complete: Boolean = true): File {
+    private fun sherpaModelDir(key: String, complete: Boolean = true, verified: Boolean = true): File {
         val dir = Files.createTempDirectory("onnx-root-").toFile()
         val modelDir = File(dir, key)
         modelDir.mkdirs()
@@ -62,6 +62,9 @@ class RoutingEqhoEngineTest {
             SherpaOnnxCatalog.filesForKey(key)!!.forEach { spec ->
                 File(modelDir, spec.filename).writeBytes(ByteArray(16))
             }
+        }
+        if (verified) {
+            xyz.damt.eqho.models.SherpaModelFiles.markVerified(modelDir)
         }
         return modelDir
     }
@@ -117,6 +120,38 @@ class RoutingEqhoEngineTest {
 
         assertTrue(initResult.isFailure)
         assertTrue(initResult.exceptionOrNull()?.message!!.contains("incomplete"))
+    }
+
+    @Test
+    fun unverifiedSherpaModelDirectoryIsRejectedBeforeTheRecognizerLoads() {
+        val router = RoutingEqhoEngine(FallbackEqhoEngine())
+        val modelDir = sherpaModelDir(SherpaOnnxCatalog.PARAKEET_110M_EN, verified = false)
+
+        val initResult = router.initEngineEx(modelPath = modelDir.absolutePath, threads = 0, useGpu = false)
+
+        assertTrue(initResult.isFailure)
+        val message = initResult.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message.contains("not verified"))
+        assertTrue(message.contains(xyz.damt.eqho.models.SherpaModelFiles.VERIFIED_MARKER))
+        assertFalse(router.isEngineLoaded())
+    }
+
+    @Test
+    fun missingSherpaModelFolderFailsWithSherpaErrorNotAWhisperError() {
+        val whisper = RecordingWhisperEngine()
+        val router = RoutingEqhoEngine(whisper)
+        // The model folder was deleted while the model was still selected: the path is gone
+        // but the directory name is a sherpa model key.
+        val dir = File(Files.createTempDirectory("onnx-root-").toFile(), SherpaOnnxCatalog.PARAKEET_TDT_V3)
+
+        val initResult = router.initEngineEx(modelPath = dir.absolutePath, threads = 0, useGpu = false)
+
+        assertTrue(initResult.isFailure)
+        val message = initResult.exceptionOrNull()?.message.orEmpty()
+        assertTrue(message.contains("directory missing"))
+        // Never fell through to the Whisper engine
+        assertEquals(0, whisper.initEngineCalls)
+        assertFalse(router.isEngineLoaded())
     }
 
     @Test

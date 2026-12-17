@@ -322,6 +322,109 @@ class ResumableModelDownloaderTest {
         assertTrue("Partial file should remain for future resume", partFile.exists())
     }
 
+    @Test
+    fun test8_badHashFailsBeforeTheRenameAndDeletesPart() = runTest {
+        val payload = ByteArray(64 * 1024) { (it % 251).toByte() }
+
+        server.handle("/model-badhash.bin") {
+            SimpleHttpServer.Response(
+                statusCode = 200,
+                headers = mapOf("Content-Type" to "application/octet-stream"),
+                body = payload
+            )
+        }
+
+        val downloader = ResumableModelDownloader(allowInsecureHttp = true)
+        val outcome = downloader.download(
+            url = "http://127.0.0.1:$serverPort/model-badhash.bin",
+            targetDir = tempDir,
+            ggmlFilename = "model-badhash.bin",
+            expectedTotalBytes = payload.size.toLong(),
+            minExpectedBytes = 1024L,
+            expectedSha256 = "0".repeat(64) // never matches
+        )
+
+        assertTrue("Outcome must be PermanentFailure", outcome is DownloadOutcome.PermanentFailure)
+        val failure = outcome as DownloadOutcome.PermanentFailure
+        assertTrue(failure.reason.contains(ModelDownloadError.IntegrityFailed))
+        // The hash is verified on the .part BEFORE the atomic rename: nothing is promoted.
+        assertFalse("Unverified file must not be renamed into place", File(tempDir, "model-badhash.bin").exists())
+        assertFalse("Corrupt .part must be deleted so the retry re-downloads it", File(tempDir, "model-badhash.bin.part").exists())
+    }
+
+    @Test
+    fun test9_retryAfterBadHashRepairsTheDownload() = runTest {
+        val payload = ByteArray(64 * 1024) { ((it + 7) % 251).toByte() }
+        val goodSha = SherpaModelFiles.sha256Of(java.io.File(tempDir, "sha-probe").let {
+            it.writeBytes(payload)
+            it
+        })
+
+        // First attempt serves corrupt bytes that match the size but not the hash.
+        val corruptPayload = ByteArray(payload.size) { 0x77.toByte() }
+        server.handle("/model-repair.bin") { req ->
+            val range = req.headers["range"]
+            if (range == null) {
+                SimpleHttpServer.Response(statusCode = 200, body = corruptPayload)
+            } else {
+                val start = range.removePrefix("bytes=").removeSuffix("-").toInt()
+                SimpleHttpServer.Response(statusCode = 200, body = corruptPayload)
+            }
+        }
+
+        val downloader = ResumableModelDownloader(allowInsecureHttp = true)
+        val first = downloader.download(
+            url = "http://127.0.0.1:$serverPort/model-repair.bin",
+            targetDir = tempDir,
+            ggmlFilename = "model-repair.bin",
+            expectedTotalBytes = payload.size.toLong(),
+            expectedSha256 = goodSha
+        )
+        assertTrue(first is DownloadOutcome.PermanentFailure)
+        assertFalse(File(tempDir, "model-repair.bin").exists())
+        assertFalse(File(tempDir, "model-repair.bin.part").exists())
+
+        // The retry downloads fresh content that does verify.
+        server.handle("/model-repair.bin") {
+            SimpleHttpServer.Response(statusCode = 200, body = payload)
+        }
+        val second = downloader.download(
+            url = "http://127.0.0.1:$serverPort/model-repair.bin",
+            targetDir = tempDir,
+            ggmlFilename = "model-repair.bin",
+            expectedTotalBytes = payload.size.toLong(),
+            expectedSha256 = goodSha
+        )
+        assertTrue("Retry must repair the download", second is DownloadOutcome.Success)
+        assertEquals(payload.size.toLong(), (second as DownloadOutcome.Success).bytes)
+    }
+
+    @Test
+    fun test10_goodHashPromotesAndSucceeds() = runTest {
+        val payload = ByteArray(64 * 1024) { ((it + 3) % 251).toByte() }
+        val probe = File(tempDir, "good-sha-probe")
+        probe.writeBytes(payload)
+        val goodSha = SherpaModelFiles.sha256Of(probe)
+        probe.delete()
+
+        server.handle("/model-goodhash.bin") {
+            SimpleHttpServer.Response(statusCode = 200, body = payload)
+        }
+
+        val downloader = ResumableModelDownloader(allowInsecureHttp = true)
+        val outcome = downloader.download(
+            url = "http://127.0.0.1:$serverPort/model-goodhash.bin",
+            targetDir = tempDir,
+            ggmlFilename = "model-goodhash.bin",
+            expectedTotalBytes = payload.size.toLong(),
+            expectedSha256 = goodSha
+        )
+        assertTrue(outcome is DownloadOutcome.Success)
+        val finalFile = (outcome as DownloadOutcome.Success).file
+        assertArrayEquals(payload, finalFile.readBytes())
+        assertFalse(File(tempDir, "model-goodhash.bin.part").exists())
+    }
+
     /**
      * Pure Java/Kotlin zero-dependency HTTP server using standard ServerSocket.
      * 100% offline, cross-platform on all Android/JVM test environments.

@@ -10,6 +10,10 @@ import java.io.File
  *
  * Everything else (catalog, languages, VAD, streaming segmenter, WAV decode, RMS,
  * formatTranscript post-processing) is delegated to the wrapped Whisper-capable engine.
+ *
+ * The [active] backend state is only ever written while holding the sherpa engine's single
+ * native lock (via [SherpaEqhoEngine.withNativeLock]), so a backend switch can never be
+ * observed half-applied while another thread is decoding.
  */
 class RoutingEqhoEngine(
     private val whisperEngine: EqhoNativeEngine
@@ -17,6 +21,7 @@ class RoutingEqhoEngine(
 
     private enum class ActiveBackend { NONE, WHISPER, SHERPA }
 
+    @Volatile
     private var active = ActiveBackend.NONE
     private val sherpaEngine = SherpaEqhoEngine(whisperEngine)
     private var sherpaLoadMs: Long = 0L
@@ -24,15 +29,36 @@ class RoutingEqhoEngine(
     companion object {
         fun isSherpaModelPath(modelPath: String): Boolean =
             modelPath.isNotBlank() && File(modelPath).isDirectory
+
+        /**
+         * A path that no longer exists but whose directory name is a sherpa model key (e.g.
+         * the model folder was deleted while still selected): it must still route to the
+         * sherpa engine, which reports a clear "directory missing" load failure instead of
+         * falling through to a confusing Whisper load error.
+         */
+        fun isMissingSherpaModelPath(modelPath: String): Boolean {
+            if (modelPath.isBlank() || File(modelPath).exists()) return false
+            return SherpaOnnxCatalog.isSherpaModelKey(File(modelPath).name)
+        }
     }
 
+    private fun routesToSherpa(modelPath: String): Boolean =
+        isSherpaModelPath(modelPath) || isMissingSherpaModelPath(modelPath)
+
     override fun initEngine(modelPath: String, threads: Int, useGpu: Boolean): Boolean {
-        if (isSherpaModelPath(modelPath)) {
-            active = ActiveBackend.SHERPA
-            val startMs = System.currentTimeMillis()
-            val result = sherpaEngine.load(modelDirPath = modelPath, threads = threads)
-            sherpaLoadMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
-            return result.isSuccess && sherpaEngine.isLoaded()
+        if (routesToSherpa(modelPath)) {
+            return sherpaEngine.withNativeLock {
+                active = ActiveBackend.SHERPA
+                val startMs = System.currentTimeMillis()
+                val result = sherpaEngine.load(modelDirPath = modelPath, threads = threads)
+                if (result.isSuccess && sherpaEngine.isLoaded()) {
+                    sherpaLoadMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
+                    true
+                } else {
+                    active = ActiveBackend.NONE
+                    false
+                }
+            }
         }
         active = ActiveBackend.WHISPER
         return whisperEngine.initEngine(modelPath = modelPath, threads = threads, useGpu = useGpu)
@@ -43,32 +69,35 @@ class RoutingEqhoEngine(
         threads: Int,
         useGpu: Boolean
     ): Result<EngineBackendInfo> {
-        if (isSherpaModelPath(modelPath)) {
-            active = ActiveBackend.SHERPA
-            val startMs = System.currentTimeMillis()
-            val result = sherpaEngine.load(modelDirPath = modelPath, threads = threads)
-            sherpaLoadMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
-            return if (result.isSuccess && sherpaEngine.isLoaded()) {
-                val mem = runCatching { whisperEngine.getProcessMemoryMb() }
-                    .getOrDefault(ProcessMemorySnapshot(0L, 0L))
-                Result.success(
-                    EngineBackendInfo(
-                        version = "sherpa-onnx ${SherpaOnnxCatalog.SHERPA_ONNX_VERSION}",
-                        activeBackend = SherpaEqhoEngine.BACKEND_LABEL,
-                        cpuVariant = "",
-                        gpuActive = false,
-                        loadMs = sherpaLoadMs,
-                        rssMb = mem.rssMb
+        if (routesToSherpa(modelPath)) {
+            return sherpaEngine.withNativeLock {
+                active = ActiveBackend.SHERPA
+                val startMs = System.currentTimeMillis()
+                val result = sherpaEngine.load(modelDirPath = modelPath, threads = threads)
+                return@withNativeLock if (result.isSuccess && sherpaEngine.isLoaded()) {
+                    sherpaLoadMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
+                    val mem = runCatching { whisperEngine.getProcessMemoryMb() }
+                        .getOrDefault(ProcessMemorySnapshot(0L, 0L))
+                    Result.success(
+                        EngineBackendInfo(
+                            version = "sherpa-onnx ${SherpaOnnxCatalog.SHERPA_ONNX_VERSION}",
+                            activeBackend = SherpaEqhoEngine.BACKEND_LABEL,
+                            cpuVariant = "",
+                            gpuActive = false,
+                            loadMs = sherpaLoadMs,
+                            rssMb = mem.rssMb
+                        )
                     )
-                )
-            } else {
-                Result.failure(
-                    IllegalStateException(
-                        "Failed to initialize sherpa engine with model at $modelPath: " +
-                            (result.exceptionOrNull()?.message ?: "unknown error"),
-                        result.exceptionOrNull()
+                } else {
+                    active = ActiveBackend.NONE
+                    Result.failure(
+                        IllegalStateException(
+                            "Failed to initialize sherpa engine with model at $modelPath: " +
+                                (result.exceptionOrNull()?.message ?: "unknown error"),
+                            result.exceptionOrNull()
+                        )
                     )
-                )
+                }
             }
         }
         active = ActiveBackend.WHISPER
@@ -85,12 +114,18 @@ class RoutingEqhoEngine(
     }
 
     override fun unloadEngine() {
-        if (active == ActiveBackend.SHERPA) {
-            sherpaEngine.unload()
-        } else if (whisperEngine.isEngineLoaded()) {
-            whisperEngine.unloadEngine()
+        when (active) {
+            ActiveBackend.SHERPA -> sherpaEngine.withNativeLock {
+                sherpaEngine.unload()
+                active = ActiveBackend.NONE
+            }
+            else -> {
+                if (whisperEngine.isEngineLoaded()) {
+                    whisperEngine.unloadEngine()
+                }
+                active = ActiveBackend.NONE
+            }
         }
-        active = ActiveBackend.NONE
     }
 
     override fun getEngineInfo(): EngineBackendInfo? = when (active) {
