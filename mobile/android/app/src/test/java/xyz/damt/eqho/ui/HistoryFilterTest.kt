@@ -21,6 +21,14 @@ class HistoryFilterTest {
         return cal.timeInMillis / 1000.0
     }
 
+    private fun epochMillisUtc(year: Int, monthOneBased: Int, day: Int, hour: Int = 12): Long {
+        val cal = Calendar.getInstance(utc, Locale.US).apply {
+            clear()
+            set(year, monthOneBased - 1, day, hour, 0, 0)
+        }
+        return cal.timeInMillis
+    }
+
     private fun entry(
         ts: Double,
         text: String,
@@ -40,8 +48,8 @@ class HistoryFilterTest {
     )
 
     @Test
-    fun dateFiltersMatchDesktopCalendarDayWindows() {
-        val nowMillis = (epochSecondsUtc(2026, 12, 13, 18, 0) * 1000.0).toLong()
+    fun dateFiltersMatchCalendarDayWindows() {
+        val nowMillis = epochMillisUtc(2026, 12, 13, 18)
         val todayEarly = entry(epochSecondsUtc(2026, 12, 13, 0, 5), "today early")
         val yesterdayLate = entry(epochSecondsUtc(2026, 12, 12, 23, 55), "yesterday late")
         val sixDaysAgo = entry(epochSecondsUtc(2026, 12, 7, 12, 0), "day 6")
@@ -55,20 +63,49 @@ class HistoryFilterTest {
             filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.TODAY), nowMillis, utc).map { it.text }
         )
         assertEquals(
-            listOf("yesterday late"),
-            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.YESTERDAY), nowMillis, utc).map { it.text }
-        )
-        assertEquals(
             listOf("today early", "yesterday late", "day 6"),
-            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.LAST_7_DAYS), nowMillis, utc).map { it.text }
+            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.THIS_WEEK), nowMillis, utc).map { it.text }
         )
         assertEquals(
             listOf("today early", "yesterday late", "day 6", "day 7", "day 29"),
-            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.LAST_30_DAYS), nowMillis, utc).map { it.text }
+            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.THIS_MONTH), nowMillis, utc).map { it.text }
         )
         assertEquals(
             6,
-            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.ALL), nowMillis, utc).size
+            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.ANY_TIME), nowMillis, utc).size
+        )
+    }
+
+    @Test
+    fun pickDatesFilterMatchesInclusiveCustomRange() {
+        val nowMillis = epochMillisUtc(2026, 12, 13, 18)
+        val inRange = listOf(
+            entry(epochSecondsUtc(2026, 12, 10, 0, 1), "range start day"),
+            entry(epochSecondsUtc(2026, 12, 12, 23, 59), "range end day")
+        )
+        val before = entry(epochSecondsUtc(2026, 12, 9, 23, 59), "before range")
+        val after = entry(epochSecondsUtc(2026, 12, 13, 0, 1), "after range")
+        val all = inRange + before + after
+
+        val filter = HistoryFilterState(
+            date = HistoryDateFilter.PICK_DATES,
+            dateRangeStartMs = epochMillisUtc(2026, 12, 10),
+            dateRangeEndMs = epochMillisUtc(2026, 12, 12)
+        )
+        assertEquals(
+            inRange.map { it.text },
+            filterHistoryEntries(all, "", filter, nowMillis, utc).map { it.text }
+        )
+
+        // Reversed bounds are normalized, and an incomplete range narrows nothing.
+        val reversed = filter.copy(dateRangeStartMs = filter.dateRangeEndMs, dateRangeEndMs = filter.dateRangeStartMs)
+        assertEquals(
+            inRange.map { it.text },
+            filterHistoryEntries(all, "", reversed, nowMillis, utc).map { it.text }
+        )
+        assertEquals(
+            4,
+            filterHistoryEntries(all, "", filter.copy(dateRangeStartMs = null, dateRangeEndMs = null), nowMillis, utc).size
         )
     }
 
@@ -97,8 +134,105 @@ class HistoryFilterTest {
     }
 
     @Test
-    fun deliveryAndLengthFiltersCombineWithSearchQuery() {
-        val nowMillis = (epochSecondsUtc(2026, 12, 13, 18, 0) * 1000.0).toLong()
+    fun deliveryFilterKeepsPreRedesignSemantics() {
+        val nowMillis = epochMillisUtc(2026, 12, 13, 18)
+        val tsToday = epochSecondsUtc(2026, 12, 13, 11, 0)
+        val entries = listOf(
+            entry(tsToday + 1, "Quick reply", pasteFailed = false),
+            entry(tsToday + 2, "Medium copied note", pasteFailed = true)
+        )
+
+        assertEquals(
+            listOf("Quick reply"),
+            filterHistoryEntries(entries, "", HistoryFilterState(delivery = HistoryDeliveryFilter.INSERTED), nowMillis, utc).map { it.text }
+        )
+        assertEquals(
+            listOf("Medium copied note"),
+            filterHistoryEntries(entries, "", HistoryFilterState(delivery = HistoryDeliveryFilter.COPIED), nowMillis, utc).map { it.text }
+        )
+    }
+
+    @Test
+    fun sourceFilterUsesInjectedClassifierAndSkipsUnknownSources() {
+        val nowMillis = epochMillisUtc(2026, 12, 13, 18)
+        val tsToday = epochSecondsUtc(2026, 12, 13, 11, 0)
+        val entries = listOf(
+            entry(tsToday + 1, "Floating note"),
+            entry(tsToday + 2, "Keyboard note"),
+            entry(tsToday + 3, "Audio note", durationSeconds = 120.0),
+            entry(tsToday + 4, "Unknown note")
+        )
+        val classifier: (HistoryEntry) -> HistorySourceFilter? = { e ->
+            when (e.text) {
+                "Floating note" -> HistorySourceFilter.FLOATING_BUTTON
+                "Keyboard note" -> HistorySourceFilter.KEYBOARD
+                "Audio note" -> HistorySourceFilter.AUDIO_FILES
+                else -> null
+            }
+        }
+
+        fun run(source: HistorySourceFilter) = filterHistoryEntries(
+            entries, "", HistoryFilterState(source = source), nowMillis, utc, classifier
+        ).map { it.text }
+
+        assertEquals(listOf("Floating note"), run(HistorySourceFilter.FLOATING_BUTTON))
+        assertEquals(listOf("Keyboard note"), run(HistorySourceFilter.KEYBOARD))
+        assertEquals(listOf("Audio note"), run(HistorySourceFilter.AUDIO_FILES))
+        assertEquals(4, run(HistorySourceFilter.ALL).size)
+
+        // Default classifier (no recorded source) only matches ALL.
+        assertEquals(
+            0,
+            filterHistoryEntries(entries, "", HistoryFilterState(source = HistorySourceFilter.KEYBOARD), nowMillis, utc).size
+        )
+    }
+
+    @Test
+    fun lengthFilterMatchesRedesignBuckets() {
+        val nowMillis = epochMillisUtc(2026, 12, 13, 18)
+        val tsToday = epochSecondsUtc(2026, 12, 13, 11, 0)
+        val entries = listOf(
+            entry(tsToday + 1, "Nine seconds", durationSeconds = 9.4),
+            entry(tsToday + 2, "Ten seconds sharp", durationSeconds = 10.0),
+            entry(tsToday + 3, "Fifty nine", durationSeconds = 59.9),
+            entry(tsToday + 4, "One minute sharp", durationSeconds = 60.0)
+        )
+
+        fun run(length: HistoryLengthFilter) = filterHistoryEntries(
+            entries, "", HistoryFilterState(length = length), nowMillis, utc
+        ).map { it.text }
+
+        assertEquals(listOf("Nine seconds"), run(HistoryLengthFilter.UNDER_10_S))
+        assertEquals(listOf("Ten seconds sharp", "Fifty nine"), run(HistoryLengthFilter.FROM_10_S_TO_1_MIN))
+        assertEquals(listOf("One minute sharp"), run(HistoryLengthFilter.OVER_1_MIN))
+        assertEquals(4, run(HistoryLengthFilter.ANY).size)
+    }
+
+    @Test
+    fun sortOrderNewestOldestAndLongest() {
+        val entries = listOf(
+            entry(100.0, "first", durationSeconds = 5.0),
+            entry(300.0, "third", durationSeconds = 61.0),
+            entry(200.0, "second", durationSeconds = 12.0)
+        )
+
+        assertEquals(
+            listOf("third", "second", "first"),
+            sortHistoryEntries(entries, HistorySortOrder.NEWEST).map { it.text }
+        )
+        assertEquals(
+            listOf("first", "second", "third"),
+            sortHistoryEntries(entries, HistorySortOrder.OLDEST).map { it.text }
+        )
+        assertEquals(
+            listOf("third", "second", "first"),
+            sortHistoryEntries(entries, HistorySortOrder.LONGEST).map { it.text }
+        )
+    }
+
+    @Test
+    fun combinedCriteriaAndActiveFilterCount() {
+        val nowMillis = epochMillisUtc(2026, 12, 13, 18)
         val tsToday = epochSecondsUtc(2026, 12, 13, 11, 0)
         val entries = listOf(
             entry(tsToday + 1, "Quick reply", durationSeconds = 6.2, pasteFailed = false),
@@ -107,40 +241,37 @@ class HistoryFilterTest {
             entry(tsToday + 4, "Long copied draft", durationSeconds = 95.0, pasteFailed = true)
         )
 
-        assertEquals(
-            listOf("Quick reply", "Long meeting summary"),
-            filterHistoryEntries(entries, "", HistoryFilterState(delivery = HistoryDeliveryFilter.INSERTED), nowMillis, utc).map { it.text }
-        )
-        assertEquals(
-            listOf("Medium copied note", "Long copied draft"),
-            filterHistoryEntries(entries, "", HistoryFilterState(delivery = HistoryDeliveryFilter.COPIED), nowMillis, utc).map { it.text }
-        )
-        assertEquals(
-            listOf("Quick reply"),
-            filterHistoryEntries(entries, "", HistoryFilterState(length = HistoryLengthFilter.SHORT), nowMillis, utc).map { it.text }
-        )
-        assertEquals(
-            listOf("Medium copied note"),
-            filterHistoryEntries(entries, "", HistoryFilterState(length = HistoryLengthFilter.MEDIUM), nowMillis, utc).map { it.text }
-        )
-        assertEquals(
-            listOf("Long meeting summary", "Long copied draft"),
-            filterHistoryEntries(entries, "", HistoryFilterState(length = HistoryLengthFilter.LONG), nowMillis, utc).map { it.text }
-        )
-
         val combined = HistoryFilterState(
             date = HistoryDateFilter.TODAY,
             languages = setOf("en"),
             delivery = HistoryDeliveryFilter.COPIED,
-            length = HistoryLengthFilter.LONG
+            length = HistoryLengthFilter.OVER_1_MIN
         )
         assertTrue(combined.hasActiveFilters)
         assertEquals(4, combined.activeFilterCount)
+        assertEquals(HistorySortOrder.NEWEST, combined.sort)
         assertFalse(HistoryFilterState().hasActiveFilters)
 
         assertEquals(
             listOf("Long copied draft"),
             filterHistoryEntries(entries, "draft", combined, nowMillis, utc).map { it.text }
+        )
+
+        assertEquals(
+            1,
+            HistoryFilterState(source = HistorySourceFilter.KEYBOARD).activeFilterCount
+        )
+        assertEquals(
+            5,
+            HistoryFilterState(
+                date = HistoryDateFilter.PICK_DATES,
+                dateRangeStartMs = 1L,
+                dateRangeEndMs = 2L,
+                languages = setOf("en"),
+                delivery = HistoryDeliveryFilter.COPIED,
+                source = HistorySourceFilter.FLOATING_BUTTON,
+                length = HistoryLengthFilter.UNDER_10_S
+            ).activeFilterCount
         )
     }
 }

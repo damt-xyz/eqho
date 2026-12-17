@@ -3,7 +3,6 @@ package xyz.damt.eqho.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -28,10 +27,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,6 +38,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -49,10 +47,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -60,7 +58,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import xyz.damt.eqho.audio.AudioFileTranscriber
-import xyz.damt.eqho.audio.AudioFormatHelper
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.engine.LanguageInfo
@@ -135,8 +132,6 @@ fun TranscribeTab(
     val hasInstalledModel = installedModels.isNotEmpty()
     val isEnglishOnly = activeModel?.let { EqhoVerifiedCatalog.isEnglishOnlyModelKey(it.key) } ?: false
 
-    var searchQuery by rememberSaveable { mutableStateOf("") }
-    var oldestFirst by rememberSaveable { mutableStateOf(false) }
     var showModelPicker by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
     var copiedId by remember { mutableStateOf<String?>(null) }
@@ -200,34 +195,14 @@ fun TranscribeTab(
         }
     }
 
-    val visibleArchive = remember(archive, searchQuery, oldestFirst) {
-        val q = searchQuery.trim().lowercase(Locale.ROOT)
-        val filtered = if (q.isEmpty()) {
-            archive
-        } else {
-            archive.filter {
-                it.fileName.lowercase(Locale.ROOT).contains(q) ||
-                    it.text.lowercase(Locale.ROOT).contains(q) ||
-                    it.formatBadge.lowercase(Locale.ROOT).contains(q) ||
-                    it.languageCode.lowercase(Locale.ROOT).contains(q)
-            }
-        }
-        if (oldestFirst) filtered.sortedBy { it.createdAtMs } else filtered.sortedByDescending { it.createdAtMs }
+    val visibleArchive = remember(archive) {
+        archive.sortedByDescending { it.createdAtMs }
     }
 
-    val heroBg = if (colors.isDark) Color(0xFF131926) else Color(0xFFEFF6FF)
     val heroBorder by animateColorAsState(
-        targetValue = if (state.isTranscribing) {
-            colors.accentLine
-        } else if (colors.isDark) {
-            Color(0xFF3B82F6).copy(alpha = 0.28f)
-        } else {
-            Color(0xFF2563EB).copy(alpha = 0.22f)
-        },
+        targetValue = if (state.isTranscribing) colors.accentLine.copy(alpha = 0.55f) else colors.borderSubtle,
         label = "heroBorder"
     )
-    val emblemBg = if (colors.isDark) Color(0xFF2563EB).copy(alpha = 0.18f) else Color(0xFF2563EB).copy(alpha = 0.10f)
-    val emblemBorder = if (colors.isDark) Color(0xFF60A5FA).copy(alpha = 0.28f) else Color(0xFF2563EB).copy(alpha = 0.20f)
 
     val languageHint = remember(isEnglishOnly, selectedLanguageCode) {
         when {
@@ -251,57 +226,57 @@ fun TranscribeTab(
             Spacer(modifier = Modifier.height(6.dp))
         }
 
-        // 1. Featured Audio-File Transcription Hero Card (Desktop 0.9.6.11 parity)
+        // 1. The one Transcribe card (android redesign spec section 5)
         item(key = "hero_card") {
             Surface(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
-                color = heroBg,
-                border = BorderStroke(1.2.dp, heroBorder)
+                shape = RoundedCornerShape(12.dp),
+                color = colors.surface,
+                border = BorderStroke(0.8.dp, heroBorder)
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    // Header row: file-audio emblem + title + concise description
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(46.dp)
-                                .clip(RoundedCornerShape(13.dp))
-                                .background(emblemBg)
-                                .border(1.dp, emblemBorder, RoundedCornerShape(13.dp)),
+                                .size(36.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(colors.surfaceTertiary)
+                                .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp)),
                             contentAlignment = Alignment.Center
                         ) {
-                            EqhoWaveformIcon(tint = colors.accentLine, size = 23.dp)
+                            EqhoWaveformIcon(tint = colors.accentLine, size = 19.dp)
                         }
-
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             Text(
-                                text = "Transcribe Audio Files",
+                                text = "Transcribe audio files",
                                 color = colors.text,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold
+                                fontSize = 15.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1
                             )
                             Text(
-                                text = "Turn recordings, voice memos, or WhatsApp notes into text offline.",
+                                text = "Voice notes and recordings, offline.",
                                 color = colors.textMuted,
                                 fontSize = 12.sp,
-                                lineHeight = 17.sp
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
 
-                    // Model + Language (with Auto-detect) selector row
+                    // Model + Language selects side by side (small label above the value)
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -338,27 +313,21 @@ fun TranscribeTab(
                         )
                     }
 
-                    // Gentle amber inline hint when English-only model meets Auto-detect / non-English
+                    // Neutral inline hint when an English-only model meets Auto-detect / non-English
                     if (languageHint != null) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EqhoWarningTriangleIcon(tint = colors.warning, size = 14.dp)
-                            Text(
-                                text = languageHint,
-                                color = colors.warning,
-                                fontSize = 11.5.sp,
-                                lineHeight = 16.sp
-                            )
-                        }
+                        Text(
+                            text = languageHint,
+                            color = colors.textMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            style = TextStyle(lineBreak = LineBreak.Paragraph)
+                        )
                     }
 
-                    // Primary CTA or Active Progress + Cancel
                     if (state.isTranscribing) {
                         Column(
                             modifier = Modifier.fillMaxWidth(),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             val progress = state.progressFraction
                             if (progress != null) {
@@ -373,18 +342,16 @@ fun TranscribeTab(
                                         .height(6.dp)
                                         .clip(RoundedCornerShape(3.dp)),
                                     color = colors.accentLine,
-                                    trackColor = if (colors.isDark) Color.White.copy(alpha = 0.10f) else Color(0xFF2563EB).copy(alpha = 0.14f)
+                                    trackColor = colors.surfaceTertiary
                                 )
                             }
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Column(
-                                    modifier = Modifier
-                                        .weight(1f)
-                                        .padding(end = 10.dp),
+                                    modifier = Modifier.weight(1f),
                                     verticalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     if (state.fileName.isNotBlank()) {
@@ -406,55 +373,50 @@ fun TranscribeTab(
                                 }
                                 EqhoSecondaryButton(
                                     text = "Cancel",
-                                    onClick = { transcriber.cancel() }
+                                    onClick = { transcriber.cancel() },
+                                    compact = true
                                 )
                             }
                         }
                     } else {
-                        EqhoPrimaryButton(
-                            text = if (hasInstalledModel) "Choose Audio File" else "Download Model First",
-                            leadingIcon = {
-                                if (hasInstalledModel) {
-                                    EqhoUploadIcon(tint = Color.White, size = 16.dp)
-                                } else {
-                                    EqhoDownloadIcon(tint = Color.White, size = 16.dp)
+                        // Formats line + compact "Choose file" at the right (nearest the thumb)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "WAV MP3 M4A OPUS OGG FLAC",
+                                color = colors.textSubtle,
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            EqhoPrimaryButton(
+                                text = if (hasInstalledModel) "Choose file" else "Get a model",
+                                compact = true,
+                                onClick = {
+                                    transcriber.clearBanner()
+                                    if (!hasInstalledModel) {
+                                        onNavigateToModels()
+                                    } else {
+                                        openAudioLauncher.launch(SUPPORTED_AUDIO_MIME_TYPES)
+                                    }
                                 }
-                            },
-                            onClick = {
-                                transcriber.clearBanner()
-                                if (!hasInstalledModel) {
-                                    onNavigateToModels()
-                                } else {
-                                    openAudioLauncher.launch(SUPPORTED_AUDIO_MIME_TYPES)
-                                }
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(46.dp)
-                        )
-
-                        Text(
-                            text = "WAV · MP3 · M4A · OPUS · OGG · FLAC",
-                            color = colors.textSubtle,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Medium
-                        )
+                            )
+                        }
                     }
 
                     // Completion / Error feedback
                     if (!state.isTranscribing && !state.errorMessage.isNullOrBlank()) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(7.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EqhoWarningCircleIcon(tint = colors.error, size = 14.dp)
-                            Text(
-                                text = state.errorMessage!!,
-                                color = colors.error,
-                                fontSize = 12.sp,
-                                lineHeight = 16.sp
-                            )
-                        }
+                        Text(
+                            text = state.errorMessage!!,
+                            color = colors.error,
+                            fontSize = 12.sp,
+                            lineHeight = 16.sp,
+                            style = TextStyle(lineBreak = LineBreak.Paragraph)
+                        )
                     } else if (!state.isTranscribing && state.statusText.isNotBlank()) {
                         Text(
                             text = state.statusText,
@@ -467,117 +429,29 @@ fun TranscribeTab(
             }
         }
 
-        // 2. Archive Section Header + Newest/Oldest Sort Button
+        // 2. "Transcribed files" label
         item(key = "archive_header") {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = if (archive.isEmpty()) "TRANSCRIBED FILES" else "TRANSCRIBED FILES (${visibleArchive.size})",
-                    color = colors.textMuted,
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp
-                )
-                if (archive.size > 1) {
-                    Surface(
-                        shape = RoundedCornerShape(9.dp),
-                        color = colors.surface,
-                        border = BorderStroke(0.9.dp, colors.border),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(9.dp))
-                            .clickable {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                oldestFirst = !oldestFirst
-                            }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EqhoSortArrowsIcon(tint = colors.textMuted, size = 14.dp)
-                            Text(
-                                text = if (oldestFirst) "Oldest" else "Newest",
-                                color = colors.textMuted,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-            }
+            EqhoSectionLabel(
+                text = "Transcribed files",
+                modifier = Modifier.padding(top = 6.dp, bottom = 0.dp)
+            )
         }
 
-        // Search bar when there are transcribed files
-        if (archive.isNotEmpty()) {
-            item(key = "archive_search") {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(11.dp),
-                    color = colors.surface,
-                    border = BorderStroke(0.9.dp, colors.borderSubtle)
-                ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        EqhoSearchIcon(tint = colors.textSubtle, size = 16.dp)
-                        Box(modifier = Modifier.weight(1f)) {
-                            if (searchQuery.isEmpty()) {
-                                Text(
-                                    text = "Search transcribed files...",
-                                    color = colors.textSubtle,
-                                    fontSize = 13.sp
-                                )
-                            }
-                            BasicTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                singleLine = true,
-                                textStyle = TextStyle(color = colors.text, fontSize = 13.sp),
-                                cursorBrush = SolidColor(colors.accentLine),
-                                modifier = Modifier.fillMaxWidth()
-                            )
-                        }
-                        if (searchQuery.isNotEmpty()) {
-                            Box(
-                                modifier = Modifier
-                                    .size(24.dp)
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .clickable { searchQuery = "" },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                EqhoCloseIcon(tint = colors.textMuted, size = 14.dp)
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Empty state or Archive items
+        // 3. Empty state or the list (one card, items split by thin dividers)
         if (visibleArchive.isEmpty()) {
             item(key = "archive_empty") {
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(12.dp),
                     color = colors.surface,
                     border = BorderStroke(0.8.dp, colors.borderSubtle)
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 22.dp),
+                            .padding(horizontal = 18.dp, vertical = 20.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
                             text = if (archive.isEmpty()) "No transcribed files yet" else "No matching files",
@@ -587,61 +461,67 @@ fun TranscribeTab(
                         )
                         Text(
                             text = if (archive.isEmpty()) {
-                                "Pick an audio file above, or share a voice note from WhatsApp directly to Eqho."
+                                "Pick an audio file above, or share a voice note to Eqho."
                             } else {
-                                "Try a different search keyword."
+                                "Try a different search."
                             },
                             color = colors.textMuted,
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
-                            textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            style = TextStyle(lineBreak = LineBreak.Paragraph)
                         )
                     }
                 }
             }
         } else {
-            itemsIndexed(
-                items = visibleArchive,
-                key = { _, item -> item.id }
-            ) { idx, entry ->
-                val isExpanded = entry.id in expandedIds
-                val isCopied = copiedId == entry.id
-                TranscribedFileCard(
-                    indexNumber = idx + 1,
-                    entry = entry,
-                    expanded = isExpanded,
-                    isCopied = isCopied,
-                    onToggleExpand = {
-                        expandedIds = if (isExpanded) expandedIds - entry.id else expandedIds + entry.id
-                    },
-                    onCopy = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CONFIRM)
-                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                        cm?.setPrimaryClip(ClipData.newPlainText("Eqho transcript", entry.text))
-                        copiedId = entry.id
-                    },
-                    onShare = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        val shareIntent = Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_SUBJECT, entry.fileName)
-                            putExtra(Intent.EXTRA_TEXT, entry.text)
+            item(key = "archive_list") {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp),
+                    color = colors.surface,
+                    border = BorderStroke(0.8.dp, colors.borderSubtle)
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        visibleArchive.forEachIndexed { idx, entry ->
+                            key(entry.id) {
+                                if (idx > 0) {
+                                    HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+                                }
+                                val isExpanded = entry.id in expandedIds
+                                val isCopied = copiedId == entry.id
+                                val languageName = curatedLanguages.firstOrNull {
+                                    it.code.equals(entry.languageCode, ignoreCase = true)
+                                }?.name
+                                TranscribedFileCard(
+                                    entry = entry,
+                                    languageName = languageName,
+                                    expanded = isExpanded,
+                                    isCopied = isCopied,
+                                    onToggleExpand = {
+                                        expandedIds = if (isExpanded) expandedIds - entry.id else expandedIds + entry.id
+                                    },
+                                    onCopy = {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CONFIRM)
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                        cm?.setPrimaryClip(ClipData.newPlainText("Eqho transcript", entry.text))
+                                        copiedId = entry.id
+                                    },
+                                    onExportTxt = {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        pendingExportEntry = entry
+                                        val baseName = entry.fileName.substringBeforeLast('.').ifBlank { "transcript" }
+                                        exportTxtLauncher.launch("$baseName.txt")
+                                    },
+                                    onDelete = {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        transcriber.deleteEntry(entry.id)
+                                    }
+                                )
+                            }
                         }
-                        runCatching {
-                            context.startActivity(Intent.createChooser(shareIntent, "Share transcript"))
-                        }
-                    },
-                    onExportTxt = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        pendingExportEntry = entry
-                        val baseName = entry.fileName.substringBeforeLast('.').ifBlank { "transcript" }
-                        exportTxtLauncher.launch("$baseName.txt")
-                    },
-                    onDelete = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        transcriber.deleteEntry(entry.id)
                     }
-                )
+                }
             }
         }
 
@@ -697,13 +577,13 @@ private fun TranscribeSelectorChip(
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(10.dp),
-        color = colors.surface,
-        border = BorderStroke(0.9.dp, colors.border)
+        color = colors.surfaceTertiary,
+        border = BorderStroke(1.dp, colors.border)
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 11.dp, vertical = 9.dp),
+                .padding(horizontal = 10.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -716,14 +596,14 @@ private fun TranscribeSelectorChip(
                 Text(
                     text = label,
                     color = colors.textSubtle,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
+                    fontSize = 10.5.sp,
+                    fontWeight = FontWeight.Normal,
                     maxLines = 1
                 )
                 Text(
                     text = value,
                     color = if (enabled) colors.text else colors.textMuted,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -732,7 +612,7 @@ private fun TranscribeSelectorChip(
             EqhoChevronIcon(
                 tint = colors.textMuted,
                 direction = ChevronDirection.DOWN,
-                size = 13.dp
+                size = 11.dp
             )
         }
     }
@@ -740,179 +620,139 @@ private fun TranscribeSelectorChip(
 
 @Composable
 private fun TranscribedFileCard(
-    indexNumber: Int,
     entry: TranscribedFileEntry,
+    languageName: String?,
     expanded: Boolean,
     isCopied: Boolean,
     onToggleExpand: () -> Unit,
     onCopy: () -> Unit,
-    onShare: () -> Unit,
     onExportTxt: () -> Unit,
     onDelete: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    val longTranscript = entry.text.length > 260 || entry.text.count { it == '\n' } >= 5
+    val canExpand = entry.text.length > 90 || entry.text.contains('\n')
 
-    Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(13.dp),
-        color = colors.surface,
-        border = BorderStroke(0.8.dp, colors.borderSubtle)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = 14.dp, end = 8.dp, top = 11.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        Column(
+        // File name + date
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(end = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Top row: #index + filename + neutral-outlined format badge
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Row(
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 8.dp),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "#$indexNumber",
-                        color = colors.textSubtle,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = entry.fileName,
-                        color = colors.text,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Surface(
-                    shape = RoundedCornerShape(6.dp),
-                    color = colors.canvas,
-                    border = BorderStroke(0.8.dp, colors.border)
-                ) {
-                    Text(
-                        text = entry.formatBadge,
-                        color = colors.textMuted,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
-                    )
-                }
-            }
-
-            // Metadata line: ISO language code + duration + model + time
-            val meta = buildList {
-                if (entry.languageCode.isNotBlank()) {
-                    add(languageCodeTag(entry.languageCode))
-                }
-                add(AudioFormatHelper.formatDurationLabel(entry.durationSeconds))
-                if (entry.modelKey.isNotBlank()) {
-                    add(friendlyModelNameForKey(entry.modelKey))
-                }
-                add(entry.formattedTime)
-            }.joinToString(" · ")
             Text(
-                text = meta,
+                text = entry.fileName,
                 color = colors.textSubtle,
-                fontSize = 11.sp,
+                fontSize = 11.5.sp,
                 maxLines = 1,
-                overflow = TextOverflow.Ellipsis
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
             )
-
-            // Transcript body
             Text(
-                text = entry.text,
-                color = colors.text,
-                fontSize = 13.5.sp,
-                lineHeight = 20.sp,
-                maxLines = if (expanded) Int.MAX_VALUE else 6,
-                overflow = TextOverflow.Ellipsis
+                text = entry.formattedTime,
+                color = colors.textSubtle,
+                fontSize = 11.5.sp,
+                maxLines = 1
             )
+        }
 
-            if (longTranscript) {
-                Text(
-                    text = if (expanded) "Show less" else "Show more",
-                    color = colors.accentLine,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onToggleExpand)
-                        .padding(vertical = 2.dp)
+        // Transcript: two lines, tap to expand
+        Text(
+            text = entry.text,
+            color = colors.text,
+            fontSize = 13.5.sp,
+            lineHeight = 19.sp,
+            maxLines = if (expanded) Int.MAX_VALUE else 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier
+                .padding(end = 6.dp)
+                .then(
+                    if (canExpand) {
+                        Modifier.clickable(
+                            onClickLabel = if (expanded) "Show less" else "Show more",
+                            onClick = onToggleExpand
+                        )
+                    } else {
+                        Modifier
+                    }
                 )
-            }
+        )
 
-            HorizontalDivider(thickness = 0.7.dp, color = colors.borderSubtle)
-
-            // Thumb-friendly action bar: Delete (left) | Export .txt, Share, Copy (closest to right thumb)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TranscribeCardIconButton(
-                    onClick = onDelete,
-                    icon = { EqhoTrashIcon(tint = colors.textMuted, size = 16.dp) }
-                )
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TranscribeCardIconButton(
-                        onClick = onExportTxt,
-                        icon = { EqhoExportIcon(tint = colors.textMuted, size = 16.dp) }
-                    )
-                    TranscribeCardIconButton(
-                        onClick = onShare,
-                        icon = { EqhoShareIcon(tint = colors.textMuted, size = 16.dp) }
-                    )
-                    TranscribeCardIconButton(
-                        onClick = onCopy,
-                        highlighted = isCopied,
-                        icon = {
-                            if (isCopied) {
-                                EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
-                            } else {
-                                EqhoCopyIcon(tint = colors.text, size = 16.dp)
-                            }
-                        }
-                    )
-                }
+        // Duration · language
+        val meta = buildList {
+            add(formatAudioFileDurationLabel(entry.durationSeconds))
+            if (entry.languageCode.isNotBlank()) {
+                add(languageName ?: languageCodeTag(entry.languageCode))
             }
+        }.joinToString(" · ")
+        Text(
+            text = meta,
+            color = colors.textSubtle,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        // Actions at the right: Delete, Export .txt (muted), then Copy nearest the thumb
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TranscribeTextAction(text = "Delete", onClick = onDelete)
+            TranscribeTextAction(text = "Export .txt", onClick = onExportTxt)
+            Spacer(modifier = Modifier.width(4.dp))
+            EqhoSecondaryButton(
+                text = if (isCopied) "Copied" else "Copy",
+                onClick = onCopy,
+                compact = true,
+                textColor = if (isCopied) colors.accentLine else null
+            )
         }
     }
 }
 
+/** Compact `m:ss` duration label (`2:14`) matching the redesign spec for transcribed files. */
+private fun formatAudioFileDurationLabel(durationSeconds: Double): String {
+    val total = kotlin.math.round(durationSeconds).toInt().coerceAtLeast(0)
+    val hours = total / 3600
+    val minutes = (total % 3600) / 60
+    val seconds = total % 60
+    return if (hours > 0) {
+        "%d:%02d:%02d".format(Locale.US, hours, minutes, seconds)
+    } else {
+        "%d:%02d".format(Locale.US, minutes, seconds)
+    }
+}
+
+/** Muted text action with a 48 dp touch target. */
 @Composable
-private fun TranscribeCardIconButton(
-    onClick: () -> Unit,
-    highlighted: Boolean = false,
-    icon: @Composable () -> Unit
+private fun TranscribeTextAction(
+    text: String,
+    onClick: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    Surface(
+    Box(
         modifier = Modifier
-            .defaultMinSize(minWidth = 38.dp, minHeight = 36.dp)
-            .clip(RoundedCornerShape(9.dp))
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(9.dp),
-        color = colors.canvas,
-        border = BorderStroke(
-            width = if (highlighted) 1.dp else 0.8.dp,
-            color = if (highlighted) colors.accentLine else colors.borderSubtle
-        )
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            icon()
-        }
+        Text(
+            text = text,
+            color = colors.textMuted,
+            fontSize = 12.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1
+        )
     }
 }
 

@@ -8,19 +8,21 @@ import java.util.Locale
 import java.util.TimeZone
 
 /**
- * Date/period filter matching Desktop Eqho's History period selector
- * (`All time`, `Today`, `Yesterday`, `Last 7 days`, `Last 30 days`).
+ * Date/period filter matching the Android redesign History sheet (section 6):
+ * `Any time`, `Today`, `This week`, `This month`, plus a custom `Pick dates` range
+ * backed by [HistoryFilterState.dateRangeStartMs]/[HistoryFilterState.dateRangeEndMs].
  */
 enum class HistoryDateFilter(val label: String) {
-    ALL("All time"),
+    ANY_TIME("Any time"),
     TODAY("Today"),
-    YESTERDAY("Yesterday"),
-    LAST_7_DAYS("Last 7 days"),
-    LAST_30_DAYS("Last 30 days")
+    THIS_WEEK("This week"),
+    THIS_MONTH("This month"),
+    PICK_DATES("Pick dates")
 }
 
 /**
- * Delivery outcome filter for transcript history entries.
+ * Delivery outcome filter for transcript history entries (kept from the pre-redesign
+ * History dialog; the redesign sheet surfaces Source instead, but the pure criterion stays).
  */
 enum class HistoryDeliveryFilter(val label: String) {
     ALL("All"),
@@ -29,13 +31,37 @@ enum class HistoryDeliveryFilter(val label: String) {
 }
 
 /**
- * Recording duration bucket filter for transcript history entries.
+ * Dictation source filter matching the Android redesign History sheet (section 6).
+ * `HistoryEntry` does not persist a source yet, so matching goes through an injected
+ * classifier (see [filterHistoryEntries]); entries with an unknown source (`null`)
+ * only match [ALL].
+ */
+enum class HistorySourceFilter(val label: String) {
+    ALL("All"),
+    FLOATING_BUTTON("Floating button"),
+    KEYBOARD("Keyboard"),
+    AUDIO_FILES("Audio files")
+}
+
+/**
+ * Recording duration bucket filter matching the Android redesign History sheet:
+ * `Any`, `Under 10 s`, `10 s to 1 min`, `Over 1 min`.
  */
 enum class HistoryLengthFilter(val label: String) {
-    ALL("All"),
-    SHORT("Short (<15s)"),
-    MEDIUM("Medium (15-60s)"),
-    LONG("Long (1m+)")
+    ANY("Any"),
+    UNDER_10_S("Under 10 s"),
+    FROM_10_S_TO_1_MIN("10 s to 1 min"),
+    OVER_1_MIN("Over 1 min")
+}
+
+/**
+ * Sort order for the History list matching the Android redesign History sheet:
+ * `Newest`, `Oldest`, `Longest`.
+ */
+enum class HistorySortOrder(val label: String) {
+    NEWEST("Newest"),
+    OLDEST("Oldest"),
+    LONGEST("Longest")
 }
 
 data class HistoryLanguageOption(
@@ -45,19 +71,37 @@ data class HistoryLanguageOption(
 )
 
 data class HistoryFilterState(
-    val date: HistoryDateFilter = HistoryDateFilter.ALL,
+    val date: HistoryDateFilter = HistoryDateFilter.ANY_TIME,
+    val dateRangeStartMs: Long? = null,
+    val dateRangeEndMs: Long? = null,
     val languages: Set<String> = emptySet(),
     val delivery: HistoryDeliveryFilter = HistoryDeliveryFilter.ALL,
-    val length: HistoryLengthFilter = HistoryLengthFilter.ALL
+    val source: HistorySourceFilter = HistorySourceFilter.ALL,
+    val length: HistoryLengthFilter = HistoryLengthFilter.ANY,
+    val sort: HistorySortOrder = HistorySortOrder.NEWEST
 ) {
+    /** Number of active narrowing criteria (sort order is not a filter and never counts). */
     val activeFilterCount: Int
-        get() = (if (date != HistoryDateFilter.ALL) 1 else 0) +
+        get() = (if (date != HistoryDateFilter.ANY_TIME) 1 else 0) +
             (if (languages.isNotEmpty()) 1 else 0) +
             (if (delivery != HistoryDeliveryFilter.ALL) 1 else 0) +
-            (if (length != HistoryLengthFilter.ALL) 1 else 0)
+            (if (source != HistorySourceFilter.ALL) 1 else 0) +
+            (if (length != HistoryLengthFilter.ANY) 1 else 0)
 
     val hasActiveFilters: Boolean
         get() = activeFilterCount > 0
+}
+
+/** Pure sort for History entries: Newest/Oldest by timestamp, Longest by duration (ties by newest). */
+fun sortHistoryEntries(
+    entries: List<HistoryEntry>,
+    order: HistorySortOrder
+): List<HistoryEntry> = when (order) {
+    HistorySortOrder.NEWEST -> entries.sortedByDescending { it.ts }
+    HistorySortOrder.OLDEST -> entries.sortedBy { it.ts }
+    HistorySortOrder.LONGEST -> entries.sortedWith(
+        compareByDescending<HistoryEntry> { it.durationSeconds }.thenByDescending { it.ts }
+    )
 }
 
 /**
@@ -94,9 +138,9 @@ fun extractHistoryLanguageOptions(
 }
 
 /**
- * Compute local calendar day ordinal (days since epoch in [timeZone]) so `Today`, `Yesterday`,
- * `Last 7 days`, and `Last 30 days` match Desktop Eqho's `local_day_ordinal` semantics cleanly
- * across daylight saving time transitions.
+ * Compute local calendar day ordinal (days since epoch in [timeZone]) so `Today`,
+ * `This week`, `This month`, and `Pick dates` ranges match Desktop Eqho's
+ * `local_day_ordinal` semantics cleanly across daylight saving time transitions.
  */
 internal fun localDayOrdinal(epochMillis: Long, timeZone: TimeZone = TimeZone.getDefault()): Long {
     val cal = Calendar.getInstance(timeZone, Locale.US).apply {
@@ -111,23 +155,56 @@ internal fun localDayOrdinal(epochMillis: Long, timeZone: TimeZone = TimeZone.ge
     return Math.floorDiv(cal.timeInMillis + localOffsetMs, 86_400_000L)
 }
 
+private fun dateWindowMatches(
+    entry: HistoryEntry,
+    filter: HistoryFilterState,
+    nowDay: Long,
+    timeZone: TimeZone
+): Boolean {
+    val entryMillis = (entry.ts * 1000.0).toLong()
+    if (entryMillis <= 0L) return false
+    val dayDelta = nowDay - localDayOrdinal(entryMillis, timeZone)
+    return when (filter.date) {
+        HistoryDateFilter.ANY_TIME -> true
+        HistoryDateFilter.TODAY -> dayDelta == 0L
+        HistoryDateFilter.THIS_WEEK -> dayDelta in 0L..6L
+        HistoryDateFilter.THIS_MONTH -> dayDelta in 0L..29L
+        HistoryDateFilter.PICK_DATES -> {
+            val start = filter.dateRangeStartMs
+            val end = filter.dateRangeEndMs
+            if (start == null || end == null) {
+                // Incomplete range narrows nothing until both dates are picked.
+                true
+            } else {
+                val fromDay = localDayOrdinal(minOf(start, end), timeZone)
+                val toDay = localDayOrdinal(maxOf(start, end), timeZone)
+                val entryDay = localDayOrdinal(entryMillis, timeZone)
+                entryDay in fromDay..toDay
+            }
+        }
+    }
+}
+
 /**
  * Filter history entries by search query (transcript text or formatted timestamp) plus
- * multi-category [filter] criteria (date period, languages, delivery status, and duration).
+ * multi-category [filter] criteria (date period or custom range, languages, delivery
+ * status, dictation source, and duration). [sourceOf] classifies each entry's dictation
+ * source; entries with an unrecorded source (`null`) only match [HistorySourceFilter.ALL].
  */
 fun filterHistoryEntries(
     entries: List<HistoryEntry>,
     query: String,
     filter: HistoryFilterState,
     nowMillis: Long = System.currentTimeMillis(),
-    timeZone: TimeZone = TimeZone.getDefault()
+    timeZone: TimeZone = TimeZone.getDefault(),
+    sourceOf: (HistoryEntry) -> HistorySourceFilter? = { null }
 ): List<HistoryEntry> {
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
     val normalizedLangs = filter.languages
         .map { it.trim().lowercase(Locale.ROOT) }
         .filter { it.isNotEmpty() }
         .toSet()
-    val nowDay = if (filter.date != HistoryDateFilter.ALL) localDayOrdinal(nowMillis, timeZone) else 0L
+    val nowDay = if (filter.date != HistoryDateFilter.ANY_TIME) localDayOrdinal(nowMillis, timeZone) else 0L
 
     val shortDateFormatter = if (normalizedQuery.isNotEmpty()) {
         SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).apply { this.timeZone = timeZone }
@@ -136,18 +213,8 @@ fun filterHistoryEntries(
     }
 
     return entries.filter { entry ->
-        if (filter.date != HistoryDateFilter.ALL) {
-            val entryMillis = (entry.ts * 1000.0).toLong()
-            if (entryMillis <= 0L) return@filter false
-            val dayDelta = nowDay - localDayOrdinal(entryMillis, timeZone)
-            val dateMatches = when (filter.date) {
-                HistoryDateFilter.ALL -> true
-                HistoryDateFilter.TODAY -> dayDelta == 0L
-                HistoryDateFilter.YESTERDAY -> dayDelta == 1L
-                HistoryDateFilter.LAST_7_DAYS -> dayDelta in 0L..6L
-                HistoryDateFilter.LAST_30_DAYS -> dayDelta in 0L..29L
-            }
-            if (!dateMatches) return@filter false
+        if (filter.date != HistoryDateFilter.ANY_TIME) {
+            if (!dateWindowMatches(entry, filter, nowDay, timeZone)) return@filter false
         }
 
         if (normalizedLangs.isNotEmpty()) {
@@ -161,11 +228,16 @@ fun filterHistoryEntries(
             HistoryDeliveryFilter.COPIED -> if (!entry.pasteFailed) return@filter false
         }
 
+        if (filter.source != HistorySourceFilter.ALL) {
+            if (sourceOf(entry) != filter.source) return@filter false
+        }
+
         when (filter.length) {
-            HistoryLengthFilter.ALL -> Unit
-            HistoryLengthFilter.SHORT -> if (entry.durationSeconds >= 15.0) return@filter false
-            HistoryLengthFilter.MEDIUM -> if (entry.durationSeconds < 15.0 || entry.durationSeconds >= 60.0) return@filter false
-            HistoryLengthFilter.LONG -> if (entry.durationSeconds < 60.0) return@filter false
+            HistoryLengthFilter.ANY -> Unit
+            HistoryLengthFilter.UNDER_10_S -> if (entry.durationSeconds >= 10.0) return@filter false
+            HistoryLengthFilter.FROM_10_S_TO_1_MIN ->
+                if (entry.durationSeconds < 10.0 || entry.durationSeconds >= 60.0) return@filter false
+            HistoryLengthFilter.OVER_1_MIN -> if (entry.durationSeconds < 60.0) return@filter false
         }
 
         if (normalizedQuery.isNotEmpty()) {
