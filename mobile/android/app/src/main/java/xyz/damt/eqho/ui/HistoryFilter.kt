@@ -155,6 +155,14 @@ internal fun localDayOrdinal(epochMillis: Long, timeZone: TimeZone = TimeZone.ge
     return Math.floorDiv(cal.timeInMillis + localOffsetMs, 86_400_000L)
 }
 
+/**
+ * Day ordinal for a timestamp produced by the material date picker. The picker reports the
+ * UTC-midnight millis of the chosen calendar day, so its day index must be computed in UTC:
+ * interpreting picker millis in the local zone is off by one day west of UTC.
+ */
+internal fun pickerDayOrdinal(pickerMillis: Long): Long =
+    Math.floorDiv(pickerMillis, 86_400_000L)
+
 private fun dateWindowMatches(
     entry: HistoryEntry,
     filter: HistoryFilterState,
@@ -176,8 +184,10 @@ private fun dateWindowMatches(
                 // Incomplete range narrows nothing until both dates are picked.
                 true
             } else {
-                val fromDay = localDayOrdinal(minOf(start, end), timeZone)
-                val toDay = localDayOrdinal(maxOf(start, end), timeZone)
+                // Range bounds come from the date picker (UTC-midnight millis), so their day
+                // ordinals are computed in UTC; entry days stay local calendar days.
+                val fromDay = pickerDayOrdinal(minOf(start, end))
+                val toDay = pickerDayOrdinal(maxOf(start, end))
                 val entryDay = localDayOrdinal(entryMillis, timeZone)
                 entryDay in fromDay..toDay
             }

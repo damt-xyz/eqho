@@ -380,37 +380,45 @@ fun HistoryTab(
                     }
                 }
 
+                // Footer: local-storage note + Recently deleted link, as a list item directly
+                // under the last card (before the floating-nav spacer), so the floating nav
+                // pill can never cover it.
+                item(key = "history_footer") {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 2.dp, start = 2.dp, end = 2.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Stored only on this phone",
+                            color = colors.textSubtle,
+                            fontSize = 12.sp
+                        )
+                        Box(
+                            modifier = Modifier
+                                .heightIn(min = 48.dp)
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                    showingTrash = true
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Recently deleted (${trashEntries.size})",
+                                color = colors.accentLine,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                }
+
                 item(key = "floating_nav_spacer") {
                     Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))
                 }
-            }
-
-            // Footer: local-storage note + Recently deleted link
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 2.dp, start = 2.dp, end = 2.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Stored only on this phone",
-                    color = colors.textSubtle,
-                    fontSize = 12.sp
-                )
-                Text(
-                    text = "Recently deleted (${trashEntries.size})",
-                    color = colors.accentLine,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable {
-                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                            showingTrash = true
-                        }
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                )
             }
         } else {
             // Trash toolbar (pre-redesign view, kept)
@@ -420,8 +428,11 @@ fun HistoryTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 EqhoSecondaryButton(
-                    text = "← Back",
-                    onClick = { showingTrash = false }
+                    text = "Back",
+                    onClick = { showingTrash = false },
+                    leadingIcon = {
+                        PhIcon(glyph = PhosphorGlyph.CARET_LEFT, tint = colors.text, size = 13.dp)
+                    }
                 )
                 if (trashEntries.isNotEmpty()) {
                     EqhoSecondaryButton(
@@ -807,7 +818,7 @@ private fun HistoryFiltersSheet(
                     .align(Alignment.CenterHorizontally)
             )
 
-            // Header: "Filters" + Reset link
+            // Header: "Filters" (Reset stays in the bottom action pair only)
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -818,16 +829,6 @@ private fun HistoryFiltersSheet(
                     color = colors.text,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    text = "Reset",
-                    color = colors.accentLine,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable { draft = HistoryFilterState() }
-                        .padding(horizontal = 8.dp, vertical = 5.dp)
                 )
             }
 
@@ -842,9 +843,11 @@ private fun HistoryFiltersSheet(
                 // Date
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     FilterSectionHeading("Date")
+                    // 5 chips, 3 per row: 3 + 2, never a lone chip on the last row.
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                        maxItemsInEachRow = 3
                     ) {
                         HistoryDateFilter.entries.forEach { option ->
                             HistorySheetChip(
@@ -941,9 +944,11 @@ private fun HistoryFiltersSheet(
                 // Length
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     FilterSectionHeading("Length")
+                    // 4 chips, 2 per row: 2 + 2, never a lone chip on the last row.
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalArrangement = Arrangement.spacedBy(0.dp)
+                        verticalArrangement = Arrangement.spacedBy(0.dp),
+                        maxItemsInEachRow = 2
                     ) {
                         HistoryLengthFilter.entries.forEach { option ->
                             HistorySheetChip(

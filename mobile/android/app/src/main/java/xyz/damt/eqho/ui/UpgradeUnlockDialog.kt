@@ -170,41 +170,44 @@ fun UpgradeUnlockDialog(
             )
 
             if (!isPro) {
-                // Price row: struck-through full price, the current price large, launch tag
-                Row(
-                    modifier = Modifier.padding(top = 14.dp),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    val fullPrice = offer.formattedFullPrice
-                    if (offer.hasActiveDiscount && !fullPrice.isNullOrBlank()) {
+                // Price row: struck-through full price, the current price large, launch tag.
+                // Hidden until Play answers with a real price; the hardcoded fallback is never shown.
+                if (offer.isStoreProductReady && offer.formattedPrice.isNotBlank()) {
+                    Row(
+                        modifier = Modifier.padding(top = 14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        val fullPrice = offer.formattedFullPrice
+                        if (offer.hasActiveDiscount && !fullPrice.isNullOrBlank()) {
+                            Text(
+                                text = fullPrice,
+                                color = colors.textSubtle,
+                                fontSize = 16.sp,
+                                textDecoration = TextDecoration.LineThrough,
+                                modifier = Modifier.alignByBaseline()
+                            )
+                        }
                         Text(
-                            text = fullPrice,
-                            color = colors.textSubtle,
-                            fontSize = 16.sp,
-                            textDecoration = TextDecoration.LineThrough,
+                            text = offer.formattedPrice,
+                            color = colors.text,
+                            fontSize = 32.sp,
+                            lineHeight = 32.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.4).sp,
                             modifier = Modifier.alignByBaseline()
                         )
-                    }
-                    Text(
-                        text = offer.formattedPrice,
-                        color = colors.text,
-                        fontSize = 32.sp,
-                        lineHeight = 32.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = (-0.4).sp,
-                        modifier = Modifier.alignByBaseline()
-                    )
-                    if (offer.hasActiveDiscount) {
-                        Text(
-                            text = "Launch price",
-                            color = colors.accentLine,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier
-                                .alignByBaseline()
-                                .border(1.dp, colors.accentLine, RoundedCornerShape(10.dp))
-                                .padding(horizontal = 9.dp, vertical = 3.dp)
-                        )
+                        if (offer.hasActiveDiscount) {
+                            Text(
+                                text = "Launch price",
+                                color = colors.accentLine,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .alignByBaseline()
+                                    .border(1.dp, colors.accentLine, RoundedCornerShape(10.dp))
+                                    .padding(horizontal = 9.dp, vertical = 3.dp)
+                            )
+                        }
                     }
                 }
 
@@ -237,7 +240,8 @@ fun UpgradeUnlockDialog(
                         text = when {
                             offer.isPurchaseInProgress -> "Opening Google Play…"
                             offer.isPendingPurchase -> "Purchase pending…"
-                            else -> "Unlock · ${offer.formattedPrice}"
+                            // "Unlock" alone until Play answers with a real price.
+                            else -> unlockButtonLabel(offer)
                         },
                         enabled = !offer.isPurchaseInProgress && !offer.isPendingPurchase,
                         onClick = {

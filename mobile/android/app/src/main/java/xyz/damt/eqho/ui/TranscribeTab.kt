@@ -276,10 +276,12 @@ fun TranscribeTab(
                         }
                     }
 
-                    // Model + Language selects side by side (small label above the value)
+                    // Model + Language selects side by side (small label above the value).
+                    // Model gets more width (1.3 : 1) so long names like "Global Compact"
+                    // are not truncated.
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         val modelLabel = activeModel?.let { friendlyModelNameForKey(it.key) }
                             ?: "No model"
@@ -291,7 +293,7 @@ fun TranscribeTab(
                                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                 if (hasInstalledModel) showModelPicker = true else onNavigateToModels()
                             },
-                            modifier = Modifier.weight(1f)
+                            modifier = Modifier.weight(1.3f)
                         )
 
                         val langDisplay = if (selectedLanguageCode == "auto") {
@@ -583,14 +585,14 @@ private fun TranscribeSelectorChip(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 10.dp, vertical = 7.dp),
+                .padding(horizontal = 8.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(
                 modifier = Modifier
                     .weight(1f)
-                    .padding(end = 6.dp),
+                    .padding(end = 4.dp),
                 verticalArrangement = Arrangement.spacedBy(1.dp)
             ) {
                 Text(

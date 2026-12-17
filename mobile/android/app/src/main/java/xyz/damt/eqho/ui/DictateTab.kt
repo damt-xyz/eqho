@@ -202,7 +202,7 @@ fun DictateTab(
             trailing = {
                 HeaderLink(
                     text = "Clear",
-                    color = colors.textMuted,
+                    color = colors.accentLine,
                     onClick = { scratchpadText = "" }
                 )
             }
@@ -348,11 +348,11 @@ fun DictateTab(
                                         !readiness.canDrawOverlays -> openOverlayPermissionSettings(context)
                                         !readiness.hasMicPermission -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                                         !readiness.isAccessibilityEnabled -> {
-                                            onUpdateSettings { it.copy(floatingPillEnabled = true, floatingBubbleOnlyWhenTyping = true) }
+                                            onUpdateSettings { it.copy(floatingPillEnabled = true) }
                                             showAccessibilityDisclosure = true
                                         }
                                         else -> {
-                                            onUpdateSettings { it.copy(floatingPillEnabled = true, floatingBubbleOnlyWhenTyping = true) }
+                                            onUpdateSettings { it.copy(floatingPillEnabled = true) }
                                             EqhoOverlayService.startBubble(context)
                                         }
                                     }
@@ -472,7 +472,7 @@ fun DictateTab(
                             }
                         } else {
                             Text(
-                                text = "Free this week: ${weeklyQuota.usedMinutesRounded} of ${weeklyQuota.limitMinutes} min",
+                                text = "Free this week: ${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} min",
                                 color = colors.text,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
@@ -482,7 +482,8 @@ fun DictateTab(
                             )
                         }
                         Text(
-                            text = "Unlock · ${offerState.formattedPrice}",
+                            // "Unlock" alone until Play answers with a real price; never the hardcoded fallback.
+                            text = unlockButtonLabel(offerState),
                             color = colors.accentLine,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,

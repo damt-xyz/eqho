@@ -81,7 +81,6 @@ import xyz.damt.eqho.data.ThemeMode
 import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
-import xyz.damt.eqho.ime.EngineRuntimeManager
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.theme.EqhoSegmentedControl
 import xyz.damt.eqho.theme.EqhoSliderRow
@@ -90,7 +89,6 @@ import xyz.damt.eqho.theme.formatSliderPercent
 import xyz.damt.eqho.theme.formatSliderSeconds
 import xyz.damt.eqho.theme.micSensitivityPercent
 import kotlinx.coroutines.delay
-import java.util.Locale
 import kotlin.math.roundToInt
 
 /** The five Settings sections (redesign spec section 7), in list and menu-pill order. */
@@ -119,7 +117,6 @@ fun SettingsTab(
         resetsAtMs = 0L,
         usedMs = 0L
     ),
-    coreVersion: String,
     offlineStorageBytes: Long,
     entitlementProvider: EntitlementProvider,
     onUpdateSettings: ((EqhoSettings) -> EqhoSettings) -> Unit,
@@ -154,8 +151,11 @@ fun SettingsTab(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    // System back inside a section returns to the list; on the list it falls through.
-    BackHandler(enabled = openSection != null) { openSectionName = null }
+    // System back inside a section returns to the list; on the list it returns to the
+    // last main tab instead of closing the app.
+    BackHandler {
+        if (openSection != null) openSectionName = null else onClose()
+    }
 
     key(openSection) {
         Column(
@@ -231,7 +231,6 @@ fun SettingsTab(
 
                     SettingsSection.HELP -> HelpSection(
                         weeklyQuota = weeklyQuota,
-                        coreVersion = coreVersion,
                         entitlementProvider = entitlementProvider,
                         onOpenUpgrade = onOpenUpgrade,
                         onRestorePurchase = onRestorePurchase,
@@ -241,8 +240,9 @@ fun SettingsTab(
                 }
             }
 
-            // Scroll clearance so settings cards clear the floating bottom nav pill
-            Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))
+            // Bottom clearance for the system gesture bar (Settings is its own full
+            // screen with no floating nav pill above it).
+            Spacer(modifier = Modifier.navigationBarsPadding())
         }
     }
 
@@ -622,7 +622,16 @@ private fun KeyboardSection(
                 EqhoSecondaryButton(
                     text = "Switch keyboard",
                     compact = true,
-                    onClick = { showInputMethodPicker(context) }
+                    // Dead end fix: the picker can only switch between enabled IMEs,
+                    // so when Eqho is not enabled yet, send the user to the Android
+                    // input-method settings instead of the (empty) picker.
+                    onClick = {
+                        if (readiness.isImeEnabled) {
+                            showInputMethodPicker(context)
+                        } else {
+                            openInputMethodSettings(context)
+                        }
+                    }
                 )
             }
         )
@@ -1119,7 +1128,6 @@ private fun SettingsOptionDialog(
 @Composable
 private fun HelpSection(
     weeklyQuota: WeeklyQuotaSnapshot,
-    coreVersion: String,
     entitlementProvider: EntitlementProvider,
     onOpenUpgrade: () -> Unit,
     onRestorePurchase: () -> Unit,
@@ -1131,7 +1139,6 @@ private fun HelpSection(
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     val isPro by entitlementProvider.isPro.collectAsState()
     val offerState by entitlementProvider.offerState.collectAsState()
-    val telemetry by EngineRuntimeManager.telemetry.collectAsState()
     var aboutVersionTapCount by rememberSaveable { mutableIntStateOf(0) }
     var diagnosticsUnlocked by rememberSaveable { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
@@ -1146,21 +1153,9 @@ private fun HelpSection(
             }
         )
         SettingsRowDivider()
-        val engineSummary = if (telemetry.activeBackend.isNotBlank() || telemetry.lastPerf != null) {
-            buildString {
-                append(telemetry.activeBackend.ifBlank { "Standby" })
-                telemetry.lastPerf?.let { append(" · ${"%.2f".format(Locale.US, it.rtf)}×") }
-            }
-        } else {
-            null
-        }
         SettingsRow(
             title = "Voice test",
-            helper = if (engineSummary != null) {
-                "Check your microphone and model · $engineSummary"
-            } else {
-                "Check your microphone and model"
-            },
+            helper = "Check your microphone and model",
             trailing = {
                 EqhoSecondaryButton(text = "Open", compact = true, onClick = onOpenDiagnostics)
             }
@@ -1180,8 +1175,14 @@ private fun HelpSection(
                 val nowMs = System.currentTimeMillis()
                 SettingsRow(
                     title = "Free this week",
-                    helper = "${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} minutes used · " +
-                        weeklyQuota.formatResetLabel(nowMs),
+                    helper = buildString {
+                        append("${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} minutes used")
+                        // The reset time is only shown once the weekly limit is reached.
+                        if (weeklyQuota.isLimitReached) {
+                            append(" · ")
+                            append(weeklyQuota.formatResetLabel(nowMs))
+                        }
+                    },
                     trailing = {
                         EqhoPrimaryButton(
                             text = unlockButtonLabel(offerState),
@@ -1228,7 +1229,7 @@ private fun HelpSection(
                 diagnosticsUnlocked -> "Diagnostics unlocked · tap to open"
                 aboutVersionTapCount >= 3 ->
                     "$remaining more ${if (remaining == 1) "tap" else "taps"} for Diagnostics"
-                else -> "${BuildConfig.VERSION_NAME.substringBefore("-")} · core $coreVersion"
+                else -> BuildConfig.VERSION_NAME.substringBefore("-")
             },
             onClick = {
                 if (diagnosticsUnlocked) {
@@ -1308,6 +1309,10 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
     val components = listOf(
         "Eqho" to "GNU AGPL-3.0",
         "whisper.cpp" to "MIT",
+        "sherpa-onnx" to "Apache-2.0",
+        "ONNX Runtime" to "MIT",
+        "Moonshine English models" to "MIT",
+        "NVIDIA Parakeet TDT" to "CC-BY-4.0",
         "Inter" to "SIL Open Font License 1.1",
         "Phosphor Icons" to "MIT",
         "AndroidX (Jetpack Compose)" to "Apache-2.0"
@@ -1363,14 +1368,14 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
 }
 
 /** "Unlock · price" only when the price came from Play; otherwise just "Unlock" (never a hardcoded price). */
-private fun unlockButtonLabel(offer: BillingOfferState): String =
+internal fun unlockButtonLabel(offer: BillingOfferState): String =
     if (offer.isStoreProductReady && offer.formattedPrice.isNotBlank()) {
         "Unlock · ${offer.formattedPrice}"
     } else {
         "Unlock"
     }
 
-private fun WeeklyQuotaSnapshot.usedMinutesShown(): Int =
+internal fun WeeklyQuotaSnapshot.usedMinutesShown(): Int =
     if (usedMs <= 0L) 0 else usedMinutesRounded.coerceAtLeast(1)
 
 // ---------------------------------------------------------------------------------------------

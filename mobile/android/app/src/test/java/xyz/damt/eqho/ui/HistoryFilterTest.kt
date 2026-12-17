@@ -110,6 +110,38 @@ class HistoryFilterTest {
     }
 
     @Test
+    fun pickDatesFilterMatchesPickedCalendarDaysWestOfUtc() {
+        // The material date picker reports UTC-midnight millis for the chosen day; west of
+        // UTC those must not slip to the previous local day (regression: off-by-one range).
+        val newYork = TimeZone.getTimeZone("America/New_York")
+        val nowMillis = epochMillisUtc(2026, 12, 13, 18)
+
+        fun localEntry(text: String, day: Int) = entry(
+            Calendar.getInstance(newYork, Locale.US).apply {
+                clear()
+                set(2026, Calendar.DECEMBER, day, 12, 0, 0)
+            }.timeInMillis / 1000.0,
+            text
+        )
+
+        val dec9 = localEntry("dec 9", 9)
+        val dec10 = localEntry("dec 10", 10)
+        val dec12 = localEntry("dec 12", 12)
+        val dec13 = localEntry("dec 13", 13)
+        val all = listOf(dec9, dec10, dec12, dec13)
+
+        val filter = HistoryFilterState(
+            date = HistoryDateFilter.PICK_DATES,
+            dateRangeStartMs = epochMillisUtc(2026, 12, 10, 0),
+            dateRangeEndMs = epochMillisUtc(2026, 12, 12, 0)
+        )
+        assertEquals(
+            listOf("dec 10", "dec 12"),
+            filterHistoryEntries(all, "", filter, nowMillis, newYork).map { it.text }
+        )
+    }
+
+    @Test
     fun multiSelectLanguageFilterAndLanguageOptionExtraction() {
         val ts = epochSecondsUtc(2026, 12, 13, 12, 0)
         val entries = listOf(

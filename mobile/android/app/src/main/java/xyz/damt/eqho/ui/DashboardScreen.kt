@@ -193,40 +193,50 @@ fun DashboardScreen(
         containerColor = colors.canvas,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            // Redesigned header: wordmark + status dot, theme & settings circle buttons,
-            // and ONE 2 dp full-width gradient line (spec section 1), shared by every tab.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.canvas)
-                    .statusBarsPadding()
-            ) {
-                EqhoHeader(
-                    status = headerStatus,
-                    settingsOpen = isSettingsOpen,
-                    onToggleTheme = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        val nextTheme = if (colors.isDark) ThemeMode.LIGHT else ThemeMode.DARK
-                        onUpdateSettings { it.copy(themeMode = nextTheme) }
-                    },
-                    onOpenSettings = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        if (isSettingsOpen) {
-                            activeTab = lastPrimaryTab
-                        } else {
-                            activeTab = DashboardTab.SETTINGS
-                        }
-                    },
-                    onStatusAction = when (headerStatus) {
-                        is EqhoStatus.Problem -> failedDownloadModel?.let { model ->
-                            { onDownloadModel(model) }
-                        }
-                        is EqhoStatus.SetupNeeded -> {
-                            { selectTab(DashboardTab.DICTATE) }
-                        }
-                        else -> null
-                    }
+            if (isSettingsOpen) {
+                // Settings is its own full screen: no eqho header, only status-bar clearance.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.canvas)
+                        .statusBarsPadding()
                 )
+            } else {
+                // Redesigned header: wordmark + status dot, theme & settings circle buttons,
+                // and ONE 2 dp full-width gradient line (spec section 1), shared by every tab.
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(colors.canvas)
+                        .statusBarsPadding()
+                ) {
+                    EqhoHeader(
+                        status = headerStatus,
+                        settingsOpen = isSettingsOpen,
+                        onToggleTheme = {
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                            val nextTheme = if (colors.isDark) ThemeMode.LIGHT else ThemeMode.DARK
+                            onUpdateSettings { it.copy(themeMode = nextTheme) }
+                        },
+                        onOpenSettings = {
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                            if (isSettingsOpen) {
+                                activeTab = lastPrimaryTab
+                            } else {
+                                activeTab = DashboardTab.SETTINGS
+                            }
+                        },
+                        onStatusAction = when (headerStatus) {
+                            is EqhoStatus.Problem -> failedDownloadModel?.let { model ->
+                                { onDownloadModel(model) }
+                            }
+                            is EqhoStatus.SetupNeeded -> {
+                                { selectTab(DashboardTab.DICTATE) }
+                            }
+                            else -> null
+                        }
+                    )
+                }
             }
         }
     ) { innerPadding ->
@@ -299,7 +309,6 @@ fun DashboardScreen(
                 DashboardTab.SETTINGS -> SettingsTab(
                     settings = settings,
                     weeklyQuota = weeklyQuota,
-                    coreVersion = coreVersion,
                     offlineStorageBytes = offlineStorageBytes,
                     entitlementProvider = entitlementProvider,
                     onUpdateSettings = onUpdateSettings,
@@ -318,108 +327,110 @@ fun DashboardScreen(
                 )
             }
 
-            // Truly floating Desktop 4-tab capsule pill nav bar (General | Models | Audio | History)
-            // Aligned pixel-for-pixel with the 16dp horizontal card grid + subtle Figma/CSS-grade drop shadow.
-            val outerShape = RoundedCornerShape(28.dp)
-            val innerShape = RoundedCornerShape(23.dp)
-            val navSurfaceColor = if (colors.isDark) Color(0xFF1E2028) else colors.surface
-            val navBorderColor = if (colors.isDark) Color(0xFF393C48) else colors.borderSubtle
-            val dropShadowColor = if (colors.isDark) {
-                Color.Black.copy(alpha = 0.68f)
-            } else {
-                Color(0xFF0F172A).copy(alpha = 0.16f)
-            }
-            Box(
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
-                    .padding(horizontal = 16.dp)
-                    .padding(bottom = 14.dp)
-                    .height(54.dp)
-                    .drawBehind {
-                        val cornerPx = 28.dp.toPx()
-                        val blurPx = (if (colors.isDark) 20.dp else 16.dp).toPx()
-                        val dyPx = (if (colors.isDark) 6.dp else 5.dp).toPx()
-                        drawIntoCanvas { canvas ->
-                            val paint = Paint()
-                            val fw = paint.asFrameworkPaint()
-                            fw.isAntiAlias = true
-                            fw.color = navSurfaceColor.toArgb()
-                            fw.setShadowLayer(blurPx, 0f, dyPx, dropShadowColor.toArgb())
-                            canvas.drawRoundRect(
-                                left = 0f,
-                                top = 0f,
-                                right = size.width,
-                                bottom = size.height,
-                                radiusX = cornerPx,
-                                radiusY = cornerPx,
-                                paint = paint
-                            )
-                        }
-                    }
-                    .clip(outerShape)
-                    .background(navSurfaceColor)
-                    .border(1.dp, navBorderColor, outerShape)
-            ) {
-                Row(
+            // Truly floating Desktop 4-tab capsule pill nav bar (General | Models | Audio | History);
+            // hidden while the Settings full screen is open.
+            if (!isSettingsOpen) {
+                val outerShape = RoundedCornerShape(28.dp)
+                val innerShape = RoundedCornerShape(23.dp)
+                val navSurfaceColor = if (colors.isDark) Color(0xFF1E2028) else colors.surface
+                val navBorderColor = if (colors.isDark) Color(0xFF393C48) else colors.borderSubtle
+                val dropShadowColor = if (colors.isDark) {
+                    Color.Black.copy(alpha = 0.68f)
+                } else {
+                    Color(0xFF0F172A).copy(alpha = 0.16f)
+                }
+                Box(
                     modifier = Modifier
-                        .fillMaxSize()
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    PrimaryDesktopTabs.forEachIndexed { index, tab ->
-                        val isSelected = activeTab == tab
-                        val isFirst = index == 0
-                        val isLast = index == PrimaryDesktopTabs.lastIndex
-                        val startPad = when {
-                            isSelected && isFirst -> 16.dp
-                            isSelected -> 14.dp
-                            isFirst -> 18.dp
-                            else -> 12.dp
-                        }
-                        val endPad = when {
-                            isSelected && isLast -> 16.dp
-                            isSelected -> 14.dp
-                            isLast -> 18.dp
-                            else -> 12.dp
-                        }
-                        Row(
-                            modifier = Modifier
-                                .height(46.dp)
-                                .clip(innerShape)
-                                .background(if (isSelected) colors.accentFill else Color.Transparent)
-                                .clickable {
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    selectTab(tab)
-                                }
-                                .padding(start = startPad, end = endPad),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            if (isSelected) {
-                                when (tab) {
-                                    DashboardTab.DICTATE ->
-                                        EqhoMicIcon(tint = Color.White, size = 15.dp)
-                                    DashboardTab.MODELS ->
-                                        EqhoModelCubeIcon(tint = Color.White, size = 15.dp)
-                                    DashboardTab.TRANSCRIBE ->
-                                        EqhoWaveformIcon(tint = Color.White, size = 15.dp)
-                                    DashboardTab.HISTORY ->
-                                        EqhoHistoryClockIcon(tint = Color.White, size = 15.dp)
-                                    DashboardTab.SETTINGS -> Unit
-                                }
+                        .align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp)
+                        .padding(bottom = 14.dp)
+                        .height(54.dp)
+                        .drawBehind {
+                            val cornerPx = 28.dp.toPx()
+                            val blurPx = (if (colors.isDark) 20.dp else 16.dp).toPx()
+                            val dyPx = (if (colors.isDark) 6.dp else 5.dp).toPx()
+                            drawIntoCanvas { canvas ->
+                                val paint = Paint()
+                                val fw = paint.asFrameworkPaint()
+                                fw.isAntiAlias = true
+                                fw.color = navSurfaceColor.toArgb()
+                                fw.setShadowLayer(blurPx, 0f, dyPx, dropShadowColor.toArgb())
+                                canvas.drawRoundRect(
+                                    left = 0f,
+                                    top = 0f,
+                                    right = size.width,
+                                    bottom = size.height,
+                                    radiusX = cornerPx,
+                                    radiusY = cornerPx,
+                                    paint = paint
+                                )
                             }
-                            Text(
-                                text = tab.label,
-                                color = if (isSelected) Color.White else colors.textMuted,
-                                fontSize = 12.5.sp,
-                                letterSpacing = (-0.1).sp,
-                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false
-                            )
+                        }
+                        .clip(outerShape)
+                        .background(navSurfaceColor)
+                        .border(1.dp, navBorderColor, outerShape)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(4.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        PrimaryDesktopTabs.forEachIndexed { index, tab ->
+                            val isSelected = activeTab == tab
+                            val isFirst = index == 0
+                            val isLast = index == PrimaryDesktopTabs.lastIndex
+                            val startPad = when {
+                                isSelected && isFirst -> 16.dp
+                                isSelected -> 14.dp
+                                isFirst -> 18.dp
+                                else -> 12.dp
+                            }
+                            val endPad = when {
+                                isSelected && isLast -> 16.dp
+                                isSelected -> 14.dp
+                                isLast -> 18.dp
+                                else -> 12.dp
+                            }
+                            Row(
+                                modifier = Modifier
+                                    .height(46.dp)
+                                    .clip(innerShape)
+                                    .background(if (isSelected) colors.accentFill else Color.Transparent)
+                                    .clickable {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        selectTab(tab)
+                                    }
+                                    .padding(start = startPad, end = endPad),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                if (isSelected) {
+                                    when (tab) {
+                                        DashboardTab.DICTATE ->
+                                            EqhoMicIcon(tint = Color.White, size = 15.dp)
+                                        DashboardTab.MODELS ->
+                                            EqhoModelCubeIcon(tint = Color.White, size = 15.dp)
+                                        DashboardTab.TRANSCRIBE ->
+                                            EqhoWaveformIcon(tint = Color.White, size = 15.dp)
+                                        DashboardTab.HISTORY ->
+                                            EqhoHistoryClockIcon(tint = Color.White, size = 15.dp)
+                                        DashboardTab.SETTINGS -> Unit
+                                    }
+                                }
+                                Text(
+                                    text = tab.label,
+                                    color = if (isSelected) Color.White else colors.textMuted,
+                                    fontSize = 12.5.sp,
+                                    letterSpacing = (-0.1).sp,
+                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    maxLines = 1,
+                                    softWrap = false
+                                )
+                            }
                         }
                     }
                 }
