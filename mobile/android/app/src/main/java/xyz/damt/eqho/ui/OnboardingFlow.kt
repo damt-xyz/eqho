@@ -7,7 +7,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -16,8 +15,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +28,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
@@ -50,7 +49,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -60,7 +58,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,17 +65,18 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.PlatformTextStyle
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.R
@@ -87,12 +85,15 @@ import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
-import xyz.damt.eqho.overlay.DesktopIridescentWavePill
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.theme.LocalEqhoColors
 import java.util.Locale
 
-private const val ONBOARDING_PAGE_COUNT = 5
+/** The onboarding pages in order. STATS exists only in the play flavor. */
+internal enum class OnboardingPage { HOW, KEYBOARD, PERMISSIONS, MODEL, TRY, STATS }
+
+internal fun onboardingPages(isFoss: Boolean): List<OnboardingPage> =
+    OnboardingPage.entries.filter { !(isFoss && it == OnboardingPage.STATS) }
 
 @Composable
 fun OnboardingFlow(
@@ -116,13 +117,21 @@ fun OnboardingFlow(
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     val scope = rememberCoroutineScope()
 
-    val totalPages = if (BuildConfig.IS_FOSS) 4 else ONBOARDING_PAGE_COUNT
+    val pages = remember { onboardingPages(BuildConfig.IS_FOSS) }
+    val totalPages = pages.size
     val pagerState = rememberPagerState(
         initialPage = initialPage.coerceIn(0, totalPages - 1),
         pageCount = { totalPages }
     )
     val (readiness, refreshReadiness) = rememberSystemReadiness()
     val isOverlayRunning by EqhoOverlayService.isRunning.collectAsState()
+
+    // The system input-method picker is a dialog: it does not resume the activity,
+    // so refresh readiness whenever our window regains focus.
+    val windowFocused = LocalWindowInfo.current.isWindowFocused
+    LaunchedEffect(windowFocused) {
+        if (windowFocused) refreshReadiness()
+    }
 
     val effectiveModelKey = settings.activeModelKey.ifBlank {
         recommendedModelKey.ifBlank { models.firstOrNull()?.key.orEmpty() }
@@ -142,6 +151,11 @@ fun OnboardingFlow(
         }
     }
 
+    fun scrollTo(page: OnboardingPage) {
+        val idx = pages.indexOf(page)
+        if (idx >= 0) scope.launch { pagerState.animateScrollToPage(idx) }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -150,27 +164,25 @@ fun OnboardingFlow(
             .navigationBarsPadding()
             .imePadding()
     ) {
-        // Calm top bar: Eqho wordmark, animated pill step dots, Skip (48dp touch height)
+        // Top bar: progress dots (active one is a 22 dp pill) and Skip
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 8.dp),
+                .padding(start = 20.dp, end = 8.dp, top = 4.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            EqhoWordmark(
-                modifier = Modifier.height(22.dp),
-                contentDescription = stringResource(R.string.app_name)
-            )
-
             Row(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.semantics {
+                    contentDescription = "Step ${pagerState.currentPage + 1} of $totalPages"
+                },
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 repeat(totalPages) { idx ->
                     val isCurrent = pagerState.currentPage == idx
                     val dotWidth by animateDpAsState(
-                        targetValue = if (isCurrent) 24.dp else 8.dp,
+                        targetValue = if (isCurrent) 22.dp else 6.dp,
                         animationSpec = tween(220),
                         label = "onboardingDotWidth"
                     )
@@ -181,27 +193,23 @@ fun OnboardingFlow(
                     )
                     Box(
                         modifier = Modifier
-                            .height(8.dp)
+                            .height(6.dp)
                             .width(dotWidth)
                             .clip(CircleShape)
                             .background(dotColor)
-                            .clickable {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                scope.launch { pagerState.animateScrollToPage(idx) }
-                            }
                     )
                 }
             }
 
             Box(
                 modifier = Modifier
-                    .height(44.dp)
+                    .height(48.dp)
                     .clip(RoundedCornerShape(10.dp))
                     .clickable {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                         onFinishOnboarding(effectiveModelKey)
                     }
-                    .padding(horizontal = 10.dp),
+                    .padding(horizontal = 12.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
@@ -212,15 +220,15 @@ fun OnboardingFlow(
                 )
             }
         }
-        HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
 
-        // Vertically centered when content fits the screen; scrolls smoothly on smaller viewports.
+        // Every page is vertically centered between the top and bottom bars; scrolls on small screens.
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-        ) { page ->
+        ) { pageIndex ->
+            val page = pages[pageIndex]
             BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                 val viewportMinHeight = maxHeight
                 Column(
@@ -228,324 +236,384 @@ fun OnboardingFlow(
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
                         .heightIn(min = viewportMinHeight)
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                        .padding(horizontal = 20.dp, vertical = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically)
                 ) {
-                when (page) {
-                    0 -> PageWelcomeHero()
+                    when (page) {
+                        OnboardingPage.HOW -> PageHowItWorks(
+                            isActive = pagerState.settledPage == pageIndex
+                        )
 
-                    1 -> PageFloatingAndAutoInsert(
-                        readiness = readiness,
-                        onRefreshReadiness = refreshReadiness,
-                        onEnableFloating = {
-                            onUpdateSettings { it.copy(floatingPillEnabled = true) }
-                            EqhoOverlayService.startBubble(context)
-                        }
-                    )
+                        OnboardingPage.KEYBOARD -> PageEqhoKeyboard(
+                            readiness = readiness,
+                            isActive = pagerState.settledPage == pageIndex
+                        )
 
-                    2 -> PageLanguageAndModel(
-                        selectedLanguageCode = settings.selectedLanguageCode,
-                        effectiveModelKey = effectiveModelKey,
-                        deviceRamMb = deviceRamMb,
-                        languages = languages,
-                        models = models,
-                        downloadStates = downloadStates,
-                        onSelectLanguage = { code ->
-                            onSelectLanguage(code)
-                            // If switching to a non-English language while an English-only model is active,
-                            // smoothly move selection to the best multilingual model so user never hits a dead end.
-                            val currentModel = models.firstOrNull { it.key == effectiveModelKey }
-                            if (!code.equals("en", ignoreCase = true) && currentModel?.englishOnly == true) {
-                                onSelectModel(recommendedModelKeyForLanguage(code, deviceRamMb))
+                        OnboardingPage.PERMISSIONS -> PagePermissions(
+                            readiness = readiness,
+                            onRefreshReadiness = refreshReadiness,
+                            onEnableFloating = {
+                                onUpdateSettings { it.copy(floatingPillEnabled = true) }
+                                EqhoOverlayService.startBubble(context)
                             }
-                        },
-                        onSelectModel = onSelectModel,
-                        onDownloadModel = onDownloadModel,
-                        onCancelDownload = onCancelDownload
-                    )
+                        )
 
-                    3 -> PageTryLiveSandbox(
-                        readiness = readiness,
-                        isOverlayRunning = isOverlayRunning,
-                        effectiveModelKey = effectiveModelKey,
-                        models = models,
-                        downloadStates = downloadStates,
-                        onJumpToPermissions = {
-                            scope.launch { pagerState.animateScrollToPage(1) }
-                        },
-                        onJumpToModel = {
-                            scope.launch { pagerState.animateScrollToPage(2) }
-                        }
-                    )
+                        OnboardingPage.MODEL -> PageLanguageAndModel(
+                            selectedLanguageCode = settings.selectedLanguageCode,
+                            effectiveModelKey = effectiveModelKey,
+                            deviceRamMb = deviceRamMb,
+                            languages = languages,
+                            models = models,
+                            downloadStates = downloadStates,
+                            onSelectLanguage = { code ->
+                                onSelectLanguage(code)
+                                // If switching to a non-English language while an English-only model is active,
+                                // smoothly move selection to the best multilingual model so user never hits a dead end.
+                                val currentModel = models.firstOrNull { it.key == effectiveModelKey }
+                                if (!code.equals("en", ignoreCase = true) && currentModel?.englishOnly == true) {
+                                    onSelectModel(recommendedModelKeyForLanguage(code, deviceRamMb))
+                                }
+                            },
+                            onSelectModel = onSelectModel,
+                            onDownloadModel = onDownloadModel,
+                            onCancelDownload = onCancelDownload
+                        )
 
-                    else -> PageAnalyticsOptIn()
+                        OnboardingPage.TRY -> PageTryLiveSandbox(
+                            readiness = readiness,
+                            isOverlayRunning = isOverlayRunning,
+                            effectiveModelKey = effectiveModelKey,
+                            models = models,
+                            downloadStates = downloadStates,
+                            onJumpToPermissions = { scrollTo(OnboardingPage.PERMISSIONS) },
+                            onJumpToModel = { scrollTo(OnboardingPage.MODEL) }
+                        )
+
+                        OnboardingPage.STATS -> PageAnalyticsOptIn()
+                    }
                 }
-            }
             }
         }
 
-        // Thumb-friendly 48dp footer navigation
-        HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
-        val isAnalyticsPage = !BuildConfig.IS_FOSS && pagerState.currentPage == totalPages - 1
-        val isFossFinishPage = BuildConfig.IS_FOSS && pagerState.currentPage == totalPages - 1
-        if (isAnalyticsPage) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.canvas)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                EqhoPrimaryButton(
-                    text = "Share anonymous stats & start",
-                    onClick = {
-                        onAnalyticsOptInChanged(true)
-                        onFinishOnboarding(effectiveModelKey)
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp)
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    EqhoSecondaryButton(
-                        text = "Back",
+        // Bottom bar: always equal-width 44 dp buttons with a 10 dp gap
+        val currentPage = pages[pagerState.currentPage.coerceIn(0, totalPages - 1)]
+        val isLastPage = pagerState.currentPage == totalPages - 1
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(colors.canvas)
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val goBack: () -> Unit = {
+                scope.launch {
+                    pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
+                }
+            }
+            when {
+                currentPage == OnboardingPage.HOW -> {
+                    EqhoPrimaryButton(
+                        text = "Get started",
                         onClick = {
-                            scope.launch {
-                                pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
-                            }
+                            scope.launch { pagerState.animateScrollToPage(1.coerceAtMost(totalPages - 1)) }
                         },
-                        modifier = Modifier.height(44.dp)
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
                     )
+                }
+
+                currentPage == OnboardingPage.STATS -> {
                     EqhoSecondaryButton(
-                        text = "No thanks, keep off",
+                        text = "No thanks",
                         onClick = {
                             onAnalyticsOptInChanged(false)
                             onFinishOnboarding(effectiveModelKey)
                         },
-                        textColor = colors.textMuted,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                    )
+                    EqhoPrimaryButton(
+                        text = "Share anonymously",
+                        onClick = {
+                            onAnalyticsOptInChanged(true)
+                            onFinishOnboarding(effectiveModelKey)
+                        },
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                    )
+                }
+
+                else -> {
+                    EqhoSecondaryButton(
+                        text = "Back",
+                        onClick = goBack,
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                    )
+                    EqhoPrimaryButton(
+                        text = if (isLastPage) "Start using Eqho" else "Continue",
+                        onClick = {
+                            if (currentPage == OnboardingPage.MODEL &&
+                                settings.activeModelKey.isBlank() &&
+                                effectiveModelKey.isNotBlank()
+                            ) {
+                                onSelectModel(effectiveModelKey)
+                            }
+                            if (isLastPage) {
+                                onFinishOnboarding(effectiveModelKey)
+                            } else {
+                                scope.launch {
+                                    pagerState.animateScrollToPage(
+                                        (pagerState.currentPage + 1).coerceAtMost(totalPages - 1)
+                                    )
+                                }
+                            }
+                        },
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp)
                     )
                 }
             }
-        } else {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(colors.canvas)
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                if (pagerState.currentPage > 0) {
-                    EqhoSecondaryButton(
-                        text = "Back",
-                        onClick = {
-                            scope.launch {
-                                pagerState.animateScrollToPage((pagerState.currentPage - 1).coerceAtLeast(0))
-                            }
-                        },
-                        modifier = Modifier.height(48.dp)
-                    )
-                }
+        }
+    }
+}
 
-                EqhoPrimaryButton(
-                    text = if (isFossFinishPage) "Start using Eqho" else "Continue",
-                    onClick = {
-                        if (pagerState.currentPage == 2 &&
-                            settings.activeModelKey.isBlank() &&
-                            effectiveModelKey.isNotBlank()
-                        ) {
-                            onSelectModel(effectiveModelKey)
-                        }
-                        if (isFossFinishPage) {
-                            onFinishOnboarding(effectiveModelKey)
-                        } else {
-                            scope.launch {
-                                pagerState.animateScrollToPage(
-                                    (pagerState.currentPage + 1).coerceAtMost(totalPages - 1)
-                                )
-                            }
-                        }
-                    },
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(48.dp)
+/** Centered page title (22 sp semibold) with a muted subtitle; no orphan words. */
+@Composable
+private fun OnboardingPageHeader(
+    title: String,
+    subtitle: String?,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalEqhoColors.current
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Text(
+            text = title,
+            color = colors.text,
+            fontSize = 22.sp,
+            lineHeight = 28.sp,
+            fontWeight = FontWeight.SemiBold,
+            textAlign = TextAlign.Center,
+            style = TextStyle(lineBreak = LineBreak.Paragraph)
+        )
+        if (subtitle != null) {
+            Text(
+                text = subtitle,
+                color = colors.textMuted,
+                fontSize = 13.sp,
+                lineHeight = 19.sp,
+                textAlign = TextAlign.Center,
+                style = TextStyle(lineBreak = LineBreak.Paragraph)
+            )
+        }
+    }
+}
+
+/** Page 1: wordmark, promise and (EQ-R4B) the animated demo. */
+@Composable
+private fun ColumnScope.PageHowItWorks(isActive: Boolean) {
+    EqhoWordmark(
+        modifier = Modifier
+            .align(Alignment.CenterHorizontally)
+            .height(30.dp),
+        contentDescription = stringResource(R.string.app_name)
+    )
+    OnboardingPageHeader(
+        title = "Speak anywhere.\n100% offline.",
+        subtitle = "Tap the Eqho button above\nyour keyboard, then talk."
+    )
+}
+
+/** Page 2: the Eqho keyboard, with optional Add / Switch actions. Continue never requires it. */
+@Composable
+private fun ColumnScope.PageEqhoKeyboard(
+    readiness: SystemReadiness,
+    isActive: Boolean
+) {
+    OnboardingPageHeader(
+        title = "Or use the\nEqho keyboard",
+        subtitle = "A keyboard like the one you\nknow, with a talk button built in."
+    )
+    OnboardingKeyboardActions(readiness = readiness)
+}
+
+/** Compact optional keyboard actions that reflect whether the Eqho keyboard is enabled / in use. */
+@Composable
+internal fun OnboardingKeyboardActions(
+    readiness: SystemReadiness,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        when {
+            readiness.isImeSelected -> {
+                DoneCheckCircle(size = 18.dp)
+                Text(
+                    text = "Eqho keyboard is in use",
+                    color = colors.textMuted,
+                    fontSize = 12.sp
+                )
+            }
+
+            readiness.isImeEnabled -> {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    DoneCheckCircle(size = 18.dp)
+                    Text(text = "Added", color = colors.textMuted, fontSize = 12.sp)
+                }
+                EqhoSecondaryButton(
+                    text = "Switch keyboard",
+                    compact = true,
+                    onClick = { showInputMethodPicker(context) }
+                )
+            }
+
+            else -> {
+                EqhoSecondaryButton(
+                    text = "Add keyboard",
+                    compact = true,
+                    onClick = { openInputMethodSettings(context) }
+                )
+                Text(
+                    text = "Optional",
+                    color = colors.textSubtle,
+                    fontSize = 12.sp
                 )
             }
         }
     }
 }
 
+/** Filled accentLine circle with a check: the "done" mark of the redesign. */
 @Composable
-private fun PageWelcomeHero() {
+private fun DoneCheckCircle(size: androidx.compose.ui.unit.Dp = 22.dp) {
+    val colors = LocalEqhoColors.current
+    Box(
+        modifier = Modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(colors.accentLine),
+        contentAlignment = Alignment.Center
+    ) {
+        EqhoCheckIcon(tint = colors.canvas, size = size * 0.6f)
+    }
+}
+
+/** Uppercase 11 sp section label (Required / Optional). */
+@Composable
+private fun OnboardingGroupLabel(text: String) {
+    val colors = LocalEqhoColors.current
+    Text(
+        text = text.uppercase(Locale.ROOT),
+        color = colors.textMuted,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = 0.77.sp,
+        modifier = Modifier.padding(start = 2.dp, top = 6.dp)
+    )
+}
+
+@Composable
+private fun OnboardingCard(content: @Composable ColumnScope.() -> Unit) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(0.8.dp, colors.borderSubtle, shape),
+        shape = shape,
+        color = colors.surface
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+/** One permission row: title + helper; trailing compact action, or the done mark once granted. */
+@Composable
+private fun PermissionRow(
+    title: String,
+    helper: String,
+    granted: Boolean,
+    actionLabel: String,
+    primaryAction: Boolean,
+    onAction: () -> Unit
+) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-
-    var pulseTarget by remember { mutableFloatStateOf(0.45f) }
-    val animatedLevel by animateFloatAsState(
-        targetValue = pulseTarget,
-        animationSpec = tween(durationMillis = 360),
-        label = "welcomePillPulse"
-    )
-    LaunchedEffect(pulseTarget) {
-        if (pulseTarget > 0.5f) {
-            delay(420L)
-            pulseTarget = 0.45f
-        }
-    }
-
-    // Cohesive Hero Showcase (fits cleanly with the 3-row feature card on one single screen)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(14.dp))
-            .clip(RoundedCornerShape(14.dp))
-            .clickable {
-                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
-                pulseTarget = 0.95f
-            },
-        shape = RoundedCornerShape(14.dp),
-        color = colors.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .size(50.dp)
-                    .border(0.8.dp, colors.border, RoundedCornerShape(14.dp)),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.canvas
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    EqhoBrandMark(
-                        modifier = Modifier.size(26.dp),
-                        contentDescription = "Eqho"
-                    )
-                }
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    text = "Speak anywhere.\n100% offline.",
-                    color = colors.text,
-                    fontSize = 23.sp,
-                    lineHeight = 29.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "Private voice-to-text beside your keyboard.",
-                    color = colors.textMuted,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            DesktopIridescentWavePill(
-                bars = listOf(0.32f, 0.58f, 0.84f, 0.46f, 0.72f, 0.38f),
-                level = animatedLevel,
-                isDark = colors.isDark,
-                pillWidth = 142.dp,
-                pillHeight = 41.dp
-            )
-
-            Text(
-                text = "Tap the pill to feel it react · Swipe to continue",
-                color = colors.textSubtle,
-                fontSize = 11.sp
-            )
-        }
-    }
-
-    // Tight, cohesive 3-point overview card right below hero (zero scrolling needed)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surface
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            WelcomeFeatureRow(
-                icon = { EqhoKeyboardIcon(tint = colors.accentLine, size = 19.dp) },
-                title = "Keep your favorite keyboard",
-                subtitle = "Appears only while you are typing."
-            )
-            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-            WelcomeFeatureRow(
-                icon = { EqhoMicIcon(tint = colors.accentLine, size = 19.dp) },
-                title = "Private on your phone",
-                subtitle = "No cloud, no account, works offline."
-            )
-            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-            WelcomeFeatureRow(
-                icon = { EqhoCheckIcon(tint = colors.accentLine, size = 19.dp) },
-                title = "Live text streaming",
-                subtitle = "Words flow straight into any text box."
-            )
-        }
-    }
-}
-
-@Composable
-private fun WelcomeFeatureRow(
-    icon: @Composable () -> Unit,
-    title: String,
-    subtitle: String
-) {
-    val colors = LocalEqhoColors.current
+    // The whole row stays tappable once granted so the user can inspect or adjust anytime.
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
+            .clickable {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onAction()
+            }
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(9.dp))
-                .background(colors.surfaceTertiary),
-            contentAlignment = Alignment.Center
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            icon()
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 text = title,
                 color = colors.text,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold
+                fontWeight = FontWeight.Medium
             )
             Text(
-                text = subtitle,
+                text = helper,
                 color = colors.textMuted,
                 fontSize = 12.sp,
-                lineHeight = 16.sp
+                lineHeight = 16.sp,
+                style = TextStyle(lineBreak = LineBreak.Paragraph)
             )
+        }
+        if (granted) {
+            Row(
+                modifier = Modifier.semantics { contentDescription = "$title is on" },
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "On",
+                    color = colors.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                DoneCheckCircle(size = 20.dp)
+            }
+        } else if (primaryAction) {
+            EqhoPrimaryButton(text = actionLabel, compact = true, onClick = onAction)
+        } else {
+            EqhoSecondaryButton(text = actionLabel, compact = true, onClick = onAction)
         }
     }
 }
 
+/** Page 3: "Allow three things". */
 @Composable
-private fun PageFloatingAndAutoInsert(
+private fun PagePermissions(
     readiness: SystemReadiness,
     onRefreshReadiness: () -> Unit,
     onEnableFloating: () -> Unit
@@ -567,63 +635,58 @@ private fun PageFloatingAndAutoInsert(
         }
     }
 
-    // Auto-normalize happens inside PageLanguageAndModel; keep PageFloatingAndAutoInsert clean
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = "Activate floating dictation",
-            color = colors.text,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Grant these once so Eqho appears with your keyboard and types directly.",
-            color = colors.textMuted,
-            fontSize = 13.sp,
-            lineHeight = 18.sp
-        )
+    OnboardingPageHeader(
+        title = "Allow three things",
+        subtitle = "Once. You can change them later.",
+        modifier = Modifier.padding(bottom = 6.dp)
+    )
+
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        OnboardingGroupLabel("Required")
+        OnboardingCard {
+            PermissionRow(
+                title = "Microphone",
+                helper = "To hear you dictate",
+                granted = readiness.hasMicPermission,
+                actionLabel = "Allow",
+                primaryAction = true,
+                onAction = {
+                    if (readiness.hasMicPermission) {
+                        openAppPermissionSettings(context)
+                    } else {
+                        micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                    }
+                }
+            )
+        }
+
+        OnboardingGroupLabel("Optional")
+        OnboardingCard {
+            PermissionRow(
+                title = "Floating button",
+                helper = "Shows beside your keyboard",
+                granted = readiness.canDrawOverlays,
+                actionLabel = "Open Settings",
+                primaryAction = false,
+                onAction = { openOverlayPermissionSettings(context) }
+            )
+            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+            PermissionRow(
+                title = "Auto-Insert",
+                helper = "Types straight into the text box",
+                granted = readiness.isAccessibilityEnabled,
+                actionLabel = "Enable",
+                primaryAction = false,
+                onAction = {
+                    if (readiness.isAccessibilityEnabled) {
+                        openAccessibilitySettings(context)
+                    } else {
+                        showAccessibilityDisclosure = true
+                    }
+                }
+            )
+        }
     }
-
-    Spacer(modifier = Modifier.height(2.dp))
-
-    // Pure brand palette: Eqho Blue checkmark when active, calm neutral borders, ALWAYS interactive!
-    InteractivePermissionCard(
-        stepNumber = "1",
-        title = "Microphone access",
-        subtitle = "Captures audio locally while listening.",
-        granted = readiness.hasMicPermission,
-        actionLabel = "Allow",
-        onAction = {
-            if (readiness.hasMicPermission) {
-                openAppPermissionSettings(context)
-            } else {
-                micLauncher.launch(Manifest.permission.RECORD_AUDIO)
-            }
-        }
-    )
-
-    InteractivePermissionCard(
-        stepNumber = "2",
-        title = "Floating mic button",
-        subtitle = "Floats neatly beside your keyboard in any app.",
-        granted = readiness.canDrawOverlays,
-        actionLabel = "Open Settings",
-        onAction = { openOverlayPermissionSettings(context) }
-    )
-
-    InteractivePermissionCard(
-        stepNumber = "3",
-        title = "Auto-Insert",
-        subtitle = "Shows only while typing and inserts text directly.",
-        granted = readiness.isAccessibilityEnabled,
-        actionLabel = "Enable Eqho",
-        onAction = {
-            if (readiness.isAccessibilityEnabled) {
-                openAccessibilitySettings(context)
-            } else {
-                showAccessibilityDisclosure = true
-            }
-        }
-    )
 
     if (showAccessibilityDisclosure) {
         AccessibilityDisclosureDialog(
@@ -646,117 +709,7 @@ private fun openAppPermissionSettings(context: android.content.Context) {
     }
 }
 
-@Composable
-private fun InteractivePermissionCard(
-    stepNumber: String,
-    title: String,
-    subtitle: String,
-    granted: Boolean,
-    actionLabel: String,
-    onAction: () -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    val context = LocalContext.current
-    val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val shape = RoundedCornerShape(12.dp)
-
-    // Always calm neutral surface + thin subtle outline (ZERO loud green borders or green circles)
-    // Entire card remains clickable even after enabled so the user can inspect or adjust anytime.
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(0.8.dp, colors.borderSubtle, shape)
-            .clip(shape)
-            .clickable {
-                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                onAction()
-            },
-        shape = shape,
-        color = colors.surface
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 13.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                // Brand-pure Eqho Blue checkmark when active; subtle neutral circle when pending
-                Box(
-                    modifier = Modifier
-                        .size(28.dp)
-                        .clip(CircleShape)
-                        .background(if (granted) colors.accentFill else colors.surfaceTertiary)
-                        .border(
-                            0.8.dp,
-                            if (granted) colors.accentFill else colors.border,
-                            CircleShape
-                        ),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (granted) {
-                        EqhoCheckIcon(tint = Color.White, size = 15.dp)
-                    } else {
-                        Text(
-                            text = stepNumber,
-                            color = colors.text,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                Column(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        text = title,
-                        color = colors.text,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = subtitle,
-                        color = colors.textMuted,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-
-                if (granted) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Text(
-                            text = "Active",
-                            color = colors.accentLine,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        EqhoChevronIcon(
-                            tint = colors.textSubtle,
-                            size = 13.dp,
-                            direction = ChevronDirection.RIGHT
-                        )
-                    }
-                }
-            }
-
-            if (!granted) {
-                EqhoPrimaryButton(
-                    text = actionLabel,
-                    onClick = onAction,
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        }
-    }
-}
-
+/** Page 4: "Choose a model". */
 @Composable
 private fun PageLanguageAndModel(
     selectedLanguageCode: String,
@@ -775,6 +728,7 @@ private fun PageLanguageAndModel(
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     var showLanguageDialog by remember { mutableStateOf(false) }
     var languagesPreviewModel by remember { mutableStateOf<MobileModelInfo?>(null) }
+    var showOtherModels by rememberSaveable { mutableStateOf(false) }
 
     val isEnglishSelected = selectedLanguageCode.equals("en", ignoreCase = true)
     val selectedLanguage = remember(selectedLanguageCode, languages) {
@@ -800,323 +754,125 @@ private fun PageLanguageAndModel(
         }
     }
 
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            text = "Choose language & model",
-            color = colors.text,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Download once over Wi-Fi, then dictate offline anytime.",
-            color = colors.textMuted,
-            fontSize = 13.sp,
-            lineHeight = 18.sp
-        )
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            EqhoTagIcon(tint = colors.accentLine, size = 14.dp)
-            Text(
-                text = if (BuildConfig.IS_FOSS) {
-                    "Free & unlimited · 100% offline & private"
-                } else {
-                    "60 min/week free · 100% offline & private"
-                },
-                color = colors.textSubtle,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Normal
-            )
-        }
-    }
+    val selectedModel = visibleModels.firstOrNull { it.key == effectiveModelKey }
+        ?: visibleModels.firstOrNull { it.key == recommendedForLang }
+        ?: visibleModels.firstOrNull()
+    val otherModels = visibleModels.filter { it.key != selectedModel?.key }
 
-    // Language selector with crisp country flag (centered 2-line label, no bottom sag)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surface
-    ) {
+    OnboardingPageHeader(
+        title = "Choose a model",
+        subtitle = "Downloaded once over Wi-Fi.\nAfter that, dictation works offline.",
+        modifier = Modifier.padding(bottom = 6.dp)
+    )
+
+    OnboardingCard {
+        // Language select
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 56.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .clickable {
-                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                    showLanguageDialog = true
-                }
-                .padding(horizontal = 14.dp, vertical = 9.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
+                .padding(horizontal = 14.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            Text(
+                text = "Language",
+                color = colors.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
             Row(
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                modifier = Modifier
+                    .height(48.dp)
+                    .widthIn(max = 200.dp)
+                    .padding(vertical = 7.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(colors.surfaceTertiary)
+                    .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp))
+                    .clickable {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        showLanguageDialog = true
+                    }
+                    .padding(horizontal = 10.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                EqhoGlobeIcon(
-                    tint = colors.accentLine,
-                    size = 18.dp
+                Text(
+                    text = selectedLanguageName,
+                    color = colors.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        text = "Language",
-                        color = colors.textSubtle,
-                        fontSize = 11.sp,
-                        lineHeight = 13.sp,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                    )
-                    Text(
-                        text = selectedLanguageName,
-                        color = colors.text,
-                        fontSize = 14.sp,
-                        lineHeight = 17.sp,
-                        fontWeight = FontWeight.Medium,
-                        style = TextStyle(platformStyle = PlatformTextStyle(includeFontPadding = false))
-                    )
-                }
+                EqhoChevronIcon(
+                    tint = colors.textMuted,
+                    size = 14.dp,
+                    direction = ChevronDirection.DOWN
+                )
             }
-            EqhoChevronIcon(
-                tint = colors.textMuted,
-                size = 16.dp,
-                direction = ChevronDirection.DOWN
+        }
+
+        if (selectedModel != null) {
+            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+            OnboardingModelRow(
+                model = selectedModel,
+                progress = downloadStates[selectedModel.key]
+                    ?: ModelDownloadProgress(selectedModel.key, ModelDownloadStatus.NOT_INSTALLED),
+                isSelected = selectedModel.key == effectiveModelKey,
+                isRecommended = selectedModel.key == recommendedForLang,
+                suitabilityNote = evaluateModelLanguageSuitability(selectedLanguage, selectedModel)?.let {
+                    "Global Turbo gives cleaner results for $selectedLanguageName."
+                },
+                onSelect = { onSelectModel(selectedModel.key) },
+                onDownload = { onDownloadModel(selectedModel) },
+                onCancel = { onCancelDownload(selectedModel) },
+                onShowLanguages = { languagesPreviewModel = selectedModel }
             )
         }
-    }
 
-    // Clean model cards: compact title-row language pill, flush-left subtitle, light calm typography
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        visibleModels.forEach { model ->
-            val progress = downloadStates[model.key]
-                ?: ModelDownloadProgress(model.key, ModelDownloadStatus.NOT_INSTALLED)
-            val isSelected = model.key == effectiveModelKey
-            val isInstalled = progress.status == ModelDownloadStatus.INSTALLED
-            val isDownloading = progress.status == ModelDownloadStatus.DOWNLOADING ||
-                progress.status == ModelDownloadStatus.QUEUED
-            val isRecommended = model.key == recommendedForLang
-
-            // Inline suitability warning ONLY inside the selected card when suboptimal (NO loud top banner)
-            val inlineWarn = remember(selectedLanguage, model, isSelected) {
-                if (isSelected) evaluateModelLanguageSuitability(selectedLanguage, model) else null
-            }
-
-            val cardShape = RoundedCornerShape(12.dp)
-            val borderColor = when {
-                inlineWarn != null -> colors.warning.copy(alpha = 0.65f)
-                isSelected -> colors.accentLine.copy(alpha = 0.55f)
-                else -> colors.borderSubtle
-            }
-
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(width = 0.8.dp, color = borderColor, shape = cardShape)
-                    .clip(cardShape)
-                    .clickable {
+        if (showOtherModels) {
+            otherModels.forEach { model ->
+                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+                OnboardingModelRow(
+                    model = model,
+                    progress = downloadStates[model.key]
+                        ?: ModelDownloadProgress(model.key, ModelDownloadStatus.NOT_INSTALLED),
+                    isSelected = false,
+                    isRecommended = model.key == recommendedForLang,
+                    suitabilityNote = null,
+                    onSelect = {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                         onSelectModel(model.key)
                     },
-                shape = cardShape,
-                color = colors.surface
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 5.dp)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(17.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isSelected) colors.accentFill else Color.Transparent)
-                                    .border(
-                                        1.dp,
-                                        if (isSelected) colors.accentFill else colors.border,
-                                        CircleShape
-                                    ),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                if (isSelected) {
-                                    EqhoCheckIcon(tint = Color.White, size = 10.dp)
-                                }
-                            }
-
-                            Text(
-                                text = model.name,
-                                color = colors.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f, fill = false)
-                            )
-
-                            if (inlineWarn != null) {
-                                EqhoWarningTriangleIcon(
-                                    tint = colors.warning,
-                                    size = 13.dp
-                                )
-                            }
-
-                            val canExpandLanguages = !model.englishOnly
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(colors.surfaceTertiary)
-                                    .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(6.dp))
-                                    .then(
-                                        if (canExpandLanguages) {
-                                            Modifier.clickable {
-                                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                                languagesPreviewModel = model
-                                            }
-                                        } else {
-                                            Modifier
-                                        }
-                                    )
-                                    .padding(horizontal = 5.dp, vertical = 2.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(3.dp)
-                            ) {
-                                if (!model.englishOnly) {
-                                    EqhoGlobeIcon(
-                                        tint = colors.textMuted,
-                                        size = 10.dp
-                                    )
-                                }
-                                Text(
-                                    text = modelCompactLanguageLabel(model.key),
-                                    color = colors.textMuted,
-                                    fontSize = 10.5.sp,
-                                    fontWeight = FontWeight.Normal,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
-                                if (canExpandLanguages) {
-                                    EqhoChevronIcon(
-                                        tint = colors.textSubtle,
-                                        size = 9.dp,
-                                        direction = ChevronDirection.RIGHT
-                                    )
-                                }
-                            }
-                        }
-
-                        // Brand-cohesive badge: Desktop seal-check icon for Recommended, blue check for Installed (ZERO green)
-                        when {
-                            isRecommended -> {
-                                NeutralModelBadge(
-                                    label = "Recommended",
-                                    useSealIcon = true,
-                                    accentCheck = false,
-                                    highlight = true
-                                )
-                            }
-
-                            isInstalled -> {
-                                NeutralModelBadge(
-                                    label = "Installed",
-                                    useSealIcon = false,
-                                    accentCheck = true,
-                                    highlight = false
-                                )
-                            }
-                        }
-                    }
-
-                    // Flush-left subtitle aligned with elements below + clean right-aligned size
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = modelShortPerformanceCopy(model.key),
-                            color = colors.textMuted,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 10.dp)
-                        )
-                        Text(
-                            text = "${model.sizeMb} MB",
-                            color = colors.textSubtle,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Normal,
-                            maxLines = 1,
-                            softWrap = false
-                        )
-                    }
-
-                    // Inline quiet warning note inside the card when selected model is suboptimal for chosen language
-                    if (inlineWarn != null) {
-                        Text(
-                            text = "Global Turbo gives cleaner results for $selectedLanguageName.",
-                            color = colors.warning,
-                            fontSize = 11.sp,
-                            lineHeight = 15.sp
-                        )
-                    }
-
-                    if (isDownloading) {
-                        val nominalBytes = model.sizeMb * 1024L * 1024L
-                        val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
-                        EqhoLinearProgressBar(
-                            progressFraction = if (progress.status == ModelDownloadStatus.QUEUED) {
-                                0.06f
-                            } else {
-                                progress.progressPercent / 100f
-                            }
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = if (progress.status == ModelDownloadStatus.QUEUED) {
-                                    "Starting download…"
-                                } else {
-                                    "${progress.progressPercent}% · ${formatBytesMb(progress.downloadedBytes)} / ${formatBytesMb(totalBytes)}"
-                                },
-                                color = colors.textMuted,
-                                fontSize = 12.sp
-                            )
-                            EqhoSecondaryButton(
-                                text = "Cancel",
-                                onClick = { onCancelDownload(model) }
-                            )
-                        }
-                    } else if (isSelected && !isInstalled) {
-                        EqhoPrimaryButton(
-                            text = if (progress.status == ModelDownloadStatus.FAILED) {
-                                "Retry download"
-                            } else {
-                                "Download (${model.sizeMb} MB)"
-                            },
-                            onClick = { onDownloadModel(model) },
-                            leadingIcon = { EqhoDownloadIcon(tint = Color.White, size = 16.dp) },
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                    }
-                }
+                    onDownload = { onDownloadModel(model) },
+                    onCancel = { onCancelDownload(model) },
+                    onShowLanguages = { languagesPreviewModel = model }
+                )
             }
+        }
+    }
+
+    if (otherModels.isNotEmpty()) {
+        Box(
+            modifier = Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = if (showOtherModels) "Hide other models" else "Choose another model",
+                color = colors.accentLine,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        showOtherModels = !showOtherModels
+                    }
+                    .padding(horizontal = 12.dp, vertical = 14.dp)
+            )
         }
     }
 
@@ -1143,40 +899,404 @@ private fun PageLanguageAndModel(
     }
 }
 
+/**
+ * One model row: name + language tag (+ seal when recommended), short copy and size;
+ * trailing Download / progress / Installed. Tapping an unselected row selects it.
+ */
 @Composable
-private fun NeutralModelBadge(
-    label: String,
-    useSealIcon: Boolean,
-    accentCheck: Boolean,
-    highlight: Boolean
+private fun OnboardingModelRow(
+    model: MobileModelInfo,
+    progress: ModelDownloadProgress,
+    isSelected: Boolean,
+    isRecommended: Boolean,
+    suitabilityNote: String?,
+    onSelect: () -> Unit,
+    onDownload: () -> Unit,
+    onCancel: () -> Unit,
+    onShowLanguages: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    val shape = RoundedCornerShape(999.dp)
-    val bg = if (highlight) colors.accentFill.copy(alpha = 0.16f) else colors.surfaceTertiary
-    val border = if (highlight) colors.accentLine.copy(alpha = 0.35f) else colors.borderSubtle
-    val textColor = if (highlight) colors.accentLine else colors.textMuted
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    val isInstalled = progress.status == ModelDownloadStatus.INSTALLED
+    val isDownloading = progress.status == ModelDownloadStatus.DOWNLOADING ||
+        progress.status == ModelDownloadStatus.QUEUED
 
-    Row(
+    Column(
         modifier = Modifier
-            .clip(shape)
-            .background(bg)
-            .border(0.7.dp, border, shape)
-            .padding(horizontal = 6.dp, vertical = 2.5.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+            .fillMaxWidth()
+            .clickable(enabled = !isSelected, onClick = onSelect)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        if (useSealIcon) {
-            EqhoSealCheckIcon(tint = colors.accentLine, size = 11.dp)
-        } else if (accentCheck) {
-            EqhoCheckIcon(tint = colors.accentLine, size = 10.dp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = model.name,
+                        color = colors.text,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    val canExpandLanguages = !model.englishOnly
+                    Text(
+                        text = modelCompactLanguageLabel(model.key),
+                        color = colors.textMuted,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(colors.surfaceTertiary)
+                            .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
+                            .then(
+                                if (canExpandLanguages) {
+                                    Modifier.clickable {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        onShowLanguages()
+                                    }
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .padding(horizontal = 5.dp, vertical = 1.dp)
+                    )
+                    if (isRecommended) {
+                        Box(modifier = Modifier.semantics { contentDescription = "Recommended" }) {
+                            EqhoSealCheckIcon(tint = colors.accentLine, size = 14.dp)
+                        }
+                    }
+                }
+                Text(
+                    text = modelShortPerformanceCopy(model.key),
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    text = "${model.sizeMb} MB",
+                    color = colors.textSubtle,
+                    fontSize = 11.sp
+                )
+            }
+
+            when {
+                isInstalled -> Text(
+                    text = if (isSelected) "Installed" else "Use",
+                    color = if (isSelected) colors.textMuted else colors.accentLine,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+
+                isDownloading -> EqhoSecondaryButton(
+                    text = "Cancel",
+                    compact = true,
+                    onClick = onCancel
+                )
+
+                isSelected -> EqhoPrimaryButton(
+                    text = if (progress.status == ModelDownloadStatus.FAILED) "Retry" else "Download",
+                    compact = true,
+                    onClick = onDownload
+                )
+
+                else -> Text(
+                    text = "Select",
+                    color = colors.accentLine,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+        }
+
+        if (suitabilityNote != null) {
+            Text(
+                text = suitabilityNote,
+                color = colors.textMuted,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
+                style = TextStyle(lineBreak = LineBreak.Paragraph)
+            )
+        }
+
+        if (isDownloading) {
+            val nominalBytes = model.sizeMb * 1024L * 1024L
+            val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
+            EqhoLinearProgressBar(
+                progressFraction = if (progress.status == ModelDownloadStatus.QUEUED) {
+                    0.06f
+                } else {
+                    progress.progressPercent / 100f
+                }
+            )
+            Text(
+                text = if (progress.status == ModelDownloadStatus.QUEUED) {
+                    "Starting download…"
+                } else {
+                    "${progress.progressPercent}% · ${formatBytesMb(progress.downloadedBytes)} / ${formatBytesMb(totalBytes)}"
+                },
+                color = colors.textMuted,
+                fontSize = 12.sp
+            )
+        }
+    }
+}
+
+/** Page 5: "Try it" with three quick steps and the live scratchpad. */
+@Composable
+private fun PageTryLiveSandbox(
+    readiness: SystemReadiness,
+    isOverlayRunning: Boolean,
+    effectiveModelKey: String,
+    models: List<MobileModelInfo>,
+    downloadStates: Map<String, ModelDownloadProgress>,
+    onJumpToPermissions: () -> Unit,
+    onJumpToModel: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    var testText by rememberSaveable { mutableStateOf("") }
+
+    val anyModelInstalled = models.any {
+        downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED
+    }
+    val activeModel = models.firstOrNull { it.key == effectiveModelKey } ?: models.firstOrNull()
+
+    OnboardingPageHeader(
+        title = "Try it",
+        subtitle = "Three quick steps."
+    )
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        SandboxStepRow(number = "1", text = "Tap the box below")
+        SandboxStepRow(number = "2", text = "Tap the floating Eqho button")
+        SandboxStepRow(number = "3", text = "Say a sentence, then tap the check")
+    }
+
+    // Quiet pointer back to setup when the floating button cannot work yet (no warning colors).
+    val setupHint = when {
+        !readiness.hasMicPermission || !readiness.canDrawOverlays || !isOverlayRunning ->
+            "The floating button needs the permissions first." to onJumpToPermissions
+        !anyModelInstalled -> "Download ${activeModel?.name ?: "a model"} first." to onJumpToModel
+        else -> null
+    }
+
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(0.8.dp, colors.borderSubtle, shape),
+        shape = shape,
+        color = colors.surface
+    ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "SCRATCHPAD",
+                    color = colors.textMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.77.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = "Clear",
+                    color = colors.accentLine,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable {
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                            testText = ""
+                        }
+                        .padding(horizontal = 8.dp, vertical = 12.dp)
+                )
+            }
+            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 104.dp)
+                    .padding(14.dp)
+            ) {
+                if (testText.isEmpty()) {
+                    Text(
+                        text = "Tap to test dictation...",
+                        color = colors.textSubtle,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
+                    )
+                }
+                BasicTextField(
+                    value = testText,
+                    onValueChange = { testText = it },
+                    textStyle = TextStyle(
+                        color = colors.text,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp
+                    ),
+                    cursorBrush = SolidColor(colors.accentLine),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 76.dp)
+                )
+            }
+        }
+    }
+
+    if (setupHint != null) {
+        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text(
+                text = setupHint.first + "  Set up",
+                color = colors.textMuted,
+                fontSize = 12.sp,
+                textAlign = TextAlign.Center,
+                style = TextStyle(lineBreak = LineBreak.Paragraph),
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { setupHint.second() }
+                    .padding(horizontal = 10.dp, vertical = 15.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SandboxStepRow(
+    number: String,
+    text: String
+) {
+    val colors = LocalEqhoColors.current
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(22.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceTertiary)
+                .border(0.7.dp, colors.border, CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = number,
+                color = colors.textMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Medium
+            )
         }
         Text(
-            text = label,
-            color = textColor,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Normal,
-            maxLines = 1,
-            softWrap = false
+            text = text,
+            color = colors.text,
+            fontSize = 14.sp,
+            lineHeight = 19.sp
+        )
+    }
+}
+
+/**
+ * Page 6 (play only): explicit, optional anonymous-stats opt-in.
+ * Zero events are ever sent unless the user explicitly chooses "Share anonymously".
+ */
+@Composable
+private fun PageAnalyticsOptIn() {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+
+    OnboardingPageHeader(
+        title = "Help make Eqho better",
+        subtitle = "Optional. Anonymous, and off until you say yes.",
+        modifier = Modifier.padding(bottom = 6.dp)
+    )
+
+    OnboardingCard {
+        StatsRow(
+            title = "Shared",
+            body = "App version, phone tier, models and languages used, lengths, and unlock events."
+        )
+        HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+        StatsRow(
+            title = "Never collected",
+            body = "Audio, text, passwords, or apps."
+        )
+    }
+
+    Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        Text(
+            text = "See exactly what is sent",
+            color = colors.accentLine,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable {
+                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, BuildConfig.PRIVACY_URL.toUri())
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        )
+                    }
+                }
+                .padding(horizontal = 12.dp, vertical = 14.dp)
+        )
+    }
+}
+
+@Composable
+private fun StatsRow(title: String, body: String) {
+    val colors = LocalEqhoColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        Text(
+            text = title,
+            color = colors.text,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Medium
+        )
+        Text(
+            text = body,
+            color = colors.textMuted,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            style = TextStyle(lineBreak = LineBreak.Paragraph)
         )
     }
 }
@@ -1299,369 +1419,6 @@ internal fun ModelSupportedLanguagesDialog(
             }
         }
     )
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PageTryLiveSandbox(
-    readiness: SystemReadiness,
-    isOverlayRunning: Boolean,
-    effectiveModelKey: String,
-    models: List<MobileModelInfo>,
-    downloadStates: Map<String, ModelDownloadProgress>,
-    onJumpToPermissions: () -> Unit,
-    onJumpToModel: () -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    val context = LocalContext.current
-    var testText by rememberSaveable { mutableStateOf("") }
-    var sandboxFocused by remember { mutableStateOf(false) }
-
-    val anyModelInstalled = models.any {
-        downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED
-    }
-    val activeModel = models.firstOrNull { it.key == effectiveModelKey } ?: models.firstOrNull()
-
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(
-            text = "Try it live",
-            color = colors.text,
-            fontSize = 21.sp,
-            fontWeight = FontWeight.Bold
-        )
-        Text(
-            text = "Follow these quick steps to test offline dictation.",
-            color = colors.textMuted,
-            fontSize = 13.sp,
-            lineHeight = 18.sp
-        )
-    }
-
-    // Brand-cohesive neutral readiness chips: Eqho Blue checkmark when ready, amber (!) when attention needed
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        ReadinessChip(
-            label = "Mic",
-            ready = readiness.hasMicPermission,
-            onClick = onJumpToPermissions
-        )
-        ReadinessChip(
-            label = "Floating",
-            ready = readiness.canDrawOverlays && isOverlayRunning,
-            onClick = onJumpToPermissions
-        )
-        ReadinessChip(
-            label = "Auto-Insert",
-            ready = readiness.isAccessibilityEnabled,
-            onClick = onJumpToPermissions
-        )
-        ReadinessChip(
-            label = activeModel?.name ?: "Model",
-            ready = anyModelInstalled,
-            onClick = onJumpToModel
-        )
-    }
-
-    // Crystal-clear 4-step micro-guide
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surface
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            SandboxStepRow(number = "1", text = "Tap the text box below to open your keyboard")
-            SandboxStepRow(number = "2", text = "Tap the floating Eqho button (or Launch pill below)")
-            SandboxStepRow(number = "3", text = "Speak a short sentence")
-            SandboxStepRow(number = "4", text = "Tap ✓ on the pill to finish")
-        }
-    }
-
-    // Live interactive test scratchpad (Launch floating pill stays muted/disabled until box is tapped)
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(
-                0.8.dp,
-                if (sandboxFocused) colors.accentLine.copy(alpha = 0.55f) else colors.borderSubtle,
-                RoundedCornerShape(12.dp)
-            ),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surface
-    ) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 104.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(colors.surfaceTertiary)
-                    .border(
-                        0.8.dp,
-                        if (sandboxFocused) colors.accentLine.copy(alpha = 0.45f) else colors.borderSubtle,
-                        RoundedCornerShape(10.dp)
-                    )
-                    .padding(14.dp)
-            ) {
-                if (testText.isEmpty()) {
-                    Text(
-                        text = "1. Tap here first to open your keyboard…",
-                        color = colors.textSubtle,
-                        fontSize = 14.sp,
-                        lineHeight = 20.sp
-                    )
-                }
-                BasicTextField(
-                    value = testText,
-                    onValueChange = { testText = it },
-                    textStyle = TextStyle(
-                        color = colors.text,
-                        fontSize = 15.sp,
-                        lineHeight = 22.sp
-                    ),
-                    cursorBrush = SolidColor(colors.accentLine),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 80.dp)
-                        .onFocusChanged { focusState ->
-                            sandboxFocused = focusState.isFocused
-                        }
-                )
-            }
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                EqhoSecondaryButton(
-                    text = if (sandboxFocused) "Launch floating pill" else "Tap box above first",
-                    enabled = sandboxFocused,
-                    onClick = {
-                        when {
-                            !readiness.canDrawOverlays -> openOverlayPermissionSettings(context)
-                            !readiness.hasMicPermission -> onJumpToPermissions()
-                            else -> EqhoOverlayService.startQuickDictation(context)
-                        }
-                    },
-                    leadingIcon = {
-                        EqhoMicIcon(
-                            tint = if (sandboxFocused) colors.accentLine else colors.textSubtle,
-                            size = 16.dp
-                        )
-                    },
-                    modifier = Modifier.weight(1f)
-                )
-                if (testText.isNotEmpty()) {
-                    EqhoSecondaryButton(
-                        text = "Clear",
-                        onClick = { testText = "" }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SandboxStepRow(
-    number: String,
-    text: String
-) {
-    val colors = LocalEqhoColors.current
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(9.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .size(20.dp)
-                .clip(CircleShape)
-                .background(colors.surfaceTertiary)
-                .border(0.7.dp, colors.border, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Text(
-                text = number,
-                color = colors.accentLine,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Medium
-            )
-        }
-        Text(
-            text = text,
-            color = colors.textMuted,
-            fontSize = 12.sp,
-            lineHeight = 16.sp
-        )
-    }
-}
-
-/**
- * Page 5: Transparent, scannable, GDPR- and Play-Store-compliant explicit Analytics opt-in step.
- * Zero events are ever sent unless the user explicitly chooses "Share anonymous stats & start".
- */
-@Composable
-private fun PageAnalyticsOptIn() {
-    val colors = LocalEqhoColors.current
-    val context = LocalContext.current
-    val hapticsEnabled = LocalEqhoHapticsEnabled.current
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(14.dp)),
-        shape = RoundedCornerShape(14.dp),
-        color = colors.surface
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 20.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Surface(
-                modifier = Modifier
-                    .size(50.dp)
-                    .border(0.8.dp, colors.border, RoundedCornerShape(14.dp)),
-                shape = RoundedCornerShape(14.dp),
-                color = colors.canvas
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    EqhoChartBarIcon(tint = colors.accentLine, size = 24.dp)
-                }
-            }
-
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Text(
-                    text = "Help make Eqho better",
-                    color = colors.text,
-                    fontSize = 22.sp,
-                    fontWeight = FontWeight.Bold,
-                    textAlign = TextAlign.Center
-                )
-                Text(
-                    text = "One quick optional step. Anonymous stats help us tune offline speed and model choices on your phone.",
-                    color = colors.textMuted,
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
-                    textAlign = TextAlign.Center
-                )
-            }
-        }
-    }
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(12.dp)),
-        shape = RoundedCornerShape(12.dp),
-        color = colors.surface
-    ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            WelcomeFeatureRow(
-                icon = { EqhoChartBarIcon(tint = colors.accentLine, size = 18.dp) },
-                title = "Shared anonymously",
-                subtitle = "App version, phone memory tier and CPU type, models and languages used, dictation and file lengths and formats, whether inserting text failed, and free-limit and unlock events. Full list in the privacy policy."
-            )
-            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-            WelcomeFeatureRow(
-                icon = { EqhoShieldCheckIcon(tint = colors.accentLine, size = 18.dp) },
-                title = "Never collected",
-                subtitle = "Voice audio, transcripts, passwords, apps, or personal info."
-            )
-        }
-    }
-
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 4.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            text = "Change anytime in Settings · Data",
-            color = colors.textSubtle,
-            fontSize = 11.sp
-        )
-        Text(
-            text = stringResource(R.string.privacy_policy),
-            color = colors.accentLine,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            textDecoration = TextDecoration.Underline,
-            modifier = Modifier
-                .clickable {
-                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                    runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, BuildConfig.PRIVACY_URL.toUri())
-                        )
-                    }
-                }
-                .padding(vertical = 4.dp)
-        )
-    }
-}
-
-@Composable
-private fun ReadinessChip(
-    label: String,
-    ready: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    val context = LocalContext.current
-    val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val shape = RoundedCornerShape(999.dp)
-
-    // Strict brand monochrome surface: blue checkmark for done, amber exclamation circle for pending
-    Row(
-        modifier = Modifier
-            .height(36.dp)
-            .clip(shape)
-            .background(colors.surface)
-            .border(0.8.dp, colors.borderSubtle, shape)
-            .clickable {
-                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                onClick()
-            }
-            .padding(horizontal = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp)
-    ) {
-        if (ready) {
-            EqhoCheckIcon(tint = colors.accentLine, size = 14.dp)
-        } else {
-            EqhoWarningCircleIcon(tint = colors.warning, size = 15.dp)
-        }
-        Text(
-            text = label,
-            color = if (ready) colors.text else colors.textMuted,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false
-        )
-    }
 }
 
 @Composable
