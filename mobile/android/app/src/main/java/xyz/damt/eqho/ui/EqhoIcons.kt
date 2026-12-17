@@ -115,6 +115,10 @@ object PhosphorGlyph {
 
     // EQ-R3A (Settings list and menu pill); codepoint verified against res/font/phosphor.ttf
     const val PALETTE = "\ue6c8"
+
+    // EQ-G1 (Models screen); codepoints verified against res/font/phosphor.ttf
+    const val CHECK_CIRCLE = "\ue184"
+    const val ARROW_UP_RIGHT = "\ue092"
 }
 
 @Composable
@@ -283,6 +287,16 @@ fun EqhoWarningCircleIcon(tint: Color, modifier: Modifier = Modifier.size(16.dp)
 @Composable
 fun EqhoSealCheckIcon(tint: Color, modifier: Modifier = Modifier.size(14.dp), size: Dp = 14.dp) {
     PhIcon(glyph = PhosphorGlyph.SEAL_CHECK, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoCheckCircleIcon(tint: Color, modifier: Modifier = Modifier.size(14.dp), size: Dp = 14.dp) {
+    PhIcon(glyph = PhosphorGlyph.CHECK_CIRCLE, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoArrowUpRightIcon(tint: Color, modifier: Modifier = Modifier.size(14.dp), size: Dp = 14.dp) {
+    PhIcon(glyph = PhosphorGlyph.ARROW_UP_RIGHT, tint = tint, size = size, modifier = modifier)
 }
 
 @Composable

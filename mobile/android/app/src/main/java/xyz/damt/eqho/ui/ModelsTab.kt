@@ -9,10 +9,10 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -25,6 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -37,24 +39,19 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -72,12 +69,12 @@ import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.LocalEqhoColors
 
 /**
- * Models tab (android redesign spec section 4): no page title; two groups
- * ("English optimized", "Multilingual · 21 verified"), each a single card of
- * model rows. A row shows the title — with the `EN` chip and the recommended
- * seal — and the description at full row width, then a bottom line with the
- * size and language count on the left and the (i) button plus the main action
- * pinned to the bottom-right corner.
+ * Models tab (approved models-screen design, 2026-12-17): the model in use sits
+ * in its own outlined card at the top — check-circle + IN USE header, name, meter
+ * bars — and never repeats in the groups below. Group rows show the name (never
+ * cut), the description, a quiet left meta line ("Installed" or the language
+ * count) and the action pinned bottom-right. Sizes live ONLY inside the (i)
+ * details, together with the real model name and the "More details" link.
  */
 @Composable
 fun ModelsTab(
@@ -111,9 +108,17 @@ fun ModelsTab(
             )
         }
     }
-    val englishModels = remember(visibleModels) { visibleModels.filter { it.englishOnly } }
-    val multilingualModels = remember(visibleModels) {
-        visibleModels.filter { !it.englishOnly }
+    // The model in use gets its own card; when it is not installed (or nothing is
+    // installed at all) there is no In-use card and the model stays a normal row.
+    val inUseModel = visibleModels.firstOrNull {
+        it.key == effectiveActiveKey && downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED
+    }
+    val inUseKey = inUseModel?.key
+    val englishModels = remember(visibleModels, inUseKey) {
+        visibleModels.filter { it.englishOnly && it.key != inUseKey }
+    }
+    val multilingualModels = remember(visibleModels, inUseKey) {
+        visibleModels.filter { !it.englishOnly && it.key != inUseKey }
     }
     val recommendedForLang = remember(settings.selectedLanguageCode, deviceRamMb) {
         recommendedModelKeyForLanguage(settings.selectedLanguageCode, deviceRamMb)
@@ -138,17 +143,10 @@ fun ModelsTab(
                     if (index > 0) {
                         HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
                     }
-                    val isModelActive = effectiveActiveKey == model.key
                     ModelRow(
                         model = model,
                         deviceRamMb = deviceRamMb,
-                        isActive = isModelActive,
                         isRecommended = model.key == recommendedForLang,
-                        inlineWarning = if (isModelActive) {
-                            evaluateModelLanguageSuitability(selectedLanguage, model)
-                        } else {
-                            null
-                        },
                         progress = downloadStates[model.key]
                             ?: ModelDownloadProgress(model.key, ModelDownloadStatus.NOT_INSTALLED),
                         onUseModel = { onSelectActiveModel(model.key) },
@@ -169,8 +167,19 @@ fun ModelsTab(
             .padding(start = 16.dp, end = 16.dp, top = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        if (inUseModel != null) {
+            ModelInUseCard(
+                model = inUseModel,
+                deviceRamMb = deviceRamMb,
+                inlineWarning = evaluateModelLanguageSuitability(selectedLanguage, inUseModel),
+                onInspectLanguages = { modelPreviewLanguages = inUseModel }
+            )
+        }
         if (englishModels.isNotEmpty()) {
-            ModelGroup(label = "English optimized", groupModels = englishModels)
+            ModelGroup(
+                label = if (inUseModel?.englishOnly == true) "Other English models" else "English models",
+                groupModels = englishModels
+            )
         }
         if (multilingualModels.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
@@ -243,6 +252,52 @@ fun ModelsTab(
     }
 }
 
+/**
+ * Speed / accuracy meter ratings (1..5) for the Models screen,
+ * measured on a Snapdragon 865, 2026-12-17. Unknown keys return null and the
+ * meter bars stay hidden.
+ */
+internal fun modelSpeedAccuracyRating(modelKey: String): Pair<Int, Int>? {
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    return when (key) {
+        SherpaOnnxCatalog.PARAKEET_110M_EN -> 5 to 4
+        SherpaOnnxCatalog.MOONSHINE_BASE_EN -> 5 to 4
+        SherpaOnnxCatalog.PARAKEET_TDT_V2 -> 4 to 5
+        SherpaOnnxCatalog.PARAKEET_TDT_V3 -> 4 to 5
+        "base.en-q5" -> 3 to 3
+        "small.en-q5" -> 2 to 4
+        "small-q5" -> 2 to 3
+        "large-v3-turbo-q5" -> 1 to 5
+        else -> null
+    }
+}
+
+/** Word shown at the right end of the Speed meter. */
+internal fun modelSpeedWord(rating: Int): String = when (rating) {
+    5 -> "Very fast"
+    4 -> "Fast"
+    3 -> "Medium"
+    2 -> "Slow"
+    else -> "Very slow"
+}
+
+/** Word shown at the right end of the Accuracy meter. */
+internal fun modelAccuracyWord(rating: Int): String = when (rating) {
+    5 -> "Very high"
+    4 -> "High"
+    3 -> "Good"
+    2 -> "Fair"
+    else -> "Basic"
+}
+
+/** Quiet line under the meters: Parakeet v3 accuracy varies per language. */
+internal fun modelAccuracyLanguageNote(modelKey: String): String? =
+    if (modelKey.trim().lowercase(Locale.ROOT) == SherpaOnnxCatalog.PARAKEET_TDT_V3) {
+        "Accuracy depends on the language."
+    } else {
+        null
+    }
+
 /** Plain-language one-line description shown directly under a model title. */
 internal fun modelRowDescription(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
@@ -256,12 +311,33 @@ internal fun modelRowDescription(modelKey: String): String {
     }
 }
 
-/** Title-line chip: `EN` for English-only models; language counts live on the size line. */
-internal fun modelRowTag(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
-    "small.en-q5", "base.en-q5" -> "EN"
-    "small-q5" -> "11 languages"
-    "large-v3-turbo-q5" -> "21 languages"
-    else -> modelCompactLanguageLabel(modelKey)
+/**
+ * Title-line chip beside the name: `EN` for English-only models. Multilingual
+ * models carry no tag — their language count lives on the bottom meta line.
+ */
+internal fun modelRowTag(modelKey: String): String? {
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    val spec = SherpaOnnxCatalog.specForKey(key)
+    return when {
+        spec != null -> if (spec.englishOnly) "EN" else null
+        key == "small.en-q5" || key == "base.en-q5" || key.endsWith(".en") -> "EN"
+        else -> null
+    }
+}
+
+/**
+ * Bottom meta line of a row (and of the In-use card): the language count,
+ * written in full (`11 languages`); null for English-only models.
+ */
+internal fun modelRowLanguageCount(modelKey: String): String? {
+    if (modelRowTag(modelKey) != null) return null
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    return when (key) {
+        "small-q5" -> "11 languages"
+        "large-v3-turbo-q5" -> "21 languages"
+        SherpaOnnxCatalog.PARAKEET_TDT_V3 -> "13 languages"
+        else -> "Multilingual"
+    }
 }
 
 /** Body of the "Recommended for your phone" bubble. */
@@ -271,44 +347,69 @@ internal fun recommendedBubbleBody(modelKey: String): String = when (modelKey.tr
     else -> "Fast, great everyday accuracy, and it fits this phone\u2019s memory."
 }
 
-/** Install state of the size line (`Installed, active`, `Download failed`); null when none. */
-internal fun modelRowInstallStateSuffix(installed: Boolean, active: Boolean, failed: Boolean): String? = when {
-    installed && active -> "Installed, active"
-    installed -> "Installed"
-    failed -> "Download failed"
-    else -> null
-}
-
 /**
- * `Size` row of the details panel, directly under `Model`; the size is tucked
- * inside the (i) panel, so the row itself stays compact.
+ * `Size` line of the (i) details panel, directly under the real model name;
+ * the size is tucked inside the (i) panel, so the rows themselves stay compact.
  */
 internal fun modelDetailSizeLabel(sizeMb: Long): String = "$sizeMb MB"
 
-/**
- * `File` row of the details panel: only the file name (Whisper models) or a
- * `4 files` / `3 files` count (sherpa-onnx models) — no size repeated, no
- * internal folder path.
- */
-internal fun modelDetailFileLabel(model: MobileModelInfo): String =
-    technicalModelDetails(model).filesLabel ?: model.ggmlFilename
+private data class ModelSource(
+    val realModelName: String,
+    val huggingFaceBrowseUrl: String
+)
 
-/**
- * Language count shown on the size line, written in full (`11 languages`,
- * `13 languages`); null for English-only models, which keep the `EN` chip
- * beside the name instead.
- */
-internal fun modelRowLanguageCount(modelKey: String): String? {
-    val key = modelKey.trim().lowercase(Locale.ROOT)
-    return when {
-        key == SherpaOnnxCatalog.PARAKEET_TDT_V3 -> "13 languages"
-        SherpaOnnxCatalog.isSherpaModelKey(key) -> null
-        else -> when (key) {
-            "small-q5" -> "11 languages"
-            "large-v3-turbo-q5" -> "21 languages"
-            "small.en-q5", "base.en-q5" -> null
-            else -> "Multilingual"
-        }
+/** Real model name + Hugging Face link shown in the (i) details. */
+private fun modelSource(model: MobileModelInfo): ModelSource {
+    val key = model.key.trim().lowercase(Locale.ROOT)
+    // sherpa-onnx models (Parakeet / Moonshine)
+    when (key) {
+        SherpaOnnxCatalog.PARAKEET_110M_EN -> return ModelSource(
+            realModelName = "NVIDIA Parakeet TDT 110M",
+            huggingFaceBrowseUrl = "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8"
+        )
+        SherpaOnnxCatalog.MOONSHINE_BASE_EN -> return ModelSource(
+            realModelName = "Useful Sensors Moonshine Base",
+            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27"
+        )
+        SherpaOnnxCatalog.PARAKEET_TDT_V2 -> return ModelSource(
+            realModelName = "NVIDIA Parakeet TDT 0.6B v2",
+            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+        )
+        SherpaOnnxCatalog.PARAKEET_TDT_V3 -> return ModelSource(
+            realModelName = "NVIDIA Parakeet TDT 0.6B v3",
+            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+        )
+    }
+
+    val browseUrl = "https://huggingface.co/ggerganov/whisper.cpp/blob/main/${model.ggmlFilename}"
+    return when (model.key) {
+        "small.en-q5" -> ModelSource("OpenAI Whisper small.en (Q5)", browseUrl)
+        "base.en-q5" -> ModelSource("OpenAI Whisper base.en (Q5)", browseUrl)
+        "small-q5" -> ModelSource("OpenAI Whisper small (Q5)", browseUrl)
+        "large-v3-turbo-q5" -> ModelSource("OpenAI Whisper large-v3-turbo (Q5)", browseUrl)
+        else -> ModelSource(model.name, browseUrl)
+    }
+}
+
+/** Small quiet chip beside a model name (`EN`); 10 sp semibold on surfaceTertiary. */
+@Composable
+private fun ModelTagChip(text: String) {
+    val colors = LocalEqhoColors.current
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(5.dp))
+            .background(colors.surfaceTertiary)
+            .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
+            .padding(horizontal = 6.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = text,
+            color = colors.textMuted,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 
@@ -336,57 +437,9 @@ private fun ModelTextLink(
 }
 
 /**
- * Bottom line of a model row, on the left of the (i) button and the action:
- * size, the tappable language count, and the install state, e.g.
- * "547 MB · 21 languages · Installed, active". Wraps between segments at
- * narrow widths or large fonts; segments never break internally, so the
- * last line is never a single orphan word.
- */
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun ModelSizeLine(
-    sizeMb: Long,
-    languageCount: String?,
-    installState: String?,
-    failed: Boolean,
-    onInspectLanguages: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = LocalEqhoColors.current
-    val color = if (failed) colors.error else colors.textSubtle
-    FlowRow(modifier = modifier) {
-        Text(
-            text = "$sizeMb MB",
-            color = color,
-            fontSize = 11.5.sp,
-            maxLines = 1,
-            softWrap = false
-        )
-        if (languageCount != null) {
-            ModelLanguageCountText(
-                text = "· $languageCount",
-                a11yLabel = languageCount,
-                color = color,
-                onClick = onInspectLanguages
-            )
-        }
-        if (installState != null) {
-            Text(
-                text = "· $installState",
-                color = color,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
-    }
-}
-
-/**
- * Tappable language-count text on the size line; it opens the
- * supported-languages dialog. The touch area is a full 48 dp tall centered on
- * the text and extends past the layout bounds, so the compact row height
- * never grows to fit it.
+ * Tappable language-count text; it opens the supported-languages dialog. The
+ * touch area is a full 48 dp tall centered on the text and extends past the
+ * layout bounds, so the compact row height never grows to fit it.
  */
 @Composable
 private fun ModelLanguageCountText(
@@ -436,7 +489,163 @@ private fun ModelLanguageCountText(
 }
 
 /**
- * Quiet (i) button that toggles the technical details panel; accentLine while open.
+ * "More details" link with the arrow-up-right glyph; the same 48 dp touch
+ * target trick as the language count, so the quiet panel stays compact.
+ */
+@Composable
+private fun ModelMoreDetailsLink(
+    text: String,
+    color: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    Layout(
+        content = {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier.clearAndSetSemantics { }
+            ) {
+                Text(
+                    text = text,
+                    color = color,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    softWrap = false
+                )
+                EqhoArrowUpRightIcon(tint = color, size = 13.dp)
+            }
+            Box(
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClickLabel = "More details") {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        onClick()
+                    }
+                    .semantics { contentDescription = "More details" }
+            )
+        }
+    ) { measurables, constraints ->
+        val label = measurables[0].measure(constraints)
+        val touchTarget = 48.dp.roundToPx()
+        val touchArea = measurables[1].measure(
+            Constraints(
+                minWidth = label.width,
+                maxWidth = label.width,
+                minHeight = touchTarget,
+                maxHeight = touchTarget
+            )
+        )
+        layout(label.width, label.height) {
+            touchArea.placeRelative(0, (label.height - touchTarget) / 2)
+        }
+    }
+}
+
+/**
+ * Quiet (i) details shown inside the card/row: line 1 the real model name,
+ * line 2 the size at the left and the "More details" Hugging Face link at the
+ * right. No divider, no licence/format/file rows — licences stay in Settings
+ * > Open-source licences.
+ */
+@Composable
+private fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modifier) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val source = modelSource(model)
+    // Slightly muted accent: accentLine blended 78/22 toward textMuted.
+    val linkColor = lerp(colors.accentLine, colors.textMuted, 0.22f)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(1.dp)
+    ) {
+        Text(
+            text = source.realModelName,
+            color = colors.textMuted,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            style = TextStyle(lineBreak = LineBreak.Paragraph)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = modelDetailSizeLabel(model.sizeMb),
+                color = colors.textSubtle,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.weight(1f)
+            )
+            ModelMoreDetailsLink(
+                text = "More details",
+                color = linkColor,
+                onClick = {
+                    runCatching {
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, source.huggingFaceBrowseUrl.toUri())
+                        )
+                    }
+                }
+            )
+        }
+    }
+}
+
+/**
+ * One meter line of the In-use card: label, five segments, word. Each filled
+ * segment takes ONE step of the accentFill -> accentLine gradient (never a full
+ * gradient inside a single segment); empty segments stay surfaceTertiary.
+ */
+@Composable
+private fun ModelMeterRow(label: String, rating: Int, word: String) {
+    val colors = LocalEqhoColors.current
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(
+            text = label,
+            color = colors.textMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.width(70.dp)
+        )
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(3.dp)
+        ) {
+            repeat(5) { step ->
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(5.dp)
+                        .clip(RoundedCornerShape(2.5.dp))
+                        .background(
+                            if (step < rating) {
+                                lerp(colors.accentFill, colors.accentLine, step / 4f)
+                            } else {
+                                colors.surfaceTertiary
+                            }
+                        )
+                )
+            }
+        }
+        Text(
+            text = word,
+            color = colors.text,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+/**
+ * Quiet (i) button that toggles the details panel; accentLine while open.
  */
 @Composable
 private fun ModelInfoButton(isOpen: Boolean, onClick: () -> Unit) {
@@ -458,13 +667,193 @@ private fun ModelInfoButton(isOpen: Boolean, onClick: () -> Unit) {
     }
 }
 
+/** Small accent "Use" button (accentFill container) that activates a model. */
+@Composable
+private fun ModelUseButton(text: String, onClick: () -> Unit) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    Button(
+        onClick = {
+            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+            onClick()
+        },
+        modifier = Modifier
+            .defaultMinSize(minWidth = 48.dp, minHeight = 34.dp),
+        shape = RoundedCornerShape(10.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = colors.accentFill,
+            contentColor = Color.White
+        ),
+        contentPadding = PaddingValues(
+            horizontal = 14.dp,
+            vertical = 4.dp
+        ),
+        elevation = ButtonDefaults.elevatedButtonElevation(0.dp, 0.dp, 0.dp)
+    ) {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
+
+/**
+ * The model in use: its own outlined card at the top of the tab, never
+ * repeated in the groups below. Faint accent outline, check-circle + IN USE
+ * header with the (i) at the top right, name + tag, description, and the
+ * Speed / Accuracy meters (hidden for unknown models).
+ */
+@Composable
+private fun ModelInUseCard(
+    model: MobileModelInfo,
+    deviceRamMb: Long,
+    inlineWarning: ModelLanguageWarning?,
+    onInspectLanguages: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    var showModelDetails by remember(model.key) { mutableStateOf(false) }
+    val rating = modelSpeedAccuracyRating(model.key)
+    val languageCount = modelRowLanguageCount(model.key)
+
+    val shape = RoundedCornerShape(12.dp)
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, colors.accentLine.copy(alpha = 0.55f), shape),
+        shape = shape,
+        color = colors.surface
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            // Header: check-circle + IN USE, with the (i) at the top right.
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    EqhoCheckCircleIcon(tint = colors.accentLine, size = 14.dp)
+                    Text(
+                        text = "IN USE",
+                        color = colors.accentLine,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.8.sp
+                    )
+                }
+                ModelInfoButton(
+                    isOpen = showModelDetails,
+                    onClick = { showModelDetails = !showModelDetails }
+                )
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(top = 6.dp)
+            ) {
+                Text(
+                    text = model.name,
+                    color = colors.text,
+                    fontSize = 19.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                modelRowTag(model.key)?.let { ModelTagChip(it) }
+            }
+
+            Text(
+                text = modelRowDescription(model.key),
+                color = colors.textMuted,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                style = TextStyle(lineBreak = LineBreak.Paragraph),
+                modifier = Modifier.padding(top = 1.dp)
+            )
+
+            if (rating != null) {
+                Column(
+                    modifier = Modifier.padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    ModelMeterRow(
+                        label = "Speed",
+                        rating = rating.first,
+                        word = modelSpeedWord(rating.first)
+                    )
+                    ModelMeterRow(
+                        label = "Accuracy",
+                        rating = rating.second,
+                        word = modelAccuracyWord(rating.second)
+                    )
+                }
+                modelAccuracyLanguageNote(model.key)?.let { note ->
+                    Text(
+                        text = note,
+                        color = colors.textSubtle,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
+
+            // Multilingual models keep their tappable language count on the card.
+            if (languageCount != null) {
+                Box(modifier = Modifier.padding(top = 4.dp)) {
+                    ModelLanguageCountText(
+                        text = languageCount,
+                        a11yLabel = languageCount,
+                        color = colors.textSubtle,
+                        onClick = onInspectLanguages
+                    )
+                }
+            }
+
+            if (deviceRamMb < model.ramRequirementMb) {
+                Text(
+                    text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
+                    color = colors.textMuted,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+
+            if (inlineWarning != null) {
+                Text(
+                    text = inlineWarning.body,
+                    color = colors.error,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    style = TextStyle(lineBreak = LineBreak.Paragraph),
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+
+            AnimatedVisibility(visible = showModelDetails) {
+                ModelDetailsPanel(model = model, modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+    }
+}
+
 @Composable
 private fun ModelRow(
     model: MobileModelInfo,
     deviceRamMb: Long,
-    isActive: Boolean,
     isRecommended: Boolean,
-    inlineWarning: ModelLanguageWarning?,
     progress: ModelDownloadProgress,
     onUseModel: () -> Unit,
     onDownload: () -> Unit,
@@ -482,39 +871,14 @@ private fun ModelRow(
     val isDownloading = progress.status == ModelDownloadStatus.DOWNLOADING || isQueued
     val isFailed = progress.status == ModelDownloadStatus.FAILED
 
-    val nominalBytes = model.sizeMb * 1024L * 1024L
-    val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
-
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .then(
-                if (isActive) {
-                    // Faint accent outline marking the model in use: 1 dp stroke,
-                    // 45% alpha, inset 3 dp so it clears the card border and dividers.
-                    // drawBehind consumes no layout, so inactive rows are unchanged.
-                    Modifier
-                        .drawBehind {
-                            val insetPx = 3.dp.toPx()
-                            drawRoundRect(
-                                color = colors.accentLine.copy(alpha = 0.45f),
-                                topLeft = Offset(insetPx, insetPx),
-                                size = Size(size.width - insetPx * 2, size.height - insetPx * 2),
-                                cornerRadius = CornerRadius(10.dp.toPx()),
-                                style = Stroke(width = 1.dp.toPx())
-                            )
-                        }
-                        .semantics { selected = true }
-                } else {
-                    Modifier
-                }
-            )
             .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        // Title line, full row width: the name (tap shows the technical details)
-        // wraps when needed and is never ellipsized or clipped; only the `EN` chip
-        // and the recommended seal sit beside it.
+        // Title line: the name (tap shows the details) wraps when needed and is
+        // never cut; the tag, the recommended seal and the (i) sit beside it.
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -524,7 +888,7 @@ private fun ModelRow(
                 text = model.name,
                 color = colors.text,
                 fontSize = 15.sp,
-                fontWeight = FontWeight.Medium,
+                fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .weight(1f, fill = false)
                     .clickable(
@@ -536,24 +900,7 @@ private fun ModelRow(
                         showModelDetails = !showModelDetails
                     }
             )
-            if (model.englishOnly) {
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(5.dp))
-                        .background(colors.surfaceTertiary)
-                        .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
-                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        text = modelRowTag(model.key),
-                        color = colors.textMuted,
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        softWrap = false
-                    )
-                }
-            }
+            modelRowTag(model.key)?.let { ModelTagChip(it) }
             if (isRecommended) {
                 Box(
                     modifier = Modifier
@@ -575,17 +922,26 @@ private fun ModelRow(
                     }
                 }
             }
+            ModelInfoButton(
+                isOpen = showModelDetails,
+                onClick = { showModelDetails = !showModelDetails }
+            )
         }
 
         Text(
             text = modelRowDescription(model.key),
             color = colors.textMuted,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
+            fontSize = 12.5.sp,
+            lineHeight = 17.sp,
             style = TextStyle(lineBreak = LineBreak.Paragraph)
         )
 
-        // While downloading, the progress bar takes its own line above the bottom line.
+        // Quiet details inside the row: real model name, size, Hugging Face link.
+        AnimatedVisibility(visible = showModelDetails) {
+            ModelDetailsPanel(model = model, modifier = Modifier.padding(top = 8.dp))
+        }
+
+        // While downloading, the progress bar takes its own line above the action line.
         if (isDownloading) {
             ModelThinProgress(
                 fraction = if (isQueued) 0.02f else progress.progressPercent / 100f,
@@ -593,63 +949,61 @@ private fun ModelRow(
             )
         }
 
-        // Bottom line: meta text on the left (wraps under itself when long), then
-        // the (i) button and the main action in the bottom-right corner.
+        // Bottom line: quiet meta on the left ("Installed", the language count or
+        // the progress percent), the action pinned to the bottom-right corner.
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.Bottom
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            if (isDownloading) {
-                Text(
-                    text = if (isQueued) {
-                        "Queued…"
-                    } else {
-                        "${progress.progressPercent}% of ${formatBytesMb(totalBytes)}"
-                    },
+            when {
+                isDownloading -> Text(
+                    text = if (isQueued) "Queued…" else "${progress.progressPercent}%",
                     color = colors.textSubtle,
                     fontSize = 11.5.sp,
                     modifier = Modifier.weight(1f)
                 )
-            } else {
-                ModelSizeLine(
-                    sizeMb = model.sizeMb,
-                    languageCount = modelRowLanguageCount(model.key),
-                    installState = modelRowInstallStateSuffix(isInstalled, isActive, isFailed),
-                    failed = isFailed,
-                    onInspectLanguages = onInspectLanguages,
+                isFailed -> Text(
+                    text = "Download failed",
+                    color = colors.error,
+                    fontSize = 11.5.sp,
                     modifier = Modifier.weight(1f)
                 )
+                isInstalled && modelRowLanguageCount(model.key) == null -> Text(
+                    text = "Installed",
+                    color = colors.textSubtle,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                else -> {
+                    val count = modelRowLanguageCount(model.key)
+                    if (count == null) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    } else {
+                        Box(modifier = Modifier.weight(1f)) {
+                            ModelLanguageCountText(
+                                text = count,
+                                a11yLabel = count,
+                                color = colors.textSubtle,
+                                onClick = onInspectLanguages
+                            )
+                        }
+                    }
+                }
             }
-
-            ModelInfoButton(
-                isOpen = showModelDetails,
-                onClick = { showModelDetails = !showModelDetails }
-            )
 
             when {
                 isDownloading -> ModelTextLink(text = "Cancel", onClick = onCancel, color = colors.textMuted)
-                isInstalled && isActive -> ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                isFailed -> EqhoSecondaryButton(text = "Retry", onClick = onDownload, compact = true)
                 isInstalled -> Row(verticalAlignment = Alignment.CenterVertically) {
                     ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
                     Spacer(modifier = Modifier.width(2.dp))
-                    EqhoSecondaryButton(text = "Use", onClick = onUseModel, compact = true)
+                    ModelUseButton(text = "Use", onClick = onUseModel)
                 }
-                isFailed -> EqhoSecondaryButton(text = "Try again", onClick = onDownload, compact = true)
                 else -> EqhoSecondaryButton(text = "Download", onClick = onDownload, compact = true)
             }
         }
 
-        if (inlineWarning != null) {
-            Text(
-                text = inlineWarning.body,
-                color = colors.error,
-                fontSize = 11.5.sp,
-                lineHeight = 15.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph),
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
         if (deviceRamMb < model.ramRequirementMb) {
             Text(
                 text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
@@ -657,54 +1011,6 @@ private fun ModelRow(
                 fontSize = 11.5.sp,
                 modifier = Modifier.padding(top = 2.dp)
             )
-        }
-
-        // Expandable technical details (tap the name or the (i) button): weights, file, Hugging Face link.
-        AnimatedVisibility(visible = showModelDetails) {
-            val techMeta = technicalModelDetails(model)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(colors.surfaceTertiary)
-                    .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(8.dp))
-                    .padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalArrangement = Arrangement.spacedBy(5.dp)
-            ) {
-                Text(
-                    text = "MODEL DETAILS",
-                    color = colors.textSubtle,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.6.sp
-                )
-                ModelDetailRow(label = "Model", value = techMeta.realModelName)
-                ModelDetailRow(label = "Size", value = modelDetailSizeLabel(model.sizeMb))
-                ModelDetailRow(label = "Format", value = techMeta.formatAndEngine)
-                ModelDetailRow(label = "File", value = modelDetailFileLabel(model))
-                techMeta.licence?.let { ModelDetailRow(label = "Licence", value = it) }
-                Spacer(modifier = Modifier.height(2.dp))
-                HorizontalDivider(thickness = 0.6.dp, color = colors.borderSubtle)
-                Text(
-                    text = "View on Hugging Face ↗",
-                    color = colors.accentLine,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    textDecoration = TextDecoration.Underline,
-                    modifier = Modifier
-                        .heightIn(min = 40.dp)
-                        .clickable {
-                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                            runCatching {
-                                context.startActivity(
-                                    Intent(Intent.ACTION_VIEW, techMeta.huggingFaceBrowseUrl.toUri())
-                                )
-                            }
-                        }
-                        .padding(vertical = 10.dp)
-                )
-            }
         }
     }
 }
@@ -772,113 +1078,5 @@ private fun RecommendedBubble(body: String, onDismiss: () -> Unit) {
                 )
             }
         }
-    }
-}
-
-private data class TechnicalModelDetails(
-    val realModelName: String,
-    val formatAndEngine: String,
-    val huggingFaceBrowseUrl: String,
-    val licence: String? = null,
-    val filesLabel: String? = null
-)
-
-private fun technicalModelDetails(model: MobileModelInfo): TechnicalModelDetails {
-    val key = model.key.trim().lowercase(Locale.ROOT)
-    // sherpa-onnx models (Parakeet / Moonshine)
-    when (key) {
-        SherpaOnnxCatalog.PARAKEET_110M_EN -> return TechnicalModelDetails(
-            realModelName = "NVIDIA Parakeet TDT 110M (INT8 ONNX)",
-            formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
-            huggingFaceBrowseUrl = "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8",
-            licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
-            filesLabel = "${model.onnxFiles.size} files"
-        )
-        SherpaOnnxCatalog.MOONSHINE_BASE_EN -> return TechnicalModelDetails(
-            realModelName = "Useful Sensors Moonshine Base EN",
-            formatAndEngine = "ONNX quantized (.ort) · sherpa-onnx (offline)",
-            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27",
-            licence = "Moonshine model: MIT · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
-            filesLabel = "${model.onnxFiles.size} files"
-        )
-        SherpaOnnxCatalog.PARAKEET_TDT_V2 -> return TechnicalModelDetails(
-            realModelName = "NVIDIA Parakeet TDT 0.6B v2 (INT8 ONNX)",
-            formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
-            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
-            licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
-            filesLabel = "${model.onnxFiles.size} files"
-        )
-        SherpaOnnxCatalog.PARAKEET_TDT_V3 -> return TechnicalModelDetails(
-            realModelName = "NVIDIA Parakeet TDT 0.6B v3 (INT8 ONNX)",
-            formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
-            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-            licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
-            filesLabel = "${model.onnxFiles.size} files"
-        )
-    }
-
-    val browseUrl = "https://huggingface.co/ggerganov/whisper.cpp/blob/main/${model.ggmlFilename}"
-    return when (model.key) {
-        "small.en-q5" -> TechnicalModelDetails(
-            realModelName = "OpenAI Whisper small.en (Q5)",
-            formatAndEngine = "GGML Q5 quantized · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl,
-            licence = "MIT"
-        )
-
-        "base.en-q5" -> TechnicalModelDetails(
-            realModelName = "OpenAI Whisper base.en (Q5)",
-            formatAndEngine = "GGML Q5 quantized · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl,
-            licence = "MIT"
-        )
-
-        "small-q5" -> TechnicalModelDetails(
-            realModelName = "OpenAI Whisper small (Q5)",
-            formatAndEngine = "GGML Q5 quantized · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl,
-            licence = "MIT"
-        )
-
-        "large-v3-turbo-q5" -> TechnicalModelDetails(
-            realModelName = "OpenAI Whisper large-v3-turbo (Q5)",
-            formatAndEngine = "GGML Q5 quantized · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl,
-            licence = "MIT"
-        )
-
-        else -> TechnicalModelDetails(
-            realModelName = model.name,
-            formatAndEngine = "GGML · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl
-        )
-    }
-}
-
-@Composable
-private fun ModelDetailRow(
-    label: String,
-    value: String
-) {
-    val colors = LocalEqhoColors.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.Top
-    ) {
-        Text(
-            text = label,
-            color = colors.textSubtle,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.size(width = 48.dp, height = 16.dp)
-        )
-        Text(
-            text = value,
-            color = colors.text,
-            fontSize = 11.sp,
-            lineHeight = 16.sp,
-            modifier = Modifier.weight(1f)
-        )
     }
 }

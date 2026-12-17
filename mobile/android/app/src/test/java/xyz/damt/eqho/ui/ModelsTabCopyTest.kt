@@ -1,32 +1,44 @@
 package xyz.damt.eqho.ui
 
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 
 class ModelsTabCopyTest {
 
     @Test
-    fun installStateSuffixMatchesTheDesign() {
-        assertNull(modelRowInstallStateSuffix(installed = false, active = false, failed = false))
-        assertEquals("Installed", modelRowInstallStateSuffix(installed = true, active = false, failed = false))
-        assertEquals("Installed, active", modelRowInstallStateSuffix(installed = true, active = true, failed = false))
-        assertEquals("Download failed", modelRowInstallStateSuffix(installed = false, active = false, failed = true))
+    fun tagsMatchTheDesign() {
+        assertEquals("EN", modelRowTag("small.en-q5"))
+        assertEquals("EN", modelRowTag("base.en-q5"))
+        assertEquals("EN", modelRowTag(SherpaOnnxCatalog.PARAKEET_110M_EN))
+        assertEquals("EN", modelRowTag(SherpaOnnxCatalog.MOONSHINE_BASE_EN))
+        assertEquals("EN", modelRowTag(SherpaOnnxCatalog.PARAKEET_TDT_V2))
+        assertNull(modelRowTag("small-q5"))
+        assertNull(modelRowTag("large-v3-turbo-q5"))
+        assertNull(modelRowTag(SherpaOnnxCatalog.PARAKEET_TDT_V3))
     }
 
     @Test
-    fun tagsAndDescriptionsMatchTheDesign() {
-        assertEquals("EN", modelRowTag("small.en-q5"))
-        assertEquals("11 languages", modelRowTag("small-q5"))
-        assertEquals("21 languages", modelRowTag("large-v3-turbo-q5"))
+    fun languageCountsMoveToTheMetaLine() {
+        assertEquals("11 languages", modelRowLanguageCount("small-q5"))
+        assertEquals("21 languages", modelRowLanguageCount("large-v3-turbo-q5"))
+        assertEquals("13 languages", modelRowLanguageCount(SherpaOnnxCatalog.PARAKEET_TDT_V3))
+        assertNull(modelRowLanguageCount("small.en-q5"))
+        assertNull(modelRowLanguageCount("base.en-q5"))
+        assertNull(modelRowLanguageCount(SherpaOnnxCatalog.PARAKEET_110M_EN))
+        assertNull(modelRowLanguageCount(SherpaOnnxCatalog.PARAKEET_TDT_V2))
+    }
+
+    @Test
+    fun descriptionsMatchTheDesign() {
         assertEquals("Fast, great everyday accuracy", modelRowDescription("small.en-q5"))
         assertEquals("Best accuracy, needs a newer phone", modelRowDescription("large-v3-turbo-q5"))
     }
 
     @Test
-    fun detailsPanelShowsTheSizeRowForAllEightModels() {
+    fun detailsPanelShowsTheSizeLineForAllEightModels() {
         val models = curateVerifiedMobileModels(
             rawModels = emptyList(),
             deviceRamMb = 8192,
@@ -40,30 +52,18 @@ class ModelsTabCopyTest {
     }
 
     @Test
-    fun detailsPanelFileRowShowsOnlyTheFileNameOrCount() {
-        val whisperModels = curateVerifiedMobileModels(
+    fun everyCuratedModelCarriesAMeterRating() {
+        val models = curateVerifiedMobileModels(
             rawModels = emptyList(),
             deviceRamMb = 8192,
             includeSherpaModels = false
-        )
-        whisperModels.forEach { model ->
-            val file = modelDetailFileLabel(model)
-            assertEquals(model.ggmlFilename, file)
-            assertFalse(file.contains('/'))
-            assertFalse(file.contains("MB"))
-        }
-
-        val expectedCounts = mapOf(
-            SherpaOnnxCatalog.PARAKEET_110M_EN to "4 files",
-            SherpaOnnxCatalog.MOONSHINE_BASE_EN to "3 files",
-            SherpaOnnxCatalog.PARAKEET_TDT_V2 to "4 files",
-            SherpaOnnxCatalog.PARAKEET_TDT_V3 to "4 files"
-        )
-        SherpaOnnxCatalog.modelSpecs().forEach { model ->
-            val file = modelDetailFileLabel(model)
-            assertEquals(expectedCounts[model.key], file)
-            assertFalse(file.contains('/'))
-            assertFalse(file.contains("MB"))
+        ) + SherpaOnnxCatalog.modelSpecs()
+        assertEquals(8, models.size)
+        models.forEach { model ->
+            val rating = modelSpeedAccuracyRating(model.key)
+            requireNotNull(rating) { "No rating for ${model.key}" }
+            assertTrue(rating.first in 1..5)
+            assertTrue(rating.second in 1..5)
         }
     }
 }
