@@ -14,9 +14,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -33,14 +35,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.core.net.toUri
+import java.util.Locale
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
@@ -48,6 +60,12 @@ import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.LocalEqhoColors
 
+/**
+ * Models tab (android redesign spec section 4): no page title; two groups
+ * ("English optimized", "Multilingual · 21 verified"), each a single card of
+ * model rows. A row shows title + tags, the description under it and the size
+ * at the bottom; the action sits at the right, nearest the thumb.
+ */
 @Composable
 fun ModelsTab(
     settings: EqhoSettings,
@@ -63,8 +81,6 @@ fun ModelsTab(
     onDeleteModel: (MobileModelInfo) -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    @Suppress("UNUSED_VARIABLE")
-    val unusedStorageBytes = offlineStorageBytes
     var modelPendingDelete by remember { mutableStateOf<MobileModelInfo?>(null) }
     var modelPreviewLanguages by remember { mutableStateOf<MobileModelInfo?>(null) }
 
@@ -78,6 +94,46 @@ fun ModelsTab(
         languages.firstOrNull { it.code.equals(settings.selectedLanguageCode, ignoreCase = true) }
     }
 
+    @Composable
+    fun ModelGroup(label: String, groupModels: List<MobileModelInfo>) {
+        EqhoSectionLabel(text = label, modifier = Modifier.padding(top = 4.dp, bottom = 0.dp))
+        val shape = RoundedCornerShape(12.dp)
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .border(0.8.dp, colors.borderSubtle, shape),
+            shape = shape,
+            color = colors.surface
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                groupModels.forEachIndexed { index, model ->
+                    if (index > 0) {
+                        HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+                    }
+                    val isModelActive = effectiveActiveKey == model.key
+                    ModelRow(
+                        model = model,
+                        deviceRamMb = deviceRamMb,
+                        isActive = isModelActive,
+                        isRecommended = model.key == recommendedForLang,
+                        inlineWarning = if (isModelActive) {
+                            evaluateModelLanguageSuitability(selectedLanguage, model)
+                        } else {
+                            null
+                        },
+                        progress = downloadStates[model.key]
+                            ?: ModelDownloadProgress(model.key, ModelDownloadStatus.NOT_INSTALLED),
+                        onUseModel = { onSelectActiveModel(model.key) },
+                        onDownload = { onDownloadModel(model) },
+                        onCancel = { onCancelDownload(model) },
+                        onRequestDelete = { modelPendingDelete = model },
+                        onInspectLanguages = { modelPreviewLanguages = model }
+                    )
+                }
+            }
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -86,51 +142,21 @@ fun ModelsTab(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         if (englishModels.isNotEmpty()) {
-            EqhoSectionLabel(text = "English Optimized", modifier = Modifier.padding(bottom = 0.dp))
-            englishModels.forEach { model ->
-                val isModelActive = effectiveActiveKey == model.key
-                val inlineWarn = if (isModelActive) evaluateModelLanguageSuitability(selectedLanguage, model) else null
-                DesktopStyleModelCard(
-                    model = model,
-                    deviceRamMb = deviceRamMb,
-                    isActive = isModelActive,
-                    isRecommended = model.key == recommendedForLang,
-                    inlineWarning = inlineWarn,
-                    progress = downloadStates[model.key]
-                        ?: ModelDownloadProgress(model.key, ModelDownloadStatus.NOT_INSTALLED),
-                    onUseModel = { onSelectActiveModel(model.key) },
-                    onDownload = { onDownloadModel(model) },
-                    onCancel = { onCancelDownload(model) },
-                    onRequestDelete = { modelPendingDelete = model },
-                    onInspectLanguages = { modelPreviewLanguages = model }
-                )
-            }
+            ModelGroup(label = "English optimized", groupModels = englishModels)
         }
-
         if (multilingualModels.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(6.dp))
-            EqhoSectionLabel(text = "Multilingual · 21 Verified", modifier = Modifier.padding(bottom = 0.dp))
-            multilingualModels.forEach { model ->
-                val isModelActive = effectiveActiveKey == model.key
-                val inlineWarn = if (isModelActive) evaluateModelLanguageSuitability(selectedLanguage, model) else null
-                DesktopStyleModelCard(
-                    model = model,
-                    deviceRamMb = deviceRamMb,
-                    isActive = isModelActive,
-                    isRecommended = model.key == recommendedForLang,
-                    inlineWarning = inlineWarn,
-                    progress = downloadStates[model.key]
-                        ?: ModelDownloadProgress(model.key, ModelDownloadStatus.NOT_INSTALLED),
-                    onUseModel = { onSelectActiveModel(model.key) },
-                    onDownload = { onDownloadModel(model) },
-                    onCancel = { onCancelDownload(model) },
-                    onRequestDelete = { modelPendingDelete = model },
-                    onInspectLanguages = { modelPreviewLanguages = model }
-                )
-            }
+            Spacer(modifier = Modifier.height(4.dp))
+            ModelGroup(label = "Multilingual · 21 verified", groupModels = multilingualModels)
         }
 
-        // Scroll clearance so the last model card clears the floating bottom nav pill
+        Text(
+            text = "Models use ${formatBytesMb(offlineStorageBytes)} of your storage.",
+            color = colors.textMuted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(start = 2.dp, top = 2.dp)
+        )
+
+        // Scroll clearance so the footer clears the floating bottom nav pill
         Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))
     }
 
@@ -189,13 +215,68 @@ fun ModelsTab(
     }
 }
 
+/** Plain-language one-line description shown directly under a model title. */
+internal fun modelRowDescription(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
+    "small.en-q5" -> "Fast, great everyday accuracy"
+    "base.en-q5" -> "Fastest, lightest on older phones"
+    "small-q5" -> "Balanced for most languages"
+    "large-v3-turbo-q5" -> "Best accuracy, needs a newer phone"
+    else -> modelShortPerformanceCopy(modelKey)
+}
+
+/** Small tag next to a model title: `EN`, `11 languages`, `21 languages`. */
+internal fun modelRowTag(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
+    "small.en-q5", "base.en-q5" -> "EN"
+    "small-q5" -> "11 languages"
+    "large-v3-turbo-q5" -> "21 languages"
+    else -> modelCompactLanguageLabel(modelKey)
+}
+
+/** Body of the "Recommended for your phone" bubble. */
+internal fun recommendedBubbleBody(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
+    "base.en-q5" -> "Fastest and lightest, and it fits this phone\u2019s memory."
+    "large-v3-turbo-q5" -> "Best accuracy for your language, and it fits this phone\u2019s memory."
+    else -> "Fast, great everyday accuracy, and it fits this phone\u2019s memory."
+}
+
+/** Bottom line of a model row: size, plus the install state when installed. */
+internal fun modelRowSizeLine(sizeMb: Long, installed: Boolean, active: Boolean, failed: Boolean): String = when {
+    installed && active -> "$sizeMb MB · Installed, active"
+    installed -> "$sizeMb MB · Installed"
+    failed -> "$sizeMb MB · Download failed"
+    else -> "$sizeMb MB"
+}
+
 @Composable
-private fun DesktopStyleModelCard(
+private fun ModelTextLink(
+    text: String,
+    onClick: () -> Unit,
+    color: androidx.compose.ui.graphics.Color
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    Box(
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button) {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onClick()
+            }
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(text = text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+@Composable
+private fun ModelRow(
     model: MobileModelInfo,
     deviceRamMb: Long,
     isActive: Boolean,
-    isRecommended: Boolean = false,
-    inlineWarning: ModelLanguageWarning? = null,
+    isRecommended: Boolean,
+    inlineWarning: ModelLanguageWarning?,
     progress: ModelDownloadProgress,
     onUseModel: () -> Unit,
     onDownload: () -> Unit,
@@ -207,68 +288,57 @@ private fun DesktopStyleModelCard(
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     var showModelDetails by remember(model.key) { mutableStateOf(false) }
+    var showRecommendedBubble by remember(model.key) { mutableStateOf(false) }
     val isInstalled = progress.status == ModelDownloadStatus.INSTALLED
-    val isDownloading = progress.status == ModelDownloadStatus.DOWNLOADING ||
-        progress.status == ModelDownloadStatus.QUEUED
-    val isActiveInstalled = isActive && isInstalled
+    val isQueued = progress.status == ModelDownloadStatus.QUEUED
+    val isDownloading = progress.status == ModelDownloadStatus.DOWNLOADING || isQueued
+    val isFailed = progress.status == ModelDownloadStatus.FAILED
 
-    val cardShape = RoundedCornerShape(10.dp)
-    val cardBorder = when {
-        inlineWarning != null -> colors.warning.copy(alpha = 0.65f)
-        isActiveInstalled -> colors.accentLine.copy(alpha = 0.55f)
-        else -> colors.borderSubtle
-    }
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .border(0.8.dp, cardBorder, cardShape),
-        shape = cardShape,
-        color = colors.surface
-    ) {
-        Column(
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            // Row 1: Larger model title + Recommended rosette + compact language chip (`EN` / `11 lang >`) + flush-right ⓘ
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
+                // Title row: name (tap shows the technical details), tag, recommended seal.
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .padding(end = 6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
+                    val titleInteraction = remember { MutableInteractionSource() }
                     Text(
                         text = model.name,
                         color = colors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Medium,
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    if (isRecommended) {
-                        EqhoSealCheckIcon(tint = colors.accentLine, size = 15.dp)
-                    }
-                    if (inlineWarning != null) {
-                        EqhoWarningTriangleIcon(tint = colors.warning, size = 15.dp)
-                    }
-
-                    val canExpand = !model.englishOnly
-                    Row(
+                        overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
+                            .weight(1f, fill = false)
+                            .clickable(
+                                interactionSource = titleInteraction,
+                                indication = null,
+                                onClickLabel = "Show model details"
+                            ) {
+                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                showModelDetails = !showModelDetails
+                            }
+                    )
+                    val canExpand = !model.englishOnly
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
                             .background(colors.surfaceTertiary)
-                            .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(6.dp))
+                            .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
                             .then(
                                 if (canExpand) {
-                                    Modifier.clickable {
+                                    Modifier.clickable(onClickLabel = "Show supported languages") {
                                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                         onInspectLanguages()
                                     }
@@ -276,208 +346,217 @@ private fun DesktopStyleModelCard(
                                     Modifier
                                 }
                             )
-                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
                     ) {
-                        if (!model.englishOnly) {
-                            EqhoGlobeIcon(
-                                tint = colors.textMuted,
-                                size = 11.dp
-                            )
-                        }
                         Text(
-                            text = modelCompactLanguageLabel(model.key),
+                            text = modelRowTag(model.key),
                             color = colors.textMuted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Normal,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false
                         )
-                        if (canExpand) {
-                            EqhoChevronIcon(
-                                tint = colors.textSubtle,
-                                size = 10.dp,
-                                direction = ChevronDirection.RIGHT
-                            )
-                        }
                     }
-                }
-
-                // Quiet ⓘ icon flush-right aligned with the bottom-right model size label
-                // Zero grey press ripple / box: cleanly transitions icon tint only without shifting
-                val infoInteraction = remember { MutableInteractionSource() }
-                Box(
-                    modifier = Modifier
-                        .size(width = 36.dp, height = 34.dp)
-                        .clickable(
-                            interactionSource = infoInteraction,
-                            indication = null
-                        ) {
-                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                            showModelDetails = !showModelDetails
-                        },
-                    contentAlignment = Alignment.CenterEnd
-                ) {
-                    EqhoInfoDotIcon(
-                        tint = if (showModelDetails) colors.accentLine else colors.textSubtle,
-                        size = 18.dp
-                    )
-                }
-            }
-
-            // Row 2: Clean concise subtitle
-            Text(
-                text = modelShortPerformanceCopy(model.key),
-                color = colors.textMuted,
-                fontSize = 12.sp
-            )
-
-            if (inlineWarning != null) {
-                Text(
-                    text = inlineWarning.body,
-                    color = colors.warning,
-                    fontSize = 11.sp,
-                    lineHeight = 15.sp
-                )
-            }
-
-            // Expandable inline Model Details strip (inspect technical weights before opening browser)
-            AnimatedVisibility(visible = showModelDetails) {
-                val techMeta = technicalModelDetails(model)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(colors.surfaceTertiary)
-                        .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(8.dp))
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    Text(
-                        text = "MODEL DETAILS",
-                        color = colors.textSubtle,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.6.sp
-                    )
-                    ModelDetailRow(label = "Model", value = techMeta.realModelName)
-                    ModelDetailRow(label = "Format", value = techMeta.formatAndEngine)
-                    ModelDetailRow(label = "File", value = "${model.ggmlFilename} (${model.sizeMb} MB)")
-                    Spacer(modifier = Modifier.height(2.dp))
-                    HorizontalDivider(thickness = 0.6.dp, color = colors.borderSubtle)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(
-                        text = "View on Hugging Face ↗",
-                        color = colors.accentLine,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Medium,
-                        textDecoration = TextDecoration.Underline,
-                        modifier = Modifier
-                            .clickable {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(Intent.ACTION_VIEW, techMeta.huggingFaceBrowseUrl.toUri())
-                                    )
+                    if (isRecommended) {
+                        Box(
+                            modifier = Modifier
+                                .size(width = 30.dp, height = 26.dp)
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable(role = Role.Button) {
+                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                    showRecommendedBubble = true
                                 }
-                            }
-                            .padding(vertical = 4.dp)
-                    )
-                }
-            }
-
-            if (deviceRamMb < model.ramRequirementMb) {
-                Text(
-                    text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
-                    color = colors.warning,
-                    fontSize = 11.sp
-                )
-            }
-
-            // Row 3: Fixed-position action buttons + flush-right size aligned with ⓘ above
-            if (isDownloading) {
-                val nominalBytes = model.sizeMb * 1024L * 1024L
-                val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
-                EqhoLinearProgressBar(
-                    progressFraction = if (progress.status == ModelDownloadStatus.QUEUED) 0.05f else progress.progressPercent / 100f
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    EqhoSecondaryButton(text = "Cancel", onClick = onCancel)
-                    Text(
-                        text = if (progress.status == ModelDownloadStatus.QUEUED) {
-                            "Queued…"
-                        } else {
-                            "${progress.progressPercent}% · ${formatBytesMb(progress.downloadedBytes)} / ${formatBytesMb(totalBytes)}"
-                        },
-                        color = colors.textMuted,
-                        fontSize = 11.sp
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    when {
-                        isActiveInstalled -> {
-                            // Fixed left-side position so Delete never jumps when toggling active model
-                            Box(
-                                modifier = Modifier
-                                    .height(44.dp)
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .background(colors.accentFill)
-                                    .padding(horizontal = 16.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    text = "Active",
-                                    color = Color.White,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium
+                                .semantics { contentDescription = "Recommended for your phone" },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            EqhoSealCheckIcon(tint = colors.accentLine, size = 16.dp)
+                            if (showRecommendedBubble) {
+                                RecommendedBubble(
+                                    body = recommendedBubbleBody(model.key),
+                                    onDismiss = { showRecommendedBubble = false }
                                 )
                             }
-                            EqhoSecondaryButton(
-                                text = "Delete",
-                                onClick = onRequestDelete,
-                                textColor = colors.textMuted
-                            )
-                        }
-
-                        isInstalled -> {
-                            EqhoSecondaryButton(text = "Select", onClick = onUseModel)
-                            EqhoSecondaryButton(
-                                text = "Delete",
-                                onClick = onRequestDelete,
-                                textColor = colors.textMuted
-                            )
-                        }
-
-                        progress.status == ModelDownloadStatus.FAILED -> {
-                            EqhoSecondaryButton(text = "Try again", onClick = onDownload)
-                        }
-
-                        else -> {
-                            EqhoSecondaryButton(text = "Download", onClick = onDownload)
                         }
                     }
+                }
 
-                    Spacer(modifier = Modifier.weight(1f))
+                Text(
+                    text = modelRowDescription(model.key),
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    style = TextStyle(lineBreak = LineBreak.Paragraph)
+                )
 
+                if (isDownloading) {
+                    val nominalBytes = model.sizeMb * 1024L * 1024L
+                    val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
+                    val fraction = if (isQueued) 0.02f else progress.progressPercent / 100f
+                    ModelThinProgress(
+                        fraction = fraction,
+                        modifier = Modifier.padding(top = 5.dp, bottom = 3.dp)
+                    )
                     Text(
-                        text = "${model.sizeMb} MB",
+                        text = if (isQueued) {
+                            "Queued…"
+                        } else {
+                            "${progress.progressPercent}% of ${formatBytesMb(totalBytes)}"
+                        },
                         color = colors.textSubtle,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Normal,
-                        maxLines = 1,
-                        softWrap = false
+                        fontSize = 11.5.sp
+                    )
+                } else {
+                    Text(
+                        text = modelRowSizeLine(model.sizeMb, isInstalled, isActive, isFailed),
+                        color = if (isFailed) colors.error else colors.textSubtle,
+                        fontSize = 11.5.sp,
+                        maxLines = 1
                     )
                 }
+
+                if (inlineWarning != null) {
+                    Text(
+                        text = inlineWarning.body,
+                        color = colors.error,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        style = TextStyle(lineBreak = LineBreak.Paragraph),
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+                if (deviceRamMb < model.ramRequirementMb) {
+                    Text(
+                        text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
+                        color = colors.textMuted,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+            }
+
+            // Actions at the right, nearest the thumb.
+            when {
+                isDownloading -> ModelTextLink(text = "Cancel", onClick = onCancel, color = colors.textMuted)
+                isInstalled && isActive -> ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                isInstalled -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                    Spacer(modifier = Modifier.width(2.dp))
+                    EqhoSecondaryButton(text = "Use", onClick = onUseModel, compact = true)
+                }
+                isFailed -> EqhoSecondaryButton(text = "Try again", onClick = onDownload, compact = true)
+                else -> EqhoSecondaryButton(text = "Download", onClick = onDownload, compact = true)
+            }
+        }
+
+        // Expandable technical details (tap the model name): weights, file, Hugging Face link.
+        AnimatedVisibility(visible = showModelDetails) {
+            val techMeta = technicalModelDetails(model)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 14.dp, bottom = 12.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(colors.surfaceTertiary)
+                    .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    text = "MODEL DETAILS",
+                    color = colors.textSubtle,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    letterSpacing = 0.6.sp
+                )
+                ModelDetailRow(label = "Model", value = techMeta.realModelName)
+                ModelDetailRow(label = "Format", value = techMeta.formatAndEngine)
+                ModelDetailRow(label = "File", value = "${model.ggmlFilename} (${model.sizeMb} MB)")
+                Spacer(modifier = Modifier.height(2.dp))
+                HorizontalDivider(thickness = 0.6.dp, color = colors.borderSubtle)
+                Text(
+                    text = "View on Hugging Face ↗",
+                    color = colors.accentLine,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    textDecoration = TextDecoration.Underline,
+                    modifier = Modifier
+                        .heightIn(min = 40.dp)
+                        .clickable {
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                            runCatching {
+                                context.startActivity(
+                                    Intent(Intent.ACTION_VIEW, techMeta.huggingFaceBrowseUrl.toUri())
+                                )
+                            }
+                        }
+                        .padding(vertical = 10.dp)
+                )
+            }
+        }
+    }
+}
+
+/** Thin 3 dp download bar filled with the accentFill to accentLine gradient. */
+@Composable
+private fun ModelThinProgress(fraction: Float, modifier: Modifier = Modifier) {
+    val colors = LocalEqhoColors.current
+    val clamped = fraction.coerceIn(0f, 1f)
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(3.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .background(colors.borderSubtle)
+    ) {
+        if (clamped > 0f) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(clamped)
+                    .height(3.dp)
+                    .clip(RoundedCornerShape(999.dp))
+                    .background(Brush.horizontalGradient(listOf(colors.accentFill, colors.accentLine)))
+            )
+        }
+    }
+}
+
+/** Small bubble under the seal icon; a tap outside dismisses it. */
+@Composable
+private fun RecommendedBubble(body: String, onDismiss: () -> Unit) {
+    val colors = LocalEqhoColors.current
+    val offsetY = with(LocalDensity.current) { 28.dp.roundToPx() }
+    val offsetX = with(LocalDensity.current) { (-8).dp.roundToPx() }
+    Popup(
+        alignment = Alignment.TopStart,
+        offset = IntOffset(offsetX, offsetY),
+        onDismissRequest = onDismiss,
+        properties = PopupProperties(focusable = true)
+    ) {
+        Surface(
+            modifier = Modifier
+                .width(236.dp)
+                .border(0.8.dp, colors.border, RoundedCornerShape(10.dp)),
+            shape = RoundedCornerShape(10.dp),
+            color = colors.surfaceTertiary,
+            shadowElevation = 6.dp
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    text = "Recommended for your phone",
+                    color = colors.text,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = body,
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    style = TextStyle(lineBreak = LineBreak.Paragraph)
+                )
             }
         }
     }
