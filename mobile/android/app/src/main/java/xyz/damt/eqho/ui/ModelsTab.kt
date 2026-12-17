@@ -107,10 +107,7 @@ fun ModelsTab(
     }
     val englishModels = remember(visibleModels) { visibleModels.filter { it.englishOnly } }
     val multilingualModels = remember(visibleModels) {
-        visibleModels.filter { !it.englishOnly && !it.isOnnxModel }
-    }
-    val onnxMultilingualModels = remember(visibleModels) {
-        visibleModels.filter { !it.englishOnly && it.isOnnxModel }
+        visibleModels.filter { !it.englishOnly }
     }
     val recommendedForLang = remember(settings.selectedLanguageCode, deviceRamMb) {
         recommendedModelKeyForLanguage(settings.selectedLanguageCode, deviceRamMb)
@@ -172,10 +169,6 @@ fun ModelsTab(
         if (multilingualModels.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             ModelGroup(label = "Multilingual · 21 verified", groupModels = multilingualModels)
-        }
-        if (onnxMultilingualModels.isNotEmpty()) {
-            Spacer(modifier = Modifier.height(4.dp))
-            ModelGroup(label = "Fast multilingual · ONNX", groupModels = onnxMultilingualModels)
         }
 
         Text(

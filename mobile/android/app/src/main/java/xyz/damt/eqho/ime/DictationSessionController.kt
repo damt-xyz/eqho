@@ -18,7 +18,7 @@ import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.EqhoStreamingSegmenter
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
-import java.io.File
+import xyz.damt.eqho.models.UsableModelPath
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
@@ -74,7 +74,7 @@ class DictationSessionController(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
     private val ensureModelLoaded: (suspend (modelPath: String) -> Result<Unit>)? = null,
     private val modelFileExists: (String) -> Boolean = { path ->
-        File(path).let { it.exists() && it.isFile }
+        UsableModelPath.isUsable(path)
     },
     private val timeProvider: () -> Long = { System.currentTimeMillis() },
     private val onPerfRecorded: ((DictationPerfMetrics) -> Unit)? = { metrics ->

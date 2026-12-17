@@ -68,11 +68,11 @@ import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
 import xyz.damt.eqho.ime.EngineRuntimeManager
+import xyz.damt.eqho.models.UsableModelPath
 import xyz.damt.eqho.theme.EqhoSectionCard
 import xyz.damt.eqho.theme.EqhoSeverity
 import xyz.damt.eqho.theme.EqhoStatusPill
 import xyz.damt.eqho.theme.LocalEqhoColors
-import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -150,7 +150,7 @@ fun DiagnosticsDialog(
                 activeModelKey = settings.activeModelKey,
                 deviceRamMb = deviceRamMb
             )
-            if (!File(modelPath).isFile) {
+            if (!UsableModelPath.isUsable(modelPath)) {
                 engineCheckSummary = "Active model '$modelKey' is not downloaded yet. Open Models to download one."
                 engineCheckRunning = false
                 return@launch
@@ -191,7 +191,7 @@ fun DiagnosticsDialog(
             activeModelKey = settings.activeModelKey,
             deviceRamMb = deviceRamMb
         )
-        if (!File(modelPath).isFile) {
+        if (!UsableModelPath.isUsable(modelPath)) {
             voiceTestError = "Model '$modelKey' is not installed. Download a model in the Models tab first."
             return
         }

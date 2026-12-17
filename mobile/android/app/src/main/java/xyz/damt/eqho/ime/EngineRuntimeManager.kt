@@ -26,6 +26,7 @@ import xyz.damt.eqho.engine.EqhoEngineFactory
 import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.models.UsableModelPath
 import java.io.File
 
 data class DictationPerfMetrics(
@@ -310,7 +311,8 @@ object EngineRuntimeManager {
 
     /**
      * Proactively warm up the installed model in the background when system memory is healthy.
-     * Skips cleanly when the model file does not exist or when Android reports low memory / < 300 MB free.
+     * Skips cleanly when the resolved model path is not usable (missing file, or an
+     * unverified/partial sherpa model directory) or when Android reports low memory / < 300 MB free.
      */
     fun prewarmAsync(
         context: Context,
@@ -321,8 +323,7 @@ object EngineRuntimeManager {
     ) {
         bindAppContext(context)
         if (!userInitiated && autoPrewarmSuppressed) return
-        val modelTarget = File(modelPath)
-        if (modelPath.isBlank() || !(modelTarget.isFile || modelTarget.isDirectory)) return
+        if (!UsableModelPath.isUsable(modelPath)) return
 
         val actManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         if (actManager != null) {

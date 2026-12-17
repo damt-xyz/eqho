@@ -24,8 +24,8 @@ import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
 import xyz.damt.eqho.ime.EngineRuntimeManager
+import xyz.damt.eqho.models.UsableModelPath
 import xyz.damt.eqho.ui.EqhoVerifiedCatalog
-import java.io.File
 import kotlin.math.roundToLong
 
 data class AudioFileTranscriptionState(
@@ -53,6 +53,18 @@ class AudioFileTranscriber(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var activeJob: Job? = null
+
+    companion object {
+        /**
+         * Model gate of [transcribeUri]: a resolved path is usable when it is an
+         * existing Whisper ggml file OR a complete, verified sherpa-onnx model
+         * directory. Returns the user-facing "download a model" error, or null
+         * when the model can be used.
+         */
+        internal fun modelGateError(modelPath: String): String? =
+            if (UsableModelPath.isUsable(modelPath)) null
+            else "Download a local speech model in the Models tab first."
+    }
 
     private val _state = MutableStateFlow(AudioFileTranscriptionState())
     val state: StateFlow<AudioFileTranscriptionState> = _state.asStateFlow()
@@ -123,10 +135,11 @@ class AudioFileTranscriber(
             activeModelKey = modelKey,
             deviceRamMb = deviceRamMb
         )
-        if (!File(modelPath).isFile) {
+        val gateError = modelGateError(modelPath)
+        if (gateError != null) {
             _state.value = AudioFileTranscriptionState(
                 isTranscribing = false,
-                errorMessage = "Download a local speech model in the Models tab first."
+                errorMessage = gateError
             )
             return true
         }
