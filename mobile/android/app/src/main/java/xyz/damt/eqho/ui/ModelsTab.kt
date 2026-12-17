@@ -35,11 +35,17 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -348,6 +354,27 @@ private fun ModelRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
+                .then(
+                    if (isActive) {
+                        // Faint accent outline marking the model in use: 1 dp stroke,
+                        // 45% alpha, inset 3 dp so it clears the card border and dividers.
+                        // drawBehind consumes no layout, so inactive rows are unchanged.
+                        Modifier
+                            .drawBehind {
+                                val insetPx = 3.dp.toPx()
+                                drawRoundRect(
+                                    color = colors.accentLine.copy(alpha = 0.45f),
+                                    topLeft = Offset(insetPx, insetPx),
+                                    size = Size(size.width - insetPx * 2, size.height - insetPx * 2),
+                                    cornerRadius = CornerRadius(10.dp.toPx()),
+                                    style = Stroke(width = 1.dp.toPx())
+                                )
+                            }
+                            .semantics { selected = true }
+                    } else {
+                        Modifier
+                    }
+                )
                 .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
