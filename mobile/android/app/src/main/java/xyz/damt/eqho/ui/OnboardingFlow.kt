@@ -87,6 +87,8 @@ import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.theme.LocalEqhoColors
+import xyz.damt.eqho.ui.onboarding.FloatingButtonDemo
+import xyz.damt.eqho.ui.onboarding.KeyboardDemo
 import java.util.Locale
 
 /** The onboarding pages in order. STATS exists only in the play flavor. */
@@ -432,6 +434,8 @@ private fun ColumnScope.PageHowItWorks(isActive: Boolean) {
         title = "Speak anywhere.\n100% offline.",
         subtitle = "Tap the Eqho button above\nyour keyboard, then talk."
     )
+    Spacer(modifier = Modifier.height(4.dp))
+    FloatingButtonDemo(active = isActive)
 }
 
 /** Page 2: the Eqho keyboard, with optional Add / Switch actions. Continue never requires it. */
@@ -444,6 +448,8 @@ private fun ColumnScope.PageEqhoKeyboard(
         title = "Or use the\nEqho keyboard",
         subtitle = "A keyboard like the one you\nknow, with a talk button built in."
     )
+    Spacer(modifier = Modifier.height(4.dp))
+    KeyboardDemo(active = isActive)
     OnboardingKeyboardActions(readiness = readiness)
 }
 

@@ -1,0 +1,650 @@
+package xyz.damt.eqho.ui.onboarding
+
+import android.provider.Settings
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.isActive
+import xyz.damt.eqho.overlay.DesktopIridescentWavePill
+import xyz.damt.eqho.theme.EqhoColors
+import xyz.damt.eqho.theme.LocalEqhoColors
+import xyz.damt.eqho.ui.EqhoBrandMark
+import xyz.damt.eqho.ui.EqhoCancelIcon
+import xyz.damt.eqho.ui.EqhoCheckIcon
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+
+// ---------------------------------------------------------------------------------------------
+// Timelines: pure functions of the loop time (ms). One master clock drives every element, so the
+// motion stays in step and calm. Kept free of Compose so they can be unit tested.
+// ---------------------------------------------------------------------------------------------
+
+internal const val DEMO_PHRASE = "Running about ten minutes late, start without me and I will catch up."
+
+/** Number of trailing characters still shown as "live" (blue) while speaking. */
+private const val LIVE_TAIL_CHARS = 22
+
+internal const val PAGE1_CYCLE_MS = 10_000L
+
+/** Reduce-motion still: storyboard frame 5 (text inserted, button back to its small size). */
+internal const val PAGE1_STILL_MS = 8_700L
+
+internal const val PAGE2_CYCLE_MS = 9_000L
+
+/** Reduce-motion still: text inserted, keys back, Eqho key visible. */
+internal const val PAGE2_STILL_MS = 7_000L
+
+/** Smoothstep from 0 at [start] to 1 at [end]. */
+internal fun ease(t: Long, start: Long, end: Long): Float {
+    if (t <= start) return 0f
+    if (t >= end) return 1f
+    val x = (t - start).toFloat() / (end - start).toFloat()
+    return x * x * (3f - 2f * x)
+}
+
+/** Fades in over [inStart]..[inEnd] and out over [outStart]..[outEnd]. */
+internal fun window(t: Long, inStart: Long, inEnd: Long, outStart: Long, outEnd: Long): Float =
+    ease(t, inStart, inEnd) * (1f - ease(t, outStart, outEnd))
+
+/** Linear 0..1 progress inside [start]..[end], or -1 outside (used for tap ripples). */
+internal fun pulse(t: Long, start: Long, end: Long): Float =
+    if (t < start || t > end) -1f else (t - start).toFloat() / (end - start).toFloat()
+
+private fun revealed(t: Long, start: Long, end: Long): Int {
+    if (t <= start) return 0
+    if (t >= end) return DEMO_PHRASE.length
+    val x = (t - start).toFloat() / (end - start).toFloat()
+    return (x * DEMO_PHRASE.length).toInt().coerceIn(0, DEMO_PHRASE.length)
+}
+
+internal data class Page1Frame(
+    val keyboard: Float,
+    val tile: Float,
+    val tapRipple: Float,
+    val cluster: Float,
+    val revealed: Int,
+    val speaking: Float,
+    val checkRipple: Float,
+    val committed: Float,
+    val textAlpha: Float,
+    val step: Int
+)
+
+internal fun page1Frame(tMs: Long): Page1Frame {
+    val t = tMs.coerceIn(0L, PAGE1_CYCLE_MS)
+    return Page1Frame(
+        keyboard = window(t, 300, 1_100, 9_250, 9_900),
+        tile = window(t, 1_300, 1_800, 2_750, 3_100) + window(t, 7_900, 8_400, 9_250, 9_800),
+        tapRipple = pulse(t, 2_150, 2_950),
+        cluster = window(t, 2_750, 3_250, 7_550, 8_000),
+        revealed = revealed(t, 3_400, 6_500),
+        speaking = window(t, 3_300, 3_700, 6_400, 6_800),
+        checkRipple = pulse(t, 6_850, 7_650),
+        committed = ease(t, 7_150, 7_700),
+        textAlpha = 1f - ease(t, 9_250, 9_800),
+        step = when {
+            t < 2_900L -> 0
+            t < 6_850L -> 1
+            else -> 2
+        }
+    )
+}
+
+internal data class Page2Frame(
+    val keyRipple: Float,
+    val listening: Float,
+    val revealed: Int,
+    val speaking: Float,
+    val capsuleRipple: Float,
+    val committed: Float,
+    val textAlpha: Float,
+    val step: Int
+)
+
+internal fun page2Frame(tMs: Long): Page2Frame {
+    val t = tMs.coerceIn(0L, PAGE2_CYCLE_MS)
+    return Page2Frame(
+        keyRipple = pulse(t, 900, 1_650),
+        listening = window(t, 1_350, 1_800, 5_850, 6_300),
+        revealed = revealed(t, 2_000, 5_000),
+        speaking = window(t, 1_900, 2_300, 4_900, 5_300),
+        capsuleRipple = pulse(t, 5_250, 6_000),
+        committed = ease(t, 5_650, 6_200),
+        textAlpha = 1f - ease(t, 8_250, 8_850),
+        step = when {
+            t < 1_700L -> 0
+            t < 5_500L -> 1
+            else -> 2
+        }
+    )
+}
+
+// ---------------------------------------------------------------------------------------------
+// Clock
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+private fun rememberReduceMotion(): Boolean {
+    val context = LocalContext.current
+    return remember(context) {
+        runCatching {
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+    }
+}
+
+/**
+ * Loop time in ms. Runs only while [active] (the page is settled on screen) and restarts from the
+ * first frame each time the page is reached. Reduce-motion returns [stillMs] and never ticks.
+ */
+@Composable
+private fun demoTime(cycleMs: Long, stillMs: Long, active: Boolean): Long {
+    val reduceMotion = rememberReduceMotion()
+    var time by remember { mutableLongStateOf(if (reduceMotion) stillMs else 0L) }
+    LaunchedEffect(active, reduceMotion) {
+        if (reduceMotion) {
+            time = stillMs
+            return@LaunchedEffect
+        }
+        time = 0L
+        if (!active) return@LaunchedEffect
+        val start = withFrameNanos { it }
+        while (isActive) {
+            withFrameNanos { now ->
+                time = ((now - start) / 1_000_000L) % cycleMs
+            }
+        }
+    }
+    return time
+}
+
+// ---------------------------------------------------------------------------------------------
+// Shared drawing pieces
+// ---------------------------------------------------------------------------------------------
+
+private fun keyColor(colors: EqhoColors): Color = if (colors.isDark) colors.border else colors.surface
+
+/** Expanding ring for a tap at the element's center; [progress] < 0 draws nothing. */
+private fun Modifier.tapRipple(progress: Float, color: Color): Modifier = drawWithContent {
+    drawContent()
+    if (progress in 0f..1f) {
+        val base = size.minDimension / 2f
+        val radius = base * (0.7f + 0.9f * progress)
+        val alpha = (1f - progress)
+        drawCircle(color = color.copy(alpha = 0.16f * alpha), radius = radius)
+        drawCircle(
+            color = color.copy(alpha = 0.75f * alpha),
+            radius = radius,
+            style = Stroke(width = 1.5.dp.toPx())
+        )
+    }
+}
+
+@Composable
+private fun DemoStage(
+    description: String,
+    content: @Composable BoxScope.() -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(14.dp)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .widthIn(max = 300.dp)
+            .height(262.dp)
+            .clip(shape)
+            .background(colors.surface)
+            .border(0.8.dp, colors.borderSubtle, shape)
+            .clearAndSetSemantics { contentDescription = description },
+        content = content
+    )
+}
+
+/** Typed text with the newest words in blue (live) that settle to the normal text color. */
+@Composable
+private fun DemoText(revealed: Int, committed: Float, alpha: Float, timeMs: Long) {
+    val colors = LocalEqhoColors.current
+    val shown = DEMO_PHRASE.take(revealed)
+    val liveStart = if (committed >= 1f) {
+        shown.length
+    } else {
+        val raw = (shown.length - LIVE_TAIL_CHARS).coerceAtLeast(0)
+        val space = shown.lastIndexOf(' ', raw)
+        if (raw == 0) 0 else (space + 1).coerceAtLeast(0)
+    }
+    val liveColor = lerp(colors.accentLine, colors.text, committed)
+    // Calm caret: a soft fade rather than a hard blink.
+    val caretAlpha = 0.55f + 0.45f * cos(timeMs / 1_000f * 2f * Math.PI.toFloat() * 0.8f)
+    val text = buildAnnotatedString {
+        withStyle(SpanStyle(color = colors.text)) { append(shown.substring(0, liveStart)) }
+        withStyle(SpanStyle(color = liveColor)) { append(shown.substring(liveStart)) }
+        withStyle(SpanStyle(color = colors.accentLine.copy(alpha = caretAlpha.coerceIn(0f, 1f)))) {
+            append("|")
+        }
+    }
+    Text(
+        text = text,
+        fontSize = 13.sp,
+        lineHeight = 19.sp,
+        style = TextStyle(lineBreak = LineBreak.Paragraph),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 14.dp)
+            .graphicsLayer { this.alpha = alpha }
+    )
+}
+
+/** Three rows of rounded keys (10 / 9 / 7). */
+@Composable
+private fun DemoKeys(modifier: Modifier, keyAlpha: Float = 1f) {
+    val colors = LocalEqhoColors.current
+    val key = keyColor(colors)
+    Canvas(modifier = modifier) {
+        val gap = 4.dp.toPx()
+        val rowH = (size.height - gap * 2f) / 3f
+        val radius = CornerRadius(4.dp.toPx(), 4.dp.toPx())
+        fun row(y: Float, count: Int, inset: Float) {
+            val w = (size.width - inset * 2f - gap * (count - 1)) / count
+            for (i in 0 until count) {
+                drawRoundRect(
+                    color = key.copy(alpha = key.alpha * keyAlpha),
+                    topLeft = Offset(inset + i * (w + gap), y),
+                    size = Size(w, rowH),
+                    cornerRadius = radius
+                )
+            }
+        }
+        val unit = (size.width - gap * 9f) / 10f
+        row(0f, 10, 0f)
+        row(rowH + gap, 9, (unit + gap) / 2f)
+        row((rowH + gap) * 2f, 7, 0f)
+    }
+}
+
+@Composable
+private fun EqhoTile(size: Dp, modifier: Modifier = Modifier) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(size * 0.3f)
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(shape)
+            .background(colors.canvas)
+            .border(1.dp, colors.border, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        EqhoBrandMark(modifier = Modifier.size(size * 0.55f), contentDescription = null)
+    }
+}
+
+@Composable
+private fun RoundAction(size: Dp, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    val colors = LocalEqhoColors.current
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(colors.canvas)
+            .border(1.dp, colors.border, CircleShape),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+/** Step chips ("1 Tap" ...) that follow the demo, plus a one-line caption. */
+@Composable
+private fun DemoSteps(labels: List<String>, captions: List<String>, step: Int) {
+    val colors = LocalEqhoColors.current
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            labels.forEachIndexed { index, label ->
+                val active = index == step
+                val bg by animateColorAsState(
+                    targetValue = if (active) colors.accentFill else Color.Transparent,
+                    animationSpec = tween(320),
+                    label = "demoStepBg"
+                )
+                val fg by animateColorAsState(
+                    targetValue = if (active) Color.White else colors.textMuted,
+                    animationSpec = tween(320),
+                    label = "demoStepFg"
+                )
+                val border by animateColorAsState(
+                    targetValue = if (active) colors.accentFill else colors.border,
+                    animationSpec = tween(320),
+                    label = "demoStepBorder"
+                )
+                Text(
+                    text = "${index + 1} $label",
+                    color = fg,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Medium,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(bg)
+                        .border(0.8.dp, border, RoundedCornerShape(999.dp))
+                        .padding(horizontal = 10.dp, vertical = 3.dp)
+                )
+            }
+        }
+        Crossfade(
+            targetState = step.coerceIn(0, captions.lastIndex),
+            animationSpec = tween(320),
+            label = "demoCaption"
+        ) { index ->
+            Text(
+                text = captions[index],
+                color = colors.textMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                textAlign = TextAlign.Center,
+                style = TextStyle(lineBreak = LineBreak.Paragraph),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 16.dp)
+            )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Page 1: the floating Eqho button above your own keyboard
+// ---------------------------------------------------------------------------------------------
+
+private val PILL_BARS = listOf(0.30f, 0.56f, 0.82f, 0.60f, 0.86f, 0.62f, 0.44f, 0.72f)
+
+@Composable
+fun FloatingButtonDemo(active: Boolean) {
+    val colors = LocalEqhoColors.current
+    val t = demoTime(PAGE1_CYCLE_MS, PAGE1_STILL_MS, active)
+    val f = page1Frame(t)
+    val keyboardHeight = 112.dp
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        DemoStage(
+            description = "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+        ) {
+            DemoText(revealed = f.revealed, committed = f.committed, alpha = f.textAlpha, timeMs = t)
+
+            // Keyboard area slides up from the bottom of the stage.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(keyboardHeight)
+                    .graphicsLayer {
+                        translationY = (1f - f.keyboard) * size.height
+                    }
+                    .background(colors.surfaceTertiary)
+                    .padding(horizontal = 6.dp, vertical = 8.dp)
+            ) {
+                DemoKeys(modifier = Modifier.fillMaxSize())
+            }
+
+            // Eqho button / pill cluster: right side, just above the keys.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 10.dp, bottom = keyboardHeight + 8.dp)
+                    .graphicsLayer { translationY = (1f - f.keyboard) * keyboardHeight.toPx() }
+            ) {
+                if (f.cluster > 0.001f) {
+                    Row(
+                        modifier = Modifier.graphicsLayer {
+                            alpha = f.cluster
+                            val s = 0.6f + 0.4f * f.cluster
+                            scaleX = s
+                            scaleY = s
+                            transformOrigin = TransformOrigin(1f, 0.5f)
+                        },
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DesktopIridescentWavePill(
+                            bars = PILL_BARS,
+                            isDark = colors.isDark,
+                            level = 0.30f + 0.45f * f.speaking * (0.6f + 0.4f * abs(sin(t / 260f))),
+                            pillWidth = 78.dp,
+                            pillHeight = 32.dp
+                        )
+                        RoundAction(size = 30.dp) {
+                            EqhoCancelIcon(tint = colors.textMuted, modifier = Modifier.size(10.dp))
+                        }
+                        RoundAction(
+                            size = 30.dp,
+                            modifier = Modifier.tapRipple(f.checkRipple, colors.accentLine)
+                        ) {
+                            EqhoCheckIcon(tint = colors.accentLine, size = 14.dp)
+                        }
+                    }
+                }
+                if (f.tile > 0.001f) {
+                    EqhoTile(
+                        size = 32.dp,
+                        modifier = Modifier
+                            .align(Alignment.CenterEnd)
+                            .graphicsLayer {
+                                alpha = f.tile.coerceIn(0f, 1f)
+                                val s = 0.85f + 0.15f * f.tile.coerceIn(0f, 1f)
+                                scaleX = s
+                                scaleY = s
+                            }
+                            .tapRipple(f.tapRipple, colors.accentLine)
+                    )
+                }
+            }
+        }
+
+        DemoSteps(
+            labels = listOf("Tap", "Speak", "Check"),
+            captions = listOf(
+                "Tap the Eqho button above your keyboard.",
+                "Speak. Your words appear as you talk.",
+                "Tap the check. The text is inserted."
+            ),
+            step = f.step
+        )
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Page 2: the Eqho keyboard with its talk button in the top row
+// ---------------------------------------------------------------------------------------------
+
+@Composable
+fun KeyboardDemo(active: Boolean) {
+    val colors = LocalEqhoColors.current
+    val t = demoTime(PAGE2_CYCLE_MS, PAGE2_STILL_MS, active)
+    val f = page2Frame(t)
+    val keyboardHeight = 140.dp
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        DemoStage(
+            description = "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+        ) {
+            DemoText(revealed = f.revealed, committed = f.committed, alpha = f.textAlpha, timeMs = t)
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(keyboardHeight)
+                    .background(colors.surfaceTertiary)
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                // Top row: Eqho key at the right; while listening: "Listening", a round X and the capsule.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(28.dp)
+                ) {
+                    if (f.listening < 0.999f) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .graphicsLayer { alpha = 1f - f.listening }
+                                .tapRipple(f.keyRipple, colors.accentLine)
+                        ) {
+                            val shape = RoundedCornerShape(7.dp)
+                            Box(
+                                modifier = Modifier
+                                    .width(34.dp)
+                                    .height(26.dp)
+                                    .clip(shape)
+                                    .background(keyColor(colors)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                EqhoBrandMark(modifier = Modifier.size(15.dp), contentDescription = null)
+                            }
+                        }
+                    }
+                    if (f.listening > 0.001f) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer { alpha = f.listening },
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Listening",
+                                color = colors.textMuted,
+                                fontSize = 10.sp,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(999.dp))
+                                    .background(colors.surface)
+                                    .padding(horizontal = 8.dp, vertical = 2.dp)
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            RoundAction(size = 24.dp) {
+                                EqhoCancelIcon(tint = colors.textMuted, modifier = Modifier.size(9.dp))
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Box(modifier = Modifier.tapRipple(f.capsuleRipple, colors.accentLine)) {
+                                TalkCapsule(level = f.speaking, timeMs = t)
+                            }
+                        }
+                    }
+                }
+                DemoKeys(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    keyAlpha = 1f - 0.6f * f.listening
+                )
+            }
+        }
+
+        DemoSteps(
+            labels = listOf("Type", "Talk", "Done"),
+            captions = listOf(
+                "Tap the talk button in the top row.",
+                "Talk. Your words appear as you speak.",
+                "Tap the blue button. Done."
+            ),
+            step = f.step
+        )
+    }
+}
+
+/** Blue capsule with softly moving bars (the keyboard's talk button while listening). */
+@Composable
+private fun TalkCapsule(level: Float, timeMs: Long) {
+    val colors = LocalEqhoColors.current
+    Canvas(
+        modifier = Modifier
+            .width(54.dp)
+            .height(26.dp)
+    ) {
+        drawRoundRect(
+            color = colors.accentFill,
+            size = size,
+            cornerRadius = CornerRadius(size.height / 2f, size.height / 2f)
+        )
+        val bars = 6
+        val barW = 2.2.dp.toPx()
+        val gap = 3.6.dp.toPx()
+        val total = bars * barW + (bars - 1) * gap
+        val x0 = (size.width - total) / 2f
+        val maxH = size.height * 0.62f
+        val minH = size.height * 0.16f
+        val secs = timeMs / 1_000f
+        for (i in 0 until bars) {
+            val wave = abs(sin(secs * 3.1f + i * 1.15f)) * 0.7f + abs(sin(secs * 1.7f + i * 0.6f)) * 0.3f
+            val h = minH + (maxH - minH) * (0.25f + 0.75f * wave * level)
+            val x = x0 + i * (barW + gap)
+            drawRoundRect(
+                color = Color.White,
+                topLeft = Offset(x, (size.height - h) / 2f),
+                size = Size(barW, h),
+                cornerRadius = CornerRadius(barW / 2f, barW / 2f)
+            )
+        }
+    }
+}
