@@ -49,8 +49,8 @@ data class KeyDef(
 /** One row of keys. */
 data class KeyRow(val keys: List<KeyDef>)
 
-/** Identifies the three phase-1 layers. */
-enum class KeyboardLayerId { LETTERS, SYMBOLS_1, SYMBOLS_2 }
+/** Identifies the phase-1 layers. */
+enum class KeyboardLayerId { LETTERS, LETTERS_EMAIL, SYMBOLS_1, SYMBOLS_2 }
 
 /** A full keyboard layer: 4 rows of keys. */
 data class KeyboardLayer(
@@ -142,6 +142,31 @@ object KeyboardLayouts {
         )
     )
 
+    /**
+     * Letters layer variant for e-mail fields: the comma slot becomes "@" so
+     * the most-needed key for an address sits on the main layer.
+     */
+    val lettersEmail: KeyboardLayer = KeyboardLayer(
+        id = KeyboardLayerId.LETTERS_EMAIL,
+        rows = letters.rows.map { row ->
+            KeyRow(
+                row.keys.map { key ->
+                    if (key.id == "letter_comma") {
+                        KeyDef(
+                            id = "letter_at",
+                            label = "@",
+                            output = "@",
+                            widthWeight = 1f,
+                            type = KeyType.TEXT
+                        )
+                    } else {
+                        key
+                    }
+                }
+            )
+        }
+    )
+
     /** First symbols layer, opened by the `?123` key. */
     val symbols1: KeyboardLayer = KeyboardLayer(
         id = KeyboardLayerId.SYMBOLS_1,
@@ -203,9 +228,18 @@ object KeyboardLayouts {
     /** Returns the layer for [layerId]. */
     fun layerFor(layerId: KeyboardLayerId): KeyboardLayer = when (layerId) {
         KeyboardLayerId.LETTERS -> letters
+        KeyboardLayerId.LETTERS_EMAIL -> lettersEmail
         KeyboardLayerId.SYMBOLS_1 -> symbols1
         KeyboardLayerId.SYMBOLS_2 -> symbols2
     }
+
+    /**
+     * Shift only uppercases basic Latin letters: "q" becomes "Q", but symbol
+     * keys keep their glyph ("π" stays "π", digits stay digits).
+     */
+    fun applyShiftToLabel(label: String): String =
+        label.map { ch -> if (ch in 'a'..'z') ch.uppercaseChar() else ch }
+            .joinToString(separator = "")
 
     /**
      * Bottom row shared by both symbol layers: ABC, comma, emoji placeholder,

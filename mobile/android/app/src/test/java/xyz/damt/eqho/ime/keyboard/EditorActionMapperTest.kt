@@ -81,36 +81,36 @@ class EditorActionMapperTest {
     }
 
     @Test
-    fun autoCapitalizeAllowedForNormalAndMessageFields() {
+    fun emailAddressFieldDetection() {
+        val email = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        val webEmail = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
         val normal = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_NORMAL
-        val message = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE
 
-        assertTrue(EditorActionMapper.shouldAutoCapitalize(normal))
-        assertTrue(EditorActionMapper.shouldAutoCapitalize(message))
+        assertTrue(EditorActionMapper.isEmailAddressField(email))
+        assertTrue(EditorActionMapper.isEmailAddressField(webEmail))
+        assertFalse(EditorActionMapper.isEmailAddressField(normal))
+        assertFalse(EditorActionMapper.isEmailAddressField(EditorInfo.TYPE_CLASS_NUMBER))
     }
 
     @Test
-    fun autoCapitalizeDeniedForSpecialFields() {
-        val denied = listOf(
-            EditorInfo.TYPE_TEXT_VARIATION_URI,
-            EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
-            EditorInfo.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS,
-            EditorInfo.TYPE_TEXT_VARIATION_PASSWORD,
-            EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
-            EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD,
-            EditorInfo.TYPE_TEXT_VARIATION_FILTER
-        )
-        denied.forEach { variation ->
-            val inputType = EditorInfo.TYPE_CLASS_TEXT or variation
-            assertFalse("should not capitalize variation $variation",
-                EditorActionMapper.shouldAutoCapitalize(inputType))
-        }
+    fun numberOrPhoneFieldDetection() {
+        assertTrue(EditorActionMapper.isNumberOrPhoneField(EditorInfo.TYPE_CLASS_NUMBER))
+        assertTrue(EditorActionMapper.isNumberOrPhoneField(EditorInfo.TYPE_CLASS_PHONE))
+        assertFalse(EditorActionMapper.isNumberOrPhoneField(EditorInfo.TYPE_CLASS_TEXT))
+        assertFalse(EditorActionMapper.isNumberOrPhoneField(0))
     }
 
     @Test
-    fun autoCapitalizeDeniedForNonTextClasses() {
-        assertFalse(EditorActionMapper.shouldAutoCapitalize(EditorInfo.TYPE_CLASS_NUMBER))
-        assertFalse(EditorActionMapper.shouldAutoCapitalize(EditorInfo.TYPE_CLASS_PHONE))
-        assertFalse(EditorActionMapper.shouldAutoCapitalize(0))
+    fun initialLayerPerFieldClass() {
+        val number = EditorInfo.TYPE_CLASS_NUMBER
+        val phone = EditorInfo.TYPE_CLASS_PHONE
+        val email = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        val normal = EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_NORMAL
+
+        assertEquals(KeyboardLayerId.SYMBOLS_1, EditorActionMapper.initialLayerForField(number))
+        assertEquals(KeyboardLayerId.SYMBOLS_1, EditorActionMapper.initialLayerForField(phone))
+        assertEquals(KeyboardLayerId.LETTERS_EMAIL, EditorActionMapper.initialLayerForField(email))
+        assertEquals(KeyboardLayerId.LETTERS, EditorActionMapper.initialLayerForField(normal))
+        assertEquals(KeyboardLayerId.LETTERS, EditorActionMapper.initialLayerForField(0))
     }
 }

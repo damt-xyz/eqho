@@ -8,6 +8,7 @@ class KeyboardLayoutsTest {
 
     private val allLayers = listOf(
         KeyboardLayouts.letters,
+        KeyboardLayouts.lettersEmail,
         KeyboardLayouts.symbols1,
         KeyboardLayouts.symbols2
     )
@@ -22,8 +23,39 @@ class KeyboardLayoutsTest {
     @Test
     fun layerForReturnsMatchingLayer() {
         assertEquals(KeyboardLayouts.letters, KeyboardLayouts.layerFor(KeyboardLayerId.LETTERS))
+        assertEquals(KeyboardLayouts.lettersEmail, KeyboardLayouts.layerFor(KeyboardLayerId.LETTERS_EMAIL))
         assertEquals(KeyboardLayouts.symbols1, KeyboardLayouts.layerFor(KeyboardLayerId.SYMBOLS_1))
         assertEquals(KeyboardLayouts.symbols2, KeyboardLayouts.layerFor(KeyboardLayerId.SYMBOLS_2))
+    }
+
+    @Test
+    fun emailLettersLayerSwapsCommaForAtSign() {
+        val bottom = KeyboardLayouts.lettersEmail.rows[3].keys
+        val atKey = bottom[1]
+        assertEquals("letter_at", atKey.id)
+        assertEquals("@", atKey.label)
+        assertEquals("@", atKey.output)
+        assertEquals(KeyType.TEXT, atKey.type)
+
+        // Everything else matches the plain letters layer.
+        assertEquals(
+            KeyboardLayouts.letters.rows.mapIndexed { index, row ->
+                row.keys.filterNot { it.id == "letter_comma" }.map { it.id }
+            },
+            KeyboardLayouts.lettersEmail.rows.mapIndexed { index, row ->
+                row.keys.filterNot { it.id == "letter_at" }.map { it.id }
+            }
+        )
+    }
+
+    @Test
+    fun shiftOnlyUppercasesLatinLetters() {
+        assertEquals("Q", KeyboardLayouts.applyShiftToLabel("q"))
+        assertEquals("ABC", KeyboardLayouts.applyShiftToLabel("abc"))
+        // Symbol keys keep their glyph under shift.
+        assertEquals("π", KeyboardLayouts.applyShiftToLabel("π"))
+        assertEquals("5", KeyboardLayouts.applyShiftToLabel("5"))
+        assertEquals("@", KeyboardLayouts.applyShiftToLabel("@"))
     }
 
     @Test

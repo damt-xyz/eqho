@@ -73,6 +73,7 @@ import xyz.damt.eqho.entitlement.EqhoEntitlementRuntime
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
 import xyz.damt.eqho.ui.EqhoHaptics
 import xyz.damt.eqho.ime.DictationSessionController
+import xyz.damt.eqho.ime.DictationSessionGate
 import xyz.damt.eqho.ime.DictationTextSink
 import xyz.damt.eqho.ime.DictationUiState
 import xyz.damt.eqho.ime.EngineRuntimeManager
@@ -382,6 +383,19 @@ class EqhoOverlayService : Service(),
             }
         }
 
+        // One dictation session at a time: release the gate once this overlay
+        // session goes idle so the Eqho keyboard can dictate afterwards.
+        serviceScope.launch {
+            dictationController.uiState.collect { state ->
+                val sessionActive = state is DictationUiState.Listening ||
+                    state is DictationUiState.Transcribing ||
+                    state is DictationUiState.LoadingModel
+                if (!sessionActive) {
+                    DictationSessionGate.release(DictationSessionGate.Owner.OVERLAY)
+                }
+            }
+        }
+
         // Keep the compact active pill (and default idle tile) anchored cleanly above the live soft
         // keyboard while preventing top/bottom wiggling during keystrokes.
         serviceScope.launch {
@@ -680,6 +694,11 @@ class EqhoOverlayService : Service(),
     }
 
     private fun startOverlayDictation() {
+        // One dictation session at a time: never record on top of a running
+        // Eqho keyboard session.
+        if (!DictationSessionGate.tryAcquire(DictationSessionGate.Owner.OVERLAY)) {
+            return
+        }
         resultToastJob?.cancel()
         resultToastJob = null
         lastInsertWasDirectFlow.value = false

@@ -49,13 +49,17 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -98,6 +102,7 @@ fun EqhoKeyboardUi(
     onKeyPress: (KeyDef) -> Unit,
     onShiftLongPress: () -> Unit,
     onBackspaceRepeat: () -> Unit,
+    onShowKeyboardPicker: () -> Unit,
     onStartListening: () -> Unit,
     onStopListening: () -> Unit,
     onCancelListening: () -> Unit,
@@ -157,7 +162,8 @@ fun EqhoKeyboardUi(
                             imeOptions = imeOptions,
                             onKeyPress = onKeyPress,
                             onShiftLongPress = onShiftLongPress,
-                            onBackspaceRepeat = onBackspaceRepeat
+                            onBackspaceRepeat = onBackspaceRepeat,
+                            onShowKeyboardPicker = onShowKeyboardPicker
                         )
                     }
                 }
@@ -440,7 +446,8 @@ private fun RowScope.KeySlot(
     imeOptions: Int,
     onKeyPress: (KeyDef) -> Unit,
     onShiftLongPress: () -> Unit,
-    onBackspaceRepeat: () -> Unit
+    onBackspaceRepeat: () -> Unit,
+    onShowKeyboardPicker: () -> Unit
 ) {
     if (key.type == KeyType.SPACER) {
         Spacer(modifier = Modifier.weight(key.widthWeight))
@@ -454,11 +461,23 @@ private fun RowScope.KeySlot(
 
     val description: String? = when (key.type) {
         KeyType.SHIFT -> stringResource(
-            if (shiftMode == ShiftMode.CAPS_LOCK) R.string.kb_caps_lock else R.string.kb_shift
+            when (shiftMode) {
+                ShiftMode.OFF -> R.string.kb_shift
+                ShiftMode.ONE_SHOT -> R.string.kb_shift_on
+                ShiftMode.CAPS_LOCK -> R.string.kb_caps_lock
+            }
         )
         KeyType.BACKSPACE -> stringResource(R.string.kb_backspace)
         KeyType.ENTER -> enterVisual(imeOptions).let { stringResource(it.descriptionRes) }
         KeyType.EMOJI -> stringResource(R.string.kb_emoji)
+        KeyType.SPACE -> stringResource(R.string.kb_space_key)
+        KeyType.LAYER_SWITCH -> stringResource(
+            when (key.id) {
+                KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1 -> R.string.kb_layer_symbols
+                KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_2 -> R.string.kb_layer_more_symbols
+                else -> R.string.kb_layer_letters
+            }
+        )
         else -> null
     }
 
@@ -478,12 +497,16 @@ private fun RowScope.KeySlot(
                 if (key.type == KeyType.EMOJI) {
                     base
                 } else {
-                    base.pointerInput(key.id, dimmed) {
+                    // hapticsEnabled is a pointerInput key so a settings change is
+                    // never captured stale inside the gesture handler.
+                    base.pointerInput(key.id, dimmed, hapticsEnabled) {
                         awaitEachGesture {
                             val down = awaitFirstDown()
                             if (dimmed) return@awaitEachGesture
                             down.consume()
                             pressed = true
+                            var longJob: Job? = null
+                            var repeatJob: Job? = null
                             try {
                                 when (key.type) {
                                     KeyType.SHIFT -> {
@@ -491,7 +514,7 @@ private fun RowScope.KeySlot(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                         var longPressed = false
-                                        val longJob = scope.launch {
+                                        longJob = scope.launch {
                                             delay(SHIFT_LONG_PRESS_MS)
                                             longPressed = true
                                             if (hapticsEnabled) {
@@ -500,7 +523,6 @@ private fun RowScope.KeySlot(
                                             onShiftLongPress()
                                         }
                                         waitForUpOrCancellation()
-                                        longJob.cancel()
                                         if (!longPressed) onKeyPress(key)
                                     }
                                     KeyType.BACKSPACE -> {
@@ -508,7 +530,7 @@ private fun RowScope.KeySlot(
                                             haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         }
                                         onKeyPress(key)
-                                        val repeatJob = scope.launch {
+                                        repeatJob = scope.launch {
                                             delay(KeyboardController.BACKSPACE_REPEAT_DELAY_MS)
                                             while (isActive) {
                                                 onBackspaceRepeat()
@@ -516,7 +538,20 @@ private fun RowScope.KeySlot(
                                             }
                                         }
                                         waitForUpOrCancellation()
-                                        repeatJob.cancel()
+                                    }
+                                    KeyType.SPACE -> {
+                                        if (hapticsEnabled) {
+                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        }
+                                        onKeyPress(key)
+                                        longJob = scope.launch {
+                                            delay(SPACE_LONG_PRESS_MS)
+                                            if (hapticsEnabled) {
+                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                            }
+                                            onShowKeyboardPicker()
+                                        }
+                                        waitForUpOrCancellation()
                                     }
                                     else -> {
                                         if (hapticsEnabled) {
@@ -527,13 +562,37 @@ private fun RowScope.KeySlot(
                                     }
                                 }
                             } finally {
+                                // pointerInput restarts (key/dim/haptics change) cancel the
+                                // gesture here: stop the long-press and repeat jobs so a
+                                // held backspace can never keep deleting forever.
+                                longJob?.cancel()
+                                repeatJob?.cancel()
                                 pressed = false
                             }
                         }
                     }
                 }
             }
-            .let { base -> if (description != null) base.semantics { contentDescription = description } else base },
+            .let { base ->
+                if (key.type == KeyType.EMOJI) {
+                    // Disabled placeholder: announced, but no button role or action.
+                    if (description != null) {
+                        base.semantics { contentDescription = description }
+                    } else {
+                        base
+                    }
+                } else {
+                    base.semantics {
+                        role = Role.Button
+                        if (description != null) contentDescription = description
+                        // TalkBack activation behaves like a single tap.
+                        onClick {
+                            if (!dimmed) onKeyPress(key)
+                            true
+                        }
+                    }
+                }
+            },
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -547,7 +606,8 @@ private fun RowScope.KeySlot(
         ) {
             when (key.type) {
                 KeyType.TEXT -> {
-                    val label = if (isShifted) key.label.uppercase(Locale.ROOT) else key.label
+                    // Shift uppercases Latin letters only: "π" stays "π".
+                    val label = if (isShifted) KeyboardLayouts.applyShiftToLabel(key.label) else key.label
                     Text(
                         text = label,
                         color = colors.text,
@@ -610,7 +670,7 @@ private fun RowScope.KeySlot(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (isShifted) key.label.uppercase(Locale.ROOT) else key.label,
+                        text = if (isShifted) KeyboardLayouts.applyShiftToLabel(key.label) else key.label,
                         fontSize = 22.sp
                     )
                 }
@@ -620,6 +680,9 @@ private fun RowScope.KeySlot(
 }
 
 private const val SHIFT_LONG_PRESS_MS = 400L
+
+/** Holding the space key opens the system keyboard picker. */
+private const val SPACE_LONG_PRESS_MS = 400L
 
 private data class EnterVisual(
     val glyph: String,

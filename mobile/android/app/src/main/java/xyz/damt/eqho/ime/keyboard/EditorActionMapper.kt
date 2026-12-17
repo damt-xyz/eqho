@@ -57,22 +57,30 @@ object EditorActionMapper {
             (inputType and EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE) != 0
     }
 
-    /**
-     * True when the field expects sentence-style text, so the keyboard should
-     * auto-capitalize at the start. Passwords, URIs, e-mail and filter
-     * (search) fields never auto-capitalize.
-     */
-    fun shouldAutoCapitalize(inputType: Int): Boolean {
-        val inputClass = inputType and EditorInfo.TYPE_MASK_CLASS
-        if (inputClass != EditorInfo.TYPE_CLASS_TEXT) return false
-
+    /** True for e-mail fields: the letters layer shows "@" instead of the comma. */
+    fun isEmailAddressField(inputType: Int): Boolean {
+        if (inputType and EditorInfo.TYPE_MASK_CLASS != EditorInfo.TYPE_CLASS_TEXT) return false
         val variation = inputType and EditorInfo.TYPE_MASK_VARIATION
-        return variation != EditorInfo.TYPE_TEXT_VARIATION_URI &&
-            variation != EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS &&
-            variation != EditorInfo.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS &&
-            variation != EditorInfo.TYPE_TEXT_VARIATION_PASSWORD &&
-            variation != EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD &&
-            variation != EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD &&
-            variation != EditorInfo.TYPE_TEXT_VARIATION_FILTER
+        return variation == EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS ||
+            variation == EditorInfo.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS
+    }
+
+    /** True for number and phone dial pad fields: start on the symbols layer. */
+    fun isNumberOrPhoneField(inputType: Int): Boolean {
+        val inputClass = inputType and EditorInfo.TYPE_MASK_CLASS
+        return inputClass == EditorInfo.TYPE_CLASS_NUMBER ||
+            inputClass == EditorInfo.TYPE_CLASS_PHONE
+    }
+
+    /**
+     * Layer the keyboard starts on for a field: symbols for number/phone
+     * fields, the e-mail letters variant ("@") for e-mail fields, letters
+     * otherwise. Caps flags are deliberately ignored here — auto-capitalize
+     * is driven by `getCursorCapsMode`, not by the input type.
+     */
+    fun initialLayerForField(inputType: Int): KeyboardLayerId = when {
+        isNumberOrPhoneField(inputType) -> KeyboardLayerId.SYMBOLS_1
+        isEmailAddressField(inputType) -> KeyboardLayerId.LETTERS_EMAIL
+        else -> KeyboardLayerId.LETTERS
     }
 }

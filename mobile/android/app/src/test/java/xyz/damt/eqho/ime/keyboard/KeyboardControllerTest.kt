@@ -6,6 +6,22 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Models the essential TextView.getCapsMode behavior for sentence caps: the
+ * cursor sits at a sentence start when the field is empty or the text before
+ * the cursor ends a sentence (terminator followed by whitespace). Right after
+ * a "." without a space (e.g. typing a URL) there is no capital.
+ */
+private fun sentenceAwareCapsMode(inputType: Int, textBeforeCursor: String): Int {
+    if (inputType and EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES == 0) return 0
+    val atSentenceStart = textBeforeCursor.isBlank() ||
+        textBeforeCursor.endsWith(". ") ||
+        textBeforeCursor.endsWith("! ") ||
+        textBeforeCursor.endsWith("? ") ||
+        textBeforeCursor.endsWith("\n")
+    return if (atSentenceStart) EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES else 0
+}
+
 class KeyboardControllerTest {
 
     private class FakeSink : InputSink {
@@ -17,9 +33,17 @@ class KeyboardControllerTest {
         var keyEventsFail = false
         var actionsFail = false
 
+        /** Field text model: committed text plus rendered enter/backspace key events. */
+        val fieldText = StringBuilder()
+
+        /** Overridable per-test decision for the field's cursor caps mode. */
+        var cursorCapsMode: (inputType: Int, textBeforeCursor: String) -> Int =
+            ::sentenceAwareCapsMode
+
         override fun commitText(text: String): Boolean {
             if (commitFails) return false
             committed.append(text)
+            fieldText.append(text)
             return true
         }
 
@@ -31,6 +55,10 @@ class KeyboardControllerTest {
         override fun sendKeyEvent(keyCode: Int): Boolean {
             if (keyEventsFail) return false
             keyEvents += keyCode
+            when (keyCode) {
+                KeyboardKeyCodes.ENTER -> fieldText.append("\n")
+                KeyboardKeyCodes.DEL -> if (fieldText.isNotEmpty()) fieldText.deleteCharAt(fieldText.length - 1)
+            }
             return true
         }
 
@@ -39,11 +67,13 @@ class KeyboardControllerTest {
             performedActions += actionId
             return true
         }
+
+        override fun getCursorCapsMode(inputType: Int): Int = cursorCapsMode(inputType, fieldText.toString())
     }
 
-    private val textInputType = EditorInfo.TYPE_CLASS_TEXT
-    private val multiLineInputType =
-        EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE
+    private val textCapsInputType =
+        EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES
+    private val multiLineCapsInputType = textCapsInputType or EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE
     private val passwordInputType =
         EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_PASSWORD
 
@@ -58,7 +88,7 @@ class KeyboardControllerTest {
     fun firstLetterIsAutoCapitalizedInTextField() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         assertTrue(pressLetter(controller, 'q'))
         pressLetter(controller, 'r')
@@ -121,12 +151,12 @@ class KeyboardControllerTest {
     fun autoCapitalizesFirstLetterOfSentences() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         assertTrue(pressLetter(controller, 'h'))
         pressLetter(controller, 'i')
         controller.onKeyPress(key(KeyboardLayerId.LETTERS, "letter_period"))
-        // The period arms the next capital; it survives the space after it.
+        // The field reports a capital only once whitespace follows the period.
         controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_SPACE))
         assertTrue(pressLetter(controller, 't'))
         pressLetter(controller, 'h')
@@ -136,17 +166,89 @@ class KeyboardControllerTest {
     }
 
     @Test
-    fun capitalizesImmediatelyAfterPeriod() {
+    fun googleDotComIsNotCapitalizedAfterThePeriod() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
+
+        "google".forEach { ch -> pressLetter(controller, ch) }
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS, "letter_period"))
+        "com".forEach { ch -> pressLetter(controller, ch) }
+
+        // Only the genuine sentence start (the empty field) is capitalized.
+        assertEquals("Google.com", sink.committed.toString())
+    }
+
+    @Test
+    fun fieldWithoutCapsFlagsNeverAutoCapitalizes() {
+        val sink = FakeSink()
+        val controller = KeyboardController(sink)
+        // Plain text class, no TYPE_TEXT_FLAG_CAP_*: the field's own flags rule.
+        controller.onStartInput(EditorInfo.IME_NULL, EditorInfo.TYPE_CLASS_TEXT)
+
+        pressLetter(controller, 'h')
+        pressLetter(controller, 'i')
+
+        assertEquals("hi", sink.committed.toString())
+        assertEquals(ShiftMode.OFF, controller.shift.mode)
+    }
+
+    @Test
+    fun lowercaseFirstLetterIsPossibleAfterDismissingAutoShift() {
+        val sink = FakeSink()
+        val controller = KeyboardController(sink)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
+        assertEquals(ShiftMode.ONE_SHOT, controller.shift.mode)
+
+        // The user taps shift to dismiss the auto-armed capital.
+        assertTrue(controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_SHIFT)))
+        assertEquals(ShiftMode.OFF, controller.shift.mode)
+
+        pressLetter(controller, 'h')
+        pressLetter(controller, 'i')
+        assertEquals("hi", sink.committed.toString())
+    }
+
+    @Test
+    fun autoShiftStaysDismissedAcrossSelectionUpdatesUntilNextCharacter() {
+        val sink = FakeSink()
+        val controller = KeyboardController(sink)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
+
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_SHIFT))
+        // Cursor moves must not sneak the armed capital back.
+        controller.onSelectionChanged(0, 0)
+        assertEquals(ShiftMode.OFF, controller.shift.mode)
+
+        pressLetter(controller, 'h')
+        // After a character committed, auto-capitalize is allowed again at the
+        // next genuine sentence start reported by the field.
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS, "letter_period"))
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_SPACE))
+        assertTrue(pressLetter(controller, 'a'))
+        assertEquals("h. A", sink.committed.toString())
+    }
+
+    @Test
+    fun backspaceThenCapitalizesAgainAtSentenceStart() {
+        val sink = FakeSink()
+        val controller = KeyboardController(sink)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         pressLetter(controller, 'h')
         pressLetter(controller, 'i')
         controller.onKeyPress(key(KeyboardLayerId.LETTERS, "letter_period"))
-        pressLetter(controller, 't')
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_SPACE))
+        assertTrue(pressLetter(controller, 't'))
+        assertEquals("Hi. T", sink.committed.toString())
 
-        assertEquals("Hi.T", sink.committed.toString())
+        // Delete the capital; the field re-evaluates caps at the cursor.
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_BACKSPACE))
+        assertTrue(pressLetter(controller, 'w'))
+        // The DEL key event removed the 'T' in the field model, not in the
+        // commit log: 'w' was capitalized again at the sentence start.
+        assertEquals("Hi. W", sink.fieldText.toString())
+        assertEquals("Hi. TW", sink.committed.toString())
     }
 
     @Test
@@ -175,7 +277,7 @@ class KeyboardControllerTest {
     fun backspaceSendsDelKeyEvent() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         pressLetter(controller, 'a')
         assertTrue(controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_BACKSPACE)))
@@ -186,7 +288,7 @@ class KeyboardControllerTest {
     fun backspaceRepeatSendsDelKeyEvents() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         repeat(4) { assertTrue(controller.onBackspaceRepeat()) }
         assertEquals(4, sink.keyEvents.count { it == KeyboardKeyCodes.DEL })
@@ -202,7 +304,7 @@ class KeyboardControllerTest {
     fun selectionIsTrackedAndCollapsedByBackspace() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, passwordInputType)
 
         assertFalse(controller.hasActiveSelection)
         controller.onSelectionChanged(5, 9)
@@ -217,7 +319,7 @@ class KeyboardControllerTest {
     fun layerSwitchingCyclesLettersSymbols1Symbols2Letters() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         assertEquals(KeyboardLayerId.LETTERS, controller.layer)
 
@@ -238,7 +340,7 @@ class KeyboardControllerTest {
     fun unknownLayerSwitchKeyIsRejected() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         val bogus = KeyDef("layer_unknown", "?", "", 1f, KeyType.LAYER_SWITCH)
         assertFalse(controller.onKeyPress(bogus))
@@ -249,7 +351,7 @@ class KeyboardControllerTest {
     fun emojiPlaceholderAndSpacersAreInert() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         assertFalse(controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_EMOJI)))
         val spacer = KeyboardLayouts.letters.rows[1].keys.first()
@@ -274,10 +376,60 @@ class KeyboardControllerTest {
     }
 
     @Test
+    fun shiftOnlyUppercasesLatinLetters() {
+        val sink = FakeSink()
+        val controller = KeyboardController(sink)
+        controller.onStartInput(EditorInfo.IME_NULL, passwordInputType)
+
+        controller.onShiftLongPress()
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1))
+        controller.onKeyPress(key(KeyboardLayerId.SYMBOLS_1, KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_2))
+        controller.onKeyPress(key(KeyboardLayerId.SYMBOLS_2, "symbols_2_π"))
+
+        // Caps lock must not turn π into Π.
+        assertEquals("π", sink.committed.toString())
+    }
+
+    @Test
+    fun emailFieldsStartOnTheEmailLettersLayerWithAtSign() {
+        val sink = FakeSink()
+        val controller = KeyboardController(sink)
+        controller.onStartInput(
+            EditorInfo.IME_NULL,
+            EditorInfo.TYPE_CLASS_TEXT or EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS
+        )
+
+        assertEquals(KeyboardLayerId.LETTERS_EMAIL, controller.layer)
+
+        val atKey = key(KeyboardLayerId.LETTERS_EMAIL, "letter_at")
+        assertEquals("@", atKey.output)
+        assertTrue(controller.onKeyPress(atKey))
+        pressLetter(controller, 'a')
+        assertEquals("@a", sink.committed.toString())
+
+        // Going to symbols and back returns to the e-mail letters layer.
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS_EMAIL, KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1))
+        controller.onKeyPress(key(KeyboardLayerId.SYMBOLS_1, KeyboardLayouts.KEY_ID_LAYER_LETTERS))
+        assertEquals(KeyboardLayerId.LETTERS_EMAIL, controller.layer)
+    }
+
+    @Test
+    fun numberAndPhoneFieldsStartOnTheSymbolsLayer() {
+        val sink = FakeSink()
+        val controller = KeyboardController(sink)
+
+        controller.onStartInput(EditorInfo.IME_NULL, EditorInfo.TYPE_CLASS_NUMBER)
+        assertEquals(KeyboardLayerId.SYMBOLS_1, controller.layer)
+
+        controller.onStartInput(EditorInfo.IME_NULL, EditorInfo.TYPE_CLASS_PHONE)
+        assertEquals(KeyboardLayerId.SYMBOLS_1, controller.layer)
+    }
+
+    @Test
     fun enterPerformsExplicitEditorAction() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_ACTION_SEND, textInputType)
+        controller.onStartInput(EditorInfo.IME_ACTION_SEND, textCapsInputType)
 
         assertTrue(controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_ENTER)))
         assertEquals(listOf(EditorInfo.IME_ACTION_SEND), sink.performedActions)
@@ -288,7 +440,7 @@ class KeyboardControllerTest {
     fun enterInsertsNewlineWhenNoAction() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_ACTION_NONE, textInputType)
+        controller.onStartInput(EditorInfo.IME_ACTION_NONE, textCapsInputType)
 
         assertTrue(controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_ENTER)))
         assertEquals(listOf(KeyboardKeyCodes.ENTER), sink.keyEvents)
@@ -301,7 +453,7 @@ class KeyboardControllerTest {
         val controller = KeyboardController(sink)
         controller.onStartInput(
             EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_ENTER_ACTION,
-            multiLineInputType
+            multiLineCapsInputType
         )
 
         controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_ENTER))
@@ -313,7 +465,7 @@ class KeyboardControllerTest {
     fun newlineInMultiLineFieldCapitalizesNextLine() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, multiLineInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, multiLineCapsInputType)
 
         controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_ENTER))
         pressLetter(controller, 'n')
@@ -325,7 +477,7 @@ class KeyboardControllerTest {
     fun onStartInputResetsLayerAndShiftState() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
-        controller.onStartInput(EditorInfo.IME_NULL, textInputType)
+        controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
         controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1))
         controller.onShiftLongPress()
@@ -333,6 +485,27 @@ class KeyboardControllerTest {
 
         assertEquals(KeyboardLayerId.LETTERS, controller.layer)
         assertEquals(ShiftMode.OFF, controller.shift.mode)
+    }
+
+    @Test
+    fun restartInputRefreshesImeOptionsButKeepsLayerAndShift() {
+        val sink = FakeSink()
+        val controller = KeyboardController(sink)
+        controller.onStartInput(EditorInfo.IME_ACTION_NONE, textCapsInputType)
+
+        controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1))
+        controller.onShiftLongPress()
+
+        // Same field restarted (e.g. restartInput after a password reveal toggle).
+        controller.onStartInput(EditorInfo.IME_ACTION_SEND, passwordInputType, restarting = true)
+
+        assertEquals(KeyboardLayerId.SYMBOLS_1, controller.layer)
+        assertEquals(ShiftMode.CAPS_LOCK, controller.shift.mode)
+
+        // The Enter key must run the field's CURRENT action, not the stale one.
+        controller.onKeyPress(key(KeyboardLayerId.SYMBOLS_1, KeyboardLayouts.KEY_ID_ENTER))
+        assertEquals(listOf(EditorInfo.IME_ACTION_SEND), sink.performedActions)
+        assertTrue(sink.keyEvents.isEmpty())
     }
 
     @Test

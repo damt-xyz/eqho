@@ -7,6 +7,7 @@ import android.content.Intent
 import android.inputmethodservice.InputMethodService
 import android.view.View
 import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -88,9 +89,27 @@ class EqhoInputMethodService : InputMethodService(),
 
         override fun performEditorAction(actionId: Int): Boolean =
             currentInputConnection?.performEditorAction(actionId) ?: false
+
+        override fun getCursorCapsMode(inputType: Int): Int =
+            currentInputConnection?.getCursorCapsMode(inputType) ?: 0
     }
 
     private val keyboardController = KeyboardController(keyboardSink)
+
+    /**
+     * Keys typed since the input view was last shown; "switch back after
+     * dictating" only fires when this is 0 (EqhoInputMethodService resets it
+     * in onStartInputView, the UI reports every key press).
+     */
+    @Volatile
+    private var keysTypedInInputSession = 0
+
+    /**
+     * Privacy decision captured when dictation starts, so a late commit can
+     * never re-evaluate it against a different (e.g. password) field.
+     */
+    @Volatile
+    private var suppressPrivacyForActiveSession = false
 
     private lateinit var preferencesStore: EqhoPreferencesStore
     private lateinit var historyRepository: EqhoHistoryRepository
@@ -199,8 +218,9 @@ class EqhoInputMethodService : InputMethodService(),
                 if (!entitlementProvider.isPro.value && durationMs > 0L) {
                     quotaStore.recordDictationDuration(durationMs)
                 }
-                val suppressPrivacy = ImePrivacyPolicy.shouldSuppressHistoryPersistence(currentInputEditorInfo)
-                if (!suppressPrivacy) {
+                // Privacy decision captured when listening started (see onStartListening);
+                // never re-evaluated at commit time against a different field.
+                if (!suppressPrivacyForActiveSession) {
                     serviceScope.launch(Dispatchers.IO) {
                         historyRepository.append(
                             text = text,
@@ -232,10 +252,27 @@ class EqhoInputMethodService : InputMethodService(),
                 }
 
                 val currentSettings = preferencesStore.settings.value
-                if (!pasteFailed && currentSettings.autoSwitchBack) {
+                if (!pasteFailed && AutoSwitchBackPolicy.shouldSwitchBack(
+                        autoSwitchBackEnabled = currentSettings.autoSwitchBack,
+                        keysTypedInSession = keysTypedInInputSession
+                    )
+                ) {
                     serviceScope.launch {
                         switchInputMethod()
                     }
+                }
+            }
+        }
+
+        // Release the dictation gate as soon as the IME session goes idle so
+        // the floating overlay can start its own session afterwards.
+        serviceScope.launch {
+            dictationController.uiState.collect { state ->
+                val sessionActive = state is DictationUiState.Listening ||
+                    state is DictationUiState.Transcribing ||
+                    state is DictationUiState.LoadingModel
+                if (!sessionActive) {
+                    DictationSessionGate.release(DictationSessionGate.Owner.IME)
                 }
             }
         }
@@ -272,6 +309,7 @@ class EqhoInputMethodService : InputMethodService(),
                         shiftMode = keyboardShiftModeState,
                         imeOptions = imeOptions,
                         onKeyPress = { key ->
+                            keysTypedInInputSession++
                             keyboardController.onKeyPress(key)
                             syncKeyboardState()
                         },
@@ -282,7 +320,20 @@ class EqhoInputMethodService : InputMethodService(),
                         onBackspaceRepeat = {
                             keyboardController.onBackspaceRepeat()
                         },
+                        onShowKeyboardPicker = {
+                            (getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager)
+                                ?.showInputMethodPicker()
+                        },
                         onStartListening = {
+                            // One dictation session at a time: never record on top of
+                            // a running floating-overlay session.
+                            if (!DictationSessionGate.tryAcquire(DictationSessionGate.Owner.IME)) {
+                                return@EqhoKeyboardUi
+                            }
+                            // Capture the privacy decision for the field being dictated
+                            // into; a late commit must not re-evaluate it elsewhere.
+                            suppressPrivacyForActiveSession = ImePrivacyPolicy
+                                .shouldSuppressHistoryPersistence(currentInputEditorInfo)
                             val deviceRamMb = readDeviceRamMb(this@EqhoInputMethodService)
                             val (activeKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
                                 context = this@EqhoInputMethodService,
@@ -364,11 +415,15 @@ class EqhoInputMethodService : InputMethodService(),
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         currentImeOptions.value = attribute?.imeOptions ?: EditorInfo.IME_NULL
+        // Always refresh imeOptions/inputType so the Enter key never runs a
+        // stale editor action after restartInput; layer/shift reset only on a
+        // real field change.
+        keyboardController.onStartInput(
+            imeOptions = attribute?.imeOptions ?: EditorInfo.IME_NULL,
+            inputType = attribute?.inputType ?: 0,
+            restarting = restarting
+        )
         if (!restarting) {
-            keyboardController.onStartInput(
-                imeOptions = attribute?.imeOptions ?: EditorInfo.IME_NULL,
-                inputType = attribute?.inputType ?: 0
-            )
             syncKeyboardState()
         }
     }
@@ -392,12 +447,18 @@ class EqhoInputMethodService : InputMethodService(),
         currentImeOptions.value = info?.imeOptions ?: EditorInfo.IME_NULL
         if (!restarting) {
             dictationController.resetUndoState()
+            keysTypedInInputSession = 0
         }
     }
 
     override fun onFinishInput() {
         super.onFinishInput()
+        // A field change must never carry a dictation session (and its text)
+        // into the next field, e.g. away from a password/incognito editor.
+        dictationController.cancelListening()
         dictationController.resetUndoState()
+        DictationSessionGate.release(DictationSessionGate.Owner.IME)
+        suppressPrivacyForActiveSession = false
     }
 
     private fun switchInputMethod() {

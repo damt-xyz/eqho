@@ -17,6 +17,14 @@ interface InputSink {
 
     /** Runs an editor action (GO/SEND/...) as decided by [EditorActionMapper]. */
     fun performEditorAction(actionId: Int): Boolean
+
+    /**
+     * The field's own capitalisation flags evaluated at the cursor
+     * (`InputConnection.getCursorCapsMode`). Returns 0 when unavailable, in
+     * which case no auto-shift is armed. This is the single source of truth
+     * for auto-capitalize: the controller keeps no sentence state of its own.
+     */
+    fun getCursorCapsMode(inputType: Int): Int
 }
 
 /** Raw key codes sent through [InputSink.sendKeyEvent]; values match android.view.KeyEvent. */
@@ -47,18 +55,29 @@ class KeyboardController(private val sink: InputSink) {
         const val BACKSPACE_REPEAT_INTERVAL_MS = 50L
     }
 
-    /** Active layer; starts on letters and resets on every new input field. */
+    /** Active layer; starts per-field (symbols for number/phone, e-mail letters for e-mail). */
     var layer: KeyboardLayerId = KeyboardLayerId.LETTERS
         private set
 
     val shift = ShiftState()
 
     private var imeOptions = 0
-    private var multiLine = false
-    private var autoCapitalizeField = false
+    private var inputType = 0
 
-    /** Approximation of "cursor is at a sentence start"; drives auto-capitalize. */
-    private var atSentenceStart = true
+    /**
+     * True while the ONE_SHOT shift currently armed came from auto-capitalize
+     * (not from a user tap), so a user tap can dismiss it instead of locking caps.
+     */
+    private var autoShiftArmed = false
+
+    /**
+     * True after the user dismissed an auto-armed shift: auto-capitalize stays
+     * off until the next character is committed.
+     */
+    private var suppressAutoShift = false
+
+    /** Letters layer to return to from the symbol layers (e-mail variant keeps "@"). */
+    private var lettersLayer = KeyboardLayerId.LETTERS
 
     private var selectionStart = 0
     private var selectionEnd = 0
@@ -67,25 +86,31 @@ class KeyboardController(private val sink: InputSink) {
         get() = selectionEnd > selectionStart
 
     /**
-     * Called when a field gains focus. Resets per-field state and arms the
-     * auto-capitalize hook when the field expects sentence-style text.
+     * Called when a field gains focus ([restarting] = false) and on every
+     * restart of the same field ([restarting] = true, e.g. after
+     * `restartInput`). imeOptions/inputType are always refreshed so the Enter
+     * key runs the field's current action; layer and shift reset only on a
+     * real field change.
      */
-    fun onStartInput(imeOptions: Int, inputType: Int) {
+    fun onStartInput(imeOptions: Int, inputType: Int, restarting: Boolean = false) {
         this.imeOptions = imeOptions
-        this.multiLine = EditorActionMapper.isMultiLine(inputType)
-        this.autoCapitalizeField = EditorActionMapper.shouldAutoCapitalize(inputType)
-        layer = KeyboardLayerId.LETTERS
+        this.inputType = inputType
+        if (restarting) return
+        lettersLayer = EditorActionMapper.initialLayerForField(inputType)
+        layer = lettersLayer
         shift.reset()
-        atSentenceStart = true
+        autoShiftArmed = false
+        suppressAutoShift = false
         selectionStart = 0
         selectionEnd = 0
-        armAutoCapitalize()
+        armAutoShiftFromField()
     }
 
     /** Called from `onUpdateSelection` so backspace knows about active selections. */
     fun onSelectionChanged(newSelectionStart: Int, newSelectionEnd: Int) {
         selectionStart = newSelectionStart
         selectionEnd = newSelectionEnd
+        armAutoShiftFromField()
     }
 
     /**
@@ -95,10 +120,7 @@ class KeyboardController(private val sink: InputSink) {
     fun onKeyPress(key: KeyDef): Boolean = when (key.type) {
         KeyType.TEXT -> commitOutput(key.output)
         KeyType.SPACE -> commitSpace()
-        KeyType.SHIFT -> {
-            shift.onShiftTap()
-            true
-        }
+        KeyType.SHIFT -> handleShiftTap()
         KeyType.BACKSPACE -> handleBackspace()
         KeyType.ENTER -> handleEnter()
         KeyType.LAYER_SWITCH -> switchLayer(key)
@@ -110,6 +132,7 @@ class KeyboardController(private val sink: InputSink) {
 
     /** Long press on the shift key: caps lock. */
     fun onShiftLongPress() {
+        autoShiftArmed = false
         shift.onShiftLongPress()
     }
 
@@ -117,11 +140,12 @@ class KeyboardController(private val sink: InputSink) {
     fun onBackspaceRepeat(): Boolean = handleBackspace()
 
     private fun commitOutput(output: String): Boolean {
-        armAutoCapitalize()
-        val effective = if (shift.isShifted) output.uppercase() else output
+        armAutoShiftFromField()
+        val effective = if (shift.isShifted) KeyboardLayouts.applyShiftToLabel(output) else output
         if (!sink.commitText(effective)) return false
         shift.onCharacterCommitted()
-        updateSentenceTracking(output)
+        autoShiftArmed = false
+        suppressAutoShift = false
         return true
     }
 
@@ -129,20 +153,35 @@ class KeyboardController(private val sink: InputSink) {
         // A space never consumes an armed shift: "One. two" still capitalizes,
         // and an explicit shift tap survives spaces exactly like on Gboard.
         if (!sink.commitText(" ")) return false
-        updateSentenceTracking(" ")
+        suppressAutoShift = false
         return true
     }
 
-    private fun updateSentenceTracking(output: String) {
-        atSentenceStart = when (output) {
-            ".", "!", "?" -> true
-            " " -> atSentenceStart
-            else -> false
+    /**
+     * Arms one-shot shift from the field's own capitalisation flags. Never
+     * overrides a user-armed shift or caps lock, and stays off while the user
+     * has dismissed auto-shift (until the next character is committed).
+     */
+    private fun armAutoShiftFromField() {
+        if (shift.mode != ShiftMode.OFF || suppressAutoShift) return
+        if (sink.getCursorCapsMode(inputType) != 0) {
+            shift.autoCapitalize(true)
+            autoShiftArmed = true
         }
     }
 
-    private fun armAutoCapitalize() {
-        shift.autoCapitalize(autoCapitalizeField && atSentenceStart)
+    private fun handleShiftTap(): Boolean {
+        if (autoShiftArmed && shift.mode == ShiftMode.ONE_SHOT) {
+            // The user dismissed an auto-armed capital: turn shift off and keep
+            // auto-capitalize off until the next character is committed.
+            shift.reset()
+            autoShiftArmed = false
+            suppressAutoShift = true
+        } else {
+            autoShiftArmed = false
+            shift.onShiftTap()
+        }
+        return true
     }
 
     private fun handleBackspace(): Boolean {
@@ -157,26 +196,19 @@ class KeyboardController(private val sink: InputSink) {
 
     private fun handleEnter(): Boolean {
         val action = EditorActionMapper.mapEnterKey(imeOptions)
-        val handled = when (action.behavior) {
+        return when (action.behavior) {
             EnterBehavior.PERFORM_EDITOR_ACTION ->
                 sink.performEditorAction(action.editorActionId)
             EnterBehavior.INSERT_NEWLINE ->
                 sink.sendKeyEvent(KeyboardKeyCodes.ENTER)
         }
-        if (handled) {
-            // A newline starts a new sentence; a performed action usually ends
-            // the input, so either way the next field starts capitalized.
-            atSentenceStart = true
-            armAutoCapitalize()
-        }
-        return handled
     }
 
     private fun switchLayer(key: KeyDef): Boolean {
         layer = when (key.id) {
             KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1 -> KeyboardLayerId.SYMBOLS_1
             KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_2 -> KeyboardLayerId.SYMBOLS_2
-            KeyboardLayouts.KEY_ID_LAYER_LETTERS -> KeyboardLayerId.LETTERS
+            KeyboardLayouts.KEY_ID_LAYER_LETTERS -> lettersLayer
             else -> return false
         }
         return true

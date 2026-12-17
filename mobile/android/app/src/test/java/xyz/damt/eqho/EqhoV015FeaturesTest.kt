@@ -71,6 +71,23 @@ class EqhoV015FeaturesTest {
         assertFalse(shouldShowFloatingBubbleForTypingContext(imeWindowVisible = true, isSensitiveField = true))
         assertTrue(shouldShowFloatingBubbleForTypingContext(imeWindowVisible = true, isSensitiveField = false))
 
+        // No floating button on top of Eqho's own typing keyboard: never two
+        // dictation sessions at once on the same visible input method.
+        assertFalse(
+            shouldShowFloatingBubbleForTypingContext(
+                imeWindowVisible = true, isSensitiveField = false, ownImeVisible = true
+            )
+        )
+        assertTrue(
+            shouldShowFloatingBubbleForTypingContext(
+                imeWindowVisible = true, isSensitiveField = false, ownImeVisible = false
+            )
+        )
+        assertTrue(xyz.damt.eqho.accessibility.isOwnImeWindow("xyz.damt.eqho", "xyz.damt.eqho"))
+        assertFalse(xyz.damt.eqho.accessibility.isOwnImeWindow("com.google.android.inputmethod.latin", "xyz.damt.eqho"))
+        assertFalse(xyz.damt.eqho.accessibility.isOwnImeWindow(null, "xyz.damt.eqho"))
+        assertFalse(xyz.damt.eqho.accessibility.isOwnImeWindow("xyz.damt.eqho", null))
+
         // Verify phantom 0px / short nav-bar / offscreen IME frames are rejected
         assertFalse(
             xyz.damt.eqho.accessibility.isVisibleSoftKeyboardBounds(

@@ -269,12 +269,24 @@ internal fun shouldRepositionAnchoredBubble(
  *
  * Shows the floating trigger strictly when the soft keyboard (IME) is actively open
  * AND the currently focused field is NOT a sensitive password/PIN input. Passively focused
- * text boxes while the keyboard is closed must NOT show the floating button.
+ * text boxes while the keyboard is closed must NOT show the floating button. The trigger
+ * also never shows on top of Eqho's own typing keyboard ([ownImeVisible]).
  */
 internal fun shouldShowFloatingBubbleForTypingContext(
     imeWindowVisible: Boolean,
-    isSensitiveField: Boolean
-): Boolean = imeWindowVisible && !isSensitiveField
+    isSensitiveField: Boolean,
+    ownImeVisible: Boolean = false
+): Boolean = imeWindowVisible && !isSensitiveField && !ownImeVisible
+
+/**
+ * True when an IME window belongs to Eqho's own input method ([windowRootPackageName]
+ * is Eqho's app package). The floating trigger must not float on top of our own
+ * keyboard, and it must never start a second dictation session there.
+ */
+internal fun isOwnImeWindow(
+    windowRootPackageName: String?,
+    ownImePackageName: String?
+): Boolean = windowRootPackageName != null && windowRootPackageName == ownImePackageName
 
 /**
  * Optional, user-enabled Accessibility Service for hands-free offline voice dictation:
@@ -381,7 +393,8 @@ class EqhoAccessibilityService : AccessibilityService() {
 
     private data class SoftKeyboardWindowMetrics(
         val visible: Boolean,
-        val anchorTopY: Int?
+        val anchorTopY: Int?,
+        val ownImeVisible: Boolean
     )
 
     private fun inspectSoftKeyboardWindows(
@@ -392,11 +405,24 @@ class EqhoAccessibilityService : AccessibilityService() {
         val metrics = resources.displayMetrics
         val screenHeight = metrics.heightPixels
         val density = metrics.density
+        val ownPackage = packageName
         var anyVisible = false
+        var ownImeVisible = false
         var bestAnchorTopY: Int? = null
 
         for (win in interactiveWindows) {
             if (win.type != AccessibilityWindowInfo.TYPE_INPUT_METHOD) continue
+
+            // Eqho's own typing keyboard: no floating button on top of it (and
+            // never two dictation sessions at once). It is skipped entirely.
+            val windowRootPackage = runCatching {
+                win.root?.packageName?.toString()
+            }.getOrNull()
+            val isOwnIme = isOwnImeWindow(windowRootPackage, ownPackage)
+            if (isOwnIme) {
+                ownImeVisible = true
+                continue
+            }
 
             // On API 33+, getRegionInScreen() returns the actual touchable keyboard region
             // (e.g. [0, 1503, 1080, 2400]) rather than the fullscreen transparent IME container
@@ -444,7 +470,11 @@ class EqhoAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        return SoftKeyboardWindowMetrics(visible = anyVisible, anchorTopY = bestAnchorTopY)
+        return SoftKeyboardWindowMetrics(
+            visible = anyVisible,
+            anchorTopY = bestAnchorTopY,
+            ownImeVisible = ownImeVisible
+        )
     }
 
     private fun refreshTypingContext() {
@@ -479,7 +509,8 @@ class EqhoAccessibilityService : AccessibilityService() {
         // Wait strictly for the soft keyboard to be activated before showing the floating button
         val typingActive = shouldShowFloatingBubbleForTypingContext(
             imeWindowVisible = imeWindowVisible,
-            isSensitiveField = false
+            isSensitiveField = false,
+            ownImeVisible = kb.ownImeVisible
         )
         setTypingContextDebounced(active = typingActive, immediate = typingActive)
     }

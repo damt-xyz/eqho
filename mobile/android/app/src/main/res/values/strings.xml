@@ -37,4 +37,9 @@
     <string name="kb_action_done">Done</string>
     <string name="kb_action_previous">Previous</string>
     <string name="kb_space_label">English</string>
+    <string name="kb_space_key">Space. Touch and hold to switch keyboards.</string>
+    <string name="kb_shift_on">Shift on</string>
+    <string name="kb_layer_letters">Letters</string>
+    <string name="kb_layer_symbols">Numbers and symbols</string>
+    <string name="kb_layer_more_symbols">More symbols</string>
 </resources>
