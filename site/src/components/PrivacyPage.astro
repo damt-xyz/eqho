@@ -25,7 +25,7 @@ type Section = { id: string; key: string; blocks: Block[] };
 // i18n-keys: privacy.android.mic.title privacy.android.mic.p1 privacy.android.mic.p2 privacy.android.mic.p3
 // i18n-keys: privacy.android.perms.title privacy.android.perms.p1 privacy.android.perms.li1 privacy.android.perms.li2 privacy.android.perms.li3 privacy.android.perms.li4 privacy.android.perms.li5 privacy.android.perms.p2
 // i18n-keys: privacy.android.access.title privacy.android.access.p1 privacy.android.access.p2 privacy.android.access.p3
-// i18n-keys: privacy.android.ime.title privacy.android.ime.p1 privacy.android.clip.title privacy.android.clip.p1 privacy.android.clip.p2
+// i18n-keys: privacy.android.ime.title privacy.android.ime.p1 privacy.android.ime.p2 privacy.android.clip.title privacy.android.clip.p1 privacy.android.clip.p2
 // i18n-keys: privacy.android.files.title privacy.android.files.p1 privacy.android.files.li1 privacy.android.files.li2 privacy.android.files.li3 privacy.android.files.li4 privacy.android.files.li5 privacy.android.files.li6 privacy.android.files.p2
 // i18n-keys: privacy.android.network.title privacy.android.network.p1 privacy.android.network.li1 privacy.android.network.li2 privacy.android.network.li3
 // i18n-keys: privacy.android.billing.title privacy.android.billing.p1 privacy.android.delete.title privacy.android.delete.p1 privacy.android.delete.p2
@@ -48,7 +48,7 @@ const android: Section[] = [
   { id: 'android-mic', key: 'android.mic', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
   { id: 'android-perms', key: 'android.perms', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5']], ['p', 'p2']] },
   { id: 'android-access', key: 'android.access', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
-  { id: 'android-ime', key: 'android.ime', blocks: [['p', 'p1']] },
+  { id: 'android-ime', key: 'android.ime', blocks: [['p', 'p1'], ['p', 'p2']] },
   { id: 'android-clipboard', key: 'android.clip', blocks: [['p', 'p1'], ['p', 'p2']] },
   { id: 'android-files', key: 'android.files', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5', 'li6']], ['p', 'p2']] },
   { id: 'android-network', key: 'android.network', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3']]] },

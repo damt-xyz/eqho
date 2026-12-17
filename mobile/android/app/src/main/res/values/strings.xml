@@ -5,7 +5,7 @@
     <string name="app_version_label">Free Edition · v%1$s</string>
     <string name="privacy_policy">Privacy Policy</string>
     <string name="made_by">Made by damt.xyz</string>
-    <string name="ime_name">Eqho Voice Keyboard</string>
+    <string name="ime_name">Eqho Keyboard</string>
     <string name="qs_tile_label">Eqho Dictate</string>
     <string name="accessibility_service_label">Eqho</string>
     <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. It notes whether a keyboard is open and which box has focus, and reads that box\'s text to place your words, in memory only. Skips password and PIN fields. The text it reads is never stored or sent.</string>

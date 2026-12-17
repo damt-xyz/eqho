@@ -1,7 +1,7 @@
 # Google Play: Data safety and declarations — Eqho Android
 
 Answers for the Play Console forms, written from the code at `mobile/android` (v0.1.19, `play` flavor) and kept
-consistent with the website policy (https://eqho.damt.xyz/privacy/, updated 15 December 2026). Google requires the
+consistent with the website policy (https://eqho.damt.xyz/privacy/, updated 17 December 2026). Google requires the
 Data safety form to match the privacy policy, so change both together. The open-source (`foss`) build collects
 nothing and needs no form.
 
@@ -29,12 +29,24 @@ Data types to declare, all **collected, optional (user can turn it off), purpose
 Not collected, by Google's definitions:
 
 - **Voice or sound recordings:** audio is processed on the device and never leaves it, so it is not "collected".
-- **Audio file contents and names, transcripts, history, clipboard, text read by the accessibility service or keyboard:**
-  all stay on the device.
+- **Audio file contents and names, transcripts, history, clipboard, text read by the accessibility service or keyboard,
+  and everything typed on the Eqho keyboard:** all stay on the device.
 - **Personal info, location, contacts, messages, photos, files:** none requested (see the permissions below).
 
 Judgement call: model downloads come from Hugging Face over HTTPS, which necessarily exposes the device IP to that
-host. The policy discloses it; decide whether you also want it reflected in the form.
+host. The sherpa-onnx models (Parakeet, Moonshine) are fetched the same way, from `huggingface.co` repos under
+`csukuangfj`, `csukuangfj2` and `punitd`; the download is a plain HTTPS file request (User-Agent `Eqho-Android/<version>`,
+a Range header to resume) that sends nothing the user dictates or types (the host sees the IP address). The policy discloses it; decide whether you also want it
+reflected in the form.
+
+### Typing keyboard (EQ-R6B) — form impact
+
+The Eqho input method is now a full typing keyboard next to dictation. **No Data safety answer changes.** From the
+code: every key press goes `KeyboardController` → `InputSink` → Android `InputConnection.commitText` / key events,
+straight into the focused field (`EqhoInputMethodService.keyboardSink`); nothing typed is written to history, logs,
+analytics or the network, and no analytics event fires for typing. Dictation transcripts are saved to history only for
+non-password, non-incognito fields (`ImePrivacyPolicy`), exactly as before. So the keyboard still collects nothing that
+Google counts.
 
 ## Other Console declarations
 
@@ -48,7 +60,7 @@ host. The policy discloses it; decide whether you also want it reflected in the 
 | Foreground service (microphone) | User-started dictation through the floating button; ongoing notification shown while it is on |
 | Display over other apps | Floating dictation button |
 | AccessibilityService API | Declared with `isAccessibilityTool="true"` (kept on purpose: Google may refuse it, since dictation is not a disability-access tool). Fallback if refused: remove the flag, then file the declaration with a demo video of `AccessibilityDisclosureDialog` (explanation, "Open Settings", "Not Now") and the enable and refuse flows |
-| Voice keyboard (IME) | Dictation only; reads up to 100 characters before the cursor, in memory, to place text |
+| Eqho keyboard (IME) | Full typing keyboard plus dictation. Typed keys go straight into the focused text box and are never stored, logged or sent. For dictation placement only, it reads up to 100 characters before the cursor, in memory. In password and no-learning fields, dictation is not saved to history and not counted in analytics |
 
 ## Analytics privacy flags
 
