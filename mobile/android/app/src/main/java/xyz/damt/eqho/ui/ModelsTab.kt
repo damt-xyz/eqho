@@ -9,6 +9,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -41,9 +43,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -52,6 +56,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,8 +75,9 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 /**
  * Models tab (android redesign spec section 4): no page title; two groups
  * ("English optimized", "Multilingual · 21 verified"), each a single card of
- * model rows. A row shows title + tags, the description under it and the size
- * at the bottom; the action sits at the right, nearest the thumb.
+ * model rows. A row shows the title (with the `EN` chip and the recommended
+ * seal), the description under it and the size line — carrying the language
+ * count — at the bottom; the action sits at the right, nearest the thumb.
  */
 @Composable
 fun ModelsTab(
@@ -250,7 +256,7 @@ internal fun modelRowDescription(modelKey: String): String {
     }
 }
 
-/** Small tag next to a model title: `EN`, `11 languages`, `21 languages`. */
+/** Title-line chip: `EN` for English-only models; language counts live on the size line. */
 internal fun modelRowTag(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
     "small.en-q5", "base.en-q5" -> "EN"
     "small-q5" -> "11 languages"
@@ -265,12 +271,37 @@ internal fun recommendedBubbleBody(modelKey: String): String = when (modelKey.tr
     else -> "Fast, great everyday accuracy, and it fits this phone\u2019s memory."
 }
 
+/** Install state of the size line (`Installed, active`, `Download failed`); null when none. */
+internal fun modelRowInstallStateSuffix(installed: Boolean, active: Boolean, failed: Boolean): String? = when {
+    installed && active -> "Installed, active"
+    installed -> "Installed"
+    failed -> "Download failed"
+    else -> null
+}
+
 /** Bottom line of a model row: size, plus the install state when installed. */
-internal fun modelRowSizeLine(sizeMb: Long, installed: Boolean, active: Boolean, failed: Boolean): String = when {
-    installed && active -> "$sizeMb MB · Installed, active"
-    installed -> "$sizeMb MB · Installed"
-    failed -> "$sizeMb MB · Download failed"
-    else -> "$sizeMb MB"
+internal fun modelRowSizeLine(sizeMb: Long, installed: Boolean, active: Boolean, failed: Boolean): String {
+    val state = modelRowInstallStateSuffix(installed, active, failed)
+    return if (state == null) "$sizeMb MB" else "$sizeMb MB · $state"
+}
+
+/**
+ * Language count shown on the size line, written in full (`11 languages`,
+ * `13 languages`); null for English-only models, which keep the `EN` chip
+ * beside the name instead.
+ */
+internal fun modelRowLanguageCount(modelKey: String): String? {
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    return when {
+        key == SherpaOnnxCatalog.PARAKEET_TDT_V3 -> "13 languages"
+        SherpaOnnxCatalog.isSherpaModelKey(key) -> null
+        else -> when (key) {
+            "small-q5" -> "11 languages"
+            "large-v3-turbo-q5" -> "21 languages"
+            "small.en-q5", "base.en-q5" -> null
+            else -> "Multilingual"
+        }
+    }
 }
 
 @Composable
@@ -293,6 +324,102 @@ private fun ModelTextLink(
         contentAlignment = Alignment.Center
     ) {
         Text(text = text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+    }
+}
+
+/**
+ * Size line of a model row with the language count in it, e.g.
+ * "547 MB · 21 languages · Installed, active". Wraps between segments at
+ * narrow widths or large fonts; segments never break internally, so the
+ * last line is never a single orphan word.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ModelSizeLine(
+    sizeMb: Long,
+    languageCount: String,
+    installState: String?,
+    failed: Boolean,
+    onInspectLanguages: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val color = if (failed) colors.error else colors.textSubtle
+    FlowRow {
+        Text(
+            text = "$sizeMb MB",
+            color = color,
+            fontSize = 11.5.sp,
+            maxLines = 1,
+            softWrap = false
+        )
+        ModelLanguageCountText(
+            text = "· $languageCount",
+            a11yLabel = languageCount,
+            color = color,
+            onClick = onInspectLanguages
+        )
+        if (installState != null) {
+            Text(
+                text = "· $installState",
+                color = color,
+                fontSize = 11.5.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+        }
+    }
+}
+
+/**
+ * Tappable language-count text on the size line; it opens the
+ * supported-languages dialog. The touch area is a full 48 dp tall centered on
+ * the text and extends past the layout bounds, so the compact row height
+ * never grows to fit it.
+ */
+@Composable
+private fun ModelLanguageCountText(
+    text: String,
+    a11yLabel: String,
+    color: androidx.compose.ui.graphics.Color,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    Layout(
+        content = {
+            // TalkBack reads the touch target below, not the bare label.
+            Text(
+                text = text,
+                color = color,
+                fontSize = 11.5.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false,
+                modifier = Modifier.clearAndSetSemantics { }
+            )
+            Box(
+                modifier = Modifier
+                    .clickable(role = Role.Button, onClickLabel = "Show supported languages") {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        onClick()
+                    }
+                    .semantics { contentDescription = a11yLabel }
+            )
+        }
+    ) { measurables, constraints ->
+        val label = measurables[0].measure(constraints)
+        val touchTarget = 48.dp.roundToPx()
+        val touchArea = measurables[1].measure(
+            Constraints(
+                minWidth = label.width,
+                maxWidth = label.width,
+                minHeight = touchTarget,
+                maxHeight = touchTarget
+            )
+        )
+        layout(label.width, label.height) {
+            touchArea.placeRelative(0, (label.height - touchTarget) / 2)
+        }
     }
 }
 
@@ -387,7 +514,9 @@ private fun ModelRow(
                         color = colors.text,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Medium,
-                        maxLines = 1,
+                        // Wraps to a second line at large font sizes instead of
+                        // truncating; never ellipsizes at the default size.
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
                             .weight(1f, fill = false)
@@ -400,32 +529,25 @@ private fun ModelRow(
                                 showModelDetails = !showModelDetails
                             }
                     )
-                    val canExpand = !model.englishOnly
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(5.dp))
-                            .background(colors.surfaceTertiary)
-                            .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
-                            .then(
-                                if (canExpand) {
-                                    Modifier.clickable(onClickLabel = "Show supported languages") {
-                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                        onInspectLanguages()
-                                    }
-                                } else {
-                                    Modifier
-                                }
+                    // Only the `EN` chip stays beside the name; the language
+                    // count moved to the size line so long names never truncate.
+                    if (model.englishOnly) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(5.dp))
+                                .background(colors.surfaceTertiary)
+                                .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = modelRowTag(model.key),
+                                color = colors.textMuted,
+                                fontSize = 10.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false
                             )
-                            .padding(horizontal = 6.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = modelRowTag(model.key),
-                            color = colors.textMuted,
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        }
                     }
                     if (isRecommended) {
                         Box(
@@ -476,12 +598,23 @@ private fun ModelRow(
                         fontSize = 11.5.sp
                     )
                 } else {
-                    Text(
-                        text = modelRowSizeLine(model.sizeMb, isInstalled, isActive, isFailed),
-                        color = if (isFailed) colors.error else colors.textSubtle,
-                        fontSize = 11.5.sp,
-                        maxLines = 1
-                    )
+                    val languageCount = modelRowLanguageCount(model.key)
+                    if (languageCount == null) {
+                        Text(
+                            text = modelRowSizeLine(model.sizeMb, isInstalled, isActive, isFailed),
+                            color = if (isFailed) colors.error else colors.textSubtle,
+                            fontSize = 11.5.sp,
+                            maxLines = 1
+                        )
+                    } else {
+                        ModelSizeLine(
+                            sizeMb = model.sizeMb,
+                            languageCount = languageCount,
+                            installState = modelRowInstallStateSuffix(isInstalled, isActive, isFailed),
+                            failed = isFailed,
+                            onInspectLanguages = onInspectLanguages
+                        )
+                    }
                 }
 
                 if (inlineWarning != null) {
