@@ -55,7 +55,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDecoration
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
@@ -75,9 +74,10 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 /**
  * Models tab (android redesign spec section 4): no page title; two groups
  * ("English optimized", "Multilingual · 21 verified"), each a single card of
- * model rows. A row shows the title (with the `EN` chip and the recommended
- * seal), the description under it and the size line — carrying the language
- * count — at the bottom; the action sits at the right, nearest the thumb.
+ * model rows. A row shows the title — with the `EN` chip and the recommended
+ * seal — and the description at full row width, then a bottom line with the
+ * size and language count on the left and the (i) button plus the main action
+ * pinned to the bottom-right corner.
  */
 @Composable
 fun ModelsTab(
@@ -279,11 +279,19 @@ internal fun modelRowInstallStateSuffix(installed: Boolean, active: Boolean, fai
     else -> null
 }
 
-/** Bottom line of a model row: size, plus the install state when installed. */
-internal fun modelRowSizeLine(sizeMb: Long, installed: Boolean, active: Boolean, failed: Boolean): String {
-    val state = modelRowInstallStateSuffix(installed, active, failed)
-    return if (state == null) "$sizeMb MB" else "$sizeMb MB · $state"
-}
+/**
+ * `Size` row of the details panel, directly under `Model`; the size is tucked
+ * inside the (i) panel, so the row itself stays compact.
+ */
+internal fun modelDetailSizeLabel(sizeMb: Long): String = "$sizeMb MB"
+
+/**
+ * `File` row of the details panel: only the file name (Whisper models) or a
+ * `4 files` / `3 files` count (sherpa-onnx models) — no size repeated, no
+ * internal folder path.
+ */
+internal fun modelDetailFileLabel(model: MobileModelInfo): String =
+    technicalModelDetails(model).filesLabel ?: model.ggmlFilename
 
 /**
  * Language count shown on the size line, written in full (`11 languages`,
@@ -328,7 +336,8 @@ private fun ModelTextLink(
 }
 
 /**
- * Size line of a model row with the language count in it, e.g.
+ * Bottom line of a model row, on the left of the (i) button and the action:
+ * size, the tappable language count, and the install state, e.g.
  * "547 MB · 21 languages · Installed, active". Wraps between segments at
  * narrow widths or large fonts; segments never break internally, so the
  * last line is never a single orphan word.
@@ -337,14 +346,15 @@ private fun ModelTextLink(
 @Composable
 private fun ModelSizeLine(
     sizeMb: Long,
-    languageCount: String,
+    languageCount: String?,
     installState: String?,
     failed: Boolean,
-    onInspectLanguages: () -> Unit
+    onInspectLanguages: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     val colors = LocalEqhoColors.current
     val color = if (failed) colors.error else colors.textSubtle
-    FlowRow {
+    FlowRow(modifier = modifier) {
         Text(
             text = "$sizeMb MB",
             color = color,
@@ -352,12 +362,14 @@ private fun ModelSizeLine(
             maxLines = 1,
             softWrap = false
         )
-        ModelLanguageCountText(
-            text = "· $languageCount",
-            a11yLabel = languageCount,
-            color = color,
-            onClick = onInspectLanguages
-        )
+        if (languageCount != null) {
+            ModelLanguageCountText(
+                text = "· $languageCount",
+                a11yLabel = languageCount,
+                color = color,
+                onClick = onInspectLanguages
+            )
+        }
         if (installState != null) {
             Text(
                 text = "· $installState",
@@ -470,191 +482,181 @@ private fun ModelRow(
     val isDownloading = progress.status == ModelDownloadStatus.DOWNLOADING || isQueued
     val isFailed = progress.status == ModelDownloadStatus.FAILED
 
-    Column(modifier = Modifier.fillMaxWidth()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .then(
-                    if (isActive) {
-                        // Faint accent outline marking the model in use: 1 dp stroke,
-                        // 45% alpha, inset 3 dp so it clears the card border and dividers.
-                        // drawBehind consumes no layout, so inactive rows are unchanged.
-                        Modifier
-                            .drawBehind {
-                                val insetPx = 3.dp.toPx()
-                                drawRoundRect(
-                                    color = colors.accentLine.copy(alpha = 0.45f),
-                                    topLeft = Offset(insetPx, insetPx),
-                                    size = Size(size.width - insetPx * 2, size.height - insetPx * 2),
-                                    cornerRadius = CornerRadius(10.dp.toPx()),
-                                    style = Stroke(width = 1.dp.toPx())
-                                )
-                            }
-                            .semantics { selected = true }
-                    } else {
-                        Modifier
-                    }
-                )
-                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp)
-            ) {
-                // Title row: name (tap shows the technical details), tag, recommended seal.
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    val titleInteraction = remember { MutableInteractionSource() }
-                    Text(
-                        text = model.name,
-                        color = colors.text,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
-                        // Wraps to a second line at large font sizes instead of
-                        // truncating; never ellipsizes at the default size.
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier
-                            .weight(1f, fill = false)
-                            .clickable(
-                                interactionSource = titleInteraction,
-                                indication = null,
-                                onClickLabel = "Show model details"
-                            ) {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                showModelDetails = !showModelDetails
-                            }
-                    )
-                    // Only the `EN` chip stays beside the name; the language
-                    // count moved to the size line so long names never truncate.
-                    if (model.englishOnly) {
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(5.dp))
-                                .background(colors.surfaceTertiary)
-                                .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
-                                .padding(horizontal = 6.dp, vertical = 2.dp)
-                        ) {
-                            Text(
-                                text = modelRowTag(model.key),
-                                color = colors.textMuted,
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                softWrap = false
+    val nominalBytes = model.sizeMb * 1024L * 1024L
+    val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(
+                if (isActive) {
+                    // Faint accent outline marking the model in use: 1 dp stroke,
+                    // 45% alpha, inset 3 dp so it clears the card border and dividers.
+                    // drawBehind consumes no layout, so inactive rows are unchanged.
+                    Modifier
+                        .drawBehind {
+                            val insetPx = 3.dp.toPx()
+                            drawRoundRect(
+                                color = colors.accentLine.copy(alpha = 0.45f),
+                                topLeft = Offset(insetPx, insetPx),
+                                size = Size(size.width - insetPx * 2, size.height - insetPx * 2),
+                                cornerRadius = CornerRadius(10.dp.toPx()),
+                                style = Stroke(width = 1.dp.toPx())
                             )
                         }
-                    }
-                    if (isRecommended) {
-                        Box(
-                            modifier = Modifier
-                                .size(width = 30.dp, height = 26.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable(role = Role.Button) {
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    showRecommendedBubble = true
-                                }
-                                .semantics { contentDescription = "Recommended for your phone" },
-                            contentAlignment = Alignment.Center
-                        ) {
-                            EqhoSealCheckIcon(tint = colors.accentLine, size = 16.dp)
-                            if (showRecommendedBubble) {
-                                RecommendedBubble(
-                                    body = recommendedBubbleBody(model.key),
-                                    onDismiss = { showRecommendedBubble = false }
-                                )
-                            }
-                        }
-                    }
-                }
-
-                Text(
-                    text = modelRowDescription(model.key),
-                    color = colors.textMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    style = TextStyle(lineBreak = LineBreak.Paragraph)
-                )
-
-                if (isDownloading) {
-                    val nominalBytes = model.sizeMb * 1024L * 1024L
-                    val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
-                    val fraction = if (isQueued) 0.02f else progress.progressPercent / 100f
-                    ModelThinProgress(
-                        fraction = fraction,
-                        modifier = Modifier.padding(top = 5.dp, bottom = 3.dp)
-                    )
-                    Text(
-                        text = if (isQueued) {
-                            "Queued…"
-                        } else {
-                            "${progress.progressPercent}% of ${formatBytesMb(totalBytes)}"
-                        },
-                        color = colors.textSubtle,
-                        fontSize = 11.5.sp
-                    )
+                        .semantics { selected = true }
                 } else {
-                    val languageCount = modelRowLanguageCount(model.key)
-                    if (languageCount == null) {
-                        Text(
-                            text = modelRowSizeLine(model.sizeMb, isInstalled, isActive, isFailed),
-                            color = if (isFailed) colors.error else colors.textSubtle,
-                            fontSize = 11.5.sp,
-                            maxLines = 1
-                        )
-                    } else {
-                        ModelSizeLine(
-                            sizeMb = model.sizeMb,
-                            languageCount = languageCount,
-                            installState = modelRowInstallStateSuffix(isInstalled, isActive, isFailed),
-                            failed = isFailed,
-                            onInspectLanguages = onInspectLanguages
-                        )
+                    Modifier
+                }
+            )
+            .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        // Title line, full row width: the name (tap shows the technical details)
+        // wraps when needed and is never ellipsized or clipped; only the `EN` chip
+        // and the recommended seal sit beside it.
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            val titleInteraction = remember { MutableInteractionSource() }
+            Text(
+                text = model.name,
+                color = colors.text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clickable(
+                        interactionSource = titleInteraction,
+                        indication = null,
+                        onClickLabel = "Show model details"
+                    ) {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        showModelDetails = !showModelDetails
                     }
-                }
-
-                if (inlineWarning != null) {
+            )
+            if (model.englishOnly) {
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(5.dp))
+                        .background(colors.surfaceTertiary)
+                        .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
                     Text(
-                        text = inlineWarning.body,
-                        color = colors.error,
-                        fontSize = 11.5.sp,
-                        lineHeight = 15.sp,
-                        style = TextStyle(lineBreak = LineBreak.Paragraph),
-                        modifier = Modifier.padding(top = 2.dp)
-                    )
-                }
-                if (deviceRamMb < model.ramRequirementMb) {
-                    Text(
-                        text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
+                        text = modelRowTag(model.key),
                         color = colors.textMuted,
-                        fontSize = 11.5.sp,
-                        modifier = Modifier.padding(top = 2.dp)
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        softWrap = false
                     )
                 }
             }
-
-            // Actions at the right, nearest the thumb; the (i) button toggles the details.
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                when {
-                    isDownloading -> ModelTextLink(text = "Cancel", onClick = onCancel, color = colors.textMuted)
-                    isInstalled && isActive -> ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
-                    isInstalled -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
-                        Spacer(modifier = Modifier.width(2.dp))
-                        EqhoSecondaryButton(text = "Use", onClick = onUseModel, compact = true)
+            if (isRecommended) {
+                Box(
+                    modifier = Modifier
+                        .size(width = 30.dp, height = 26.dp)
+                        .clip(RoundedCornerShape(6.dp))
+                        .clickable(role = Role.Button) {
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                            showRecommendedBubble = true
+                        }
+                        .semantics { contentDescription = "Recommended for your phone" },
+                    contentAlignment = Alignment.Center
+                ) {
+                    EqhoSealCheckIcon(tint = colors.accentLine, size = 16.dp)
+                    if (showRecommendedBubble) {
+                        RecommendedBubble(
+                            body = recommendedBubbleBody(model.key),
+                            onDismiss = { showRecommendedBubble = false }
+                        )
                     }
-                    isFailed -> EqhoSecondaryButton(text = "Try again", onClick = onDownload, compact = true)
-                    else -> EqhoSecondaryButton(text = "Download", onClick = onDownload, compact = true)
                 }
-                ModelInfoButton(
-                    isOpen = showModelDetails,
-                    onClick = { showModelDetails = !showModelDetails }
+            }
+        }
+
+        Text(
+            text = modelRowDescription(model.key),
+            color = colors.textMuted,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            style = TextStyle(lineBreak = LineBreak.Paragraph)
+        )
+
+        // While downloading, the progress bar takes its own line above the bottom line.
+        if (isDownloading) {
+            ModelThinProgress(
+                fraction = if (isQueued) 0.02f else progress.progressPercent / 100f,
+                modifier = Modifier.padding(top = 5.dp, bottom = 3.dp)
+            )
+        }
+
+        // Bottom line: meta text on the left (wraps under itself when long), then
+        // the (i) button and the main action in the bottom-right corner.
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.Bottom
+        ) {
+            if (isDownloading) {
+                Text(
+                    text = if (isQueued) {
+                        "Queued…"
+                    } else {
+                        "${progress.progressPercent}% of ${formatBytesMb(totalBytes)}"
+                    },
+                    color = colors.textSubtle,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
+            } else {
+                ModelSizeLine(
+                    sizeMb = model.sizeMb,
+                    languageCount = modelRowLanguageCount(model.key),
+                    installState = modelRowInstallStateSuffix(isInstalled, isActive, isFailed),
+                    failed = isFailed,
+                    onInspectLanguages = onInspectLanguages,
+                    modifier = Modifier.weight(1f)
                 )
             }
+
+            ModelInfoButton(
+                isOpen = showModelDetails,
+                onClick = { showModelDetails = !showModelDetails }
+            )
+
+            when {
+                isDownloading -> ModelTextLink(text = "Cancel", onClick = onCancel, color = colors.textMuted)
+                isInstalled && isActive -> ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                isInstalled -> Row(verticalAlignment = Alignment.CenterVertically) {
+                    ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                    Spacer(modifier = Modifier.width(2.dp))
+                    EqhoSecondaryButton(text = "Use", onClick = onUseModel, compact = true)
+                }
+                isFailed -> EqhoSecondaryButton(text = "Try again", onClick = onDownload, compact = true)
+                else -> EqhoSecondaryButton(text = "Download", onClick = onDownload, compact = true)
+            }
+        }
+
+        if (inlineWarning != null) {
+            Text(
+                text = inlineWarning.body,
+                color = colors.error,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                style = TextStyle(lineBreak = LineBreak.Paragraph),
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+        if (deviceRamMb < model.ramRequirementMb) {
+            Text(
+                text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
+                color = colors.textMuted,
+                fontSize = 11.5.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
         }
 
         // Expandable technical details (tap the name or the (i) button): weights, file, Hugging Face link.
@@ -678,11 +680,9 @@ private fun ModelRow(
                     letterSpacing = 0.6.sp
                 )
                 ModelDetailRow(label = "Model", value = techMeta.realModelName)
+                ModelDetailRow(label = "Size", value = modelDetailSizeLabel(model.sizeMb))
                 ModelDetailRow(label = "Format", value = techMeta.formatAndEngine)
-                ModelDetailRow(
-                    label = "File",
-                    value = techMeta.filesLabel ?: "${model.ggmlFilename} (${model.sizeMb} MB)"
-                )
+                ModelDetailRow(label = "File", value = modelDetailFileLabel(model))
                 techMeta.licence?.let { ModelDetailRow(label = "Licence", value = it) }
                 Spacer(modifier = Modifier.height(2.dp))
                 HorizontalDivider(thickness = 0.6.dp, color = colors.borderSubtle)
@@ -792,28 +792,28 @@ private fun technicalModelDetails(model: MobileModelInfo): TechnicalModelDetails
             formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
             huggingFaceBrowseUrl = "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8",
             licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
-            filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
+            filesLabel = "${model.onnxFiles.size} files"
         )
         SherpaOnnxCatalog.MOONSHINE_BASE_EN -> return TechnicalModelDetails(
             realModelName = "Useful Sensors Moonshine Base EN",
             formatAndEngine = "ONNX quantized (.ort) · sherpa-onnx (offline)",
             huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27",
             licence = "Moonshine model: MIT · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
-            filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
+            filesLabel = "${model.onnxFiles.size} files"
         )
         SherpaOnnxCatalog.PARAKEET_TDT_V2 -> return TechnicalModelDetails(
             realModelName = "NVIDIA Parakeet TDT 0.6B v2 (INT8 ONNX)",
             formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
             huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
             licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
-            filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
+            filesLabel = "${model.onnxFiles.size} files"
         )
         SherpaOnnxCatalog.PARAKEET_TDT_V3 -> return TechnicalModelDetails(
             realModelName = "NVIDIA Parakeet TDT 0.6B v3 (INT8 ONNX)",
             formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
             huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
             licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
-            filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
+            filesLabel = "${model.onnxFiles.size} files"
         )
     }
 

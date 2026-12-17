@@ -47,11 +47,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
@@ -276,44 +278,43 @@ fun TranscribeTab(
                         }
                     }
 
-                    // Model + Language selects side by side (small label above the value).
-                    // Model gets more width (1.3 : 1) so long names like "Global Compact"
-                    // are not truncated.
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        val modelLabel = activeModel?.let { friendlyModelNameForKey(it.key) }
-                            ?: "No model"
-                        TranscribeSelectorChip(
-                            label = "Model",
-                            value = modelLabel,
-                            enabled = !state.isTranscribing,
-                            onClick = {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                if (hasInstalledModel) showModelPicker = true else onNavigateToModels()
-                            },
-                            modifier = Modifier.weight(1.3f)
-                        )
-
-                        val langDisplay = if (selectedLanguageCode == "auto") {
-                            "Auto-detect"
-                        } else {
-                            curatedLanguages.firstOrNull {
-                                it.code.equals(selectedLanguageCode, ignoreCase = true)
-                            }?.name ?: selectedLanguageCode.uppercase()
+                    // Model + Language selects (small label above the value). Both
+                    // side by side when they fit; stacked vertically otherwise, so
+                    // long model names ("Global Balanced", "European Turbo") are
+                    // never truncated.
+                    ModelLanguageChipRow(
+                        modelChip = {
+                            val modelLabel = activeModel?.let { friendlyModelNameForKey(it.key) }
+                                ?: "No model"
+                            TranscribeSelectorChip(
+                                label = "Model",
+                                value = modelLabel,
+                                enabled = !state.isTranscribing,
+                                onClick = {
+                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                    if (hasInstalledModel) showModelPicker = true else onNavigateToModels()
+                                }
+                            )
+                        },
+                        languageChip = {
+                            val langDisplay = if (selectedLanguageCode == "auto") {
+                                "Auto-detect"
+                            } else {
+                                curatedLanguages.firstOrNull {
+                                    it.code.equals(selectedLanguageCode, ignoreCase = true)
+                                }?.name ?: selectedLanguageCode.uppercase()
+                            }
+                            TranscribeSelectorChip(
+                                label = "Language",
+                                value = langDisplay,
+                                enabled = !state.isTranscribing,
+                                onClick = {
+                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                    showLanguagePicker = true
+                                }
+                            )
                         }
-                        TranscribeSelectorChip(
-                            label = "Language",
-                            value = langDisplay,
-                            enabled = !state.isTranscribing,
-                            onClick = {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                showLanguagePicker = true
-                            },
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    )
 
                     // Neutral inline hint when an English-only model meets Auto-detect / non-English
                     if (languageHint != null) {
@@ -567,17 +568,81 @@ fun TranscribeTab(
     }
 }
 
+/**
+ * Model + Language selector chips on one or two lines: side by side when both
+ * fit at their natural width (the Model chip then takes all the remaining
+ * space), stacked vertically when they do not — the full model name is always
+ * visible. Measured without width pressure, a chip reports its single-line
+ * ideal width, so the decision never depends on font scale.
+ */
+@Composable
+private fun ModelLanguageChipRow(
+    modelChip: @Composable () -> Unit,
+    languageChip: @Composable () -> Unit
+) {
+    Layout(
+        content = {
+            modelChip()
+            languageChip()
+        }
+    ) { measurables, constraints ->
+        val spacing = 6.dp.roundToPx()
+        val model = measurables[0]
+        val language = measurables[1]
+        val width = constraints.maxWidth
+        if (width == Constraints.Infinity) {
+            // No width pressure at all: lay out side by side at natural size.
+            val modelPlaceable = model.measure(Constraints())
+            val languagePlaceable = language.measure(Constraints())
+            layout(
+                modelPlaceable.width + spacing + languagePlaceable.width,
+                maxOf(modelPlaceable.height, languagePlaceable.height)
+            ) {
+                modelPlaceable.placeRelative(0, 0)
+                languagePlaceable.placeRelative(modelPlaceable.width + spacing, 0)
+            }
+        } else {
+            // Natural single-line widths, measured without width pressure.
+            val modelIdeal = model.measure(Constraints()).width
+            val languageIdeal = language.measure(Constraints()).width
+            if (modelIdeal + spacing + languageIdeal <= width) {
+                // Both fit: the Model chip fills everything left of the Language
+                // chip, so its name keeps the full width it needs.
+                val languagePlaceable = language.measure(Constraints.fixedWidth(languageIdeal))
+                val modelPlaceable = model.measure(
+                    Constraints.fixedWidth(width - spacing - languagePlaceable.width)
+                )
+                val height = maxOf(modelPlaceable.height, languagePlaceable.height)
+                layout(width, height) {
+                    modelPlaceable.placeRelative(0, (height - modelPlaceable.height) / 2)
+                    languagePlaceable.placeRelative(
+                        width - languagePlaceable.width,
+                        (height - languagePlaceable.height) / 2
+                    )
+                }
+            } else {
+                // They do not fit together: stack Model over Language, full width.
+                val modelPlaceable = model.measure(Constraints.fixedWidth(width))
+                val languagePlaceable = language.measure(Constraints.fixedWidth(width))
+                layout(width, modelPlaceable.height + spacing + languagePlaceable.height) {
+                    modelPlaceable.placeRelative(0, 0)
+                    languagePlaceable.placeRelative(0, modelPlaceable.height + spacing)
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun TranscribeSelectorChip(
     label: String,
     value: String,
     enabled: Boolean,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    onClick: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
     Surface(
-        modifier = modifier
+        modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(enabled = enabled, onClick = onClick),
         shape = RoundedCornerShape(10.dp),
@@ -586,7 +651,6 @@ private fun TranscribeSelectorChip(
     ) {
         Row(
             modifier = Modifier
-                .fillMaxWidth()
                 .padding(horizontal = 8.dp, vertical = 7.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
@@ -609,8 +673,9 @@ private fun TranscribeSelectorChip(
                     color = if (enabled) colors.text else colors.textMuted,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    // Wraps to a second line rather than truncating; the chip row
+                    // gives the value the width it needs in the common case.
+                    maxLines = 2
                 )
             }
             EqhoChevronIcon(

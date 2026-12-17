@@ -68,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
@@ -286,11 +287,15 @@ fun DictateTab(
                     },
                     trailing = {
                         ValueChip(
+                            // No width cap: the chip takes the width it needs so the
+                            // full model name ("Global Balanced", "European Turbo")
+                            // is always visible; the row title simply gives way.
                             text = if (anyModelInstalled) {
                                 activeModel?.name ?: effectiveModelKey
                             } else {
                                 "No model yet"
-                            }
+                            },
+                            maxWidth = null
                         )
                     }
                 )
@@ -1133,14 +1138,18 @@ private fun HeaderLink(
     )
 }
 
-/** Compact value chip (value + down chevron) at the right of a tappable row. */
+/**
+ * Compact value chip (value + down chevron) at the right of a tappable row.
+ * `maxWidth` caps the chip (language names can be long); pass null to let the
+ * chip take the width its text needs (model names are never truncated).
+ */
 @Composable
-private fun ValueChip(text: String) {
+private fun ValueChip(text: String, maxWidth: Dp? = 180.dp) {
     val colors = LocalEqhoColors.current
     val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
-            .widthIn(max = 180.dp)
+            .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
             .height(32.dp)
             .clip(shape)
             .background(colors.surfaceTertiary)
