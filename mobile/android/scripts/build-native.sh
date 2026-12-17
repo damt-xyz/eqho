@@ -146,6 +146,76 @@ find_llvm_strip() {
   return 1
 }
 
+# Download the official sherpa-onnx v2.0.4 Android release (verified by SHA-256) and copy
+# libonnxruntime.so + libsherpa-onnx-jni.so into jniLibs per requested ABI. These are the
+# sherpa-onnx runtime libraries used by the offline ONNX speech models (Parakeet/Moonshine);
+# they need no libc++_shared and ship 16 KB aligned from the official release.
+fetch_sherpa_onnx_android() {
+  local sherpa_version="v2.0.4"
+  local sherpa_sha256="f173fd0253aba5a2258816a72dc2789e34f9a7ac27d29994e347adb9bdfe7305"
+  local sherpa_url="https://github.com/k2-fsa/sherpa-onnx/releases/download/${sherpa_version}/sherpa-onnx-${sherpa_version}-android.tar.bz2"
+  local cache_root="${EQHO_SHERPA_ONNX_DIR:-$HOME/.cache/eqho-android}/sherpa-onnx-${sherpa_version}-android"
+  local tarball="$cache_root/sherpa-onnx-${sherpa_version}-android.tar.bz2"
+  local extracted="$cache_root/src"
+
+  if [[ ! -s "$tarball" ]]; then
+    mkdir -p "$cache_root"
+    echo "==> [sherpa-onnx] Downloading ${sherpa_url}" >&2
+    curl -fsSL --retry 3 -o "$tarball" "$sherpa_url" || {
+      echo "ERROR: Failed to download $sherpa_url" >&2
+      rm -f "$tarball"
+      exit 1
+    }
+  fi
+
+  echo "==> [sherpa-onnx] Verifying SHA-256 of $(basename "$tarball")" >&2
+  local actual_sha256
+  actual_sha256="$(sha256sum "$tarball" | awk '{print $1}')"
+  if [[ "$actual_sha256" != "$sherpa_sha256" ]]; then
+    echo "ERROR: sha256 mismatch for $tarball" >&2
+    echo "  expected: $sherpa_sha256" >&2
+    echo "  actual:   $actual_sha256" >&2
+    rm -f "$tarball"
+    exit 1
+  fi
+
+  if [[ ! -d "$extracted" ]]; then
+    rm -rf "$extracted"
+    mkdir -p "$extracted"
+    echo "==> [sherpa-onnx] Extracting $(basename "$tarball")" >&2
+    tar -xjf "$tarball" -C "$extracted" || {
+      echo "ERROR: Failed to extract $tarball" >&2
+      exit 1
+    }
+  fi
+
+  local abi
+  for abi in "${ABIS[@]}"; do
+    abi="$(echo "$abi" | xargs)"
+    [[ -z "$abi" ]] && continue
+    local abi_out_dir="$OUT_JNI_DIR/$abi"
+    local abi_src_dir
+    abi_src_dir="$(find "$extracted" -type d -name "$abi" | head -n 1)"
+    if [[ -z "$abi_src_dir" ]]; then
+      echo "ERROR: sherpa-onnx android release has no '$abi' directory under $extracted" >&2
+      exit 1
+    fi
+    mkdir -p "$abi_out_dir"
+    local lib
+    for lib in libonnxruntime.so libsherpa-onnx-jni.so; do
+      local found
+      found="$(find "$abi_src_dir" -name "$lib" -type f | head -n 1)"
+      if [[ -z "$found" ]]; then
+        echo "ERROR: $lib not found for ABI $abi in the sherpa-onnx release" >&2
+        exit 1
+      fi
+      rm -f "$abi_out_dir/$lib"
+      cp -Lf "$found" "$abi_out_dir/$lib"
+      echo "    copied $abi/$lib" >&2
+    done
+  done
+}
+
 LLVM_STRIP_BIN="$(find_llvm_strip || true)"
 if [[ -z "$LLVM_STRIP_BIN" ]]; then
   echo "ERROR: Could not locate llvm-strip under $ANDROID_NDK_HOME/toolchains/llvm/prebuilt/*/bin." >&2
@@ -267,6 +337,8 @@ if [[ ${#ABIS[@]} -eq 0 ]]; then
   echo "ERROR: --abis must specify at least one ABI." >&2
   exit 2
 fi
+
+fetch_sherpa_onnx_android
 
 FFI_MANIFEST="$REPO_ROOT/rust/apps/eqho/eqho-mobile-ffi/Cargo.toml"
 UNIFFI_CONFIG="$REPO_ROOT/rust/apps/eqho/eqho-mobile-ffi/uniffi.toml"

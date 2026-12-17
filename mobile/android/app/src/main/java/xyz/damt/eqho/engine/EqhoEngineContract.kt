@@ -3,6 +3,17 @@ package xyz.damt.eqho.engine
 import java.io.ByteArrayOutputStream
 import kotlin.math.sqrt
 
+/**
+ * One file of a multi-file offline model download set (sherpa-onnx models):
+ * exact size + SHA-256, verified after download for "installed" status.
+ */
+data class ModelFileSpec(
+    val filename: String,
+    val bytes: Long,
+    val sha256: String,
+    val url: String
+)
+
 data class MobileModelInfo(
     val key: String,
     val name: String,
@@ -12,8 +23,14 @@ data class MobileModelInfo(
     val description: String,
     val ggmlFilename: String = "ggml-$key.bin",
     val downloadUrl: String = "",
-    val englishOnly: Boolean = false
-)
+    val englishOnly: Boolean = false,
+    /** Non-empty for sherpa-onnx models: the exact file set stored under models/onnx/&lt;key&gt;/. */
+    val onnxFiles: List<ModelFileSpec> = emptyList(),
+    /** Non-empty when the model supports an explicit language list (e.g. Parakeet v3's 13 languages). */
+    val languages: List<String> = emptyList()
+) {
+    val isOnnxModel: Boolean get() = onnxFiles.isNotEmpty()
+}
 
 data class LanguageInfo(
     val code: String,
@@ -253,8 +270,7 @@ class FallbackEqhoEngine : EqhoNativeEngine {
 
     override fun listMobileModels(deviceRamMb: Long): List<MobileModelInfo> {
         val recKey = recommendedModelKey(deviceRamMb)
-        return listOf(
-            MobileModelInfo(
+        return listOf(            MobileModelInfo(
                 key = "small.en-q5",
                 name = "English Mini",
                 sizeMb = 181,
@@ -298,7 +314,7 @@ class FallbackEqhoEngine : EqhoNativeEngine {
                 downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
                 englishOnly = false
             )
-        )
+        ) + SherpaOnnxCatalog.modelSpecs()
     }
 
     override fun recommendedModelKey(deviceRamMb: Long): String = when {

@@ -46,3 +46,30 @@ following third-party components:
    - spin_on: MIT OR Apache-2.0
 
 Full transitive dependency versions are locked in rust/Cargo.lock.
+
+6. sherpa-onnx (v2.0.4, Android runtime)
+   - License: Apache License, Version 2.0
+   - Copyright (c) 2023-2026 k2-fsa / sherpa-onnx authors
+   - Source: https://github.com/k2-fsa/sherpa-onnx
+   - Bundled runtime libraries (Android): libsherpa-onnx-jni.so
+   - Vendored Kotlin API: mobile/android/app/src/main/java/com/k2fsa/sherpa/onnx/
+
+7. ONNX Runtime (bundled with the sherpa-onnx Android release)
+   - License: MIT License
+   - Copyright (c) Microsoft Corporation
+   - Source: https://github.com/microsoft/onnxruntime
+   - Bundled runtime library (Android): libonnxruntime.so
+
+8. NVIDIA Parakeet TDT speech recognition models (downloaded on demand by the user)
+   - License: Creative Commons Attribution 4.0 International (CC-BY-4.0),
+     attribution required: "Parakeet TDT" model family (c) NVIDIA Corporation
+   - Source: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8,
+     https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8,
+     https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8
+   - Attribution is shown in-app next to each Parakeet model.
+
+9. Moonshine English speech recognition models (downloaded on demand by the user)
+   - License: MIT License
+   - Copyright (c) Useful Sensors, Inc.
+   - Source: https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27
+     (Moonshine: https://github.com/usefulsensors/moonshine)

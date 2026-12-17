@@ -13,6 +13,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import xyz.damt.eqho.data.modelsDir
+import xyz.damt.eqho.data.onnxModelDir
+import xyz.damt.eqho.data.onnxModelsRootDir
 import xyz.damt.eqho.data.resolvedModelFile
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.ime.EngineRuntimeManager
@@ -47,12 +49,21 @@ class ModelDownloadManager(
             .setRequiredNetworkType(NetworkType.CONNECTED)
             .build()
 
-        val inputData = workDataOf(
-            ModelDownloadWorker.KEY_MODEL_KEY to model.key,
-            ModelDownloadWorker.KEY_DOWNLOAD_URL to model.downloadUrl,
-            ModelDownloadWorker.KEY_GGML_FILENAME to model.ggmlFilename,
-            ModelDownloadWorker.KEY_SIZE_MB to model.sizeMb
-        )
+        // Multi-file (sherpa-onnx) models download a verified file set into
+        // filesDir/models/onnx/<key>/; Whisper models keep their single-file flow.
+        val inputData = if (model.isOnnxModel) {
+            workDataOf(
+                ModelDownloadWorker.KEY_MODEL_KEY to model.key,
+                ModelDownloadWorker.KEY_FILE_SETS to SherpaModelFiles.encode(model.onnxFiles)
+            )
+        } else {
+            workDataOf(
+                ModelDownloadWorker.KEY_MODEL_KEY to model.key,
+                ModelDownloadWorker.KEY_DOWNLOAD_URL to model.downloadUrl,
+                ModelDownloadWorker.KEY_GGML_FILENAME to model.ggmlFilename,
+                ModelDownloadWorker.KEY_SIZE_MB to model.sizeMb
+            )
+        }
 
         val workRequest = OneTimeWorkRequestBuilder<ModelDownloadWorker>()
             .setConstraints(constraints)
@@ -72,9 +83,14 @@ class ModelDownloadManager(
     fun cancelDownload(model: MobileModelInfo, deletePartial: Boolean = true) {
         workManager.cancelUniqueWork(uniqueWorkName(model.key))
         if (deletePartial) {
-            val partFile = File(modelsDir(context), "${model.ggmlFilename}.part")
-            if (partFile.exists()) {
-                partFile.delete()
+            if (model.isOnnxModel) {
+                // Keep verified files so the multi-file download resumes; drop stale .part data.
+                SherpaModelFiles.deletePartialFiles(onnxModelDir(context, model.key))
+            } else {
+                val partFile = File(modelsDir(context), "${model.ggmlFilename}.part")
+                if (partFile.exists()) {
+                    partFile.delete()
+                }
             }
         }
         bumpRefresh()
@@ -82,6 +98,18 @@ class ModelDownloadManager(
 
     fun deleteModel(model: MobileModelInfo): Boolean {
         cancelDownload(model, deletePartial = true)
+
+        if (model.isOnnxModel) {
+            // One sherpa model = one folder: deleting removes the whole folder.
+            val modelDir = onnxModelDir(context, model.key)
+            if (EngineRuntimeManager.loadedModelPath == modelDir.absolutePath) {
+                EngineRuntimeManager.unloadNow()
+            }
+            val deleted = !modelDir.exists() || modelDir.deleteRecursively()
+            workManager.pruneWork()
+            bumpRefresh()
+            return deleted
+        }
 
         val targetFile = resolvedModelFile(context, model.ggmlFilename)
         if (EngineRuntimeManager.loadedModelPath == targetFile.absolutePath) {
@@ -97,6 +125,11 @@ class ModelDownloadManager(
     }
 
     fun isModelInstalled(model: MobileModelInfo): Boolean {
+        if (model.isOnnxModel) {
+            // Installed only when every file of the set is present with the exact size
+            // (SHA-256 verified by the worker at download time).
+            return SherpaModelFiles.isComplete(onnxModelDir(context, model.key), model.onnxFiles)
+        }
         val file = resolvedModelFile(context, model.ggmlFilename)
         return file.exists() && file.isFile && file.length() >= MIN_INSTALLED_BYTES
     }
@@ -107,9 +140,16 @@ class ModelDownloadManager(
 
     fun totalOfflineStorageBytes(): Long {
         val dir = modelsDir(context)
-        if (!dir.exists() || !dir.isDirectory) return 0L
-        return dir.listFiles { file -> file.isFile && file.name.endsWith(".bin") }
+        val whisperBytes = if (!dir.exists() || !dir.isDirectory) 0L
+        else dir.listFiles { file -> file.isFile && file.name.endsWith(".bin") }
             ?.sumOf { it.length() } ?: 0L
+
+        val onnxRoot = onnxModelsRootDir(context)
+        val onnxBytes = if (!onnxRoot.exists() || !onnxRoot.isDirectory) 0L
+        else onnxRoot.listFiles { file -> file.isDirectory }
+            ?.sumOf { SherpaModelFiles.installedBytes(it) } ?: 0L
+
+        return whisperBytes + onnxBytes
     }
 
     fun observeDownloads(models: List<MobileModelInfo>): Flow<Map<String, ModelDownloadProgress>> {

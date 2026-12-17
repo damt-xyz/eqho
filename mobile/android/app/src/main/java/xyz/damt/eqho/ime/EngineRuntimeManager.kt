@@ -18,12 +18,14 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import xyz.damt.eqho.data.NativeInitCrashGuard
+import xyz.damt.eqho.data.onnxModelDir
 import xyz.damt.eqho.data.resolvedModelFile
 import xyz.damt.eqho.diagnostics.DiagnosticLevel
 import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.EqhoEngineFactory
 import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
+import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import java.io.File
 
 data class DictationPerfMetrics(
@@ -124,7 +126,10 @@ object EngineRuntimeManager {
     }
 
     /**
-     * Resolve active model key and absolute GGML file path from user settings + device RAM.
+     * Resolve active model key and absolute model path from user settings + device RAM.
+     * Whisper models resolve to their ggml file; sherpa-onnx models resolve to their
+     * model directory (`filesDir/models/onnx/<key>/`), which [xyz.damt.eqho.engine.RoutingEqhoEngine]
+     * routes to the sherpa engine.
      */
     fun resolveActiveModelPath(
         context: Context,
@@ -132,6 +137,10 @@ object EngineRuntimeManager {
         deviceRamMb: Long
     ): Pair<String, String> {
         val effectiveKey = activeModelKey.ifBlank { engine.recommendedModelKey(deviceRamMb) }
+        if (SherpaOnnxCatalog.isSherpaModelKey(effectiveKey)) {
+            val modelDir = onnxModelDir(context, effectiveKey)
+            return effectiveKey to modelDir.absolutePath
+        }
         val ggmlFilename = engine.resolveModelFilename(
             modelKey = effectiveKey,
             deviceRamMb = deviceRamMb
@@ -207,7 +216,14 @@ object EngineRuntimeManager {
         loadedUseGpu = null
 
         val wallStartMs = System.currentTimeMillis()
-        val modelSizeMb = File(modelPath).let { if (it.isFile) it.length() / (1024L * 1024L) else -1L }
+        val modelSizeMb = File(modelPath).let { target ->
+            when {
+                target.isFile -> target.length() / (1024L * 1024L)
+                target.isDirectory -> (target.listFiles()?.sumOf { if (it.isFile) it.length() else 0L } ?: 0L) /
+                    (1024L * 1024L)
+                else -> -1L
+            }
+        }
         EqhoDiagnostics.record(
             tag = "Engine",
             message = "Loading model=${modelKey.ifBlank { File(modelPath).name }} (${modelSizeMb}MB) useGpu=$useGpu"
@@ -305,7 +321,8 @@ object EngineRuntimeManager {
     ) {
         bindAppContext(context)
         if (!userInitiated && autoPrewarmSuppressed) return
-        if (modelPath.isBlank() || !File(modelPath).isFile) return
+        val modelTarget = File(modelPath)
+        if (modelPath.isBlank() || !(modelTarget.isFile || modelTarget.isDirectory)) return
 
         val actManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
         if (actManager != null) {

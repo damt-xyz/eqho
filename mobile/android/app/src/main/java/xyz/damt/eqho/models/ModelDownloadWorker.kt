@@ -5,6 +5,8 @@ import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
 import androidx.work.workDataOf
 import xyz.damt.eqho.data.modelsDir
+import xyz.damt.eqho.data.onnxModelDir
+import java.io.File
 
 class ModelDownloadWorker(
     appContext: Context,
@@ -16,6 +18,13 @@ class ModelDownloadWorker(
         const val KEY_DOWNLOAD_URL = "KEY_DOWNLOAD_URL"
         const val KEY_GGML_FILENAME = "KEY_GGML_FILENAME"
         const val KEY_SIZE_MB = "KEY_SIZE_MB"
+
+        /**
+         * Multi-file (sherpa-onnx) mode: encoded file set, one `filename|bytes|sha256|url`
+         * per line (see [SherpaModelFiles.encode]). When present, the worker downloads every
+         * file into `filesDir/models/onnx/<key>/` and reports one aggregate progress bar.
+         */
+        const val KEY_FILE_SETS = "KEY_FILE_SETS"
 
         const val PROGRESS_MODEL_KEY = "PROGRESS_MODEL_KEY"
         const val PROGRESS_PERCENT = "PROGRESS_PERCENT"
@@ -29,6 +38,11 @@ class ModelDownloadWorker(
         val modelKey = inputData.getString(KEY_MODEL_KEY)
             ?: inputData.getString("model_key")
             ?: return Result.failure(workDataOf(OUTPUT_ERROR to "Missing modelKey"))
+
+        val fileSetsEncoded = inputData.getString(KEY_FILE_SETS)
+        if (!fileSetsEncoded.isNullOrBlank()) {
+            return downloadFileSet(modelKey, fileSetsEncoded)
+        }
 
         val downloadUrl = inputData.getString(KEY_DOWNLOAD_URL)
             ?: inputData.getString("download_url")
@@ -100,9 +114,102 @@ class ModelDownloadWorker(
             is DownloadOutcome.PermanentFailure -> {
                 Result.failure(workDataOf(OUTPUT_ERROR to outcome.reason))
             }
-            is DownloadOutcome.Cancelled -> {
+            DownloadOutcome.Cancelled -> {
                 Result.failure(workDataOf(OUTPUT_ERROR to "Cancelled"))
             }
+        }
+    }
+
+    /**
+     * Multi-file mode: one model = a set of files with exact sizes + SHA-256, downloaded
+     * resumably into `filesDir/models/onnx/<key>/`, verified per file, reported as one
+     * aggregate progress bar. Success only when every file is verified.
+     */
+    private suspend fun downloadFileSet(modelKey: String, fileSetsEncoded: String): Result {
+        val files = SherpaModelFiles.decode(fileSetsEncoded)
+        if (files.isNullOrEmpty()) {
+            return Result.failure(workDataOf(OUTPUT_ERROR to "Invalid or empty file set for $modelKey"))
+        }
+        for (file in files) {
+            if (!file.url.startsWith("https://huggingface.co/")) {
+                return Result.failure(
+                    workDataOf(OUTPUT_ERROR to "Untrusted download URL: must start with https://huggingface.co/")
+                )
+            }
+        }
+
+        val modelDir = onnxModelDir(applicationContext, modelKey)
+        if (!modelDir.exists()) {
+            modelDir.mkdirs()
+        }
+        val downloader = ResumableModelDownloader(allowInsecureHttp = false)
+        val totalBytes = SherpaModelFiles.totalBytes(files)
+        val completed = files.filter {
+            val f = File(modelDir, it.filename)
+            f.isFile && f.length() == it.bytes
+        }.toSet()
+
+        var doneBytes = completed.sumOf { it.bytes }
+
+        suspend fun reportProgress(fileDownloaded: Long) {
+            val downloaded = (doneBytes + fileDownloaded).coerceAtMost(totalBytes)
+            val pct = if (totalBytes > 0L) {
+                ((downloaded.toDouble() / totalBytes.toDouble()) * 100.0).toInt().coerceIn(0, 100)
+            } else {
+                0
+            }
+            setProgress(
+                workDataOf(
+                    PROGRESS_MODEL_KEY to modelKey,
+                    PROGRESS_PERCENT to pct,
+                    PROGRESS_DOWNLOADED_BYTES to downloaded,
+                    PROGRESS_TOTAL_BYTES to totalBytes
+                )
+            )
+        }
+
+        reportProgress(0L)
+
+        for (file in files) {
+            if (isStopped) {
+                return Result.failure(workDataOf(OUTPUT_ERROR to "Cancelled"))
+            }
+            if (file in completed) {
+                continue
+            }
+            val outcome = downloader.download(
+                url = file.url,
+                targetDir = modelDir,
+                ggmlFilename = file.filename,
+                expectedTotalBytes = file.bytes,
+                minExpectedBytes = 0L,
+                expectedSha256 = file.sha256,
+                onProgress = { fileDownloaded, _ -> reportProgress(fileDownloaded) },
+                isCancelled = { isStopped }
+            )
+            when (outcome) {
+                is DownloadOutcome.Success -> doneBytes += file.bytes
+                is DownloadOutcome.RetryableFailure -> {
+                    return if (runAttemptCount < 3) Result.retry()
+                    else Result.failure(workDataOf(OUTPUT_ERROR to outcome.reason))
+                }
+                is DownloadOutcome.PermanentFailure ->
+                    return Result.failure(workDataOf(OUTPUT_ERROR to outcome.reason))
+                DownloadOutcome.Cancelled ->
+                    return Result.failure(workDataOf(OUTPUT_ERROR to "Cancelled"))
+            }
+        }
+
+        // "Installed" only when every file of the set is verified.
+        return if (SherpaModelFiles.verifyAll(modelDir, files)) {
+            Result.success(
+                workDataOf(
+                    PROGRESS_MODEL_KEY to modelKey,
+                    PROGRESS_PERCENT to 100
+                )
+            )
+        } else {
+            Result.failure(workDataOf(OUTPUT_ERROR to "Model file set verification failed for $modelKey"))
         }
     }
 }

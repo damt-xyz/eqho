@@ -56,6 +56,7 @@ import java.util.Locale
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.LocalEqhoColors
@@ -84,8 +85,18 @@ fun ModelsTab(
     var modelPendingDelete by remember { mutableStateOf<MobileModelInfo?>(null) }
     var modelPreviewLanguages by remember { mutableStateOf<MobileModelInfo?>(null) }
 
-    val englishModels = remember(models) { models.filter { it.englishOnly } }
-    val multilingualModels = remember(models) { models.filter { !it.englishOnly } }
+    // English-only models show only when the language is English; Parakeet v3 only
+    // for its 13 European languages.
+    val visibleModels = remember(models, settings.selectedLanguageCode) {
+        models.filter { isModelVisibleForLanguage(it, settings.selectedLanguageCode) }
+    }
+    val englishModels = remember(visibleModels) { visibleModels.filter { it.englishOnly } }
+    val multilingualModels = remember(visibleModels) {
+        visibleModels.filter { !it.englishOnly && !it.isOnnxModel }
+    }
+    val onnxMultilingualModels = remember(visibleModels) {
+        visibleModels.filter { !it.englishOnly && it.isOnnxModel }
+    }
     val effectiveActiveKey = settings.activeModelKey.ifBlank { recommendedModelKey }
     val recommendedForLang = remember(settings.selectedLanguageCode, deviceRamMb) {
         recommendedModelKeyForLanguage(settings.selectedLanguageCode, deviceRamMb)
@@ -147,6 +158,10 @@ fun ModelsTab(
         if (multilingualModels.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
             ModelGroup(label = "Multilingual · 21 verified", groupModels = multilingualModels)
+        }
+        if (onnxMultilingualModels.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(4.dp))
+            ModelGroup(label = "Fast multilingual · ONNX", groupModels = onnxMultilingualModels)
         }
 
         Text(
@@ -216,12 +231,16 @@ fun ModelsTab(
 }
 
 /** Plain-language one-line description shown directly under a model title. */
-internal fun modelRowDescription(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
-    "small.en-q5" -> "Fast, great everyday accuracy"
-    "base.en-q5" -> "Fastest, lightest on older phones"
-    "small-q5" -> "Balanced for most languages"
-    "large-v3-turbo-q5" -> "Best accuracy, needs a newer phone"
-    else -> modelShortPerformanceCopy(modelKey)
+internal fun modelRowDescription(modelKey: String): String {
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    SherpaOnnxCatalog.specForKey(key)?.let { return it.description }
+    return when (key) {
+        "small.en-q5" -> "Fast, great everyday accuracy"
+        "base.en-q5" -> "Fastest, lightest on older phones"
+        "small-q5" -> "Balanced for most languages"
+        "large-v3-turbo-q5" -> "Best accuracy, needs a newer phone"
+        else -> modelShortPerformanceCopy(key)
+    }
 }
 
 /** Small tag next to a model title: `EN`, `11 languages`, `21 languages`. */
@@ -470,7 +489,11 @@ private fun ModelRow(
                 )
                 ModelDetailRow(label = "Model", value = techMeta.realModelName)
                 ModelDetailRow(label = "Format", value = techMeta.formatAndEngine)
-                ModelDetailRow(label = "File", value = "${model.ggmlFilename} (${model.sizeMb} MB)")
+                ModelDetailRow(
+                    label = "File",
+                    value = techMeta.filesLabel ?: "${model.ggmlFilename} (${model.sizeMb} MB)"
+                )
+                techMeta.licence?.let { ModelDetailRow(label = "Licence", value = it) }
                 Spacer(modifier = Modifier.height(2.dp))
                 HorizontalDivider(thickness = 0.6.dp, color = colors.borderSubtle)
                 Text(
@@ -565,10 +588,45 @@ private fun RecommendedBubble(body: String, onDismiss: () -> Unit) {
 private data class TechnicalModelDetails(
     val realModelName: String,
     val formatAndEngine: String,
-    val huggingFaceBrowseUrl: String
+    val huggingFaceBrowseUrl: String,
+    val licence: String? = null,
+    val filesLabel: String? = null
 )
 
 private fun technicalModelDetails(model: MobileModelInfo): TechnicalModelDetails {
+    val key = model.key.trim().lowercase(Locale.ROOT)
+    // sherpa-onnx models (Parakeet / Moonshine)
+    when (key) {
+        SherpaOnnxCatalog.PARAKEET_110M_EN -> return TechnicalModelDetails(
+            realModelName = "NVIDIA Parakeet TDT 110M English (int8)",
+            formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
+            huggingFaceBrowseUrl = "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8",
+            licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
+            filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
+        )
+        SherpaOnnxCatalog.MOONSHINE_BASE_EN -> return TechnicalModelDetails(
+            realModelName = "Useful Sensors Moonshine Base English (quantized)",
+            formatAndEngine = "ONNX quantized (.ort) · sherpa-onnx (offline)",
+            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27",
+            licence = "Moonshine model: MIT · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
+            filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
+        )
+        SherpaOnnxCatalog.PARAKEET_TDT_V2 -> return TechnicalModelDetails(
+            realModelName = "NVIDIA Parakeet TDT 0.6B v2 English (int8)",
+            formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
+            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
+            licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
+            filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
+        )
+        SherpaOnnxCatalog.PARAKEET_TDT_V3 -> return TechnicalModelDetails(
+            realModelName = "NVIDIA Parakeet TDT 0.6B v3 multilingual (int8)",
+            formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
+            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+            licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
+            filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
+        )
+    }
+
     val browseUrl = "https://huggingface.co/ggerganov/whisper.cpp/blob/main/${model.ggmlFilename}"
     return when (model.key) {
         "small.en-q5" -> TechnicalModelDetails(

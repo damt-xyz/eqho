@@ -589,12 +589,11 @@ private fun ModelSelectorDialog(
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val isEnglish = selectedLanguageCode.equals("en", ignoreCase = true)
     val recommendedKey = remember(selectedLanguageCode, deviceRamMb) {
         recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb)
     }
-    val visibleModels = remember(models, isEnglish) {
-        if (isEnglish) models else models.filter { !it.englishOnly }
+    val visibleModels = remember(models, selectedLanguageCode) {
+        models.filter { isModelVisibleForLanguage(it, selectedLanguageCode) }
     }
 
     AlertDialog(

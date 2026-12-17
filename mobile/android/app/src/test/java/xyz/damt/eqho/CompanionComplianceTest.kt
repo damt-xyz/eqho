@@ -38,6 +38,9 @@ class CompanionComplianceTest {
         val resRoot = File(appDir, "src/main/res")
         val manifestFile = File(appDir, "src/main/AndroidManifest.xml")
         val ffiDirCanonical = File(javaRoot, "xyz/damt/eqho/ffi").canonicalPath
+        // Vendored third-party sherpa-onnx Kotlin API carries upstream attribution headers;
+        // scanned policy applies to Eqho's own code, like the generated UniFFI bindings.
+        val sherpaVendoredDirCanonical = File(javaRoot, "com/k2fsa/sherpa/onnx").canonicalPath
 
         val filesToScan = mutableListOf<File>()
         if (manifestFile.exists()) {
@@ -47,7 +50,8 @@ class CompanionComplianceTest {
             .filter { file ->
                 file.isFile &&
                     (file.extension == "kt" || file.extension == "xml") &&
-                    !file.canonicalPath.startsWith(ffiDirCanonical)
+                    !file.canonicalPath.startsWith(ffiDirCanonical) &&
+                    !file.canonicalPath.startsWith(sherpaVendoredDirCanonical)
             }
             .forEach { filesToScan.add(it) }
 

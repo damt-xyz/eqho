@@ -33,6 +33,7 @@ class ResumableModelDownloader(
         ggmlFilename: String,
         expectedTotalBytes: Long = -1L,
         minExpectedBytes: Long = 0L,
+        expectedSha256: String = "",
         onProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit = { _, _ -> },
         isCancelled: () -> Boolean = { false }
     ): DownloadOutcome {
@@ -115,6 +116,7 @@ class ResumableModelDownloader(
                             existingBytes = 0L,
                             expectedTotalBytes = expectedTotalBytes,
                             minExpectedBytes = minExpectedBytes,
+                            expectedSha256 = expectedSha256,
                             onProgress = onProgress,
                             isCancelled = isCancelled
                         )
@@ -128,6 +130,7 @@ class ResumableModelDownloader(
                             existingBytes = existingBytes,
                             expectedTotalBytes = expectedTotalBytes,
                             minExpectedBytes = minExpectedBytes,
+                            expectedSha256 = expectedSha256,
                             onProgress = onProgress,
                             isCancelled = isCancelled
                         )
@@ -176,6 +179,7 @@ class ResumableModelDownloader(
         existingBytes: Long,
         expectedTotalBytes: Long,
         minExpectedBytes: Long,
+        expectedSha256: String,
         onProgress: suspend (downloadedBytes: Long, totalBytes: Long) -> Unit,
         isCancelled: () -> Boolean
     ): DownloadOutcome {
@@ -283,6 +287,18 @@ class ResumableModelDownloader(
         if (!promoted) {
             partFile.copyTo(finalFile, overwrite = true)
             partFile.delete()
+        }
+
+        // SHA-256 integrity check (multi-file model sets): a mismatch is permanent,
+        // not retryable, so the worker does not loop on a corrupt source.
+        if (expectedSha256.isNotBlank()) {
+            val actualSha = runCatching { SherpaModelFiles.sha256Of(finalFile) }.getOrNull()
+            if (actualSha != expectedSha256) {
+                finalFile.delete()
+                return DownloadOutcome.PermanentFailure(
+                    "${ModelDownloadError.IntegrityFailed}: SHA-256 mismatch for ${finalFile.name}"
+                )
+            }
         }
 
         return DownloadOutcome.Success(finalFile, finalFile.length())

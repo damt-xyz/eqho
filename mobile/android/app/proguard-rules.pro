@@ -1,6 +1,9 @@
 # UniFFI generated Kotlin classes & native library interfaces
 -keep class xyz.damt.eqho.ffi.** { *; }
 
+# sherpa-onnx Kotlin API (JNI data classes consumed via JNI from libsherpa-onnx-jni.so)
+-keep class com.k2fsa.sherpa.onnx.** { *; }
+
 # JNA preservation
 -keep class com.sun.jna.** { *; }
 -dontwarn com.sun.jna.**

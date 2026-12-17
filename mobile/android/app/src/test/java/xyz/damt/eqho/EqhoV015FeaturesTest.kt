@@ -9,6 +9,7 @@ import org.junit.Test
 import xyz.damt.eqho.accessibility.shouldShowFloatingBubbleForTypingContext
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.theme.EqhoSeverity
 import xyz.damt.eqho.ui.EqhoVerifiedCatalog
 import xyz.damt.eqho.ui.LanguageQualityTier
@@ -153,12 +154,16 @@ class EqhoV015FeaturesTest {
     @Test
     fun curatedModels_prunesTinyAndBaseMultilingualWithExactVerifiedSizes() {
         val curated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L)
-        assertEquals(listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5"), curated.map { it.key })
-        assertEquals(listOf("English Mini", "English Lite", "Global Compact", "Global Turbo"), curated.map { it.name })
+        // The Whisper catalog stays exactly as before (pruned, exact verified sizes);
+        // the sherpa-onnx models are offered NEXT TO them, after the Whisper entries.
+        val whisperModels = curated.filter { !SherpaOnnxCatalog.isSherpaModelKey(it.key) }
+        assertEquals(listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5"), whisperModels.map { it.key })
+        assertEquals(listOf("English Mini", "English Lite", "Global Compact", "Global Turbo"), whisperModels.map { it.name })
         assertEquals(181L, curated.first { it.key == "small.en-q5" }.sizeMb)
         assertEquals(56L, curated.first { it.key == "base.en-q5" }.sizeMb)
         assertEquals(181L, curated.first { it.key == "small-q5" }.sizeMb)
         assertEquals(547L, curated.first { it.key == "large-v3-turbo-q5" }.sizeMb)
+        assertEquals(SherpaOnnxCatalog.SHERPA_MODEL_KEYS.size, curated.count { SherpaOnnxCatalog.isSherpaModelKey(it.key) })
     }
 
     @Test

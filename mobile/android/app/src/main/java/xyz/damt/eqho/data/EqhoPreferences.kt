@@ -54,6 +54,13 @@ fun historyFile(context: Context): File = EqhoPreferencesStore.historyFile(conte
 fun resolvedModelFile(context: Context, ggmlFilename: String): File =
     EqhoPreferencesStore.resolvedModelFile(context, ggmlFilename)
 
+/** Root directory holding downloaded multi-file sherpa-onnx models (one subfolder per model key). */
+fun onnxModelsRootDir(context: Context): File = EqhoPreferencesStore.onnxModelsRootDir(context)
+
+/** Directory of a single downloaded sherpa-onnx model: `filesDir/models/onnx/<key>/`. */
+fun onnxModelDir(context: Context, modelKey: String): File =
+    EqhoPreferencesStore.onnxModelDir(context, modelKey)
+
 class EqhoPreferencesStore(context: Context) {
     private val prefs: SharedPreferences =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -104,6 +111,14 @@ class EqhoPreferencesStore(context: Context) {
             File(context.applicationContext.filesDir, "models/whispercpp").apply {
                 if (!exists()) mkdirs()
             }
+
+        fun onnxModelsRootDir(context: Context): File =
+            File(context.applicationContext.filesDir, "models/onnx").apply {
+                if (!exists()) mkdirs()
+            }
+
+        fun onnxModelDir(context: Context, modelKey: String): File =
+            File(onnxModelsRootDir(context), modelKey)
 
         fun historyFile(context: Context): File =
             File(context.applicationContext.filesDir, "history.jsonl")

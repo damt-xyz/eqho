@@ -2,6 +2,7 @@ package xyz.damt.eqho.ui
 
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.theme.EqhoSeverity
 import java.util.Locale
 
@@ -87,28 +88,66 @@ fun supportedLanguagesForModel(
     allLanguages: List<LanguageInfo>
 ): List<LanguageInfo> {
     val curated = curateUltraCleanLanguages(allLanguages)
-    return when (modelKey.trim().lowercase(Locale.ROOT)) {
-        "small.en-q5", "base.en-q5" -> curated.filter { it.code.equals("en", ignoreCase = true) }
-        "small-q5" -> curated.filter { it.code in EqhoVerifiedCatalog.SMALL_Q5_CLEAN_CODES }
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    return when {
+        SherpaOnnxCatalog.isSherpaModelKey(key) -> {
+            val spec = SherpaOnnxCatalog.specForKey(key)
+            when {
+                spec != null && spec.languages.isNotEmpty() ->
+                    curated.filter { it.code in spec.languages }
+                else -> curated.filter { it.code.equals("en", ignoreCase = true) }
+            }
+        }
+        key == "small.en-q5" || key == "base.en-q5" -> curated.filter { it.code.equals("en", ignoreCase = true) }
+        key == "small-q5" -> curated.filter { it.code in EqhoVerifiedCatalog.SMALL_Q5_CLEAN_CODES }
         else -> curated
     }
 }
 
-fun modelLanguageCountLabel(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
-    "small.en-q5", "base.en-q5" -> "English only"
-    "small-q5" -> "11 core languages"
-    "large-v3-turbo-q5" -> "21 languages"
-    else -> "Multilingual"
+/**
+ * English-only models show only when the language is English; models with an explicit
+ * language list (Parakeet v3: 13 European languages) show only for those languages.
+ */
+fun isModelVisibleForLanguage(model: MobileModelInfo, languageCode: String): Boolean {
+    val code = languageCode.trim().lowercase(Locale.ROOT)
+    if (model.languages.isNotEmpty()) return code in model.languages
+    if (model.englishOnly) return code == "en"
+    return true
+}
+
+fun modelLanguageCountLabel(modelKey: String): String {
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    if (SherpaOnnxCatalog.isSherpaModelKey(key)) {
+        return when (key) {
+            SherpaOnnxCatalog.PARAKEET_TDT_V3 -> "13 European languages"
+            else -> "English only"
+        }
+    }
+    return when (key) {
+        "small.en-q5", "base.en-q5" -> "English only"
+        "small-q5" -> "11 core languages"
+        "large-v3-turbo-q5" -> "21 languages"
+        else -> "Multilingual"
+    }
 }
 
 /**
  * Compact inline language chip label for model title rows (`EN`, `11 lang`, `21 lang`).
  */
-fun modelCompactLanguageLabel(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
-    "small.en-q5", "base.en-q5" -> "EN"
-    "small-q5" -> "11 lang"
-    "large-v3-turbo-q5" -> "21 lang"
-    else -> "Multi"
+fun modelCompactLanguageLabel(modelKey: String): String {
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    if (SherpaOnnxCatalog.isSherpaModelKey(key)) {
+        return when (key) {
+            SherpaOnnxCatalog.PARAKEET_TDT_V3 -> "13 lang"
+            else -> "EN"
+        }
+    }
+    return when (key) {
+        "small.en-q5", "base.en-q5" -> "EN"
+        "small-q5" -> "11 lang"
+        "large-v3-turbo-q5" -> "21 lang"
+        else -> "Multi"
+    }
 }
 
 fun modelShortPerformanceCopy(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
@@ -241,15 +280,22 @@ fun curateVerifiedMobileModels(
             englishOnly = false
         )
     )
-    return curatedSpecs
+
+    // Sherpa-onnx models are offered NEXT TO the Whisper models, never recommended.
+    val sherpaSpecs = SherpaOnnxCatalog.modelSpecs()
+    return curatedSpecs + sherpaSpecs
 }
 
-fun friendlyModelNameForKey(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
-    "small.en-q5" -> "English Mini"
-    "base.en-q5" -> "English Lite"
-    "small-q5" -> "Global Compact"
-    "large-v3-turbo-q5" -> "Global Turbo"
-    else -> modelKey.ifBlank { "Global Compact" }
+fun friendlyModelNameForKey(modelKey: String): String {
+    val key = modelKey.trim().lowercase(Locale.ROOT)
+    SherpaOnnxCatalog.specForKey(key)?.let { return it.name }
+    return when (key) {
+        "small.en-q5" -> "English Mini"
+        "base.en-q5" -> "English Lite"
+        "small-q5" -> "Global Compact"
+        "large-v3-turbo-q5" -> "Global Turbo"
+        else -> modelKey.ifBlank { "Global Compact" }
+    }
 }
 
 fun recommendedVerifiedModelKey(deviceRamMb: Long): String = when {
@@ -335,6 +381,16 @@ fun evaluateModelLanguageSuitability(
             severity = EqhoSeverity.WARNING,
             title = "Global Turbo recommended for ${language.name}",
             body = "Global Compact has higher word errors on ${language.name}. Use Global Turbo for clean ${language.name} dictation.",
+            suggestSwitchModel = true
+        )
+    }
+
+    // 4. Parakeet v3 active with a language outside its 13 European languages
+    if (modelKey == SherpaOnnxCatalog.PARAKEET_TDT_V3 && code !in SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES) {
+        return ModelLanguageWarning(
+            severity = EqhoSeverity.WARNING,
+            title = "Language not supported by this model",
+            body = "${model.name} only transcribes its 13 European languages. Switch to Global Compact or Global Turbo for ${language.name}.",
             suggestSwitchModel = true
         )
     }

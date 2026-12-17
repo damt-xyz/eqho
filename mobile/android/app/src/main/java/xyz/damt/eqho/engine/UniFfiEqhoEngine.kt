@@ -335,18 +335,20 @@ object EqhoEngineFactory {
     /**
      * Load the real Rust UniFFI engine when running on Android with native libraries packaged;
      * gracefully falls back to [FallbackEqhoEngine] in Compose previews or pure-JVM tests.
+     * The engine is wrapped in [RoutingEqhoEngine] so sherpa-onnx model directories load
+     * through the same [EqhoNativeEngine] contract as Whisper ggml files.
      */
     fun create(nativeLibDir: String = ""): EqhoNativeEngine {
         return try {
-            val engine = UniFfiEqhoEngine(nativeLibDir)
+            val engine = RoutingEqhoEngine(UniFfiEqhoEngine(nativeLibDir))
             engine.coreVersion()
             engine
         } catch (_: UnsatisfiedLinkError) {
-            FallbackEqhoEngine()
+            RoutingEqhoEngine(FallbackEqhoEngine())
         } catch (_: NoClassDefFoundError) {
-            FallbackEqhoEngine()
+            RoutingEqhoEngine(FallbackEqhoEngine())
         } catch (_: ExceptionInInitializerError) {
-            FallbackEqhoEngine()
+            RoutingEqhoEngine(FallbackEqhoEngine())
         }
     }
 }
