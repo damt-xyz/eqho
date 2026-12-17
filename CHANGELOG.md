@@ -7,6 +7,7 @@ Date format: `YYYY-MM-DD`.
 ## [Unreleased]
 
 ### Fixed
+- **Android (EQ-G4):** Fixed the crash when opening the Audio tab (`IllegalStateException: measure() may not be called multiple times on the same Measurable` in `ModelLanguageChipRow`): the Model/Language chip row now reads natural widths via `maxIntrinsicWidth` and measures each child exactly once; audited every other custom layout in `ui/` (ModelsTab, SettingsTab, DictateTab, OnboardingFlow) — all measure each `Measurable` once. Added a unit test for the side-by-side vs stacked decision.
 - **Legacy Python (`src/`):** First-time model downloads no longer fail with `TqdmKeyError` when Hugging Face passes a named progress bar (#2, thanks `@cha0t1cnu3tral`).
 
 ## [0.9.5] - 2026-12-01

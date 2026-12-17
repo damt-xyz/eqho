@@ -569,6 +569,18 @@ fun TranscribeTab(
 }
 
 /**
+ * Pure decision for [ModelLanguageChipRow]: the chips go side by side only
+ * when both natural single-line widths plus the gap fit the available width.
+ * `availableWidthPx` is finite here; infinite width is always side by side.
+ */
+internal fun modelLanguageRowFitsSideBySide(
+    modelIdealWidthPx: Int,
+    languageIdealWidthPx: Int,
+    spacingPx: Int,
+    availableWidthPx: Int
+): Boolean = modelIdealWidthPx + spacingPx + languageIdealWidthPx <= availableWidthPx
+
+/**
  * Model + Language selector chips on one or two lines: side by side when both
  * fit at their natural width (the Model chip then takes all the remaining
  * space), stacked vertically when they do not — the full model name is always
@@ -602,10 +614,14 @@ private fun ModelLanguageChipRow(
                 languagePlaceable.placeRelative(modelPlaceable.width + spacing, 0)
             }
         } else {
-            // Natural single-line widths, measured without width pressure.
-            val modelIdeal = model.measure(Constraints()).width
-            val languageIdeal = language.measure(Constraints()).width
-            if (modelIdeal + spacing + languageIdeal <= width) {
+            // Natural single-line widths via intrinsics: measuring the same
+            // Measurable twice throws IllegalStateException on real devices,
+            // so maxIntrinsicWidth replaces the "no width pressure" probe and
+            // each child is then measured exactly once.
+            val probeHeight = constraints.maxHeight
+            val modelIdeal = model.maxIntrinsicWidth(probeHeight)
+            val languageIdeal = language.maxIntrinsicWidth(probeHeight)
+            if (modelLanguageRowFitsSideBySide(modelIdeal, languageIdeal, spacing, width)) {
                 // Both fit: the Model chip fills everything left of the Language
                 // chip, so its name keeps the full width it needs.
                 val languagePlaceable = language.measure(Constraints.fixedWidth(languageIdeal))
