@@ -112,6 +112,9 @@ object PhosphorGlyph {
     const val PAPER_PLANE_RIGHT = "\ue396"
     const val SMILEY = "\ue436"
     const val KEY_RETURN = "\ue782"
+
+    // EQ-R3A (Settings list and menu pill); codepoint verified against res/font/phosphor.ttf
+    const val PALETTE = "\ue6c8"
 }
 
 @Composable

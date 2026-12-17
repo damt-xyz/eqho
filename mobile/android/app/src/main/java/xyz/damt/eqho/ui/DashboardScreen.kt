@@ -313,7 +313,8 @@ fun DashboardScreen(
                     onRerunOnboarding = {
                         onUpdateSettings { it.copy(onboardingDone = false) }
                     },
-                    onOpenDiagnostics = { showDiagnosticsDialog = true }
+                    onOpenDiagnostics = { showDiagnosticsDialog = true },
+                    onClose = { selectTab(lastPrimaryTab) }
                 )
             }
 

@@ -4,7 +4,10 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -14,13 +17,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
@@ -29,17 +35,26 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
+import java.util.Locale
+import kotlin.math.roundToInt
 
 val EqhoFontFamily = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
@@ -375,6 +390,197 @@ fun EqhoSegmentedControl(
                     }
                 }
             }
+        }
+    }
+}
+
+// -----------------------------------------------------------------------------------------
+// EQ-R3B: settings sliders (redesign spec section 7)
+// -----------------------------------------------------------------------------------------
+
+/** One-decimal seconds label for a slider value ("0.9 s"); US decimal point, never a comma. */
+fun formatSliderSeconds(seconds: Float): String = "%.1f s".format(Locale.US, seconds)
+
+/** Whole-percent label for a slider value ("60%"). */
+fun formatSliderPercent(percent: Int): String = "$percent%"
+
+/** Mic sensitivity multiplier (0.5..2.0, 1.0 neutral) shown as a whole percent ("60%"). */
+fun micSensitivityPercent(sensitivity: Float): Int = (sensitivity * 100f).roundToInt()
+
+/**
+ * Gradient slider (redesign spec section 7): 6 dp track filled with the accentFill ->
+ * accentLine horizontal gradient, 20 dp white thumb, and a value bubble above the
+ * thumb while dragging. Built on the Material3 slider slots so semantics, keyboard
+ * support and the 48 dp touch target come unchanged.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun EqhoGradientSlider(
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    modifier: Modifier = Modifier,
+    steps: Int = 0
+) {
+    val colors = LocalEqhoColors.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val dragging by interactionSource.collectIsDraggedAsState()
+
+    Slider(
+        value = value,
+        onValueChange = onValueChange,
+        modifier = modifier,
+        valueRange = valueRange,
+        steps = steps,
+        interactionSource = interactionSource,
+        thumb = {
+            Box(modifier = Modifier.size(20.dp)) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .shadow(2.dp, CircleShape)
+                        .background(Color.White, CircleShape)
+                )
+                if (dragging) {
+                    // Static value bubble centered on the thumb, floating above the track.
+                    // It only exists while the finger is down, so there is no idle motion.
+                    Surface(
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .offset(y = -34.dp)
+                            .clearAndSetSemantics {},
+                        shape = RoundedCornerShape(8.dp),
+                        color = colors.surfaceTertiary,
+                        border = BorderStroke(0.8.dp, colors.border)
+                    ) {
+                        Text(
+                            text = valueText,
+                            color = colors.text,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
+                        )
+                    }
+                }
+            }
+        },
+        track = { state ->
+            val span = valueRange.endInclusive - valueRange.start
+            val fraction = if (span > 0f) {
+                ((state.value - valueRange.start) / span).coerceIn(0f, 1f)
+            } else {
+                1f
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .clip(RoundedCornerShape(3.dp))
+                        .background(colors.surfaceTertiary)
+                ) {
+                    if (fraction > 0f) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(fraction)
+                                .fillMaxHeight()
+                                .background(
+                                    Brush.horizontalGradient(
+                                        listOf(colors.accentFill, colors.accentLine)
+                                    )
+                                )
+                        )
+                    }
+                }
+            }
+        }
+    )
+}
+
+/**
+ * Settings slider row (redesign spec section 7): title with the formatted value at its
+ * right, the gradient slider, and the end words under the track (Quick/Patient, Low/High).
+ */
+@Composable
+fun EqhoSliderRow(
+    title: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    valueText: String,
+    endStart: String,
+    endEnd: String,
+    modifier: Modifier = Modifier,
+    helper: String? = null,
+    steps: Int = 0
+) {
+    val colors = LocalEqhoColors.current
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 11.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = title,
+                    color = colors.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                if (helper != null) {
+                    Text(
+                        text = helper,
+                        color = colors.textMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                    )
+                }
+            }
+            Text(
+                text = valueText,
+                color = colors.accentLine,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+        EqhoGradientSlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            valueText = valueText,
+            steps = steps
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 4.dp),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = endStart,
+                color = colors.textSubtle,
+                fontSize = 11.sp
+            )
+            Text(
+                text = endEnd,
+                color = colors.textSubtle,
+                fontSize = 11.sp
+            )
         }
     }
 }
