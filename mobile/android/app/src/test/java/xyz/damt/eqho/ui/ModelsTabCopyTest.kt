@@ -66,4 +66,16 @@ class ModelsTabCopyTest {
             assertTrue(rating.second in 1..5)
         }
     }
+
+    @Test
+    fun activeRowsKeepTheirStateBesideTheInUseMeta() {
+        assertEquals("In use · 42%", modelRowMetaText(isActiveRow = true, stateText = "42%"))
+        assertEquals("In use · Queued…", modelRowMetaText(isActiveRow = true, stateText = "Queued…"))
+        assertEquals(
+            "In use · Download failed",
+            modelRowMetaText(isActiveRow = true, stateText = "Download failed")
+        )
+        assertEquals("42%", modelRowMetaText(isActiveRow = false, stateText = "42%"))
+        assertEquals("Download failed", modelRowMetaText(isActiveRow = false, stateText = "Download failed"))
+    }
 }

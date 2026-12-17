@@ -43,11 +43,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -147,6 +149,12 @@ fun ModelsTab(
                         model = model,
                         deviceRamMb = deviceRamMb,
                         isRecommended = model.key == recommendedForLang,
+                        isActive = model.key == effectiveActiveKey,
+                        inlineWarning = if (model.key == effectiveActiveKey) {
+                            evaluateModelLanguageSuitability(selectedLanguage, model)
+                        } else {
+                            null
+                        },
                         progress = downloadStates[model.key]
                             ?: ModelDownloadProgress(model.key, ModelDownloadStatus.NOT_INSTALLED),
                         onUseModel = { onSelectActiveModel(model.key) },
@@ -172,7 +180,8 @@ fun ModelsTab(
                 model = inUseModel,
                 deviceRamMb = deviceRamMb,
                 inlineWarning = evaluateModelLanguageSuitability(selectedLanguage, inUseModel),
-                onInspectLanguages = { modelPreviewLanguages = inUseModel }
+                onInspectLanguages = { modelPreviewLanguages = inUseModel },
+                onRequestDelete = { modelPendingDelete = inUseModel }
             )
         }
         if (englishModels.isNotEmpty()) {
@@ -297,6 +306,14 @@ internal fun modelAccuracyLanguageNote(modelKey: String): String? =
     } else {
         null
     }
+
+/**
+ * Meta text of a row whose model is the active one but is not on the device
+ * (downloading / failed / never downloaded): a quiet "In use" that keeps the
+ * state info beside it.
+ */
+internal fun modelRowMetaText(isActiveRow: Boolean, stateText: String): String =
+    if (isActiveRow) "In use · $stateText" else stateText
 
 /** Plain-language one-line description shown directly under a model title. */
 internal fun modelRowDescription(modelKey: String): String {
@@ -595,75 +612,181 @@ private fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modif
 }
 
 /**
- * One meter line of the In-use card: label, five segments, word. Each filled
- * segment takes ONE step of the accentFill -> accentLine gradient (never a full
- * gradient inside a single segment); empty segments stay surfaceTertiary.
+ * One filled/empty meter segment; sized entirely by [ModelMeters]' layout, so
+ * every segment across both rows ends up the same width.
  */
 @Composable
-private fun ModelMeterRow(label: String, rating: Int, word: String) {
+private fun ModelMeterSegment(step: Int, rating: Int) {
     val colors = LocalEqhoColors.current
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(
-            text = label,
-            color = colors.textMuted,
-            fontSize = 12.sp,
-            modifier = Modifier.width(70.dp)
-        )
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(3.dp)
-        ) {
-            repeat(5) { step ->
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(5.dp)
-                        .clip(RoundedCornerShape(2.5.dp))
-                        .background(
-                            if (step < rating) {
-                                lerp(colors.accentFill, colors.accentLine, step / 4f)
-                            } else {
-                                colors.surfaceTertiary
-                            }
-                        )
-                )
-            }
+    Box(
+        modifier = Modifier
+            .height(5.dp)
+            .clip(RoundedCornerShape(2.5.dp))
+            .background(
+                if (step < rating) {
+                    lerp(colors.accentFill, colors.accentLine, step / 4f)
+                } else {
+                    colors.surfaceTertiary
+                }
+            )
+    )
+}
+
+/**
+ * The Speed / Accuracy meter block. Both rows share ONE label column (never
+ * under 70 dp, never wrapped — "Accuracy" may grow past 70 dp at large fonts)
+ * and ONE word column, so the five segments align across the two rows. Each
+ * filled segment takes ONE step of the accentFill -> accentLine gradient
+ * (never a full gradient inside a single segment); empty segments stay
+ * surfaceTertiary.
+ */
+@Composable
+private fun ModelMeters(speedRating: Int, accuracyRating: Int, modifier: Modifier = Modifier) {
+    Layout(
+        modifier = modifier,
+        content = {
+            Text(
+                text = "Speed",
+                color = LocalEqhoColors.current.textMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+            repeat(5) { step -> ModelMeterSegment(step, speedRating) }
+            Text(
+                text = modelSpeedWord(speedRating),
+                color = LocalEqhoColors.current.text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false
+            )
+            Text(
+                text = "Accuracy",
+                color = LocalEqhoColors.current.textMuted,
+                fontSize = 12.sp,
+                maxLines = 1,
+                softWrap = false
+            )
+            repeat(5) { step -> ModelMeterSegment(step, accuracyRating) }
+            Text(
+                text = modelAccuracyWord(accuracyRating),
+                color = LocalEqhoColors.current.text,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false
+            )
         }
-        Text(
-            text = word,
-            color = colors.text,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-            softWrap = false
-        )
+    ) { measurables, constraints ->
+        // Measurable order: [label, 5 segments, word] per row, Speed first.
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val speedLabel = measurables[0].measure(loose)
+        val speedWord = measurables[6].measure(loose)
+        val accuracyLabel = measurables[7].measure(loose)
+        val accuracyWord = measurables[13].measure(loose)
+
+        val labelColumn = maxOf(70.dp.roundToPx(), speedLabel.width, accuracyLabel.width)
+        val wordColumn = maxOf(speedWord.width, accuracyWord.width)
+        val columnGap = 10.dp.roundToPx()
+        val segmentGap = 3.dp.roundToPx()
+        val segmentHeight = 5.dp.roundToPx()
+        val rowGap = 8.dp.roundToPx()
+        val width = constraints.maxWidth
+        val barArea = (width - labelColumn - wordColumn - 2 * columnGap).coerceAtLeast(0)
+        val segmentWidth = ((barArea - 4 * segmentGap) / 5).coerceAtLeast(0)
+        val segmentConstraints = Constraints.fixed(segmentWidth, segmentHeight)
+        val speedSegments = (1..5).map { measurables[it].measure(segmentConstraints) }
+        val accuracySegments = (8..12).map { measurables[it].measure(segmentConstraints) }
+
+        val speedRowHeight = maxOf(speedLabel.height, speedWord.height, segmentHeight)
+        val accuracyRowHeight = maxOf(accuracyLabel.height, accuracyWord.height, segmentHeight)
+        val height = speedRowHeight + rowGap + accuracyRowHeight
+
+        fun Placeable.PlacementScope.placeRow(
+            label: Placeable,
+            segments: List<Placeable>,
+            word: Placeable,
+            rowHeight: Int,
+            y: Int
+        ) {
+            label.placeRelative(0, (rowHeight - label.height) / 2)
+            var x = labelColumn + columnGap
+            segments.forEach { segment ->
+                segment.placeRelative(x, (rowHeight - segmentHeight) / 2)
+                x += segmentWidth + segmentGap
+            }
+            word.placeRelative(width - wordColumn, (rowHeight - word.height) / 2)
+        }
+
+        layout(width, height) {
+            placeRow(
+                label = speedLabel,
+                segments = speedSegments,
+                word = speedWord,
+                rowHeight = speedRowHeight,
+                y = 0
+            )
+            placeRow(
+                label = accuracyLabel,
+                segments = accuracySegments,
+                word = accuracyWord,
+                rowHeight = accuracyRowHeight,
+                y = speedRowHeight + rowGap
+            )
+        }
     }
 }
 
 /**
- * Quiet (i) button that toggles the details panel; accentLine while open.
+ * Quiet (i) button that toggles the details panel; accentLine while open. The
+ * glyph cell is only 24 dp tall in layout, so it never inflates the header or
+ * title row; the full 48 dp touch area is overlaid on it and takes no layout
+ * space (the same trick as the language count below).
  */
 @Composable
 private fun ModelInfoButton(isOpen: Boolean, onClick: () -> Unit) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(role = Role.Button, onClickLabel = "Show model details") {
-                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                onClick()
+    Layout(
+        content = {
+            // TalkBack reads the touch target below, not the bare glyph.
+            Box(
+                modifier = Modifier
+                    .size(24.dp)
+                    .clearAndSetSemantics { },
+                contentAlignment = Alignment.Center
+            ) {
+                EqhoInfoDotIcon(tint = if (isOpen) colors.accentLine else colors.textMuted)
             }
-            .semantics { contentDescription = "Model details" },
-        contentAlignment = Alignment.Center
-    ) {
-        EqhoInfoDotIcon(tint = if (isOpen) colors.accentLine else colors.textMuted)
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(999.dp))
+                    .clickable(role = Role.Button, onClickLabel = "Show model details") {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        onClick()
+                    }
+                    .semantics { contentDescription = "Model details" }
+            )
+        }
+    ) { measurables, constraints ->
+        val glyph = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
+        val touchTarget = 48.dp.roundToPx()
+        val touchArea = measurables[1].measure(
+            Constraints(
+                minWidth = touchTarget,
+                maxWidth = touchTarget,
+                minHeight = touchTarget,
+                maxHeight = touchTarget
+            )
+        )
+        layout(glyph.width, glyph.height) {
+            touchArea.placeRelative(
+                (glyph.width - touchTarget) / 2,
+                (glyph.height - touchTarget) / 2
+            )
+        }
     }
 }
 
@@ -712,7 +835,8 @@ private fun ModelInUseCard(
     model: MobileModelInfo,
     deviceRamMb: Long,
     inlineWarning: ModelLanguageWarning?,
-    onInspectLanguages: () -> Unit
+    onInspectLanguages: () -> Unit,
+    onRequestDelete: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
@@ -785,21 +909,11 @@ private fun ModelInUseCard(
             )
 
             if (rating != null) {
-                Column(
-                    modifier = Modifier.padding(top = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    ModelMeterRow(
-                        label = "Speed",
-                        rating = rating.first,
-                        word = modelSpeedWord(rating.first)
-                    )
-                    ModelMeterRow(
-                        label = "Accuracy",
-                        rating = rating.second,
-                        word = modelAccuracyWord(rating.second)
-                    )
-                }
+                ModelMeters(
+                    speedRating = rating.first,
+                    accuracyRating = rating.second,
+                    modifier = Modifier.padding(top = 10.dp)
+                )
                 modelAccuracyLanguageNote(model.key)?.let { note ->
                     Text(
                         text = note,
@@ -842,6 +956,17 @@ private fun ModelInUseCard(
                 )
             }
 
+            // Quiet Remove pinned to the bottom right; same confirm dialog and
+            // same delete path as the rows in the groups below.
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp),
+                horizontalArrangement = Arrangement.End
+            ) {
+                ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+            }
+
             AnimatedVisibility(visible = showModelDetails) {
                 ModelDetailsPanel(model = model, modifier = Modifier.padding(top = 4.dp))
             }
@@ -854,6 +979,8 @@ private fun ModelRow(
     model: MobileModelInfo,
     deviceRamMb: Long,
     isRecommended: Boolean,
+    isActive: Boolean,
+    inlineWarning: ModelLanguageWarning?,
     progress: ModelDownloadProgress,
     onUseModel: () -> Unit,
     onDownload: () -> Unit,
@@ -870,55 +997,80 @@ private fun ModelRow(
     val isQueued = progress.status == ModelDownloadStatus.QUEUED
     val isDownloading = progress.status == ModelDownloadStatus.DOWNLOADING || isQueued
     val isFailed = progress.status == ModelDownloadStatus.FAILED
+    // An active model that is not on the device (downloading / failed / never
+    // downloaded) stays a normal row, but marked: faint accent outline,
+    // selected semantics, a quiet "In use" meta line and the language warning.
+    val isActiveRow = isActive && !isInstalled
 
     Column(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (isActiveRow) {
+                    Modifier
+                        .border(
+                            0.8.dp,
+                            colors.accentLine.copy(alpha = 0.55f),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .semantics { selected = true }
+                } else {
+                    Modifier
+                }
+            )
             .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
         // Title line: the name (tap shows the details) wraps when needed and is
-        // never cut; the tag, the recommended seal and the (i) sit beside it.
+        // never cut; the tag and the recommended seal sit beside it and the (i)
+        // is pinned to the row's top right.
         Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            val titleInteraction = remember { MutableInteractionSource() }
-            Text(
-                text = model.name,
-                color = colors.text,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .weight(1f, fill = false)
-                    .clickable(
-                        interactionSource = titleInteraction,
-                        indication = null,
-                        onClickLabel = "Show model details"
-                    ) {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        showModelDetails = !showModelDetails
-                    }
-            )
-            modelRowTag(model.key)?.let { ModelTagChip(it) }
-            if (isRecommended) {
-                Box(
+            Row(
+                modifier = Modifier.weight(1f),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                val titleInteraction = remember { MutableInteractionSource() }
+                Text(
+                    text = model.name,
+                    color = colors.text,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .size(width = 30.dp, height = 26.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(role = Role.Button) {
+                        .weight(1f, fill = false)
+                        .clickable(
+                            interactionSource = titleInteraction,
+                            indication = null,
+                            onClickLabel = "Show model details"
+                        ) {
                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                            showRecommendedBubble = true
+                            showModelDetails = !showModelDetails
                         }
-                        .semantics { contentDescription = "Recommended for your phone" },
-                    contentAlignment = Alignment.Center
-                ) {
-                    EqhoSealCheckIcon(tint = colors.accentLine, size = 16.dp)
-                    if (showRecommendedBubble) {
-                        RecommendedBubble(
-                            body = recommendedBubbleBody(model.key),
-                            onDismiss = { showRecommendedBubble = false }
-                        )
+                )
+                modelRowTag(model.key)?.let { ModelTagChip(it) }
+                if (isRecommended) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 30.dp, height = 26.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable(role = Role.Button) {
+                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                showRecommendedBubble = true
+                            }
+                            .semantics { contentDescription = "Recommended for your phone" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EqhoSealCheckIcon(tint = colors.accentLine, size = 16.dp)
+                        if (showRecommendedBubble) {
+                            RecommendedBubble(
+                                body = recommendedBubbleBody(model.key),
+                                onDismiss = { showRecommendedBubble = false }
+                            )
+                        }
                     }
                 }
             }
@@ -958,14 +1110,23 @@ private fun ModelRow(
         ) {
             when {
                 isDownloading -> Text(
-                    text = if (isQueued) "Queued…" else "${progress.progressPercent}%",
+                    text = modelRowMetaText(
+                        isActiveRow = isActiveRow,
+                        stateText = if (isQueued) "Queued…" else "${progress.progressPercent}%"
+                    ),
                     color = colors.textSubtle,
                     fontSize = 11.5.sp,
                     modifier = Modifier.weight(1f)
                 )
                 isFailed -> Text(
-                    text = "Download failed",
+                    text = modelRowMetaText(isActiveRow = isActiveRow, stateText = "Download failed"),
                     color = colors.error,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.weight(1f)
+                )
+                isActiveRow -> Text(
+                    text = "In use",
+                    color = colors.textSubtle,
                     fontSize = 11.5.sp,
                     modifier = Modifier.weight(1f)
                 )
@@ -1009,6 +1170,19 @@ private fun ModelRow(
                 text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
                 color = colors.textMuted,
                 fontSize = 11.5.sp,
+                modifier = Modifier.padding(top = 2.dp)
+            )
+        }
+
+        // The active row keeps its language warning even while it is not on
+        // the device, exactly like the In-use card.
+        if (inlineWarning != null) {
+            Text(
+                text = inlineWarning.body,
+                color = colors.error,
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+                style = TextStyle(lineBreak = LineBreak.Paragraph),
                 modifier = Modifier.padding(top = 2.dp)
             )
         }

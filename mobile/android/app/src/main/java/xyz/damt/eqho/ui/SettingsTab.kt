@@ -466,7 +466,9 @@ private fun SettingsMenuPill(
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(4.dp)
+                // Horizontal only: the closed buttons then fill the pill's full
+                // 48 dp height (EQ-G3); the open capsule keeps its 36 dp.
+                .padding(horizontal = 4.dp)
         ) {
             // Keyboard's glyph is wider, so its icon-to-name gap is slightly larger.
             val iconGap = if (selected == SettingsSection.KEYBOARD) 4.5.dp else 3.dp
