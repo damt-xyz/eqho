@@ -79,11 +79,15 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.HistoryEntry
+import xyz.damt.eqho.data.TranscribedFileEntry
+import xyz.damt.eqho.data.TranscribedFileStore
 import xyz.damt.eqho.theme.EqhoSegmentedControl
 import xyz.damt.eqho.theme.LocalEqhoColors
+import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.abs
 
 private fun formatShortClockTime(entry: HistoryEntry): String {
     val ms = (entry.ts * 1000.0).toLong()
@@ -110,9 +114,30 @@ private fun historyLanguageName(code: String): String =
     EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code.trim().lowercase(Locale.ROOT)]
         ?: languageCodeTag(code)
 
-/** Delivery method label shown at the right of the meta line. */
-private fun historyDeliveryLabel(entry: HistoryEntry): String =
-    if (entry.pasteFailed) "Copied" else "Auto-inserted"
+/**
+ * True when [entry] was produced by the Transcribe tab from a local audio file.
+ * `HistoryEntry` persists no source, so the match goes through the Transcribe
+ * tab's file archive: same transcript text, same model and the same duration
+ * (within 0.5 s).
+ */
+internal fun historyEntryIsFromAudioFile(
+    entry: HistoryEntry,
+    archive: List<TranscribedFileEntry>
+): Boolean = archive.any { file ->
+    file.text.trim() == entry.text.trim() &&
+        file.modelKey.trim().equals(entry.model.trim(), ignoreCase = true) &&
+        abs(file.durationSeconds - entry.durationSeconds) < 0.5
+}
+
+/**
+ * Delivery method label shown at the right of the meta line: "Audio file" for
+ * entries transcribed from audio files, otherwise the paste outcome.
+ */
+internal fun historyDeliveryLabel(entry: HistoryEntry, isFromAudioFile: Boolean): String = when {
+    isFromAudioFile -> "Audio file"
+    entry.pasteFailed -> "Copied"
+    else -> "Auto-inserted"
+}
 
 @Composable
 fun HistoryTab(
@@ -138,6 +163,9 @@ fun HistoryTab(
 
     var allActiveEntries by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
     var trashEntries by remember { mutableStateOf<List<HistoryEntry>>(emptyList()) }
+    // Transcribe-tab file archive; used to mark History entries that came from
+    // audio files. Same store file MainActivity wires into AudioFileTranscriber.
+    var transcribedFiles by remember { mutableStateOf<List<TranscribedFileEntry>>(emptyList()) }
     var copiedEntryTs by remember { mutableStateOf<Double?>(null) }
     var showEmptyTrashDialog by remember { mutableStateOf(false) }
     var showFilterSheet by remember { mutableStateOf(false) }
@@ -193,11 +221,16 @@ fun HistoryTab(
     }
 
     LaunchedEffect(reloadGeneration) {
-        val (all, trash) = withContext(Dispatchers.IO) {
-            historyRepository.readAll() to historyRepository.readTrash()
+        val (all, trash, files) = withContext(Dispatchers.IO) {
+            Triple(
+                historyRepository.readAll(),
+                historyRepository.readTrash(),
+                TranscribedFileStore(File(context.filesDir, "transcribed_files.json")).readAll()
+            )
         }
         allActiveEntries = all
         trashEntries = trash
+        transcribedFiles = files
     }
 
     val visibleEntries = remember(allActiveEntries, searchQuery, filterState) {
@@ -355,6 +388,7 @@ fun HistoryTab(
                                         }
                                         HistoryListItem(
                                             entry = entry,
+                                            isFromAudioFile = historyEntryIsFromAudioFile(entry, transcribedFiles),
                                             isCopied = copiedEntryTs == entry.ts,
                                             onCopy = {
                                                 val clipboard =
@@ -1194,6 +1228,7 @@ private fun HistoryLanguageOptionRow(
 @Composable
 private fun HistoryListItem(
     entry: HistoryEntry,
+    isFromAudioFile: Boolean,
     isCopied: Boolean,
     onCopy: () -> Unit,
     onMoveToTrash: () -> Unit
@@ -1232,7 +1267,7 @@ private fun HistoryListItem(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = historyDeliveryLabel(entry),
+                text = historyDeliveryLabel(entry, isFromAudioFile),
                 color = colors.textSubtle,
                 fontSize = 11.5.sp,
                 maxLines = 1

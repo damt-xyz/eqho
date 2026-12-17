@@ -18,9 +18,11 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -42,19 +44,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
-import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -454,9 +452,7 @@ private fun ModelTextLink(
 }
 
 /**
- * Tappable language-count text; it opens the supported-languages dialog. The
- * touch area is a full 48 dp tall centered on the text and extends past the
- * layout bounds, so the compact row height never grows to fit it.
+ * Tappable language-count text; it opens the supported-languages dialog.
  */
 @Composable
 private fun ModelLanguageCountText(
@@ -467,47 +463,26 @@ private fun ModelLanguageCountText(
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    Layout(
-        content = {
-            // TalkBack reads the touch target below, not the bare label.
-            Text(
-                text = text,
-                color = color,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false,
-                modifier = Modifier.clearAndSetSemantics { }
-            )
-            Box(
-                modifier = Modifier
-                    .clickable(role = Role.Button, onClickLabel = "Show supported languages") {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        onClick()
-                    }
-                    .semantics { contentDescription = a11yLabel }
-            )
-        }
-    ) { measurables, constraints ->
-        val label = measurables[0].measure(constraints)
-        val touchTarget = 48.dp.roundToPx()
-        val touchArea = measurables[1].measure(
-            Constraints(
-                minWidth = label.width,
-                maxWidth = label.width,
-                minHeight = touchTarget,
-                maxHeight = touchTarget
-            )
-        )
-        layout(label.width, label.height) {
-            touchArea.placeRelative(0, (label.height - touchTarget) / 2)
-        }
-    }
+    Text(
+        text = text,
+        color = color,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 1,
+        softWrap = false,
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClickLabel = "Show supported languages") {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onClick()
+            }
+            .semantics { contentDescription = a11yLabel }
+            .padding(horizontal = 2.dp, vertical = 4.dp)
+    )
 }
 
 /**
- * "More details" link with the arrow-up-right glyph; the same 48 dp touch
- * target trick as the language count, so the quiet panel stays compact.
+ * "More details" link with the arrow-up-right glyph; a plain clickable row.
  */
 @Composable
 private fun ModelMoreDetailsLink(
@@ -517,46 +492,27 @@ private fun ModelMoreDetailsLink(
 ) {
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    Layout(
-        content = {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                modifier = Modifier.clearAndSetSemantics { }
-            ) {
-                Text(
-                    text = text,
-                    color = color,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1,
-                    softWrap = false
-                )
-                EqhoArrowUpRightIcon(tint = color, size = 13.dp)
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .clickable(role = Role.Button, onClickLabel = "More details") {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onClick()
             }
-            Box(
-                modifier = Modifier
-                    .clickable(role = Role.Button, onClickLabel = "More details") {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        onClick()
-                    }
-                    .semantics { contentDescription = "More details" }
-            )
-        }
-    ) { measurables, constraints ->
-        val label = measurables[0].measure(constraints)
-        val touchTarget = 48.dp.roundToPx()
-        val touchArea = measurables[1].measure(
-            Constraints(
-                minWidth = label.width,
-                maxWidth = label.width,
-                minHeight = touchTarget,
-                maxHeight = touchTarget
-            )
+            .semantics { contentDescription = "More details" }
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text(
+            text = text,
+            color = color,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
         )
-        layout(label.width, label.height) {
-            touchArea.placeRelative(0, (label.height - touchTarget) / 2)
-        }
+        EqhoArrowUpRightIcon(tint = color, size = 13.dp)
     }
 }
 
@@ -612,14 +568,14 @@ private fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modif
 }
 
 /**
- * One filled/empty meter segment; sized entirely by [ModelMeters]' layout, so
- * every segment across both rows ends up the same width.
+ * One filled/empty meter segment; takes its width from the parent row's
+ * `weight(1f)`, so every segment across both rows ends up the same width.
  */
 @Composable
-private fun ModelMeterSegment(step: Int, rating: Int) {
+private fun ModelMeterSegment(step: Int, rating: Int, modifier: Modifier = Modifier) {
     val colors = LocalEqhoColors.current
     Box(
-        modifier = Modifier
+        modifier = modifier
             .height(5.dp)
             .clip(RoundedCornerShape(2.5.dp))
             .background(
@@ -633,160 +589,114 @@ private fun ModelMeterSegment(step: Int, rating: Int) {
 }
 
 /**
- * The Speed / Accuracy meter block. Both rows share ONE label column (never
- * under 70 dp, never wrapped — "Accuracy" may grow past 70 dp at large fonts)
- * and ONE word column, so the five segments align across the two rows. Each
- * filled segment takes ONE step of the accentFill -> accentLine gradient
- * (never a full gradient inside a single segment); empty segments stay
- * surfaceTertiary.
+ * One Speed / Accuracy meter row: the label in a `widthIn(min = 70.dp)` column,
+ * the five segments sharing `weight(1f)` equally, and the word in a fixed
+ * 72 dp end-aligned column. Identical columns in both rows make the two bars
+ * exactly the same length.
  */
 @Composable
-private fun ModelMeters(speedRating: Int, accuracyRating: Int, modifier: Modifier = Modifier) {
-    Layout(
-        modifier = modifier,
-        content = {
-            Text(
-                text = "Speed",
-                color = LocalEqhoColors.current.textMuted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                softWrap = false
-            )
-            repeat(5) { step -> ModelMeterSegment(step, speedRating) }
-            Text(
-                text = modelSpeedWord(speedRating),
-                color = LocalEqhoColors.current.text,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false
-            )
-            Text(
-                text = "Accuracy",
-                color = LocalEqhoColors.current.textMuted,
-                fontSize = 12.sp,
-                maxLines = 1,
-                softWrap = false
-            )
-            repeat(5) { step -> ModelMeterSegment(step, accuracyRating) }
-            Text(
-                text = modelAccuracyWord(accuracyRating),
-                color = LocalEqhoColors.current.text,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                maxLines = 1,
-                softWrap = false
-            )
-        }
-    ) { measurables, constraints ->
-        // Measurable order: [label, 5 segments, word] per row, Speed first.
-        val loose = constraints.copy(minWidth = 0, minHeight = 0)
-        val speedLabel = measurables[0].measure(loose)
-        val speedWord = measurables[6].measure(loose)
-        val accuracyLabel = measurables[7].measure(loose)
-        val accuracyWord = measurables[13].measure(loose)
-
-        val labelColumn = maxOf(70.dp.roundToPx(), speedLabel.width, accuracyLabel.width)
-        val wordColumn = maxOf(speedWord.width, accuracyWord.width)
-        val columnGap = 10.dp.roundToPx()
-        val segmentGap = 3.dp.roundToPx()
-        val segmentHeight = 5.dp.roundToPx()
-        val rowGap = 8.dp.roundToPx()
-        val width = constraints.maxWidth
-        val barArea = (width - labelColumn - wordColumn - 2 * columnGap).coerceAtLeast(0)
-        val segmentWidth = ((barArea - 4 * segmentGap) / 5).coerceAtLeast(0)
-        val segmentConstraints = Constraints.fixed(segmentWidth, segmentHeight)
-        val speedSegments = (1..5).map { measurables[it].measure(segmentConstraints) }
-        val accuracySegments = (8..12).map { measurables[it].measure(segmentConstraints) }
-
-        val speedRowHeight = maxOf(speedLabel.height, speedWord.height, segmentHeight)
-        val accuracyRowHeight = maxOf(accuracyLabel.height, accuracyWord.height, segmentHeight)
-        val height = speedRowHeight + rowGap + accuracyRowHeight
-
-        fun Placeable.PlacementScope.placeRow(
-            label: Placeable,
-            segments: List<Placeable>,
-            word: Placeable,
-            rowHeight: Int,
-            y: Int
+private fun ModelMeterRow(
+    label: String,
+    word: String,
+    rating: Int,
+    labelColor: Color,
+    wordColor: Color
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            text = label,
+            color = labelColor,
+            fontSize = 12.sp,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.widthIn(min = 70.dp)
+        )
+        Row(
+            modifier = Modifier
+                .weight(1f)
+                .padding(start = 10.dp, end = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(3.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            label.placeRelative(0, (rowHeight - label.height) / 2)
-            var x = labelColumn + columnGap
-            segments.forEach { segment ->
-                segment.placeRelative(x, (rowHeight - segmentHeight) / 2)
-                x += segmentWidth + segmentGap
+            repeat(5) { step ->
+                ModelMeterSegment(step = step, rating = rating, modifier = Modifier.weight(1f))
             }
-            word.placeRelative(width - wordColumn, (rowHeight - word.height) / 2)
         }
-
-        layout(width, height) {
-            placeRow(
-                label = speedLabel,
-                segments = speedSegments,
-                word = speedWord,
-                rowHeight = speedRowHeight,
-                y = 0
-            )
-            placeRow(
-                label = accuracyLabel,
-                segments = accuracySegments,
-                word = accuracyWord,
-                rowHeight = accuracyRowHeight,
-                y = speedRowHeight + rowGap
+        Box(
+            modifier = Modifier.width(72.dp),
+            contentAlignment = Alignment.CenterEnd
+        ) {
+            Text(
+                text = word,
+                color = wordColor,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                softWrap = false
             )
         }
     }
 }
 
 /**
- * Quiet (i) button that toggles the details panel; accentLine while open. The
- * glyph cell is only 24 dp tall in layout, so it never inflates the header or
- * title row; the full 48 dp touch area is overlaid on it and takes no layout
- * space (the same trick as the language count below).
+ * The Speed / Accuracy meter block: two plain rows sharing the same label and
+ * word columns, so the five segments align across them. Each filled segment
+ * takes ONE step of the accentFill -> accentLine gradient (never a full
+ * gradient inside a single segment); empty segments stay surfaceTertiary.
  */
 @Composable
-private fun ModelInfoButton(isOpen: Boolean, onClick: () -> Unit) {
+private fun ModelMeters(speedRating: Int, accuracyRating: Int, modifier: Modifier = Modifier) {
+    val colors = LocalEqhoColors.current
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        ModelMeterRow(
+            label = "Speed",
+            word = modelSpeedWord(speedRating),
+            rating = speedRating,
+            labelColor = colors.textMuted,
+            wordColor = colors.text
+        )
+        ModelMeterRow(
+            label = "Accuracy",
+            word = modelAccuracyWord(accuracyRating),
+            rating = accuracyRating,
+            labelColor = colors.textMuted,
+            wordColor = colors.text
+        )
+    }
+}
+
+/**
+ * Quiet (i) button that toggles the details panel; accentLine while open. A
+ * plain 40 dp box with the 20 dp info glyph — the caller pins it to the top
+ * right of the title/header row and may offset it to keep the row compact.
+ */
+@Composable
+private fun ModelInfoButton(
+    isOpen: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    Layout(
-        content = {
-            // TalkBack reads the touch target below, not the bare glyph.
-            Box(
-                modifier = Modifier
-                    .size(24.dp)
-                    .clearAndSetSemantics { },
-                contentAlignment = Alignment.Center
-            ) {
-                EqhoInfoDotIcon(tint = if (isOpen) colors.accentLine else colors.textMuted)
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(role = Role.Button, onClickLabel = "Show model details") {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onClick()
             }
-            Box(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Show model details") {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        onClick()
-                    }
-                    .semantics { contentDescription = "Model details" }
-            )
-        }
-    ) { measurables, constraints ->
-        val glyph = measurables[0].measure(constraints.copy(minWidth = 0, minHeight = 0))
-        val touchTarget = 48.dp.roundToPx()
-        val touchArea = measurables[1].measure(
-            Constraints(
-                minWidth = touchTarget,
-                maxWidth = touchTarget,
-                minHeight = touchTarget,
-                maxHeight = touchTarget
-            )
+            .semantics { contentDescription = "Model details" },
+        contentAlignment = Alignment.Center
+    ) {
+        EqhoInfoDotIcon(
+            tint = if (isOpen) colors.accentLine else colors.textMuted,
+            size = 20.dp
         )
-        layout(glyph.width, glyph.height) {
-            touchArea.placeRelative(
-                (glyph.width - touchTarget) / 2,
-                (glyph.height - touchTarget) / 2
-            )
-        }
     }
 }
 
@@ -860,12 +770,11 @@ private fun ModelInUseCard(
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             // Header: check-circle + IN USE, with the (i) at the top right.
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
                 Row(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(end = 44.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -880,7 +789,10 @@ private fun ModelInUseCard(
                 }
                 ModelInfoButton(
                     isOpen = showModelDetails,
-                    onClick = { showModelDetails = !showModelDetails }
+                    onClick = { showModelDetails = !showModelDetails },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 10.dp, y = -8.dp)
                 )
             }
 
@@ -1023,14 +935,12 @@ private fun ModelRow(
     ) {
         // Title line: the name (tap shows the details) wraps when needed and is
         // never cut; the tag and the recommended seal sit beside it and the (i)
-        // is pinned to the row's top right.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
+        // is pinned to the row's top right, overlaid so the row stays compact.
+        Box(modifier = Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.weight(1f),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(end = 46.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
@@ -1076,7 +986,10 @@ private fun ModelRow(
             }
             ModelInfoButton(
                 isOpen = showModelDetails,
-                onClick = { showModelDetails = !showModelDetails }
+                onClick = { showModelDetails = !showModelDetails },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .offset(x = 6.dp, y = -10.dp)
             )
         }
 

@@ -56,6 +56,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -202,66 +203,80 @@ fun SettingsTab(
         // Only the content below the pinned header scrolls. key(openSection) recreates
         // the scroll state, so switching sections always returns to the top.
         key(openSection) {
-            Column(
+            Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                if (openSection == null) {
-                    SettingsListCard(
-                        onOpen = { section ->
-                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                            openSectionName = section.name
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .verticalScroll(rememberScrollState())
+                        .padding(start = 16.dp, end = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (openSection == null) {
+                        SettingsListCard(
+                            onOpen = { section ->
+                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                openSectionName = section.name
+                            }
+                        )
+                    } else {
+                        when (openSection) {
+                            SettingsSection.APPEARANCE -> AppearanceSection(
+                                settings = settings,
+                                systemHapticsEnabled = systemHapticsEnabled,
+                                onSystemHapticsRefresh = {
+                                    systemHapticsEnabled = EqhoHaptics.isSystemHapticsEnabled(context)
+                                },
+                                onUpdateSettings = onUpdateSettings,
+                                onShowAccessibilityDisclosure = { showAccessibilityDisclosure = true }
+                            )
+
+                            SettingsSection.DICTATION -> DictationSection(
+                                settings = settings,
+                                onUpdateSettings = onUpdateSettings
+                            )
+
+                            SettingsSection.KEYBOARD -> KeyboardSection(
+                                settings = settings,
+                                onUpdateSettings = onUpdateSettings,
+                                onShowAccessibilityDisclosure = { showAccessibilityDisclosure = true }
+                            )
+
+                            SettingsSection.DATA -> DataSection(
+                                settings = settings,
+                                offlineStorageBytes = offlineStorageBytes,
+                                onAnalyticsOptInChanged = onAnalyticsOptInChanged,
+                                onRetentionChanged = onRetentionChanged,
+                                onOpenModelsTab = onOpenModelsTab
+                            )
+
+                            SettingsSection.HELP -> HelpSection(
+                                weeklyQuota = weeklyQuota,
+                                entitlementProvider = entitlementProvider,
+                                onOpenUpgrade = onOpenUpgrade,
+                                onRestorePurchase = onRestorePurchase,
+                                onRerunOnboarding = onRerunOnboarding,
+                                onOpenDiagnostics = onOpenDiagnostics
+                            )
                         }
-                    )
-                } else {
-                    when (openSection) {
-                        SettingsSection.APPEARANCE -> AppearanceSection(
-                            settings = settings,
-                            systemHapticsEnabled = systemHapticsEnabled,
-                            onSystemHapticsRefresh = {
-                                systemHapticsEnabled = EqhoHaptics.isSystemHapticsEnabled(context)
-                            },
-                            onUpdateSettings = onUpdateSettings,
-                            onShowAccessibilityDisclosure = { showAccessibilityDisclosure = true }
-                        )
-
-                        SettingsSection.DICTATION -> DictationSection(
-                            settings = settings,
-                            onUpdateSettings = onUpdateSettings
-                        )
-
-                        SettingsSection.KEYBOARD -> KeyboardSection(
-                            settings = settings,
-                            onUpdateSettings = onUpdateSettings,
-                            onShowAccessibilityDisclosure = { showAccessibilityDisclosure = true }
-                        )
-
-                        SettingsSection.DATA -> DataSection(
-                            settings = settings,
-                            offlineStorageBytes = offlineStorageBytes,
-                            onAnalyticsOptInChanged = onAnalyticsOptInChanged,
-                            onRetentionChanged = onRetentionChanged,
-                            onOpenModelsTab = onOpenModelsTab
-                        )
-
-                        SettingsSection.HELP -> HelpSection(
-                            weeklyQuota = weeklyQuota,
-                            entitlementProvider = entitlementProvider,
-                            onOpenUpgrade = onOpenUpgrade,
-                            onRestorePurchase = onRestorePurchase,
-                            onRerunOnboarding = onRerunOnboarding,
-                            onOpenDiagnostics = onOpenDiagnostics
-                        )
                     }
+
+                    // Bottom clearance for the system gesture bar (Settings is its own full
+                    // screen with no floating nav pill above it).
+                    Spacer(modifier = Modifier.navigationBarsPadding())
                 }
 
-                // Bottom clearance for the system gesture bar (Settings is its own full
-                // screen with no floating nav pill above it).
-                Spacer(modifier = Modifier.navigationBarsPadding())
+                // Soft 12 dp fade from the canvas below the pinned header: scrolling
+                // content disappears gently instead of being cut by the header edge.
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(12.dp)
+                        .background(Brush.verticalGradient(listOf(colors.canvas, Color.Transparent)))
+                )
             }
         }
     }
@@ -381,9 +396,8 @@ private fun SettingsBackButton(onClick: () -> Unit) {
 }
 
 /**
- * The pinned one-row section header (approved settings header, CSS `.hb` + `head1`):
- * a full-bleed canvas-colored container with a 1 dp border and 16 dp radius holding
- * the round back button and the section pill in one row.
+ * The pinned one-row section header: only the round back button and the
+ * section pill, drawn plainly on the canvas — no bordered container.
  */
 @Composable
 private fun SettingsSectionHeader(
@@ -391,14 +405,10 @@ private fun SettingsSectionHeader(
     onSelect: (SettingsSection) -> Unit,
     onBack: () -> Unit
 ) {
-    val colors = LocalEqhoColors.current
-    val shape = RoundedCornerShape(16.dp)
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(colors.canvas, shape)
-            .border(1.dp, colors.border, shape)
-            .padding(start = 12.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            .padding(start = 12.dp, end = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
