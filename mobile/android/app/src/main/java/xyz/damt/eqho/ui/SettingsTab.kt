@@ -383,7 +383,7 @@ private fun SettingsMenuPill(
         Row(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(4.dp),
+                .padding(3.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(2.dp)
         ) {
@@ -391,7 +391,11 @@ private fun SettingsMenuPill(
                 val isSelected = section == selected
                 Row(
                     modifier = Modifier
-                        .weight(if (isSelected) 2.4f else 1f)
+                        // The open section sizes to its icon + full label (never
+                        // truncated, "Appearance" is the longest); the four closed
+                        // sections share the rest equally as icon-only items
+                        // (>= 40 dp each on a 360 dp screen).
+                        .then(if (isSelected) Modifier else Modifier.weight(1f))
                         .fillMaxHeight()
                         .clip(capsule)
                         .background(if (isSelected) colors.accentFill else Color.Transparent)
@@ -412,9 +416,9 @@ private fun SettingsMenuPill(
                                 Modifier.semantics { contentDescription = section.title }
                             }
                         )
-                        .padding(horizontal = if (isSelected) 12.dp else 0.dp),
+                        .padding(horizontal = if (isSelected) 4.dp else 0.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally)
                 ) {
                     PhIcon(
                         glyph = section.glyph,
@@ -426,7 +430,7 @@ private fun SettingsMenuPill(
                         Text(
                             text = section.pillLabel,
                             color = Color.White,
-                            fontSize = 12.5.sp,
+                            fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             softWrap = false
@@ -502,10 +506,11 @@ private fun AppearanceSection(
             },
             below = if (settings.hapticsEnabled && !systemHapticsEnabled) {
                 {
-                    // Neutral inline note + link (never a yellow box).
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    // Neutral inline note + link (never a yellow box). The link sits on
+                    // its own line below the sentence so neither wraps raggedly.
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
                             text = "Vibration is off in Android.",
@@ -1256,34 +1261,28 @@ private fun HelpSection(
             )
         }
         SettingsRowDivider()
+        // Whole row is the tap target, so these link rows stay the same compact
+        // 48 dp height as the other About rows.
         SettingsRow(
             title = "Privacy policy",
-            trailing = {
-                SettingsLink(
-                    text = "Open",
-                    onClick = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_VIEW, BuildConfig.PRIVACY_URL.toUri())
-                            )
-                        }
-                    }
-                )
-            }
+            onClick = {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, BuildConfig.PRIVACY_URL.toUri())
+                    )
+                }
+            },
+            trailing = { SettingsTrailingLinkText("Open") }
         )
         SettingsRowDivider()
         SettingsRow(
             title = "Open-source licenses",
-            trailing = {
-                SettingsLink(
-                    text = "Open",
-                    onClick = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        showLicenses = true
-                    }
-                )
-            }
+            onClick = {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                showLicenses = true
+            },
+            trailing = { SettingsTrailingLinkText("Open") }
         )
         SettingsRowDivider()
         Text(
@@ -1479,4 +1478,19 @@ private fun SettingsLink(text: String, onClick: () -> Unit) {
             fontWeight = FontWeight.SemiBold
         )
     }
+}
+
+/**
+ * Trailing "Open" text for rows where the whole row is the tap target: plain accent
+ * text with no 48 dp box of its own, so the row keeps its compact height.
+ */
+@Composable
+private fun SettingsTrailingLinkText(text: String) {
+    val colors = LocalEqhoColors.current
+    Text(
+        text = text,
+        color = colors.accentLine,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold
+    )
 }

@@ -8,6 +8,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +17,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -41,7 +46,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -297,7 +305,9 @@ fun OnboardingFlow(
             }
         }
 
-        // Bottom bar: always equal-width 44 dp buttons with a 10 dp gap
+        // Bottom bar: always equal-width 44 dp buttons with a 10 dp gap. They use
+        // OnboardingBottomButton (slimmer inner padding than the shared Eqho buttons)
+        // so "Share anonymously" fits in full on a 360 dp screen.
         val currentPage = pages[pagerState.currentPage.coerceIn(0, totalPages - 1)]
         val isLastPage = pagerState.currentPage == totalPages - 1
         Row(
@@ -315,8 +325,9 @@ fun OnboardingFlow(
             }
             when {
                 currentPage == OnboardingPage.HOW -> {
-                    EqhoPrimaryButton(
+                    OnboardingBottomButton(
                         text = "Get started",
+                        primary = true,
                         onClick = {
                             scope.launch { pagerState.animateScrollToPage(1.coerceAtMost(totalPages - 1)) }
                         },
@@ -327,8 +338,9 @@ fun OnboardingFlow(
                 }
 
                 currentPage == OnboardingPage.STATS -> {
-                    EqhoSecondaryButton(
+                    OnboardingBottomButton(
                         text = "No thanks",
+                        primary = false,
                         onClick = {
                             onAnalyticsOptInChanged(false)
                             onFinishOnboarding(effectiveModelKey)
@@ -337,8 +349,9 @@ fun OnboardingFlow(
                             .weight(1f)
                             .height(44.dp)
                     )
-                    EqhoPrimaryButton(
+                    OnboardingBottomButton(
                         text = "Share anonymously",
+                        primary = true,
                         onClick = {
                             onAnalyticsOptInChanged(true)
                             onFinishOnboarding(effectiveModelKey)
@@ -350,15 +363,17 @@ fun OnboardingFlow(
                 }
 
                 else -> {
-                    EqhoSecondaryButton(
+                    OnboardingBottomButton(
                         text = "Back",
+                        primary = false,
                         onClick = goBack,
                         modifier = Modifier
                             .weight(1f)
                             .height(44.dp)
                     )
-                    EqhoPrimaryButton(
+                    OnboardingBottomButton(
                         text = if (isLastPage) "Start using Eqho" else "Continue",
+                        primary = true,
                         onClick = {
                             if (currentPage == OnboardingPage.MODEL &&
                                 settings.activeModelKey.isBlank() &&
@@ -383,6 +398,68 @@ fun OnboardingFlow(
                 }
             }
         }
+    }
+}
+
+/**
+ * Bottom-bar button: the same look as the shared EqhoPrimaryButton / EqhoSecondaryButton,
+ * but with slimmer horizontal padding so the longest label ("Share anonymously") shows
+ * in full on a 360 dp screen. Both bar buttons stay exactly equal width via the
+ * caller's equal weights.
+ */
+@Composable
+private fun OnboardingBottomButton(
+    text: String,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    val shape = RoundedCornerShape(10.dp)
+    val click: () -> Unit = {
+        EqhoHaptics.perform(
+            context,
+            hapticsEnabled,
+            if (primary) EqhoHaptics.Pattern.CLICK else EqhoHaptics.Pattern.TICK
+        )
+        onClick()
+    }
+    val label: @Composable RowScope.() -> Unit = {
+        Text(
+            text = text,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+    if (primary) {
+        Button(
+            onClick = click,
+            modifier = modifier,
+            shape = shape,
+            colors = ButtonDefaults.buttonColors(
+                containerColor = colors.accentFill,
+                contentColor = Color.White
+            ),
+            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+            content = label
+        )
+    } else {
+        OutlinedButton(
+            onClick = click,
+            modifier = modifier,
+            shape = shape,
+            border = BorderStroke(1.dp, colors.border),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = if (colors.isDark) Color.White.copy(alpha = 0.04f) else colors.surface,
+                contentColor = colors.text
+            ),
+            contentPadding = PaddingValues(horizontal = 9.dp, vertical = 4.dp),
+            content = label
+        )
     }
 }
 
@@ -909,6 +986,7 @@ private fun PageLanguageAndModel(
  * One model row: name + language tag (+ seal when recommended), short copy and size;
  * trailing Download / progress / Installed. Tapping an unselected row selects it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun OnboardingModelRow(
     model: MobileModelInfo,
@@ -944,9 +1022,12 @@ private fun OnboardingModelRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                // The tag spells counts in full ("11 languages"). When name + seal +
+                // tag do not fit on one line, the tag flows under the name, so the
+                // model name itself is never cut.
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
                         text = model.name,
@@ -955,17 +1036,27 @@ private fun OnboardingModelRow(
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                        modifier = Modifier.align(Alignment.CenterVertically)
                     )
+                    if (isRecommended) {
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.CenterVertically)
+                                .semantics { contentDescription = "Recommended" }
+                        ) {
+                            EqhoSealCheckIcon(tint = colors.accentLine, size = 14.dp)
+                        }
+                    }
                     val canExpandLanguages = !model.englishOnly
                     Text(
-                        text = modelCompactLanguageLabel(model.key),
+                        text = modelLanguageTagLabel(model.key),
                         color = colors.textMuted,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier
+                            .align(Alignment.CenterVertically)
                             .clip(RoundedCornerShape(5.dp))
                             .background(colors.surfaceTertiary)
                             .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
@@ -981,11 +1072,6 @@ private fun OnboardingModelRow(
                             )
                             .padding(horizontal = 5.dp, vertical = 1.dp)
                     )
-                    if (isRecommended) {
-                        Box(modifier = Modifier.semantics { contentDescription = "Recommended" }) {
-                            EqhoSealCheckIcon(tint = colors.accentLine, size = 14.dp)
-                        }
-                    }
                 }
                 Text(
                     text = modelShortPerformanceCopy(model.key),
@@ -1061,6 +1147,20 @@ private fun OnboardingModelRow(
                 fontSize = 12.sp
             )
         }
+    }
+}
+
+/**
+ * Language tag for onboarding model rows with the count spelled in full
+ * ("11 languages"), from the compact catalog label ("11 lang").
+ */
+private fun modelLanguageTagLabel(modelKey: String): String {
+    val compact = modelCompactLanguageLabel(modelKey)
+    return when (compact) {
+        "13 lang" -> "13 languages"
+        "11 lang" -> "11 languages"
+        "21 lang" -> "21 languages"
+        else -> compact
     }
 }
 

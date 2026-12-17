@@ -65,22 +65,25 @@ val EqhoFontFamily = FontFamily(
 
 private val BaseTypography = Typography()
 
+// Design (04-settings.png): no extra tracking on body text — Material's default
+// letterSpacing (0.5 sp on bodyLarge etc.) makes every line wider than the design.
+// Deliberate tracking lives only in the explicit small uppercase section labels.
 val EqhoTypography = Typography(
-    displayLarge = BaseTypography.displayLarge.copy(fontFamily = EqhoFontFamily),
-    displayMedium = BaseTypography.displayMedium.copy(fontFamily = EqhoFontFamily),
-    displaySmall = BaseTypography.displaySmall.copy(fontFamily = EqhoFontFamily),
-    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = EqhoFontFamily),
-    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = EqhoFontFamily),
-    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = EqhoFontFamily),
-    titleLarge = BaseTypography.titleLarge.copy(fontFamily = EqhoFontFamily),
-    titleMedium = BaseTypography.titleMedium.copy(fontFamily = EqhoFontFamily),
-    titleSmall = BaseTypography.titleSmall.copy(fontFamily = EqhoFontFamily),
-    bodyLarge = BaseTypography.bodyLarge.copy(fontFamily = EqhoFontFamily),
-    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = EqhoFontFamily),
-    bodySmall = BaseTypography.bodySmall.copy(fontFamily = EqhoFontFamily),
-    labelLarge = BaseTypography.labelLarge.copy(fontFamily = EqhoFontFamily),
-    labelMedium = BaseTypography.labelMedium.copy(fontFamily = EqhoFontFamily),
-    labelSmall = BaseTypography.labelSmall.copy(fontFamily = EqhoFontFamily)
+    displayLarge = BaseTypography.displayLarge.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    displayMedium = BaseTypography.displayMedium.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    displaySmall = BaseTypography.displaySmall.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    headlineLarge = BaseTypography.headlineLarge.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    headlineMedium = BaseTypography.headlineMedium.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    headlineSmall = BaseTypography.headlineSmall.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    titleLarge = BaseTypography.titleLarge.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    titleMedium = BaseTypography.titleMedium.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    titleSmall = BaseTypography.titleSmall.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    bodyLarge = BaseTypography.bodyLarge.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    bodyMedium = BaseTypography.bodyMedium.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    bodySmall = BaseTypography.bodySmall.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    labelLarge = BaseTypography.labelLarge.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    labelMedium = BaseTypography.labelMedium.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp),
+    labelSmall = BaseTypography.labelSmall.copy(fontFamily = EqhoFontFamily, letterSpacing = 0.sp)
 )
 
 @Immutable
@@ -524,7 +527,10 @@ fun EqhoSliderRow(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 11.dp)
+            // Bottom padding is slimmer than the top (11 dp) because the end words are
+            // pulled up over the slider's empty lower half — see the offset on the
+            // end-words Row below. Matches the tight track-to-words spacing of 04-settings.png.
+            .padding(start = 14.dp, end = 14.dp, top = 11.dp, bottom = 4.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -565,10 +571,13 @@ fun EqhoSliderRow(
             valueText = valueText,
             steps = steps
         )
+        // The slider keeps its full 48 dp touch row; the words sit in its empty lower
+        // half (offset up), so the visual gap to the 6 dp track stays small.
         Row(
             modifier = Modifier
+                .offset(y = (-10).dp)
                 .fillMaxWidth()
-                .padding(horizontal = 2.dp, vertical = 4.dp),
+                .padding(horizontal = 2.dp),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
