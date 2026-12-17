@@ -85,10 +85,10 @@ class SherpaModelsCatalogTest {
     @Test
     fun sherpaModelsUseDesktopNamingAndAreNeverRecommended() {
         val byKey = models().associateBy { it.key }
-        assertEquals("Compact · Parakeet 110M", byKey.getValue("parakeet-110m-en").name)
-        assertEquals("Fast · Moonshine Base", byKey.getValue("moonshine-base.en").name)
-        assertEquals("Best · Parakeet v2", byKey.getValue("parakeet-tdt-v2").name)
-        assertEquals("Best · Parakeet v3", byKey.getValue("parakeet-tdt-v3").name)
+        assertEquals("English Flash", byKey.getValue("parakeet-110m-en").name)
+        assertEquals("English Light", byKey.getValue("moonshine-base.en").name)
+        assertEquals("English Turbo", byKey.getValue("parakeet-tdt-v2").name)
+        assertEquals("European Turbo", byKey.getValue("parakeet-tdt-v3").name)
         assertEquals("Very fast English with punctuation.", byKey.getValue("parakeet-110m-en").description)
         assertEquals("Light and snappy English.", byKey.getValue("moonshine-base.en").description)
         assertEquals("Top English accuracy.", byKey.getValue("parakeet-tdt-v2").description)
@@ -186,7 +186,7 @@ class SherpaModelsCatalogTest {
         assertEquals("13 lang", modelCompactLanguageLabel("parakeet-tdt-v3"))
         assertEquals("English only", modelLanguageCountLabel("parakeet-110m-en"))
         assertEquals("13 European languages", modelLanguageCountLabel("parakeet-tdt-v3"))
-        assertEquals("Compact · Parakeet 110M", friendlyModelNameForKey("parakeet-110m-en"))
+        assertEquals("English Flash", friendlyModelNameForKey("parakeet-110m-en"))
     }
 
     @Test

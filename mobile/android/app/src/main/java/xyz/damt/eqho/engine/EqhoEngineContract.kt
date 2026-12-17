@@ -283,7 +283,7 @@ class FallbackEqhoEngine : EqhoNativeEngine {
             ),
             MobileModelInfo(
                 key = "base.en-q5",
-                name = "English Lite",
+                name = "English Tiny",
                 sizeMb = 56,
                 ramRequirementMb = 2048,
                 recommended = recKey == "base.en-q5",
@@ -294,7 +294,7 @@ class FallbackEqhoEngine : EqhoNativeEngine {
             ),
             MobileModelInfo(
                 key = "small-q5",
-                name = "Global Compact",
+                name = "Global Mini",
                 sizeMb = 181,
                 ramRequirementMb = 4096,
                 recommended = recKey == "small-q5",
@@ -305,7 +305,7 @@ class FallbackEqhoEngine : EqhoNativeEngine {
             ),
             MobileModelInfo(
                 key = "large-v3-turbo-q5",
-                name = "Global Turbo",
+                name = "Global Balanced",
                 sizeMb = 547,
                 ramRequirementMb = 6144,
                 recommended = recKey == "large-v3-turbo-q5",

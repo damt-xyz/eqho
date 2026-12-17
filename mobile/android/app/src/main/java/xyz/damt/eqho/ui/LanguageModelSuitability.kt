@@ -262,7 +262,7 @@ fun curateVerifiedMobileModels(
         ),
         MobileModelInfo(
             key = "base.en-q5",
-            name = "English Lite",
+            name = "English Tiny",
             sizeMb = 56,
             ramRequirementMb = 2048,
             recommended = recKey == "base.en-q5",
@@ -274,7 +274,7 @@ fun curateVerifiedMobileModels(
         ),
         MobileModelInfo(
             key = "small-q5",
-            name = "Global Compact",
+            name = "Global Mini",
             sizeMb = 181,
             ramRequirementMb = 4096,
             recommended = recKey == "small-q5",
@@ -286,7 +286,7 @@ fun curateVerifiedMobileModels(
         ),
         MobileModelInfo(
             key = "large-v3-turbo-q5",
-            name = "Global Turbo",
+            name = "Global Balanced",
             sizeMb = 547,
             ramRequirementMb = 6144,
             recommended = recKey == "large-v3-turbo-q5",
@@ -310,10 +310,10 @@ fun friendlyModelNameForKey(modelKey: String): String {
     SherpaOnnxCatalog.specForKey(key)?.let { return it.name }
     return when (key) {
         "small.en-q5" -> "English Mini"
-        "base.en-q5" -> "English Lite"
-        "small-q5" -> "Global Compact"
-        "large-v3-turbo-q5" -> "Global Turbo"
-        else -> modelKey.ifBlank { "Global Compact" }
+        "base.en-q5" -> "English Tiny"
+        "small-q5" -> "Global Mini"
+        "large-v3-turbo-q5" -> "Global Balanced"
+        else -> modelKey.ifBlank { "Global Mini" }
     }
 }
 
@@ -379,7 +379,7 @@ fun evaluateModelLanguageSuitability(
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "English-only model active",
-            body = "${model.name} only transcribes English. Switch to Global Compact or Global Turbo for ${language.name}.",
+            body = "${model.name} only transcribes English. Switch to Global Mini or Global Balanced for ${language.name}.",
             suggestSwitchModel = true
         )
     }
@@ -389,7 +389,7 @@ fun evaluateModelLanguageSuitability(
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "Legacy model active",
-            body = "${model.name} was retired after accuracy testing. Switch to English Mini, Global Compact, or Global Turbo for clean results.",
+            body = "${model.name} was retired after accuracy testing. Switch to English Mini, Global Mini, or Global Balanced for clean results.",
             suggestSwitchModel = true
         )
     }
@@ -398,8 +398,8 @@ fun evaluateModelLanguageSuitability(
     if (modelKey == "small-q5" && code in EqhoVerifiedCatalog.SMALL_Q5_WARN_CODES) {
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
-            title = "Global Turbo recommended for ${language.name}",
-            body = "Global Compact has higher word errors on ${language.name}. Use Global Turbo for clean ${language.name} dictation.",
+            title = "Global Balanced recommended for ${language.name}",
+            body = "Global Mini has higher word errors on ${language.name}. Use Global Balanced for clean ${language.name} dictation.",
             suggestSwitchModel = true
         )
     }
@@ -409,7 +409,7 @@ fun evaluateModelLanguageSuitability(
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "Language not supported by this model",
-            body = "${model.name} only transcribes its 13 European languages. Switch to Global Compact or Global Turbo for ${language.name}.",
+            body = "${model.name} only transcribes its 13 European languages. Switch to Global Mini or Global Balanced for ${language.name}.",
             suggestSwitchModel = true
         )
     }
@@ -424,7 +424,7 @@ fun modelRuntimeNote(modelKey: String): String? = when (modelKey.trim().lowercas
     "large-v3-turbo-q5" ->
         "Best accuracy across all 21 verified languages. Heavier on phone CPU on long recordings."
     "small-q5" ->
-        "Fast everyday multilingual speed across 11 core languages; use Global Turbo for NL, PL, FR, UK, BG, SK, MS, TR, FI, AR."
+        "Fast everyday multilingual speed across 11 core languages; use Global Balanced for NL, PL, FR, UK, BG, SK, MS, TR, FI, AR."
     "small.en-q5" ->
         "Fastest everyday English model on phone CPUs."
     else -> null

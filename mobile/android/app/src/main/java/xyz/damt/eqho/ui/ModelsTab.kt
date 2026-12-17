@@ -297,6 +297,29 @@ private fun ModelTextLink(
     }
 }
 
+/**
+ * Quiet (i) button that toggles the technical details panel; accentLine while open.
+ */
+@Composable
+private fun ModelInfoButton(isOpen: Boolean, onClick: () -> Unit) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(RoundedCornerShape(999.dp))
+            .clickable(role = Role.Button, onClickLabel = "Show model details") {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onClick()
+            }
+            .semantics { contentDescription = "Model details" },
+        contentAlignment = Alignment.Center
+    ) {
+        EqhoInfoDotIcon(tint = if (isOpen) colors.accentLine else colors.textMuted)
+    }
+}
+
 @Composable
 private fun ModelRow(
     model: MobileModelInfo,
@@ -461,21 +484,27 @@ private fun ModelRow(
                 }
             }
 
-            // Actions at the right, nearest the thumb.
-            when {
-                isDownloading -> ModelTextLink(text = "Cancel", onClick = onCancel, color = colors.textMuted)
-                isInstalled && isActive -> ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
-                isInstalled -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
-                    Spacer(modifier = Modifier.width(2.dp))
-                    EqhoSecondaryButton(text = "Use", onClick = onUseModel, compact = true)
+            // Actions at the right, nearest the thumb; the (i) button toggles the details.
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    isDownloading -> ModelTextLink(text = "Cancel", onClick = onCancel, color = colors.textMuted)
+                    isInstalled && isActive -> ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                    isInstalled -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                        Spacer(modifier = Modifier.width(2.dp))
+                        EqhoSecondaryButton(text = "Use", onClick = onUseModel, compact = true)
+                    }
+                    isFailed -> EqhoSecondaryButton(text = "Try again", onClick = onDownload, compact = true)
+                    else -> EqhoSecondaryButton(text = "Download", onClick = onDownload, compact = true)
                 }
-                isFailed -> EqhoSecondaryButton(text = "Try again", onClick = onDownload, compact = true)
-                else -> EqhoSecondaryButton(text = "Download", onClick = onDownload, compact = true)
+                ModelInfoButton(
+                    isOpen = showModelDetails,
+                    onClick = { showModelDetails = !showModelDetails }
+                )
             }
         }
 
-        // Expandable technical details (tap the model name): weights, file, Hugging Face link.
+        // Expandable technical details (tap the name or the (i) button): weights, file, Hugging Face link.
         AnimatedVisibility(visible = showModelDetails) {
             val techMeta = technicalModelDetails(model)
             Column(
@@ -606,28 +635,28 @@ private fun technicalModelDetails(model: MobileModelInfo): TechnicalModelDetails
     // sherpa-onnx models (Parakeet / Moonshine)
     when (key) {
         SherpaOnnxCatalog.PARAKEET_110M_EN -> return TechnicalModelDetails(
-            realModelName = "NVIDIA Parakeet TDT 110M English (int8)",
+            realModelName = "NVIDIA Parakeet TDT 110M (INT8 ONNX)",
             formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
             huggingFaceBrowseUrl = "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8",
             licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
             filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
         )
         SherpaOnnxCatalog.MOONSHINE_BASE_EN -> return TechnicalModelDetails(
-            realModelName = "Useful Sensors Moonshine Base English (quantized)",
+            realModelName = "Useful Sensors Moonshine Base EN",
             formatAndEngine = "ONNX quantized (.ort) · sherpa-onnx (offline)",
             huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27",
             licence = "Moonshine model: MIT · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
             filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
         )
         SherpaOnnxCatalog.PARAKEET_TDT_V2 -> return TechnicalModelDetails(
-            realModelName = "NVIDIA Parakeet TDT 0.6B v2 English (int8)",
+            realModelName = "NVIDIA Parakeet TDT 0.6B v2 (INT8 ONNX)",
             formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
             huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
             licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
             filesLabel = "models/onnx/${model.key}/ · ${model.onnxFiles.size} files (${model.sizeMb} MB)"
         )
         SherpaOnnxCatalog.PARAKEET_TDT_V3 -> return TechnicalModelDetails(
-            realModelName = "NVIDIA Parakeet TDT 0.6B v3 multilingual (int8)",
+            realModelName = "NVIDIA Parakeet TDT 0.6B v3 (INT8 ONNX)",
             formatAndEngine = "ONNX int8 · sherpa-onnx (offline)",
             huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
             licence = "NVIDIA Parakeet TDT model: CC-BY-4.0 (attribution required) · sherpa-onnx: Apache-2.0 · ONNX Runtime: MIT",
@@ -638,27 +667,31 @@ private fun technicalModelDetails(model: MobileModelInfo): TechnicalModelDetails
     val browseUrl = "https://huggingface.co/ggerganov/whisper.cpp/blob/main/${model.ggmlFilename}"
     return when (model.key) {
         "small.en-q5" -> TechnicalModelDetails(
-            realModelName = "Whisper Small English (Q5_1)",
+            realModelName = "OpenAI Whisper small.en (Q5)",
             formatAndEngine = "GGML Q5 quantized · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl
+            huggingFaceBrowseUrl = browseUrl,
+            licence = "MIT"
         )
 
         "base.en-q5" -> TechnicalModelDetails(
-            realModelName = "Whisper Base English (Q5_1)",
+            realModelName = "OpenAI Whisper base.en (Q5)",
             formatAndEngine = "GGML Q5 quantized · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl
+            huggingFaceBrowseUrl = browseUrl,
+            licence = "MIT"
         )
 
         "small-q5" -> TechnicalModelDetails(
-            realModelName = "Whisper Small Multilingual (Q5_1)",
+            realModelName = "OpenAI Whisper small (Q5)",
             formatAndEngine = "GGML Q5 quantized · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl
+            huggingFaceBrowseUrl = browseUrl,
+            licence = "MIT"
         )
 
         "large-v3-turbo-q5" -> TechnicalModelDetails(
-            realModelName = "Whisper Large v3 Turbo (Q5_0)",
+            realModelName = "OpenAI Whisper large-v3-turbo (Q5)",
             formatAndEngine = "GGML Q5 quantized · whisper.cpp (offline)",
-            huggingFaceBrowseUrl = browseUrl
+            huggingFaceBrowseUrl = browseUrl,
+            licence = "MIT"
         )
 
         else -> TechnicalModelDetails(

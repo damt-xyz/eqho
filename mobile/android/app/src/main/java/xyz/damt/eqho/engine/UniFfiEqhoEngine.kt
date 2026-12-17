@@ -61,11 +61,11 @@ class UniFfiEqhoEngine(
         private fun displayNameForModel(key: String, ggmlName: String): String = when (key) {
             "tiny.en-q5" -> "English Tiny"
             "tiny-q5" -> "Global Tiny"
-            "base.en-q5" -> "English Lite"
+            "base.en-q5" -> "English Tiny"
             "base-q5" -> "Global Lite"
             "small.en-q5" -> "English Mini"
-            "small-q5" -> "Global Compact"
-            "large-v3-turbo-q5" -> "Global Turbo"
+            "small-q5" -> "Global Mini"
+            "large-v3-turbo-q5" -> "Global Balanced"
             else -> ggmlName
         }
 

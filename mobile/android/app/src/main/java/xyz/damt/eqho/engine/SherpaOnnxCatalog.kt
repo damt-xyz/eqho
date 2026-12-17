@@ -66,7 +66,7 @@ object SherpaOnnxCatalog {
     fun modelSpecs(): List<MobileModelInfo> = listOf(
         MobileModelInfo(
             key = PARAKEET_110M_EN,
-            name = "Compact · Parakeet 110M",
+            name = "English Flash",
             sizeMb = 130,
             ramRequirementMb = 2048,
             recommended = false,
@@ -102,7 +102,7 @@ object SherpaOnnxCatalog {
         ),
         MobileModelInfo(
             key = MOONSHINE_BASE_EN,
-            name = "Fast · Moonshine Base",
+            name = "English Light",
             sizeMb = 135,
             ramRequirementMb = 2048,
             recommended = false,
@@ -132,7 +132,7 @@ object SherpaOnnxCatalog {
         ),
         MobileModelInfo(
             key = PARAKEET_TDT_V2,
-            name = "Best · Parakeet v2",
+            name = "English Turbo",
             sizeMb = 631,
             ramRequirementMb = 6144,
             recommended = false,
@@ -168,7 +168,7 @@ object SherpaOnnxCatalog {
         ),
         MobileModelInfo(
             key = PARAKEET_TDT_V3,
-            name = "Best · Parakeet v3",
+            name = "European Turbo",
             sizeMb = 640,
             ramRequirementMb = 6144,
             recommended = false,

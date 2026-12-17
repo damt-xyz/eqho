@@ -46,7 +46,7 @@ class EqhoV015FeaturesTest {
 
     private val smallMultiModel = MobileModelInfo(
         key = "small-q5",
-        name = "Global Compact",
+        name = "Global Mini",
         sizeMb = 181,
         ramRequirementMb = 4096,
         recommended = true,
@@ -56,7 +56,7 @@ class EqhoV015FeaturesTest {
 
     private val turboMultiModel = MobileModelInfo(
         key = "large-v3-turbo-q5",
-        name = "Global Turbo",
+        name = "Global Balanced",
         sizeMb = 547,
         ramRequirementMb = 6144,
         recommended = false,
@@ -175,7 +175,7 @@ class EqhoV015FeaturesTest {
         // the sherpa-onnx models are offered NEXT TO them, after the Whisper entries.
         val whisperModels = curated.filter { !SherpaOnnxCatalog.isSherpaModelKey(it.key) }
         assertEquals(listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5"), whisperModels.map { it.key })
-        assertEquals(listOf("English Mini", "English Lite", "Global Compact", "Global Turbo"), whisperModels.map { it.name })
+        assertEquals(listOf("English Mini", "English Tiny", "Global Mini", "Global Balanced"), whisperModels.map { it.name })
         assertEquals(181L, curated.first { it.key == "small.en-q5" }.sizeMb)
         assertEquals(56L, curated.first { it.key == "base.en-q5" }.sizeMb)
         assertEquals(181L, curated.first { it.key == "small-q5" }.sizeMb)
