@@ -20,10 +20,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -261,8 +263,6 @@ private fun ListeningDot(motionAllowed: Boolean) {
     Box(
         modifier = Modifier
             .size(10.dp)
-            .clip(CircleShape)
-            .background(colors.accentLine)
             .drawBehind {
                 // Halo rings extend past the 10 dp dot bounds (no clipping above).
                 val core = size.minDimension / 2f
@@ -285,6 +285,8 @@ private fun ListeningDot(motionAllowed: Boolean) {
                         radius = core + 7.dp.toPx()
                     )
                 }
+                // Solid core drawn last, on top of the halo.
+                drawCircle(color = colors.accentLine, radius = core)
             }
     )
 }
@@ -377,8 +379,13 @@ private fun StatusPopup(
                             fontSize = 12.5.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
-                                .padding(top = 6.dp)
-                                .clickable(onClick = onAction)
+                                .padding(top = 2.dp)
+                                .heightIn(min = 48.dp)
+                                .clickable(role = Role.Button) {
+                                    onDismiss()
+                                    onAction()
+                                }
+                                .wrapContentHeight(Alignment.CenterVertically)
                         )
                     }
                 }

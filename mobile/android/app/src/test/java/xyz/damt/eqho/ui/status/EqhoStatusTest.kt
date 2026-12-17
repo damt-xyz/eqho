@@ -6,32 +6,43 @@ import org.junit.Test
 
 /**
  * Unit tests for [deriveEqhoStatus]: the single header status derivation.
- * Priority (owner decision): Problem > SetupNeeded > Listening > Working > Ready.
+ * Priority (spec section 1): Problem > Listening > Working > SetupNeeded > Ready.
  */
 class EqhoStatusTest {
 
+    private fun derive(
+        mic: Boolean = true,
+        installed: Boolean = true,
+        progress: Float? = null,
+        activeFailed: Boolean = false,
+        anyFailed: Boolean = false,
+        listening: Boolean = false,
+        transcribing: Boolean = false
+    ) = deriveEqhoStatus(
+        hasMicPermission = mic,
+        anyModelInstalled = installed,
+        activeDownloadProgress = progress,
+        activeModelDownloadFailed = activeFailed,
+        anyDownloadFailed = anyFailed,
+        dictationActive = listening,
+        transcribingFile = transcribing
+    )
+
     @Test
     fun `ready when setup is complete and nothing runs`() {
-        val status = deriveEqhoStatus(
-            hasMicPermission = true,
-            anyModelInstalled = true,
-            activeDownloadProgress = null,
-            downloadFailed = false,
-            dictationActive = false,
-            transcribingFile = false
-        )
-        assertEquals(EqhoStatus.Ready, status)
+        assertEquals(EqhoStatus.Ready, derive())
     }
 
     @Test
-    fun `problem wins over every other state`() {
-        val status = deriveEqhoStatus(
-            hasMicPermission = false,
-            anyModelInstalled = false,
-            activeDownloadProgress = 0.4f,
-            downloadFailed = true,
-            dictationActive = true,
-            transcribingFile = true
+    fun `active model failure wins over every other state`() {
+        val status = derive(
+            mic = false,
+            installed = false,
+            progress = 0.4f,
+            activeFailed = true,
+            anyFailed = true,
+            listening = true,
+            transcribing = true
         )
         assertTrue(status is EqhoStatus.Problem)
         assertEquals("Download stopped", (status as EqhoStatus.Problem).title)
@@ -39,128 +50,56 @@ class EqhoStatusTest {
     }
 
     @Test
+    fun `failure while no model is installed is a problem`() {
+        assertTrue(derive(installed = false, anyFailed = true) is EqhoStatus.Problem)
+    }
+
+    @Test
+    fun `old failure of another model is ignored once a model is installed`() {
+        assertEquals(EqhoStatus.Ready, derive(installed = true, anyFailed = true))
+    }
+
+    @Test
     fun `setup needed counts steps done out of two`() {
         assertEquals(
             EqhoStatus.SetupNeeded(stepsDone = 0, stepsTotal = EQHO_SETUP_STEP_COUNT),
-            deriveEqhoStatus(
-                hasMicPermission = false,
-                anyModelInstalled = false,
-                activeDownloadProgress = null,
-                downloadFailed = false,
-                dictationActive = false,
-                transcribingFile = false
-            )
+            derive(mic = false, installed = false)
         )
         assertEquals(
             EqhoStatus.SetupNeeded(stepsDone = 1, stepsTotal = EQHO_SETUP_STEP_COUNT),
-            deriveEqhoStatus(
-                hasMicPermission = true,
-                anyModelInstalled = false,
-                activeDownloadProgress = null,
-                downloadFailed = false,
-                dictationActive = false,
-                transcribingFile = false
-            )
+            derive(mic = true, installed = false)
         )
         assertEquals(
             EqhoStatus.SetupNeeded(stepsDone = 1, stepsTotal = EQHO_SETUP_STEP_COUNT),
-            deriveEqhoStatus(
-                hasMicPermission = false,
-                anyModelInstalled = true,
-                activeDownloadProgress = null,
-                downloadFailed = false,
-                dictationActive = false,
-                transcribingFile = false
-            )
+            derive(mic = false, installed = true)
         )
     }
 
     @Test
-    fun `setup needed beats listening and working`() {
-        val status = deriveEqhoStatus(
-            hasMicPermission = true,
-            anyModelInstalled = false,
-            activeDownloadProgress = 0.5f,
-            downloadFailed = false,
-            dictationActive = true,
-            transcribingFile = false
+    fun `working beats setup needed while a download runs`() {
+        assertEquals(
+            EqhoStatus.Working(progress = 0.5f),
+            derive(installed = false, progress = 0.5f)
         )
-        assertEquals(EqhoStatus.SetupNeeded(stepsDone = 1, stepsTotal = EQHO_SETUP_STEP_COUNT), status)
     }
 
     @Test
-    fun `listening beats working when setup is complete`() {
-        val status = deriveEqhoStatus(
-            hasMicPermission = true,
-            anyModelInstalled = true,
-            activeDownloadProgress = 0.5f,
-            downloadFailed = false,
-            dictationActive = true,
-            transcribingFile = true
+    fun `listening beats working and setup needed`() {
+        assertEquals(
+            EqhoStatus.Listening,
+            derive(installed = false, progress = 0.5f, listening = true, transcribing = true)
         )
-        assertEquals(EqhoStatus.Listening, status)
     }
 
     @Test
     fun `working carries download progress clamped to range`() {
-        assertEquals(
-            EqhoStatus.Working(progress = 0.4f),
-            deriveEqhoStatus(
-                hasMicPermission = true,
-                anyModelInstalled = true,
-                activeDownloadProgress = 0.4f,
-                downloadFailed = false,
-                dictationActive = false,
-                transcribingFile = false
-            )
-        )
-        assertEquals(
-            EqhoStatus.Working(progress = 0f),
-            deriveEqhoStatus(
-                hasMicPermission = true,
-                anyModelInstalled = true,
-                activeDownloadProgress = -0.2f,
-                downloadFailed = false,
-                dictationActive = false,
-                transcribingFile = false
-            )
-        )
-        assertEquals(
-            EqhoStatus.Working(progress = 1f),
-            deriveEqhoStatus(
-                hasMicPermission = true,
-                anyModelInstalled = true,
-                activeDownloadProgress = 1.7f,
-                downloadFailed = false,
-                dictationActive = false,
-                transcribingFile = false
-            )
-        )
+        assertEquals(EqhoStatus.Working(progress = 0.4f), derive(progress = 0.4f))
+        assertEquals(EqhoStatus.Working(progress = 0f), derive(progress = -0.2f))
+        assertEquals(EqhoStatus.Working(progress = 1f), derive(progress = 1.7f))
     }
 
     @Test
     fun `working with unknown progress for audio transcription`() {
-        val status = deriveEqhoStatus(
-            hasMicPermission = true,
-            anyModelInstalled = true,
-            activeDownloadProgress = null,
-            downloadFailed = false,
-            dictationActive = false,
-            transcribingFile = true
-        )
-        assertEquals(EqhoStatus.Working(progress = null), status)
-    }
-
-    @Test
-    fun `both setup steps done means no setup needed state`() {
-        val status = deriveEqhoStatus(
-            hasMicPermission = true,
-            anyModelInstalled = true,
-            activeDownloadProgress = null,
-            downloadFailed = false,
-            dictationActive = false,
-            transcribingFile = false
-        )
-        assertTrue(status !is EqhoStatus.SetupNeeded)
+        assertEquals(EqhoStatus.Working(progress = null), derive(transcribing = true))
     }
 }

@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
@@ -20,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
@@ -128,10 +131,12 @@ fun SetupChecklistCard(
                     fontSize = 12.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
-                        .padding(start = 46.dp, end = 14.dp, top = 3.dp, bottom = 12.dp)
+                        .padding(start = 40.dp, end = 14.dp, bottom = 2.dp)
+                        .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onChooseAnotherModel)
-                        .padding(horizontal = 6.dp, vertical = 4.dp)
+                        .clickable(role = Role.Button, onClick = onChooseAnotherModel)
+                        .wrapContentHeight(Alignment.CenterVertically)
+                        .padding(horizontal = 6.dp)
                 )
 
                 else -> Spacer(modifier = Modifier.height(12.dp))

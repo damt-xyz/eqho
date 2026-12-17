@@ -25,6 +25,8 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -48,6 +50,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
@@ -194,14 +200,10 @@ fun DictateTab(
             title = "Scratchpad",
             dimmed = setupIncomplete,
             trailing = {
-                Text(
+                HeaderLink(
                     text = "Clear",
                     color = colors.textMuted,
-                    fontSize = 12.sp,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable { scratchpadText = "" }
-                        .padding(horizontal = 8.dp, vertical = 2.dp)
+                    onClick = { scratchpadText = "" }
                 )
             }
         ) {
@@ -216,7 +218,7 @@ fun DictateTab(
                 ) {
                     if (scratchpadText.isEmpty()) {
                         Text(
-                            text = "Tap to test dictation...",
+                            text = if (setupIncomplete) "Available after setup." else "Tap to test dictation...",
                             color = colors.textSubtle,
                             fontSize = 14.sp
                         )
@@ -234,13 +236,6 @@ fun DictateTab(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 78.dp)
-                    )
-                }
-                if (setupIncomplete) {
-                    Text(
-                        text = "Available after setup.",
-                        color = colors.textSubtle,
-                        fontSize = 12.sp
                     )
                 }
                 if (scratchpadText.isNotEmpty()) {
@@ -270,183 +265,70 @@ fun DictateTab(
             }
         }
 
-        // 3. SPEECH
-        DictateCard(title = "Speech") {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Language",
-                        color = colors.text,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        modifier = Modifier.width(74.dp)
-                    )
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(48.dp)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(colors.surfaceTertiary)
-                            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp))
-                            .clickable {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                showLanguageDialog = true
-                            }
-                            .padding(horizontal = 12.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            EqhoGlobeIcon(
-                                tint = colors.textMuted,
-                                size = 16.dp
-                            )
-                            Text(
-                                text = selectedLanguageName,
-                                color = colors.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        EqhoChevronIcon(
-                            tint = colors.textMuted,
-                            size = 15.dp,
-                            direction = ChevronDirection.DOWN
-                        )
-                    }
-                }
-
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Model",
-                            color = colors.text,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium,
-                            modifier = Modifier.width(74.dp)
-                        )
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(48.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(colors.surfaceTertiary)
-                                .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp))
-                                .clickable {
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    showModelDialog = true
-                                }
-                                .padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = when {
-                                    !anyModelInstalled -> "No model yet"
-                                    else -> activeModel?.name ?: effectiveModelKey
-                                },
-                                color = if (anyModelInstalled) colors.text else colors.textMuted,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            EqhoChevronIcon(
-                                tint = colors.textMuted,
-                                size = 15.dp,
-                                direction = ChevronDirection.DOWN
-                            )
-                        }
-                    }
-                    if (suitabilityWarning != null) {
-                        Text(
-                            text = suitabilityWarning.body,
-                            color = colors.textMuted,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            style = TextStyle(lineBreak = LineBreak.Paragraph),
-                            modifier = Modifier.padding(start = 84.dp)
-                        )
-                    }
-                }
-
+        // 3. SPEECH (no section header; compact value chips at the right)
+        DictateCard(title = null) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                DictateRow(
+                    title = "Language",
+                    onClick = {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        showLanguageDialog = true
+                    },
+                    trailing = { ValueChip(text = selectedLanguageName) }
+                )
                 HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(end = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Text(
-                            text = "Live streaming",
-                            color = colors.text,
-                            fontSize = 14.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = if (settings.streamingClausesEnabled) {
-                                "Words appear as you speak"
+                DictateRow(
+                    title = "Model",
+                    helper = suitabilityWarning?.body,
+                    onClick = {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        showModelDialog = true
+                    },
+                    trailing = {
+                        ValueChip(
+                            text = if (anyModelInstalled) {
+                                activeModel?.name ?: effectiveModelKey
                             } else {
-                                "Insert full text after tapping the check"
-                            },
-                            color = colors.textMuted,
-                            fontSize = 12.sp,
-                            lineHeight = 16.sp,
-                            style = TextStyle(lineBreak = LineBreak.Paragraph)
+                                "No model yet"
+                            }
                         )
                     }
-                    EqhoSwitchControl(
-                        checked = settings.streamingClausesEnabled,
-                        onCheckedChange = { enabled ->
-                            onUpdateSettings { it.copy(streamingClausesEnabled = enabled) }
-                        }
-                    )
-                }
+                )
+                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+                DictateRow(
+                    title = "Live streaming",
+                    helper = if (settings.streamingClausesEnabled) {
+                        "Words appear as you speak"
+                    } else {
+                        "Insert full text after tapping the check"
+                    },
+                    trailing = {
+                        EqhoSwitchControl(
+                            checked = settings.streamingClausesEnabled,
+                            onCheckedChange = { enabled ->
+                                onUpdateSettings { it.copy(streamingClausesEnabled = enabled) }
+                            }
+                        )
+                    }
+                )
             }
         }
 
         // 4. FLOATING BUTTON
+        // While the explanation box is open the header is hidden (it would repeat
+        // the first row's title); once dismissed, the header row holds "How it works".
         DictateCard(
-            title = "Floating button",
+            title = if (showPillHint) null else "Floating button",
             trailing = if (!showPillHint) {
                 {
-                    Text(
+                    HeaderLink(
                         text = "How it works",
                         color = colors.accentLine,
-                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(6.dp))
-                            .clickable {
-                                showPillHint = true
-                                onUpdateSettings { it.copy(dictatePillHintDismissed = false) }
-                            }
-                            .padding(horizontal = 4.dp, vertical = 2.dp)
+                        onClick = {
+                            showPillHint = true
+                            onUpdateSettings { it.copy(dictatePillHintDismissed = false) }
+                        }
                     )
                 }
             } else {
@@ -528,7 +410,7 @@ fun DictateTab(
 
                 DictateRow(
                     title = "Mic button",
-                    helper = "Tap to start and stop, or hold to talk",
+                    helper = "Tap, or hold to talk",
                     trailing = {
                         EqhoSegmentedControl(
                             options = listOf("Tap", "Hold"),
@@ -558,28 +440,45 @@ fun DictateTab(
                 color = colors.surface
             ) {
                 Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                    modifier = Modifier.padding(start = 14.dp, end = 6.dp, bottom = 12.dp)
                 ) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
+                        if (weeklyQuota.isLimitReached) {
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(vertical = 6.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = "You used your ${weeklyQuota.limitMinutes} free minutes this week.",
+                                    color = colors.text,
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    lineHeight = 18.sp,
+                                    style = TextStyle(lineBreak = LineBreak.Paragraph)
+                                )
+                                Text(
+                                    text = weeklyQuota.formatResetLabel(System.currentTimeMillis()),
+                                    color = colors.textMuted,
+                                    fontSize = 12.sp
+                                )
+                            }
+                        } else {
                             Text(
-                                text = "Free this week",
+                                text = "Free this week: ${weeklyQuota.usedMinutesRounded} of ${weeklyQuota.limitMinutes} min",
                                 color = colors.text,
                                 fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium
-                            )
-                            Text(
-                                text = "${weeklyQuota.usedMinutesRounded} of ${weeklyQuota.limitMinutes} min",
-                                color = colors.textMuted,
-                                fontSize = 12.sp
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
                             )
                         }
                         Text(
@@ -588,16 +487,18 @@ fun DictateTab(
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             modifier = Modifier
-                                .padding(start = 10.dp)
+                                .padding(start = 6.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(RoundedCornerShape(6.dp))
-                                .clickable(onClick = onOpenUpgrade)
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
+                                .clickable(role = Role.Button, onClick = onOpenUpgrade)
+                                .wrapContentHeight(Alignment.CenterVertically)
+                                .padding(horizontal = 8.dp)
                         )
                     }
                     Box(
                         modifier = Modifier
+                            .padding(end = 8.dp)
                             .fillMaxWidth()
                             .height(4.dp)
                             .clip(RoundedCornerShape(999.dp))
@@ -968,7 +869,7 @@ private fun LanguageSelectorDialog(
  */
 @Composable
 private fun DictateCard(
-    title: String,
+    title: String?,
     modifier: Modifier = Modifier,
     dimmed: Boolean = false,
     trailing: (@Composable () -> Unit)? = null,
@@ -985,24 +886,29 @@ private fun DictateCard(
         color = colors.surface
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 14.dp, end = 10.dp, top = 10.dp, bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = title.uppercase(),
-                    color = colors.textMuted,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    letterSpacing = 0.65.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                trailing?.invoke()
+            if (title != null) {
+                // No vertical padding: a trailing link (48 dp touch target) sets the
+                // row height; title-only headers stay 44 dp.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .padding(start = 14.dp, end = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = title.uppercase(),
+                        color = colors.textMuted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.65.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    trailing?.invoke()
+                }
+                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
             }
-            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
             content()
         }
     }
@@ -1013,12 +919,16 @@ private fun DictateCard(
 private fun DictateRow(
     title: String,
     helper: String? = null,
+    onClick: (() -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null
 ) {
     val colors = LocalEqhoColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .then(
+                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
+            )
             .padding(horizontal = 14.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -1177,7 +1087,11 @@ private fun FloatingButtonHintBox(
                 .align(Alignment.TopEnd)
                 .size(48.dp)
                 .clip(CircleShape)
-                .clickable(onClick = onDismiss),
+                .clickable(onClick = onDismiss)
+                .semantics {
+                    contentDescription = "Close explanation"
+                    role = Role.Button
+                },
             contentAlignment = Alignment.Center
         ) {
             EqhoCancelIcon(
@@ -1185,5 +1099,60 @@ private fun FloatingButtonHintBox(
                 modifier = Modifier.size(12.dp)
             )
         }
+    }
+}
+
+/** Small text link in a card header: 48 dp tall touch target, compact visual. */
+@Composable
+private fun HeaderLink(
+    text: String,
+    color: Color,
+    onClick: () -> Unit,
+    fontWeight: FontWeight = FontWeight.Normal
+) {
+    Text(
+        text = text,
+        color = color,
+        fontSize = 12.sp,
+        fontWeight = fontWeight,
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(role = Role.Button, onClick = onClick)
+            .wrapContentHeight(Alignment.CenterVertically)
+            .padding(horizontal = 8.dp)
+    )
+}
+
+/** Compact value chip (value + down chevron) at the right of a tappable row. */
+@Composable
+private fun ValueChip(text: String) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(8.dp)
+    Row(
+        modifier = Modifier
+            .widthIn(max = 180.dp)
+            .height(32.dp)
+            .clip(shape)
+            .background(colors.surfaceTertiary)
+            .border(0.8.dp, colors.borderSubtle, shape)
+            .padding(start = 10.dp, end = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = text,
+            color = colors.text,
+            fontSize = 13.5.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        EqhoChevronIcon(
+            tint = colors.textMuted,
+            size = 13.dp,
+            direction = ChevronDirection.DOWN
+        )
     }
 }

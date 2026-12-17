@@ -136,17 +136,27 @@ fun DashboardScreen(
         ?.let {
             if (it.status == ModelDownloadStatus.QUEUED) 0.03f else it.progressPercent / 100f
         }
-    val downloadFailed = downloadStates.values.any { it.status == ModelDownloadStatus.FAILED }
+    val anyDownloadFailed = downloadStates.values.any { it.status == ModelDownloadStatus.FAILED }
+    // ModelDownloadManager keeps FAILED per model until it is installed, so only the
+    // active (or recommended) model's failure, or any failure while nothing is
+    // installed, turns the header red.
+    val headerActiveModelKey = settings.activeModelKey.ifBlank { recommendedModelKey }
+    val activeModelDownloadFailed =
+        downloadStates[headerActiveModelKey]?.status == ModelDownloadStatus.FAILED
     val transcriptionState = audioFileTranscriber?.state?.collectAsState()
     val headerStatus = deriveEqhoStatus(
         hasMicPermission = headerReadiness.hasMicPermission,
         anyModelInstalled = anyModelInstalled,
         activeDownloadProgress = activeDownloadProgress,
-        downloadFailed = downloadFailed,
+        activeModelDownloadFailed = activeModelDownloadFailed,
+        anyDownloadFailed = anyDownloadFailed,
         dictationActive = false,
         transcribingFile = transcriptionState?.value?.isTranscribing == true
     )
     val failedDownloadModel = models.firstOrNull {
+        it.key == headerActiveModelKey &&
+            downloadStates[it.key]?.status == ModelDownloadStatus.FAILED
+    } ?: models.firstOrNull {
         downloadStates[it.key]?.status == ModelDownloadStatus.FAILED
     }
 
