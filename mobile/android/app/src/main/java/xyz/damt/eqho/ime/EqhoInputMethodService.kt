@@ -5,10 +5,8 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.inputmethodservice.InputMethodService
-import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
-import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -44,6 +42,10 @@ import xyz.damt.eqho.data.historyFile
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.EqhoEntitlementRuntime
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
+import xyz.damt.eqho.ime.keyboard.InputSink
+import xyz.damt.eqho.ime.keyboard.KeyboardController
+import xyz.damt.eqho.ime.keyboard.KeyboardLayerId
+import xyz.damt.eqho.ime.keyboard.ShiftMode
 import xyz.damt.eqho.theme.EqhoTheme
 import xyz.damt.eqho.ui.hardwareTierForRam
 import xyz.damt.eqho.ui.readDeviceRamMb
@@ -66,6 +68,29 @@ class EqhoInputMethodService : InputMethodService(),
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val currentImeOptions = MutableStateFlow(EditorInfo.IME_NULL)
+
+    /** Pure typing-keyboard state, mirrored into Compose after every key press. */
+    private val keyboardLayer = MutableStateFlow(KeyboardLayerId.LETTERS)
+    private val keyboardShiftMode = MutableStateFlow(ShiftMode.OFF)
+
+    private val keyboardSink = object : InputSink {
+        override fun commitText(text: String): Boolean =
+            currentInputConnection?.commitText(text, 1) ?: false
+
+        override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean =
+            currentInputConnection?.deleteSurroundingText(beforeLength, afterLength) ?: false
+
+        override fun sendKeyEvent(keyCode: Int): Boolean {
+            if (currentInputConnection == null) return false
+            sendDownUpKeyEvents(keyCode)
+            return true
+        }
+
+        override fun performEditorAction(actionId: Int): Boolean =
+            currentInputConnection?.performEditorAction(actionId) ?: false
+    }
+
+    private val keyboardController = KeyboardController(keyboardSink)
 
     private lateinit var preferencesStore: EqhoPreferencesStore
     private lateinit var historyRepository: EqhoHistoryRepository
@@ -227,7 +252,6 @@ class EqhoInputMethodService : InputMethodService(),
             setContent {
                 val settings by preferencesStore.settings.collectAsState()
                 val uiState by dictationController.uiState.collectAsState()
-                val canUndo by dictationController.canUndo.collectAsState()
                 val imeOptions by currentImeOptions.collectAsState()
 
                 val systemDark = isSystemInDarkTheme()
@@ -238,12 +262,26 @@ class EqhoInputMethodService : InputMethodService(),
                 }
 
                 EqhoTheme(darkTheme = darkTheme) {
+                    val keyboardLayerState by keyboardLayer.collectAsState()
+                    val keyboardShiftModeState by keyboardShiftMode.collectAsState()
+
                     EqhoKeyboardUi(
                         uiState = uiState,
                         settings = settings,
-                        canUndo = canUndo,
+                        layer = keyboardLayerState,
+                        shiftMode = keyboardShiftModeState,
                         imeOptions = imeOptions,
-                        availableLanguages = EngineRuntimeManager.engine.listLanguages(),
+                        onKeyPress = { key ->
+                            keyboardController.onKeyPress(key)
+                            syncKeyboardState()
+                        },
+                        onShiftLongPress = {
+                            keyboardController.onShiftLongPress()
+                            syncKeyboardState()
+                        },
+                        onBackspaceRepeat = {
+                            keyboardController.onBackspaceRepeat()
+                        },
                         onStartListening = {
                             val deviceRamMb = readDeviceRamMb(this@EqhoInputMethodService)
                             val (activeKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
@@ -286,24 +324,6 @@ class EqhoInputMethodService : InputMethodService(),
                         onCancelListening = {
                             dictationController.cancelListening()
                         },
-                        onUndo = {
-                            dictationController.undoLastInsert()
-                        },
-                        onSpace = {
-                            currentInputConnection?.commitText(" ", 1)
-                        },
-                        onBackspace = {
-                            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL)
-                        },
-                        onEnter = {
-                            performEnterAction()
-                        },
-                        onSwitchInputMethod = {
-                            switchInputMethod()
-                        },
-                        onShowInputMethodPicker = {
-                            showInputMethodPicker()
-                        },
                         onOpenSettings = {
                             val intent = Intent(this@EqhoInputMethodService, MainActivity::class.java).apply {
                                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -325,9 +345,6 @@ class EqhoInputMethodService : InputMethodService(),
                             }
                             startActivity(intent)
                         },
-                        onSelectLanguage = { code ->
-                            preferencesStore.updateSelectedLanguage(code)
-                        },
                         onDismissNotice = {
                             dictationController.dismissNotice()
                         }
@@ -337,21 +354,9 @@ class EqhoInputMethodService : InputMethodService(),
         }
     }
 
-    private fun performEnterAction() {
-        val editorInfo = currentInputEditorInfo
-        val ic = currentInputConnection ?: return
-        val imeOpts = editorInfo?.imeOptions ?: 0
-        val actionId = imeOpts and EditorInfo.IME_MASK_ACTION
-        val isNoEnterAction = (imeOpts and EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0
-
-        if (actionId != EditorInfo.IME_ACTION_NONE &&
-            actionId != EditorInfo.IME_ACTION_UNSPECIFIED &&
-            !isNoEnterAction
-        ) {
-            ic.performEditorAction(actionId)
-        } else {
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_ENTER)
-        }
+    private fun syncKeyboardState() {
+        keyboardLayer.value = keyboardController.layer
+        keyboardShiftMode.value = keyboardController.shift.mode
     }
 
     override fun onEvaluateFullscreenMode(): Boolean = false
@@ -359,6 +364,27 @@ class EqhoInputMethodService : InputMethodService(),
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
         currentImeOptions.value = attribute?.imeOptions ?: EditorInfo.IME_NULL
+        if (!restarting) {
+            keyboardController.onStartInput(
+                imeOptions = attribute?.imeOptions ?: EditorInfo.IME_NULL,
+                inputType = attribute?.inputType ?: 0
+            )
+            syncKeyboardState()
+        }
+    }
+
+    override fun onUpdateSelection(
+        oldSelStart: Int,
+        oldSelEnd: Int,
+        newSelStart: Int,
+        newSelEnd: Int,
+        candidatesStart: Int,
+        candidatesEnd: Int
+    ) {
+        super.onUpdateSelection(
+            oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd
+        )
+        keyboardController.onSelectionChanged(newSelStart, newSelEnd)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -376,11 +402,6 @@ class EqhoInputMethodService : InputMethodService(),
 
     private fun switchInputMethod() {
         switchToPreviousInputMethod()
-    }
-
-    private fun showInputMethodPicker() {
-        val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
-        imm?.showInputMethodPicker()
     }
 
     override fun onWindowShown() {

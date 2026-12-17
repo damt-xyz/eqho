@@ -6,8 +6,35 @@
     <string name="privacy_policy">Privacy Policy</string>
     <string name="made_by">Made by damt.xyz</string>
     <string name="ime_name">Eqho Voice Keyboard</string>
-    <string name="ime_subtype_voice">Eqho Voice Dictation</string>
     <string name="qs_tile_label">Eqho Dictate</string>
     <string name="accessibility_service_label">Eqho</string>
     <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. It notes whether a keyboard is open and which box has focus, and reads that box\'s text to place your words, in memory only. Skips password and PIN fields. The text it reads is never stored or sent.</string>
+
+    <!-- EQ-R6B: Eqho typing keyboard -->
+    <string name="ime_subtype_keyboard">Eqho keyboard</string>
+    <string name="kb_listening">Listening</string>
+    <string name="kb_transcribing">Transcribing…</string>
+    <string name="kb_loading_model">Loading model…</string>
+    <string name="kb_setup_mic">Microphone permission required</string>
+    <string name="kb_setup_model">Speech model required</string>
+    <string name="kb_setup_quota">Weekly free limit reached</string>
+    <string name="kb_saved_copied">Saved &amp; copied. Paste to insert.</string>
+    <string name="kb_open_eqho">Open Eqho</string>
+    <string name="kb_unlock">Unlock</string>
+    <string name="kb_dismiss">Dismiss</string>
+    <string name="kb_eqho_button">Dictate with Eqho</string>
+    <string name="kb_finish_dictation">Finish dictation</string>
+    <string name="kb_cancel_dictation">Cancel dictation</string>
+    <string name="kb_shift">Shift</string>
+    <string name="kb_caps_lock">Caps lock</string>
+    <string name="kb_backspace">Backspace</string>
+    <string name="kb_emoji">Emoji</string>
+    <string name="kb_enter">Enter</string>
+    <string name="kb_action_go">Go</string>
+    <string name="kb_action_search">Search</string>
+    <string name="kb_action_send">Send</string>
+    <string name="kb_action_next">Next</string>
+    <string name="kb_action_done">Done</string>
+    <string name="kb_action_previous">Previous</string>
+    <string name="kb_space_label">English</string>
 </resources>

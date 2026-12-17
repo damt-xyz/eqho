@@ -105,6 +105,13 @@ object PhosphorGlyph {
     const val FILE_AUDIO = "\uea20"
     const val EXPORT = "\ueaf0"
     const val ARROWS_DOWN_UP = "\ue098"
+    const val ARROW_FAT_UP = "\ue52e"
+    const val BACKSPACE = "\ue0ae"
+    const val ARROW_RIGHT = "\ue06c"
+    const val ARROW_LEFT = "\ue058"
+    const val PAPER_PLANE_RIGHT = "\ue396"
+    const val SMILEY = "\ue436"
+    const val KEY_RETURN = "\ue782"
 }
 
 @Composable
