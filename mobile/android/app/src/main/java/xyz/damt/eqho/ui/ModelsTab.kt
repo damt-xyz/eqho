@@ -670,8 +670,9 @@ private fun ModelMeters(speedRating: Int, accuracyRating: Int, modifier: Modifie
 
 /**
  * Quiet (i) button that toggles the details panel; accentLine while open. A
- * plain 40 dp box with the 20 dp info glyph — the caller pins it to the top
- * right of the title/header row and may offset it to keep the row compact.
+ * plain 48 dp box (touch target) with the 20 dp info glyph — the caller
+ * overlays it on the whole card/row aligned TopEnd, so it never adds layout
+ * height; the text rows keep end padding so nothing runs under it.
  */
 @Composable
 private fun ModelInfoButton(
@@ -684,8 +685,8 @@ private fun ModelInfoButton(
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     Box(
         modifier = modifier
-            .size(40.dp)
-            .clip(RoundedCornerShape(20.dp))
+            .size(48.dp)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(role = Role.Button, onClickLabel = "Show model details") {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 onClick()
@@ -763,18 +764,21 @@ private fun ModelInUseCard(
         shape = shape,
         color = colors.surface
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            // Header: check-circle + IN USE, with the (i) at the top right.
-            Box(modifier = Modifier.fillMaxWidth()) {
+        // The (i) is overlaid on the whole card (TopEnd), so its 48 dp touch
+        // target adds no layout height; the text rows keep end padding so the
+        // header and the name never run under it.
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                // Header: check-circle + IN USE; the (i) floats at the top right.
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(end = 44.dp),
+                        .padding(end = 46.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
@@ -787,101 +791,101 @@ private fun ModelInUseCard(
                         letterSpacing = 0.8.sp
                     )
                 }
-                ModelInfoButton(
-                    isOpen = showModelDetails,
-                    onClick = { showModelDetails = !showModelDetails },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .offset(x = 10.dp, y = -8.dp)
-                )
-            }
 
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.padding(top = 6.dp)
-            ) {
-                Text(
-                    text = model.name,
-                    color = colors.text,
-                    fontSize = 19.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                modelRowTag(model.key)?.let { ModelTagChip(it) }
-            }
-
-            Text(
-                text = modelRowDescription(model.key),
-                color = colors.textMuted,
-                fontSize = 12.5.sp,
-                lineHeight = 17.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph),
-                modifier = Modifier.padding(top = 1.dp)
-            )
-
-            if (rating != null) {
-                ModelMeters(
-                    speedRating = rating.first,
-                    accuracyRating = rating.second,
-                    modifier = Modifier.padding(top = 10.dp)
-                )
-                modelAccuracyLanguageNote(model.key)?.let { note ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(top = 6.dp, end = 46.dp)
+                ) {
                     Text(
-                        text = note,
-                        color = colors.textSubtle,
-                        fontSize = 11.5.sp,
-                        modifier = Modifier.padding(top = 6.dp)
+                        text = model.name,
+                        color = colors.text,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
+                    modelRowTag(model.key)?.let { ModelTagChip(it) }
                 }
-            }
 
-            // Multilingual models keep their tappable language count on the card.
-            if (languageCount != null) {
-                Box(modifier = Modifier.padding(top = 4.dp)) {
-                    ModelLanguageCountText(
-                        text = languageCount,
-                        a11yLabel = languageCount,
-                        color = colors.textSubtle,
-                        onClick = onInspectLanguages
-                    )
-                }
-            }
-
-            if (deviceRamMb < model.ramRequirementMb) {
                 Text(
-                    text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
+                    text = modelRowDescription(model.key),
                     color = colors.textMuted,
-                    fontSize = 11.5.sp,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
-            }
-
-            if (inlineWarning != null) {
-                Text(
-                    text = inlineWarning.body,
-                    color = colors.error,
-                    fontSize = 11.5.sp,
-                    lineHeight = 15.sp,
+                    fontSize = 12.5.sp,
+                    lineHeight = 17.sp,
                     style = TextStyle(lineBreak = LineBreak.Paragraph),
-                    modifier = Modifier.padding(top = 2.dp)
+                    modifier = Modifier.padding(top = 1.dp)
                 )
-            }
 
-            // Quiet Remove pinned to the bottom right; same confirm dialog and
-            // same delete path as the rows in the groups below.
-            Row(
+                if (rating != null) {
+                    ModelMeters(
+                        speedRating = rating.first,
+                        accuracyRating = rating.second,
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+                    modelAccuracyLanguageNote(model.key)?.let { note ->
+                        Text(
+                            text = note,
+                            color = colors.textSubtle,
+                            fontSize = 11.5.sp,
+                            modifier = Modifier.padding(top = 6.dp)
+                        )
+                    }
+                }
+
+                if (deviceRamMb < model.ramRequirementMb) {
+                    Text(
+                        text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
+                        color = colors.textMuted,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+
+                if (inlineWarning != null) {
+                    Text(
+                        text = inlineWarning.body,
+                        color = colors.error,
+                        fontSize = 11.5.sp,
+                        lineHeight = 15.sp,
+                        style = TextStyle(lineBreak = LineBreak.Paragraph),
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+
+                // Bottom line: the tappable language count on the left
+                // (multilingual models), quiet Remove on the right — one line,
+                // no band above it; same confirm dialog and same delete path
+                // as the rows in the groups below.
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (languageCount != null) {
+                            ModelLanguageCountText(
+                                text = languageCount,
+                                a11yLabel = languageCount,
+                                color = colors.textSubtle,
+                                onClick = onInspectLanguages
+                            )
+                        }
+                    }
+                    ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                }
+
+                AnimatedVisibility(visible = showModelDetails) {
+                    ModelDetailsPanel(model = model, modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            ModelInfoButton(
+                isOpen = showModelDetails,
+                onClick = { showModelDetails = !showModelDetails },
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp),
-                horizontalArrangement = Arrangement.End
-            ) {
-                ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
-            }
-
-            AnimatedVisibility(visible = showModelDetails) {
-                ModelDetailsPanel(model = model, modifier = Modifier.padding(top = 4.dp))
-            }
+                    .align(Alignment.TopEnd)
+                    .offset(x = -4.dp, y = 2.dp)
+            )
         }
     }
 }
@@ -914,7 +918,10 @@ private fun ModelRow(
     // selected semantics, a quiet "In use" meta line and the language warning.
     val isActiveRow = isActive && !isInstalled
 
-    Column(
+    // The (i) is overlaid on the whole row (TopEnd), so its 48 dp touch target
+    // adds no layout height; the title row keeps end padding so the name never
+    // runs under it.
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .then(
@@ -930,13 +937,16 @@ private fun ModelRow(
                     Modifier
                 }
             )
-            .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
     ) {
-        // Title line: the name (tap shows the details) wraps when needed and is
-        // never cut; the tag and the recommended seal sit beside it and the (i)
-        // is pinned to the row's top right, overlaid so the row stays compact.
-        Box(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = 14.dp, end = 8.dp, top = 10.dp, bottom = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            // Title line: the name (tap shows the details) wraps when needed and is
+            // never cut; the tag and the recommended seal sit beside it; the (i)
+            // floats at the row's top right.
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -984,121 +994,124 @@ private fun ModelRow(
                     }
                 }
             }
-            ModelInfoButton(
-                isOpen = showModelDetails,
-                onClick = { showModelDetails = !showModelDetails },
+
+            Text(
+                text = modelRowDescription(model.key),
+                color = colors.textMuted,
+                fontSize = 12.5.sp,
+                lineHeight = 17.sp,
+                style = TextStyle(lineBreak = LineBreak.Paragraph),
+                modifier = Modifier.padding(top = 1.dp)
+            )
+
+            // Quiet details inside the row: real model name, size, Hugging Face link.
+            AnimatedVisibility(visible = showModelDetails) {
+                ModelDetailsPanel(model = model, modifier = Modifier.padding(top = 8.dp))
+            }
+
+            // While downloading, the progress bar takes its own line above the action line.
+            if (isDownloading) {
+                ModelThinProgress(
+                    fraction = if (isQueued) 0.02f else progress.progressPercent / 100f,
+                    modifier = Modifier.padding(top = 5.dp, bottom = 3.dp)
+                )
+            }
+
+            // Bottom line: quiet meta on the left ("Installed", the language count or
+            // the progress percent), the action pinned to the bottom-right corner.
+            Row(
                 modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 6.dp, y = -10.dp)
-            )
-        }
-
-        Text(
-            text = modelRowDescription(model.key),
-            color = colors.textMuted,
-            fontSize = 12.5.sp,
-            lineHeight = 17.sp,
-            style = TextStyle(lineBreak = LineBreak.Paragraph)
-        )
-
-        // Quiet details inside the row: real model name, size, Hugging Face link.
-        AnimatedVisibility(visible = showModelDetails) {
-            ModelDetailsPanel(model = model, modifier = Modifier.padding(top = 8.dp))
-        }
-
-        // While downloading, the progress bar takes its own line above the action line.
-        if (isDownloading) {
-            ModelThinProgress(
-                fraction = if (isQueued) 0.02f else progress.progressPercent / 100f,
-                modifier = Modifier.padding(top = 5.dp, bottom = 3.dp)
-            )
-        }
-
-        // Bottom line: quiet meta on the left ("Installed", the language count or
-        // the progress percent), the action pinned to the bottom-right corner.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            when {
-                isDownloading -> Text(
-                    text = modelRowMetaText(
-                        isActiveRow = isActiveRow,
-                        stateText = if (isQueued) "Queued…" else "${progress.progressPercent}%"
-                    ),
-                    color = colors.textSubtle,
-                    fontSize = 11.5.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                isFailed -> Text(
-                    text = modelRowMetaText(isActiveRow = isActiveRow, stateText = "Download failed"),
-                    color = colors.error,
-                    fontSize = 11.5.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                isActiveRow -> Text(
-                    text = "In use",
-                    color = colors.textSubtle,
-                    fontSize = 11.5.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                isInstalled && modelRowLanguageCount(model.key) == null -> Text(
-                    text = "Installed",
-                    color = colors.textSubtle,
-                    fontSize = 11.5.sp,
-                    modifier = Modifier.weight(1f)
-                )
-                else -> {
-                    val count = modelRowLanguageCount(model.key)
-                    if (count == null) {
-                        Spacer(modifier = Modifier.weight(1f))
-                    } else {
-                        Box(modifier = Modifier.weight(1f)) {
-                            ModelLanguageCountText(
-                                text = count,
-                                a11yLabel = count,
-                                color = colors.textSubtle,
-                                onClick = onInspectLanguages
-                            )
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                when {
+                    isDownloading -> Text(
+                        text = modelRowMetaText(
+                            isActiveRow = isActiveRow,
+                            stateText = if (isQueued) "Queued…" else "${progress.progressPercent}%"
+                        ),
+                        color = colors.textSubtle,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    isFailed -> Text(
+                        text = modelRowMetaText(isActiveRow = isActiveRow, stateText = "Download failed"),
+                        color = colors.error,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    isActiveRow -> Text(
+                        text = "In use",
+                        color = colors.textSubtle,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    isInstalled && modelRowLanguageCount(model.key) == null -> Text(
+                        text = "Installed",
+                        color = colors.textSubtle,
+                        fontSize = 11.5.sp,
+                        modifier = Modifier.weight(1f)
+                    )
+                    else -> {
+                        val count = modelRowLanguageCount(model.key)
+                        if (count == null) {
+                            Spacer(modifier = Modifier.weight(1f))
+                        } else {
+                            Box(modifier = Modifier.weight(1f)) {
+                                ModelLanguageCountText(
+                                    text = count,
+                                    a11yLabel = count,
+                                    color = colors.textSubtle,
+                                    onClick = onInspectLanguages
+                                )
+                            }
                         }
                     }
                 }
-            }
 
-            when {
-                isDownloading -> ModelTextLink(text = "Cancel", onClick = onCancel, color = colors.textMuted)
-                isFailed -> EqhoSecondaryButton(text = "Retry", onClick = onDownload, compact = true)
-                isInstalled -> Row(verticalAlignment = Alignment.CenterVertically) {
-                    ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
-                    Spacer(modifier = Modifier.width(2.dp))
-                    ModelUseButton(text = "Use", onClick = onUseModel)
+                when {
+                    isDownloading -> ModelTextLink(text = "Cancel", onClick = onCancel, color = colors.textMuted)
+                    isFailed -> EqhoSecondaryButton(text = "Retry", onClick = onDownload, compact = true)
+                    isInstalled -> Row(verticalAlignment = Alignment.CenterVertically) {
+                        ModelTextLink(text = "Remove", onClick = onRequestDelete, color = colors.textMuted)
+                        Spacer(modifier = Modifier.width(2.dp))
+                        ModelUseButton(text = "Use", onClick = onUseModel)
+                    }
+                    else -> EqhoSecondaryButton(text = "Download", onClick = onDownload, compact = true)
                 }
-                else -> EqhoSecondaryButton(text = "Download", onClick = onDownload, compact = true)
+            }
+
+            if (deviceRamMb < model.ramRequirementMb) {
+                Text(
+                    text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
+                    color = colors.textMuted,
+                    fontSize = 11.5.sp,
+                    modifier = Modifier.padding(top = 2.dp)
+                )
+            }
+
+            // The active row keeps its language warning even while it is not on
+            // the device, exactly like the In-use card.
+            if (inlineWarning != null) {
+                Text(
+                    text = inlineWarning.body,
+                    color = colors.error,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
+                    style = TextStyle(lineBreak = LineBreak.Paragraph),
+                    modifier = Modifier.padding(top = 2.dp)
+                )
             }
         }
-
-        if (deviceRamMb < model.ramRequirementMb) {
-            Text(
-                text = "Needs ${model.ramRequirementMb / 1024} GB RAM",
-                color = colors.textMuted,
-                fontSize = 11.5.sp,
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
-
-        // The active row keeps its language warning even while it is not on
-        // the device, exactly like the In-use card.
-        if (inlineWarning != null) {
-            Text(
-                text = inlineWarning.body,
-                color = colors.error,
-                fontSize = 11.5.sp,
-                lineHeight = 15.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph),
-                modifier = Modifier.padding(top = 2.dp)
-            )
-        }
+        ModelInfoButton(
+            isOpen = showModelDetails,
+            onClick = { showModelDetails = !showModelDetails },
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .offset(x = -2.dp, y = -4.dp)
+        )
     }
 }
 
