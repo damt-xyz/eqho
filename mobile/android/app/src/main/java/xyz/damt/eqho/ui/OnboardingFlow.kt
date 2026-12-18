@@ -470,8 +470,8 @@ private fun OnboardingBottomButton(
 private object OnboardingHeadingType {
     val titleFontSize = 36.sp
     val titleLineHeight = 42.sp
-    val subtitleFontSize = 20.sp
-    val subtitleLineHeight = 28.sp
+    val subtitleFontSize = 18.sp
+    val subtitleLineHeight = 26.sp
 }
 
 /**
@@ -760,8 +760,7 @@ private fun PagePermissions(
             stringResource(R.string.onboarding_permissions_title_1)
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_permissions_subtitle_1),
-            stringResource(R.string.onboarding_permissions_subtitle_2)
+            stringResource(R.string.onboarding_permissions_subtitle_1)
         ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
@@ -1396,8 +1395,7 @@ private fun PageAnalyticsOptIn() {
             stringResource(R.string.onboarding_stats_title_1)
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_stats_subtitle_1),
-            stringResource(R.string.onboarding_stats_subtitle_2)
+            stringResource(R.string.onboarding_stats_subtitle_1)
         ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
