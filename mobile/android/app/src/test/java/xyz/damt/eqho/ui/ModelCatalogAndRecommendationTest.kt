@@ -124,6 +124,24 @@ class ModelCatalogAndRecommendationTest {
     }
 
     @Test
+    fun multilingualEligibilityAndEuropeanRecommendationFollowThe4GbRule() {
+        // 4 GB phones can dictate in all 18 languages; known-RAM phones below 4 GB
+        // stay English-only; unknown RAM is treated as eligible.
+        listOf(0L, 4096L, 5000L, 6144L, 16384L).forEach { ram ->
+            assertTrue("multilingual must be eligible at ${ram}MB", isMultilingualRamEligible(ram))
+        }
+        listOf(2048L, 3000L).forEach { ram ->
+            assertFalse("multilingual must not be eligible at ${ram}MB", isMultilingualRamEligible(ram))
+        }
+
+        // German on a 4 GB phone -> Global Mini; from 6 GB and on unknown-RAM phones
+        // -> European Turbo.
+        assertEquals("small-q5", recommendedModelKeyForLanguage("de", 4096L))
+        assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage("de", 6144L))
+        assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage("de", 0L))
+    }
+
+    @Test
     fun savedRemovedModelKeyFallsBackToTheRecommendedModelForTheSavedLanguage() {
         // Saved "English Tiny" + German on a modern phone -> European Turbo.
         assertEquals(

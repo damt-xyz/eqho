@@ -14,7 +14,11 @@ import java.util.Locale
  * from [EUROPEAN_TURBO_LANGUAGE_CODES].
  */
 object EqhoVerifiedCatalog {
-    const val MULTILINGUAL_MIN_RAM_MB = 6144L
+    /** Minimum RAM to dictate in all 18 languages (Global Mini needs 4 GB). */
+    const val MULTILINGUAL_MIN_RAM_MB = 4096L
+
+    /** European Turbo is recommended from 6 GB (or unknown RAM) upward. */
+    const val EUROPEAN_TURBO_MIN_RAM_MB = 6144L
 
     /**
      * Single source of truth for the exact 18 verified dictation languages in
@@ -183,7 +187,9 @@ fun recommendedModelKeyForLanguage(languageCode: String, deviceRamMb: Long): Str
     return when {
         code == "en" -> SherpaOnnxCatalog.PARAKEET_110M_EN
         code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES ->
-            if (isMultilingualRamEligible(deviceRamMb)) {
+            if (deviceRamMb <= 0L ||
+                deviceRamMb >= EqhoVerifiedCatalog.EUROPEAN_TURBO_MIN_RAM_MB
+            ) {
                 SherpaOnnxCatalog.PARAKEET_TDT_V3
             } else {
                 "small-q5"
@@ -331,7 +337,7 @@ fun LanguageInfo.qualityTier(): LanguageQualityTier {
  * Filter languages for mobile language pickers.
  *
  * - Always restricts to the 18 verified dictation languages.
- * - On `< 6 GB` RAM phones, enforces English-only (`en`) so users on low-RAM phones never
+ * - On `< 4 GB` RAM phones, enforces English-only (`en`) so users on low-RAM phones never
  *   get pushed into heavy multilingual models or weak accuracy.
  */
 fun filterLanguagesForPicker(

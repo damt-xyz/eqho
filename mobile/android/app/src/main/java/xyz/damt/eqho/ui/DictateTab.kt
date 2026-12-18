@@ -749,7 +749,7 @@ private fun LanguageSelectorDialog(
                     text = if (multilingualEligible) {
                         "${EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size} verified languages"
                     } else {
-                        "English only (< 6 GB RAM)"
+                        "English only (< 4 GB RAM)"
                     },
                     color = colors.textMuted,
                     fontSize = 11.sp

@@ -131,7 +131,7 @@ class EqhoV015FeaturesTest {
     }
 
     @Test
-    fun ultraCleanCatalog_prunesToExact18LanguagesAndEnforcesSub6GbEnglishOnly() {
+    fun ultraCleanCatalog_prunesToExact18LanguagesAndEnforcesSub4GbEnglishOnly() {
         val curated = curateUltraCleanLanguages(rawMixedLanguages)
         assertEquals(18, curated.size)
         assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES, curated.map { it.code })
@@ -144,13 +144,20 @@ class EqhoV015FeaturesTest {
         assertEquals("en", normalizeToVerifiedLanguageCode("ms"))
         assertEquals("bg", normalizeToVerifiedLanguageCode("bg"))
 
-        // Sub-6 GB phones filter picker strictly to English; 6 GB+ phones get all 18 verified languages
-        assertFalse(isMultilingualRamEligible(4096L))
+        // Sub-4 GB phones filter the picker strictly to English; 4 GB+ (and unknown-RAM)
+        // phones get all 18 verified languages.
+        assertFalse(isMultilingualRamEligible(3000L))
+        assertTrue(isMultilingualRamEligible(4096L))
+        assertTrue(isMultilingualRamEligible(5000L))
         assertTrue(isMultilingualRamEligible(6144L))
         assertTrue(isMultilingualRamEligible(12288L))
+        assertTrue(isMultilingualRamEligible(0L))
 
-        val sub6Gb = filterLanguagesForPicker(rawMixedLanguages, query = "", deviceRamMb = 4096L)
-        assertEquals(listOf("en"), sub6Gb.map { it.code })
+        val sub4Gb = filterLanguagesForPicker(rawMixedLanguages, query = "", deviceRamMb = 3000L)
+        assertEquals(listOf("en"), sub4Gb.map { it.code })
+
+        val fourGb = filterLanguagesForPicker(rawMixedLanguages, query = "", deviceRamMb = 4096L)
+        assertEquals(18, fourGb.size)
 
         val flagship = filterLanguagesForPicker(rawMixedLanguages, query = "", deviceRamMb = 12288L)
         assertEquals(18, flagship.size)
