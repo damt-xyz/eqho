@@ -463,7 +463,18 @@ private fun OnboardingBottomButton(
     }
 }
 
-/** Centered page title (22 sp semibold) with a muted subtitle; no orphan words. */
+/**
+ * Shared type scale of the onboarding page headings — all four numbers live here,
+ * so a later retune (e.g. 32 / 18) is a one-line edit per value.
+ */
+private object OnboardingHeadingType {
+    val titleFontSize = 36.sp
+    val titleLineHeight = 42.sp
+    val subtitleFontSize = 20.sp
+    val subtitleLineHeight = 28.sp
+}
+
+/** Centered page title with a muted subtitle; wraps by itself, balanced, never cut. */
 @Composable
 private fun OnboardingPageHeader(
     title: String,
@@ -479,18 +490,18 @@ private fun OnboardingPageHeader(
         Text(
             text = title,
             color = colors.text,
-            fontSize = 22.sp,
-            lineHeight = 28.sp,
+            fontSize = OnboardingHeadingType.titleFontSize,
+            lineHeight = OnboardingHeadingType.titleLineHeight,
             fontWeight = FontWeight.SemiBold,
             textAlign = TextAlign.Center,
-            style = TextStyle(lineBreak = LineBreak.Paragraph)
+            style = TextStyle(lineBreak = LineBreak.Heading)
         )
         if (subtitle != null) {
             Text(
                 text = subtitle,
                 color = colors.textMuted,
-                fontSize = 13.sp,
-                lineHeight = 19.sp,
+                fontSize = OnboardingHeadingType.subtitleFontSize,
+                lineHeight = OnboardingHeadingType.subtitleLineHeight,
                 textAlign = TextAlign.Center,
                 style = TextStyle(lineBreak = LineBreak.Paragraph)
             )
@@ -508,8 +519,8 @@ private fun ColumnScope.PageHowItWorks(isActive: Boolean) {
         contentDescription = stringResource(R.string.app_name)
     )
     OnboardingPageHeader(
-        title = "Speak anywhere.\n100% offline.",
-        subtitle = "Tap the Eqho button above\nyour keyboard, then talk."
+        title = "Speak anywhere. 100% offline.",
+        subtitle = "Tap the Eqho button above your keyboard, then talk."
     )
     Spacer(modifier = Modifier.height(4.dp))
     FloatingButtonDemo(active = isActive)
@@ -522,8 +533,8 @@ private fun ColumnScope.PageEqhoKeyboard(
     isActive: Boolean
 ) {
     OnboardingPageHeader(
-        title = "Or use the\nEqho keyboard",
-        subtitle = "A keyboard like the one you\nknow, with a talk button built in."
+        title = "Or use the Eqho keyboard",
+        subtitle = "A keyboard like the one you know, with a talk button built in."
     )
     Spacer(modifier = Modifier.height(4.dp))
     KeyboardDemo(active = isActive)
@@ -844,7 +855,7 @@ private fun PageLanguageAndModel(
 
     OnboardingPageHeader(
         title = "Choose a model",
-        subtitle = "Downloaded once over Wi-Fi.\nAfter that, dictation works offline.",
+        subtitle = "Downloaded once over Wi-Fi. After that, dictation works offline.",
         modifier = Modifier.padding(bottom = 6.dp)
     )
 

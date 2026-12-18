@@ -13,10 +13,14 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.core.content.ContextCompat
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
@@ -60,6 +64,16 @@ import xyz.damt.eqho.ui.hardwareTierForRam
 import xyz.damt.eqho.ui.migrateSavedModelKey
 import xyz.damt.eqho.ui.normalizeToVerifiedLanguageCode
 import xyz.damt.eqho.ui.readDeviceRamMb
+
+/**
+ * Decides whether the onboarding guide opens automatically. The guide auto-opens only
+ * on the very first launch: `onboardingDone` is marked the moment the guide is first
+ * shown, so relaunching after leaving halfway goes straight to the app. Explicit
+ * reopen requests (Settings rerun, [EXTRA_SHOW_ONBOARDING]) set [forceOnboarding]
+ * and always win.
+ */
+internal fun shouldShowOnboarding(onboardingShownOnce: Boolean, forceOnboarding: Boolean): Boolean =
+    !onboardingShownOnce || forceOnboarding
 
 class MainActivity : ComponentActivity() {
 
@@ -142,6 +156,19 @@ class MainActivity : ComponentActivity() {
         }
 
         val initialSettings = preferencesStore.settings.value
+
+        // The guide auto-opens only on the very first launch: mark it shown the moment
+        // this launch opens it, so relaunching after leaving halfway goes straight to
+        // the app. Unfinished setup stays covered by the Dictate "Finish setup" card;
+        // Settings rerun and EXTRA_SHOW_ONBOARDING reopen the guide explicitly.
+        val openOnboardingOnLaunch = shouldShowOnboarding(
+            onboardingShownOnce = initialSettings.onboardingDone,
+            forceOnboarding = forceOnboardingFlow.value
+        )
+        if (!initialSettings.onboardingDone) {
+            preferencesStore.updateSettings { it.copy(onboardingDone = true) }
+        }
+
         EqhoDiagnostics.record(
             tag = "App",
             message = "Started v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) ram=${deviceRamMb}MB " +
@@ -328,9 +355,24 @@ class MainActivity : ComponentActivity() {
             val stableModels = remember(deviceRamMb) { models }
             val stableLanguages = remember { languages }
 
+            // The guide opens automatically only on the very first launch; the two
+            // explicit reopen paths flip it back on. Saved state keeps an in-progress
+            // guide open across rotation / activity recreation.
+            var onboardingVisible by rememberSaveable { mutableStateOf(openOnboardingOnLaunch) }
+            LaunchedEffect(forceOnboarding) {
+                if (forceOnboarding) onboardingVisible = true
+            }
+            LaunchedEffect(settings.onboardingDone) {
+                if (!settings.onboardingDone) {
+                    // Settings rerun flips onboardingDone false; reopen and re-mark shown.
+                    onboardingVisible = true
+                    preferencesStore.updateSettings { it.copy(onboardingDone = true) }
+                }
+            }
+
             EqhoTheme(darkTheme = darkTheme) {
                 CompositionLocalProvider(LocalEqhoHapticsEnabled provides settings.hapticsEnabled) {
-                if (!settings.onboardingDone || forceOnboarding) {
+                if (onboardingVisible) {
                     OnboardingFlow(
                         initialPage = requestedOnboardingPage ?: 0,
                         settings = settings,
@@ -358,6 +400,7 @@ class MainActivity : ComponentActivity() {
                             modelDownloadManager.cancelDownload(model, deletePartial = true)
                         },
                         onFinishOnboarding = { selectedModelKey ->
+                            onboardingVisible = false
                             forceOnboardingFlow.value = false
                             requestedOnboardingPageFlow.value = null
                             applySettingsAndPrewarm(deviceRamMb) { current ->

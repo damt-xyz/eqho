@@ -6,7 +6,11 @@ Date format: `YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Changed
+- **Android (EQ-H3):** Onboarding page headings are much bigger (title 36 sp / 42 sp line height, subtitle 20 sp / 28 sp, all four values in one `OnboardingHeadingType` object) and now wrap by themselves — the hand-placed line breaks were removed, titles use `LineBreak.Heading` and subtitles `LineBreak.Paragraph` for balanced lines, and no heading is ever cut (no `maxLines`); every page already scrolls vertically, so the bigger text stays fully usable at 360 dp / font scale 1.3 with the bottom buttons always reachable.
+
 ### Fixed
+- **Android (EQ-H3):** The onboarding guide now opens automatically only on the very first launch. `onboardingDone` is marked the moment the guide is first shown, so leaving halfway (back, home, or kill) no longer replays it on the next launch; unfinished setup stays covered by the Dictate "Finish setup" card, and Settings rerun plus `EXTRA_SHOW_ONBOARDING` still reopen the guide. The launch decision lives in a unit-tested pure function `shouldShowOnboarding(...)`.
 - **Android (EQ-G4):** Fixed the crash when opening the Audio tab (`IllegalStateException: measure() may not be called multiple times on the same Measurable` in `ModelLanguageChipRow`): the Model/Language chip row now reads natural widths via `maxIntrinsicWidth` and measures each child exactly once; audited every other custom layout in `ui/` (ModelsTab, SettingsTab, DictateTab, OnboardingFlow) — all measure each `Measurable` once. Added a unit test for the side-by-side vs stacked decision.
 - **Legacy Python (`src/`):** First-time model downloads no longer fail with `TqdmKeyError` when Hugging Face passes a named progress bar (#2, thanks `@cha0t1cnu3tral`).
 
