@@ -1,3 +1,20 @@
+# Language tab, FINAL direction (owner-approved 2026-12-18, updated the same day)
+
+**This section replaces the older description below wherever they differ.** Pictures: `language-tab-v6-2-stacked-rows.png` (the quality section in all states: ready, download needed, downloading, not enough space, a 4 GB phone, a 3 GB phone, light theme) and `language-tab-v5-b-quiet.png` (the whole screen, the language list with Basic caution, light theme). The older `language-tab-v4-b-*.png` are kept for history only.
+
+## What changed from the first version
+1. **No speed/accuracy bars and no ratings on the cards.** A card has a title, one short line (for example "Fast and small", "Most accurate", "Smaller download", "One model for Chinese") and its action.
+2. **The action belongs to the model.** The quality options are **stacked full-width rows**; each row has its own action at the right: a soft button with the download icon and the size ("181 MB"), or "On this phone", or progress ("42%" with Cancel, and a 4 dp gradient progress bar along the bottom edge of the row inside its rounded border), or "Not available". There is **no separate status card** any more.
+3. **Reasons and errors sit inside the row they belong to**, under the description, aligned with the title text: the 4 GB reason inside the High quality row ("Needs 6 GB of memory." / "This phone has 4 GB."), not enough space inside the chosen row ("Not enough free space." / "This needs 640 MB." / "The phone has 310 MB free." and the button "Free up space" inside the row). A row that is not available has its title and description at 50% and "Not available" at the right; its reason is at full contrast. When nothing fits (3 GB phone) both rows show their reason, and under them one line "English works on this phone." and a button "Use English".
+4. **Selection style:** the chosen row has a 1.5 dp azure border, surface-2 fill, a check-circle (20 sp, azure) at the START of the title and the title text in azure. Unchosen rows have an empty circle (Phosphor `circle`, muted) at the start. The same in the language sheet: the current language has a check-circle in a fixed 22 dp slot at the start of the row and its name in azure; the other rows keep the slot empty so names stay aligned.
+5. **Quiet quality words:** no quality word or meter on every language. The language box and the language sheet show the chip "Basic" only for a weak language (today Vietnamese and Indonesian), and for such a language one line under the language box: "Works, but expect more mistakes."
+6. **One sentence per line, natural breaks (owner rule).** Every message is a list of short sentences, each in its own line or paragraph (own string resource, own `Text`), never two sentences in one wrapping paragraph and never "balanced" wrapping. A sentence may wrap only inside itself and then with the paragraph line breaker (no single word alone on the last line). This rule applies to every multi-sentence text in the app, not only this tab.
+7. The ready state is only the row itself ("On this phone" at the right of the chosen row) plus one quiet line under the rows: check-circle 18 sp azure and "Ready. Works offline." (13 sp muted). While downloading, the one quiet line under the rows says "Keeps going if you leave the app." The "On this phone" list below stays as described.
+
+The rest of this file (language box, language sheet, soft button, ratings table for the old bars) still applies except where the list above says otherwise; the bars and their ratings table are NOT used on the cards any more.
+
+---
+
 # Language tab, option B "quality cards" (owner-approved 2026-12-18)
 
 Pictures: `language-tab-v4-b-main.png` (English, German, Chinese, the language list, light theme) and `language-tab-v4-b-states.png` (downloading, not enough space, a 4 GB phone, a 3 GB phone, slow on this phone, light theme). CSS px = dp/sp. The earlier Models screen look (icons, colours, "In use" card) is retired. The tab is called **Language** (Phosphor icon `translate`). Header (azure dot and line) and bottom bar do not change.
