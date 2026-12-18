@@ -79,7 +79,7 @@ import xyz.damt.eqho.ime.DictationUiState
 import xyz.damt.eqho.ime.EngineRuntimeManager
 import xyz.damt.eqho.theme.EqhoTheme
 import xyz.damt.eqho.ui.hardwareTierForRam
-import xyz.damt.eqho.ui.readDeviceRamMb
+import xyz.damt.eqho.ui.readSoldRamMb
 
 class EqhoOverlayService : Service(),
     LifecycleOwner,
@@ -250,7 +250,7 @@ class EqhoOverlayService : Service(),
         quotaStore = EqhoEntitlementRuntime.quotaStore(this)
         entitlementProvider = EqhoEntitlementRuntime.entitlementProvider(this)
 
-        val ramMb = readDeviceRamMb(this)
+        val ramMb = readSoldRamMb(this)
         val initialSettings = preferencesStore.settings.value
         EngineRuntimeManager.prewarmActiveModelAsync(
             context = this,
@@ -373,7 +373,7 @@ class EqhoOverlayService : Service(),
                     EngineRuntimeManager.prewarmActiveModelAsync(
                         context = this@EqhoOverlayService,
                         activeModelKey = settings.activeModelKey,
-                        deviceRamMb = readDeviceRamMb(this@EqhoOverlayService),
+                        deviceRamMb = readSoldRamMb(this@EqhoOverlayService),
                         useGpu = settings.useGpuAcceleration
                     )
                 } else if (!typingActive && wasTyping) {
@@ -466,7 +466,7 @@ class EqhoOverlayService : Service(),
                 EngineRuntimeManager.prewarmActiveModelAsync(
                     context = this,
                     activeModelKey = latestSettings.activeModelKey,
-                    deviceRamMb = readDeviceRamMb(this),
+                    deviceRamMb = readSoldRamMb(this),
                     useGpu = latestSettings.useGpuAcceleration
                 )
             }
@@ -708,7 +708,7 @@ class EqhoOverlayService : Service(),
         switchDisplayMode(OverlayDisplayMode.EXPANDED_PILL)
 
         val currentSettings = preferencesStore.settings.value
-        val deviceRamMb = readDeviceRamMb(this)
+        val deviceRamMb = readSoldRamMb(this)
         val (activeKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
             context = this,
             activeModelKey = currentSettings.activeModelKey,

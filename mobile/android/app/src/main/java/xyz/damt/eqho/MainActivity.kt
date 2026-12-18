@@ -64,6 +64,7 @@ import xyz.damt.eqho.ui.hardwareTierForRam
 import xyz.damt.eqho.ui.migrateSavedModelKey
 import xyz.damt.eqho.ui.normalizeToVerifiedLanguageCode
 import xyz.damt.eqho.ui.readDeviceRamMb
+import xyz.damt.eqho.ui.readSoldRamMb
 
 /**
  * Decides whether the onboarding guide opens automatically. The guide auto-opens only
@@ -125,7 +126,7 @@ class MainActivity : ComponentActivity() {
         EngineRuntimeManager.bindAppContext(applicationContext)
         EngineRuntimeManager.initialize(applicationInfo.nativeLibraryDir)
 
-        val deviceRamMb = readDeviceRamMb(this)
+        val deviceRamMb = readSoldRamMb(this)
         preferencesStore = EqhoPreferencesStore(this)
         historyRepository = EqhoHistoryRepositoryFactory.create(historyFile(this).absolutePath)
         modelDownloadManager = ModelDownloadManager(this)
@@ -171,7 +172,7 @@ class MainActivity : ComponentActivity() {
 
         EqhoDiagnostics.record(
             tag = "App",
-            message = "Started v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) ram=${deviceRamMb}MB " +
+            message = "Started v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) ram=${deviceRamMb / 1024}GB(sold) rawRam=${readDeviceRamMb(this)}MB " +
                 "model=${initialSettings.activeModelKey.ifBlank { "<auto>" }} lang=${initialSettings.selectedLanguageCode} " +
                 "gpu=${initialSettings.useGpuAcceleration} streaming=${initialSettings.streamingClausesEnabled}"
         )
@@ -604,7 +605,7 @@ class MainActivity : ComponentActivity() {
                     EngineRuntimeManager.prewarmActiveModelAsync(
                         context = this@MainActivity,
                         activeModelKey = fallbackInstalled,
-                        deviceRamMb = readDeviceRamMb(this@MainActivity),
+                        deviceRamMb = readSoldRamMb(this@MainActivity),
                         useGpu = latest.useGpuAcceleration
                     )
                 } else {

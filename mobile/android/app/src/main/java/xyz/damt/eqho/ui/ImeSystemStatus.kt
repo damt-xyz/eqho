@@ -88,6 +88,9 @@ fun readDeviceRamMb(context: Context): Long {
     return if (totalBytes > 0L) totalBytes / (1024L * 1024L) else 4096L
 }
 
+/** Memory by sold size (see [soldMemoryMb]); use this for every model decision. */
+fun readSoldRamMb(context: Context): Long = soldMemoryMb(readDeviceRamMb(context))
+
 fun readSystemReadiness(context: Context): SystemReadiness {
     val hasMic = ContextCompat.checkSelfPermission(
         context,
@@ -103,7 +106,7 @@ fun readSystemReadiness(context: Context): SystemReadiness {
     }.getOrNull().orEmpty()
     val isImeSelected = isImeEnabled && defaultIme.startsWith("$pkg/")
 
-    val ramMb = readDeviceRamMb(context)
+    val ramMb = readSoldRamMb(context)
     return SystemReadiness(
         hasMicPermission = hasMic,
         isImeEnabled = isImeEnabled,

@@ -49,7 +49,7 @@ import xyz.damt.eqho.ime.keyboard.KeyboardLayerId
 import xyz.damt.eqho.ime.keyboard.ShiftMode
 import xyz.damt.eqho.theme.EqhoTheme
 import xyz.damt.eqho.ui.hardwareTierForRam
-import xyz.damt.eqho.ui.readDeviceRamMb
+import xyz.damt.eqho.ui.readSoldRamMb
 
 class EqhoInputMethodService : InputMethodService(),
     LifecycleOwner,
@@ -166,7 +166,7 @@ class EqhoInputMethodService : InputMethodService(),
         quotaStore = EqhoEntitlementRuntime.quotaStore(this)
         entitlementProvider = EqhoEntitlementRuntime.entitlementProvider(this)
 
-        val ramMb = readDeviceRamMb(this)
+        val ramMb = readSoldRamMb(this)
         val initialSettings = preferencesStore.settings.value
         EngineRuntimeManager.prewarmActiveModelAsync(
             context = this,
@@ -334,7 +334,7 @@ class EqhoInputMethodService : InputMethodService(),
                             // into; a late commit must not re-evaluate it elsewhere.
                             suppressPrivacyForActiveSession = ImePrivacyPolicy
                                 .shouldSuppressHistoryPersistence(currentInputEditorInfo)
-                            val deviceRamMb = readDeviceRamMb(this@EqhoInputMethodService)
+                            val deviceRamMb = readSoldRamMb(this@EqhoInputMethodService)
                             val (activeKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
                                 context = this@EqhoInputMethodService,
                                 activeModelKey = settings.activeModelKey,
@@ -474,7 +474,7 @@ class EqhoInputMethodService : InputMethodService(),
         EngineRuntimeManager.prewarmActiveModelAsync(
             context = this,
             activeModelKey = currentSettings.activeModelKey,
-            deviceRamMb = readDeviceRamMb(this),
+            deviceRamMb = readSoldRamMb(this),
             useGpu = currentSettings.useGpuAcceleration
         )
     }
