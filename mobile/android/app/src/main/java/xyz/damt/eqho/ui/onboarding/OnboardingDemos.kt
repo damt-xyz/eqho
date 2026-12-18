@@ -74,6 +74,20 @@ import kotlin.math.sin
 
 internal const val DEMO_PHRASE = "Running about ten minutes late, start without me and I will catch up."
 
+/** Page 1 step captions. Each entry is one sentence, shown as its own line. */
+internal val PAGE1_CAPTIONS: List<List<String>> = listOf(
+    listOf("Tap the Eqho button above your keyboard."),
+    listOf("Speak.", "Your words appear as you talk."),
+    listOf("Tap the check.", "The text is inserted.")
+)
+
+/** Page 2 step captions. Each entry is one sentence, shown as its own line. */
+internal val PAGE2_CAPTIONS: List<List<String>> = listOf(
+    listOf("Tap the talk button in the top row."),
+    listOf("Talk.", "Your words appear as you speak."),
+    listOf("Tap the blue button.", "Done.")
+)
+
 /** Number of trailing characters still shown as "live" (blue) while speaking. */
 private const val LIVE_TAIL_CHARS = 22
 
@@ -347,7 +361,7 @@ private fun RoundAction(size: Dp, modifier: Modifier = Modifier, content: @Compo
 
 /** Step chips ("1 Tap" ...) that follow the demo, plus a one-line caption. */
 @Composable
-private fun DemoSteps(labels: List<String>, captions: List<String>, step: Int) {
+private fun DemoSteps(labels: List<String>, captions: List<List<String>>, step: Int) {
     val colors = LocalEqhoColors.current
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -390,17 +404,25 @@ private fun DemoSteps(labels: List<String>, captions: List<String>, step: Int) {
             animationSpec = tween(320),
             label = "demoCaption"
         ) { index ->
-            Text(
-                text = captions[index],
-                color = colors.textMuted,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                textAlign = TextAlign.Center,
-                style = TextStyle(lineBreak = LineBreak.Paragraph),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 16.dp)
-            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                captions[index].forEach { sentence ->
+                    Text(
+                        text = sentence,
+                        color = colors.textMuted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(lineBreak = LineBreak.Paragraph),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 16.dp)
+                    )
+                }
+            }
         }
     }
 }
@@ -499,11 +521,7 @@ fun FloatingButtonDemo(active: Boolean) {
 
         DemoSteps(
             labels = listOf("Tap", "Speak", "Check"),
-            captions = listOf(
-                "Tap the Eqho button above your keyboard.",
-                "Speak. Your words appear as you talk.",
-                "Tap the check. The text is inserted."
-            ),
+            captions = PAGE1_CAPTIONS,
             step = f.step
         )
     }
@@ -603,11 +621,7 @@ fun KeyboardDemo(active: Boolean) {
 
         DemoSteps(
             labels = listOf("Type", "Talk", "Done"),
-            captions = listOf(
-                "Tap the talk button in the top row.",
-                "Talk. Your words appear as you speak.",
-                "Tap the blue button. Done."
-            ),
+            captions = PAGE2_CAPTIONS,
             step = f.step
         )
     }
