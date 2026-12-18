@@ -190,7 +190,10 @@ fun ModelsTab(
         }
         if (multilingualModels.isNotEmpty()) {
             Spacer(modifier = Modifier.height(4.dp))
-            ModelGroup(label = "Multilingual · 21 verified", groupModels = multilingualModels)
+            ModelGroup(
+                label = "Multilingual · ${EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size} verified",
+                groupModels = multilingualModels
+            )
         }
 
         Text(
@@ -268,13 +271,9 @@ internal fun modelSpeedAccuracyRating(modelKey: String): Pair<Int, Int>? {
     val key = modelKey.trim().lowercase(Locale.ROOT)
     return when (key) {
         SherpaOnnxCatalog.PARAKEET_110M_EN -> 5 to 4
-        SherpaOnnxCatalog.MOONSHINE_BASE_EN -> 5 to 4
         SherpaOnnxCatalog.PARAKEET_TDT_V2 -> 4 to 5
         SherpaOnnxCatalog.PARAKEET_TDT_V3 -> 4 to 5
-        "base.en-q5" -> 3 to 3
-        "small.en-q5" -> 2 to 4
         "small-q5" -> 2 to 3
-        "large-v3-turbo-q5" -> 1 to 5
         else -> null
     }
 }
@@ -318,10 +317,7 @@ internal fun modelRowDescription(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
     SherpaOnnxCatalog.specForKey(key)?.let { return it.description }
     return when (key) {
-        "small.en-q5" -> "Fast, great everyday accuracy"
-        "base.en-q5" -> "Fastest, lightest on older phones"
-        "small-q5" -> "Balanced for most languages"
-        "large-v3-turbo-q5" -> "Best accuracy, needs a newer phone"
+        "small-q5" -> "Fast everyday dictation across many languages."
         else -> modelShortPerformanceCopy(key)
     }
 }
@@ -335,30 +331,29 @@ internal fun modelRowTag(modelKey: String): String? {
     val spec = SherpaOnnxCatalog.specForKey(key)
     return when {
         spec != null -> if (spec.englishOnly) "EN" else null
-        key == "small.en-q5" || key == "base.en-q5" || key.endsWith(".en") -> "EN"
+        key.endsWith(".en") -> "EN"
         else -> null
     }
 }
 
 /**
  * Bottom meta line of a row (and of the In-use card): the language count,
- * written in full (`11 languages`); null for English-only models.
+ * written in full (`18 languages`); null for English-only models.
  */
 internal fun modelRowLanguageCount(modelKey: String): String? {
     if (modelRowTag(modelKey) != null) return null
     val key = modelKey.trim().lowercase(Locale.ROOT)
     return when (key) {
-        "small-q5" -> "11 languages"
-        "large-v3-turbo-q5" -> "21 languages"
-        SherpaOnnxCatalog.PARAKEET_TDT_V3 -> "13 languages"
+        "small-q5" -> "${EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size} languages"
+        SherpaOnnxCatalog.PARAKEET_TDT_V3 -> "${SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.size} languages"
         else -> "Multilingual"
     }
 }
 
 /** Body of the "Recommended for your phone" bubble. */
 internal fun recommendedBubbleBody(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
-    "base.en-q5" -> "Fastest and lightest, and it fits this phone\u2019s memory."
-    "large-v3-turbo-q5" -> "Best accuracy for your language, and it fits this phone\u2019s memory."
+    SherpaOnnxCatalog.PARAKEET_TDT_V3 ->
+        "Fast, accurate dictation for European languages, and it fits this phone\u2019s memory."
     else -> "Fast, great everyday accuracy, and it fits this phone\u2019s memory."
 }
 
@@ -376,15 +371,11 @@ private data class ModelSource(
 /** Real model name + Hugging Face link shown in the (i) details. */
 private fun modelSource(model: MobileModelInfo): ModelSource {
     val key = model.key.trim().lowercase(Locale.ROOT)
-    // sherpa-onnx models (Parakeet / Moonshine)
+    // sherpa-onnx models (Parakeet)
     when (key) {
         SherpaOnnxCatalog.PARAKEET_110M_EN -> return ModelSource(
             realModelName = "NVIDIA Parakeet TDT 110M",
             huggingFaceBrowseUrl = "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8"
-        )
-        SherpaOnnxCatalog.MOONSHINE_BASE_EN -> return ModelSource(
-            realModelName = "Useful Sensors Moonshine Base",
-            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27"
         )
         SherpaOnnxCatalog.PARAKEET_TDT_V2 -> return ModelSource(
             realModelName = "NVIDIA Parakeet TDT 0.6B v2",
@@ -398,10 +389,7 @@ private fun modelSource(model: MobileModelInfo): ModelSource {
 
     val browseUrl = "https://huggingface.co/ggerganov/whisper.cpp/blob/main/${model.ggmlFilename}"
     return when (model.key) {
-        "small.en-q5" -> ModelSource("OpenAI Whisper small.en (Q5)", browseUrl)
-        "base.en-q5" -> ModelSource("OpenAI Whisper base.en (Q5)", browseUrl)
         "small-q5" -> ModelSource("OpenAI Whisper small (Q5)", browseUrl)
-        "large-v3-turbo-q5" -> ModelSource("OpenAI Whisper large-v3-turbo (Q5)", browseUrl)
         else -> ModelSource(model.name, browseUrl)
     }
 }

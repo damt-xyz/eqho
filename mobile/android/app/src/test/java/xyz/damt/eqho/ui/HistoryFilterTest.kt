@@ -40,7 +40,7 @@ class HistoryFilterTest {
         ts = ts,
         text = text,
         durationSeconds = durationSeconds,
-        model = "small.en-q5",
+        model = "small-q5",
         lang = lang,
         pasteFailed = pasteFailed,
         deletedAt = null,

@@ -16,7 +16,7 @@ class HistoryDeliveryLabelTest {
 
     private fun entry(
         text: String = "Hello world",
-        model: String = "small.en-q5",
+        model: String = "small-q5",
         durationSeconds: Double = 6.0,
         pasteFailed: Boolean = false
     ): HistoryEntry = HistoryEntry(
@@ -32,7 +32,7 @@ class HistoryDeliveryLabelTest {
 
     private fun file(
         text: String = "Hello world",
-        modelKey: String = "small.en-q5",
+        modelKey: String = "small-q5",
         durationSeconds: Double = 6.0
     ): TranscribedFileEntry = TranscribedFileEntry(
         id = "file-1",
@@ -77,7 +77,7 @@ class HistoryDeliveryLabelTest {
 
     @Test
     fun matchingIgnoresCaseAndMinorDurationDrift() {
-        val archive = listOf(file(modelKey = "Small.EN-Q5", durationSeconds = 6.3))
+        val archive = listOf(file(modelKey = "Small-Q5", durationSeconds = 6.3))
         assertTrue(historyEntryIsFromAudioFile(entry(durationSeconds = 6.0), archive))
     }
 
@@ -99,8 +99,8 @@ class HistoryDeliveryLabelTest {
 
     @Test
     fun differentModelIsNotAnAudioFile() {
-        val archive = listOf(file(modelKey = "large-v3-turbo-q5"))
-        assertFalse(historyEntryIsFromAudioFile(entry(model = "small.en-q5"), archive))
+        val archive = listOf(file(modelKey = "parakeet-tdt-v3"))
+        assertFalse(historyEntryIsFromAudioFile(entry(model = "small-q5"), archive))
     }
 
     @Test

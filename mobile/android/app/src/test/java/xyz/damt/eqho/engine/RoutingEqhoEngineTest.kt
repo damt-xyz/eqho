@@ -73,7 +73,7 @@ class RoutingEqhoEngineTest {
     fun ggmlFilePathRoutesToWhisperEngine() {
         val whisper = RecordingWhisperEngine()
         val router = RoutingEqhoEngine(whisper)
-        val modelFile = tempFile("ggml-small.en-q5_1.bin")
+        val modelFile = tempFile("ggml-small-q5_1.bin")
 
         val initResult = router.initEngineEx(modelPath = modelFile.absolutePath, threads = 0, useGpu = false)
 
@@ -114,7 +114,7 @@ class RoutingEqhoEngineTest {
     @Test
     fun incompleteSherpaModelDirectoryFailsWithMissingFileName() {
         val router = RoutingEqhoEngine(FallbackEqhoEngine())
-        val modelDir = sherpaModelDir(SherpaOnnxCatalog.MOONSHINE_BASE_EN, complete = false)
+        val modelDir = sherpaModelDir(SherpaOnnxCatalog.PARAKEET_110M_EN, complete = false)
 
         val initResult = router.initEngineEx(modelPath = modelDir.absolutePath, threads = 0, useGpu = false)
 

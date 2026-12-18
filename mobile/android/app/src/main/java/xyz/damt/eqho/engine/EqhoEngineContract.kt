@@ -149,11 +149,8 @@ interface EqhoNativeEngine {
             ?: when (modelKey) {
                 "tiny.en-q5" -> "ggml-tiny.en-q5_1.bin"
                 "tiny-q5" -> "ggml-tiny-q5_1.bin"
-                "base.en-q5" -> "ggml-base.en-q5_1.bin"
                 "base-q5" -> "ggml-base-q5_1.bin"
-                "small.en-q5" -> "ggml-small.en-q5_1.bin"
                 "small-q5" -> "ggml-small-q5_1.bin"
-                "large-v3-turbo-q5" -> "ggml-large-v3-turbo-q5_0.bin"
                 else -> "ggml-$modelKey.bin"
             }
     fun formatTranscript(
@@ -262,70 +259,32 @@ class FallbackEqhoEngine : EqhoNativeEngine {
         LanguageInfo("ko", "Korean", "Verified"),
         LanguageInfo("vi", "Vietnamese", "Verified"),
         LanguageInfo("id", "Indonesian", "Verified"),
-        LanguageInfo("ar", "Arabic", "Turbo best"),
-        LanguageInfo("tr", "Turkish", "Turbo best"),
-        LanguageInfo("ms", "Malay", "Turbo best"),
         LanguageInfo("fi", "Finnish", "Turbo best")
     )
 
     override fun listMobileModels(deviceRamMb: Long): List<MobileModelInfo> {
         val recKey = recommendedModelKey(deviceRamMb)
-        return listOf(            MobileModelInfo(
-                key = "small.en-q5",
-                name = "English Mini",
-                sizeMb = 181,
-                ramRequirementMb = 3584,
-                recommended = recKey == "small.en-q5",
-                description = "Fast everyday English accuracy on any phone CPU.",
-                ggmlFilename = "ggml-small.en-q5_1.bin",
-                downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin",
-                englishOnly = true
-            ),
-            MobileModelInfo(
-                key = "base.en-q5",
-                name = "English Tiny",
-                sizeMb = 56,
-                ramRequirementMb = 2048,
-                recommended = recKey == "base.en-q5",
-                description = "Ultra-light English download for lower-RAM or low-storage phones.",
-                ggmlFilename = "ggml-base.en-q5_1.bin",
-                downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en-q5_1.bin",
-                englishOnly = true
-            ),
+        return listOf(
             MobileModelInfo(
                 key = "small-q5",
                 name = "Global Mini",
                 sizeMb = 181,
                 ramRequirementMb = 4096,
                 recommended = recKey == "small-q5",
-                description = "Fast everyday multilingual dictation across 11 core languages.",
+                description = "Fast everyday dictation across many languages.",
                 ggmlFilename = "ggml-small-q5_1.bin",
                 downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
                 englishOnly = false
-            ),
-            MobileModelInfo(
-                key = "large-v3-turbo-q5",
-                name = "Global Balanced",
-                sizeMb = 547,
-                ramRequirementMb = 6144,
-                recommended = recKey == "large-v3-turbo-q5",
-                description = "Highest accuracy across all 21 verified languages (6 GB+ RAM recommended).",
-                ggmlFilename = "ggml-large-v3-turbo-q5_0.bin",
-                downloadUrl = "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
-                englishOnly = false
             )
         ) + if (SherpaOnnxCatalog.isNativeLibraryPackaged()) {
-            SherpaOnnxCatalog.modelSpecs()
+            SherpaOnnxCatalog.modelSpecs().map { it.copy(recommended = it.key == recKey) }
         } else {
             emptyList()
         }
     }
 
-    override fun recommendedModelKey(deviceRamMb: Long): String = when {
-        deviceRamMb in 1L until 3072L -> "base.en-q5"
-        deviceRamMb < 6144L -> "small.en-q5"
-        else -> "small-q5"
-    }
+    override fun recommendedModelKey(deviceRamMb: Long): String =
+        SherpaOnnxCatalog.PARAKEET_110M_EN
 
     override fun formatTranscript(
         rawText: String,

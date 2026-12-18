@@ -81,7 +81,7 @@ class EqhoAnalyticsTest {
             distinctId = "550e8400-e29b-41d4-a716-446655440000",
             event = "dictation_completed",
             props = listOf(
-                "model" to AnalyticsProp.from("small.en-q5"),
+                "model" to AnalyticsProp.from("small-q5"),
                 "threads" to AnalyticsProp.from(8),
                 "gpu" to AnalyticsProp.from(true),
                 "note" to AnalyticsProp.from("line1\n\"quoted\"\\end"),
@@ -97,7 +97,7 @@ class EqhoAnalyticsTest {
         assertTrue(json.contains("\"\$geoip_disable\":true"))
         assertFalse(json.contains("\"\$geoip_disable\":false"))
         assertFalse(json.contains("1.2.3.4"))
-        assertTrue(json.contains("\"model\":\"small.en-q5\""))
+        assertTrue(json.contains("\"model\":\"small-q5\""))
         assertTrue(json.contains("\"threads\":8"))
         assertTrue(json.contains("\"gpu\":true"))
         assertTrue(json.contains("\"note\":\"line1\\n\\\"quoted\\\"\\\\end\""))

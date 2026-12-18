@@ -116,7 +116,7 @@ class AudioFileTranscriptionTest {
                 fileName = "PTT-WA0012.opus",
                 formatBadge = "OPUS",
                 durationSeconds = 18.0,
-                modelKey = "large-v3-turbo-q5",
+                modelKey = "parakeet-tdt-v3",
                 languageCode = "sk",
                 text = "Ahoj, stretneme sa o piatej.",
                 nowMs = 1_760_000_060_000L

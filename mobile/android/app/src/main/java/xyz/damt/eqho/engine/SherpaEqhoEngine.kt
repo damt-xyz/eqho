@@ -1,7 +1,6 @@
 package xyz.damt.eqho.engine
 
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
-import com.k2fsa.sherpa.onnx.OfflineMoonshineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
 import com.k2fsa.sherpa.onnx.OfflineStream
@@ -41,7 +40,7 @@ class SherpaEqhoEngine(
          * Near-silence gate before decoding, mirroring `eqho-core`'s
          * `SILENCE_THRESHOLD * NEAR_SILENCE_FACTOR` (0.003 * 1.5): a buffer whose loudest
          * 100 ms block stays under this RMS produces no text, so silence and pure noise
-         * never reach Parakeet/Moonshine (Whisper filters this on its own path).
+         * never reach Parakeet (Whisper filters this on its own path).
          */
         private const val NEAR_SILENCE_RMS_GATE = 0.0045f
         private const val SILENCE_GATE_BLOCK_SAMPLES = 1600 // 100 ms at 16 kHz
@@ -102,7 +101,7 @@ class SherpaEqhoEngine(
         numThreads = if (threads > 0) threads else DEFAULT_NUM_THREADS
 
         return try {
-            val config = buildRecognizerConfig(modelDir, modelKey, spec)
+            val config = buildRecognizerConfig(modelDir)
             val newRecognizer = OfflineRecognizer(assetManager = null, config = config)
             recognizer = newRecognizer
             loadedModelKey = modelKey
@@ -118,35 +117,21 @@ class SherpaEqhoEngine(
     }
 
     private fun buildRecognizerConfig(
-        modelDir: File,
-        modelKey: String,
-        spec: List<ModelFileSpec>
+        modelDir: File
     ): OfflineRecognizerConfig {
         val path = { name: String -> File(modelDir, name).absolutePath }
-        val modelConfig = when (modelKey) {
-            SherpaOnnxCatalog.MOONSHINE_BASE_EN -> OfflineModelConfig(
-                moonshine = OfflineMoonshineModelConfig(
-                    encoder = path("encoder_model.ort"),
-                    mergedDecoder = path("decoder_model_merged.ort")
-                ),
-                numThreads = numThreads,
-                provider = "cpu",
-                modelType = "moonshine",
-                tokens = path("tokens.txt")
-            )
-            else -> OfflineModelConfig(
-                // Parakeet TDT transducers (110M / v2 / v3)
-                transducer = OfflineTransducerModelConfig(
-                    encoder = path("encoder.int8.onnx"),
-                    decoder = path("decoder.int8.onnx"),
-                    joiner = path("joiner.int8.onnx")
-                ),
-                numThreads = numThreads,
-                provider = "cpu",
-                modelType = "nemo_transducer",
-                tokens = path("tokens.txt")
-            )
-        }
+        // Parakeet TDT transducers (110M / v2 / v3)
+        val modelConfig = OfflineModelConfig(
+            transducer = OfflineTransducerModelConfig(
+                encoder = path("encoder.int8.onnx"),
+                decoder = path("decoder.int8.onnx"),
+                joiner = path("joiner.int8.onnx")
+            ),
+            numThreads = numThreads,
+            provider = "cpu",
+            modelType = "nemo_transducer",
+            tokens = path("tokens.txt")
+        )
         return OfflineRecognizerConfig(
             modelConfig = modelConfig,
             decodingMethod = "greedy_search"

@@ -51,7 +51,7 @@ class SherpaModelFilesTest {
     fun verificationPassesForGoodFileSet() {
         val files = listOf(
             spec("encoder.bin", "hello parakeet".toByteArray()),
-            spec("decoder.bin", "moonshine weights".toByteArray())
+            spec("decoder.bin", "transducer weights".toByteArray())
         )
         assertTrue(SherpaModelFiles.isComplete(modelDir, files))
         assertTrue(SherpaModelFiles.verifyAll(modelDir, files))

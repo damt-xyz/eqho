@@ -288,7 +288,7 @@ fun DictateTab(
                     trailing = {
                         ValueChip(
                             // No width cap: the chip takes the width it needs so the
-                            // full model name ("Global Balanced", "European Turbo")
+                            // full model name ("European Turbo", "Global Mini")
                             // is always visible; the row title simply gives way.
                             text = if (anyModelInstalled) {
                                 activeModel?.name ?: effectiveModelKey
@@ -747,7 +747,7 @@ private fun LanguageSelectorDialog(
                 )
                 Text(
                     text = if (multilingualEligible) {
-                        "21 verified languages"
+                        "${EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size} verified languages"
                     } else {
                         "English only (< 6 GB RAM)"
                     },

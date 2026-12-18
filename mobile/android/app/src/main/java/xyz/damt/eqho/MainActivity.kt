@@ -57,6 +57,7 @@ import xyz.damt.eqho.ui.LocalEqhoHapticsEnabled
 import xyz.damt.eqho.ui.OnboardingFlow
 import xyz.damt.eqho.ui.canDrawOverlays
 import xyz.damt.eqho.ui.hardwareTierForRam
+import xyz.damt.eqho.ui.migrateSavedModelKey
 import xyz.damt.eqho.ui.normalizeToVerifiedLanguageCode
 import xyz.damt.eqho.ui.readDeviceRamMb
 
@@ -231,6 +232,20 @@ class MainActivity : ComponentActivity() {
         val normalizedLang = normalizeToVerifiedLanguageCode(initialSettings.selectedLanguageCode)
         if (!normalizedLang.equals(initialSettings.selectedLanguageCode, ignoreCase = true)) {
             preferencesStore.updateSettings { it.copy(selectedLanguageCode = normalizedLang) }
+        }
+
+        // Migrate a model key retired from the catalog (saved by an older dev build) to the
+        // recommended model for the saved language. Model files on disk are never touched.
+        if (initialSettings.activeModelKey.isNotBlank()) {
+            val migratedModelKey = migrateSavedModelKey(
+                savedModelKey = initialSettings.activeModelKey,
+                availableModelKeys = models.map { it.key },
+                languageCode = normalizedLang,
+                deviceRamMb = deviceRamMb
+            )
+            if (!migratedModelKey.equals(initialSettings.activeModelKey, ignoreCase = true)) {
+                preferencesStore.updateSettings { it.copy(activeModelKey = migratedModelKey) }
+            }
         }
 
         // Observe WorkManager model download transitions & storage usage

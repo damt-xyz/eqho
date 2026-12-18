@@ -10,41 +10,41 @@ class ModelsTabCopyTest {
 
     @Test
     fun tagsMatchTheDesign() {
-        assertEquals("EN", modelRowTag("small.en-q5"))
-        assertEquals("EN", modelRowTag("base.en-q5"))
         assertEquals("EN", modelRowTag(SherpaOnnxCatalog.PARAKEET_110M_EN))
-        assertEquals("EN", modelRowTag(SherpaOnnxCatalog.MOONSHINE_BASE_EN))
         assertEquals("EN", modelRowTag(SherpaOnnxCatalog.PARAKEET_TDT_V2))
         assertNull(modelRowTag("small-q5"))
-        assertNull(modelRowTag("large-v3-turbo-q5"))
         assertNull(modelRowTag(SherpaOnnxCatalog.PARAKEET_TDT_V3))
     }
 
     @Test
     fun languageCountsMoveToTheMetaLine() {
-        assertEquals("11 languages", modelRowLanguageCount("small-q5"))
-        assertEquals("21 languages", modelRowLanguageCount("large-v3-turbo-q5"))
+        assertEquals("18 languages", modelRowLanguageCount("small-q5"))
         assertEquals("13 languages", modelRowLanguageCount(SherpaOnnxCatalog.PARAKEET_TDT_V3))
-        assertNull(modelRowLanguageCount("small.en-q5"))
-        assertNull(modelRowLanguageCount("base.en-q5"))
         assertNull(modelRowLanguageCount(SherpaOnnxCatalog.PARAKEET_110M_EN))
         assertNull(modelRowLanguageCount(SherpaOnnxCatalog.PARAKEET_TDT_V2))
     }
 
     @Test
     fun descriptionsMatchTheDesign() {
-        assertEquals("Fast, great everyday accuracy", modelRowDescription("small.en-q5"))
-        assertEquals("Best accuracy, needs a newer phone", modelRowDescription("large-v3-turbo-q5"))
+        assertEquals("Fast everyday dictation across many languages.", modelRowDescription("small-q5"))
+        assertEquals(
+            "Fast, accurate dictation for European languages.",
+            modelRowDescription(SherpaOnnxCatalog.PARAKEET_TDT_V3)
+        )
+        assertEquals(
+            "Very fast English with punctuation.",
+            modelRowDescription(SherpaOnnxCatalog.PARAKEET_110M_EN)
+        )
     }
 
     @Test
-    fun detailsPanelShowsTheSizeLineForAllEightModels() {
+    fun detailsPanelShowsTheSizeLineForAllFourModels() {
         val models = curateVerifiedMobileModels(
             rawModels = emptyList(),
             deviceRamMb = 8192,
             includeSherpaModels = false
         ) + SherpaOnnxCatalog.modelSpecs()
-        assertEquals(8, models.size)
+        assertEquals(4, models.size)
         models.forEach { model ->
             assertEquals("${model.sizeMb} MB", modelDetailSizeLabel(model.sizeMb))
         }
@@ -58,7 +58,7 @@ class ModelsTabCopyTest {
             deviceRamMb = 8192,
             includeSherpaModels = false
         ) + SherpaOnnxCatalog.modelSpecs()
-        assertEquals(8, models.size)
+        assertEquals(4, models.size)
         models.forEach { model ->
             val rating = modelSpeedAccuracyRating(model.key)
             requireNotNull(rating) { "No rating for ${model.key}" }

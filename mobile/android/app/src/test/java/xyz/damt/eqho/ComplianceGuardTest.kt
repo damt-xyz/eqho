@@ -34,16 +34,16 @@ class ComplianceGuardTest {
         assertTrue(engine.listLanguages().isNotEmpty())
 
         val rec2gb = engine.recommendedModelKey(2048)
-        assertEquals("base.en-q5", rec2gb)
+        assertEquals("parakeet-110m-en", rec2gb)
 
         val rec4gb = engine.recommendedModelKey(4096)
-        assertEquals("small.en-q5", rec4gb)
+        assertEquals("parakeet-110m-en", rec4gb)
 
         val rec8gb = engine.recommendedModelKey(8192)
-        assertEquals("small-q5", rec8gb)
+        assertEquals("parakeet-110m-en", rec8gb)
 
         val rec16gb = engine.recommendedModelKey(16384)
-        assertEquals("small-q5", rec16gb)
+        assertEquals("parakeet-110m-en", rec16gb)
 
         val formatted = engine.formatTranscript("hello world")
         assertEquals("Hello world", formatted)

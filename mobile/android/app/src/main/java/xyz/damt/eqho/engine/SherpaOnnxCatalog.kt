@@ -2,13 +2,12 @@ package xyz.damt.eqho.engine
 
 /**
  * Offline sherpa-onnx speech models offered NEXT TO the existing Whisper ggml models.
- * Whisper stays the default and remains recommended; these models always ship with
- * `recommended = false`. Names follow desktop's quality words.
+ * The curated mobile catalog (`curateVerifiedMobileModels`) assigns the `recommended`
+ * flag; English Flash is the default when no dictation language is chosen.
  */
 object SherpaOnnxCatalog {
 
     const val PARAKEET_110M_EN = "parakeet-110m-en"
-    const val MOONSHINE_BASE_EN = "moonshine-base.en"
     const val PARAKEET_TDT_V2 = "parakeet-tdt-v2"
     const val PARAKEET_TDT_V3 = "parakeet-tdt-v3"
 
@@ -23,7 +22,6 @@ object SherpaOnnxCatalog {
 
     val SHERPA_MODEL_KEYS: Set<String> = setOf(
         PARAKEET_110M_EN,
-        MOONSHINE_BASE_EN,
         PARAKEET_TDT_V2,
         PARAKEET_TDT_V3
     )
@@ -52,16 +50,15 @@ object SherpaOnnxCatalog {
     // never silently break the SHA-256-verified file sets below.
     private const val PARAKEET_110M_EN_URL =
         "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d"
-    private const val MOONSHINE_BASE_EN_URL =
-        "https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27/resolve/8f4d6c58c03d40bcea40043bb7120a878f2bbef6"
     private const val PARAKEET_TDT_V2_URL =
         "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114"
     private const val PARAKEET_TDT_V3_URL =
         "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0"
 
     /**
-     * The four sherpa-onnx models, sized to the sum of their verified file sets.
-     * None of them is ever marked recommended; Whisper keeps that role.
+     * The three sherpa-onnx models, sized to the sum of their verified file sets.
+     * None of them carries `recommended = true` here; the curated catalog
+     * (`curateVerifiedMobileModels`) assigns that flag for the current default model.
      */
     fun modelSpecs(): List<MobileModelInfo> = listOf(
         MobileModelInfo(
@@ -97,36 +94,6 @@ object SherpaOnnxCatalog {
                     bytes = 9953L,
                     sha256 = "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
                     url = "$PARAKEET_110M_EN_URL/tokens.txt"
-                )
-            )
-        ),
-        MobileModelInfo(
-            key = MOONSHINE_BASE_EN,
-            name = "English Light",
-            sizeMb = 135,
-            ramRequirementMb = 2048,
-            recommended = false,
-            description = "Light and snappy English.",
-            ggmlFilename = "",
-            englishOnly = true,
-            onnxFiles = listOf(
-                ModelFileSpec(
-                    filename = "encoder_model.ort",
-                    bytes = 31326816L,
-                    sha256 = "7c66495948d0d08ec1af454cd4b5514862ae6511e94712a60e6d83eaec8dc8cf",
-                    url = "$MOONSHINE_BASE_EN_URL/encoder_model.ort"
-                ),
-                ModelFileSpec(
-                    filename = "decoder_model_merged.ort",
-                    bytes = 109424400L,
-                    sha256 = "d9d7b333af34bc552580576ddcf248a1c6c839e0d3b43b09afb9376ed009899d",
-                    url = "$MOONSHINE_BASE_EN_URL/decoder_model_merged.ort"
-                ),
-                ModelFileSpec(
-                    filename = "tokens.txt",
-                    bytes = 549350L,
-                    sha256 = "2870d843e14c1e187bf1913a521562a63b53933814bd7f2145120468f494a049",
-                    url = "$MOONSHINE_BASE_EN_URL/tokens.txt"
                 )
             )
         ),
@@ -172,7 +139,7 @@ object SherpaOnnxCatalog {
             sizeMb = 640,
             ramRequirementMb = 6144,
             recommended = false,
-            description = "Fast dictation in 13 European languages.",
+            description = "Fast, accurate dictation for European languages.",
             ggmlFilename = "",
             englishOnly = false,
             languages = PARAKEET_V3_LANGUAGES,

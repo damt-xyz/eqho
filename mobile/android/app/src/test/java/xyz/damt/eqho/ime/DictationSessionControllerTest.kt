@@ -501,9 +501,8 @@ class DictationSessionControllerTest {
         val fallback = FallbackEqhoEngine()
         assertEquals("ggml-tiny-q5_1.bin", fallback.resolveModelFilename("tiny-q5"))
         assertEquals("ggml-base-q5_1.bin", fallback.resolveModelFilename("base-q5"))
-        assertEquals("ggml-small.en-q5_1.bin", fallback.resolveModelFilename("small.en-q5"))
+        assertEquals("ggml-tiny.en-q5_1.bin", fallback.resolveModelFilename("tiny.en-q5"))
         assertEquals("ggml-small-q5_1.bin", fallback.resolveModelFilename("small-q5"))
-        assertEquals("ggml-large-v3-turbo-q5_0.bin", fallback.resolveModelFilename("large-v3-turbo-q5"))
     }
 
     @Test
@@ -737,7 +736,7 @@ class DictationSessionControllerTest {
 
         controller.startListening(
             modelPath = "/path/to/model.bin",
-            modelKey = "small.en-q5",
+            modelKey = "small-q5",
             languageCode = "en",
             hasMicPermission = true,
             quotaReached = true

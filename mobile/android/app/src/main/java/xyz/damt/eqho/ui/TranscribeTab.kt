@@ -280,7 +280,7 @@ fun TranscribeTab(
 
                     // Model + Language selects (small label above the value). Both
                     // side by side when they fit; stacked vertically otherwise, so
-                    // long model names ("Global Balanced", "European Turbo") are
+                    // long model names ("European Turbo", "Global Mini") are
                     // never truncated.
                     ModelLanguageChipRow(
                         modelChip = {

@@ -18,13 +18,14 @@ class SherpaModelsCatalogTest {
     private fun models() = curateVerifiedMobileModels(engine.listMobileModels(6144L), 6144L, includeSherpaModels = true)
 
     @Test
-    fun catalogContainsTheFourSherpaModelsNextToWhisper() {
+    fun catalogContainsTheThreeSherpaModelsNextToWhisper() {
         val models = models()
         val keys = models.map { it.key }
-        // Whisper models stay untouched and first
-        assertTrue(keys.containsAll(listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5")))
+        // Global Mini (Whisper) plus the three sherpa Parakeet models
+        assertTrue(keys.contains("small-q5"))
         assertTrue(keys.containsAll(SherpaOnnxCatalog.SHERPA_MODEL_KEYS))
-        assertEquals(8, models.size)
+        assertEquals(4, models.size)
+        assertEquals(3, SherpaOnnxCatalog.SHERPA_MODEL_KEYS.size)
     }
 
     @Test
@@ -33,7 +34,7 @@ class SherpaModelsCatalogTest {
         // models disappear from the curated list, the Whisper catalog is untouched.
         val curated = curateVerifiedMobileModels(engine.listMobileModels(6144L), 6144L, includeSherpaModels = false)
         assertEquals(
-            listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5"),
+            listOf("small-q5"),
             curated.map { it.key }
         )
     }
@@ -55,11 +56,10 @@ class SherpaModelsCatalogTest {
         // Parakeet 110M/v2 carry no ".en" in their keys but are English-only in the catalog.
         assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey(SherpaOnnxCatalog.PARAKEET_110M_EN))
         assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey(SherpaOnnxCatalog.PARAKEET_TDT_V2))
-        assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey(SherpaOnnxCatalog.MOONSHINE_BASE_EN))
         // Parakeet v3 is multilingual
         assertFalse(EqhoVerifiedCatalog.isEnglishOnlyModelKey(SherpaOnnxCatalog.PARAKEET_TDT_V3))
         // Whisper rules unchanged
-        assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey("small.en-q5"))
+        assertTrue(EqhoVerifiedCatalog.isEnglishOnlyModelKey("tiny.en-q5"))
         assertFalse(EqhoVerifiedCatalog.isEnglishOnlyModelKey("small-q5"))
     }
 
@@ -78,26 +78,31 @@ class SherpaModelsCatalogTest {
         assertTrue(isModelListedInUi(v3, "zh", installed = true, isActive = false))
         assertTrue(isModelListedInUi(v3, "zh", installed = false, isActive = true))
         // Visible-for-language models stay listed regardless.
-        val englishMini = byKey.getValue("small.en-q5")
-        assertTrue(isModelListedInUi(englishMini, "en", installed = false, isActive = false))
+        val globalMini = byKey.getValue("small-q5")
+        assertTrue(isModelListedInUi(globalMini, "zh", installed = false, isActive = false))
     }
 
     @Test
-    fun sherpaModelsUseDesktopNamingAndAreNeverRecommended() {
+    fun sherpaModelsUseQualityNamingAndOnlyEnglishFlashIsRecommended() {
         val byKey = models().associateBy { it.key }
         assertEquals("English Flash", byKey.getValue("parakeet-110m-en").name)
-        assertEquals("English Light", byKey.getValue("moonshine-base.en").name)
         assertEquals("English Turbo", byKey.getValue("parakeet-tdt-v2").name)
         assertEquals("European Turbo", byKey.getValue("parakeet-tdt-v3").name)
         assertEquals("Very fast English with punctuation.", byKey.getValue("parakeet-110m-en").description)
-        assertEquals("Light and snappy English.", byKey.getValue("moonshine-base.en").description)
         assertEquals("Top English accuracy.", byKey.getValue("parakeet-tdt-v2").description)
-        assertEquals("Fast dictation in 13 European languages.", byKey.getValue("parakeet-tdt-v3").description)
-        // Whisper stays the recommended model; no sherpa model ever takes that role.
-        models().filter { SherpaOnnxCatalog.isSherpaModelKey(it.key) }.forEach {
-            assertFalse(it.recommended)
-        }
-        assertTrue(models().first { it.recommended }.let { !SherpaOnnxCatalog.isSherpaModelKey(it.key) })
+        assertEquals(
+            "Fast, accurate dictation for European languages.",
+            byKey.getValue("parakeet-tdt-v3").description
+        )
+        // English Flash is the default-recommended model; English Turbo never is.
+        assertTrue(byKey.getValue("parakeet-110m-en").recommended)
+        assertFalse(byKey.getValue("parakeet-tdt-v2").recommended)
+        assertFalse(byKey.getValue("parakeet-tdt-v3").recommended)
+        assertFalse(byKey.getValue("small-q5").recommended)
+        assertEquals(
+            "parakeet-110m-en",
+            models().single { it.recommended }.key
+        )
     }
 
     @Test
@@ -123,9 +128,8 @@ class SherpaModelsCatalogTest {
     fun englishOnlySherpaModelsShowOnlyForEnglish() {
         val byKey = models().associateBy { it.key }
         val parakeet = byKey.getValue("parakeet-110m-en")
-        val moonshine = byKey.getValue("moonshine-base.en")
         val v2 = byKey.getValue("parakeet-tdt-v2")
-        listOf(parakeet, moonshine, v2).forEach { model ->
+        listOf(parakeet, v2).forEach { model ->
             assertTrue(isModelVisibleForLanguage(model, "en"))
             assertFalse(isModelVisibleForLanguage(model, "de"))
             assertFalse(isModelVisibleForLanguage(model, "es"))
@@ -140,7 +144,7 @@ class SherpaModelsCatalogTest {
             assertTrue("v3 must be visible for $code", isModelVisibleForLanguage(v3, code))
         }
         // Outside the 13: hidden
-        listOf("zh", "ja", "ko", "vi", "id", "ar", "tr", "ms").forEach { code ->
+        listOf("zh", "ja", "ko", "vi", "id", "hr", "xx").forEach { code ->
             assertFalse("v3 must be hidden for $code", isModelVisibleForLanguage(v3, code))
         }
     }
@@ -148,16 +152,10 @@ class SherpaModelsCatalogTest {
     @Test
     fun whisperModelVisibilityIsUnchanged() {
         val byKey = models().associateBy { it.key }
-        // English-only Whisper models show for English, hide for other languages (existing rule)
-        val englishMini = byKey.getValue("small.en-q5")
-        assertTrue(isModelVisibleForLanguage(englishMini, "en"))
-        assertFalse(isModelVisibleForLanguage(englishMini, "de"))
-        // Multilingual Whisper models always show
-        val globalCompact = byKey.getValue("small-q5")
-        val globalTurbo = byKey.getValue("large-v3-turbo-q5")
-        listOf("en", "de", "zh", "ru").forEach { code ->
-            assertTrue(isModelVisibleForLanguage(globalCompact, code))
-            assertTrue(isModelVisibleForLanguage(globalTurbo, code))
+        // The multilingual Whisper model always shows
+        val globalMini = byKey.getValue("small-q5")
+        listOf("en", "de", "zh", "ru", "fi").forEach { code ->
+            assertTrue(isModelVisibleForLanguage(globalMini, code))
         }
     }
 
@@ -172,21 +170,27 @@ class SherpaModelsCatalogTest {
         // English-only sherpa models list exactly English
         listOf(
             SherpaOnnxCatalog.PARAKEET_110M_EN,
-            SherpaOnnxCatalog.MOONSHINE_BASE_EN,
             SherpaOnnxCatalog.PARAKEET_TDT_V2
         ).forEach { key ->
             assertEquals(listOf("en"), supportedLanguagesForModel(key, languages).map { it.code })
         }
+        // Global Mini lists every one of the 18 verified languages
+        val miniLangs = supportedLanguagesForModel("small-q5", languages)
+        assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES, miniLangs.map { it.code })
     }
 
     @Test
-    fun languageLabelsCoverSherpaModels() {
+    fun languageLabelsCoverEveryCatalogModel() {
         assertEquals("EN", modelCompactLanguageLabel("parakeet-110m-en"))
-        assertEquals("EN", modelCompactLanguageLabel("moonshine-base.en"))
+        assertEquals("EN", modelCompactLanguageLabel("parakeet-tdt-v2"))
         assertEquals("13 lang", modelCompactLanguageLabel("parakeet-tdt-v3"))
+        assertEquals("18 lang", modelCompactLanguageLabel("small-q5"))
         assertEquals("English only", modelLanguageCountLabel("parakeet-110m-en"))
         assertEquals("13 European languages", modelLanguageCountLabel("parakeet-tdt-v3"))
+        assertEquals("18 languages", modelLanguageCountLabel("small-q5"))
         assertEquals("English Flash", friendlyModelNameForKey("parakeet-110m-en"))
+        assertEquals("Global Mini", friendlyModelNameForKey("small-q5"))
+        assertEquals("European Turbo", friendlyModelNameForKey("parakeet-tdt-v3"))
     }
 
     @Test
@@ -203,7 +207,7 @@ class SherpaModelsCatalogTest {
     fun isSherpaModelKeyMatchesExactKeysOnly() {
         assertTrue(SherpaOnnxCatalog.isSherpaModelKey("parakeet-110m-en"))
         assertTrue(SherpaOnnxCatalog.isSherpaModelKey(" Parakeet-TDT-V3 ".lowercase(Locale.ROOT).trim()))
-        assertFalse(SherpaOnnxCatalog.isSherpaModelKey("small.en-q5"))
+        assertFalse(SherpaOnnxCatalog.isSherpaModelKey("tiny.en-q5"))
         assertFalse(SherpaOnnxCatalog.isSherpaModelKey("parakeet-999m"))
     }
 }

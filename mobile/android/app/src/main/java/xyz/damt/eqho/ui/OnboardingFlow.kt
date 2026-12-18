@@ -1022,7 +1022,7 @@ private fun OnboardingModelRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                // The tag spells counts in full ("11 languages"). When name + seal +
+                // The tag spells counts in full ("13 languages"). When name + seal +
                 // tag do not fit on one line, the tag flows under the name, so the
                 // model name itself is never cut.
                 FlowRow(
@@ -1152,15 +1152,14 @@ private fun OnboardingModelRow(
 
 /**
  * Language tag for onboarding model rows with the count spelled in full
- * ("11 languages"), from the compact catalog label ("11 lang").
+ * ("13 languages"), derived from the compact catalog label ("13 lang").
  */
 private fun modelLanguageTagLabel(modelKey: String): String {
     val compact = modelCompactLanguageLabel(modelKey)
-    return when (compact) {
-        "13 lang" -> "13 languages"
-        "11 lang" -> "11 languages"
-        "21 lang" -> "21 languages"
-        else -> compact
+    return if (compact.endsWith(" lang")) {
+        "${compact.removeSuffix(" lang")} languages"
+    } else {
+        compact
     }
 }
 
@@ -1562,7 +1561,7 @@ private fun OnboardingLanguagePickerDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (multilingualEligible) "21 verified languages" else "English only (< 6 GB RAM)",
+                    text = if (multilingualEligible) "${EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size} verified languages" else "English only (< 6 GB RAM)",
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )

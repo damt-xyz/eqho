@@ -34,13 +34,13 @@ class EqhoV015FeaturesTest {
         LanguageInfo("sr", "Serbian", "Experimental")
     )
 
-    private val smallEnModel = MobileModelInfo(
-        key = "small.en-q5",
-        name = "English Mini",
-        sizeMb = 181,
-        ramRequirementMb = 3584,
-        recommended = false,
-        description = "Fast everyday English",
+    private val englishFlashModel = MobileModelInfo(
+        key = "parakeet-110m-en",
+        name = "English Flash",
+        sizeMb = 130,
+        ramRequirementMb = 2048,
+        recommended = true,
+        description = "Very fast English with punctuation.",
         englishOnly = true
     )
 
@@ -50,17 +50,7 @@ class EqhoV015FeaturesTest {
         sizeMb = 181,
         ramRequirementMb = 4096,
         recommended = true,
-        description = "Fast multilingual",
-        englishOnly = false
-    )
-
-    private val turboMultiModel = MobileModelInfo(
-        key = "large-v3-turbo-q5",
-        name = "Global Balanced",
-        sizeMb = 547,
-        ramRequirementMb = 6144,
-        recommended = false,
-        description = "21 verified languages",
+        description = "Fast everyday dictation across many languages.",
         englishOnly = false
     )
 
@@ -141,18 +131,20 @@ class EqhoV015FeaturesTest {
     }
 
     @Test
-    fun ultraCleanCatalog_prunesToExact21LanguagesAndEnforcesSub6GbEnglishOnly() {
+    fun ultraCleanCatalog_prunesToExact18LanguagesAndEnforcesSub6GbEnglishOnly() {
         val curated = curateUltraCleanLanguages(rawMixedLanguages)
-        assertEquals(21, curated.size)
+        assertEquals(18, curated.size)
         assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES, curated.map { it.code })
 
-        // Pruned languages (hr, mk, sr) must never appear and must migrate cleanly to English
-        assertFalse(curated.any { it.code == "hr" || it.code == "mk" || it.code == "sr" })
+        // Pruned languages (hr, mk, sr, ar, tr, ms) must never appear and must migrate cleanly to English
+        assertFalse(curated.any { it.code in setOf("hr", "mk", "sr", "ar", "tr", "ms") })
         assertEquals("en", normalizeToVerifiedLanguageCode("hr"))
-        assertEquals("en", normalizeToVerifiedLanguageCode("mk"))
+        assertEquals("en", normalizeToVerifiedLanguageCode("ar"))
+        assertEquals("en", normalizeToVerifiedLanguageCode("tr"))
+        assertEquals("en", normalizeToVerifiedLanguageCode("ms"))
         assertEquals("bg", normalizeToVerifiedLanguageCode("bg"))
 
-        // Sub-6 GB phones filter picker strictly to English; 6 GB+ phones get all 21 verified languages
+        // Sub-6 GB phones filter picker strictly to English; 6 GB+ phones get all 18 verified languages
         assertFalse(isMultilingualRamEligible(4096L))
         assertTrue(isMultilingualRamEligible(6144L))
         assertTrue(isMultilingualRamEligible(12288L))
@@ -161,7 +153,7 @@ class EqhoV015FeaturesTest {
         assertEquals(listOf("en"), sub6Gb.map { it.code })
 
         val flagship = filterLanguagesForPicker(rawMixedLanguages, query = "", deviceRamMb = 12288L)
-        assertEquals(21, flagship.size)
+        assertEquals(18, flagship.size)
 
         val bgSearch = filterLanguagesForPicker(rawMixedLanguages, query = "bulg", deviceRamMb = 12288L)
         assertEquals(listOf("bg"), bgSearch.map { it.code })
@@ -169,58 +161,60 @@ class EqhoV015FeaturesTest {
     }
 
     @Test
-    fun curatedModels_prunesTinyAndBaseMultilingualWithExactVerifiedSizes() {
+    fun curatedModels_areTheExactFourVerifiedModels() {
         val curated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L, includeSherpaModels = true)
-        // The Whisper catalog stays exactly as before (pruned, exact verified sizes);
-        // the sherpa-onnx models are offered NEXT TO them, after the Whisper entries.
+        // Global Mini (Whisper) plus the three sherpa Parakeet models.
         val whisperModels = curated.filter { !SherpaOnnxCatalog.isSherpaModelKey(it.key) }
-        assertEquals(listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5"), whisperModels.map { it.key })
-        assertEquals(listOf("English Mini", "English Tiny", "Global Mini", "Global Balanced"), whisperModels.map { it.name })
-        assertEquals(181L, curated.first { it.key == "small.en-q5" }.sizeMb)
-        assertEquals(56L, curated.first { it.key == "base.en-q5" }.sizeMb)
-        assertEquals(181L, curated.first { it.key == "small-q5" }.sizeMb)
-        assertEquals(547L, curated.first { it.key == "large-v3-turbo-q5" }.sizeMb)
-        assertEquals(SherpaOnnxCatalog.SHERPA_MODEL_KEYS.size, curated.count { SherpaOnnxCatalog.isSherpaModelKey(it.key) })
+        assertEquals(listOf("small-q5"), whisperModels.map { it.key })
+        assertEquals(listOf("Global Mini"), whisperModels.map { it.name })
+        assertEquals(listOf(181L), whisperModels.map { it.sizeMb })
+        assertEquals(
+            setOf(
+                SherpaOnnxCatalog.PARAKEET_110M_EN,
+                SherpaOnnxCatalog.PARAKEET_TDT_V2,
+                SherpaOnnxCatalog.PARAKEET_TDT_V3
+            ),
+            curated.filter { SherpaOnnxCatalog.isSherpaModelKey(it.key) }.map { it.key }.toSet()
+        )
+        assertEquals(4, curated.size)
+        // English Flash carries the default-recommended flag; English Turbo never does.
+        assertEquals(SherpaOnnxCatalog.PARAKEET_110M_EN, curated.first { it.key == SherpaOnnxCatalog.PARAKEET_110M_EN }.key)
+        assertTrue(curated.first { it.key == SherpaOnnxCatalog.PARAKEET_110M_EN }.recommended)
+        assertFalse(curated.first { it.key == SherpaOnnxCatalog.PARAKEET_TDT_V2 }.recommended)
 
         // Without the sherpa native library (--no-sherpa F-Droid builds) the sherpa
-        // models are hidden and the Whisper catalog is untouched.
+        // models are hidden and only Global Mini remains.
         val gated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L, includeSherpaModels = false)
-        assertEquals(listOf("small.en-q5", "base.en-q5", "small-q5", "large-v3-turbo-q5"), gated.map { it.key })
+        assertEquals(listOf("small-q5"), gated.map { it.key })
     }
 
     @Test
-    fun modelLanguageSuitability_matchesDesktopPerLanguageRules() {
+    fun modelLanguageSuitability_matchesPerLanguageRules() {
         val en = LanguageInfo("en", "English", "Verified")
         val de = LanguageInfo("de", "German", "Verified")
-        val bg = LanguageInfo("bg", "Bulgarian", "Turbo best")
-        val ar = LanguageInfo("ar", "Arabic", "Turbo best")
+        val nl = LanguageInfo("nl", "Dutch", "Turbo best")
+        val zh = LanguageInfo("zh", "Mandarin", "Verified")
 
         // Clean pairs -> no warning
-        assertNull(evaluateModelLanguageSuitability(en, smallEnModel))
+        assertNull(evaluateModelLanguageSuitability(en, englishFlashModel))
         assertNull(evaluateModelLanguageSuitability(de, smallMultiModel))
-        assertNull(evaluateModelLanguageSuitability(bg, turboMultiModel))
-        assertNull(evaluateModelLanguageSuitability(ar, turboMultiModel))
+        assertNull(evaluateModelLanguageSuitability(zh, smallMultiModel))
+        assertNull(evaluateModelLanguageSuitability(en, smallMultiModel))
 
         // English-only model + German -> WARNING
-        val enMismatch = evaluateModelLanguageSuitability(de, smallEnModel)
+        val enMismatch = evaluateModelLanguageSuitability(de, englishFlashModel)
         assertNotNull(enMismatch)
         assertEquals(EqhoSeverity.WARNING, enMismatch!!.severity)
         assertTrue(enMismatch.suggestSwitchModel)
 
-        // Small Multilingual + Bulgarian / Arabic -> WARNING recommending Large v3 Turbo
-        val smallBgWarn = evaluateModelLanguageSuitability(bg, smallMultiModel)
-        assertNotNull(smallBgWarn)
-        assertEquals(EqhoSeverity.WARNING, smallBgWarn!!.severity)
-        assertTrue(smallBgWarn.suggestSwitchModel)
+        // Small Multilingual + Dutch (a harder European language) -> WARNING recommending European Turbo
+        val smallNlWarn = evaluateModelLanguageSuitability(nl, smallMultiModel)
+        assertNotNull(smallNlWarn)
+        assertEquals(EqhoSeverity.WARNING, smallNlWarn!!.severity)
+        assertTrue(smallNlWarn.suggestSwitchModel)
 
-        val smallArWarn = evaluateModelLanguageSuitability(ar, smallMultiModel)
-        assertNotNull(smallArWarn)
-        assertEquals(EqhoSeverity.WARNING, smallArWarn!!.severity)
-
-        assertNotNull(modelRuntimeNote("large-v3-turbo-q5"))
         assertNotNull(modelRuntimeNote("small-q5"))
-        assertNotNull(modelRuntimeNote("small.en-q5"))
-        assertNull(modelRuntimeNote("base.en-q5"))
+        assertNull(modelRuntimeNote("parakeet-110m-en"))
     }
 
     @Test
@@ -292,11 +286,11 @@ class EqhoV015FeaturesTest {
                 selectionEnd = 7
             )
         )
-        // Compact inline model language chips match v0.1.12 title-row format
-        assertEquals("EN", xyz.damt.eqho.ui.modelCompactLanguageLabel("small.en-q5"))
-        assertEquals("EN", xyz.damt.eqho.ui.modelCompactLanguageLabel("base.en-q5"))
-        assertEquals("11 lang", xyz.damt.eqho.ui.modelCompactLanguageLabel("small-q5"))
-        assertEquals("21 lang", xyz.damt.eqho.ui.modelCompactLanguageLabel("large-v3-turbo-q5"))
+        // Compact inline model language chips match the catalog format
+        assertEquals("EN", xyz.damt.eqho.ui.modelCompactLanguageLabel(SherpaOnnxCatalog.PARAKEET_110M_EN))
+        assertEquals("EN", xyz.damt.eqho.ui.modelCompactLanguageLabel(SherpaOnnxCatalog.PARAKEET_TDT_V2))
+        assertEquals("18 lang", xyz.damt.eqho.ui.modelCompactLanguageLabel("small-q5"))
+        assertEquals("13 lang", xyz.damt.eqho.ui.modelCompactLanguageLabel(SherpaOnnxCatalog.PARAKEET_TDT_V3))
 
         // WhatsApp custom composer with hintText=null and isShowingHint=false MUST route via ACTION_PASTE
         // with NO leading space on the initial dictation, so localized "Message" is never prepended!
