@@ -115,6 +115,16 @@ private fun historyLanguageName(code: String): String =
         ?: languageCodeTag(code)
 
 /**
+ * Language label for the History meta line, or null when the entry has no usable
+ * language: a blank code or [HistoryEntry.UNKNOWN_LANG] (stored when Auto-detect
+ * could not detect one) shows no language at all — never a wrong "English".
+ */
+internal fun historyEntryLanguageLabel(code: String): String? =
+    code.trim()
+        .takeIf { it.isNotEmpty() && !HistoryEntry.isUnknownLang(it) }
+        ?.let { historyLanguageName(it) }
+
+/**
  * True when [entry] was produced by the Transcribe tab from a local audio file.
  * `HistoryEntry` persists no source, so the match goes through the Transcribe
  * tab's file archive: same transcript text, same model and the same duration
@@ -1238,9 +1248,7 @@ private fun HistoryListItem(
 
     val metaLine = buildList {
         add(formatHistoryClockTime(entry))
-        if (entry.lang.isNotBlank()) {
-            add(historyLanguageName(entry.lang))
-        }
+        historyEntryLanguageLabel(entry.lang)?.let { add(it) }
         add(formatHistoryDuration(entry))
     }.joinToString(" · ")
 

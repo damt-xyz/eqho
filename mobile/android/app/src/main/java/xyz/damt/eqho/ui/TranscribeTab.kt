@@ -61,6 +61,7 @@ import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.EqhoSettings
+import xyz.damt.eqho.data.HistoryEntry
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
@@ -75,6 +76,22 @@ private val SUPPORTED_AUDIO_MIME_TYPES = arrayOf(
     "video/mp4",
     "video/webm"
 )
+
+/**
+ * Initial Audio tab model selection: the persisted Transcribe-tab model key when the
+ * model is still installed and still exists in the catalog; otherwise the current
+ * default (global active model, then the engine recommendation).
+ */
+internal fun initialTranscribeModelKey(
+    savedKey: String,
+    defaultKey: String,
+    installedKeys: Set<String>,
+    catalogKeys: Set<String>
+): String {
+    val saved = savedKey.trim()
+    if (saved.isNotEmpty() && saved in installedKeys && saved in catalogKeys) return saved
+    return defaultKey.trim()
+}
 
 /**
  * Offline Audio-File Transcription studio matching Desktop Eqho 0.9.6.11 (`tab_transcribe.slint`):
@@ -94,6 +111,7 @@ fun TranscribeTab(
     transcriber: AudioFileTranscriber,
     pendingSharedAudioUri: Uri? = null,
     onSharedAudioUriConsumed: () -> Unit = {},
+    onPersistSelectedModel: (String) -> Unit = {},
     onNavigateToModels: () -> Unit,
     onOpenUpgrade: () -> Unit
 ) {
@@ -110,8 +128,18 @@ fun TranscribeTab(
         curatedModels.filter { downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED }
     }
 
+    // Restore the persisted Audio-tab model when it is still installed and in the
+    // catalog; otherwise fall back to the current default (global active model, then
+    // the recommendation).
     var selectedModelKey by rememberSaveable {
-        mutableStateOf(settings.activeModelKey.ifBlank { recommendedModelKey })
+        mutableStateOf(
+            initialTranscribeModelKey(
+                savedKey = settings.transcribeModelKey,
+                defaultKey = settings.activeModelKey.ifBlank { recommendedModelKey },
+                installedKeys = installedModels.map { it.key }.toSet(),
+                catalogKeys = curatedModels.map { it.key }.toSet()
+            )
+        )
     }
     var selectedLanguageCode by rememberSaveable {
         mutableStateOf(
@@ -540,6 +568,7 @@ fun TranscribeTab(
             selectedModelKey = activeModel?.key.orEmpty(),
             onSelect = { key ->
                 selectedModelKey = key
+                onPersistSelectedModel(key)
                 if (EqhoVerifiedCatalog.isEnglishOnlyModelKey(key)) {
                     selectedLanguageCode = "en"
                 }
@@ -772,7 +801,7 @@ private fun TranscribedFileCard(
         // Duration · language
         val meta = buildList {
             add(formatAudioFileDurationLabel(entry.durationSeconds))
-            if (entry.languageCode.isNotBlank()) {
+            if (entry.languageCode.isNotBlank() && !HistoryEntry.isUnknownLang(entry.languageCode)) {
                 add(languageName ?: languageCodeTag(entry.languageCode))
             }
         }.joinToString(" · ")

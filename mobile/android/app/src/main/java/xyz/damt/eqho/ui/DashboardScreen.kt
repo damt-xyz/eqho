@@ -291,6 +291,9 @@ fun DashboardScreen(
                             transcriber = audioFileTranscriber,
                             pendingSharedAudioUri = pendingSharedAudioUri,
                             onSharedAudioUriConsumed = onSharedAudioUriConsumed,
+                            onPersistSelectedModel = { key ->
+                                onUpdateSettings { it.copy(transcribeModelKey = key) }
+                            },
                             onNavigateToModels = { selectTab(DashboardTab.MODELS) },
                             onOpenUpgrade = { openUpgradeDialog("transcribe_file") }
                         )

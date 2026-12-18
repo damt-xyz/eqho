@@ -15,6 +15,7 @@ import kotlinx.coroutines.launch
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoSettings
+import xyz.damt.eqho.data.HistoryEntry
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.data.TranscribedFileStore
 import xyz.damt.eqho.diagnostics.DiagnosticLevel
@@ -64,6 +65,20 @@ class AudioFileTranscriber(
         internal fun modelGateError(modelPath: String): String? =
             if (UsableModelPath.isUsable(modelPath)) null
             else "Download a local speech model in the Models tab first."
+
+        /**
+         * Language persisted on the History and Transcribe-file entries: the
+         * engine-detected (Auto-detect lock) or explicitly requested language, or
+         * [HistoryEntry.UNKNOWN_LANG] when Auto-detect ran and the engine result carried
+         * no detected language. The Kotlin engines only echo the requested code back
+         * today, so an undetected Auto-detect entry must never fall back to the
+         * dictation-language setting — that is how wrong "English" labels got stored.
+         */
+        internal fun storedTranscriptionLanguage(
+            lockedLang: String?,
+            autoMode: Boolean,
+            requestedLang: String
+        ): String = lockedLang ?: if (autoMode) HistoryEntry.UNKNOWN_LANG else requestedLang
     }
 
     private val _state = MutableStateFlow(AudioFileTranscriptionState())
@@ -246,8 +261,16 @@ class AudioFileTranscriber(
 
                 coroutineContext.ensureActive()
 
+                // Formatting keeps the previous fallback (dictation setting) so punctuation
+                // behavior is unchanged; only the stored/persisted language switches to
+                // "unknown" when Auto-detect found nothing.
                 val effectiveLang = lockedLang
                     ?: if (autoMode) settings.selectedLanguageCode.ifBlank { "en" } else requestedLang
+                val storedLang = storedTranscriptionLanguage(
+                    lockedLang = lockedLang,
+                    autoMode = autoMode,
+                    requestedLang = requestedLang
+                )
                 val mergedRaw = parts.joinToString(" ").trim()
                 val formatted = if (mergedRaw.isNotEmpty()) {
                     EngineRuntimeManager.engine.formatTranscript(
@@ -279,7 +302,7 @@ class AudioFileTranscriber(
                     text = formatted,
                     durationSeconds = decoded.durationSeconds,
                     model = resolvedKey,
-                    lang = effectiveLang,
+                    lang = storedLang,
                     pasteFailed = false
                 )
                 val savedEntry = archiveStore.append(
@@ -287,7 +310,7 @@ class AudioFileTranscriber(
                     formatBadge = decoded.formatBadge,
                     durationSeconds = decoded.durationSeconds,
                     modelKey = resolvedKey,
-                    languageCode = effectiveLang,
+                    languageCode = storedLang,
                     text = formatted
                 )
                 _archive.value = archiveStore.readAll()
@@ -295,14 +318,14 @@ class AudioFileTranscriber(
                 EqhoDiagnostics.record(
                     tag = "TranscribeFile",
                     message = "Transcribed ${decoded.formatBadge} (${AudioFormatHelper.formatDurationLabel(decoded.durationSeconds)}, " +
-                        "$total chunks, model=$resolvedKey, lang=$effectiveLang, chars=${formatted.length})"
+                        "$total chunks, model=$resolvedKey, lang=$storedLang, chars=${formatted.length})"
                 )
                 onAnalyticsEvent(
                     "audio_file_transcribed",
                     listOf(
                         "format" to AnalyticsProp.from(decoded.formatBadge.lowercase()),
                         "model" to AnalyticsProp.from(resolvedKey),
-                        "language" to AnalyticsProp.from(effectiveLang),
+                        "language" to AnalyticsProp.from(storedLang),
                         "duration_sec" to AnalyticsProp.from(decoded.durationSeconds.roundToLong().toInt()),
                         "chunks" to AnalyticsProp.from(total)
                     )

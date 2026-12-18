@@ -28,7 +28,20 @@ data class HistoryEntry(
     val pasteFailed: Boolean,
     val deletedAt: Double?,
     val formattedTime: String
-)
+) {
+    companion object {
+        /**
+         * Stored language when Auto-detect ran and the engine result carried no detected
+         * language. History and the Audio archive show no language label for it, and the
+         * History language filter never offers or matches it. A wrong language (e.g. a
+         * default "English") must never be stored for an auto-detected entry.
+         */
+        const val UNKNOWN_LANG = "unknown"
+
+        fun isUnknownLang(code: String): Boolean =
+            code.trim().lowercase(Locale.ROOT) == UNKNOWN_LANG
+    }
+}
 
 /**
  * Local offline transcript history + Recently Deleted (Trash) contract backed by

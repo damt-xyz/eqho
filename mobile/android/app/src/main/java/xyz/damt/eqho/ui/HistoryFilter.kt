@@ -106,7 +106,8 @@ fun sortHistoryEntries(
 
 /**
  * Extract distinct language options present in [entries] (plus any currently selected codes),
- * ordered by frequency descending then alphabetically.
+ * ordered by frequency descending then alphabetically. [HistoryEntry.UNKNOWN_LANG] is never
+ * offered: it means Auto-detect found no language, not a language the user can filter by.
  */
 fun extractHistoryLanguageOptions(
     entries: List<HistoryEntry>,
@@ -115,7 +116,7 @@ fun extractHistoryLanguageOptions(
     val counts = LinkedHashMap<String, Int>()
     for (entry in entries) {
         val code = entry.lang.trim().lowercase(Locale.ROOT)
-        if (code.isNotEmpty()) {
+        if (code.isNotEmpty() && !HistoryEntry.isUnknownLang(code)) {
             counts[code] = (counts[code] ?: 0) + 1
         }
     }
