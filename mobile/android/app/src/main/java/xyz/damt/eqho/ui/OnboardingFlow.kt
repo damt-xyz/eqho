@@ -474,11 +474,14 @@ private object OnboardingHeadingType {
     val subtitleLineHeight = 28.sp
 }
 
-/** Centered page title with a muted subtitle; wraps by itself, balanced, never cut. */
+/**
+ * Centered page title with a muted subtitle. Each sentence is its own Text, stacked with a 4 dp gap,
+ * so no sentence is ever wrapped across another one. Wraps by itself, never cut.
+ */
 @Composable
 private fun OnboardingPageHeader(
-    title: String,
-    subtitle: String?,
+    title: List<String>,
+    subtitle: List<String>,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalEqhoColors.current
@@ -487,24 +490,38 @@ private fun OnboardingPageHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Text(
-            text = title,
-            color = colors.text,
-            fontSize = OnboardingHeadingType.titleFontSize,
-            lineHeight = OnboardingHeadingType.titleLineHeight,
-            fontWeight = FontWeight.SemiBold,
-            textAlign = TextAlign.Center,
-            style = TextStyle(lineBreak = LineBreak.Heading)
-        )
-        if (subtitle != null) {
-            Text(
-                text = subtitle,
-                color = colors.textMuted,
-                fontSize = OnboardingHeadingType.subtitleFontSize,
-                lineHeight = OnboardingHeadingType.subtitleLineHeight,
-                textAlign = TextAlign.Center,
-                style = TextStyle(lineBreak = LineBreak.Paragraph)
-            )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            title.forEach { sentence ->
+                Text(
+                    text = sentence,
+                    color = colors.text,
+                    fontSize = OnboardingHeadingType.titleFontSize,
+                    lineHeight = OnboardingHeadingType.titleLineHeight,
+                    fontWeight = FontWeight.SemiBold,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(lineBreak = LineBreak.Heading)
+                )
+            }
+        }
+        if (subtitle.isNotEmpty()) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                subtitle.forEach { sentence ->
+                    Text(
+                        text = sentence,
+                        color = colors.textMuted,
+                        fontSize = OnboardingHeadingType.subtitleFontSize,
+                        lineHeight = OnboardingHeadingType.subtitleLineHeight,
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                    )
+                }
+            }
         }
     }
 }
@@ -519,8 +536,13 @@ private fun ColumnScope.PageHowItWorks(isActive: Boolean) {
         contentDescription = stringResource(R.string.app_name)
     )
     OnboardingPageHeader(
-        title = "Speak anywhere. 100% offline.",
-        subtitle = "Tap the Eqho button above your keyboard, then talk."
+        title = listOf(
+            stringResource(R.string.onboarding_how_title_1),
+            stringResource(R.string.onboarding_how_title_2)
+        ),
+        subtitle = listOf(
+            stringResource(R.string.onboarding_how_subtitle_1)
+        )
     )
     Spacer(modifier = Modifier.height(4.dp))
     FloatingButtonDemo(active = isActive)
@@ -533,8 +555,12 @@ private fun ColumnScope.PageEqhoKeyboard(
     isActive: Boolean
 ) {
     OnboardingPageHeader(
-        title = "Or use the Eqho keyboard",
-        subtitle = "A keyboard like the one you know, with a talk button built in."
+        title = listOf(
+            stringResource(R.string.onboarding_keyboard_title_1)
+        ),
+        subtitle = listOf(
+            stringResource(R.string.onboarding_keyboard_subtitle_1)
+        )
     )
     Spacer(modifier = Modifier.height(4.dp))
     KeyboardDemo(active = isActive)
@@ -730,8 +756,13 @@ private fun PagePermissions(
     }
 
     OnboardingPageHeader(
-        title = "Allow three things",
-        subtitle = "Once. You can change them later.",
+        title = listOf(
+            stringResource(R.string.onboarding_permissions_title_1)
+        ),
+        subtitle = listOf(
+            stringResource(R.string.onboarding_permissions_subtitle_1),
+            stringResource(R.string.onboarding_permissions_subtitle_2)
+        ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
 
@@ -854,8 +885,13 @@ private fun PageLanguageAndModel(
     val otherModels = visibleModels.filter { it.key != selectedModel?.key }
 
     OnboardingPageHeader(
-        title = "Choose a model",
-        subtitle = "Downloaded once over Wi-Fi. After that, dictation works offline.",
+        title = listOf(
+            stringResource(R.string.onboarding_model_title_1)
+        ),
+        subtitle = listOf(
+            stringResource(R.string.onboarding_model_subtitle_1),
+            stringResource(R.string.onboarding_model_subtitle_2)
+        ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
 
@@ -1196,8 +1232,12 @@ private fun PageTryLiveSandbox(
     val activeModel = models.firstOrNull { it.key == effectiveModelKey } ?: models.firstOrNull()
 
     OnboardingPageHeader(
-        title = "Try it",
-        subtitle = "Three quick steps."
+        title = listOf(
+            stringResource(R.string.onboarding_try_title_1)
+        ),
+        subtitle = listOf(
+            stringResource(R.string.onboarding_try_subtitle_1)
+        )
     )
 
     Column(
@@ -1352,8 +1392,13 @@ private fun PageAnalyticsOptIn() {
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
 
     OnboardingPageHeader(
-        title = "Help make Eqho better",
-        subtitle = "Optional. Anonymous, and off until you say yes.",
+        title = listOf(
+            stringResource(R.string.onboarding_stats_title_1)
+        ),
+        subtitle = listOf(
+            stringResource(R.string.onboarding_stats_subtitle_1),
+            stringResource(R.string.onboarding_stats_subtitle_2)
+        ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
 

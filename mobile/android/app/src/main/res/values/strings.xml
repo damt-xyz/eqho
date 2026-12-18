@@ -42,4 +42,21 @@
     <string name="kb_layer_letters">Letters</string>
     <string name="kb_layer_symbols">Numbers and symbols</string>
     <string name="kb_layer_more_symbols">More symbols</string>
+    <!-- EQ-H3B: onboarding page headings, one sentence per string (no wrap orphans: last two words joined) -->
+    <string name="onboarding_how_title_1">Speak anywhere.</string>
+    <string name="onboarding_how_title_2">100%&#160;offline.</string>
+    <string name="onboarding_how_subtitle_1">Tap the Eqho button above your keyboard, then&#160;talk.</string>
+    <string name="onboarding_keyboard_title_1">Or use the Eqho&#160;keyboard</string>
+    <string name="onboarding_keyboard_subtitle_1">A keyboard like the one you know, with a talk button built&#160;in.</string>
+    <string name="onboarding_permissions_title_1">Allow three&#160;things</string>
+    <string name="onboarding_permissions_subtitle_1">Once.</string>
+    <string name="onboarding_permissions_subtitle_2">You can change them&#160;later.</string>
+    <string name="onboarding_model_title_1">Choose a&#160;model</string>
+    <string name="onboarding_model_subtitle_1">Downloaded once over Wi-Fi.</string>
+    <string name="onboarding_model_subtitle_2">After that, dictation works&#160;offline.</string>
+    <string name="onboarding_try_title_1">Try&#160;it</string>
+    <string name="onboarding_try_subtitle_1">Three quick&#160;steps.</string>
+    <string name="onboarding_stats_title_1">Help make Eqho&#160;better</string>
+    <string name="onboarding_stats_subtitle_1">Optional.</string>
+    <string name="onboarding_stats_subtitle_2">Anonymous, and off until you say&#160;yes.</string>
 </resources>
