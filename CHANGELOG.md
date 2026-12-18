@@ -6,6 +6,9 @@ Date format: `YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+- **Android (EQ-H2A):** The pure selection logic behind the new Language tab, in a new Compose-free, Android-free `ui/DictationSelection.kt`: which quality options (Standard/High) exist for a language on this phone (RAM-fitted, catalog-sized, only models this build actually has), the default quality per language, model-key resolution with fallback to the other option, the safe active-model handover (dictation keeps the current model until the new one is installed), download detection, the Excellent/Very good/Good/Basic quality words derived from one table of measured FLEURS clean word-error rates, plain-words "On this phone" labels, and a new `dictationQuality` preference (blank = default). On builds without the sherpa models (F-Droid `--no-sherpa`), English falls back to Global Mini as its Standard option, matching what `migrateSavedModelKey` already does.
+
 ### Changed
 - **Android (EQ-H3):** Onboarding page headings are much bigger (title 36 sp / 42 sp line height, subtitle 20 sp / 28 sp, all four values in one `OnboardingHeadingType` object) and now wrap by themselves — the hand-placed line breaks were removed, titles use `LineBreak.Heading` and subtitles `LineBreak.Paragraph` for balanced lines, and no heading is ever cut (no `maxLines`); every page already scrolls vertically, so the bigger text stays fully usable at 360 dp / font scale 1.3 with the bottom buttons always reachable.
 

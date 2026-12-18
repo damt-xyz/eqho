@@ -24,6 +24,8 @@ data class EqhoSettings(
     val activeModelKey: String = "",
     /** Last model chosen in the Audio tab's Model picker; blank = never chosen (use the default). */
     val transcribeModelKey: String = "",
+    /** Last quality chosen for the dictation language (`STANDARD`/`HIGH`); blank = the default. */
+    val dictationQuality: String = "",
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val triggerMode: DictationTriggerMode = DictationTriggerMode.TAP,
     val hapticsEnabled: Boolean = true,
@@ -90,6 +92,7 @@ class EqhoPreferencesStore(context: Context) {
         private const val KEY_RECENT_LANGUAGES = "recent_language_codes"
         private const val KEY_ACTIVE_MODEL = "active_model_key"
         private const val KEY_TRANSCRIBE_MODEL = "transcribe_model_key"
+        private const val KEY_DICTATION_QUALITY = "dictation_quality"
         private const val KEY_THEME_MODE = "theme_mode"
         private const val KEY_TRIGGER_MODE = "trigger_mode"
         private const val KEY_HAPTICS = "haptics_enabled"
@@ -142,6 +145,7 @@ class EqhoPreferencesStore(context: Context) {
 
         val activeModel = prefs.getString(KEY_ACTIVE_MODEL, "").orEmpty()
         val transcribeModel = prefs.getString(KEY_TRANSCRIBE_MODEL, "").orEmpty()
+        val dictationQuality = prefs.getString(KEY_DICTATION_QUALITY, "").orEmpty()
         val themeModeStr = prefs.getString(KEY_THEME_MODE, ThemeMode.SYSTEM.name)
         val themeMode = try {
             ThemeMode.valueOf(themeModeStr ?: ThemeMode.SYSTEM.name)
@@ -183,6 +187,7 @@ class EqhoPreferencesStore(context: Context) {
             recentLanguageCodes = recents,
             activeModelKey = activeModel,
             transcribeModelKey = transcribeModel,
+            dictationQuality = dictationQuality,
             themeMode = themeMode,
             triggerMode = triggerMode,
             hapticsEnabled = haptics,
@@ -229,6 +234,7 @@ class EqhoPreferencesStore(context: Context) {
             putString(KEY_RECENT_LANGUAGES, sanitized.recentLanguageCodes.joinToString(","))
             putString(KEY_ACTIVE_MODEL, sanitized.activeModelKey)
             putString(KEY_TRANSCRIBE_MODEL, sanitized.transcribeModelKey)
+            putString(KEY_DICTATION_QUALITY, sanitized.dictationQuality)
             putString(KEY_THEME_MODE, sanitized.themeMode.name)
             putString(KEY_TRIGGER_MODE, sanitized.triggerMode.name)
             putBoolean(KEY_HAPTICS, sanitized.hapticsEnabled)
