@@ -77,15 +77,15 @@ internal const val DEMO_PHRASE = "Running about ten minutes late, start without 
 /** Page 1 step captions. Each entry is one sentence, shown as its own line. */
 internal val PAGE1_CAPTIONS: List<List<String>> = listOf(
     listOf("Tap the Eqho button above your keyboard."),
-    listOf("Speak.", "Your words appear as you talk."),
+    listOf("Speak, and your words appear as you talk."),
     listOf("Tap the check.", "The text is inserted.")
 )
 
 /** Page 2 step captions. Each entry is one sentence, shown as its own line. */
 internal val PAGE2_CAPTIONS: List<List<String>> = listOf(
     listOf("Tap the talk button in the top row."),
-    listOf("Talk.", "Your words appear as you speak."),
-    listOf("Tap the blue button.", "Done.")
+    listOf("Talk, and your words appear as you speak."),
+    listOf("Tap the blue button, and you are done.")
 )
 
 /** Number of trailing characters still shown as "live" (blue) while speaking. */
@@ -405,7 +405,9 @@ private fun DemoSteps(labels: List<String>, captions: List<List<String>>, step: 
             label = "demoCaption"
         ) { index ->
             Column(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 36.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
