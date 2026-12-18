@@ -40,13 +40,28 @@ class SherpaModelsCatalogTest {
     }
 
     @Test
-    fun downloadUrlsArePinnedToAnExactCommitNeverResolveMain() {
+    fun downloadUrlsAreGitHubFirstThenHuggingFacePinnedToAnExactCommitNeverResolveMain() {
+        val releaseTags = mapOf(
+            SherpaOnnxCatalog.PARAKEET_110M_EN to "english-flash-v1",
+            SherpaOnnxCatalog.PARAKEET_TDT_V2 to "english-turbo-v1",
+            SherpaOnnxCatalog.PARAKEET_TDT_V3 to "european-turbo-v1"
+        )
         SherpaOnnxCatalog.SHERPA_MODEL_KEYS.forEach { key ->
             SherpaOnnxCatalog.specForKey(key)!!.onnxFiles.forEach { file ->
-                assertTrue(file.url.startsWith("https://huggingface.co/"))
-                assertFalse("URL must not use resolve/main: ${file.url}", file.url.contains("/resolve/main/"))
-                val commit = file.url.substringAfter("/resolve/", "").substringBefore('/')
-                assertTrue("URL must pin a 40-hex commit: ${file.url}", commit.length == 40 && commit.all { it.isDigit() || it in 'a'..'f' })
+                // Primary host: our own GitHub release, one tag per model.
+                assertTrue(
+                    "GitHub release URL expected: ${file.url}",
+                    file.url.startsWith("https://github.com/damt-xyz/eqho-models/releases/download/${releaseTags[key]}/")
+                )
+                // Fallback host: Hugging Face, exactly one URL per file.
+                assertEquals(1, file.fallbackUrls.size)
+                val hfUrl = file.fallbackUrls.single()
+                assertTrue(hfUrl.startsWith("https://huggingface.co/"))
+                assertFalse("URL must not use resolve/main: $hfUrl", hfUrl.contains("/resolve/main/"))
+                val commit = hfUrl.substringAfter("/resolve/", "").substringBefore('/')
+                assertTrue("URL must pin a 40-hex commit: $hfUrl", commit.length == 40 && commit.all { it.isDigit() || it in 'a'..'f' })
+                // Same file name on both hosts; the SHA-256 pins are host-independent.
+                assertEquals(file.url.substringAfterLast('/'), hfUrl.substringAfterLast('/'))
             }
         }
     }
@@ -110,12 +125,14 @@ class SherpaModelsCatalogTest {
         val byKey = models().associateBy { it.key }
         assertEquals(6144L, byKey.getValue("parakeet-tdt-v2").ramRequirementMb)
         assertEquals(6144L, byKey.getValue("parakeet-tdt-v3").ramRequirementMb)
-        // File sets are complete, sizes match the sum of verified files, URLs are HF-only
+        // File sets are complete, sizes match the sum of verified files, URLs are
+        // GitHub-first with one Hugging Face fallback each
         SherpaOnnxCatalog.SHERPA_MODEL_KEYS.forEach { key ->
             val spec = SherpaOnnxCatalog.specForKey(key)!!
             assertTrue(spec.onnxFiles.isNotEmpty())
             spec.onnxFiles.forEach { file ->
-                assertTrue(file.url.startsWith("https://huggingface.co/"))
+                assertTrue(file.url.startsWith("https://github.com/damt-xyz/eqho-models/releases/download/"))
+                assertTrue(file.fallbackUrls.single().startsWith("https://huggingface.co/"))
                 assertTrue(file.bytes > 0L)
                 assertEquals(64, file.sha256.length)
             }

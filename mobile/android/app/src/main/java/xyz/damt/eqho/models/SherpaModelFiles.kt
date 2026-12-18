@@ -10,12 +10,15 @@ import java.security.MessageDigest
  * sets and SHA-256/size verification used to decide "installed".
  *
  * Serialization format (WorkManager Data only carries primitives):
- * one file per line, fields joined by `|`: `filename|bytes|sha256|url`.
+ * one file per line, fields joined by `|`: `filename|bytes|sha256|url`
+ * plus an optional fifth field with the comma-joined fallback URLs:
+ * `filename|bytes|sha256|url|fallback1,fallback2`.
  */
 object SherpaModelFiles {
 
     private const val FIELD_SEPARATOR = '|'
     private const val LINE_SEPARATOR = '\n'
+    private const val FALLBACK_URL_SEPARATOR = ','
 
     /**
      * Marker file written into a model directory only after every file of the set passed
@@ -27,7 +30,12 @@ object SherpaModelFiles {
     fun encode(files: List<ModelFileSpec>): String =
         files.joinToString(LINE_SEPARATOR.toString()) { f ->
             listOf(f.filename, f.bytes.toString(), f.sha256, f.url)
-                .joinToString(FIELD_SEPARATOR.toString())
+                .joinToString(FIELD_SEPARATOR.toString()) +
+                if (f.fallbackUrls.isEmpty()) {
+                    ""
+                } else {
+                    FIELD_SEPARATOR + f.fallbackUrls.joinToString(FALLBACK_URL_SEPARATOR.toString())
+                }
         }
 
     fun decode(encoded: String): List<ModelFileSpec>? {
@@ -36,12 +44,27 @@ object SherpaModelFiles {
         for (line in encoded.lines()) {
             if (line.isBlank()) return null
             val fields = line.split(FIELD_SEPARATOR)
-            if (fields.size != 4) return null
+            if (fields.size !in 4..5) return null
             val (filename, bytesStr, sha256, url) = fields
+            val fallbackUrls = if (fields.size == 5) {
+                fields[4].split(FALLBACK_URL_SEPARATOR)
+                    .map { it.trim() }
+                    .filter { it.isNotBlank() }
+            } else {
+                emptyList()
+            }
             val bytes = bytesStr.toLongOrNull() ?: return null
             if (filename.isBlank() || sha256.isBlank() || url.isBlank()) return null
             if (filename.contains('/') || filename.contains('\\') || filename.contains("..")) return null
-            parsed.add(ModelFileSpec(filename = filename, bytes = bytes, sha256 = sha256, url = url))
+            parsed.add(
+                ModelFileSpec(
+                    filename = filename,
+                    bytes = bytes,
+                    sha256 = sha256,
+                    url = url,
+                    fallbackUrls = fallbackUrls
+                )
+            )
         }
         return parsed
     }

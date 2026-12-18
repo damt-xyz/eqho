@@ -18,8 +18,9 @@ full [privacy policy](https://eqho.damt.xyz/privacy/) is on the website.
 ## Eqho for Android
 
 Android works the same way: speech recognition runs on the phone and there is no account. It uses the network only to
-download the speech models you choose (Whisper and the extra Parakeet and Moonshine models, all over HTTPS from
-Hugging Face — an ordinary web request: Hugging Face sees your IP address, and nothing you dictate or type is sent) and, in the Google Play version only, for Google
+download the speech models you choose (Whisper models over HTTPS from Hugging Face; Parakeet models over HTTPS from
+GitHub — Eqho's own releases — and Hugging Face as a backup: an ordinary web request where those hosts see your IP
+address, and nothing you dictate or type is sent) and, in the Google Play version only, for Google
 Play billing and (only if you opt in) anonymous usage stats. The open-source build has no billing and no analytics.
 
 Two things differ from the desktop app. The optional accessibility service and the Eqho keyboard's dictation read

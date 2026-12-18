@@ -130,10 +130,16 @@ class ModelDownloadWorker(
             return Result.failure(workDataOf(OUTPUT_ERROR to "Invalid or empty file set for $modelKey"))
         }
         for (file in files) {
-            if (!file.url.startsWith("https://huggingface.co/")) {
-                return Result.failure(
-                    workDataOf(OUTPUT_ERROR to "Untrusted download URL: must start with https://huggingface.co/")
-                )
+            // Host-ordered download: our GitHub releases first, Hugging Face second. The
+            // pinned SHA-256 is enforced on every host; an unlisted host is rejected.
+            for (url in file.orderedUrls) {
+                val trusted = url.startsWith("https://github.com/damt-xyz/eqho-models/") ||
+                    url.startsWith("https://huggingface.co/")
+                if (!trusted) {
+                    return Result.failure(
+                        workDataOf(OUTPUT_ERROR to "Untrusted download URL: must start with https://github.com/damt-xyz/eqho-models/ or https://huggingface.co/")
+                    )
+                }
             }
         }
 
@@ -141,7 +147,7 @@ class ModelDownloadWorker(
         if (!modelDir.exists()) {
             modelDir.mkdirs()
         }
-        val downloader = ResumableModelDownloader(allowInsecureHttp = false)
+        val downloader = OrderedHostFileDownloader()
         val totalBytes = SherpaModelFiles.totalBytes(files)
         // Existing files count as done only when their SHA-256 verifies; a same-size
         // file with a wrong hash is corrupt, gets deleted, and is re-downloaded below.
@@ -181,12 +187,8 @@ class ModelDownloadWorker(
                 continue
             }
             val outcome = downloader.download(
-                url = file.url,
+                file = file,
                 targetDir = modelDir,
-                ggmlFilename = file.filename,
-                expectedTotalBytes = file.bytes,
-                minExpectedBytes = 0L,
-                expectedSha256 = file.sha256,
                 onProgress = { fileDownloaded, _ -> reportProgress(fileDownloaded) },
                 isCancelled = { isStopped }
             )

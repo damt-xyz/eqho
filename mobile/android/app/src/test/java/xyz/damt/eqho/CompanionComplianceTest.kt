@@ -61,12 +61,18 @@ class CompanionComplianceTest {
 
         assertTrue("Expected at least 15 app source/resource files to scan", filesToScan.size >= 15)
 
+        // EQ-H4: the one approved GitHub host is Eqho's own model-hosting repo
+        // (github.com/damt-xyz/eqho-models, the primary download source for the
+        // sherpa models, owner-approved in SPEC-android-0.2.0 section 6). Every
+        // other GitHub URL stays a Store compliance violation.
         val forbiddenHost = ("git" + "hub.com").lowercase(Locale.ROOT)
+        val allowedModelHost = ("git" + "hub.com/damt-xyz/eqho-models").lowercase(Locale.ROOT)
         for (file in filesToScan) {
             val lower = file.readText().lowercase(Locale.ROOT)
+            val outsideAllowedModelHost = lower.replace(allowedModelHost, "")
             assertFalse(
                 "Store compliance violation: found forbidden host in ${file.path}",
-                lower.contains(forbiddenHost)
+                outsideAllowedModelHost.contains(forbiddenHost)
             )
         }
     }

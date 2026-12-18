@@ -39,6 +39,34 @@ class SherpaModelFilesTest {
     }
 
     @Test
+    fun encodeDecodeRoundTripsOrderedFallbackUrls() {
+        val github = "https://github.com/damt-xyz/eqho-models/releases/download/english-flash-v1/encoder.int8.onnx"
+        val huggingFace = "https://huggingface.co/punitd/sherpa-onnx-parakeet/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/encoder.int8.onnx"
+        val files = listOf(
+            ModelFileSpec("encoder.int8.onnx", 131113202L, "aa", github, fallbackUrls = listOf(huggingFace))
+        )
+        val decoded = SherpaModelFiles.decode(SherpaModelFiles.encode(files))
+        assertNotNull(decoded)
+        assertEquals(files, decoded)
+        assertEquals(listOf(github, huggingFace), decoded!!.single().orderedUrls)
+    }
+
+    @Test
+    fun decodeAcceptsLegacyFourFieldLinesWithoutFallback() {
+        val decoded = SherpaModelFiles.decode("tokens.txt|9953|bb|https://huggingface.co/a/tokens")
+        assertNotNull(decoded)
+        assertEquals(
+            ModelFileSpec("tokens.txt", 9953L, "bb", "https://huggingface.co/a/tokens"),
+            decoded!!.single()
+        )
+    }
+
+    @Test
+    fun decodeRejectsMoreThanFiveFields() {
+        assertNull(SherpaModelFiles.decode("name.bin|10|sha|url|extra|toomany"))
+    }
+
+    @Test
     fun decodeRejectsMalformedInput() {
         assertNull(SherpaModelFiles.decode(""))
         assertNull(SherpaModelFiles.decode("only-one-field"))

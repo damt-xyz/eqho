@@ -6,13 +6,22 @@ import kotlin.math.sqrt
 /**
  * One file of a multi-file offline model download set (sherpa-onnx models):
  * exact size + SHA-256, verified after download for "installed" status.
+ *
+ * [url] is the primary host; [fallbackUrls] are tried in order only when the
+ * primary host fails (HTTP error, network error, hash mismatch, stalled
+ * transfer). The files are byte-identical on every host, so the pinned
+ * [sha256] is enforced whichever host serves the bytes.
  */
 data class ModelFileSpec(
     val filename: String,
     val bytes: Long,
     val sha256: String,
-    val url: String
-)
+    val url: String,
+    val fallbackUrls: List<String> = emptyList()
+) {
+    /** Download hosts in try-order: the primary [url] first, then [fallbackUrls]. */
+    val orderedUrls: List<String> get() = listOf(url) + fallbackUrls
+}
 
 data class MobileModelInfo(
     val key: String,

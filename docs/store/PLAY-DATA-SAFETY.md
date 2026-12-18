@@ -33,10 +33,12 @@ Not collected, by Google's definitions:
   and everything typed on the Eqho keyboard:** all stay on the device.
 - **Personal info, location, contacts, messages, photos, files:** none requested (see the permissions below).
 
-Judgement call: model downloads come from Hugging Face over HTTPS, which necessarily exposes the device IP to that
-host. The sherpa-onnx models (Parakeet, Moonshine) are fetched the same way, from `huggingface.co` repos under
-`csukuangfj`, `csukuangfj2` and `punitd`; the download is a plain HTTPS file request (User-Agent `Eqho-Android/<version>`,
-a Range header to resume) that sends nothing the user dictates or types (the host sees the IP address). The policy discloses it; decide whether you also want it
+Judgement call: model downloads come from GitHub (and Hugging Face as a backup) over HTTPS, which necessarily exposes
+the device IP to those hosts. The Whisper models are fetched from `huggingface.co` (`ggerganov/whisper.cpp`); the
+sherpa-onnx models (Parakeet) are fetched from Eqho's own releases at `github.com/damt-xyz/eqho-models` first, with the
+pinned `huggingface.co` repos under `csukuangfj` and `punitd` as the fallback (every file is SHA-256-verified whichever
+host serves it). The download is a plain HTTPS file request (User-Agent `Eqho-Android/<version>`,
+a Range header to resume) that sends nothing the user dictates or types (the hosts see the IP address). The policy discloses it; decide whether you also want it
 reflected in the form.
 
 ### Typing keyboard (EQ-R6B) — form impact

@@ -61,15 +61,15 @@ Full transitive dependency versions are locked in rust/Cargo.lock.
    - Bundled runtime library (Android): libonnxruntime.so
 
 8. NVIDIA Parakeet TDT speech recognition models (downloaded on demand by the user)
-   - License: Creative Commons Attribution 4.0 International (CC-BY-4.0),
-     attribution required: "Parakeet TDT" model family (c) NVIDIA Corporation
-   - Source: https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8,
+   - Models: NVIDIA Parakeet TDT 110M (English Flash), Parakeet TDT 0.6B v2 (English
+     Turbo) and Parakeet TDT 0.6B v3 (European Turbo)
+   - License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+   - Copyright (c) NVIDIA Corporation
+   - Converted to ONNX int8 by the sherpa-onnx project (https://github.com/k2-fsa/sherpa-onnx)
+   - Hosted at https://github.com/damt-xyz/eqho-models (Eqho's own GitHub releases),
+     mirrored on Hugging Face:
+     https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8,
      https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8,
      https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8
+   - Every downloaded file is verified against a pinned SHA-256 before use.
    - Attribution is shown in-app next to each Parakeet model.
-
-9. Moonshine English speech recognition models (downloaded on demand by the user)
-   - License: MIT License
-   - Copyright (c) Useful Sensors, Inc.
-   - Source: https://huggingface.co/csukuangfj2/sherpa-onnx-moonshine-base-en-quantized-2026-02-27
-     (Moonshine: https://github.com/usefulsensors/moonshine)
