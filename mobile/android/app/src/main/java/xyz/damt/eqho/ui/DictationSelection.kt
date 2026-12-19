@@ -33,7 +33,17 @@ const val INSTALLED_MODEL_LABEL_MANY_STANDARD = "Many languages, standard"
 const val INSTALLED_MODEL_LABEL_EUROPEAN_HIGH = "European languages, high quality"
 
 /** Global Mini (Whisper small) model key; the only non-sherpa verified model. */
-private const val GLOBAL_MINI_KEY = "small-q5"
+internal const val GLOBAL_MINI_KEY = "small-q5"
+
+/**
+ * True when this build ships the sherpa (Parakeet) models: at least one of their keys is in
+ * [availableModelKeys]. The Play build has them; the F-Droid build (`--no-sherpa`) has none, and
+ * there Global Mini (Whisper small) stays the only engine. In a build with sherpa models Global
+ * Mini is never offered, recommended or defaulted (EQ-H7: it needs about 2.4 times the recording
+ * length on a OnePlus 8T, the Parakeet models about 0.1 times).
+ */
+fun buildHasSherpaModels(availableModelKeys: Collection<String>): Boolean =
+    availableModelKeys.any { it.trim().lowercase(Locale.ROOT) in SherpaOnnxCatalog.SHERPA_MODEL_KEYS }
 
 /** Curated Global Mini download size in MB (`curateVerifiedMobileModels`). */
 private const val GLOBAL_MINI_SIZE_MB = 181
@@ -46,12 +56,31 @@ private data class QualityCandidate(
 /**
  * The models a language can use, best-first within each quality.
  *
- * English falls back to Global Mini when neither English-only model is in the
- * build: Global Mini transcribes verified-clean English, and
- * `migrateSavedModelKey` already lands English users on it in that situation.
+ * Build with sherpa models (Play): English gets English Flash (Standard) and English Turbo
+ * (High); the non-English European languages of European Turbo (`EUROPEAN_TURBO_LANGUAGE_CODES`) get it as their
+ * only option (Standard, TranscribePsy2 becomes High later); every other language has no model
+ * yet. Global Mini is never a candidate there.
+ *
+ * Build without sherpa models (F-Droid): the old candidates, Global Mini first. English falls
+ * back to Global Mini because `migrateSavedModelKey` already lands English users on it.
  */
-private fun qualityCandidatesForLanguage(languageCode: String): List<QualityCandidate> {
+private fun qualityCandidatesForLanguage(
+    languageCode: String,
+    sherpaBuild: Boolean
+): List<QualityCandidate> {
     val code = languageCode.trim().lowercase(Locale.ROOT)
+    if (sherpaBuild) {
+        return when {
+            code == "en" -> listOf(
+                QualityCandidate(DictationQuality.STANDARD, SherpaOnnxCatalog.PARAKEET_110M_EN),
+                QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V2)
+            )
+            code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES -> listOf(
+                QualityCandidate(DictationQuality.STANDARD, SherpaOnnxCatalog.PARAKEET_TDT_V3)
+            )
+            else -> emptyList()
+        }
+    }
     return when {
         code == "en" -> listOf(
             QualityCandidate(DictationQuality.STANDARD, SherpaOnnxCatalog.PARAKEET_110M_EN),
@@ -90,7 +119,9 @@ private fun fitsInRam(modelKey: String, deviceRamMb: Long): Boolean =
  * Every quality this phone can offer for the language: only models whose key
  * is in [availableModelKeys] and whose RAM need fits [deviceRamMb] (unknown
  * RAM fits), STANDARD first. A single remaining option is returned alone (the
- * UI then hides the quality control); when nothing fits the list is empty.
+ * UI then hides the quality control); when nothing fits the list is empty. In a build with
+ * sherpa models a language that has no Parakeet model (ko, zh, ja, vi, id) has no option, so the
+ * language sheet does not list it.
  */
 fun qualityOptionsForLanguage(
     languageCode: String,
@@ -102,7 +133,7 @@ fun qualityOptionsForLanguage(
         .filter { it.isNotEmpty() }
         .toSet()
     val byQuality = LinkedHashMap<DictationQuality, String>()
-    for (candidate in qualityCandidatesForLanguage(languageCode)) {
+    for (candidate in qualityCandidatesForLanguage(languageCode, buildHasSherpaModels(available))) {
         if (candidate.modelKey in available &&
             fitsInRam(candidate.modelKey, deviceRamMb) &&
             candidate.quality !in byQuality
@@ -117,8 +148,10 @@ fun qualityOptionsForLanguage(
 
 /**
  * The default quality for a language: HIGH for the 12 non-English European
- * languages when their HIGH option exists on this phone, STANDARD otherwise
- * (English defaults to STANDARD = English Flash). Null when nothing fits.
+ * languages when their HIGH option exists on this phone (only in a build without sherpa
+ * models: with them European Turbo is the one STANDARD option), STANDARD otherwise. In a build
+ * with sherpa models the default is the quality of `recommendedModelKeyForLanguage` (English:
+ * STANDARD = Flash under 6 GB sold memory, HIGH = Turbo from 6 GB). Null when nothing fits.
  */
 fun defaultQualityForLanguage(
     languageCode: String,
@@ -128,6 +161,13 @@ fun defaultQualityForLanguage(
     val options = qualityOptionsForLanguage(languageCode, deviceRamMb, availableModelKeys)
     if (options.isEmpty()) return null
     val code = languageCode.trim().lowercase(Locale.ROOT)
+    // Build with sherpa models: the default is the quality of the recommended model (English
+    // Flash under 6 GB sold memory, English Turbo from 6 GB), so the card the first run
+    // downloads and activates is the card the Language tab shows as chosen.
+    if (buildHasSherpaModels(availableModelKeys)) {
+        val recommended = recommendedModelKeyForLanguage(code, deviceRamMb, availableModelKeys)
+        options.firstOrNull { it.modelKey.equals(recommended, ignoreCase = true) }?.let { return it.quality }
+    }
     val high = options.firstOrNull { it.quality == DictationQuality.HIGH }
     if (high != null && code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
         return DictationQuality.HIGH

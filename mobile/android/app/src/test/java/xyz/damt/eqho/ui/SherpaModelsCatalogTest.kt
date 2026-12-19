@@ -98,7 +98,7 @@ class SherpaModelsCatalogTest {
     }
 
     @Test
-    fun sherpaModelsUseQualityNamingAndOnlyEnglishFlashIsRecommended() {
+    fun sherpaModelsUseQualityNamingAndOnlyTheRamBasedDefaultIsRecommended() {
         val byKey = models().associateBy { it.key }
         assertEquals("English Flash", byKey.getValue("parakeet-110m-en").name)
         assertEquals("English Turbo", byKey.getValue("parakeet-tdt-v2").name)
@@ -109,15 +109,15 @@ class SherpaModelsCatalogTest {
             "Fast, accurate dictation for European languages.",
             byKey.getValue("parakeet-tdt-v3").description
         )
-        // English Flash is the default-recommended model; English Turbo never is.
-        assertTrue(byKey.getValue("parakeet-110m-en").recommended)
-        assertFalse(byKey.getValue("parakeet-tdt-v2").recommended)
+        // The default-recommended model depends on the sold memory (EQ-H7): English Turbo from
+        // 6 GB (this catalog is built for 6144 MB), English Flash below. Global Mini never is.
+        assertFalse(byKey.getValue("parakeet-110m-en").recommended)
+        assertTrue(byKey.getValue("parakeet-tdt-v2").recommended)
         assertFalse(byKey.getValue("parakeet-tdt-v3").recommended)
         assertFalse(byKey.getValue("small-q5").recommended)
-        assertEquals(
-            "parakeet-110m-en",
-            models().single { it.recommended }.key
-        )
+        assertEquals("parakeet-tdt-v2", models().single { it.recommended }.key)
+        val onFourGb = curateVerifiedMobileModels(engine.listMobileModels(4096L), 4096L, includeSherpaModels = true)
+        assertEquals("parakeet-110m-en", onFourGb.single { it.recommended }.key)
     }
 
     @Test

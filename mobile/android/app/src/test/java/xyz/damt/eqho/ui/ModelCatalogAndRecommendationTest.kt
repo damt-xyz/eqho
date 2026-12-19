@@ -2,9 +2,11 @@ package xyz.damt.eqho.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.damt.eqho.engine.FallbackEqhoEngine
+import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 
 /**
@@ -59,8 +61,10 @@ class ModelCatalogAndRecommendationTest {
         }
     }
 
+    // The old table below is the build WITHOUT sherpa models (F-Droid): no available keys are
+    // passed, so Global Mini stays the fallback. The Play build is covered further down.
     @Test
-    fun recommendationTable_matchesEveryLanguageRow() {
+    fun recommendationTable_withoutSherpaModels_matchesEveryLanguageRow() {
         val european = listOf("es", "de", "it", "pt", "fr", "nl", "pl", "ru", "uk", "bg", "sk", "fi")
         val global = listOf("zh", "ja", "ko", "vi", "id")
         assertEquals(12, european.size)
@@ -106,7 +110,7 @@ class ModelCatalogAndRecommendationTest {
 
         // No language chosen -> English Flash, whatever the RAM.
         listOf(0L, 2048L, 3072L, 4096L, 6144L, 16384L).forEach { ram ->
-            assertEquals("parakeet-110m-en", recommendedVerifiedModelKey(ram))
+            assertEquals("parakeet-110m-en", recommendedVerifiedModelKey(ram, sherpaAvailable = false))
         }
 
         // English Turbo is never "recommended": no table row and no RAM level selects it.
@@ -134,11 +138,12 @@ class ModelCatalogAndRecommendationTest {
             assertFalse("multilingual must not be eligible at ${ram}MB", isMultilingualRamEligible(ram))
         }
 
-        // German on a 4 GB phone -> Global Mini; from 6 GB and on unknown-RAM phones
-        // -> European Turbo.
+        // Build without sherpa models: German on a 4 GB phone -> Global Mini; from 6 GB and on
+        // unknown-RAM phones -> European Turbo. (The Play build always answers European Turbo.)
         assertEquals("small-q5", recommendedModelKeyForLanguage("de", 4096L))
         assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage("de", 6144L))
         assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage("de", 0L))
+        assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage("de", 4096L, catalogKeys))
     }
 
     @Test
@@ -153,29 +158,34 @@ class ModelCatalogAndRecommendationTest {
             "parakeet-110m-en",
             migrateSavedModelKey("small.en-q5", catalogKeys, "en", 4096)
         )
-        // Saved "Global Balanced" + Mandarin -> Global Mini.
+        // Play build: Global Mini is never the answer. A language without a model (Mandarin,
+        // Korean) lands on the English recommendation: Turbo from 6 GB, Flash below.
         assertEquals(
-            "small-q5",
+            "parakeet-tdt-v2",
             migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, "zh", 8192)
         )
-        // Saved "English Light" + Korean on a low-RAM phone -> Global Mini.
         assertEquals(
-            "small-q5",
+            "parakeet-110m-en",
             migrateSavedModelKey("moonshine-base.en", catalogKeys, "ko", 3072)
         )
-        // A saved European language on a 3 GB phone recommends Global Mini, not European Turbo.
+        // A saved European language on a 3 GB phone still recommends European Turbo.
         assertEquals(
-            "small-q5",
+            "parakeet-tdt-v3",
             migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, "fr", 3072)
         )
+        // Build without sherpa models: the old answers stay.
+        assertEquals("small-q5", migrateSavedModelKey("large-v3-turbo-q5", listOf("small-q5"), "zh", 8192))
+        assertEquals("small-q5", migrateSavedModelKey("large-v3-turbo-q5", listOf("small-q5"), "fr", 3072))
+        // A saved Global Mini stays in the Play catalog (the startup switch moves it, not this).
+        assertEquals("small-q5", migrateSavedModelKey("small-q5", catalogKeys, "en", 8192))
         // Keys still in the catalog are kept as-is (including English Turbo).
         assertEquals(
             "parakeet-tdt-v2",
             migrateSavedModelKey("parakeet-tdt-v2", catalogKeys, "en", 8192)
         )
-        // Blank key -> the recommended model for the language.
+        // Blank key -> the recommended model for the language (Turbo from 6 GB).
         assertEquals(
-            "parakeet-110m-en",
+            "parakeet-tdt-v2",
             migrateSavedModelKey("", catalogKeys, "en", 8192)
         )
         // When the recommended model is not available (F-Droid --no-sherpa build),
@@ -194,13 +204,171 @@ class ModelCatalogAndRecommendationTest {
         val normalized = normalizeToVerifiedLanguageCode(savedLanguage)
         assertEquals("en", normalized)
         assertEquals(
-            "parakeet-110m-en",
+            "parakeet-tdt-v2",
             migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, normalized, 8192)
+        )
+        assertEquals(
+            "parakeet-110m-en",
+            migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, normalized, 4096)
         )
         listOf("tr", "ms", "hr", "", "unknown-code").forEach { code ->
             assertEquals("en", normalizeToVerifiedLanguageCode(code))
         }
         // Never crashes on odd inputs.
         assertEquals("small-q5", migrateSavedModelKey("  ", emptyList(), "  ", 0L))
+    }
+
+    // ------------------------------------------------------------------ EQ-H7 (Play build)
+
+    private val euroKeys = listOf("es", "de", "it", "pt", "fr", "nl", "pl", "ru", "uk", "bg", "sk", "fi")
+    private val globalMiniOnly = listOf("zh", "ja", "ko", "vi", "id")
+
+    @Test
+    fun playBuildRecommendsFlashUnderSixGbAndTurboFromSixGb() {
+        // 4 GB phone: English Flash. 8 GB phone: English Turbo. Unknown memory counts as 4 GB.
+        assertEquals("parakeet-110m-en", recommendedVerifiedModelKey(4096L, sherpaAvailable = true))
+        assertEquals("parakeet-tdt-v2", recommendedVerifiedModelKey(8192L, sherpaAvailable = true))
+        assertEquals("parakeet-110m-en", recommendedVerifiedModelKey(0L, sherpaAvailable = true))
+        assertEquals("parakeet-110m-en", recommendedVerifiedModelKey(3072L, sherpaAvailable = true))
+        // A "6 GB" phone reports about 5,300 MB: still a 6 GB phone.
+        assertEquals("parakeet-tdt-v2", recommendedVerifiedModelKey(5300L, sherpaAvailable = true))
+        assertEquals("parakeet-tdt-v2", recommendedVerifiedModelKey(6144L, sherpaAvailable = true))
+        assertEquals("parakeet-110m-en", recommendedModelKeyForLanguage("en", 4096L, catalogKeys))
+        assertEquals("parakeet-tdt-v2", recommendedModelKeyForLanguage("en", 8192L, catalogKeys))
+        // Never Global Mini, for any language and any memory.
+        val allRam = listOf(0L, 2048L, 3072L, 4096L, 5120L, 6144L, 8192L, 16384L)
+        (EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES + listOf("xx", "AUTO", "")).forEach { code ->
+            allRam.forEach { ram ->
+                assertTrue(
+                    "$code/$ram",
+                    recommendedModelKeyForLanguage(code, ram, catalogKeys) != "small-q5"
+                )
+            }
+        }
+        euroKeys.forEach { code ->
+            allRam.forEach { ram ->
+                assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage(code, ram, catalogKeys))
+            }
+        }
+    }
+
+    @Test
+    fun catalogRecommendedFlagFollowsThePlayRecommendation() {
+        val on4Gb = curateVerifiedMobileModels(emptyList(), 4096L, includeSherpaModels = true)
+        val on8Gb = curateVerifiedMobileModels(emptyList(), 8192L, includeSherpaModels = true)
+        assertEquals(listOf("parakeet-110m-en"), on4Gb.filter { it.recommended }.map { it.key })
+        assertEquals(listOf("parakeet-tdt-v2"), on8Gb.filter { it.recommended }.map { it.key })
+        // The F-Droid catalog has Global Mini only and no recommended flag, as before.
+        val foss = curateVerifiedMobileModels(emptyList(), 8192L, includeSherpaModels = false)
+        assertEquals(listOf("small-q5"), foss.map { it.key })
+        assertFalse(foss.any { it.recommended })
+    }
+
+    @Test
+    fun playLanguageListHasNoGlobalMiniOnlyLanguages() {
+        val languages = FallbackEqhoEngine().listLanguages()
+        val play = filterLanguagesForPicker(languages, "", 8192L, catalogKeys).map { it.code }
+        assertEquals(listOf("en") + euroKeys.sortedBy { EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.indexOf(it) }, play)
+        globalMiniOnly.forEach { assertFalse(it in play) }
+        // The memory rule is unchanged: below 4 GB only English.
+        assertEquals(listOf("en"), filterLanguagesForPicker(languages, "", 3000L, catalogKeys).map { it.code })
+        // A build without sherpa models, or no keys given, lists all 18 as before.
+        assertEquals(18, filterLanguagesForPicker(languages, "", 8192L, listOf("small-q5")).size)
+        assertEquals(18, filterLanguagesForPicker(languages, "", 8192L).size)
+    }
+
+    @Test
+    fun globalMiniIsNeverListedInThePlayPickersUnlessItIsActive() {
+        val models = curateVerifiedMobileModels(emptyList(), 8192L, includeSherpaModels = true)
+        val mini = models.first { it.key == "small-q5" }
+        val offered = isGlobalMiniOffered(catalogKeys)
+        assertFalse(offered)
+        assertFalse(isModelListedInUi(mini, "en", installed = true, isActive = false, globalMiniOffered = offered))
+        assertFalse(isModelListedInUi(mini, "de", installed = false, isActive = false, globalMiniOffered = offered))
+        // Active: never orphaned.
+        assertTrue(isModelListedInUi(mini, "en", installed = true, isActive = true, globalMiniOffered = offered))
+        // The F-Droid build still lists it, and the old default stays.
+        assertTrue(isGlobalMiniOffered(listOf("small-q5")))
+        assertTrue(isModelListedInUi(mini, "ko", installed = false, isActive = false, globalMiniOffered = true))
+        assertTrue(isModelListedInUi(mini, "ko", installed = false, isActive = false))
+
+        assertEquals(
+            listOf("parakeet-110m-en", "parakeet-tdt-v2", "parakeet-tdt-v3"),
+            offeredModels(models, "parakeet-110m-en").map { it.key }
+        )
+        assertEquals(4, offeredModels(models, "small-q5").size)
+        assertEquals(1, offeredModels(curateVerifiedMobileModels(emptyList(), 8192L, false), "").size)
+    }
+
+    @Test
+    fun suitabilityAdviceNeverPointsToGlobalMiniInThePlayBuild() {
+        val models = curateVerifiedMobileModels(emptyList(), 8192L, includeSherpaModels = true).associateBy { it.key }
+        val french = LanguageInfo("fr", "French", "Turbo best")
+        val korean = LanguageInfo("ko", "Korean", "Verified")
+        // English-only model with French: European Turbo is named.
+        val frWarning = evaluateModelLanguageSuitability(french, models.getValue("parakeet-110m-en"), catalogKeys)!!
+        assertTrue(frWarning.body.contains("European Turbo"))
+        assertFalse(frWarning.body.contains("Global Mini"))
+        assertTrue(frWarning.suggestSwitchModel)
+        // Korean has no model in the Play build: no advice to switch anywhere.
+        val koWarning = evaluateModelLanguageSuitability(korean, models.getValue("parakeet-tdt-v3"), catalogKeys)!!
+        assertFalse(koWarning.body.contains("Global Mini"))
+        assertFalse(koWarning.suggestSwitchModel)
+        // The old advice stays in a build without sherpa models.
+        val old = evaluateModelLanguageSuitability(french, models.getValue("parakeet-110m-en"))!!
+        assertTrue(old.body.contains("Global Mini"))
+    }
+
+    @Test
+    fun blankModelKeyIsNamedAfterTheRecommendedModelNotGlobalMini() {
+        assertEquals("English Flash", friendlyModelNameForKey("  "))
+    }
+
+    // ------------------------------------------------------------------ startup switch
+
+    private val twoInstalled = listOf("small-q5", "parakeet-110m-en", "parakeet-tdt-v2", "parakeet-tdt-v3")
+
+    @Test
+    fun startupSwitchMovesGlobalMiniToTheBestInstalledParakeetModelForTheLanguage() {
+        // English: English Turbo beats English Flash when both are installed (8 GB phone).
+        assertEquals(
+            ActiveModelSwitch("parakeet-tdt-v2", DictationQuality.HIGH),
+            startupSwitchFromGlobalMini("small-q5", "en", twoInstalled, catalogKeys, 8192L)
+        )
+        // Only Flash installed: Flash.
+        assertEquals(
+            ActiveModelSwitch("parakeet-110m-en", DictationQuality.STANDARD),
+            startupSwitchFromGlobalMini("small-q5", "en", listOf("small-q5", "parakeet-110m-en"), catalogKeys, 8192L)
+        )
+        // A 4 GB phone cannot hold English Turbo even when it is somehow installed.
+        assertEquals(
+            ActiveModelSwitch("parakeet-110m-en", DictationQuality.STANDARD),
+            startupSwitchFromGlobalMini("small-q5", "en", twoInstalled, catalogKeys, 4096L)
+        )
+        // A phone too slow for the Turbo models keeps to Flash.
+        assertEquals(
+            ActiveModelSwitch("parakeet-110m-en", DictationQuality.STANDARD),
+            startupSwitchFromGlobalMini("small-q5", "en", twoInstalled, catalogKeys, 8192L, PhoneProfile(8, 4, 1500))
+        )
+        // German: European Turbo.
+        assertEquals(
+            ActiveModelSwitch("parakeet-tdt-v3", DictationQuality.STANDARD),
+            startupSwitchFromGlobalMini(" SMALL-Q5 ", "de", twoInstalled, catalogKeys, 8192L)
+        )
+    }
+
+    @Test
+    fun startupSwitchLeavesTheSettingAloneInEveryOtherCase() {
+        // No Parakeet model installed: keep Global Mini until one is downloaded.
+        assertNull(startupSwitchFromGlobalMini("small-q5", "en", listOf("small-q5"), catalogKeys, 8192L))
+        // Installed model is for another language (English Flash while the language is German).
+        assertNull(startupSwitchFromGlobalMini("small-q5", "de", listOf("parakeet-110m-en"), catalogKeys, 8192L))
+        // A language without a model in the Play build.
+        assertNull(startupSwitchFromGlobalMini("small-q5", "ko", twoInstalled, catalogKeys, 8192L))
+        // The active model is not Global Mini.
+        assertNull(startupSwitchFromGlobalMini("parakeet-110m-en", "en", twoInstalled, catalogKeys, 8192L))
+        assertNull(startupSwitchFromGlobalMini("", "en", twoInstalled, catalogKeys, 8192L))
+        // A build without sherpa models never switches.
+        assertNull(startupSwitchFromGlobalMini("small-q5", "en", twoInstalled, listOf("small-q5"), 8192L))
     }
 }

@@ -123,7 +123,13 @@ fun TranscribeTab(
     val archive by transcriber.archive.collectAsState()
 
     val curatedLanguages = remember(languages) { curateUltraCleanLanguages(languages) }
-    val curatedModels = remember(models, deviceRamMb) { curateVerifiedMobileModels(models, deviceRamMb) }
+    // Global Mini is never offered in a build with sherpa models (only while it is the active one).
+    val curatedModels = remember(models, deviceRamMb, settings.activeModelKey, recommendedModelKey) {
+        offeredModels(
+            curateVerifiedMobileModels(models, deviceRamMb),
+            settings.activeModelKey.ifBlank { recommendedModelKey }
+        )
+    }
     val installedModels = remember(curatedModels, downloadStates) {
         curatedModels.filter { downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED }
     }

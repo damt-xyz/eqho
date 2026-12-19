@@ -144,7 +144,7 @@ fun OnboardingFlow(
     }
 
     val effectiveModelKey = settings.activeModelKey.ifBlank {
-        recommendedModelKey.ifBlank { models.firstOrNull()?.key.orEmpty() }
+        recommendedModelKey.ifBlank { offeredModels(models, "").firstOrNull()?.key.orEmpty() }
     }
 
     // Auto-start the floating Eqho button the instant Mic + Overlay permissions are granted
@@ -281,7 +281,9 @@ fun OnboardingFlow(
                                 // smoothly move selection to the best multilingual model so user never hits a dead end.
                                 val currentModel = models.firstOrNull { it.key == effectiveModelKey }
                                 if (!code.equals("en", ignoreCase = true) && currentModel?.englishOnly == true) {
-                                    onSelectModel(recommendedModelKeyForLanguage(code, deviceRamMb))
+                                    onSelectModel(
+                                        recommendedModelKeyForLanguage(code, deviceRamMb, models.map { it.key })
+                                    )
                                 }
                             },
                             onSelectModel = onSelectModel,
@@ -859,13 +861,16 @@ private fun PageLanguageAndModel(
         languages.firstOrNull { it.code.equals(selectedLanguageCode, ignoreCase = true) }
     }
     val selectedLanguageName = selectedLanguage?.name ?: selectedLanguageCode.uppercase(Locale.ROOT)
-    val recommendedForLang = remember(selectedLanguageCode, deviceRamMb) {
-        recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb)
+    val availableKeys = remember(models) { models.map { it.key } }
+    val recommendedForLang = remember(selectedLanguageCode, deviceRamMb, availableKeys) {
+        recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb, availableKeys)
     }
 
     // Hide irrelevant English-only models when the user picks a non-English language!
-    val visibleModels = remember(models, isEnglishSelected) {
-        if (isEnglishSelected) models else models.filter { !it.englishOnly }
+    // Global Mini is never offered in a build with sherpa models (only while it is the active one).
+    val visibleModels = remember(models, isEnglishSelected, effectiveModelKey) {
+        val offered = offeredModels(models, effectiveModelKey)
+        if (isEnglishSelected) offered else offered.filter { !it.englishOnly }
     }
 
     // Auto-normalize if user already had an English-only model saved while a non-English language is active
@@ -951,7 +956,7 @@ private fun PageLanguageAndModel(
                     ?: ModelDownloadProgress(selectedModel.key, ModelDownloadStatus.NOT_INSTALLED),
                 isSelected = selectedModel.key == effectiveModelKey,
                 isRecommended = selectedModel.key == recommendedForLang,
-                suitabilityNote = evaluateModelLanguageSuitability(selectedLanguage, selectedModel)?.let {
+                suitabilityNote = evaluateModelLanguageSuitability(selectedLanguage, selectedModel, availableKeys)?.let {
                     "Global Turbo gives cleaner results for $selectedLanguageName."
                 },
                 onSelect = { onSelectModel(selectedModel.key) },
@@ -1010,6 +1015,7 @@ private fun PageLanguageAndModel(
             currentCode = selectedLanguageCode,
             deviceRamMb = deviceRamMb,
             languages = languages,
+            availableModelKeys = availableKeys,
             onSelectLanguage = { code ->
                 onSelectLanguage(code)
                 showLanguageDialog = false
@@ -1585,6 +1591,7 @@ private fun OnboardingLanguagePickerDialog(
     currentCode: String,
     deviceRamMb: Long,
     languages: List<LanguageInfo>,
+    availableModelKeys: List<String>,
     onSelectLanguage: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1593,12 +1600,17 @@ private fun OnboardingLanguagePickerDialog(
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     var query by remember { mutableStateOf("") }
     val multilingualEligible = remember(deviceRamMb) { isMultilingualRamEligible(deviceRamMb) }
-    val filtered = remember(query, languages, deviceRamMb) {
+    val filtered = remember(query, languages, deviceRamMb, availableModelKeys) {
         filterLanguagesForPicker(
             languages = languages,
             query = query,
-            deviceRamMb = deviceRamMb
+            deviceRamMb = deviceRamMb,
+            availableModelKeys = availableModelKeys
         )
+    }
+    // The real count of languages this build offers, never a fixed number.
+    val offeredLanguageCount = remember(languages, deviceRamMb, availableModelKeys) {
+        filterLanguagesForPicker(languages, "", deviceRamMb, availableModelKeys).size
     }
 
     AlertDialog(
@@ -1615,7 +1627,7 @@ private fun OnboardingLanguagePickerDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (multilingualEligible) "${EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size} verified languages" else "English only (< 4 GB RAM)",
+                    text = if (multilingualEligible) "$offeredLanguageCount verified languages" else "English only (< 4 GB RAM)",
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )

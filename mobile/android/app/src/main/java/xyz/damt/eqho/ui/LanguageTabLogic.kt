@@ -278,7 +278,11 @@ fun resolveLanguageTab(input: LanguageTabInput): LanguageTabState {
         input.ramNeedMbByKey,
         phone
     ) ?: return LanguageTabState(emptyList(), null, null, NoticeData())
-    val hasStandard = options.any { it.quality == DictationQuality.STANDARD }
+    // The "Standard works well here" line of the slow box only makes sense when a Standard card
+    // OTHER than the blocked one exists (a European language has European Turbo as its only,
+    // Standard, card, so there is nothing to point to).
+    fun otherStandardExists(blocked: QualityOption?) =
+        options.any { it.quality == DictationQuality.STANDARD && it != blocked }
     val installed = input.installedKeys.map(::norm).toSet()
     val activeKey = norm(input.activeKey)
 
@@ -354,8 +358,7 @@ fun resolveLanguageTab(input: LanguageTabInput): LanguageTabState {
         if (card.kind == CardKind.ERROR && card.error == CardError.RAM) {
             noticeData = NoticeData(needGb = needGb, haveGb = input.soldMemoryGb)
         } else if (card.kind == CardKind.ERROR && card.error == CardError.SLOW) {
-            // The "Standard works well here" line is only for a blocked card that is not Standard.
-            noticeData = NoticeData(standardAvailable = hasStandard && option.quality != DictationQuality.STANDARD)
+            noticeData = NoticeData(standardAvailable = otherStandardExists(option))
         } else if (card.kind == CardKind.ERROR && card.error == CardError.STORAGE) {
             noticeData = NoticeData(needMb = option.sizeMb, freeMb = freeMb.coerceAtLeast(0))
         }
@@ -365,7 +368,9 @@ fun resolveLanguageTab(input: LanguageTabInput): LanguageTabState {
     var chosenCard = cards.firstOrNull { it.chosen }
     input.debug?.let { debug ->
         chosenCard?.let { card ->
-            val forced = applyDebugOverride(card, debug, input.soldMemoryGb, input.ramNeedMbByKey, hasStandard)
+            val forced = applyDebugOverride(
+                card, debug, input.soldMemoryGb, input.ramNeedMbByKey, otherStandardExists(card.option)
+            )
             chosenCard = forced.first
             notice = forced.second
             noticeData = forced.third

@@ -2,6 +2,7 @@ package xyz.damt.eqho.engine
 
 import java.io.ByteArrayOutputStream
 import kotlin.math.sqrt
+import xyz.damt.eqho.ui.recommendedVerifiedModelKey
 
 /**
  * One file of a multi-file offline model download set (sherpa-onnx models):
@@ -293,7 +294,7 @@ class FallbackEqhoEngine : EqhoNativeEngine {
     }
 
     override fun recommendedModelKey(deviceRamMb: Long): String =
-        SherpaOnnxCatalog.PARAKEET_110M_EN
+        recommendedVerifiedModelKey(deviceRamMb, SherpaOnnxCatalog.isNativeLibraryPackaged())
 
     override fun formatTranscript(
         rawText: String,

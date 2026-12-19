@@ -103,20 +103,32 @@ class LanguageTabLogicTest {
             LanguageInfo(it, EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES.getValue(it), "")
         }
         val twoGb = buildLanguageRows(languages, allKeys, ramNeed, soldGb = 2)
-        assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES, twoGb.map { it.code })
+        // EQ-H7: the Play build has no Global Mini, so the languages that only it served
+        // (zh, ja, ko, vi, id) have no row; English and the European languages keep theirs.
+        val expectedCodes = EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.filter {
+            it == "en" || it in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES
+        }
+        assertEquals(expectedCodes, twoGb.map { it.code })
+        assertTrue(listOf("zh", "ja", "ko", "vi", "id").none { code -> twoGb.any { it.code == code } })
         val english = twoGb.first { it.code == "en" }
         assertTrue(english.canRun)
         assertNull("English name equals the own name, so it is not repeated", english.englishName)
         val german = twoGb.first { it.code == "de" }
         assertFalse(german.canRun)
-        assertEquals(4, german.ramNeedGb)
+        assertEquals(6, german.ramNeedGb)
         assertEquals("Deutsch", german.ownName)
         assertEquals("German", german.englishName)
-        // On a 4 GB phone every language runs (Global Mini is the smallest model).
-        assertTrue(buildLanguageRows(languages, allKeys, ramNeed, soldGb = 4).all { it.canRun })
+        // On a 4 GB phone only English runs (European Turbo needs 6 GB); on 6 GB every row runs.
+        assertEquals(listOf("en"), buildLanguageRows(languages, allKeys, ramNeed, soldGb = 4).filter { it.canRun }.map { it.code })
+        assertTrue(buildLanguageRows(languages, allKeys, ramNeed, soldGb = 6).all { it.canRun })
+        // A build without sherpa models (F-Droid) keeps one row for all 18 languages.
+        assertEquals(
+            EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES,
+            buildLanguageRows(languages, listOf(mini), ramNeed, soldGb = 4).map { it.code }
+        )
         // A catalog change shows up without touching the UI: drop the language, the row goes.
-        val fewer = buildLanguageRows(languages.filter { it.code != "ja" }, allKeys, ramNeed, 4)
-        assertFalse(fewer.any { it.code == "ja" })
+        val fewer = buildLanguageRows(languages.filter { it.code != "de" }, allKeys, ramNeed, 8)
+        assertFalse(fewer.any { it.code == "de" })
         // A build without models for a language has no row for it.
         assertTrue(buildLanguageRows(languages, emptyList(), ramNeed, 8).isEmpty())
     }
@@ -124,12 +136,12 @@ class LanguageTabLogicTest {
     @Test
     fun languageSearchMatchesOwnNameEnglishNameAndCode() {
         val rows = buildLanguageRows(
-            listOf(LanguageInfo("de", "German", ""), LanguageInfo("ja", "Japanese", "")),
+            listOf(LanguageInfo("de", "German", ""), LanguageInfo("fr", "French", "")),
             allKeys, ramNeed, 8
         )
         assertEquals(listOf("de"), filterLanguageRows(rows, "deut").map { it.code })
         assertEquals(listOf("de"), filterLanguageRows(rows, "GERM").map { it.code })
-        assertEquals(listOf("ja"), filterLanguageRows(rows, "ja").map { it.code })
+        assertEquals(listOf("fr"), filterLanguageRows(rows, "fr").map { it.code })
         assertEquals(2, filterLanguageRows(rows, "").size)
         assertTrue(filterLanguageRows(rows, "zzz").isEmpty())
     }
@@ -181,7 +193,7 @@ class LanguageTabLogicTest {
     @Test
     fun englishReadyShowsInUseAndNoBox() {
         val state = resolveLanguageTab(
-            input(language = "en", installed = listOf(flash), active = flash)
+            input(language = "en", stored = "STANDARD", installed = listOf(flash), active = flash)
         )
         assertEquals(2, state.cards.size)
         assertEquals(CardKind.ACTIVE_READY, state.card(DictationQuality.STANDARD).kind)
@@ -192,17 +204,24 @@ class LanguageTabLogicTest {
 
     @Test
     fun chosenCardThatNeedsADownloadOpensTheBoxAndNothingSaysInUse() {
-        val state = resolveLanguageTab(input(language = "de", installed = listOf(flash), active = flash))
+        // English with the High card chosen but only Flash installed (and active).
+        val state = resolveLanguageTab(input(language = "en", stored = "HIGH", installed = listOf(flash), active = flash))
         assertEquals(DictationQuality.HIGH, state.chosen?.option?.quality)
         assertEquals(CardKind.CHOSEN_NEEDS_DOWNLOAD, state.chosen?.kind)
         assertEquals(NoticeKind.NEED_DOWNLOAD, state.notice)
         assertTrue(state.cards.none { it.kind == CardKind.ACTIVE_READY })
-        assertEquals(CardKind.IDLE, state.card(DictationQuality.STANDARD).kind)
+        assertEquals(CardKind.IDLE_DOWNLOADED, state.card(DictationQuality.STANDARD).kind)
+        // German has European Turbo as its one card; it is chosen and needs the download.
+        val german = resolveLanguageTab(input(language = "de", installed = listOf(flash), active = flash))
+        assertEquals(1, german.cards.size)
+        assertEquals(DictationQuality.STANDARD, german.chosen?.option?.quality)
+        assertEquals(CardKind.CHOSEN_NEEDS_DOWNLOAD, german.chosen?.kind)
+        assertEquals(NoticeKind.NEED_DOWNLOAD, german.notice)
     }
 
     @Test
     fun anotherCardThatIsInstalledSaysDownloaded() {
-        val state = resolveLanguageTab(input(language = "de", installed = listOf(mini), stored = "HIGH"))
+        val state = resolveLanguageTab(input(language = "en", installed = listOf(flash), stored = "HIGH", active = ""))
         assertEquals(CardKind.IDLE_DOWNLOADED, state.card(DictationQuality.STANDARD).kind)
         assertEquals(CardKind.CHOSEN_NEEDS_DOWNLOAD, state.card(DictationQuality.HIGH).kind)
     }
@@ -252,14 +271,14 @@ class LanguageTabLogicTest {
 
     @Test
     fun aFourGbPhoneKeepsTheHighCardInTheErrorStateWhenChosen() {
-        val standardDefault = resolveLanguageTab(input(soldGb = 4, installed = listOf(mini), active = mini))
+        val standardDefault = resolveLanguageTab(input(language = "en", soldGb = 4, installed = listOf(flash), active = flash))
         // The default quality on 4 GB is Standard; the High card is still there, unavailable.
         assertEquals(2, standardDefault.cards.size)
         assertEquals(CardKind.ACTIVE_READY, standardDefault.card(DictationQuality.STANDARD).kind)
         assertEquals(CardKind.UNAVAILABLE, standardDefault.card(DictationQuality.HIGH).kind)
         assertEquals(6, standardDefault.card(DictationQuality.HIGH).ramNeedGb)
 
-        val chosenHigh = resolveLanguageTab(input(soldGb = 4, stored = "HIGH", installed = listOf(mini), active = mini))
+        val chosenHigh = resolveLanguageTab(input(language = "en", soldGb = 4, stored = "HIGH", installed = listOf(flash), active = flash))
         assertEquals(CardKind.ERROR, chosenHigh.chosen?.kind)
         assertEquals(CardError.RAM, chosenHigh.chosen?.error)
         assertEquals(NoticeKind.RAM, chosenHigh.notice)
@@ -341,15 +360,26 @@ class LanguageTabLogicTest {
     @Test
     fun aSlowPhoneBlocksTheHighCardAndShowsTheSlowBox() {
         val state = resolveLanguageTab(
-            input(stored = "HIGH", cores = 4, mhz = 2000, installed = listOf(turboEu, mini), active = mini)
+            input(language = "en", stored = "HIGH", cores = 4, mhz = 2000, installed = listOf(turboEn, flash), active = flash)
         )
         assertEquals(CardKind.ERROR, state.chosen?.kind)
         assertEquals(CardError.SLOW, state.chosen?.error)
         assertEquals(NoticeKind.SLOW, state.notice)
-        assertTrue("Standard exists for German", state.noticeData.standardAvailable)
+        assertTrue("Flash is another Standard card for English", state.noticeData.standardAvailable)
         // Blocked even though the model is installed: it is never "In use".
         assertTrue(state.cards.none { it.kind == CardKind.ACTIVE_READY })
         assertEquals(CardKind.IDLE_DOWNLOADED, state.card(DictationQuality.STANDARD).kind)
+    }
+
+    @Test
+    fun aSlowPhoneWithOnlyEuropeanTurboHasNoStandardToPointTo() {
+        // European Turbo is the one (Standard) card of German: the slow box must not send the
+        // user to "Standard" when the blocked card is the Standard one.
+        val state = resolveLanguageTab(input(language = "de", cores = 4, mhz = 2000))
+        assertEquals(NoticeKind.SLOW, state.notice)
+        assertFalse(state.noticeData.standardAvailable)
+        val forced = resolveLanguageTab(input(language = "de", debug = DebugOverride(DebugState.SLOW)))
+        assertFalse(forced.noticeData.standardAvailable)
     }
 
     @Test
@@ -369,7 +399,9 @@ class LanguageTabLogicTest {
 
     @Test
     fun anotherSlowCardThatIsNotChosenIsUnavailableNotHidden() {
-        val state = resolveLanguageTab(input(stored = "STANDARD", cores = 4, mhz = 2000, installed = listOf(mini), active = mini))
+        val state = resolveLanguageTab(
+            input(language = "en", stored = "STANDARD", cores = 4, mhz = 2000, installed = listOf(flash), active = flash)
+        )
         assertEquals(2, state.cards.size)
         assertEquals(CardKind.ACTIVE_READY, state.card(DictationQuality.STANDARD).kind)
         assertEquals(CardKind.UNAVAILABLE, state.card(DictationQuality.HIGH).kind)
@@ -391,21 +423,31 @@ class LanguageTabLogicTest {
     }
 
     @Test
-    fun theDefaultQualityAvoidsACardTheSlowPhoneMustNotUse() {
+    fun theDefaultNeverLandsOnACardTheSlowPhoneMustNotUse() {
         val phone = PhoneProfile(8, 4, 2000)
-        // German defaults to High on 8 GB, but this phone is too slow for it: Standard.
-        assertEquals(turboEu, chosenOptionFor("de", "", 8192L, allKeys, ramNeed, PhoneProfile(8, 8, 2800))?.modelKey)
-        assertEquals(mini, chosenOptionFor("de", "", 8192L, allKeys, ramNeed, phone)?.modelKey)
+        // English defaults to Turbo on 8 GB, but this slow phone lands on Flash instead.
+        assertEquals(turboEn, chosenOptionFor("en", "", 8192L, allKeys, ramNeed, PhoneProfile(8, 8, 2800))?.modelKey)
+        assertEquals(flash, chosenOptionFor("en", "", 8192L, allKeys, ramNeed, phone)?.modelKey)
         // An explicit choice is honoured (and then blocked in the card).
-        assertEquals(turboEu, chosenOptionFor("de", "HIGH", 8192L, allKeys, ramNeed, phone)?.modelKey)
+        assertEquals(turboEn, chosenOptionFor("en", "HIGH", 8192L, allKeys, ramNeed, phone)?.modelKey)
+        // German has no other card: European Turbo stays chosen (and is blocked in the card).
+        assertEquals(turboEu, chosenOptionFor("de", "", 8192L, allKeys, ramNeed, phone)?.modelKey)
     }
 
     @Test
     fun aLanguageWithOneQualityGetsOneCard() {
-        val state = resolveLanguageTab(input(language = "ja", installed = listOf(mini), active = mini))
+        val state = resolveLanguageTab(input(language = "de", installed = listOf(turboEu), active = turboEu))
         assertEquals(1, state.cards.size)
         assertEquals(DictationQuality.STANDARD, state.cards.single().option.quality)
+        assertEquals(turboEu, state.cards.single().option.modelKey)
         assertEquals(CardKind.ACTIVE_READY, state.cards.single().kind)
+    }
+
+    @Test
+    fun aLanguageOnlyGlobalMiniServedHasNoCardsInThePlayBuild() {
+        listOf("ja", "zh", "ko", "vi", "id").forEach { code ->
+            assertTrue(resolveLanguageTab(input(language = code, installed = listOf(mini), active = mini)).cards.isEmpty())
+        }
     }
 
     @Test
@@ -416,12 +458,17 @@ class LanguageTabLogicTest {
 
     @Test
     fun chosenOptionUsesTheStoredQualityElseTheDefault() {
+        // English defaults to the recommended model: Turbo from 6 GB, Flash below.
+        assertEquals(turboEn, chosenOptionFor("en", "", 8192L, allKeys)?.modelKey)
+        assertEquals(flash, chosenOptionFor("en", "", 4096L, allKeys)?.modelKey)
+        assertEquals(turboEn, chosenOptionFor("en", "HIGH", 4096L, allKeys)?.modelKey)
+        assertEquals(flash, chosenOptionFor("en", "standard", 8192L, allKeys)?.modelKey)
+        // German has European Turbo only; a stored quality it does not offer falls back to it.
         assertEquals(turboEu, chosenOptionFor("de", "", 8192L, allKeys)?.modelKey)
-        assertEquals(mini, chosenOptionFor("de", "", 4096L, allKeys)?.modelKey)
-        assertEquals(mini, chosenOptionFor("de", "standard", 8192L, allKeys)?.modelKey)
         assertEquals(turboEu, chosenOptionFor("de", "HIGH", 4096L, allKeys)?.modelKey)
-        // A stored quality the language does not offer falls back to what it has.
-        assertEquals(mini, chosenOptionFor("ja", "HIGH", 8192L, allKeys)?.modelKey)
+        // A language without a model in the Play build has no card; without sherpa it has Global Mini.
+        assertNull(chosenOptionFor("ja", "HIGH", 8192L, allKeys))
+        assertEquals(mini, chosenOptionFor("ja", "HIGH", 8192L, listOf(mini))?.modelKey)
         assertNull(chosenOptionFor("xx", "", 8192L, allKeys))
     }
 

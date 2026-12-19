@@ -184,10 +184,11 @@ class EqhoV015FeaturesTest {
             curated.filter { SherpaOnnxCatalog.isSherpaModelKey(it.key) }.map { it.key }.toSet()
         )
         assertEquals(4, curated.size)
-        // English Flash carries the default-recommended flag; English Turbo never does.
-        assertEquals(SherpaOnnxCatalog.PARAKEET_110M_EN, curated.first { it.key == SherpaOnnxCatalog.PARAKEET_110M_EN }.key)
-        assertTrue(curated.first { it.key == SherpaOnnxCatalog.PARAKEET_110M_EN }.recommended)
-        assertFalse(curated.first { it.key == SherpaOnnxCatalog.PARAKEET_TDT_V2 }.recommended)
+        // The default-recommended flag follows the sold memory (EQ-H7): on this 12 GB phone English
+        // Turbo carries it, English Flash and Global Mini do not.
+        assertTrue(curated.first { it.key == SherpaOnnxCatalog.PARAKEET_TDT_V2 }.recommended)
+        assertFalse(curated.first { it.key == SherpaOnnxCatalog.PARAKEET_110M_EN }.recommended)
+        assertFalse(curated.first { it.key == "small-q5" }.recommended)
 
         // Without the sherpa native library (--no-sherpa F-Droid builds) the sherpa
         // models are hidden and only Global Mini remains.

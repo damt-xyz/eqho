@@ -11,15 +11,19 @@ import xyz.damt.eqho.engine.SherpaOnnxCatalog
 /**
  * EQ-H2A contract: the language-and-quality selection logic behind the
  * Language tab — which quality options exist per language and RAM, the
- * default quality (agreeing with `recommendedModelKeyForLanguage`), model
- * resolution with fallbacks, active-model handover, download detection and
- * the "On this phone" labels.
+ * default quality, model resolution with fallbacks, active-model handover,
+ * download detection and the "On this phone" labels.
+ *
+ * EQ-H7: a build with sherpa models (Play, [allFourKeys]) never offers Global
+ * Mini; a build without them (F-Droid, [fossKeys]) keeps the old options.
  */
 class DictationSelectionTest {
 
     private val allFourKeys: Set<String> = setOf(
         "parakeet-110m-en", "parakeet-tdt-v2", "small-q5", "parakeet-tdt-v3"
     )
+    /** The F-Droid `--no-sherpa` build: Global Mini is the only model. */
+    private val fossKeys: Set<String> = setOf("small-q5")
     private val ramSizes: List<Long> = listOf(0L, 3000L, 4096L, 5000L, 6144L, 8000L)
 
     private fun optionsFor(
@@ -50,42 +54,61 @@ class DictationSelectionTest {
     }
 
     @Test
-    fun europeanLanguagesOfferGlobalMiniAndEuropeanTurbo() {
-        for (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
-            assertEquals(12, EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES.size)
-            // Unknown RAM (0) fits everything, like 6 GB+.
-            listOf(0L, 6144L, 8000L).forEach { ram ->
-                assertEquals(
-                    listOf(
-                        QualityOption(DictationQuality.STANDARD, "small-q5", 181),
-                        QualityOption(DictationQuality.HIGH, "parakeet-tdt-v3", 640)
-                    ),
-                    optionsFor(code, ram)
-                )
-            }
-            // 4-5 GB: Global Mini only; the single option is returned alone.
-            listOf(4096L, 5000L).forEach { ram ->
-                assertEquals(
-                    listOf(QualityOption(DictationQuality.STANDARD, "small-q5", 181)),
-                    optionsFor(code, ram)
-                )
-            }
-            // 3 GB: Global Mini needs 4 GB, European Turbo needs 6 GB — nothing fits.
-            assertEquals(emptyList<QualityOption>(), optionsFor(code, 3000L))
+    fun englishNeverOffersGlobalMiniInTheSherpaBuild() {
+        ramSizes.forEach { ram ->
+            assertFalse(optionsFor("en", ram).any { it.modelKey == "small-q5" })
         }
     }
 
     @Test
-    fun globalLanguagesGetGlobalMiniOnlyAndNothingOnThreeGb() {
-        listOf("zh", "ja", "ko", "vi", "id").forEach { code ->
-            listOf(0L, 4096L, 5000L, 6144L, 8000L).forEach { ram ->
+    fun europeanLanguagesOfferEuropeanTurboAsTheOneStandardOption() {
+        assertEquals(12, EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES.size)
+        for (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
+            // Unknown RAM (0) fits everything, like 6 GB+.
+            listOf(0L, 6144L, 8000L).forEach { ram ->
                 assertEquals(
-                    listOf(QualityOption(DictationQuality.STANDARD, "small-q5", 181)),
+                    listOf(QualityOption(DictationQuality.STANDARD, "parakeet-tdt-v3", 640)),
                     optionsFor(code, ram)
                 )
             }
-            assertEquals(emptyList<QualityOption>(), optionsFor(code, 3000L))
+            // Below 6 GB European Turbo does not fit and Global Mini is gone: nothing.
+            listOf(3000L, 4096L, 5000L).forEach { ram ->
+                assertEquals(emptyList<QualityOption>(), optionsFor(code, ram))
+            }
         }
+    }
+
+    @Test
+    fun globalMiniOnlyLanguagesHaveNoOptionInTheSherpaBuild() {
+        listOf("zh", "ja", "ko", "vi", "id").forEach { code ->
+            ramSizes.forEach { ram ->
+                assertEquals("$code at $ram", emptyList<QualityOption>(), optionsFor(code, ram))
+            }
+        }
+    }
+
+    @Test
+    fun buildWithoutSherpaModelsKeepsTheOldGlobalMiniOptions() {
+        // EN, the European languages and the global languages all get Global Mini on 4 GB+.
+        EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.forEach { code ->
+            listOf(0L, 4096L, 5000L, 6144L, 8000L).forEach { ram ->
+                assertEquals(
+                    "$code at $ram",
+                    listOf(QualityOption(DictationQuality.STANDARD, "small-q5", 181)),
+                    optionsFor(code, ram, fossKeys)
+                )
+            }
+            // 3 GB: Global Mini needs 4 GB.
+            assertEquals(emptyList<QualityOption>(), optionsFor(code, 3000L, fossKeys))
+        }
+    }
+
+    @Test
+    fun buildHasSherpaModelsLooksAtTheParakeetKeysOnly() {
+        assertTrue(buildHasSherpaModels(allFourKeys))
+        assertTrue(buildHasSherpaModels(setOf("PARAKEET-TDT-V3")))
+        assertFalse(buildHasSherpaModels(fossKeys))
+        assertFalse(buildHasSherpaModels(emptySet()))
     }
 
     @Test
@@ -108,23 +131,21 @@ class DictationSelectionTest {
     fun languageCodesAndModelKeysAreCaseInsensitive() {
         assertEquals(optionsFor("en", 8192L), optionsFor(" EN ", 8192L))
         assertEquals(
-            listOf(QualityOption(DictationQuality.STANDARD, "small-q5", 181)),
-            optionsFor("ES", 5000L, available = setOf("SMALL-Q5", "PARAKEET-TDT-V3"))
+            listOf(QualityOption(DictationQuality.STANDARD, "parakeet-tdt-v3", 640)),
+            optionsFor("ES", 8000L, available = setOf("SMALL-Q5", "PARAKEET-TDT-V3"))
         )
     }
 
     @Test
     fun onlyAvailableModelKeysAreOffered() {
-        // Turbo models absent from the build: no HIGH card anywhere.
+        // Turbo models absent from the build: no HIGH card anywhere, and a sherpa build has no
+        // Global Mini to fall back to, so a European language has no option.
         val whisperPlusFlash = setOf("parakeet-110m-en", "small-q5")
         assertEquals(
             listOf(QualityOption(DictationQuality.STANDARD, "parakeet-110m-en", 130)),
             optionsFor("en", 8192L, whisperPlusFlash)
         )
-        assertEquals(
-            listOf(QualityOption(DictationQuality.STANDARD, "small-q5", 181)),
-            optionsFor("de", 8192L, whisperPlusFlash)
-        )
+        assertEquals(emptyList<QualityOption>(), optionsFor("de", 8192L, whisperPlusFlash))
     }
 
     @Test
@@ -149,75 +170,72 @@ class DictationSelectionTest {
 
     @Test
     fun defaultQualityFollowsTheLanguageAndRam() {
-        // English always defaults to STANDARD, even when HIGH exists.
-        ramSizes.forEach { ram ->
+        // English follows the recommendation: Flash (STANDARD) under 6 GB, Turbo (HIGH) from 6 GB.
+        listOf(0L, 3000L, 4096L, 5000L).forEach { ram ->
             assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage("en", ram, allFourKeys))
         }
-        // The 12 European languages: HIGH only when the HIGH option exists.
+        listOf(6144L, 8000L).forEach { ram ->
+            assertEquals(DictationQuality.HIGH, defaultQualityForLanguage("en", ram, allFourKeys))
+        }
+        // Without sherpa models English falls back to STANDARD (Global Mini).
+        assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage("en", 8000L, fossKeys))
+        // The 12 European languages: European Turbo is their one STANDARD option when it fits.
         for (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
             listOf(0L, 6144L, 8000L).forEach { ram ->
-                assertEquals(DictationQuality.HIGH, defaultQualityForLanguage(code, ram, allFourKeys))
-            }
-            listOf(4096L, 5000L).forEach { ram ->
                 assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage(code, ram, allFourKeys))
             }
-            assertNull(defaultQualityForLanguage(code, 3000L, allFourKeys))
+            listOf(3000L, 4096L, 5000L).forEach { ram ->
+                assertNull(defaultQualityForLanguage(code, ram, allFourKeys))
+            }
         }
-        // Global languages: always STANDARD when something fits.
+        // Global-Mini-only languages: nothing in the sherpa build, STANDARD without sherpa models.
         listOf("zh", "ja", "ko", "vi", "id").forEach { code ->
-            listOf(0L, 4096L, 5000L, 6144L, 8000L).forEach { ram ->
-                assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage(code, ram, allFourKeys))
+            ramSizes.forEach { ram ->
+                assertNull(defaultQualityForLanguage(code, ram, allFourKeys))
             }
-            assertNull(defaultQualityForLanguage(code, 3000L, allFourKeys))
+            listOf(0L, 4096L, 5000L, 6144L, 8000L).forEach { ram ->
+                assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage(code, ram, fossKeys))
+            }
         }
         assertNull(defaultQualityForLanguage("xx", 8192L, allFourKeys))
     }
 
     @Test
-    fun defaultQualityAgreesWithRecommendedModelForEveryVerifiedLanguageAndRam() {
+    fun defaultQualityResolvesToTheRecommendedModelForEveryOfferedLanguageAndRam() {
         for (code in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES) {
             for (ram in ramSizes) {
                 val options = qualityOptionsForLanguage(code, ram, allFourKeys)
-                val defaultQuality = defaultQualityForLanguage(code, ram, allFourKeys)
                 if (options.isNotEmpty()) {
-                    // With the full catalog offered, the default quality must resolve
-                    // to exactly the model the recommendation table names.
-                    val resolved = resolveModelKey(code, defaultQuality, ram, allFourKeys)
+                    // The default quality must resolve to exactly the recommended model, English included.
+                    val resolved = resolveModelKey(code, defaultQualityForLanguage(code, ram, allFourKeys), ram, allFourKeys)
                     assertEquals(
                         "language=$code ram=$ram",
-                        recommendedModelKeyForLanguage(code, ram),
+                        recommendedModelKeyForLanguage(code, ram, allFourKeys),
                         resolved
                     )
-                } else {
-                    // Options empty only when the recommended model itself does not fit.
-                    assertEquals("language=$code ram=$ram", 3000L, ram)
-                    assertFalse(code == "en")
-                    val recommended = recommendedModelKeyForLanguage(code, ram)
-                    assertTrue(recommended == "small-q5")
-                    assertTrue(modelRamNeedMb(recommended) > ram)
                 }
             }
         }
     }
 
-    private fun modelRamNeedMb(modelKey: String): Long =
-        if (modelKey == "small-q5") 4096L
-        else SherpaOnnxCatalog.specForKey(modelKey)?.ramRequirementMb ?: 0L
-
     // ---------------------------------------------------------------- resolve
 
     @Test
     fun resolveModelKeyUsesTheDefaultWhenQualityIsNull() {
-        assertEquals("parakeet-110m-en", resolveModelKey("en", null, 8192L, allFourKeys))
+        assertEquals("parakeet-tdt-v2", resolveModelKey("en", null, 8192L, allFourKeys))
+        assertEquals("parakeet-110m-en", resolveModelKey("en", null, 4096L, allFourKeys))
         assertEquals("parakeet-tdt-v3", resolveModelKey("de", null, 8192L, allFourKeys))
-        assertEquals("small-q5", resolveModelKey("de", null, 5000L, allFourKeys))
-        assertEquals("small-q5", resolveModelKey("zh", null, 8192L, allFourKeys))
+        assertNull(resolveModelKey("de", null, 5000L, allFourKeys))
+        assertNull(resolveModelKey("zh", null, 8192L, allFourKeys))
+        // Without sherpa models Global Mini is still the model.
+        assertEquals("small-q5", resolveModelKey("de", null, 5000L, fossKeys))
+        assertEquals("small-q5", resolveModelKey("zh", null, 8192L, fossKeys))
     }
 
     @Test
     fun resolveModelKeyFallsBackToTheOtherOptionWhenTheAskedOneIsUnavailable() {
-        // HIGH asked on a 4 GB phone: European Turbo does not fit -> Global Mini.
-        assertEquals("small-q5", resolveModelKey("de", DictationQuality.HIGH, 5000L, allFourKeys))
+        // HIGH asked for German: there is only European Turbo (STANDARD) -> that one.
+        assertEquals("parakeet-tdt-v3", resolveModelKey("de", DictationQuality.HIGH, 8192L, allFourKeys))
         // HIGH asked on a 3 GB English phone: English Turbo does not fit -> Flash.
         assertEquals("parakeet-110m-en", resolveModelKey("en", DictationQuality.HIGH, 3000L, allFourKeys))
         // STANDARD asked with Flash missing from the build -> the remaining option.
@@ -264,8 +282,8 @@ class DictationSelectionTest {
         val germanOptions = qualityOptionsForLanguage("de", 0L, allFourKeys)
         // The current model is not installed either: the first installed option wins.
         assertEquals(
-            "small-q5",
-            nextActiveModelKey("parakeet-110m-en", "parakeet-tdt-v3", setOf("small-q5"), germanOptions)
+            "parakeet-tdt-v3",
+            nextActiveModelKey("parakeet-110m-en", "parakeet-110m-en", setOf("parakeet-tdt-v3"), germanOptions)
         )
         // Nothing installed at all: null, never the stale current key.
         assertNull(nextActiveModelKey("parakeet-110m-en", "parakeet-tdt-v3", emptySet(), germanOptions))

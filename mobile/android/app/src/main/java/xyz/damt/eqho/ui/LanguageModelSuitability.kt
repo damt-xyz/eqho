@@ -135,14 +135,40 @@ fun isModelVisibleForLanguage(model: MobileModelInfo, languageCode: String): Boo
  * Listing rule for every model picker: a model visible for the current language is listed,
  * and an installed or currently active model is ALWAYS listed (whatever the language), so
  * upgrades never orphan an installed or in-use model from the UI.
+ *
+ * Exception (EQ-H7): in a build with sherpa models ([globalMiniOffered] false) Global Mini is
+ * never offered; it stays listed only while it is the active model, so nobody is orphaned.
  */
 fun isModelListedInUi(
     model: MobileModelInfo,
     languageCode: String,
     installed: Boolean,
-    isActive: Boolean
-): Boolean =
-    isModelVisibleForLanguage(model, languageCode) || installed || isActive
+    isActive: Boolean,
+    globalMiniOffered: Boolean = true
+): Boolean {
+    if (!globalMiniOffered && model.key.trim().lowercase(Locale.ROOT) == GLOBAL_MINI_KEY) return isActive
+    return isModelVisibleForLanguage(model, languageCode) || installed || isActive
+}
+
+/**
+ * The models a picker or a fallback may use: all of them, except that a build with sherpa
+ * models never offers Global Mini unless it is the active model ([activeModelKey]).
+ */
+fun offeredModels(models: List<MobileModelInfo>, activeModelKey: String): List<MobileModelInfo> {
+    if (isGlobalMiniOffered(models.map { it.key })) return models
+    val active = activeModelKey.trim().lowercase(Locale.ROOT)
+    return models.filter {
+        val key = it.key.trim().lowercase(Locale.ROOT)
+        key != GLOBAL_MINI_KEY || key == active
+    }
+}
+
+/**
+ * True when a model picker may offer Global Mini: only in a build without sherpa models
+ * (F-Droid). The Play build never offers it.
+ */
+fun isGlobalMiniOffered(availableModelKeys: Collection<String>): Boolean =
+    !buildHasSherpaModels(availableModelKeys)
 
 fun modelLanguageCountLabel(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
@@ -182,8 +208,42 @@ fun modelShortPerformanceCopy(modelKey: String): String = when (modelKey.trim().
     else -> "Offline speech model"
 }
 
-fun recommendedModelKeyForLanguage(languageCode: String, deviceRamMb: Long): String {
+/**
+ * English recommendation of a build with sherpa models (EQ-H7): English Flash on phones under
+ * 6 GB sold memory, English Turbo from 6 GB (the sold size must cover English Turbo's catalog
+ * RAM need, so a change of that constant moves this line with it). Unknown memory counts as 4 GB
+ * (`soldMemoryGb`), so it gets English Flash.
+ */
+private fun sherpaEnglishRecommendation(deviceRamMb: Long): String {
+    val turboNeedMb = SherpaOnnxCatalog.specForKey(SherpaOnnxCatalog.PARAKEET_TDT_V2)?.ramRequirementMb
+        ?: EqhoVerifiedCatalog.EUROPEAN_TURBO_MIN_RAM_MB
+    return if (fitsSoldMemory(soldMemoryGb(deviceRamMb), turboNeedMb)) {
+        SherpaOnnxCatalog.PARAKEET_TDT_V2
+    } else {
+        SherpaOnnxCatalog.PARAKEET_110M_EN
+    }
+}
+
+/**
+ * The model to recommend for a language. [availableModelKeys] is what the build offers: with
+ * sherpa models in it (Play) the answer is always a Parakeet model (English: Flash under 6 GB
+ * sold memory, Turbo from 6 GB; a European language: European Turbo; a language without a
+ * model yet: the English recommendation, since the language is not offered either). Without
+ * them (F-Droid, or the default empty list) the old rule holds and Global Mini is the fallback.
+ */
+fun recommendedModelKeyForLanguage(
+    languageCode: String,
+    deviceRamMb: Long,
+    availableModelKeys: Collection<String> = emptyList()
+): String {
     val code = languageCode.trim().lowercase(Locale.ROOT)
+    if (buildHasSherpaModels(availableModelKeys)) {
+        return if (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
+            SherpaOnnxCatalog.PARAKEET_TDT_V3
+        } else {
+            sherpaEnglishRecommendation(deviceRamMb)
+        }
+    }
     return when {
         code == "en" -> SherpaOnnxCatalog.PARAKEET_110M_EN
         code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES ->
@@ -192,9 +252,9 @@ fun recommendedModelKeyForLanguage(languageCode: String, deviceRamMb: Long): Str
             ) {
                 SherpaOnnxCatalog.PARAKEET_TDT_V3
             } else {
-                "small-q5"
+                GLOBAL_MINI_KEY
             }
-        else -> "small-q5"
+        else -> GLOBAL_MINI_KEY
     }
 }
 
@@ -248,14 +308,16 @@ fun normalizeToVerifiedLanguageCode(code: String): String {
 /**
  * Prune the raw model catalog down to the exact 4 verified mobile models:
  * Global Mini (Whisper) plus the three sherpa Parakeet models. Only the current
- * default model carries `recommended = true`; English Turbo is never recommended.
+ * default model carries `recommended = true`. Global Mini stays in the data (installed
+ * models, download states and saved settings still resolve it) but the pickers never offer
+ * it in a build with sherpa models (see [isModelListedInUi]).
  */
 fun curateVerifiedMobileModels(
     rawModels: List<MobileModelInfo>,
     deviceRamMb: Long,
     includeSherpaModels: Boolean = SherpaOnnxCatalog.isNativeLibraryPackaged()
 ): List<MobileModelInfo> {
-    val recKey = recommendedVerifiedModelKey(deviceRamMb)
+    val recKey = recommendedVerifiedModelKey(deviceRamMb, includeSherpaModels)
     val byKey = rawModels.associateBy { it.key.trim().lowercase(Locale.ROOT) }
 
     val curatedSpecs = listOf(
@@ -290,15 +352,24 @@ fun friendlyModelNameForKey(modelKey: String): String {
     SherpaOnnxCatalog.specForKey(key)?.let { return it.name }
     return when (key) {
         "small-q5" -> "Global Mini"
-        else -> modelKey.ifBlank { "Global Mini" }
+        else -> modelKey.ifBlank {
+            // A blank key means "the default": the recommended model, never Global Mini.
+            SherpaOnnxCatalog.specForKey(recommendedVerifiedModelKey(0L))?.name.orEmpty()
+        }
     }
 }
 
 /**
- * Default model when no dictation language is chosen: English Flash.
+ * Default model when no dictation language is chosen. In a build with sherpa models
+ * ([sherpaAvailable], the Play build) it is English Flash under 6 GB sold memory and English
+ * Turbo from 6 GB (EQ-H7: Global Mini is never the default there). Without sherpa models the
+ * answer is unchanged.
  */
-fun recommendedVerifiedModelKey(deviceRamMb: Long): String =
-    SherpaOnnxCatalog.PARAKEET_110M_EN
+fun recommendedVerifiedModelKey(
+    deviceRamMb: Long,
+    sherpaAvailable: Boolean = SherpaOnnxCatalog.isNativeLibraryPackaged()
+): String =
+    if (sherpaAvailable) sherpaEnglishRecommendation(deviceRamMb) else SherpaOnnxCatalog.PARAKEET_110M_EN
 
 /**
  * Migration for settings saved by older dev builds: a model key that is no longer in
@@ -317,11 +388,44 @@ fun migrateSavedModelKey(
     if (clean.isNotEmpty() && availableModelKeys.any { it.equals(clean, ignoreCase = true) }) {
         return clean
     }
-    val recommended = recommendedModelKeyForLanguage(languageCode, deviceRamMb)
+    val recommended = recommendedModelKeyForLanguage(languageCode, deviceRamMb, availableModelKeys)
     if (availableModelKeys.any { it.equals(recommended, ignoreCase = true) }) {
         return recommended
     }
     return availableModelKeys.firstOrNull() ?: recommended
+}
+
+/** The model and quality the startup switch moves the active model to. */
+data class ActiveModelSwitch(val modelKey: String, val quality: DictationQuality)
+
+/**
+ * Startup switch away from Global Mini (EQ-H7), a pure function. When the build has sherpa
+ * models, the saved active model is `small-q5` and a Parakeet model for the saved language is
+ * installed, the answer is the best such model (High before Standard; one the phone has the
+ * memory for and is not too slow for) with its quality. In every other case it is null and the
+ * setting is left alone: sherpa-less build, another active model, or no installed Parakeet
+ * model for the language (the phone keeps dictating with Global Mini until one is downloaded).
+ */
+fun startupSwitchFromGlobalMini(
+    activeModelKey: String,
+    languageCode: String,
+    installedKeys: Collection<String>,
+    availableModelKeys: Collection<String>,
+    deviceRamMb: Long,
+    phone: PhoneProfile? = null
+): ActiveModelSwitch? {
+    if (!buildHasSherpaModels(availableModelKeys)) return null
+    if (activeModelKey.trim().lowercase(Locale.ROOT) != GLOBAL_MINI_KEY) return null
+    val installed = installedKeys.map { it.trim().lowercase(Locale.ROOT) }.toSet()
+    val candidates = qualityOptionsForLanguage(languageCode, deviceRamMb, availableModelKeys)
+        .filter { option ->
+            val key = option.modelKey.trim().lowercase(Locale.ROOT)
+            key in installed && (phone == null || !isModelTooSlowForPhone(key, phone))
+        }
+    val best = candidates.firstOrNull { it.quality == DictationQuality.HIGH }
+        ?: candidates.firstOrNull()
+        ?: return null
+    return ActiveModelSwitch(best.modelKey, best.quality)
 }
 
 fun LanguageInfo.qualityTier(): LanguageQualityTier {
@@ -339,17 +443,26 @@ fun LanguageInfo.qualityTier(): LanguageQualityTier {
  * - Always restricts to the 18 verified dictation languages.
  * - On `< 4 GB` RAM phones, enforces English-only (`en`) so users on low-RAM phones never
  *   get pushed into heavy multilingual models or weak accuracy.
+ * - With [availableModelKeys] of a build with sherpa models (Play), only the languages that
+ *   have a model in that build are listed (Global Mini is gone, so ko, zh, ja, vi and id are
+ *   not). Without sherpa models in it (F-Droid, or the default null) nothing more is removed.
  */
 fun filterLanguagesForPicker(
     languages: List<LanguageInfo>,
     query: String,
-    deviceRamMb: Long = EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB
+    deviceRamMb: Long = EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB,
+    availableModelKeys: Collection<String>? = null
 ): List<LanguageInfo> {
     val curated = curateUltraCleanLanguages(languages)
-    val eligiblePool = if (isMultilingualRamEligible(deviceRamMb)) {
-        curated
+    val hasModel = if (availableModelKeys != null && buildHasSherpaModels(availableModelKeys)) {
+        curated.filter { qualityOptionsForLanguage(it.code, 0L, availableModelKeys).isNotEmpty() }
     } else {
-        curated.filter { it.code.equals("en", ignoreCase = true) }
+        curated
+    }
+    val eligiblePool = if (isMultilingualRamEligible(deviceRamMb)) {
+        hasModel
+    } else {
+        hasModel.filter { it.code.equals("en", ignoreCase = true) }
     }
 
     val q = query.trim().lowercase(Locale.ROOT)
@@ -364,10 +477,13 @@ fun filterLanguagesForPicker(
 
 /**
  * Honest model-language suitability evaluator matching Desktop 0.9.6 (`e85a7a0`).
+ * [availableModelKeys] is what the build offers; in a build with sherpa models the "switch to"
+ * advice names the language's real model instead of Global Mini (default: sherpa-less).
  */
 fun evaluateModelLanguageSuitability(
     language: LanguageInfo?,
-    model: MobileModelInfo?
+    model: MobileModelInfo?,
+    availableModelKeys: Collection<String> = emptyList()
 ): ModelLanguageWarning? {
     if (language == null || model == null) return null
 
@@ -375,23 +491,39 @@ fun evaluateModelLanguageSuitability(
     val isEnglish = code == "en"
     val modelKey = model.key.trim().lowercase(Locale.ROOT)
 
+    // In a build with sherpa models (Play) Global Mini does not exist as a way out: point to the
+    // model the language really has, or to nothing when it has none yet.
+    val sherpaBuild = buildHasSherpaModels(availableModelKeys)
+    val languageModelName = qualityOptionsForLanguage(code, 0L, availableModelKeys)
+        .firstOrNull()?.let { friendlyModelNameForKey(it.modelKey) }
+
     // 1. English-only model paired with a non-English language
     if (model.englishOnly && !isEnglish) {
+        val way = if (sherpaBuild) languageModelName else "Global Mini"
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "English-only model active",
-            body = "${model.name} only transcribes English. Switch to Global Mini for ${language.name}.",
-            suggestSwitchModel = true
+            body = if (way != null) {
+                "${model.name} only transcribes English. Switch to $way for ${language.name}."
+            } else {
+                "${model.name} only transcribes English."
+            },
+            suggestSwitchModel = way != null
         )
     }
 
     // 2. Legacy pruned tiny/base multilingual models still cached on upgrading phones
     if (modelKey == "tiny-q5" || modelKey == "base-q5") {
+        val way = if (sherpaBuild) languageModelName else "Global Mini"
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "Legacy model active",
-            body = "${model.name} was retired after accuracy testing. Switch to Global Mini for clean results.",
-            suggestSwitchModel = true
+            body = if (way != null) {
+                "${model.name} was retired after accuracy testing. Switch to $way for clean results."
+            } else {
+                "${model.name} was retired after accuracy testing."
+            },
+            suggestSwitchModel = way != null
         )
     }
 
@@ -407,11 +539,16 @@ fun evaluateModelLanguageSuitability(
 
     // 4. Parakeet v3 active with a language outside its 13 European languages
     if (modelKey == SherpaOnnxCatalog.PARAKEET_TDT_V3 && code !in SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES) {
+        val way = if (sherpaBuild) languageModelName else "Global Mini"
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "Language not supported by this model",
-            body = "${model.name} only transcribes its European languages. Switch to Global Mini for ${language.name}.",
-            suggestSwitchModel = true
+            body = if (way != null) {
+                "${model.name} only transcribes its European languages. Switch to $way for ${language.name}."
+            } else {
+                "${model.name} only transcribes its European languages."
+            },
+            suggestSwitchModel = way != null
         )
     }
 

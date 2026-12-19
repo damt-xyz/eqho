@@ -2,6 +2,7 @@ package xyz.damt.eqho.ui
 
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,7 +41,11 @@ class DeviceMemoryTest {
         val ram = soldMemoryMb(3_700L)
         assertEquals(4096L, ram)
         assertEquals("small-q5", recommendedModelKeyForLanguage("de", ram))
-        assertEquals("small-q5", resolveModelKey("de", null, ram, setOf("small-q5", "parakeet-tdt-v3")))
+        // Build without sherpa models (F-Droid): Global Mini runs on a 4 GB phone.
+        assertEquals("small-q5", resolveModelKey("de", null, ram, setOf("small-q5")))
+        // Play build: Global Mini is gone and European Turbo needs 6 GB, so German has no model.
+        assertNull(resolveModelKey("de", null, ram, setOf("small-q5", "parakeet-tdt-v3")))
+        assertEquals("parakeet-110m-en", recommendedVerifiedModelKey(ram, sherpaAvailable = true))
         assertFalse(qualityOptionsForLanguage("en", ram, setOf("parakeet-110m-en", "parakeet-tdt-v2")).any { it.modelKey == "parakeet-tdt-v2" })
         assertTrue(isMultilingualRamEligible(ram))
     }

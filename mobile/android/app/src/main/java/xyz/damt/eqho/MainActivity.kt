@@ -64,7 +64,9 @@ import xyz.damt.eqho.ui.hardwareTierForRam
 import xyz.damt.eqho.ui.migrateSavedModelKey
 import xyz.damt.eqho.ui.normalizeToVerifiedLanguageCode
 import xyz.damt.eqho.ui.readDeviceRamMb
+import xyz.damt.eqho.ui.readPhoneProfile
 import xyz.damt.eqho.ui.readSoldRamMb
+import xyz.damt.eqho.ui.startupSwitchFromGlobalMini
 
 /**
  * Decides whether the onboarding guide opens automatically. The guide auto-opens only
@@ -273,6 +275,22 @@ class MainActivity : ComponentActivity() {
             )
             if (!migratedModelKey.equals(initialSettings.activeModelKey, ignoreCase = true)) {
                 preferencesStore.updateSettings { it.copy(activeModelKey = migratedModelKey) }
+            }
+        }
+
+        // Global Mini is no longer offered in a build with sherpa models (EQ-H7): a phone still
+        // set to it moves to the best installed Parakeet model for its language. With none
+        // installed the setting stays and Global Mini keeps dictating until one is downloaded.
+        startupSwitchFromGlobalMini(
+            activeModelKey = preferencesStore.settings.value.activeModelKey,
+            languageCode = normalizedLang,
+            installedKeys = modelDownloadManager.installedModels(models).map { it.key },
+            availableModelKeys = models.map { it.key },
+            deviceRamMb = deviceRamMb,
+            phone = readPhoneProfile(deviceRamMb)
+        )?.let { switch ->
+            preferencesStore.updateSettings {
+                it.copy(activeModelKey = switch.modelKey, dictationQuality = switch.quality.name)
             }
         }
 

@@ -140,7 +140,8 @@ fun DictateTab(
     }
 
     val effectiveModelKey = settings.activeModelKey.ifBlank { recommendedModelKey }
-    val activeModel = models.firstOrNull { it.key == effectiveModelKey } ?: models.firstOrNull()
+    val activeModel = models.firstOrNull { it.key == effectiveModelKey }
+        ?: offeredModels(models, effectiveModelKey).firstOrNull()
     val anyModelInstalled = models.any {
         downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED
     }
@@ -162,8 +163,8 @@ fun DictateTab(
         }
     }
     val selectedLanguageName = selectedLanguage?.name ?: settings.selectedLanguageCode.uppercase(Locale.ROOT)
-    val suitabilityWarning = remember(selectedLanguage, activeModel) {
-        evaluateModelLanguageSuitability(selectedLanguage, activeModel)
+    val suitabilityWarning = remember(selectedLanguage, activeModel, models) {
+        evaluateModelLanguageSuitability(selectedLanguage, activeModel, models.map { it.key })
     }
 
     val floatingToggleChecked = isOverlayRunning ||
@@ -547,6 +548,7 @@ fun DictateTab(
             currentCode = settings.selectedLanguageCode,
             deviceRamMb = deviceRamMb,
             languages = languages,
+            availableModelKeys = models.map { it.key },
             onSelectLanguage = { code ->
                 onSelectLanguage(code)
                 showLanguageDialog = false
@@ -562,15 +564,6 @@ fun DictateTab(
             deviceRamMb = deviceRamMb,
             models = models,
             downloadStates = downloadStates,
-            onSelectInstalledModel = { key ->
-                onUpdateSettings { it.copy(activeModelKey = key) }
-                showModelDialog = false
-            },
-            onDownloadAndSelectModel = { model ->
-                onUpdateSettings { it.copy(activeModelKey = model.key) }
-                onDownloadModel(model)
-                showModelDialog = false
-            },
             onManageModels = {
                 showModelDialog = false
                 onNavigateToTab(DashboardTab.MODELS)
@@ -587,26 +580,27 @@ private fun ModelSelectorDialog(
     deviceRamMb: Long,
     models: List<MobileModelInfo>,
     downloadStates: Map<String, ModelDownloadProgress>,
-    onSelectInstalledModel: (String) -> Unit,
-    onDownloadAndSelectModel: (MobileModelInfo) -> Unit,
     onManageModels: () -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val recommendedKey = remember(selectedLanguageCode, deviceRamMb) {
-        recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb)
+    val availableKeys = remember(models) { models.map { it.key } }
+    val recommendedKey = remember(selectedLanguageCode, deviceRamMb, availableKeys) {
+        recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb, availableKeys)
     }
     // Visible for the selected language, plus installed and active models are ALWAYS listed,
     // whatever the language, so an upgrade never orphans them.
+    // Global Mini is never offered in a build with sherpa models (only while it is the active one).
     val visibleModels = remember(models, selectedLanguageCode, downloadStates, currentModelKey) {
         models.filter {
             isModelListedInUi(
                 model = it,
                 languageCode = selectedLanguageCode,
                 installed = downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED,
-                isActive = it.key == currentModelKey
+                isActive = it.key == currentModelKey,
+                globalMiniOffered = isGlobalMiniOffered(availableKeys)
             )
         }
     }
@@ -651,13 +645,11 @@ private fun ModelSelectorDialog(
                             .clip(rowShape)
                             .background(if (isSelected) colors.surfaceTertiary else colors.canvas)
                             .border(0.8.dp, borderCol, rowShape)
+                            // The Language tab owns the choice of the model (it makes the model of the
+                            // chosen language and quality the active one), so a row opens it.
                             .clickable {
                                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                if (isInstalled) {
-                                    onSelectInstalledModel(model.key)
-                                } else if (!isDownloading) {
-                                    onDownloadAndSelectModel(model)
-                                }
+                                onManageModels()
                             }
                             .padding(horizontal = 12.dp, vertical = 11.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -692,9 +684,7 @@ private fun ModelSelectorDialog(
 
                         when {
                             isSelected && isInstalled -> EqhoCheckIcon(tint = colors.accentLine, size = 17.dp)
-                            isInstalled -> Text("Use", color = colors.accentLine, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                             isDownloading -> Text("Downloading…", color = colors.textMuted, fontSize = 11.sp)
-                            else -> EqhoDownloadIcon(tint = colors.textMuted, size = 17.dp)
                         }
                     }
                 }
@@ -718,18 +708,24 @@ private fun LanguageSelectorDialog(
     currentCode: String,
     deviceRamMb: Long,
     languages: List<LanguageInfo>,
+    availableModelKeys: List<String>,
     onSelectLanguage: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
     var query by remember { mutableStateOf("") }
     val multilingualEligible = remember(deviceRamMb) { isMultilingualRamEligible(deviceRamMb) }
-    val filtered = remember(query, languages, deviceRamMb) {
+    val filtered = remember(query, languages, deviceRamMb, availableModelKeys) {
         filterLanguagesForPicker(
             languages = languages,
             query = query,
-            deviceRamMb = deviceRamMb
+            deviceRamMb = deviceRamMb,
+            availableModelKeys = availableModelKeys
         )
+    }
+    // The real count of languages this build offers, never a fixed number.
+    val offeredLanguageCount = remember(languages, deviceRamMb, availableModelKeys) {
+        filterLanguagesForPicker(languages, "", deviceRamMb, availableModelKeys).size
     }
 
     AlertDialog(
@@ -747,7 +743,7 @@ private fun LanguageSelectorDialog(
                 )
                 Text(
                     text = if (multilingualEligible) {
-                        "${EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size} verified languages"
+                        "$offeredLanguageCount verified languages"
                     } else {
                         "English only (< 4 GB RAM)"
                     },
