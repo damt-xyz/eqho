@@ -156,18 +156,24 @@ fun resolveModelKey(
 }
 
 /**
- * The next model to keep dictating with: [resolvedKey] when it is installed,
- * otherwise the current one stays active until the new model has finished
- * downloading.
+ * The next model to keep dictating with. It is always an installed model, or
+ * null when none is: [resolvedKey] when it is installed, otherwise the current
+ * one while it is still installed (dictation keeps working until the new model
+ * has finished downloading), otherwise the first installed option of
+ * [languageOptions] (the language's quality options, best first), otherwise null.
  */
 fun nextActiveModelKey(
     currentActiveKey: String,
     resolvedKey: String?,
-    installedKeys: Collection<String>
-): String {
-    val resolved = resolvedKey?.trim()?.lowercase(Locale.ROOT) ?: return currentActiveKey
+    installedKeys: Collection<String>,
+    languageOptions: List<QualityOption> = emptyList()
+): String? {
     val installed = installedKeys.map { it.trim().lowercase(Locale.ROOT) }.toSet()
-    return if (resolved in installed) resolved else currentActiveKey
+    val resolved = resolvedKey?.trim()?.lowercase(Locale.ROOT)
+    if (resolved != null && resolved in installed) return resolved
+    val current = currentActiveKey.trim().lowercase(Locale.ROOT)
+    if (current.isNotEmpty() && current in installed) return currentActiveKey.trim()
+    return languageOptions.firstOrNull { it.modelKey.trim().lowercase(Locale.ROOT) in installed }?.modelKey
 }
 
 /** True when a resolved model still has to be downloaded; null/installed means no. */
@@ -175,56 +181,6 @@ fun needsDownload(resolvedKey: String?, installedKeys: Collection<String>): Bool
     val resolved = resolvedKey?.trim()?.lowercase(Locale.ROOT) ?: return false
     val installed = installedKeys.map { it.trim().lowercase(Locale.ROOT) }.toSet()
     return resolved !in installed
-}
-
-enum class LanguageQualityWord {
-    EXCELLENT,
-    VERY_GOOD,
-    GOOD,
-    BASIC
-}
-
-/**
- * Clean word error rate (percent wrong) per verified dictation language, measured
- * on FLEURS, 60 clips, on 2026-12-18 (the model measured for that language is the
- * one behind its quality options: English Turbo for `en`, European Turbo for the
- * 12 non-English European languages and `fi`, Global Mini for the rest).
- * Bands: Excellent up to 6%, Very good up to 12%, Good up to 16%, Basic above 16%.
- */
-private val LANGUAGE_CLEAN_WER: Map<String, Double> = mapOf(
-    "en" to 4.8,
-    "es" to 3.7,
-    "de" to 5.3,
-    "it" to 2.5,
-    "pt" to 4.7,
-    "fr" to 5.3,
-    "ru" to 6.7,
-    "nl" to 8.1,
-    "pl" to 9.6,
-    "uk" to 6.7,
-    "sk" to 10.0,
-    "bg" to 12.0,
-    "fi" to 13.3,
-    "zh" to 12.7,
-    "ja" to 14.8,
-    "ko" to 7.1,
-    "vi" to 24.5,
-    "id" to 19.1
-)
-
-/**
- * The quality word shown next to a language, derived from its measured clean
- * word error rate (see [LANGUAGE_CLEAN_WER]). Null for a language that is not
- * verified.
- */
-fun languageQualityWord(languageCode: String): LanguageQualityWord? {
-    val wer = LANGUAGE_CLEAN_WER[languageCode.trim().lowercase(Locale.ROOT)] ?: return null
-    return when {
-        wer <= 6.0 -> LanguageQualityWord.EXCELLENT
-        wer <= 12.0 -> LanguageQualityWord.VERY_GOOD
-        wer <= 16.0 -> LanguageQualityWord.GOOD
-        else -> LanguageQualityWord.BASIC
-    }
 }
 
 /** Plain-words label for the "On this phone" list; unknown keys are returned as-is. */

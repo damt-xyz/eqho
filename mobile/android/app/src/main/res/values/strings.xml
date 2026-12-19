@@ -57,4 +57,71 @@
     <string name="onboarding_try_subtitle_1">Three quick&#160;steps.</string>
     <string name="onboarding_stats_title_1">Help make Eqho&#160;better</string>
     <string name="onboarding_stats_subtitle_1">Optional, anonymous, and off until you say&#160;yes.</string>
+
+    <!-- EQ-H2B: Language tab (number and unit are joined with a non-breaking space) -->
+    <string name="tab_language">Language</string>
+    <string name="lt_label_language">Dictation language</string>
+    <string name="lt_label_quality">Quality</string>
+    <string name="lt_label_downloaded">Downloaded</string>
+    <string name="lt_quality_standard">Standard</string>
+    <string name="lt_quality_high">High quality</string>
+    <string name="lt_desc_standard_english">Fast and small</string>
+    <string name="lt_desc_standard_other">Smaller file</string>
+    <string name="lt_desc_high">Most accurate</string>
+    <string name="lt_card_in_use">In use</string>
+    <string name="lt_card_downloaded">Downloaded</string>
+    <string name="lt_size_mb">%1$d\u00A0MB</string>
+    <string name="lt_needs_ram">Needs %1$d\u00A0GB RAM</string>
+
+    <string name="lt_card_cd_in_use">%1$s, in use</string>
+    <string name="lt_card_cd_downloading">%1$s, downloading, %2$d percent</string>
+    <string name="lt_card_cd_not_downloaded">%1$s, not downloaded, %2$d\u00A0MB</string>
+    <string name="lt_card_cd_chosen_not_downloaded">%1$s, chosen, not downloaded, %2$d\u00A0MB</string>
+    <string name="lt_card_cd_downloaded">%1$s, downloaded</string>
+    <string name="lt_card_cd_needs_ram">%1$s, needs %2$d\u00A0GB of RAM</string>
+    <string name="lt_card_cd_no_storage">%1$s, not enough storage</string>
+    <string name="lt_card_cd_slow">%1$s, too slow for this phone</string>
+    <string name="lt_card_cd_stopped">%1$s, download stopped</string>
+    <string name="lt_card_download_action">Download %1$s</string>
+    <string name="lt_ring_downloading_cd">Downloading, %1$d percent</string>
+
+    <string name="lt_notice_close">Close</string>
+    <string name="lt_notice_need_title">%1$s needs a download</string>
+    <string name="lt_notice_need_body1">Tap the download button on the card.</string>
+    <string name="lt_notice_need_body2">Or tap Download below.</string>
+    <string name="lt_notice_need_action">Download</string>
+    <string name="lt_notice_busy_title">Downloading %1$s</string>
+    <string name="lt_notice_busy_body1">%1$d\u00A0MB of %2$d\u00A0MB</string>
+    <string name="lt_notice_busy_body2">Keeps going if you leave the app.</string>
+    <string name="lt_notice_busy_action">Cancel</string>
+    <string name="lt_notice_space_title">%1$s needs storage</string>
+    <string name="lt_notice_space_body1">It needs %1$d\u00A0MB of free storage.</string>
+    <string name="lt_notice_space_body2">This phone has %1$d\u00A0MB free.</string>
+    <string name="lt_notice_space_action">Free up space</string>
+    <string name="lt_notice_ram_title">%1$s needs more RAM</string>
+    <string name="lt_notice_ram_body1">It needs a phone with %1$d\u00A0GB of RAM.</string>
+    <string name="lt_notice_ram_body2">This phone has %1$d\u00A0GB of RAM.</string>
+    <string name="lt_notice_ready_title">%1$s is ready</string>
+    <string name="lt_notice_ready_body">Works offline.</string>
+    <string name="lt_notice_slow_title">%1$s is slow on this phone</string>
+    <string name="lt_notice_slow_body1">This phone is too slow for it.</string>
+    <string name="lt_notice_slow_body2">%1$s works well here.</string>
+    <string name="lt_notice_stopped_title">%1$s download stopped</string>
+    <string name="lt_notice_stopped_body">Check the connection.</string>
+    <string name="lt_notice_stopped_action">Try again</string>
+
+    <string name="lt_language_box_cd">Dictation language, %1$s. Tap to change.</string>
+    <string name="lt_language_search_hint">Search languages</string>
+    <string name="lt_language_search_clear">Clear search</string>
+    <string name="lt_language_row_current_cd">%1$s, current language</string>
+    <string name="lt_language_row_needs_ram_cd">%1$s, needs %2$d\u00A0GB of RAM</string>
+
+    <string name="lt_downloaded_remove">Remove</string>
+    <string name="lt_downloaded_remove_cd">Remove %1$s</string>
+    <string name="lt_downloaded_details_cd">Details of %1$s</string>
+    <string name="lt_downloaded_more_details">More details</string>
+    <string name="lt_delete_title">Delete %1$s?</string>
+    <string name="lt_delete_body">Frees %1$d\u00A0MB on this device.</string>
+    <string name="lt_delete_confirm">Delete</string>
+    <string name="lt_delete_cancel">Cancel</string>
 </resources>

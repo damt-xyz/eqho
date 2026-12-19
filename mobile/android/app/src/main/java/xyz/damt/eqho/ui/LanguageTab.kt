@@ -1,0 +1,670 @@
+package xyz.damt.eqho.ui
+
+import android.content.Context
+import android.content.ContextWrapper
+import android.content.Intent
+import android.provider.Settings
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import xyz.damt.eqho.BuildConfig
+import xyz.damt.eqho.R
+import xyz.damt.eqho.data.EqhoSettings
+import xyz.damt.eqho.engine.LanguageInfo
+import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.models.ModelDownloadProgress
+import xyz.damt.eqho.models.ModelDownloadStatus
+import xyz.damt.eqho.theme.languageTabColors
+
+private const val BYTES_PER_MB = 1024L * 1024L
+
+/**
+ * The Language tab (owner-approved design v19, 2026-12-18; replaces the Models tab): the
+ * dictation language, the quality cards of that language, the temporary notification box and
+ * the list of downloaded models. Choosing a language or quality stores `dictationQuality`;
+ * nothing downloads by itself.
+ */
+@Composable
+fun LanguageTab(
+    settings: EqhoSettings,
+    deviceRamMb: Long,
+    phone: PhoneProfile,
+    languages: List<LanguageInfo>,
+    models: List<MobileModelInfo>,
+    recommendedModelKey: String,
+    downloadStates: Map<String, ModelDownloadProgress>,
+    readyModelKey: String?,
+    onReadyShown: () -> Unit,
+    onUpdateSettings: ((EqhoSettings) -> EqhoSettings) -> Unit,
+    onSelectLanguage: (String) -> Unit,
+    onDownloadModel: (MobileModelInfo) -> Unit,
+    onCancelDownload: (MobileModelInfo) -> Unit,
+    onDeleteModel: (MobileModelInfo) -> Unit
+) {
+    val c = languageTabColors()
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    val fontScale = LocalDensity.current.fontScale
+
+    // Never the raw memory reading: the sold size (a 3.7 GB reading is a 4 GB phone).
+    val soldGb = remember(deviceRamMb) { soldMemoryGb(deviceRamMb) }
+    val availableKeys = remember(models) { models.map { it.key } }
+    val ramNeedMbByKey = remember(models) { models.associate { it.key to it.ramRequirementMb } }
+    val curatedLanguages = remember(languages) { curateUltraCleanLanguages(languages) }
+    val installedKeys = remember(downloadStates) {
+        downloadStates.filterValues { it.status == ModelDownloadStatus.INSTALLED }.keys
+    }
+    val activeKey = settings.activeModelKey.ifBlank { recommendedModelKey }
+
+    // Free storage and the animation scale are re-read whenever the app comes back to the front
+    // (for example after "Free up space") and when the download states change.
+    var resumeTick by remember { mutableIntStateOf(0) }
+    var freeBytes by remember { mutableLongStateOf(readFreeStorageBytes(context)) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumeTick++
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+    LaunchedEffect(resumeTick, downloadStates) { freeBytes = readFreeStorageBytes(context) }
+    val animationsOn = remember(resumeTick) {
+        animationsEnabledFor(
+            Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        )
+    }
+
+    // Debug builds only: the owner's phone test can force every state with the intent extra.
+    val debugOverride = if (BuildConfig.DEBUG) {
+        parseDebugState(
+            raw = context.findActivity()?.intent?.getStringExtra(DEBUG_STATE_EXTRA),
+            isDebugBuild = true
+        )
+    } else {
+        null
+    }
+
+    val state = resolveLanguageTab(
+        LanguageTabInput(
+            languageCode = settings.selectedLanguageCode,
+            storedQuality = settings.dictationQuality,
+            availableModelKeys = availableKeys,
+            installedKeys = installedKeys,
+            downloads = downloadStates,
+            freeStorageBytes = freeBytes,
+            soldMemoryGb = soldGb,
+            cpuCores = phone.cpuCores,
+            maxCpuMhz = phone.maxCpuMhz,
+            ramNeedMbByKey = ramNeedMbByKey,
+            activeKey = activeKey,
+            readyKey = readyModelKey,
+            debug = debugOverride
+        )
+    )
+
+    // The box the user closed stays closed until another card (or language) is chosen.
+    var dismissedNoticeKey by remember { mutableStateOf<String?>(null) }
+    val noticeKey = state.notice?.let { "${state.chosen?.option?.modelKey}/${it.name}" }
+    val noticeVisible = state.notice != null && noticeKey != dismissedNoticeKey
+    var showLanguageSheet by remember { mutableStateOf(false) }
+    var modelPendingDelete by remember { mutableStateOf<MobileModelInfo?>(null) }
+    var detailsOpenKey by remember { mutableStateOf<String?>(null) }
+
+    // The "ready" box is shown once: it is consumed when the tab is left.
+    val latestOnReadyShown by rememberUpdatedState(onReadyShown)
+    var readySeen by remember { mutableStateOf(false) }
+    LaunchedEffect(noticeVisible, state.notice) {
+        if (noticeVisible && state.notice == NoticeKind.READY) readySeen = true
+    }
+    DisposableEffect(Unit) {
+        onDispose { if (readySeen) latestOnReadyShown() }
+    }
+
+    fun commitChoice(option: QualityOption, options: List<QualityOption>) {
+        dismissedNoticeKey = null
+        onReadyShown()
+        // A model this phone must not use (memory or speed) is only chosen, never made active.
+        val blocked = modelBlockedReason(option.modelKey, ramNeedMbByKey[option.modelKey] ?: 0L, phone) != null
+        onUpdateSettings { s ->
+            val current = s.activeModelKey.ifBlank { recommendedModelKey }
+            val next = if (blocked) null else nextActiveModelKey(current, option.modelKey, installedKeys, options)
+            val withQuality = s.copy(dictationQuality = option.quality.name)
+            if (next != null && next != current) withQuality.copy(activeModelKey = next) else withQuality
+        }
+    }
+
+    fun chooseCard(card: CardUi) {
+        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+        commitChoice(card.option, state.cards.map { it.option })
+    }
+
+    fun chooseLanguage(code: String) {
+        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+        onSelectLanguage(code)
+        val options = qualityOptionsForLanguage(code, 0L, availableKeys)
+        // A language starts on its default quality.
+        val option = chosenOptionFor(code, "", soldGb * 1024L, availableKeys, ramNeedMbByKey, phone)
+        if (option != null) commitChoice(option, options) else dismissedNoticeKey = null
+    }
+
+    fun startDownload(card: CardUi) {
+        val model = models.firstOrNull { it.key == card.option.modelKey } ?: return
+        // A blocked model (memory or speed) is never downloaded.
+        if (modelBlockedReason(model.key, model.ramRequirementMb, phone) != null) return
+        val free = readFreeStorageBytes(context)
+        freeBytes = free
+        // Not enough storage: the storage box shows instead and nothing is started.
+        if (free >= 0L && free < model.sizeMb * BYTES_PER_MB) return
+        dismissedNoticeKey = null
+        onDownloadModel(model)
+    }
+
+    fun runNoticeAction() {
+        val chosen = state.chosen ?: return
+        val model = models.firstOrNull { it.key == chosen.option.modelKey }
+        when (state.notice) {
+            NoticeKind.NEED_DOWNLOAD, NoticeKind.STOPPED -> startDownload(chosen)
+            NoticeKind.DOWNLOADING -> model?.let(onCancelDownload)
+            NoticeKind.STORAGE -> openStorageSettings(context)
+            else -> Unit
+        }
+    }
+
+    val selectedLanguage = curatedLanguages.firstOrNull {
+        it.code.equals(settings.selectedLanguageCode, ignoreCase = true)
+    }
+    val ownName = languageOwnName(
+        settings.selectedLanguageCode,
+        selectedLanguage?.name ?: EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[settings.selectedLanguageCode].orEmpty()
+    )
+    val englishName = selectedLanguage?.name?.takeIf { it.isNotBlank() && !it.equals(ownName, ignoreCase = true) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(c.page)
+            .verticalScroll(rememberScrollState())
+            .padding(start = 16.dp, end = 16.dp, top = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        LanguageTabLabel(text = stringResource(R.string.lt_label_language))
+        LanguageBox(
+            ownName = ownName,
+            englishName = englishName,
+            onClick = { showLanguageSheet = true }
+        )
+
+        if (state.cards.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            LanguageTabLabel(text = stringResource(R.string.lt_label_quality))
+            // Fixed card height (scaled with the font) so both cards line up without intrinsic measuring.
+            val cardHeight = 120.dp * fontScale.coerceIn(1f, 1.6f)
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                state.cards.forEach { card ->
+                    val isHigh = card.option.quality == DictationQuality.HIGH
+                    QualityCard(
+                        card = card,
+                        title = stringResource(
+                            if (isHigh) R.string.lt_quality_high else R.string.lt_quality_standard
+                        ),
+                        description = stringResource(
+                            when {
+                                isHigh -> R.string.lt_desc_high
+                                settings.selectedLanguageCode.equals("en", ignoreCase = true) ->
+                                    R.string.lt_desc_standard_english
+                                else -> R.string.lt_desc_standard_other
+                            }
+                        ),
+                        height = cardHeight,
+                        animationsOn = animationsOn,
+                        onChoose = { chooseCard(card) },
+                        onDownload = { startDownload(card) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                // NEEDS-REVIEW: the one-card layout is not drawn yet; one card keeps the
+                // two-card width in the left column and the right column stays empty.
+                if (state.cards.size == 1) {
+                    Spacer(modifier = Modifier.weight(1f))
+                }
+            }
+        }
+
+        val notice = state.notice
+        val chosenCard = state.chosen
+        if (notice != null && chosenCard != null && noticeVisible) {
+            val isHigh = chosenCard.option.quality == DictationQuality.HIGH
+            val cardName = stringResource(if (isHigh) R.string.lt_quality_high else R.string.lt_quality_standard)
+            Spacer(modifier = Modifier.height(2.dp))
+            NoticeBox(
+                kind = notice,
+                data = state.noticeData,
+                cardName = cardName,
+                standardName = stringResource(R.string.lt_quality_standard),
+                onClose = {
+                    dismissedNoticeKey = noticeKey
+                    if (notice == NoticeKind.READY) onReadyShown()
+                },
+                onAction = { runNoticeAction() }
+            )
+        }
+
+        val installedModels = models.filter { it.key in installedKeys }
+        if (installedModels.isNotEmpty()) {
+            Spacer(modifier = Modifier.height(6.dp))
+            LanguageTabLabel(text = stringResource(R.string.lt_label_downloaded))
+            installedModels.forEach { model ->
+                DownloadedRow(
+                    model = model,
+                    detailsOpen = detailsOpenKey == model.key,
+                    onToggleDetails = {
+                        detailsOpenKey = if (detailsOpenKey == model.key) null else model.key
+                    },
+                    onRemove = { modelPendingDelete = model }
+                )
+            }
+        }
+
+        // Scroll clearance so the last row clears the floating bottom nav pill.
+        Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))
+    }
+
+    if (showLanguageSheet) {
+        LanguageSheet(
+            rows = buildLanguageRows(curatedLanguages, availableKeys, ramNeedMbByKey, soldGb),
+            currentCode = settings.selectedLanguageCode,
+            onSelect = { code ->
+                showLanguageSheet = false
+                chooseLanguage(code)
+            },
+            onDismiss = { showLanguageSheet = false }
+        )
+    }
+
+    val pending = modelPendingDelete
+    if (pending != null) {
+        AlertDialog(
+            onDismissRequest = { modelPendingDelete = null },
+            containerColor = c.surface,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(12.dp),
+            title = {
+                Text(
+                    text = stringResource(R.string.lt_delete_title, pending.name),
+                    color = c.text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = stringResource(R.string.lt_delete_body, pending.sizeMb.toInt()),
+                    color = c.muted,
+                    fontSize = 13.sp
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { modelPendingDelete = null }) {
+                    Text(stringResource(R.string.lt_delete_cancel), color = c.muted, fontSize = 13.sp)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeleteModel(pending)
+                        modelPendingDelete = null
+                    }
+                ) {
+                    Text(
+                        text = stringResource(R.string.lt_delete_confirm),
+                        color = c.blue,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        )
+    }
+}
+
+private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
+    is ComponentActivity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
+}
+
+private fun openStorageSettings(context: Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_INTERNAL_STORAGE_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+    }.onFailure {
+        runCatching {
+            context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }
+    }
+}
+
+/** The language box: own name (24 sp semibold) + English name (13 sp muted, only when different) + caret. */
+@Composable
+private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Unit) {
+    val c = languageTabColors()
+    val shape = RoundedCornerShape(14.dp)
+    val cd = stringResource(R.string.lt_language_box_cd, englishName?.let { "$ownName, $it" } ?: ownName)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 60.dp)
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.hairline, shape)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = cd }
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = buildAnnotatedString {
+                append(ownName)
+                if (englishName != null) {
+                    withStyle(SpanStyle(color = c.muted, fontSize = 13.sp, fontWeight = FontWeight.Normal)) {
+                        append("  ")
+                        append(englishName)
+                    }
+                }
+            },
+            color = c.text,
+            fontSize = 24.sp,
+            lineHeight = 30.sp,
+            fontWeight = FontWeight.SemiBold,
+            style = TextStyle(lineBreak = LineBreak.Paragraph),
+            modifier = Modifier.weight(1f)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        PhIcon(glyph = PhosphorGlyph.CARET_DOWN, tint = c.muted, size = 20.dp)
+    }
+}
+
+/** One row of the "Downloaded" list: name, size, details (i) and Remove. */
+@Composable
+private fun DownloadedRow(
+    model: MobileModelInfo,
+    detailsOpen: Boolean,
+    onToggleDetails: () -> Unit,
+    onRemove: () -> Unit
+) {
+    val c = languageTabColors()
+    val shape = RoundedCornerShape(14.dp)
+    val label = installedModelLabel(model.key)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(c.surface)
+            .border(1.dp, c.hairline, shape)
+            .padding(start = 14.dp, end = 4.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 48.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                color = c.text,
+                fontSize = 15.sp,
+                lineHeight = 20.sp,
+                style = TextStyle(lineBreak = LineBreak.Paragraph),
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(vertical = 8.dp)
+            )
+            Text(
+                text = stringResource(R.string.lt_size_mb, model.sizeMb.toInt()),
+                color = c.muted,
+                fontSize = 12.5.sp,
+                modifier = Modifier.padding(start = 8.dp)
+            )
+            ModelInfoButton(
+                isOpen = detailsOpen,
+                contentDescription = stringResource(R.string.lt_downloaded_details_cd, label),
+                onClick = onToggleDetails
+            )
+            val removeCd = stringResource(R.string.lt_downloaded_remove_cd, label)
+            Box(
+                modifier = Modifier
+                    .heightIn(min = 48.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(role = Role.Button, onClick = onRemove)
+                    .semantics { contentDescription = removeCd }
+                    .padding(horizontal = 8.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.lt_downloaded_remove),
+                    color = c.muted,
+                    fontSize = 12.5.sp
+                )
+            }
+        }
+        if (detailsOpen) {
+            ModelDetailsPanel(model = model, modifier = Modifier.padding(start = 0.dp, end = 10.dp, bottom = 4.dp))
+        }
+    }
+}
+
+/**
+ * The language sheet. Deliberately simple (nothing else is designed): a search field, then one
+ * row per supported language with its own name and English name. The current language shows
+ * the blue check-circle; a language this phone cannot run is dimmed and says `Needs N GB RAM`.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun LanguageSheet(
+    rows: List<LanguageRow>,
+    currentCode: String,
+    onSelect: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val c = languageTabColors()
+    var query by remember { mutableStateOf("") }
+    val shown = remember(rows, query) { filterLanguageRows(rows, query) }
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        containerColor = c.surface,
+        contentColor = c.text,
+        tonalElevation = 0.dp,
+        scrimColor = Color.Black.copy(alpha = 0.55f),
+        shape = RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp)
+        ) {
+            LanguageSearchField(query = query, onQueryChange = { query = it })
+            Spacer(modifier = Modifier.height(6.dp))
+            LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
+                items(shown, key = { it.code }) { row ->
+                    LanguageSheetRow(
+                        row = row,
+                        isCurrent = row.code.equals(currentCode, ignoreCase = true),
+                        onSelect = { onSelect(row.code) }
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.navigationBarsPadding().height(8.dp))
+        }
+    }
+}
+
+@Composable
+private fun LanguageSearchField(query: String, onQueryChange: (String) -> Unit) {
+    val c = languageTabColors()
+    val shape = RoundedCornerShape(12.dp)
+    val hint = stringResource(R.string.lt_language_search_hint)
+    val clearCd = stringResource(R.string.lt_language_search_clear)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clip(shape)
+            .background(c.page)
+            .border(1.dp, c.hairline, shape)
+            .padding(start = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        EqhoSearchIcon(tint = c.muted, size = 16.dp)
+        Spacer(modifier = Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
+            if (query.isEmpty()) {
+                Text(text = hint, color = c.muted, fontSize = 15.sp)
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                textStyle = TextStyle(color = c.text, fontSize = 15.sp),
+                cursorBrush = SolidColor(c.blue),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .semantics { contentDescription = hint }
+            )
+        }
+        if (query.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clickable(role = Role.Button) { onQueryChange("") }
+                    .semantics { contentDescription = clearCd },
+                contentAlignment = Alignment.Center
+            ) {
+                PhIcon(glyph = PhosphorGlyph.X, tint = c.muted, size = 16.dp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LanguageSheetRow(row: LanguageRow, isCurrent: Boolean, onSelect: () -> Unit) {
+    val c = languageTabColors()
+    val nameColor = if (row.canRun) c.text else c.dim
+    val cd = when {
+        !row.canRun -> stringResource(
+            R.string.lt_language_row_needs_ram_cd,
+            row.englishName?.let { "${row.ownName}, $it" } ?: row.ownName,
+            row.ramNeedGb
+        )
+        isCurrent -> stringResource(
+            R.string.lt_language_row_current_cd,
+            row.englishName?.let { "${row.ownName}, $it" } ?: row.ownName
+        )
+        else -> row.englishName?.let { "${row.ownName}, $it" } ?: row.ownName
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 52.dp)
+            .clickable(enabled = row.canRun, role = Role.Button, onClick = onSelect)
+            .semantics { contentDescription = cd }
+            .padding(horizontal = 4.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = buildAnnotatedString {
+                    append(row.ownName)
+                    if (row.englishName != null) {
+                        withStyle(
+                            SpanStyle(
+                                color = if (row.canRun) c.muted else c.dim,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Normal
+                            )
+                        ) {
+                            append("  ")
+                            append(row.englishName)
+                        }
+                    }
+                },
+                color = nameColor,
+                fontSize = 16.sp,
+                lineHeight = 22.sp,
+                fontWeight = FontWeight.Medium,
+                style = TextStyle(lineBreak = LineBreak.Paragraph)
+            )
+            if (!row.canRun) {
+                Text(
+                    text = stringResource(R.string.lt_needs_ram, row.ramNeedGb),
+                    color = c.dim,
+                    fontSize = 12.5.sp
+                )
+            }
+        }
+        if (isCurrent) {
+            PhIcon(glyph = PhosphorGlyph.CHECK_CIRCLE, tint = c.blue, size = 20.dp)
+        }
+    }
+}

@@ -67,7 +67,6 @@ val PhosphorFontFamily = FontFamily(
 
 object PhosphorGlyph {
     const val MICROPHONE = "\ue326"
-    const val STACK = "\ue466"
     const val CLOCK_COUNTER_CLOCKWISE = "\ue1a0"
     const val GEAR_SIX = "\ue272"
     const val SUN = "\ue472"
@@ -119,6 +118,15 @@ object PhosphorGlyph {
     // EQ-G1 (Models screen); codepoints verified against res/font/phosphor.ttf
     const val CHECK_CIRCLE = "\ue184"
     const val ARROW_UP_RIGHT = "\ue092"
+
+    // EQ-H2B (Language tab); codepoints read from res/font/phosphor.ttf (ligature name -> glyph -> cmap)
+    const val TRANSLATE = "\ue4a2"
+    const val CLOUD_ARROW_DOWN = "\ue1ac"
+    const val HARD_DRIVES = "\ue2a0"
+    const val MEMORY = "\ue9c4"
+    const val GAUGE = "\ue628"
+    const val WIFI_SLASH = "\ue4f2"
+    const val CIRCLE = "\ue18a"
 }
 
 @Composable
@@ -212,11 +220,6 @@ enum class ChevronDirection {
 @Composable
 fun EqhoMicIcon(tint: Color, modifier: Modifier = Modifier.size(18.dp), size: Dp = 18.dp) {
     PhIcon(glyph = PhosphorGlyph.MICROPHONE, tint = tint, size = size, modifier = modifier)
-}
-
-@Composable
-fun EqhoModelCubeIcon(tint: Color, modifier: Modifier = Modifier.size(18.dp), size: Dp = 18.dp) {
-    PhIcon(glyph = PhosphorGlyph.STACK, tint = tint, size = size, modifier = modifier)
 }
 
 @Composable
@@ -388,6 +391,11 @@ fun EqhoChevronIcon(
 @Composable
 fun EqhoDownloadIcon(tint: Color, modifier: Modifier = Modifier.size(16.dp), size: Dp = 16.dp) {
     PhIcon(glyph = PhosphorGlyph.DOWNLOAD_SIMPLE, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoTranslateIcon(tint: Color, modifier: Modifier = Modifier.size(15.dp), size: Dp = 15.dp) {
+    PhIcon(glyph = PhosphorGlyph.TRANSLATE, tint = tint, size = size, modifier = modifier)
 }
 
 @Composable

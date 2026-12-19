@@ -29,6 +29,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -65,7 +67,12 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 
 enum class DashboardTab(val label: String) {
     DICTATE("Dictate"),
-    MODELS("Models"),
+
+    /**
+     * The Language tab (it replaced the Models tab). The constant keeps its old name because
+     * `MainActivity` (`initial_tab` extra "models") and other tabs still navigate to it.
+     */
+    MODELS("Language"),
     TRANSCRIBE("Audio"),
     HISTORY("History"),
     SETTINGS("Settings")
@@ -158,6 +165,44 @@ fun DashboardScreen(
             downloadStates[it.key]?.status == ModelDownloadStatus.FAILED
     } ?: models.firstOrNull {
         downloadStates[it.key]?.status == ModelDownloadStatus.FAILED
+    }
+
+    // Download handover (EQ-H2B): when a download finishes and that model is still what the
+    // chosen language and quality resolve to, the active model switches by itself and the
+    // "ready" box is shown once. Only fires while the app UI is alive.
+    val phoneProfile = remember(deviceRamMb) { readPhoneProfile(deviceRamMb) }
+    var readyModelKey by remember { mutableStateOf<String?>(null) }
+    val previousDownloadStatuses = remember { mutableMapOf<String, ModelDownloadStatus>() }
+    val latestSettings by rememberUpdatedState(settings)
+    LaunchedEffect(downloadStates) {
+        val newlyInstalled = mutableListOf<String>()
+        for ((key, progress) in downloadStates) {
+            val previous = previousDownloadStatuses[key]
+            if (previous != null &&
+                previous != ModelDownloadStatus.INSTALLED &&
+                progress.status == ModelDownloadStatus.INSTALLED
+            ) {
+                newlyInstalled += key
+            }
+            previousDownloadStatuses[key] = progress.status
+        }
+        if (newlyInstalled.isEmpty()) return@LaunchedEffect
+        val current = latestSettings
+        val resolved = chosenOptionFor(
+            current.selectedLanguageCode,
+            current.dictationQuality,
+            soldMemoryGb(deviceRamMb) * 1024L,
+            models.map { it.key },
+            models.associate { it.key to it.ramRequirementMb },
+            phoneProfile
+        )?.modelKey
+        val handover = handoverAfterInstall(
+            newlyInstalledKeys = newlyInstalled,
+            resolvedKey = resolved,
+            activeKey = current.activeModelKey.ifBlank { recommendedModelKey }
+        )
+        handover.switchTo?.let { key -> onUpdateSettings { it.copy(activeModelKey = key) } }
+        if (handover.showReady) readyModelKey = resolved
     }
 
     fun selectTab(target: DashboardTab) {
@@ -263,17 +308,18 @@ fun DashboardScreen(
                     onOpenDiagnostics = { showDiagnosticsDialog = true }
                 )
 
-                DashboardTab.MODELS -> ModelsTab(
+                DashboardTab.MODELS -> LanguageTab(
                     settings = settings,
                     deviceRamMb = deviceRamMb,
+                    phone = phoneProfile,
                     languages = languages,
                     models = models,
                     recommendedModelKey = recommendedModelKey,
                     downloadStates = downloadStates,
-                    offlineStorageBytes = offlineStorageBytes,
-                    onSelectActiveModel = { key ->
-                        onUpdateSettings { it.copy(activeModelKey = key) }
-                    },
+                    readyModelKey = readyModelKey,
+                    onReadyShown = { readyModelKey = null },
+                    onUpdateSettings = onUpdateSettings,
+                    onSelectLanguage = onSelectLanguage,
                     onDownloadModel = onDownloadModel,
                     onCancelDownload = onCancelDownload,
                     onDeleteModel = onDeleteModel
@@ -412,7 +458,7 @@ fun DashboardScreen(
                                         DashboardTab.DICTATE ->
                                             EqhoMicIcon(tint = Color.White, size = 15.dp)
                                         DashboardTab.MODELS ->
-                                            EqhoModelCubeIcon(tint = Color.White, size = 15.dp)
+                                            EqhoTranslateIcon(tint = Color.White, size = 15.dp)
                                         DashboardTab.TRANSCRIBE ->
                                             EqhoWaveformIcon(tint = Color.White, size = 15.dp)
                                         DashboardTab.HISTORY ->
@@ -421,7 +467,11 @@ fun DashboardScreen(
                                     }
                                 }
                                 Text(
-                                    text = tab.label,
+                                    text = if (tab == DashboardTab.MODELS) {
+                                        stringResource(R.string.tab_language)
+                                    } else {
+                                        tab.label
+                                    },
                                     color = if (isSelected) Color.White else colors.textMuted,
                                     fontSize = 12.5.sp,
                                     letterSpacing = (-0.1).sp,

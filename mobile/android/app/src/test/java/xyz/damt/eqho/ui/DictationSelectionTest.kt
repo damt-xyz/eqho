@@ -12,9 +12,8 @@ import xyz.damt.eqho.engine.SherpaOnnxCatalog
  * EQ-H2A contract: the language-and-quality selection logic behind the
  * Language tab — which quality options exist per language and RAM, the
  * default quality (agreeing with `recommendedModelKeyForLanguage`), model
- * resolution with fallbacks, active-model handover, download detection, the
- * quality words from the measured FLEURS numbers, and the "On this phone"
- * labels.
+ * resolution with fallbacks, active-model handover, download detection and
+ * the "On this phone" labels.
  */
 class DictationSelectionTest {
 
@@ -261,6 +260,25 @@ class DictationSelectionTest {
     }
 
     @Test
+    fun nextActiveModelNeverReturnsAModelThatIsNotInstalled() {
+        val germanOptions = qualityOptionsForLanguage("de", 0L, allFourKeys)
+        // The current model is not installed either: the first installed option wins.
+        assertEquals(
+            "small-q5",
+            nextActiveModelKey("parakeet-110m-en", "parakeet-tdt-v3", setOf("small-q5"), germanOptions)
+        )
+        // Nothing installed at all: null, never the stale current key.
+        assertNull(nextActiveModelKey("parakeet-110m-en", "parakeet-tdt-v3", emptySet(), germanOptions))
+        assertNull(nextActiveModelKey("parakeet-110m-en", null, emptySet()))
+        // Installed models that are not options of the language are not returned.
+        assertNull(
+            nextActiveModelKey("", "parakeet-tdt-v3", setOf("parakeet-110m-en"), germanOptions)
+        )
+        // A blank current key is never "installed".
+        assertNull(nextActiveModelKey("", null, setOf("small-q5")))
+    }
+
+    @Test
     fun needsDownloadIsTrueOnlyForUninstalledResolvedModels() {
         val installed = setOf("small-q5")
         assertFalse(needsDownload(null, installed))
@@ -268,56 +286,6 @@ class DictationSelectionTest {
         assertTrue(needsDownload("parakeet-tdt-v3", installed))
         assertTrue(needsDownload("small-q5", emptySet()))
         assertFalse(needsDownload("SMALL-Q5", setOf("small-q5")))
-    }
-
-    // -------------------------------------------------------- quality words
-
-    @Test
-    fun everyVerifiedLanguageHasTheQualityWordAgreeingWithItsMeasuredNumber() {
-        // Clean word error rates, FLEURS 60 clips, 2026-12-18 (EQ-H2A table).
-        val measured: List<Triple<String, Double, LanguageQualityWord>> = listOf(
-            Triple("en", 4.8, LanguageQualityWord.EXCELLENT),
-            Triple("es", 3.7, LanguageQualityWord.EXCELLENT),
-            Triple("de", 5.3, LanguageQualityWord.EXCELLENT),
-            Triple("it", 2.5, LanguageQualityWord.EXCELLENT),
-            Triple("pt", 4.7, LanguageQualityWord.EXCELLENT),
-            Triple("fr", 5.3, LanguageQualityWord.EXCELLENT),
-            Triple("ru", 6.7, LanguageQualityWord.VERY_GOOD),
-            Triple("nl", 8.1, LanguageQualityWord.VERY_GOOD),
-            Triple("pl", 9.6, LanguageQualityWord.VERY_GOOD),
-            Triple("uk", 6.7, LanguageQualityWord.VERY_GOOD),
-            Triple("sk", 10.0, LanguageQualityWord.VERY_GOOD),
-            Triple("bg", 12.0, LanguageQualityWord.VERY_GOOD),
-            Triple("ko", 7.1, LanguageQualityWord.VERY_GOOD),
-            Triple("fi", 13.3, LanguageQualityWord.GOOD),
-            Triple("zh", 12.7, LanguageQualityWord.GOOD),
-            Triple("ja", 14.8, LanguageQualityWord.GOOD),
-            Triple("vi", 24.5, LanguageQualityWord.BASIC),
-            Triple("id", 19.1, LanguageQualityWord.BASIC)
-        )
-        assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET, measured.map { it.first }.toSet())
-        for ((code, wer, expectedWord) in measured) {
-            // The word must be the one the bands give the measured number.
-            assertEquals("code=$code wer=$wer", expectedWord, wordForWer(wer))
-            // And the app must return exactly that word for the language.
-            assertEquals("code=$code", expectedWord, languageQualityWord(code))
-        }
-    }
-
-    /** The bands: Excellent up to 6%, Very good up to 12%, Good up to 16%, Basic above. */
-    private fun wordForWer(wer: Double): LanguageQualityWord = when {
-        wer <= 6.0 -> LanguageQualityWord.EXCELLENT
-        wer <= 12.0 -> LanguageQualityWord.VERY_GOOD
-        wer <= 16.0 -> LanguageQualityWord.GOOD
-        else -> LanguageQualityWord.BASIC
-    }
-
-    @Test
-    fun unverifiedLanguagesHaveNoQualityWord() {
-        listOf("xx", "ar", "tr", "").forEach { code ->
-            assertNull(languageQualityWord(code))
-        }
-        assertEquals(LanguageQualityWord.EXCELLENT, languageQualityWord(" EN "))
     }
 
     // -------------------------------------------------------- installed labels
