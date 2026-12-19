@@ -129,18 +129,10 @@ class ModelDownloadWorker(
         if (files.isNullOrEmpty()) {
             return Result.failure(workDataOf(OUTPUT_ERROR to "Invalid or empty file set for $modelKey"))
         }
-        for (file in files) {
-            // Host-ordered download: our GitHub releases first, Hugging Face second. The
-            // pinned SHA-256 is enforced on every host; an unlisted host is rejected.
-            for (url in file.orderedUrls) {
-                val trusted = url.startsWith("https://github.com/damt-xyz/eqho-models/") ||
-                    url.startsWith("https://huggingface.co/")
-                if (!trusted) {
-                    return Result.failure(
-                        workDataOf(OUTPUT_ERROR to "Untrusted download URL: must start with https://github.com/damt-xyz/eqho-models/ or https://huggingface.co/")
-                    )
-                }
-            }
+        // The input data is untrusted: sizes, hashes and URLs must equal the catalog's.
+        val validationError = ModelFileSetValidator.validate(modelKey, files)
+        if (validationError != null) {
+            return Result.failure(workDataOf(OUTPUT_ERROR to validationError))
         }
 
         val modelDir = onnxModelDir(applicationContext, modelKey)
