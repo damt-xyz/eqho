@@ -393,7 +393,7 @@ fun DiagnosticsDialog(
                 if (!engineCheckSummary.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = engineCheckSummary!!,
+                        text = if (engineCheckSummary!!.startsWith("OK")) "Speech recognition is ready." else "Speech recognition could not start. See the support report for details.",
                         color = if (engineCheckSummary!!.startsWith("OK")) colors.success else colors.error,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
@@ -505,7 +505,7 @@ fun DiagnosticsDialog(
                         if (!voiceTestError.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = voiceTestError!!,
+                                text = "Voice check could not finish. See the support report for details.",
                                 color = colors.error,
                                 fontSize = 12.sp
                             )
@@ -554,7 +554,7 @@ fun DiagnosticsDialog(
                                     .padding(10.dp)
                             ) {
                                 val outputDisplay = when {
-                                    !res.errorMessage.isNullOrBlank() -> "Error: ${res.errorMessage}"
+                                    !res.errorMessage.isNullOrBlank() -> "Voice check could not finish. See the support report for details."
                                     res.transcribedText.isBlank() -> "(empty: filtered as silence or hallucination)"
                                     else -> "\"${res.transcribedText}\""
                                 }
@@ -594,7 +594,7 @@ fun DiagnosticsDialog(
                         if (!telemetry.lastError.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "Last engine notice: ${telemetry.lastError}",
+                                text = "A speech recognition notice was recorded in the support report.",
                                 color = colors.warning,
                                 fontSize = 11.sp
                             )
@@ -654,7 +654,7 @@ fun DiagnosticsDialog(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = ev.message,
+                                            text = "Diagnostic event recorded in the support report.",
                                             color = colors.textMuted,
                                             fontSize = 10.sp,
                                             lineHeight = 14.sp,

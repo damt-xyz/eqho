@@ -447,7 +447,7 @@ fun TranscribeTab(
                     // Completion / Error feedback
                     if (!state.isTranscribing && !state.errorMessage.isNullOrBlank()) {
                         Text(
-                            text = state.errorMessage!!,
+                            text = "Audio could not be transcribed. Check your chosen language and quality, then try again.",
                             color = colors.error,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
