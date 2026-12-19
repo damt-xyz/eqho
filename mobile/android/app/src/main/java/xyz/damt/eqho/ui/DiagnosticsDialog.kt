@@ -614,7 +614,7 @@ fun DiagnosticsDialog(
                                 else -> "on-disk"
                             }
                             Text(
-                                text = "${probe.name}: $shortStatus",
+                                text = diagnosticPresentation("${probe.name}: $shortStatus"),
                                 color = if (probe.resolvedPath != null) colors.textMuted else colors.textSubtle,
                                 fontSize = 10.sp,
                                 fontFamily = FontFamily.Monospace

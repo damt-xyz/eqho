@@ -122,6 +122,6 @@
     <string name="lt_downloaded_more_details">More details</string>
     <string name="lt_delete_title">Remove %1$s?</string>
     <string name="lt_delete_body">This frees %1$d MB.</string>
-    <string name="lt_delete_confirm">Delete</string>
+    <string name="lt_delete_confirm">Remove</string>
     <string name="lt_delete_cancel">Cancel</string>
 </resources>
