@@ -1,5 +1,9 @@
 # Changelog
 
+## Android 0.2.0.1 (23) — 2026-12-19
+
+- Show downloaded language and quality cards with shared storage ownership and clear Quality selectors.
+
 All notable changes to Eqho are tracked here.
 
 Date format: `YYYY-MM-DD`.

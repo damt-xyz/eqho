@@ -202,16 +202,16 @@ class EqhoV015FeaturesTest {
     }
 
     @Test
-    fun onboardingSuitabilityNote_usesTheRealModelName() {
+    fun onboardingSuitabilityNote_usesQualityName() {
         val de = LanguageInfo("de", "German", "Verified")
         val en = LanguageInfo("en", "English", "Verified")
         val playKeys = listOf("parakeet-110m-en", "parakeet-tdt-v2", "parakeet-tdt-v3")
         assertEquals(
-            "${friendlyModelNameForKey("parakeet-tdt-v3")} gives cleaner results for German.",
+            "Standard gives cleaner results for German.",
             onboardingSuitabilityNote(de, englishFlashModel, playKeys)
         )
         assertEquals(
-            "European Turbo gives cleaner results for German.",
+            "Standard gives cleaner results for German.",
             onboardingSuitabilityNote(de, englishFlashModel, playKeys)
         )
         // A fitting pair, or no language or model, gives no note.

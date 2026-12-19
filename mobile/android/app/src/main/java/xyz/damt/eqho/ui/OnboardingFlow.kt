@@ -868,9 +868,9 @@ private fun PageLanguageAndModel(
 
     // Hide irrelevant English-only models when the user picks a non-English language!
     // Global Mini is never offered in a build with sherpa models (only while it is the active one).
-    val visibleModels = remember(models, isEnglishSelected, effectiveModelKey) {
+    val visibleModels = remember(models, selectedLanguageCode, effectiveModelKey) {
         val offered = offeredModels(models, effectiveModelKey)
-        if (isEnglishSelected) offered else offered.filter { !it.englishOnly }
+        offered.filter { model -> qualityOptionsForLanguage(selectedLanguageCode, 0L, availableKeys).any { it.modelKey == model.key } }
     }
 
     // Auto-normalize if user already had an English-only model saved while a non-English language is active
@@ -992,7 +992,7 @@ private fun PageLanguageAndModel(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = if (showOtherModels) "Hide other models" else "Choose another model",
+                text = if (showOtherModels) "Hide other qualities" else "Choose another quality",
                 color = colors.accentLine,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1080,7 +1080,7 @@ private fun OnboardingModelRow(
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     Text(
-                        text = model.name,
+                        text = qualityForModel(model.key),
                         color = colors.text,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
@@ -1258,7 +1258,7 @@ private fun PageTryLiveSandbox(
     val setupHint = when {
         !readiness.hasMicPermission || !readiness.canDrawOverlays || !isOverlayRunning ->
             "The floating button needs the permissions first." to onJumpToPermissions
-        !anyModelInstalled -> "Download ${activeModel?.name ?: "a model"} first." to onJumpToModel
+        !anyModelInstalled -> "Download your chosen quality first." to onJumpToModel
         else -> null
     }
 
@@ -1510,7 +1510,7 @@ internal fun ModelSupportedLanguagesDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = model.name,
+                    text = qualityForModel(model.key),
                     color = colors.text,
                     fontSize = 17.sp,
                     fontWeight = FontWeight.Bold

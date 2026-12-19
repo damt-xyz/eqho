@@ -36,7 +36,8 @@ import xyz.damt.eqho.theme.languageTabColors
 /** Real model name + the page it comes from, shown in the model details (the NVIDIA credit lives here). */
 internal data class ModelSource(
     val realModelName: String,
-    val huggingFaceBrowseUrl: String
+    val huggingFaceBrowseUrl: String,
+    val licence: String = "CC-BY-4.0"
 )
 
 /** Real model name + Hugging Face link shown in the details. */
@@ -60,8 +61,8 @@ internal fun modelSource(model: MobileModelInfo): ModelSource {
 
     val browseUrl = "https://huggingface.co/ggerganov/whisper.cpp/blob/main/${model.ggmlFilename}"
     return when (model.key) {
-        "small-q5" -> ModelSource("OpenAI Whisper small (Q5)", browseUrl)
-        else -> ModelSource(model.name, browseUrl)
+        "small-q5" -> ModelSource("OpenAI Whisper small (Q5)", browseUrl, "MIT")
+        else -> ModelSource(model.name, browseUrl, "MIT")
     }
 }
 
@@ -79,7 +80,7 @@ internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modi
         verticalArrangement = Arrangement.spacedBy(1.dp)
     ) {
         Text(
-            text = source.realModelName,
+            text = "${source.realModelName} · ${source.licence}",
             color = colors.muted,
             fontSize = 12.sp,
             lineHeight = 16.sp,

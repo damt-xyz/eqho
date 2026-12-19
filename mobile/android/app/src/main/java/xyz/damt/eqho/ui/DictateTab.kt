@@ -129,7 +129,6 @@ fun DictateTab(
     var scratchpadText by rememberSaveable { mutableStateOf("") }
     var copiedFeedback by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
-    var showModelDialog by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -193,7 +192,7 @@ fun DictateTab(
                 modelSizeMb = (setupModel?.sizeMb ?: 0L).toInt(),
                 onAllowMic = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                 onDownloadModel = { setupModel?.let(onDownloadModel) },
-                onChooseAnotherModel = { showModelDialog = true }
+                onChooseAnotherModel = { onNavigateToTab(DashboardTab.MODELS) }
             )
         }
 
@@ -280,11 +279,11 @@ fun DictateTab(
                 )
                 HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
                 DictateRow(
-                    title = "Model",
+                    title = "Quality",
                     helper = suitabilityWarning?.body,
                     onClick = {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        showModelDialog = true
+                        onNavigateToTab(DashboardTab.MODELS)
                     },
                     trailing = {
                         ValueChip(
@@ -292,9 +291,9 @@ fun DictateTab(
                             // full model name ("European Turbo", "Global Mini")
                             // is always visible; the row title simply gives way.
                             text = if (anyModelInstalled) {
-                                activeModel?.name ?: effectiveModelKey
+                                qualityForModel(effectiveModelKey)
                             } else {
-                                "No model yet"
+                                "Choose quality"
                             },
                             maxWidth = null
                         )
@@ -557,150 +556,6 @@ fun DictateTab(
         )
     }
 
-    if (showModelDialog) {
-        ModelSelectorDialog(
-            currentModelKey = effectiveModelKey,
-            selectedLanguageCode = settings.selectedLanguageCode,
-            deviceRamMb = deviceRamMb,
-            models = models,
-            downloadStates = downloadStates,
-            onManageModels = {
-                showModelDialog = false
-                onNavigateToTab(DashboardTab.MODELS)
-            },
-            onDismiss = { showModelDialog = false }
-        )
-    }
-}
-
-@Composable
-private fun ModelSelectorDialog(
-    currentModelKey: String,
-    selectedLanguageCode: String,
-    deviceRamMb: Long,
-    models: List<MobileModelInfo>,
-    downloadStates: Map<String, ModelDownloadProgress>,
-    onManageModels: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    val context = LocalContext.current
-    val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val availableKeys = remember(models) { models.map { it.key } }
-    val recommendedKey = remember(selectedLanguageCode, deviceRamMb, availableKeys) {
-        recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb, availableKeys)
-    }
-    // Visible for the selected language, plus installed and active models are ALWAYS listed,
-    // whatever the language, so an upgrade never orphans them.
-    // Global Mini is never offered in a build with sherpa models (only while it is the active one).
-    val visibleModels = remember(models, selectedLanguageCode, downloadStates, currentModelKey) {
-        models.filter {
-            isModelListedInUi(
-                model = it,
-                languageCode = selectedLanguageCode,
-                installed = downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED,
-                isActive = it.key == currentModelKey,
-                globalMiniOffered = isGlobalMiniOffered(availableKeys)
-            )
-        }
-    }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = colors.surface,
-        tonalElevation = 0.dp,
-        shape = RoundedCornerShape(14.dp),
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    text = "Speech Model",
-                    color = colors.text,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    text = "Offline models for ${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[selectedLanguageCode] ?: selectedLanguageCode.uppercase(Locale.ROOT)}",
-                    color = colors.textMuted,
-                    fontSize = 12.sp
-                )
-            }
-        },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                visibleModels.forEach { model ->
-                    val status = downloadStates[model.key]?.status ?: ModelDownloadStatus.NOT_INSTALLED
-                    val isInstalled = status == ModelDownloadStatus.INSTALLED
-                    val isDownloading = status == ModelDownloadStatus.DOWNLOADING || status == ModelDownloadStatus.QUEUED
-                    val isSelected = model.key == currentModelKey
-                    val isRec = model.key == recommendedKey
-                    val rowShape = RoundedCornerShape(10.dp)
-                    val borderCol = if (isSelected) colors.accentLine.copy(alpha = 0.55f) else colors.borderSubtle
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(rowShape)
-                            .background(if (isSelected) colors.surfaceTertiary else colors.canvas)
-                            .border(0.8.dp, borderCol, rowShape)
-                            // The Language tab owns the choice of the model (it makes the model of the
-                            // chosen language and quality the active one), so a row opens it.
-                            .clickable {
-                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                onManageModels()
-                            }
-                            .padding(horizontal = 12.dp, vertical = 11.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .padding(end = 8.dp),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = model.name,
-                                    color = colors.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                                )
-                                if (isRec) {
-                                    EqhoSealCheckIcon(tint = colors.accentLine, size = 14.dp)
-                                }
-                            }
-                            Text(
-                                text = "${modelCompactLanguageLabel(model.key)} · ${model.sizeMb} MB",
-                                color = colors.textMuted,
-                                fontSize = 11.sp
-                            )
-                        }
-
-                        when {
-                            isSelected && isInstalled -> EqhoCheckIcon(tint = colors.accentLine, size = 17.dp)
-                            isDownloading -> Text("Downloading…", color = colors.textMuted, fontSize = 11.sp)
-                        }
-                    }
-                }
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onManageModels) {
-                Text("Manage models", color = colors.accentLine, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.textMuted, fontSize = 13.sp)
-            }
-        }
-    )
 }
 
 @Composable

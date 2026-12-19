@@ -334,7 +334,7 @@ class AudioFileTranscriber(
                 _state.value = AudioFileTranscriptionState(
                     isTranscribing = false,
                     fileName = decoded.fileName,
-                    statusText = "Done · ${AudioFormatHelper.formatDurationLabel(decoded.durationSeconds)} · saved to History",
+                    statusText = "Done · saved to History",
                     progressFraction = 1f,
                     lastCompletedId = savedEntry.id
                 )

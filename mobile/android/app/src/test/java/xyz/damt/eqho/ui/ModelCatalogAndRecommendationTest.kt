@@ -313,7 +313,7 @@ class ModelCatalogAndRecommendationTest {
         val korean = LanguageInfo("ko", "Korean", "Verified")
         // English-only model with French: European Turbo is named.
         val frWarning = evaluateModelLanguageSuitability(french, models.getValue("parakeet-110m-en"), catalogKeys)!!
-        assertTrue(frWarning.body.contains("European Turbo"))
+        assertTrue(frWarning.body.contains("Standard"))
         assertFalse(frWarning.body.contains("Global Mini"))
         assertTrue(frWarning.suggestSwitchModel)
         // Korean has no model in the Play build: no advice to switch anywhere.
@@ -322,7 +322,7 @@ class ModelCatalogAndRecommendationTest {
         assertFalse(koWarning.suggestSwitchModel)
         // The old advice stays in a build without sherpa models.
         val old = evaluateModelLanguageSuitability(french, models.getValue("parakeet-110m-en"))!!
-        assertTrue(old.body.contains("Global Mini"))
+        assertTrue(old.body.contains("Standard"))
     }
 
     @Test

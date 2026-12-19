@@ -205,6 +205,12 @@ fun DashboardScreen(
         if (handover.showReady) readyModelKey = resolved
     }
 
+    LaunchedEffect(downloadStates, settings.pendingDownloadedCards, settings.downloadedCardsMigrated) {
+        if (downloadStates.isEmpty()) return@LaunchedEffect
+        val available = models.map { it.key }
+        onUpdateSettings { current -> reconcileDownloadedCards(current, available, downloadStates.mapValues { it.value.status }) }
+    }
+
     // The chosen card is the card in use (EQ-H2D): at app start and whenever the language,
     // quality, active model or download states change, an installed resolved model that is not
     // active becomes the active one (the same handover that runs after a download).
@@ -212,6 +218,7 @@ fun DashboardScreen(
         settings.selectedLanguageCode,
         settings.dictationQuality,
         settings.activeModelKey,
+        settings.downloadedCards,
         downloadStates
     ) {
         val current = latestSettings
@@ -225,6 +232,7 @@ fun DashboardScreen(
             ramNeedByKey,
             phoneProfile
         )?.modelKey ?: return@LaunchedEffect
+        if (current.downloadedCardsMigrated && ownedSelectionMissing(current, availableKeys, resolved)) return@LaunchedEffect
         val key = autoActivateKey(
             resolvedKey = resolved,
             activeKey = current.activeModelKey.ifBlank { recommendedModelKey },

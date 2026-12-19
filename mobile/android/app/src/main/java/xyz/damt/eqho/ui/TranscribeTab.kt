@@ -137,10 +137,10 @@ fun TranscribeTab(
     // Restore the persisted Audio-tab model when it is still installed and in the
     // catalog; otherwise fall back to the current default (global active model, then
     // the recommendation).
-    var selectedModelKey by rememberSaveable {
+    var selectedModelKey by remember(settings.activeModelKey, installedModels) {
         mutableStateOf(
             initialTranscribeModelKey(
-                savedKey = settings.transcribeModelKey,
+                savedKey = settings.activeModelKey,
                 defaultKey = settings.activeModelKey.ifBlank { recommendedModelKey },
                 installedKeys = installedModels.map { it.key }.toSet(),
                 catalogKeys = curatedModels.map { it.key }.toSet()
@@ -168,7 +168,6 @@ fun TranscribeTab(
     val hasInstalledModel = installedModels.isNotEmpty()
     val isEnglishOnly = activeModel?.let { EqhoVerifiedCatalog.isEnglishOnlyModelKey(it.key) } ?: false
 
-    var showModelPicker by remember { mutableStateOf(false) }
     var showLanguagePicker by remember { mutableStateOf(false) }
     var copiedId by remember { mutableStateOf<String?>(null) }
     var pendingExportEntry by remember { mutableStateOf<TranscribedFileEntry?>(null) }
@@ -318,15 +317,15 @@ fun TranscribeTab(
                     // never truncated.
                     ModelLanguageChipRow(
                         modelChip = {
-                            val modelLabel = activeModel?.let { friendlyModelNameForKey(it.key) }
-                                ?: "No model"
+                            val modelLabel = activeModel?.let { qualityForModel(it.key) }
+                                ?: "Choose quality"
                             TranscribeSelectorChip(
-                                label = "Model",
+                                label = "Quality",
                                 value = modelLabel,
                                 enabled = !state.isTranscribing,
                                 onClick = {
                                     EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    if (hasInstalledModel) showModelPicker = true else onNavigateToModels()
+                                    onNavigateToModels()
                                 }
                             )
                         },
@@ -431,7 +430,7 @@ fun TranscribeTab(
                                 modifier = Modifier.weight(1f)
                             )
                             EqhoPrimaryButton(
-                                text = if (hasInstalledModel) "Choose file" else "Get a model",
+                                text = if (hasInstalledModel) "Choose file" else "Choose quality",
                                 compact = true,
                                 onClick = {
                                     transcriber.clearBanner()
@@ -566,26 +565,6 @@ fun TranscribeTab(
         item(key = "bottom_spacer") {
             Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))
         }
-    }
-
-    if (showModelPicker) {
-        TranscribeModelPickerDialog(
-            installedModels = installedModels,
-            selectedModelKey = activeModel?.key.orEmpty(),
-            onSelect = { key ->
-                selectedModelKey = key
-                onPersistSelectedModel(key)
-                if (EqhoVerifiedCatalog.isEnglishOnlyModelKey(key)) {
-                    selectedLanguageCode = "en"
-                }
-                showModelPicker = false
-            },
-            onOpenModelsTab = {
-                showModelPicker = false
-                onNavigateToModels()
-            },
-            onDismiss = { showModelPicker = false }
-        )
     }
 
     if (showLanguagePicker) {
@@ -873,111 +852,6 @@ private fun TranscribeTextAction(
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
-    }
-}
-
-@Composable
-private fun TranscribeModelPickerDialog(
-    installedModels: List<MobileModelInfo>,
-    selectedModelKey: String,
-    onSelect: (String) -> Unit,
-    onOpenModelsTab: () -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = colors.surface,
-            border = BorderStroke(0.9.dp, colors.border)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Speech Model",
-                        color = colors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        EqhoCloseIcon(tint = colors.textMuted, size = 16.dp)
-                    }
-                }
-
-                installedModels.forEach { model ->
-                    val selected = model.key == selectedModelKey
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(11.dp))
-                            .clickable { onSelect(model.key) },
-                        shape = RoundedCornerShape(11.dp),
-                        color = colors.canvas,
-                        border = BorderStroke(
-                            if (selected) 1.2.dp else 0.8.dp,
-                            if (selected) colors.accentLine else colors.borderSubtle
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 13.dp, vertical = 11.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                Text(
-                                    text = friendlyModelNameForKey(model.key),
-                                    color = colors.text,
-                                    fontSize = 13.5.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = "${modelLanguageCountLabel(model.key)} · ${model.sizeMb} MB",
-                                    color = colors.textMuted,
-                                    fontSize = 11.5.sp
-                                )
-                            }
-                            if (selected) {
-                                EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
-                            }
-                        }
-                    }
-                }
-
-                Text(
-                    text = "Manage models in Models tab",
-                    color = colors.accentLine,
-                    fontSize = 12.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .clickable(onClick = onOpenModelsTab)
-                        .padding(vertical = 4.dp)
-                )
-            }
-        }
     }
 }
 

@@ -151,7 +151,7 @@ fun DiagnosticsDialog(
                 deviceRamMb = deviceRamMb
             )
             if (!UsableModelPath.isUsable(modelPath)) {
-                engineCheckSummary = "Active model '$modelKey' is not downloaded yet. Open Models to download one."
+                engineCheckSummary = "This quality is not downloaded yet. Open Language to download it."
                 engineCheckRunning = false
                 return@launch
             }
@@ -165,7 +165,7 @@ fun DiagnosticsDialog(
             engineCheckSummary = if (result.isSuccess) {
                 val out = result.getOrThrow()
                 val warmNote = if (out.wasWarm) "already warm (0 ms)" else "loaded in ${out.loadMs} ms"
-                "OK · $modelKey on ${out.activeBackend} ($warmNote)"
+                "OK · ${qualityForModel(modelKey)} ($warmNote)"
             } else {
                 "FAILED · ${result.exceptionOrNull()?.message ?: "Unknown load error"}"
             }
@@ -192,7 +192,7 @@ fun DiagnosticsDialog(
             deviceRamMb = deviceRamMb
         )
         if (!UsableModelPath.isUsable(modelPath)) {
-            voiceTestError = "Model '$modelKey' is not installed. Download a model in the Models tab first."
+            voiceTestError = "This quality is not installed. Download it in Language first."
             return
         }
 
@@ -478,7 +478,7 @@ fun DiagnosticsDialog(
                     // 1. 3-Second Voice & Accuracy Test Card
                     EqhoSectionCard(title = "3-Second Mic & Transcription Test") {
                         Text(
-                            text = "Speak a short word or phrase (e.g. \"yes\", \"hello\", or \"testing one two\"). Measures mic gain, clipping, VAD floor, speed, and exact Whisper output.",
+                            text = "Speak a short word or phrase (e.g. \"yes\", \"hello\", or \"testing one two\"). Measures mic gain, clipping, VAD floor, and exact transcription output.",
                             color = colors.textMuted,
                             fontSize = 12.sp,
                             lineHeight = 17.sp
@@ -538,7 +538,7 @@ fun DiagnosticsDialog(
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = "ASR: ${res.modelKey} (${res.languageCode}) · ${res.activeBackend} · " +
+                                text = "ASR: ${qualityForModel(res.modelKey)} (${res.languageCode}) · ${res.activeBackend} · " +
                                     "load ${res.loadMs}ms · infer ${res.inferMs}ms (${"%.2f".format(Locale.US, res.rtf)}× RTF)",
                                 color = colors.textMuted,
                                 fontSize = 11.sp,

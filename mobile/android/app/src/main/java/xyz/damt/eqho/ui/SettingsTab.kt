@@ -1438,7 +1438,7 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
         "whisper.cpp" to "MIT",
         "sherpa-onnx" to "Apache-2.0",
         "ONNX Runtime" to "MIT",
-        "NVIDIA Parakeet TDT" to "CC-BY-4.0",
+        "NVIDIA speech recognition" to "CC-BY-4.0",
         "Inter" to "SIL Open Font License 1.1",
         "Phosphor Icons" to "MIT",
         "AndroidX (Jetpack Compose)" to "Apache-2.0"

@@ -408,12 +408,22 @@ class MainActivity : ComponentActivity() {
                         },
                         onSelectLanguage = { code ->
                             preferencesStore.updateSelectedLanguage(code)
+                            val option = xyz.damt.eqho.ui.chosenOptionFor(code, "", deviceRamMb, stableModels.map { it.key })
+                            if (option != null && stableModels.firstOrNull { it.key == option.modelKey }?.let { modelDownloadManager.isModelInstalled(it) } == true) {
+                                preferencesStore.updateSettings { current -> current.copy(dictationQuality = option.quality.name,
+                                    downloadedCards = current.downloadedCards + xyz.damt.eqho.ui.DownloadedCard(code, option.quality, option.modelKey).id) }
+                            }
                         },
                         onSelectModel = { key ->
-                            applySettingsAndPrewarm(deviceRamMb) { it.copy(activeModelKey = key) }
+                            applySettingsAndPrewarm(deviceRamMb) { current ->
+                                val option = xyz.damt.eqho.ui.qualityOptionsForLanguage(current.selectedLanguageCode, 0L, stableModels.map { it.key }).firstOrNull { it.modelKey == key }
+                                val id = option?.let { xyz.damt.eqho.ui.DownloadedCard(current.selectedLanguageCode, it.quality, key).id }
+                                current.copy(activeModelKey = key, dictationQuality = option?.quality?.name.orEmpty(),
+                                    downloadedCards = if (id != null && stableModels.firstOrNull { it.key == key }?.let { modelDownloadManager.isModelInstalled(it) } == true) current.downloadedCards + id else current.downloadedCards)
+                            }
                         },
                         onDownloadModel = { model ->
-                            modelDownloadManager.enqueueDownload(model)
+                            enqueueOwnedDownload(model, stableModels)
                         },
                         onCancelDownload = { model ->
                             modelDownloadManager.cancelDownload(model, deletePartial = true)
@@ -466,6 +476,11 @@ class MainActivity : ComponentActivity() {
                         },
                         onSelectLanguage = { code ->
                             preferencesStore.updateSelectedLanguage(code)
+                            val option = xyz.damt.eqho.ui.chosenOptionFor(code, "", deviceRamMb, stableModels.map { it.key })
+                            if (option != null && stableModels.firstOrNull { it.key == option.modelKey }?.let { modelDownloadManager.isModelInstalled(it) } == true) {
+                                preferencesStore.updateSettings { current -> current.copy(dictationQuality = option.quality.name,
+                                    downloadedCards = current.downloadedCards + xyz.damt.eqho.ui.DownloadedCard(code, option.quality, option.modelKey).id) }
+                            }
                         },
                         onAnalyticsOptInChanged = { enabled ->
                             handleAnalyticsOptInChanged(enabled)
@@ -480,7 +495,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         onDownloadModel = { model ->
-                            modelDownloadManager.enqueueDownload(model)
+                            enqueueOwnedDownload(model, stableModels)
                         },
                         onCancelDownload = { model ->
                             modelDownloadManager.cancelDownload(model, deletePartial = true)
@@ -608,14 +623,31 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun enqueueOwnedDownload(model: MobileModelInfo, models: List<MobileModelInfo>) {
+        preferencesStore.updateSettings { current ->
+            val option = xyz.damt.eqho.ui.qualityOptionsForLanguage(current.selectedLanguageCode, 0L, models.map { it.key })
+                .firstOrNull { it.modelKey == model.key }
+            val id = option?.let { xyz.damt.eqho.ui.DownloadedCard(current.selectedLanguageCode, it.quality, model.key).id }
+            current.copy(pendingDownloadedCards = current.pendingDownloadedCards + listOfNotNull(id),
+                startedDownloadedCards = current.startedDownloadedCards - listOfNotNull(id).toSet())
+        }
+        modelDownloadManager.enqueueDownload(model)
+    }
+
     private fun handleDeleteModel(model: MobileModelInfo, allModels: List<MobileModelInfo>) {
         lifecycleScope.launch {
-            withContext(Dispatchers.IO) {
+            val deleted = withContext(Dispatchers.IO) {
                 modelDownloadManager.deleteModel(model)
+            }
+            if (!deleted) return@launch
+            preferencesStore.updateSettings { s ->
+                val removed = xyz.damt.eqho.ui.resolveDownloadedCards(s.downloadedCards, allModels.map { it.key })
+                    .filter { it.modelKey == model.key }.map { it.id }.toSet()
+                s.copy(downloadedCards = s.downloadedCards - removed)
             }
             if (preferencesStore.settings.value.activeModelKey == model.key) {
                 val fallbackInstalled = withContext(Dispatchers.IO) {
-                    modelDownloadManager.installedModels(allModels).firstOrNull()?.key.orEmpty()
+                    modelDownloadManager.installedModels(allModels).firstOrNull { candidate -> xyz.damt.eqho.ui.resolveDownloadedCards(preferencesStore.settings.value.downloadedCards, allModels.map { it.key }).any { it.modelKey == candidate.key } }?.key.orEmpty()
                 }
                 preferencesStore.updateSettings { it.copy(activeModelKey = fallbackInstalled) }
                 if (fallbackInstalled.isNotEmpty()) {

@@ -26,6 +26,10 @@ data class EqhoSettings(
     val transcribeModelKey: String = "",
     /** Last quality chosen for the dictation language (`STANDARD`/`HIGH`); blank = the default. */
     val dictationQuality: String = "",
+    val downloadedCards: Set<String> = emptySet(),
+    val downloadedCardsMigrated: Boolean = false,
+    val pendingDownloadedCards: Set<String> = emptySet(),
+    val startedDownloadedCards: Set<String> = emptySet(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val triggerMode: DictationTriggerMode = DictationTriggerMode.TAP,
     val hapticsEnabled: Boolean = true,
@@ -188,6 +192,10 @@ class EqhoPreferencesStore(context: Context) {
             activeModelKey = activeModel,
             transcribeModelKey = transcribeModel,
             dictationQuality = dictationQuality,
+            downloadedCards = prefs.getStringSet("downloaded_cards", emptySet()).orEmpty().toSet(),
+            startedDownloadedCards = prefs.getStringSet("started_downloaded_cards", emptySet()).orEmpty().toSet(),
+            pendingDownloadedCards = prefs.getStringSet("pending_downloaded_cards", emptySet()).orEmpty().toSet(),
+            downloadedCardsMigrated = prefs.getBoolean("downloaded_cards_migrated", false),
             themeMode = themeMode,
             triggerMode = triggerMode,
             hapticsEnabled = haptics,
@@ -229,12 +237,18 @@ class EqhoPreferencesStore(context: Context) {
             recentLanguageCodes = candidate.recentLanguageCodes.distinct().take(8)
         )
 
+        if (sanitized == current) return
+
         prefs.edit().apply {
             putString(KEY_SELECTED_LANGUAGE, sanitized.selectedLanguageCode)
             putString(KEY_RECENT_LANGUAGES, sanitized.recentLanguageCodes.joinToString(","))
             putString(KEY_ACTIVE_MODEL, sanitized.activeModelKey)
             putString(KEY_TRANSCRIBE_MODEL, sanitized.transcribeModelKey)
             putString(KEY_DICTATION_QUALITY, sanitized.dictationQuality)
+            putStringSet("downloaded_cards", sanitized.downloadedCards)
+            putStringSet("pending_downloaded_cards", sanitized.pendingDownloadedCards)
+            putStringSet("started_downloaded_cards", sanitized.startedDownloadedCards)
+            putBoolean("downloaded_cards_migrated", sanitized.downloadedCardsMigrated)
             putString(KEY_THEME_MODE, sanitized.themeMode.name)
             putString(KEY_TRIGGER_MODE, sanitized.triggerMode.name)
             putBoolean(KEY_HAPTICS, sanitized.hapticsEnabled)

@@ -41,6 +41,8 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -113,6 +115,17 @@ fun LanguageTab(
         downloadStates.filterValues { it.status == ModelDownloadStatus.INSTALLED }.keys
     }
     val activeKey = settings.activeModelKey.ifBlank { recommendedModelKey }
+    val removalScope = rememberCoroutineScope()
+    val storageRoot = java.io.File(context.filesDir, "models")
+    val currentWhisperFiles = models.filter { !it.isOnnxModel }.map { it.ggmlFilename }.toSet()
+    val currentOnnxKeys = models.filter { it.isOnnxModel }.map { it.key }.toSet()
+    var retired by remember { mutableStateOf<List<RetiredDownload>>(emptyList()) }
+    var pendingRetired by remember { mutableStateOf<RetiredDownload?>(null) }
+    var retiredTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(installedKeys, retiredTick) {
+        retired = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { retiredDownloads(storageRoot, currentWhisperFiles, currentOnnxKeys) }
+    }
+
 
     // Free storage and the animation scale are re-read whenever the app comes back to the front
     // (for example after "Free up space") and when the download states change.
@@ -143,12 +156,17 @@ fun LanguageTab(
         null
     }
 
+    val resolvedChoice = chosenOptionFor(settings.selectedLanguageCode, settings.dictationQuality,
+        soldGb * 1024L, availableKeys, ramNeedMbByKey, phone)
+    val selectionKeys = if (settings.downloadedCardsMigrated && ownedSelectionMissing(settings, availableKeys, resolvedChoice?.modelKey))
+        installedKeys - (resolvedChoice?.modelKey ?: "") else installedKeys
+
     val state = resolveLanguageTab(
         LanguageTabInput(
             languageCode = settings.selectedLanguageCode,
             storedQuality = settings.dictationQuality,
             availableModelKeys = availableKeys,
-            installedKeys = installedKeys,
+            installedKeys = selectionKeys,
             downloads = downloadStates,
             freeStorageBytes = freeBytes,
             soldMemoryGb = soldGb,
@@ -167,6 +185,9 @@ fun LanguageTab(
     val noticeVisible = state.notice != null && noticeKey != dismissedNoticeKey
     var showLanguageSheet by remember { mutableStateOf(false) }
     var modelPendingDelete by remember { mutableStateOf<MobileModelInfo?>(null) }
+    var pendingCard by remember { mutableStateOf<DownloadedCard?>(null) }
+    val ownedCards = resolveDownloadedCards(settings.downloadedCards, availableKeys)
+        .filter { it.modelKey in installedKeys }
     var detailsOpenKey by remember { mutableStateOf<String?>(null) }
 
     // The "ready" box is shown once: it is consumed when the tab is left.
@@ -179,7 +200,7 @@ fun LanguageTab(
         onDispose { if (readySeen) latestOnReadyShown() }
     }
 
-    fun commitChoice(option: QualityOption, options: List<QualityOption>) {
+    fun commitChoice(option: QualityOption, options: List<QualityOption>, language: String = settings.selectedLanguageCode) {
         dismissedNoticeKey = null
         onReadyShown()
         // A model this phone must not use (memory or speed) is only chosen, never made active.
@@ -187,7 +208,8 @@ fun LanguageTab(
         onUpdateSettings { s ->
             val current = s.activeModelKey.ifBlank { recommendedModelKey }
             val next = if (blocked) null else nextActiveModelKey(current, option.modelKey, installedKeys, options)
-            val withQuality = s.copy(dictationQuality = option.quality.name)
+            val withQuality = s.copy(dictationQuality = option.quality.name,
+                downloadedCards = if (option.modelKey in installedKeys) s.downloadedCards + DownloadedCard(language, option.quality, option.modelKey).id else s.downloadedCards)
             if (next != null && next != current) withQuality.copy(activeModelKey = next) else withQuality
         }
     }
@@ -203,11 +225,12 @@ fun LanguageTab(
         val options = qualityOptionsForLanguage(code, 0L, availableKeys)
         // A language starts on its default quality.
         val option = chosenOptionFor(code, "", soldGb * 1024L, availableKeys, ramNeedMbByKey, phone)
-        if (option != null) commitChoice(option, options) else dismissedNoticeKey = null
+        if (option != null) commitChoice(option, options, code) else dismissedNoticeKey = null
     }
 
     fun startDownload(card: CardUi) {
         val model = models.firstOrNull { it.key == card.option.modelKey } ?: return
+        if (model.key in installedKeys) { commitChoice(card.option, state.cards.map { it.option }); return }
         // A blocked model (memory or speed) is never downloaded.
         if (modelBlockedReason(model.key, model.ramRequirementMb, phone) != null) return
         val free = readFreeStorageBytes(context)
@@ -312,18 +335,33 @@ fun LanguageTab(
         }
 
         val installedModels = models.filter { it.key in installedKeys }
-        if (installedModels.isNotEmpty()) {
+        val rows = ownedCards.mapNotNull { card -> installedModels.firstOrNull { it.key == card.modelKey }?.let { card to it } } +
+                installedModels.filter { model -> ownedCards.none { it.modelKey == model.key } &&
+                    curatedLanguages.none { language -> qualityOptionsForLanguage(language.code, 0L, availableKeys).any { it.modelKey == model.key } }
+                }.map { null to it }
+        if (rows.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
             LanguageTabLabel(text = stringResource(R.string.lt_label_downloaded))
-            installedModels.forEach { model ->
+            rows.forEach { (card, model) ->
                 DownloadedRow(
                     model = model,
-                    detailsOpen = detailsOpenKey == model.key,
+                    label = card?.title ?: "Old download",
+                    sharedCount = ownedCards.count { it.modelKey == model.key && it.id != card?.id },
+                    detailsOpen = detailsOpenKey == (card?.id ?: model.key),
                     onToggleDetails = {
-                        detailsOpenKey = if (detailsOpenKey == model.key) null else model.key
+                        detailsOpenKey = if (detailsOpenKey == (card?.id ?: model.key)) null else (card?.id ?: model.key)
                     },
-                    onRemove = { modelPendingDelete = model }
+                    onRemove = { pendingCard = card; modelPendingDelete = model }
                 )
+            }
+        }
+
+        retired.forEach { old ->
+            if (old == retired.first() && rows.isEmpty()) LanguageTabLabel(text = stringResource(R.string.lt_label_downloaded))
+            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface)
+                .border(1.dp, c.hairline, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text("Old download · ${(old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB} MB", color = c.text, modifier = Modifier.weight(1f))
+                TextButton(onClick = { pendingRetired = old }) { Text("Remove", color = c.muted) }
             }
         }
 
@@ -343,6 +381,21 @@ fun LanguageTab(
         )
     }
 
+    pendingRetired?.let { old ->
+        AlertDialog(onDismissRequest = { pendingRetired = null },
+            title = { Text("Remove old download?") },
+            text = { Text("This frees ${(old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB} MB.") },
+            confirmButton = { TextButton(onClick = {
+                // App-private files only; failure keeps the row visible.
+                removalScope.launch {
+                    kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { removeRetiredDownload(storageRoot, old, currentWhisperFiles, currentOnnxKeys) }
+                    retiredTick++
+                    pendingRetired = null
+                }
+            }) { Text("Remove") } },
+            dismissButton = { TextButton(onClick = { pendingRetired = null }) { Text("Cancel") } })
+    }
+
     val pending = modelPendingDelete
     if (pending != null) {
         AlertDialog(
@@ -352,7 +405,7 @@ fun LanguageTab(
             shape = RoundedCornerShape(12.dp),
             title = {
                 Text(
-                    text = stringResource(R.string.lt_delete_title, pending.name),
+                    text = "Remove ${pendingCard?.title ?: "Old download"}?",
                     color = c.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
@@ -360,7 +413,7 @@ fun LanguageTab(
             },
             text = {
                 Text(
-                    text = stringResource(R.string.lt_delete_body, pending.sizeMb.toInt()),
+                    text = if (pendingCard?.let { !lastDownloadOwner(it, ownedCards) } == true) "Other languages still use this download." else "This frees ${pending.sizeMb.toInt()} MB.",
                     color = c.muted,
                     fontSize = 13.sp
                 )
@@ -373,7 +426,10 @@ fun LanguageTab(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        onDeleteModel(pending)
+                        val card = pendingCard
+                        if (card != null && !lastDownloadOwner(card, ownedCards)) {
+                            onUpdateSettings { s -> s.copy(downloadedCards = s.downloadedCards - card.id, activeModelKey = if (card.language == s.selectedLanguageCode && state.chosen?.option?.quality == card.quality) ownedCards.firstOrNull { it.id != card.id && it.modelKey != card.modelKey }?.modelKey.orEmpty() else s.activeModelKey) }
+                        } else onDeleteModel(pending)
                         modelPendingDelete = null
                     }
                 ) {
@@ -449,13 +505,14 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
 @Composable
 private fun DownloadedRow(
     model: MobileModelInfo,
+    label: String,
+    sharedCount: Int,
     detailsOpen: Boolean,
     onToggleDetails: () -> Unit,
     onRemove: () -> Unit
 ) {
     val c = languageTabColors()
     val shape = RoundedCornerShape(14.dp)
-    val label = installedModelLabel(model.key)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -506,6 +563,7 @@ private fun DownloadedRow(
                 )
             }
         }
+        if (sharedCount > 0) Text("Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}", color = c.muted, fontSize = 12.sp)
         if (detailsOpen) {
             ModelDetailsPanel(model = model, modifier = Modifier.padding(start = 0.dp, end = 10.dp, bottom = 4.dp))
         }
