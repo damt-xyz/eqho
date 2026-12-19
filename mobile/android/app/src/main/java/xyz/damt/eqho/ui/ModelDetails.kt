@@ -4,7 +4,6 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -66,48 +65,35 @@ internal fun modelSource(model: MobileModelInfo): ModelSource {
     }
 }
 
-/**
- * Quiet details under a "Downloaded" row: line 1 the real model name, line 2 the size at the
- * left and the "More details" Hugging Face link at the right.
- */
+/** Model credit, licence and source link for an expanded download. */
 @Composable
 internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modifier) {
     val colors = languageTabColors()
     val context = LocalContext.current
     val source = modelSource(model)
-    Column(
+    Row(
         modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(1.dp)
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
             text = "${source.realModelName} · ${source.licence}",
             color = colors.muted,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            style = TextStyle(lineBreak = LineBreak.Paragraph)
+            style = TextStyle(lineBreak = LineBreak.Paragraph),
+            modifier = Modifier.weight(1f)
         )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.lt_size_mb, model.sizeMb.toInt()),
-                color = colors.muted,
-                fontSize = 12.sp,
-                modifier = Modifier.weight(1f)
-            )
-            ModelMoreDetailsLink(
-                text = stringResource(R.string.lt_downloaded_more_details),
-                color = colors.blue,
-                onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, source.huggingFaceBrowseUrl.toUri())
-                        )
-                    }
+        ModelMoreDetailsLink(
+            text = stringResource(R.string.lt_downloaded_more_details),
+            color = colors.blue,
+            onClick = {
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, source.huggingFaceBrowseUrl.toUri())
+                    )
                 }
-            )
-        }
+            }
+        )
     }
 }
 

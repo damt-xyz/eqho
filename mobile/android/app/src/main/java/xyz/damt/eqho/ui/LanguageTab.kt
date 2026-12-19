@@ -12,8 +12,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -521,7 +519,6 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadedRow(
     label: String,
@@ -533,36 +530,45 @@ private fun DownloadedRow(
     onRemove: () -> Unit
 ) {
     val c = languageTabColors()
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 11.dp, bottom = 6.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Text(
-            text = label,
-            color = c.text,
-            fontSize = 15.sp,
-            lineHeight = 21.sp,
-            style = TextStyle(lineBreak = LineBreak.Paragraph),
-            modifier = Modifier.fillMaxWidth()
-        )
-        if (sharedCount > 0) {
-            Text(
-                text = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}",
-                color = c.muted,
-                fontSize = 12.sp
-            )
+    Column(modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp)) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Column(
+                modifier = Modifier.weight(1f).padding(top = 13.dp, end = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = label,
+                    color = c.text,
+                    fontSize = 15.sp,
+                    lineHeight = 21.sp,
+                    style = TextStyle(lineBreak = LineBreak.Paragraph)
+                )
+                if (sharedCount > 0) {
+                    Text(
+                        text = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}",
+                        color = c.muted,
+                        fontSize = 12.sp
+                    )
+                }
+            }
+            if (onToggleDetails != null) {
+                ModelInfoButton(
+                    isOpen = detailsOpen,
+                    contentDescription = stringResource(R.string.lt_downloaded_details_cd, label),
+                    onClick = onToggleDetails
+                )
+            }
         }
-        FlowRow(
+        Row(
             modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.End
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
                 text = stringResource(R.string.lt_size_mb, sizeMb),
                 color = c.muted,
                 fontSize = 12.5.sp,
-                modifier = Modifier.align(Alignment.CenterVertically)
+                modifier = Modifier.weight(1f)
             )
-            Spacer(modifier = Modifier.weight(1f))
             val removeCd = stringResource(R.string.lt_downloaded_remove_cd, label)
             Box(
                 modifier = Modifier
@@ -578,16 +584,6 @@ private fun DownloadedRow(
                     color = c.muted,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
-                )
-            }
-            if (onToggleDetails != null) {
-                val detailsCd = stringResource(R.string.lt_downloaded_details_cd, label)
-                EqhoSecondaryButton(
-                    text = "Details",
-                    onClick = onToggleDetails,
-                    modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = detailsCd },
-                    compact = true,
-                    leadingIcon = { EqhoInfoDotIcon(tint = c.text) }
                 )
             }
         }

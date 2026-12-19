@@ -1,8 +1,9 @@
 # Changelog
 
-## Android 0.2.0 (23) — 2026-12-19
+## Android 0.2.0 (24) — 2026-12-19
 
 - Show downloaded language and quality cards with shared storage ownership and clear Quality selectors.
+- Move model details beside the download title and show the size only once.
 
 All notable changes to Eqho are tracked here.
 
