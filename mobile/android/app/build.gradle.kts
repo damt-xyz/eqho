@@ -5,7 +5,7 @@ plugins {
 }
 
 val eqhoVersionCode = 23
-val eqhoVersionName = "0.2.0.1"
+val eqhoVersionName = "0.2.0"
 
 base {
     archivesName.set("eqho-android-v$eqhoVersionName")
