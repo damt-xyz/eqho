@@ -30,7 +30,7 @@ data class QualityOption(
 const val INSTALLED_MODEL_LABEL_ENGLISH_STANDARD = "English, standard"
 const val INSTALLED_MODEL_LABEL_ENGLISH_HIGH = "English, high quality"
 const val INSTALLED_MODEL_LABEL_MANY_STANDARD = "Many languages, standard"
-const val INSTALLED_MODEL_LABEL_EUROPEAN_HIGH = "European languages, high quality"
+const val INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD = "European languages, standard"
 
 /** Global Mini (Whisper small) model key; the only non-sherpa verified model. */
 internal const val GLOBAL_MINI_KEY = "small-q5"
@@ -228,6 +228,6 @@ fun installedModelLabel(modelKey: String): String = when (modelKey.trim().lowerc
     SherpaOnnxCatalog.PARAKEET_110M_EN -> INSTALLED_MODEL_LABEL_ENGLISH_STANDARD
     SherpaOnnxCatalog.PARAKEET_TDT_V2 -> INSTALLED_MODEL_LABEL_ENGLISH_HIGH
     GLOBAL_MINI_KEY -> INSTALLED_MODEL_LABEL_MANY_STANDARD
-    SherpaOnnxCatalog.PARAKEET_TDT_V3 -> INSTALLED_MODEL_LABEL_EUROPEAN_HIGH
+    SherpaOnnxCatalog.PARAKEET_TDT_V3 -> INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD
     else -> modelKey
 }

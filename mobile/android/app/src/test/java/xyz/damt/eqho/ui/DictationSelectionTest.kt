@@ -313,11 +313,11 @@ class DictationSelectionTest {
         assertEquals(INSTALLED_MODEL_LABEL_ENGLISH_STANDARD, "English, standard")
         assertEquals(INSTALLED_MODEL_LABEL_ENGLISH_HIGH, "English, high quality")
         assertEquals(INSTALLED_MODEL_LABEL_MANY_STANDARD, "Many languages, standard")
-        assertEquals(INSTALLED_MODEL_LABEL_EUROPEAN_HIGH, "European languages, high quality")
+        assertEquals(INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD, "European languages, standard")
         assertEquals("English, standard", installedModelLabel("parakeet-110m-en"))
         assertEquals("English, high quality", installedModelLabel("parakeet-tdt-v2"))
         assertEquals("Many languages, standard", installedModelLabel("small-q5"))
-        assertEquals("European languages, high quality", installedModelLabel("parakeet-tdt-v3"))
+        assertEquals("European languages, standard", installedModelLabel("parakeet-tdt-v3"))
         // Unknown keys are returned as-is.
         assertEquals("legacy-tiny", installedModelLabel("legacy-tiny"))
         // Case-insensitive lookup.

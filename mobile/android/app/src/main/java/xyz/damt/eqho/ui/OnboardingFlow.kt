@@ -956,9 +956,7 @@ private fun PageLanguageAndModel(
                     ?: ModelDownloadProgress(selectedModel.key, ModelDownloadStatus.NOT_INSTALLED),
                 isSelected = selectedModel.key == effectiveModelKey,
                 isRecommended = selectedModel.key == recommendedForLang,
-                suitabilityNote = evaluateModelLanguageSuitability(selectedLanguage, selectedModel, availableKeys)?.let {
-                    "Global Turbo gives cleaner results for $selectedLanguageName."
-                },
+                suitabilityNote = onboardingSuitabilityNote(selectedLanguage, selectedModel, availableKeys),
                 onSelect = { onSelectModel(selectedModel.key) },
                 onDownload = { onDownloadModel(selectedModel) },
                 onCancel = { onCancelDownload(selectedModel) },

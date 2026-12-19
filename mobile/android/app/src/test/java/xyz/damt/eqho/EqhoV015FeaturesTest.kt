@@ -19,6 +19,8 @@ import xyz.damt.eqho.ui.evaluateModelLanguageSuitability
 import xyz.damt.eqho.ui.filterLanguagesForPicker
 import xyz.damt.eqho.ui.isMultilingualRamEligible
 import xyz.damt.eqho.ui.modelRuntimeNote
+import xyz.damt.eqho.ui.onboardingSuitabilityNote
+import xyz.damt.eqho.ui.friendlyModelNameForKey
 import xyz.damt.eqho.ui.normalizeToVerifiedLanguageCode
 import xyz.damt.eqho.ui.qualityTier
 
@@ -194,6 +196,25 @@ class EqhoV015FeaturesTest {
         // models are hidden and only Global Mini remains.
         val gated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L, includeSherpaModels = false)
         assertEquals(listOf("small-q5"), gated.map { it.key })
+    }
+
+    @Test
+    fun onboardingSuitabilityNote_usesTheRealModelName() {
+        val de = LanguageInfo("de", "German", "Verified")
+        val en = LanguageInfo("en", "English", "Verified")
+        val playKeys = listOf("parakeet-110m-en", "parakeet-tdt-v2", "parakeet-tdt-v3")
+        assertEquals(
+            "${friendlyModelNameForKey("parakeet-tdt-v3")} gives cleaner results for German.",
+            onboardingSuitabilityNote(de, englishFlashModel, playKeys)
+        )
+        assertEquals(
+            "European Turbo gives cleaner results for German.",
+            onboardingSuitabilityNote(de, englishFlashModel, playKeys)
+        )
+        // A fitting pair, or no language or model, gives no note.
+        assertNull(onboardingSuitabilityNote(en, englishFlashModel, playKeys))
+        assertNull(onboardingSuitabilityNote(null, englishFlashModel, playKeys))
+        assertNull(onboardingSuitabilityNote(de, null, playKeys))
     }
 
     @Test

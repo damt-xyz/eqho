@@ -556,6 +556,23 @@ fun evaluateModelLanguageSuitability(
 }
 
 /**
+ * One-line note for the onboarding model page: names the model the language really uses
+ * (through [friendlyModelNameForKey]) when the shown model is a poor fit, else null.
+ */
+fun onboardingSuitabilityNote(
+    language: LanguageInfo?,
+    model: MobileModelInfo?,
+    availableModelKeys: Collection<String> = emptyList()
+): String? {
+    if (language == null || model == null) return null
+    if (evaluateModelLanguageSuitability(language, model, availableModelKeys) == null) return null
+    val betterName = qualityOptionsForLanguage(language.code.trim().lowercase(Locale.ROOT), 0L, availableModelKeys)
+        .firstOrNull()?.let { friendlyModelNameForKey(it.modelKey) }
+        ?: return null
+    return "$betterName gives cleaner results for ${language.name}."
+}
+
+/**
  * Honest runtime speed and accuracy note for specific mobile models based on Desktop + phone telemetry.
  */
 fun modelRuntimeNote(modelKey: String): String? = when (modelKey.trim().lowercase(Locale.ROOT)) {
