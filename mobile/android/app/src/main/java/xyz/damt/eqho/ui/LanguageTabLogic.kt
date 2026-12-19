@@ -188,7 +188,7 @@ data class NoticeData(
     val percent: Int = 0,
     val needGb: Int = 0,
     val haveGb: Int = 0,
-    /** For the slow box: the language also has a Standard option. */
+    /** For the slow box: the blocked card is not Standard and the language has a Standard option. */
     val standardAvailable: Boolean = false
 )
 
@@ -354,7 +354,8 @@ fun resolveLanguageTab(input: LanguageTabInput): LanguageTabState {
         if (card.kind == CardKind.ERROR && card.error == CardError.RAM) {
             noticeData = NoticeData(needGb = needGb, haveGb = input.soldMemoryGb)
         } else if (card.kind == CardKind.ERROR && card.error == CardError.SLOW) {
-            noticeData = NoticeData(standardAvailable = hasStandard)
+            // The "Standard works well here" line is only for a blocked card that is not Standard.
+            noticeData = NoticeData(standardAvailable = hasStandard && option.quality != DictationQuality.STANDARD)
         } else if (card.kind == CardKind.ERROR && card.error == CardError.STORAGE) {
             noticeData = NoticeData(needMb = option.sizeMb, freeMb = freeMb.coerceAtLeast(0))
         }
@@ -419,7 +420,7 @@ private fun applyDebugOverride(
         DebugState.SLOW -> Triple(
             card.copy(kind = CardKind.ERROR, error = CardError.SLOW),
             NoticeKind.SLOW,
-            NoticeData(standardAvailable = hasStandard)
+            NoticeData(standardAvailable = hasStandard && card.option.quality != DictationQuality.STANDARD)
         )
         DebugState.STOPPED -> Triple(
             card.copy(kind = CardKind.ERROR, error = CardError.STOPPED),
@@ -459,6 +460,29 @@ fun handoverAfterInstall(
         switchTo = if (norm(activeKey) == resolved) null else resolvedKey,
         showReady = true
     )
+}
+
+/**
+ * The model to make active when the tab opens or the chosen language and quality change:
+ * [resolvedKey] when it is installed, not blocked on this phone, not the active model already,
+ * and no model outside the chosen language ([languageModelKeys]) is still downloading
+ * ([downloadingKeys]). Otherwise null (no change). Never returns a model that is not installed.
+ */
+fun autoActivateKey(
+    resolvedKey: String?,
+    activeKey: String,
+    installedKeys: Collection<String>,
+    downloadingKeys: Collection<String>,
+    languageModelKeys: Collection<String>,
+    blocked: Boolean = false
+): String? {
+    val resolved = resolvedKey?.let(::norm)?.takeIf { it.isNotEmpty() } ?: return null
+    if (blocked) return null
+    val installed = installedKeys.firstOrNull { norm(it) == resolved } ?: return null
+    if (norm(activeKey) == resolved) return null
+    val own = languageModelKeys.map(::norm).toSet()
+    if (downloadingKeys.any { norm(it) !in own }) return null
+    return installed.trim()
 }
 
 // ---------------------------------------------------------- notification title

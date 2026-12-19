@@ -205,6 +205,40 @@ fun DashboardScreen(
         if (handover.showReady) readyModelKey = resolved
     }
 
+    // The chosen card is the card in use (EQ-H2D): at app start and whenever the language,
+    // quality, active model or download states change, an installed resolved model that is not
+    // active becomes the active one (the same handover that runs after a download).
+    LaunchedEffect(
+        settings.selectedLanguageCode,
+        settings.dictationQuality,
+        settings.activeModelKey,
+        downloadStates
+    ) {
+        val current = latestSettings
+        val availableKeys = models.map { it.key }
+        val ramNeedByKey = models.associate { it.key to it.ramRequirementMb }
+        val resolved = chosenOptionFor(
+            current.selectedLanguageCode,
+            current.dictationQuality,
+            soldMemoryGb(deviceRamMb) * 1024L,
+            availableKeys,
+            ramNeedByKey,
+            phoneProfile
+        )?.modelKey ?: return@LaunchedEffect
+        val key = autoActivateKey(
+            resolvedKey = resolved,
+            activeKey = current.activeModelKey.ifBlank { recommendedModelKey },
+            installedKeys = downloadStates.filterValues { it.status == ModelDownloadStatus.INSTALLED }.keys,
+            downloadingKeys = downloadStates.filterValues {
+                it.status == ModelDownloadStatus.DOWNLOADING || it.status == ModelDownloadStatus.QUEUED
+            }.keys,
+            languageModelKeys = qualityOptionsForLanguage(current.selectedLanguageCode, 0L, availableKeys)
+                .map { it.modelKey },
+            blocked = modelBlockedReason(resolved, ramNeedByKey[resolved] ?: 0L, phoneProfile) != null
+        )
+        if (key != null) onUpdateSettings { it.copy(activeModelKey = key) }
+    }
+
     fun selectTab(target: DashboardTab) {
         if (target != DashboardTab.SETTINGS) {
             lastPrimaryTab = target

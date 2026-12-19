@@ -444,6 +444,59 @@ class LanguageTabLogicTest {
         assertNull(handoverAfterInstall(listOf(turboEu), null, flash).switchTo)
     }
 
+    @Test
+    fun aBlockedStandardCardNeverGetsTheStandardWorksWellLine() {
+        // English Standard (2 GB) on a phone that is too slow for it: the notice is the slow box,
+        // but it must not offer Standard as the way out.
+        val phone = PhoneProfile(2, 2, 900)
+        val standardOnly = resolveLanguageTab(
+            input(language = "en", stored = "STANDARD", soldGb = 2, cores = 2, mhz = 900)
+        )
+        if (modelBlockedReason(flash, ramNeed.getValue(flash), phone) == CardError.SLOW) {
+            assertEquals(NoticeKind.SLOW, standardOnly.notice)
+        }
+        assertFalse(standardOnly.noticeData.standardAvailable)
+        val forced = resolveLanguageTab(
+            input(language = "en", stored = "STANDARD", debug = DebugOverride(DebugState.SLOW))
+        )
+        assertEquals(NoticeKind.SLOW, forced.notice)
+        assertEquals(DictationQuality.STANDARD, forced.chosen?.option?.quality)
+        assertFalse(forced.noticeData.standardAvailable)
+        // The High card keeps the line.
+        val high = resolveLanguageTab(
+            input(language = "en", stored = "HIGH", debug = DebugOverride(DebugState.SLOW))
+        )
+        assertTrue(high.noticeData.standardAvailable)
+    }
+
+    @Test
+    fun autoActivateSwitchesToAnInstalledResolvedModelThatIsNotActive() {
+        assertEquals(mini, autoActivateKey(mini, flash, listOf(flash, mini), emptyList(), listOf(mini, turboEu)))
+        // Already active: nothing to do.
+        assertNull(autoActivateKey(mini, mini, listOf(mini), emptyList(), listOf(mini, turboEu)))
+    }
+
+    @Test
+    fun autoActivateNeverSwitchesToAModelThatIsNotInstalled() {
+        assertNull(autoActivateKey(turboEu, flash, listOf(flash), emptyList(), listOf(mini, turboEu)))
+        assertNull(autoActivateKey(null, flash, listOf(flash), emptyList(), listOf(mini, turboEu)))
+        assertNull(autoActivateKey(mini, flash, emptyList(), emptyList(), listOf(mini)))
+    }
+
+    @Test
+    fun autoActivateWaitsWhileAnotherLanguagesModelIsDownloading() {
+        // German models: mini, turboEu. English flash is still downloading: no switch yet.
+        assertNull(autoActivateKey(mini, turboEu, listOf(mini, turboEu), listOf(flash), listOf(mini, turboEu)))
+        // A download of the same language's other model does not hold it back.
+        assertEquals(mini, autoActivateKey(mini, flash, listOf(mini, flash), listOf(turboEu), listOf(mini, turboEu)))
+    }
+
+    @Test
+    fun autoActivateNeverSwitchesToABlockedModelAndIgnoresKeyCase() {
+        assertNull(autoActivateKey(turboEu, flash, listOf(turboEu, flash), emptyList(), listOf(turboEu), blocked = true))
+        assertEquals("small-q5", autoActivateKey(" Small-Q5 ", flash, listOf("small-q5"), emptyList(), listOf("SMALL-Q5")))
+    }
+
     // ----------------------------------------------------------------- text bits
 
     @Test

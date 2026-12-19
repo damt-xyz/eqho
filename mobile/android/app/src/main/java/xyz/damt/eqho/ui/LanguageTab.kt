@@ -464,27 +464,25 @@ private fun DownloadedRow(
             .border(1.dp, c.hairline, shape)
             .padding(start = 14.dp, end = 4.dp)
     ) {
-        Row(
+        Text(
+            text = label,
+            color = c.text,
+            fontSize = 15.sp,
+            lineHeight = 20.sp,
+            style = TextStyle(lineBreak = LineBreak.Paragraph),
             modifier = Modifier
                 .fillMaxWidth()
-                .heightIn(min = 48.dp),
+                .padding(top = 8.dp, end = 10.dp)
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = label,
-                color = c.text,
-                fontSize = 15.sp,
-                lineHeight = 20.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(vertical = 8.dp)
-            )
             Text(
                 text = stringResource(R.string.lt_size_mb, model.sizeMb.toInt()),
                 color = c.muted,
                 fontSize = 12.5.sp,
-                modifier = Modifier.padding(start = 8.dp)
+                modifier = Modifier.weight(1f)
             )
             ModelInfoButton(
                 isOpen = detailsOpen,
