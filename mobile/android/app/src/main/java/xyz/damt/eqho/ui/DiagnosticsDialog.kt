@@ -393,7 +393,7 @@ fun DiagnosticsDialog(
                 if (!engineCheckSummary.isNullOrBlank()) {
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        text = if (engineCheckSummary!!.startsWith("OK")) "Speech recognition is ready." else "Speech recognition could not start. See the support report for details.",
+                        text = if (engineCheckSummary!!.startsWith("OK")) "Speech recognition is ready." else diagnosticPresentation(engineCheckSummary!!),
                         color = if (engineCheckSummary!!.startsWith("OK")) colors.success else colors.error,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium
@@ -505,7 +505,7 @@ fun DiagnosticsDialog(
                         if (!voiceTestError.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = "Voice check could not finish. See the support report for details.",
+                                text = diagnosticPresentation(voiceTestError!!),
                                 color = colors.error,
                                 fontSize = 12.sp
                             )
@@ -538,8 +538,7 @@ fun DiagnosticsDialog(
                             )
                             Spacer(modifier = Modifier.height(3.dp))
                             Text(
-                                text = "ASR: ${qualityForModel(res.modelKey)} (${res.languageCode}) · ${res.activeBackend} · " +
-                                    "load ${res.loadMs}ms · infer ${res.inferMs}ms (${"%.2f".format(Locale.US, res.rtf)}× RTF)",
+                                text = "Quality: ${qualityForModel(res.modelKey)} · ${res.languageCode}",
                                 color = colors.textMuted,
                                 fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace
@@ -554,7 +553,7 @@ fun DiagnosticsDialog(
                                     .padding(10.dp)
                             ) {
                                 val outputDisplay = when {
-                                    !res.errorMessage.isNullOrBlank() -> "Voice check could not finish. See the support report for details."
+                                    !res.errorMessage.isNullOrBlank() -> diagnosticPresentation("Error: ${res.errorMessage}")
                                     res.transcribedText.isBlank() -> "(empty: filtered as silence or hallucination)"
                                     else -> "\"${res.transcribedText}\""
                                 }
@@ -574,7 +573,7 @@ fun DiagnosticsDialog(
                             EqhoStatusPill(severity = EqhoSeverity.ERROR, label = "Crash trace captured")
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                text = lastCrash!!.take(900),
+                                text = diagnosticPresentation(lastCrash!!.take(900)),
                                 color = colors.error,
                                 fontSize = 10.sp,
                                 lineHeight = 14.sp,
@@ -586,7 +585,7 @@ fun DiagnosticsDialog(
                     // 3. Engine & Native Libraries Snapshot
                     EqhoSectionCard(title = "Engine & Native Libraries") {
                         Text(
-                            text = "Backend: ${telemetry.activeBackend} · Warm: ${telemetry.isWarm} · RSS: ${telemetry.rssMb} MB (Peak ${telemetry.peakRssMb} MB)",
+                            text = if (telemetry.isWarm) "Speech recognition is ready." else "Speech recognition is idle.",
                             color = colors.text,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
@@ -594,7 +593,7 @@ fun DiagnosticsDialog(
                         if (!telemetry.lastError.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(4.dp))
                             Text(
-                                text = "A speech recognition notice was recorded in the support report.",
+                                text = diagnosticPresentation("Last engine notice: ${telemetry.lastError}"),
                                 color = colors.warning,
                                 fontSize = 11.sp
                             )
@@ -654,7 +653,7 @@ fun DiagnosticsDialog(
                                         )
                                         Spacer(modifier = Modifier.width(6.dp))
                                         Text(
-                                            text = "Diagnostic event recorded in the support report.",
+                                            text = diagnosticPresentation(ev.message),
                                             color = colors.textMuted,
                                             fontSize = 10.sp,
                                             lineHeight = 14.sp,

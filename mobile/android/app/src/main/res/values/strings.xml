@@ -120,8 +120,8 @@
     <string name="lt_downloaded_remove_cd">Remove %1$s</string>
     <string name="lt_downloaded_details_cd">Details of %1$s</string>
     <string name="lt_downloaded_more_details">More details</string>
-    <string name="lt_delete_title">Delete %1$s?</string>
-    <string name="lt_delete_body">Frees %1$d\u00A0MB on this device.</string>
+    <string name="lt_delete_title">Remove %1$s?</string>
+    <string name="lt_delete_body">This frees %1$d MB.</string>
     <string name="lt_delete_confirm">Delete</string>
     <string name="lt_delete_cancel">Cancel</string>
 </resources>

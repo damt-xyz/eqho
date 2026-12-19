@@ -383,8 +383,8 @@ fun LanguageTab(
 
     pendingRetired?.let { old ->
         AlertDialog(onDismissRequest = { pendingRetired = null },
-            title = { Text("Remove old download?") },
-            text = { Text("This frees ${(old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB} MB.") },
+            title = { Text(stringResource(R.string.lt_delete_title, "Old download")) },
+            text = { Text(stringResource(R.string.lt_delete_body, ((old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB).toInt())) },
             confirmButton = { TextButton(onClick = {
                 // App-private files only; failure keeps the row visible.
                 removalScope.launch {
@@ -405,7 +405,7 @@ fun LanguageTab(
             shape = RoundedCornerShape(12.dp),
             title = {
                 Text(
-                    text = "Remove ${pendingCard?.title ?: "Old download"}?",
+                    text = stringResource(R.string.lt_delete_title, pendingCard?.title ?: "Old download"),
                     color = c.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
@@ -413,7 +413,7 @@ fun LanguageTab(
             },
             text = {
                 Text(
-                    text = if (pendingCard?.let { !lastDownloadOwner(it, ownedCards) } == true) "Other languages still use this download." else "This frees ${pending.sizeMb.toInt()} MB.",
+                    text = if (pendingCard?.let { !lastDownloadOwner(it, ownedCards) } == true) "Other languages still use this download." else stringResource(R.string.lt_delete_body, pending.sizeMb.toInt()),
                     color = c.muted,
                     fontSize = 13.sp
                 )
