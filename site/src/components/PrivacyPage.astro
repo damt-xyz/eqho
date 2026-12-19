@@ -5,10 +5,11 @@ import UsageAnalytics from './UsageAnalytics.astro';
 import { t, tRich } from '../lib/i18n';
 interface Props { lang: string }
 const { lang } = Astro.props;
-// Named links the policy text can use as {link}, {hf}, {gp}, {repo}.
+// Named links the policy text can use as {link}, {hf}, {github}, {gp}, {repo}.
 const links = {
   link: { href: `mailto:${SUPPORT_EMAIL}`, text: SUPPORT_EMAIL },
   hf: { href: 'https://huggingface.co/privacy', text: 'privacy policy' },
+  github: { href: 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement', text: 'privacy statement' },
   gp: { href: 'https://policies.google.com/privacy', text: "Google's privacy policy" },
   repo: { href: REPO_URL, text: 'source repository' },
 };
