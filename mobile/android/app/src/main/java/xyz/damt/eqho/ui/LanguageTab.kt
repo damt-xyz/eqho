@@ -5,12 +5,15 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -29,7 +32,9 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
@@ -74,6 +79,7 @@ import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
+import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.theme.languageTabColors
 
 private const val BYTES_PER_MB = 1024L * 1024L
@@ -339,29 +345,43 @@ fun LanguageTab(
                 installedModels.filter { model -> ownedCards.none { it.modelKey == model.key } &&
                     curatedLanguages.none { language -> qualityOptionsForLanguage(language.code, 0L, availableKeys).any { it.modelKey == model.key } }
                 }.map { null to it }
-        if (rows.isNotEmpty()) {
+        if (rows.isNotEmpty() || retired.isNotEmpty()) {
+            val colors = LocalEqhoColors.current
             Spacer(modifier = Modifier.height(6.dp))
             LanguageTabLabel(text = stringResource(R.string.lt_label_downloaded))
-            rows.forEach { (card, model) ->
-                DownloadedRow(
-                    model = model,
-                    label = card?.title ?: "Old download",
-                    sharedCount = ownedCards.count { it.modelKey == model.key && it.id != card?.id },
-                    detailsOpen = detailsOpenKey == (card?.id ?: model.key),
-                    onToggleDetails = {
-                        detailsOpenKey = if (detailsOpenKey == (card?.id ?: model.key)) null else (card?.id ?: model.key)
-                    },
-                    onRemove = { pendingCard = card; modelPendingDelete = model }
-                )
-            }
-        }
-
-        retired.forEach { old ->
-            if (old == retired.first() && rows.isEmpty()) LanguageTabLabel(text = stringResource(R.string.lt_label_downloaded))
-            Row(modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(c.surface)
-                .border(1.dp, c.hairline, RoundedCornerShape(14.dp)).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("Old download · ${(old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB} MB", color = c.text, modifier = Modifier.weight(1f))
-                TextButton(onClick = { pendingRetired = old }) { Text("Remove", color = c.muted) }
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                color = colors.surface,
+                border = BorderStroke(0.8.dp, colors.borderSubtle)
+            ) {
+                Column {
+                    rows.forEachIndexed { index, (card, model) ->
+                        if (index > 0) HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+                        val rowKey = card?.id ?: model.key
+                        DownloadedRow(
+                            label = card?.title ?: "Old download",
+                            sizeMb = model.sizeMb.toInt(),
+                            model = model,
+                            sharedCount = ownedCards.count { it.modelKey == model.key && it.id != card?.id },
+                            detailsOpen = detailsOpenKey == rowKey,
+                            onToggleDetails = {
+                                detailsOpenKey = if (detailsOpenKey == rowKey) null else rowKey
+                            },
+                            onRemove = { pendingCard = card; modelPendingDelete = model }
+                        )
+                    }
+                    retired.forEachIndexed { index, old ->
+                        if (rows.isNotEmpty() || index > 0) {
+                            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
+                        }
+                        DownloadedRow(
+                            label = "Old download",
+                            sizeMb = ((old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB).toInt(),
+                            onRemove = { pendingRetired = old }
+                        )
+                    }
+                }
             }
         }
 
@@ -501,51 +521,48 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
     }
 }
 
-/** One row of the "Downloaded" list: name, size, details (i) and Remove. */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DownloadedRow(
-    model: MobileModelInfo,
     label: String,
-    sharedCount: Int,
-    detailsOpen: Boolean,
-    onToggleDetails: () -> Unit,
+    sizeMb: Int,
+    model: MobileModelInfo? = null,
+    sharedCount: Int = 0,
+    detailsOpen: Boolean = false,
+    onToggleDetails: (() -> Unit)? = null,
     onRemove: () -> Unit
 ) {
     val c = languageTabColors()
-    val shape = RoundedCornerShape(14.dp)
     Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.hairline, shape)
-            .padding(start = 14.dp, end = 4.dp)
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp).padding(top = 11.dp, bottom = 6.dp),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Text(
             text = label,
             color = c.text,
             fontSize = 15.sp,
-            lineHeight = 20.sp,
+            lineHeight = 21.sp,
             style = TextStyle(lineBreak = LineBreak.Paragraph),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, end = 10.dp)
+            modifier = Modifier.fillMaxWidth()
         )
-        Row(
+        if (sharedCount > 0) {
+            Text(
+                text = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}",
+                color = c.muted,
+                fontSize = 12.sp
+            )
+        }
+        FlowRow(
             modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+            horizontalArrangement = Arrangement.End
         ) {
             Text(
-                text = stringResource(R.string.lt_size_mb, model.sizeMb.toInt()),
+                text = stringResource(R.string.lt_size_mb, sizeMb),
                 color = c.muted,
                 fontSize = 12.5.sp,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.align(Alignment.CenterVertically)
             )
-            ModelInfoButton(
-                isOpen = detailsOpen,
-                contentDescription = stringResource(R.string.lt_downloaded_details_cd, label),
-                onClick = onToggleDetails
-            )
+            Spacer(modifier = Modifier.weight(1f))
             val removeCd = stringResource(R.string.lt_downloaded_remove_cd, label)
             Box(
                 modifier = Modifier
@@ -559,13 +576,23 @@ private fun DownloadedRow(
                 Text(
                     text = stringResource(R.string.lt_downloaded_remove),
                     color = c.muted,
-                    fontSize = 12.5.sp
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            if (onToggleDetails != null) {
+                val detailsCd = stringResource(R.string.lt_downloaded_details_cd, label)
+                EqhoSecondaryButton(
+                    text = "Details",
+                    onClick = onToggleDetails,
+                    modifier = Modifier.padding(start = 4.dp).semantics { contentDescription = detailsCd },
+                    compact = true,
+                    leadingIcon = { EqhoInfoDotIcon(tint = c.text) }
                 )
             }
         }
-        if (sharedCount > 0) Text("Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}", color = c.muted, fontSize = 12.sp)
-        if (detailsOpen) {
-            ModelDetailsPanel(model = model, modifier = Modifier.padding(start = 0.dp, end = 10.dp, bottom = 4.dp))
+        if (detailsOpen && model != null) {
+            ModelDetailsPanel(model = model, modifier = Modifier.padding(bottom = 4.dp))
         }
     }
 }
