@@ -14,10 +14,12 @@ object SherpaOnnxCatalog {
     const val SHERPA_ONNX_VERSION = "2.0.4"
 
     /**
-     * Exact 13 European languages of Parakeet TDT v3.
+     * The 16 languages the Play build offers on Parakeet TDT v3: English and 15 European ones
+     * (cs, hr and ro passed the accuracy line on 200 clean recordings each).
      */
     val PARAKEET_V3_LANGUAGES: List<String> = listOf(
-        "en", "de", "it", "es", "pt", "ru", "nl", "pl", "fr", "uk", "bg", "sk", "fi"
+        "en", "de", "it", "es", "pt", "ru", "nl", "pl", "fr", "uk", "bg", "sk", "fi",
+        "cs", "hr", "ro"
     )
 
     val SHERPA_MODEL_KEYS: Set<String> = setOf(

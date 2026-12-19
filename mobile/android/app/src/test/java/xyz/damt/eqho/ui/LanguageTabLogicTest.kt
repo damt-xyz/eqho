@@ -78,7 +78,7 @@ class LanguageTabLogicTest {
 
     @Test
     fun everyVerifiedLanguageHasAnOwnName() {
-        EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.forEach { code ->
+        EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES.forEach { code ->
             assertTrue(code, LANGUAGE_OWN_NAMES.containsKey(code))
         }
     }
@@ -99,13 +99,13 @@ class LanguageTabLogicTest {
 
     @Test
     fun languageRowsAreDataDrivenAndDimWhatThePhoneCannotRun() {
-        val languages = EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.map {
+        val languages = EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES.map {
             LanguageInfo(it, EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES.getValue(it), "")
         }
         val twoGb = buildLanguageRows(languages, allKeys, ramNeed, soldGb = 2)
         // EQ-H7: the Play build has no Global Mini, so the languages that only it served
         // (zh, ja, ko, vi, id) have no row; English and the European languages keep theirs.
-        val expectedCodes = EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.filter {
+        val expectedCodes = EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES.filter {
             it == "en" || it in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES
         }
         assertEquals(expectedCodes, twoGb.map { it.code })

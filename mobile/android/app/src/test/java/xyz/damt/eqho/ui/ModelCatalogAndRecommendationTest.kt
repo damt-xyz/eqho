@@ -52,8 +52,13 @@ class ModelCatalogAndRecommendationTest {
         )
         assertEquals(18, EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size)
 
+        // Curated: the 18 plus the Parakeet-only cs, hr, ro (pickers of a sherpa-less build drop those).
         val curated = curateUltraCleanLanguages(FallbackEqhoEngine().listLanguages())
-        assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES, curated.map { it.code })
+        assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, curated.map { it.code })
+        assertEquals(
+            EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES + listOf("cs", "hr", "ro"),
+            curated.map { it.code }
+        )
         // Removed languages are gone everywhere and never offered again.
         listOf("ar", "tr", "ms").forEach { removed ->
             assertFalse(curated.any { it.code == removed })
@@ -211,7 +216,7 @@ class ModelCatalogAndRecommendationTest {
             "parakeet-110m-en",
             migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, normalized, 4096)
         )
-        listOf("tr", "ms", "hr", "", "unknown-code").forEach { code ->
+        listOf("tr", "ms", "", "unknown-code").forEach { code ->
             assertEquals("en", normalizeToVerifiedLanguageCode(code))
         }
         // Never crashes on odd inputs.
@@ -220,7 +225,7 @@ class ModelCatalogAndRecommendationTest {
 
     // ------------------------------------------------------------------ EQ-H7 (Play build)
 
-    private val euroKeys = listOf("es", "de", "it", "pt", "fr", "nl", "pl", "ru", "uk", "bg", "sk", "fi")
+    private val euroKeys = listOf("es", "de", "it", "pt", "fr", "nl", "pl", "ru", "uk", "bg", "sk", "fi", "cs", "hr", "ro")
     private val globalMiniOnly = listOf("zh", "ja", "ko", "vi", "id")
 
     @Test
@@ -268,7 +273,8 @@ class ModelCatalogAndRecommendationTest {
     fun playLanguageListHasNoGlobalMiniOnlyLanguages() {
         val languages = FallbackEqhoEngine().listLanguages()
         val play = filterLanguagesForPicker(languages, "", 8192L, catalogKeys).map { it.code }
-        assertEquals(listOf("en") + euroKeys.sortedBy { EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.indexOf(it) }, play)
+        assertEquals(listOf("en") + euroKeys.sortedBy { EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES.indexOf(it) }, play)
+        assertEquals(16, play.size)
         globalMiniOnly.forEach { assertFalse(it in play) }
         // The memory rule is unchanged: below 4 GB only English.
         assertEquals(listOf("en"), filterLanguagesForPicker(languages, "", 3000L, catalogKeys).map { it.code })

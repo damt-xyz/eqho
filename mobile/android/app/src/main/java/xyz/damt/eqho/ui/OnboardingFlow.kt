@@ -1072,7 +1072,7 @@ private fun OnboardingModelRow(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
-                // The tag spells counts in full ("13 languages"). When name + seal +
+                // The tag spells counts in full ("16 languages"). When name + seal +
                 // tag do not fit on one line, the tag flows under the name, so the
                 // model name itself is never cut.
                 FlowRow(
@@ -1202,7 +1202,7 @@ private fun OnboardingModelRow(
 
 /**
  * Language tag for onboarding model rows with the count spelled in full
- * ("13 languages"), derived from the compact catalog label ("13 lang").
+ * ("16 languages"), derived from the compact catalog label ("16 lang").
  */
 private fun modelLanguageTagLabel(modelKey: String): String {
     val compact = modelCompactLanguageLabel(modelKey)

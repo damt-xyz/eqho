@@ -87,7 +87,8 @@ private fun qualityCandidatesForLanguage(
             QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V2),
             QualityCandidate(DictationQuality.STANDARD, GLOBAL_MINI_KEY)
         )
-        code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES -> listOf(
+        code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES &&
+            code in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET -> listOf(
             QualityCandidate(DictationQuality.STANDARD, GLOBAL_MINI_KEY),
             QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V3)
         )
@@ -147,7 +148,7 @@ fun qualityOptionsForLanguage(
 }
 
 /**
- * The default quality for a language: HIGH for the 12 non-English European
+ * The default quality for a language: HIGH for the 12 non-English European Global Mini
  * languages when their HIGH option exists on this phone (only in a build without sherpa
  * models: with them European Turbo is the one STANDARD option), STANDARD otherwise. In a build
  * with sherpa models the default is the quality of `recommendedModelKeyForLanguage` (English:

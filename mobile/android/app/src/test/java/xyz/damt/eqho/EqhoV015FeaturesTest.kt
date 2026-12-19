@@ -135,12 +135,15 @@ class EqhoV015FeaturesTest {
     @Test
     fun ultraCleanCatalog_prunesToExact18LanguagesAndEnforcesSub4GbEnglishOnly() {
         val curated = curateUltraCleanLanguages(rawMixedLanguages)
-        assertEquals(18, curated.size)
-        assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES, curated.map { it.code })
+        // The 18 Global Mini languages plus the 3 European Turbo only ones (cs, hr, ro).
+        assertEquals(21, curated.size)
+        assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, curated.map { it.code })
+        assertEquals(18, EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size)
 
-        // Pruned languages (hr, mk, sr, ar, tr, ms) must never appear and must migrate cleanly to English
-        assertFalse(curated.any { it.code in setOf("hr", "mk", "sr", "ar", "tr", "ms") })
-        assertEquals("en", normalizeToVerifiedLanguageCode("hr"))
+        // Pruned languages (mk, sr, ar, tr, ms) must never appear and must migrate cleanly to English
+        assertFalse(curated.any { it.code in setOf("mk", "sr", "ar", "tr", "ms") })
+        assertEquals("hr", normalizeToVerifiedLanguageCode("hr"))
+        assertEquals("en", normalizeToVerifiedLanguageCode("mk"))
         assertEquals("en", normalizeToVerifiedLanguageCode("ar"))
         assertEquals("en", normalizeToVerifiedLanguageCode("tr"))
         assertEquals("en", normalizeToVerifiedLanguageCode("ms"))
@@ -319,7 +322,7 @@ class EqhoV015FeaturesTest {
         assertEquals("EN", xyz.damt.eqho.ui.modelCompactLanguageLabel(SherpaOnnxCatalog.PARAKEET_110M_EN))
         assertEquals("EN", xyz.damt.eqho.ui.modelCompactLanguageLabel(SherpaOnnxCatalog.PARAKEET_TDT_V2))
         assertEquals("18 lang", xyz.damt.eqho.ui.modelCompactLanguageLabel("small-q5"))
-        assertEquals("13 lang", xyz.damt.eqho.ui.modelCompactLanguageLabel(SherpaOnnxCatalog.PARAKEET_TDT_V3))
+        assertEquals("16 lang", xyz.damt.eqho.ui.modelCompactLanguageLabel(SherpaOnnxCatalog.PARAKEET_TDT_V3))
 
         // WhatsApp custom composer with hintText=null and isShowingHint=false MUST route via ACTION_PASTE
         // with NO leading space on the initial dictation, so localized "Message" is never prepended!

@@ -21,9 +21,10 @@ object EqhoVerifiedCatalog {
     const val EUROPEAN_TURBO_MIN_RAM_MB = 6144L
 
     /**
-     * Single source of truth for the exact 18 verified dictation languages in
-     * canonical order: the 13 European Turbo languages followed by the 5 extra
-     * global languages. Removing a language here removes it everywhere.
+     * The 18 verified Global Mini (Whisper) dictation languages in canonical order: the
+     * 13 languages Global Mini and European Turbo share, followed by the 5 extra global
+     * languages. Every Global Mini language count derives from this list. European Turbo
+     * also serves [PARAKEET_ONLY_LANGUAGE_CODES], which Global Mini does not offer.
      */
     val ULTRA_CLEAN_LANGUAGE_CODES: List<String> = listOf(
         "en", "es", "de", "it", "pt", "fr", "nl", "pl", "ru", "uk",
@@ -33,7 +34,20 @@ object EqhoVerifiedCatalog {
     val ULTRA_CLEAN_LANGUAGE_SET: Set<String> = ULTRA_CLEAN_LANGUAGE_CODES.toSet()
 
     /**
-     * The 12 non-English European languages of European Turbo
+     * European Turbo languages Global Mini does not offer (cs, hr, ro): listed only in a build
+     * with sherpa models (Play), derived from `SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES`.
+     */
+    val PARAKEET_ONLY_LANGUAGE_CODES: List<String> =
+        SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.filter { it !in ULTRA_CLEAN_LANGUAGE_SET }
+
+    /** Every language the app can offer in any build: the 18 above, then the Parakeet-only ones. */
+    val OFFERED_LANGUAGE_CODES: List<String> =
+        ULTRA_CLEAN_LANGUAGE_CODES + PARAKEET_ONLY_LANGUAGE_CODES
+
+    val OFFERED_LANGUAGE_SET: Set<String> = OFFERED_LANGUAGE_CODES.toSet()
+
+    /**
+     * The 15 non-English European languages of European Turbo
      * (`SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES` minus `en`), recommended to
      * European Turbo on 6 GB+ (or unknown-RAM) phones.
      */
@@ -82,6 +96,9 @@ object EqhoVerifiedCatalog {
         "bg" to "Bulgarian",
         "sk" to "Slovak",
         "fi" to "Finnish",
+        "cs" to "Czech",
+        "hr" to "Croatian",
+        "ro" to "Romanian",
         "zh" to "Mandarin",
         "ja" to "Japanese",
         "ko" to "Korean",
@@ -116,13 +133,14 @@ fun supportedLanguagesForModel(
                 else -> curated.filter { it.code.equals("en", ignoreCase = true) }
             }
         }
-        else -> curated
+        // Global Mini lists its own 18 languages, never the Parakeet-only ones.
+        else -> curated.filter { it.code in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET }
     }
 }
 
 /**
  * English-only models show only when the language is English; models with an explicit
- * language list (Parakeet v3: 13 European languages) show only for those languages.
+ * language list (Parakeet v3: 16 languages) show only for those languages.
  */
 fun isModelVisibleForLanguage(model: MobileModelInfo, languageCode: String): Boolean {
     val code = languageCode.trim().lowercase(Locale.ROOT)
@@ -186,7 +204,7 @@ fun modelLanguageCountLabel(modelKey: String): String {
 }
 
 /**
- * Compact inline language chip label for model title rows (`EN`, `13 lang`, `18 lang`).
+ * Compact inline language chip label for model title rows (`EN`, `16 lang`, `18 lang`).
  */
 fun modelCompactLanguageLabel(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
@@ -246,7 +264,8 @@ fun recommendedModelKeyForLanguage(
     }
     return when {
         code == "en" -> SherpaOnnxCatalog.PARAKEET_110M_EN
-        code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES ->
+        code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES &&
+            code in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET ->
             if (deviceRamMb <= 0L ||
                 deviceRamMb >= EqhoVerifiedCatalog.EUROPEAN_TURBO_MIN_RAM_MB
             ) {
@@ -275,11 +294,12 @@ fun isMultilingualRamEligible(deviceRamMb: Long): Boolean =
 
 /**
  * Filter any raw language list (e.g. 99 languages from Rust FFI) down to the exact
- * 18 verified dictation languages in canonical order.
+ * verified dictation languages in canonical order: the 18 Global Mini languages, then the
+ * Parakeet-only ones (cs, hr, ro). Pickers of a build without sherpa models drop the latter.
  */
 fun curateUltraCleanLanguages(rawLanguages: List<LanguageInfo>): List<LanguageInfo> {
     val byCode = rawLanguages.associateBy { it.code.trim().lowercase(Locale.ROOT) }
-    return EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.map { code ->
+    return EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES.map { code ->
         val raw = byCode[code]
         val displayName = raw?.name?.takeIf { it.isNotBlank() }
             ?: EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code]
@@ -302,7 +322,7 @@ fun curateUltraCleanLanguages(rawLanguages: List<LanguageInfo>): List<LanguageIn
  */
 fun normalizeToVerifiedLanguageCode(code: String): String {
     val clean = code.trim().lowercase(Locale.ROOT)
-    return if (clean in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET) clean else "en"
+    return if (clean in EqhoVerifiedCatalog.OFFERED_LANGUAGE_SET) clean else "en"
 }
 
 /**
@@ -440,7 +460,8 @@ fun LanguageInfo.qualityTier(): LanguageQualityTier {
 /**
  * Filter languages for mobile language pickers.
  *
- * - Always restricts to the 18 verified dictation languages.
+ * - Always restricts to the verified dictation languages (the 18 Global Mini ones, plus cs, hr
+ *   and ro in a build with sherpa models).
  * - On `< 4 GB` RAM phones, enforces English-only (`en`) so users on low-RAM phones never
  *   get pushed into heavy multilingual models or weak accuracy.
  * - With [availableModelKeys] of a build with sherpa models (Play), only the languages that
@@ -457,7 +478,7 @@ fun filterLanguagesForPicker(
     val hasModel = if (availableModelKeys != null && buildHasSherpaModels(availableModelKeys)) {
         curated.filter { qualityOptionsForLanguage(it.code, 0L, availableModelKeys).isNotEmpty() }
     } else {
-        curated
+        curated.filter { it.code in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET }
     }
     val eligiblePool = if (isMultilingualRamEligible(deviceRamMb)) {
         hasModel
@@ -537,7 +558,7 @@ fun evaluateModelLanguageSuitability(
         )
     }
 
-    // 4. Parakeet v3 active with a language outside its 13 European languages
+    // 4. Parakeet v3 active with a language outside its 16 languages
     if (modelKey == SherpaOnnxCatalog.PARAKEET_TDT_V3 && code !in SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES) {
         val way = if (sherpaBuild) languageModelName else "Global Mini"
         return ModelLanguageWarning(

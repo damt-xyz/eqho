@@ -36,7 +36,7 @@ data class MobileModelInfo(
     val englishOnly: Boolean = false,
     /** Non-empty for sherpa-onnx models: the exact file set stored under models/onnx/&lt;key&gt;/. */
     val onnxFiles: List<ModelFileSpec> = emptyList(),
-    /** Non-empty when the model supports an explicit language list (e.g. Parakeet v3's 13 languages). */
+    /** Non-empty when the model supports an explicit language list (e.g. Parakeet v3's 16 languages). */
     val languages: List<String> = emptyList()
 ) {
     val isOnnxModel: Boolean get() = onnxFiles.isNotEmpty()
@@ -269,7 +269,10 @@ class FallbackEqhoEngine : EqhoNativeEngine {
         LanguageInfo("ko", "Korean", "Verified"),
         LanguageInfo("vi", "Vietnamese", "Verified"),
         LanguageInfo("id", "Indonesian", "Verified"),
-        LanguageInfo("fi", "Finnish", "Turbo best")
+        LanguageInfo("fi", "Finnish", "Turbo best"),
+        LanguageInfo("cs", "Czech", "Turbo best"),
+        LanguageInfo("hr", "Croatian", "Turbo best"),
+        LanguageInfo("ro", "Romanian", "Turbo best")
     )
 
     override fun listMobileModels(deviceRamMb: Long): List<MobileModelInfo> {

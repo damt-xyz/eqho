@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.damt.eqho.data.EqhoSettings
+import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 
 /**
@@ -62,7 +63,7 @@ class DictationSelectionTest {
 
     @Test
     fun europeanLanguagesOfferEuropeanTurboAsTheOneStandardOption() {
-        assertEquals(12, EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES.size)
+        assertEquals(15, EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES.size)
         for (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
             // Unknown RAM (0) fits everything, like 6 GB+.
             listOf(0L, 6144L, 8000L).forEach { ram ->
@@ -76,6 +77,41 @@ class DictationSelectionTest {
                 assertEquals(emptyList<QualityOption>(), optionsFor(code, ram))
             }
         }
+    }
+
+    @Test
+    fun czechCroatianAndRomanianAreOfferedOnlyInTheSherpaBuild() {
+        val extras = listOf("cs", "hr", "ro")
+        assertEquals(extras, EqhoVerifiedCatalog.PARAKEET_ONLY_LANGUAGE_CODES)
+        val languages = extras.map { LanguageInfo(it, EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES.getValue(it), "") }
+        for (code in extras) {
+            // Exactly one Standard option, European Turbo, with the same RAM rule as the others.
+            listOf(0L, 6144L, 8000L).forEach { ram ->
+                assertEquals(
+                    listOf(QualityOption(DictationQuality.STANDARD, "parakeet-tdt-v3", 640)),
+                    optionsFor(code, ram)
+                )
+                assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage(code, ram, allFourKeys))
+                assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage(code, ram, allFourKeys))
+            }
+            listOf(3000L, 4096L, 5000L).forEach { ram ->
+                assertEquals(emptyList<QualityOption>(), optionsFor(code, ram))
+            }
+            // A build without sherpa models offers nothing for them.
+            listOf(0L, 4096L, 8000L).forEach { ram ->
+                assertEquals(emptyList<QualityOption>(), optionsFor(code, ram, fossKeys))
+                assertEquals("small-q5", recommendedModelKeyForLanguage(code, ram))
+            }
+        }
+        // The picker curates the raw list itself, so every offered language is checked, not only the input.
+        val play = filterLanguagesForPicker(languages, "", 8192L, allFourKeys).map { it.code }
+        assertEquals(extras, play.takeLast(3))
+        assertTrue(play.containsAll(extras))
+        val foss = filterLanguagesForPicker(languages, "", 8192L, fossKeys).map { it.code }
+        assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES, foss)
+        assertTrue(extras.none { it in foss })
+        val noKeys = filterLanguagesForPicker(languages, "", 8192L).map { it.code }
+        assertEquals(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES, noKeys)
     }
 
     @Test
@@ -179,7 +215,7 @@ class DictationSelectionTest {
         }
         // Without sherpa models English falls back to STANDARD (Global Mini).
         assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage("en", 8000L, fossKeys))
-        // The 12 European languages: European Turbo is their one STANDARD option when it fits.
+        // The 15 European languages: European Turbo is their one STANDARD option when it fits.
         for (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
             listOf(0L, 6144L, 8000L).forEach { ram ->
                 assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage(code, ram, allFourKeys))

@@ -88,7 +88,7 @@ class SherpaModelsCatalogTest {
         assertFalse(isModelListedInUi(parakeetEn, "de", installed = false, isActive = false))
         assertTrue(isModelListedInUi(parakeetEn, "de", installed = true, isActive = false))
         assertTrue(isModelListedInUi(parakeetEn, "de", installed = false, isActive = true))
-        // v3 outside its 13 languages, same rule.
+        // v3 outside its 16 languages, same rule.
         assertFalse(isModelVisibleForLanguage(v3, "zh"))
         assertTrue(isModelListedInUi(v3, "zh", installed = true, isActive = false))
         assertTrue(isModelListedInUi(v3, "zh", installed = false, isActive = true))
@@ -154,14 +154,14 @@ class SherpaModelsCatalogTest {
     }
 
     @Test
-    fun parakeetV3ShowsOnlyForIts13EuropeanLanguages() {
+    fun parakeetV3ShowsOnlyForItsEnglishPlus15EuropeanLanguages() {
         val v3 = models().first { it.key == SherpaOnnxCatalog.PARAKEET_TDT_V3 }
-        assertEquals(13, v3.languages.size)
+        assertEquals(16, v3.languages.size)
         SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.forEach { code ->
             assertTrue("v3 must be visible for $code", isModelVisibleForLanguage(v3, code))
         }
-        // Outside the 13: hidden
-        listOf("zh", "ja", "ko", "vi", "id", "hr", "xx").forEach { code ->
+        // Outside the 16: hidden
+        listOf("zh", "ja", "ko", "vi", "id", "ar", "xx").forEach { code ->
             assertFalse("v3 must be hidden for $code", isModelVisibleForLanguage(v3, code))
         }
     }
@@ -200,10 +200,10 @@ class SherpaModelsCatalogTest {
     fun languageLabelsCoverEveryCatalogModel() {
         assertEquals("EN", modelCompactLanguageLabel("parakeet-110m-en"))
         assertEquals("EN", modelCompactLanguageLabel("parakeet-tdt-v2"))
-        assertEquals("13 lang", modelCompactLanguageLabel("parakeet-tdt-v3"))
+        assertEquals("16 lang", modelCompactLanguageLabel("parakeet-tdt-v3"))
         assertEquals("18 lang", modelCompactLanguageLabel("small-q5"))
         assertEquals("English only", modelLanguageCountLabel("parakeet-110m-en"))
-        assertEquals("13 European languages", modelLanguageCountLabel("parakeet-tdt-v3"))
+        assertEquals("16 European languages", modelLanguageCountLabel("parakeet-tdt-v3"))
         assertEquals("18 languages", modelLanguageCountLabel("small-q5"))
         assertEquals("English Flash", friendlyModelNameForKey("parakeet-110m-en"))
         assertEquals("Global Mini", friendlyModelNameForKey("small-q5"))
