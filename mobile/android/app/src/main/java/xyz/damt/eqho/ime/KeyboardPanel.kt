@@ -15,8 +15,12 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.ime.keyboard.*
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.PhIcon
@@ -76,7 +80,8 @@ internal fun KeyboardPanel(
                         val codes = selected + (typingLayouts.keys - selected.toSet()).sortedByDescending { it in device }
                         codes.forEach { code ->
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(checked = code in selected, enabled = code !in selected || selected.size > 1,
+                                Checkbox(modifier = Modifier.semantics { contentDescription = typingLayouts.getValue(code).name },
+                                    checked = code in selected, enabled = code !in selected || selected.size > 1,
                                     onCheckedChange = {
                                         val next = if (it) selected + code else selected - code
                                         typing.select(next, typing.language.takeIf { it in next } ?: next.first())
@@ -97,7 +102,7 @@ internal fun KeyboardPanel(
                             var enabled by remember(id) { mutableStateOf(typing.prefs.getBoolean(id, id in listOf("suggest","auto"))) }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(label, Modifier.weight(1f), color = colors.text)
-                                Switch(enabled, {
+                                Switch(checked = enabled, modifier = Modifier.semantics { contentDescription = label }, onCheckedChange = {
                                     enabled = it
                                     val edit = typing.prefs.edit().putBoolean(id, it)
                                     if (id == "recent" && !it) edit.remove("recents")
@@ -126,7 +131,7 @@ internal fun KeyboardPanel(
 @Composable
 private fun Tool(icon: String, label: String, action: () -> Unit) {
     val colors = LocalEqhoColors.current
-    Row(Modifier.fillMaxWidth().clickable(onClick = action).heightIn(min = 40.dp).padding(horizontal = 14.dp),
+    Row(Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = action).heightIn(min = 40.dp).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically) {
         PhIcon(icon, tint = colors.text)
         Text(label, Modifier.padding(start = 16.dp), color = colors.text)
@@ -154,6 +159,7 @@ private val aliases = mapOf(
 private fun ColumnScope.EmojiPanel(typing: TypingSession, close: () -> Unit, press: (KeyDef) -> Unit) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
+    val density = LocalDensity.current
     val emoji by produceState(emptyList<Emoji>(), context) { value = readEmoji(context) }
     val groups = remember(emoji) { emoji.map { it.category }.distinct() }
     val save = typing.allowed && typing.prefs.getBoolean("recent", false)
@@ -163,16 +169,20 @@ private fun ColumnScope.EmojiPanel(typing: TypingSession, close: () -> Unit, pre
     var query by remember { mutableStateOf("") }
     var search by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = close) { Text("ABC") }
+        TextButton(onClick = close) { Text("ABC", fontSize = with(density) { 15.dp.toSp() }) }
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { search = !search; query = "" }) { Text(if (search) "Done" else "Search") }
-            if (search) Text(query, color = colors.text)
+            TextButton(onClick = { search = !search; query = "" }) { Text(if (search) "Done" else "Search", fontSize = with(density) { 15.dp.toSp() }) }
+            if (search) Text(query, color = colors.text, fontSize = with(density) { 16.dp.toSp() })
             else (listOf("Recent").filter { recent.isNotEmpty() } + groups).forEach { name ->
-                Text(name, Modifier.clickable { category = name }.padding(10.dp),
+                Text(name, Modifier.clickable(role = Role.Tab) { category = name }
+                    .semantics { selected = name == category }.padding(10.dp),
+                    fontSize = with(density) { 15.dp.toSp() },
                     color = if (name == category) colors.accentLine else colors.text)
             }
         }
-        IconButton(onClick = {
+        IconButton(modifier = Modifier.semantics {
+            contentDescription = if (search) "Delete search letter" else "Backspace"
+        }, onClick = {
             if (search) query = query.dropLast(1)
             else press(KeyDef("delete", "", "", 1f, KeyType.BACKSPACE))
         }) { PhIcon(PhosphorGlyph.BACKSPACE, tint = colors.text) }
@@ -185,21 +195,31 @@ private fun ColumnScope.EmojiPanel(typing: TypingSession, close: () -> Unit, pre
         }
     }
     if (category == "People" && !search) Row {
-        listOf("", "🏻","🏼","🏽","🏾","🏿").forEach { suffix ->
-            Text("👍$suffix", Modifier.clickable { tone = suffix }.padding(6.dp), fontSize = 19.sp)
+        val tones = listOf("Default", "Light", "Medium light", "Medium", "Medium dark", "Dark")
+        listOf("", "🏻","🏼","🏽","🏾","🏿").forEachIndexed { index, suffix ->
+            Box(Modifier.weight(1f).height(42.dp)
+                .clickable(role = Role.RadioButton) { tone = suffix }
+                .semantics {
+                    contentDescription = tones[index] + " skin tone"
+                    selected = tone == suffix
+                }
+                .background(if (tone == suffix) colors.surfaceTertiary else colors.canvas, RoundedCornerShape(8.dp)),
+                Alignment.Center) {
+                Text("👍$suffix", fontSize = with(density) { 21.dp.toSp() })
+            }
         }
     }
     key(category, query, search) {
         LazyVerticalGrid(GridCells.Adaptive(42.dp), Modifier.weight(1f)) {
             items(entries) { entry ->
                 val value = if (entry.tone && tone.isNotEmpty()) entry.symbol.trimEnd('\uFE0F') + tone else entry.symbol
-                Box(Modifier.height(42.dp).clickable {
+                Box(Modifier.height(42.dp).semantics { contentDescription = entry.name }.clickable(role = Role.Button) {
                     press(textKey(value))
                     if (save) {
                         recent = (listOf(value) + recent).distinct().take(32)
                         typing.prefs.edit().putString("recents", recent.joinToString(" ")).apply()
                     }
-                }, Alignment.Center) { Text(value, fontSize = 23.sp) }
+                }, Alignment.Center) { Text(value, fontSize = with(density) { 23.dp.toSp() }) }
             }
         }
     }
@@ -210,7 +230,8 @@ private fun ColumnScope.EmojiPanel(typing: TypingSession, close: () -> Unit, pre
                     Box(Modifier.weight(1f).height(34.dp).padding(1.dp)
                         .background(colors.surfaceTertiary, RoundedCornerShape(6.dp))
                         .clickable { if (query.length < 16) query += ch }, Alignment.Center) {
-                        Text(if (ch == ' ') "␣" else ch.toString(), color = colors.text)
+                        Text(if (ch == ' ') "␣" else ch.toString(), color = colors.text,
+                            fontSize = with(density) { 16.dp.toSp() })
                     }
                 }
             }

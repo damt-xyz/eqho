@@ -91,8 +91,10 @@ class EqhoInputMethodService : InputMethodService(),
             return true
         }
 
-        override fun performEditorAction(actionId: Int): Boolean =
-            currentInputConnection?.performEditorAction(actionId) ?: false
+        override fun performEditorAction(actionId: Int): Boolean {
+            typing.reset()
+            return currentInputConnection?.performEditorAction(actionId) ?: false
+        }
 
         override fun getCursorCapsMode(inputType: Int): Int =
             currentInputConnection?.getCursorCapsMode(inputType) ?: 0
@@ -383,7 +385,8 @@ class EqhoInputMethodService : InputMethodService(),
                         },
                         onOpenSettings = {
                             val intent = Intent(this@EqhoInputMethodService, MainActivity::class.java).apply {
-                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                                putExtra(MainActivity.EXTRA_INITIAL_TAB, "settings")
                             }
                             startActivity(intent)
                         },

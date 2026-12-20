@@ -51,6 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -182,6 +184,7 @@ fun EqhoKeyboardUi(
                         }
                         KeySlot(
                             language = typing.layout.name,
+                            generation = typing.generation,
                             onVariants = { accents = it },
                             key = key,
                             shiftMode = shiftMode,
@@ -310,7 +313,7 @@ private fun ToolbarRow(
                 }
             }
             else -> {
-                CircleAction("\ue464", "Keyboard tools", onMenu)
+                CircleAction(PhosphorGlyph.SQUARES_FOUR, "Keyboard tools", onMenu)
                 val options = if (accents.isEmpty()) typing.candidates else accents.map { it.toString() }
                 androidx.compose.runtime.key(options) {
                     Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
@@ -318,7 +321,7 @@ private fun ToolbarRow(
                             Box(Modifier.height(48.dp).clickable {
                                 if (accents.isEmpty()) typing.pick(option) else onAccent(option)
                             }.padding(horizontal = 12.dp), Alignment.Center) {
-                                Text(option, color = colors.text, fontSize = 16.sp, softWrap = false)
+                                Text(option, color = colors.text, fontSize = with(LocalDensity.current) { 17.dp.toSp() }, softWrap = false)
                             }
                         }
                     }
@@ -469,6 +472,7 @@ private fun CompactActionButton(label: String, onClick: () -> Unit) {
 @Composable
 private fun RowScope.KeySlot(
     language: String,
+    generation: Int,
     onVariants: (String) -> Unit,
     key: KeyDef,
     shiftMode: ShiftMode,
@@ -488,7 +492,7 @@ private fun RowScope.KeySlot(
 
     val colors = LocalEqhoColors.current
     val scope = rememberCoroutineScope()
-    var pressed by remember(key.id) { mutableStateOf(false) }
+    var pressed by remember(generation, key.id) { mutableStateOf(false) }
     val isShifted = shiftMode != ShiftMode.OFF
 
     val description: String? = when (key.type) {
@@ -502,7 +506,7 @@ private fun RowScope.KeySlot(
         KeyType.BACKSPACE -> stringResource(R.string.kb_backspace)
         KeyType.ENTER -> enterVisual(imeOptions).let { stringResource(it.descriptionRes) }
         KeyType.EMOJI -> stringResource(R.string.kb_emoji)
-        KeyType.SPACE -> stringResource(R.string.kb_space_key)
+        KeyType.SPACE -> stringResource(R.string.kb_space_key) + ", " + language
         KeyType.LAYER_SWITCH -> stringResource(
             when (key.id) {
                 KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1 -> R.string.kb_layer_symbols
@@ -525,7 +529,7 @@ private fun RowScope.KeySlot(
         modifier = Modifier
             .weight(key.widthWeight)
             .height(48.dp)
-            .pointerInput(key.id, dimmed, hapticsEnabled) {
+            .pointerInput(key.id, generation, dimmed, hapticsEnabled) {
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     if (dimmed) return@awaitEachGesture
@@ -606,6 +610,16 @@ private fun RowScope.KeySlot(
             .semantics {
                 role = Role.Button
                 if (description != null) contentDescription = description
+                if (!dimmed) {
+                    when {
+                        key.type == KeyType.SPACE -> onLongClick("Switch keyboard") { onShowKeyboardPicker(); true }
+                        key.type == KeyType.SHIFT -> onLongClick("Caps lock") { onShiftLongPress(); true }
+                        variants(key.output).isNotEmpty() -> onLongClick("Show variants") {
+                            onVariants(variants(key.output))
+                            true
+                        }
+                    }
+                }
                 // TalkBack activation behaves like a single tap.
                 onClick {
                     if (!dimmed) onKeyPress(key)
@@ -629,13 +643,14 @@ private fun RowScope.KeySlot(
                     Text(
                         text = label,
                         color = colors.text,
-                        fontSize = 19.sp
+                        fontSize = with(LocalDensity.current) { 19.dp.toSp() }
                     )
                 }
                 KeyType.SPACE -> Text(
                     text = language,
                     color = colors.textMuted,
-                    fontSize = 12.5.sp
+                    fontSize = with(LocalDensity.current) { 12.5.dp.toSp() },
+                    softWrap = false
                 )
                 KeyType.SHIFT -> PhIcon(
                     glyph = PhosphorGlyph.ARROW_FAT_UP,
@@ -659,7 +674,7 @@ private fun RowScope.KeySlot(
                 KeyType.LAYER_SWITCH -> Text(
                     text = key.label,
                     color = colors.text,
-                    fontSize = 14.sp
+                    fontSize = with(LocalDensity.current) { 14.dp.toSp() }
                 )
                 KeyType.ENTER -> {
                     val visual = enterVisual(imeOptions)

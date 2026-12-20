@@ -137,6 +137,6 @@ fun variants(letter: String) = when (letter) {
     "г" -> "ґ"
     "и" -> "ѝ"
     "." -> "?!…:;"
-    "," -> "'’"-"
+    "," -> "'’\"-"
     else -> ""
 }
