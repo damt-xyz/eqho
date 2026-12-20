@@ -1,5 +1,10 @@
 # Changelog
 
+## Android 0.2.0 (25) — 2026-12-20
+
+- Switch keyboards from the tools menu and type in 18 languages with offline suggestions, correction undo and personal words.
+- Search emoji, choose a skin tone and return to typing with ABC.
+
 ## Android 0.2.0 (24) — 2026-12-19
 
 - Show downloaded language and quality cards with shared storage ownership and clear Quality selectors.

@@ -8,6 +8,7 @@
         <exclude domain="file" path="eqho_diagnostics.log" />
         <exclude domain="file" path="eqho_last_crash.txt" />
         <exclude domain="file" path="models" />
+        <exclude domain="sharedpref" path="typing.xml" />
         <exclude domain="sharedpref" path="eqho_prefs.xml" />
         <exclude domain="sharedpref" path="eqho_native_crash_guard.xml" />
         <exclude domain="sharedpref" path="eqho_weekly_quota.xml" />
@@ -21,6 +22,7 @@
         <exclude domain="file" path="eqho_diagnostics.log" />
         <exclude domain="file" path="eqho_last_crash.txt" />
         <exclude domain="file" path="models" />
+        <exclude domain="sharedpref" path="typing.xml" />
         <exclude domain="sharedpref" path="eqho_prefs.xml" />
         <exclude domain="sharedpref" path="eqho_native_crash_guard.xml" />
         <exclude domain="sharedpref" path="eqho_weekly_quota.xml" />

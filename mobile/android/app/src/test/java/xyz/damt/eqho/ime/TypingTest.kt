@@ -1,0 +1,85 @@
+package xyz.damt.eqho.ime
+
+import android.view.inputmethod.EditorInfo
+import java.io.ByteArrayOutputStream
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
+import org.junit.Assert.*
+import org.junit.Test
+import xyz.damt.eqho.ime.keyboard.*
+
+class TypingTest {
+    private val english = typingLayouts.getValue("en")
+
+    @Test fun layoutsAndCase() {
+        assertEquals(18, typingLayouts.size)
+        typingLayouts.values.forEach {
+            assertEquals(3, it.letters.size)
+            val letters = it.letters.joinToString("")
+            assertEquals(it.code, letters.length, letters.toSet().size)
+        }
+        assertEquals("абвгдѓежзѕијклљмнњопрстќуфхцчџш".toSet(),
+            typingLayouts.getValue("mk").letters.joinToString("").toSet())
+        assertEquals("абвгдежзийклмнопрстуфхцчшщъьюя".toSet(),
+            typingLayouts.getValue("bg").letters.joinToString("").toSet())
+        assertEquals("ЃЗЌČŠŽπ", KeyboardLayouts.applyShiftToLabel("ѓзќčšžπ"))
+        assertTrue("љ" in typingLayouts.getValue("mk").letters.first())
+        assertTrue("ž" in typingLayouts.getValue("sl").letters.joinToString(""))
+    }
+
+    @Test fun guardedCorrections() {
+        assertEquals("The", english.correction("Teh"))
+        assertEquals("THE", english.correction("TEH"))
+        assertNull(english.correction("tEh"))
+        assertNull(english.correction("teh", personal = setOf("teh")))
+        assertEquals("morning", english.correction("mornign", setOf("morning")))
+        assertNull(english.correction("mornign", setOf("morning", "mornign")))
+        assertNull(english.correction("morning", setOf("morning")))
+        assertEquals(listOf("brb", "be right back"), english.suggestions("brb", mapOf("brb" to "be right back")))
+        assertTrue("hello" in english.suggestions("hell", emptyMap()))
+        assertFalse("uncurated" in english.suggestions("uncu", emptyMap(), setOf("uncurated")))
+        assertTrue("uncurated" in english.suggestions("uncuraetd", emptyMap(), setOf("uncurated")))
+    }
+
+    @Test fun undoOnlyImmediatelyAndOnce() {
+        val undo = CorrectionUndo()
+        undo.record("teh", "the ")
+        assertTrue(undo.consume { old, new -> old == "the " && new == "teh" })
+        assertFalse(undo.consume { _, _ -> true })
+        undo.record("teh", "the.")
+        undo.clear()
+        assertFalse(undo.consume { _, _ -> true })
+    }
+
+    @Test fun excludesPrivateAndStructuredFields() {
+        val text = EditorInfo.TYPE_CLASS_TEXT
+        assertTrue(allowsTypingHelp(text, 0))
+        assertFalse(allowsTypingHelp(text, EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING))
+        listOf(EditorInfo.TYPE_CLASS_NUMBER, EditorInfo.TYPE_CLASS_PHONE, 0).forEach {
+            assertFalse(allowsTypingHelp(it, 0))
+        }
+        listOf(EditorInfo.TYPE_TEXT_VARIATION_PASSWORD, EditorInfo.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD,
+            EditorInfo.TYPE_TEXT_VARIATION_WEB_PASSWORD, EditorInfo.TYPE_TEXT_VARIATION_EMAIL_ADDRESS,
+            EditorInfo.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS, EditorInfo.TYPE_TEXT_VARIATION_URI,
+            EditorInfo.TYPE_TEXT_FLAG_NO_SUGGESTIONS).forEach {
+            assertFalse(allowsTypingHelp(text or it, 0))
+        }
+    }
+
+    private fun zip(content: String): ByteArray = ByteArrayOutputStream().apply {
+        ZipOutputStream(this).use {
+            it.putNextEntry(ZipEntry("dictionary.txt"))
+            it.write(content.toByteArray())
+        }
+    }.toByteArray()
+
+    @Test fun boundedGboardPreview() {
+        val data = "# Gboard Dictionary version:1\nabc\ta blue car\ten-US\n\tživjo\tsl"
+        val expected = setOf("abc\ta blue car", "živjo\tživjo")
+        assertEquals(expected, importWords(data.byteInputStream()))
+        assertEquals(expected, importWords(zip(data).inputStream()))
+        assertTrue(runCatching { importWords(zip("x".repeat(530000)).inputStream()) }.isFailure)
+        assertTrue(runCatching { importWords("PKmalformed".byteInputStream()) }.isFailure)
+        assertTrue(runCatching { importWords("bad\u0000".byteInputStream()) }.isFailure)
+    }
+}

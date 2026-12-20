@@ -27,7 +27,7 @@ enum class KeyType {
     ENTER,
     /** Switches to another keyboard layer. */
     LAYER_SWITCH,
-    /** Emoji slot: a disabled placeholder; no emoji picker in phase 1. */
+    /** Opens the emoji panel in the host UI. */
     EMOJI,
     /** Invisible spacing element used to offset a row (no key is drawn). */
     SPACER
@@ -234,15 +234,15 @@ object KeyboardLayouts {
     }
 
     /**
-     * Shift only uppercases basic Latin letters: "q" becomes "Q", but symbol
+     * Shift uppercases layout letters: "q" becomes "Q", but symbol
      * keys keep their glyph ("π" stays "π", digits stay digits).
      */
     fun applyShiftToLabel(label: String): String =
-        label.map { ch -> if (ch in 'a'..'z') ch.uppercaseChar() else ch }
+        label.map { ch -> if (ch != 'π' && ch.isLetter()) ch.uppercaseChar() else ch }
             .joinToString(separator = "")
 
     /**
-     * Bottom row shared by both symbol layers: ABC, comma, emoji placeholder,
+     * Bottom row shared by both symbol layers: ABC, comma, emoji,
      * space, period, enter.
      */
     private fun bottomRow(): List<KeyDef> = listOf(
@@ -300,7 +300,7 @@ object KeyboardLayouts {
         type = KeyType.TEXT
     )
 
-    /** Disabled emoji placeholder shown between comma and space on every layer. */
+    /** Emoji key shown between comma and space on every layer. */
     private fun emojiKey(): KeyDef = KeyDef(
         id = KEY_ID_EMOJI,
         label = "smiley",

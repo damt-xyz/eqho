@@ -73,10 +73,16 @@ Full transitive dependency versions are locked in rust/Cargo.lock.
      https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8
    - Every downloaded file is verified against a pinned SHA-256 before use.
    - Attribution is shown in-app next to each Parakeet model.
+
 FrequencyWords by Hermit Dave (2018 lists based on OpenSubtitles).
 https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018
-The word lists in this directory are adapted under CC BY-SA 4.0.
+The word lists in mobile/android/app/src/main/assets/typing are adapted under CC BY-SA 4.0.
 https://creativecommons.org/licenses/by-sa/4.0/
 The adapted lists retain that license. Frequency counts were removed, words
-filtered by script, case and length, duplicates removed and lists truncated
-to 15,000 entries. Rebuild with mobile/android/scripts/typing_words.py.
+filtered by script, alphabet, case and length, duplicates removed and lists truncated
+to 15,000 entries. Common Russian terms removed from the Ukrainian list. Rebuild with mobile/android/scripts/typing_words.py.
+
+Emoji names and sequences adapted from Unicode® emoji-test.txt 15.1.
+https://www.unicode.org/Public/emoji/15.1/emoji-test.txt
+© 2023 Unicode, Inc. Distributed under Unicode License v3.
+See mobile/android/app/src/main/assets/Unicode-LICENSE.txt.

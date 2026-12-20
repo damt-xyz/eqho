@@ -74,14 +74,18 @@ class EqhoInputMethodService : InputMethodService(),
     private val keyboardLayer = MutableStateFlow(KeyboardLayerId.LETTERS)
     private val keyboardShiftMode = MutableStateFlow(ShiftMode.OFF)
 
+    private val typing by lazy { TypingSession(this, serviceScope) { currentInputConnection } }
+
     private val keyboardSink = object : InputSink {
         override fun commitText(text: String): Boolean =
-            currentInputConnection?.commitText(text, 1) ?: false
+            typing.type(text)
 
         override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean =
             currentInputConnection?.deleteSurroundingText(beforeLength, afterLength) ?: false
 
         override fun sendKeyEvent(keyCode: Int): Boolean {
+            if (keyCode == android.view.KeyEvent.KEYCODE_DEL && typing.delete()) return true
+            typing.reset()
             if (currentInputConnection == null) return false
             sendDownUpKeyEvents(keyCode)
             return true
@@ -303,6 +307,7 @@ class EqhoInputMethodService : InputMethodService(),
                     val keyboardShiftModeState by keyboardShiftMode.collectAsState()
 
                     EqhoKeyboardUi(
+                        typing = typing,
                         uiState = uiState,
                         settings = settings,
                         layer = keyboardLayerState,
@@ -325,6 +330,7 @@ class EqhoInputMethodService : InputMethodService(),
                                 ?.showInputMethodPicker()
                         },
                         onStartListening = {
+                            typing.reset()
                             // One dictation session at a time: never record on top of
                             // a running floating-overlay session.
                             if (!DictationSessionGate.tryAcquire(DictationSessionGate.Owner.IME)) {
@@ -414,6 +420,7 @@ class EqhoInputMethodService : InputMethodService(),
 
     override fun onStartInput(attribute: EditorInfo?, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        typing.start(attribute)
         currentImeOptions.value = attribute?.imeOptions ?: EditorInfo.IME_NULL
         // Always refresh imeOptions/inputType so the Enter key never runs a
         // stale editor action after restartInput; layer/shift reset only on a
@@ -439,10 +446,12 @@ class EqhoInputMethodService : InputMethodService(),
         super.onUpdateSelection(
             oldSelStart, oldSelEnd, newSelStart, newSelEnd, candidatesStart, candidatesEnd
         )
+        typing.selection(newSelStart, newSelEnd)
         keyboardController.onSelectionChanged(newSelStart, newSelEnd)
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
+        typing.refresh()
         super.onStartInputView(info, restarting)
         currentImeOptions.value = info?.imeOptions ?: EditorInfo.IME_NULL
         if (!restarting) {
@@ -452,6 +461,7 @@ class EqhoInputMethodService : InputMethodService(),
     }
 
     override fun onFinishInput() {
+        typing.start(null)
         super.onFinishInput()
         // A field change must never carry a dictation session (and its text)
         // into the next field, e.g. away from a password/incognito editor.
@@ -480,6 +490,8 @@ class EqhoInputMethodService : InputMethodService(),
     }
 
     override fun onWindowHidden() {
+        typing.reset()
+        typing.generation++
         super.onWindowHidden()
         dictationController.cancelListening()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_PAUSE)

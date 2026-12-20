@@ -124,7 +124,7 @@ class KeyboardController(private val sink: InputSink) {
         KeyType.BACKSPACE -> handleBackspace()
         KeyType.ENTER -> handleEnter()
         KeyType.LAYER_SWITCH -> switchLayer(key)
-        // Phase 1 has no emoji picker: the slot stays a disabled placeholder.
+        // The UI handles the emoji panel.
         KeyType.EMOJI -> false
         // Spacers are layout elements, not keys.
         KeyType.SPACER -> false

@@ -1,6 +1,10 @@
 package xyz.damt.eqho.ime
 
 import android.view.inputmethod.EditorInfo
+import xyz.damt.eqho.ime.keyboard.variants
+import xyz.damt.eqho.ime.keyboard.KeyRow
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -78,22 +82,9 @@ import xyz.damt.eqho.ui.EqhoBrandMark
 import xyz.damt.eqho.ui.PhIcon
 import xyz.damt.eqho.ui.PhosphorGlyph
 
-/**
- * The Eqho typing keyboard (redesign section 10, phase 1).
- *
- * A slim 48 dp row (language chip stand-in + Eqho button) above a Gboard-style
- * 4-row keyboard: 46 dp keys, shift/caps, two symbol layers, backspace with
- * repeat, space, comma, period, emoji placeholder and an enter key that follows
- * the editor action. Tapping the Eqho button starts dictation through the
- * existing [DictationSessionController]: the keys dim in place, the row shows
- * "Listening", a cancel X and a blue capsule with moving bars; tapping the
- * capsule finishes and inserts the text at the cursor.
- *
- * Never logs or stores typed text; all key presses go straight through
- * [KeyboardController] to the input connection.
- */
 @Composable
 fun EqhoKeyboardUi(
+    typing: TypingSession,
     uiState: DictationUiState,
     settings: EqhoSettings,
     layer: KeyboardLayerId,
@@ -123,12 +114,24 @@ fun EqhoKeyboardUi(
             .fillMaxWidth()
             .background(colors.canvas)
     ) {
+        var panel by remember(typing.generation) { mutableStateOf("") }
+        var accents by remember(typing.generation) { mutableStateOf("") }
         ToolbarRow(
+            typing = typing,
+            onMenu = {
+                accents = ""
+                panel = if (panel.isEmpty()) "menu" else ""
+            },
+            accents = accents,
+            onAccent = {
+                accents = ""
+                onKeyPress(textKey(it))
+            },
             uiState = uiState,
             languageCode = settings.selectedLanguageCode,
             hapticsEnabled = settings.hapticsEnabled,
             haptic = haptic,
-            onStartListening = onStartListening,
+            onStartListening = { panel = ""; accents = ""; onStartListening() },
             onStopListening = onStopListening,
             onCancelListening = onCancelListening,
             onOpenSettings = onOpenSettings,
@@ -137,14 +140,30 @@ fun EqhoKeyboardUi(
             onDismissNotice = onDismissNotice
         )
 
+        if (panel.isNotEmpty() && !dictationBusy) {
+            KeyboardPanel(panel, typing, { panel = it }, onShowKeyboardPicker, onOpenSettings, onKeyPress)
+            return@Column
+        }
         val keyboardLayer = KeyboardLayouts.layerFor(layer)
+        val rows = keyboardLayer.rows.mapIndexed { index, row ->
+            if (index == 3 || layer == KeyboardLayerId.SYMBOLS_1 || layer == KeyboardLayerId.SYMBOLS_2) row
+            else {
+                val letters = typing.layout.letters[index].map { textKey(it.toString()) }
+                when (index) {
+                    2 -> KeyRow(listOf(row.keys.first()) + letters + row.keys.last())
+                    1 -> if (letters.size < typing.layout.letters.first().length)
+                        KeyRow(listOf(row.keys.first()) + letters + row.keys.last()) else KeyRow(letters)
+                    else -> KeyRow(letters)
+                }
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 4.dp, end = 4.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            keyboardLayer.rows.forEach { row ->
+            rows.forEach { row ->
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -153,14 +172,27 @@ fun EqhoKeyboardUi(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     row.keys.forEach { key ->
+                        if (key.type == KeyType.SPACE && typing.languages.size > 1) {
+                            Box(Modifier.weight(1.15f).height(48.dp).clickable(enabled = !dictationBusy) {
+                                val codes = typing.languages
+                                typing.select(codes, codes[(codes.indexOf(typing.language) + 1) % codes.size])
+                            }.semantics { contentDescription = "Next typing language" }, Alignment.Center) {
+                                PhIcon(PhosphorGlyph.GLOBE, tint = colors.text, size = 19.dp)
+                            }
+                        }
                         KeySlot(
+                            language = typing.layout.name,
+                            onVariants = { accents = it },
                             key = key,
                             shiftMode = shiftMode,
                             dimmed = dictationBusy,
                             hapticsEnabled = settings.hapticsEnabled,
                             haptic = haptic,
                             imeOptions = imeOptions,
-                            onKeyPress = onKeyPress,
+                            onKeyPress = {
+                                accents = ""
+                                if (it.type == KeyType.EMOJI) panel = "emoji" else onKeyPress(it)
+                            },
                             onShiftLongPress = onShiftLongPress,
                             onBackspaceRepeat = onBackspaceRepeat,
                             onShowKeyboardPicker = onShowKeyboardPicker
@@ -174,6 +206,10 @@ fun EqhoKeyboardUi(
 
 @Composable
 private fun ToolbarRow(
+    typing: TypingSession,
+    onMenu: () -> Unit,
+    accents: String,
+    onAccent: (String) -> Unit,
     uiState: DictationUiState,
     languageCode: String,
     hapticsEnabled: Boolean,
@@ -199,7 +235,7 @@ private fun ToolbarRow(
         when (uiState) {
             is DictationUiState.Listening -> {
                 Text(
-                    text = stringResource(R.string.kb_listening),
+                    text = stringResource(R.string.kb_listening) + " · " + languageCode.uppercase(Locale.ROOT),
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium
@@ -274,8 +310,19 @@ private fun ToolbarRow(
                 }
             }
             else -> {
-                LanguageChip(label = languageCode.uppercase(Locale.ROOT))
-                Spacer(modifier = Modifier.weight(1f))
+                CircleAction("\ue464", "Keyboard tools", onMenu)
+                val options = if (accents.isEmpty()) typing.candidates else accents.map { it.toString() }
+                androidx.compose.runtime.key(options) {
+                    Row(Modifier.weight(1f).horizontalScroll(rememberScrollState())) {
+                        options.forEach { option ->
+                            Box(Modifier.height(48.dp).clickable {
+                                if (accents.isEmpty()) typing.pick(option) else onAccent(option)
+                            }.padding(horizontal = 12.dp), Alignment.Center) {
+                                Text(option, color = colors.text, fontSize = 16.sp, softWrap = false)
+                            }
+                        }
+                    }
+                }
                 EqhoCapsule(
                     description = stringResource(R.string.kb_eqho_button),
                     enabled = true,
@@ -299,23 +346,6 @@ private fun StatusText(text: String) {
         maxLines = 1,
         overflow = TextOverflow.Ellipsis
     )
-}
-
-/** Language stand-in chip at the left of the toolbar (proofreading slot later). */
-@Composable
-private fun LanguageChip(label: String) {
-    val colors = LocalEqhoColors.current
-    Surface(
-        color = colors.surfaceTertiary,
-        shape = RoundedCornerShape(16.dp)
-    ) {
-        Text(
-            text = label,
-            color = colors.text,
-            fontSize = 13.sp,
-            modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
-        )
-    }
 }
 
 /** The 64 x 34 dp capsule with the Eqho mark; the heart of the keyboard. */
@@ -438,6 +468,8 @@ private fun CompactActionButton(label: String, onClick: () -> Unit) {
 /** One key slot: a 48 dp touch target wrapping the 46 dp visual key. */
 @Composable
 private fun RowScope.KeySlot(
+    language: String,
+    onVariants: (String) -> Unit,
     key: KeyDef,
     shiftMode: ShiftMode,
     dimmed: Boolean,
@@ -493,104 +525,91 @@ private fun RowScope.KeySlot(
         modifier = Modifier
             .weight(key.widthWeight)
             .height(48.dp)
-            .let { base ->
-                if (key.type == KeyType.EMOJI) {
-                    base
-                } else {
-                    // hapticsEnabled is a pointerInput key so a settings change is
-                    // never captured stale inside the gesture handler.
-                    base.pointerInput(key.id, dimmed, hapticsEnabled) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            if (dimmed) return@awaitEachGesture
-                            down.consume()
-                            pressed = true
-                            var longJob: Job? = null
-                            var repeatJob: Job? = null
-                            try {
-                                when (key.type) {
-                                    KeyType.SHIFT -> {
-                                        if (hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                        var longPressed = false
-                                        longJob = scope.launch {
-                                            delay(SHIFT_LONG_PRESS_MS)
-                                            longPressed = true
-                                            if (hapticsEnabled) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            }
-                                            onShiftLongPress()
-                                        }
-                                        waitForUpOrCancellation()
-                                        if (!longPressed) onKeyPress(key)
+            .pointerInput(key.id, dimmed, hapticsEnabled) {
+                awaitEachGesture {
+                    val down = awaitFirstDown()
+                    if (dimmed) return@awaitEachGesture
+                    down.consume()
+                    pressed = true
+                    var longJob: Job? = null
+                    var repeatJob: Job? = null
+                    try {
+                        when (key.type) {
+                            KeyType.SHIFT -> {
+                                if (hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                var longPressed = false
+                                longJob = scope.launch {
+                                    delay(SHIFT_LONG_PRESS_MS)
+                                    longPressed = true
+                                    if (hapticsEnabled) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     }
-                                    KeyType.BACKSPACE -> {
-                                        if (hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                        onKeyPress(key)
-                                        repeatJob = scope.launch {
-                                            delay(KeyboardController.BACKSPACE_REPEAT_DELAY_MS)
-                                            while (isActive) {
-                                                onBackspaceRepeat()
-                                                delay(KeyboardController.BACKSPACE_REPEAT_INTERVAL_MS)
-                                            }
-                                        }
-                                        waitForUpOrCancellation()
-                                    }
-                                    KeyType.SPACE -> {
-                                        if (hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                        onKeyPress(key)
-                                        longJob = scope.launch {
-                                            delay(SPACE_LONG_PRESS_MS)
-                                            if (hapticsEnabled) {
-                                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            }
-                                            onShowKeyboardPicker()
-                                        }
-                                        waitForUpOrCancellation()
-                                    }
-                                    else -> {
-                                        if (hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        }
-                                        onKeyPress(key)
-                                        waitForUpOrCancellation()
+                                    onShiftLongPress()
+                                }
+                                waitForUpOrCancellation()
+                                if (!longPressed) onKeyPress(key)
+                            }
+                            KeyType.BACKSPACE -> {
+                                if (hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                onKeyPress(key)
+                                repeatJob = scope.launch {
+                                    delay(KeyboardController.BACKSPACE_REPEAT_DELAY_MS)
+                                    while (isActive) {
+                                        onBackspaceRepeat()
+                                        delay(KeyboardController.BACKSPACE_REPEAT_INTERVAL_MS)
                                     }
                                 }
-                            } finally {
-                                // pointerInput restarts (key/dim/haptics change) cancel the
-                                // gesture here: stop the long-press and repeat jobs so a
-                                // held backspace can never keep deleting forever.
-                                longJob?.cancel()
-                                repeatJob?.cancel()
-                                pressed = false
+                                waitForUpOrCancellation()
+                            }
+                            KeyType.SPACE -> {
+                                if (hapticsEnabled) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                }
+                                var held = false
+                                longJob = scope.launch {
+                                    delay(SPACE_LONG_PRESS_MS)
+                                    held = true
+                                    onShowKeyboardPicker()
+                                }
+                                if (waitForUpOrCancellation() != null && !held) onKeyPress(key)
+                            }
+                            else -> {
+                                if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                val alternatives = variants(key.output)
+                                if (alternatives.isEmpty()) {
+                                    if (waitForUpOrCancellation() != null) onKeyPress(key)
+                                } else {
+                                    var held = false
+                                    longJob = scope.launch {
+                                        delay(SHIFT_LONG_PRESS_MS)
+                                        held = true
+                                        onVariants(alternatives)
+                                    }
+                                    if (waitForUpOrCancellation() != null && !held) onKeyPress(key)
+                                }
                             }
                         }
+                    } finally {
+                        // pointerInput restarts (key/dim/haptics change) cancel the
+                        // gesture here: stop the long-press and repeat jobs so a
+                        // held backspace can never keep deleting forever.
+                        longJob?.cancel()
+                        repeatJob?.cancel()
+                        pressed = false
                     }
                 }
             }
-            .let { base ->
-                if (key.type == KeyType.EMOJI) {
-                    // Disabled placeholder: announced, but no button role or action.
-                    if (description != null) {
-                        base.semantics { contentDescription = description }
-                    } else {
-                        base
-                    }
-                } else {
-                    base.semantics {
-                        role = Role.Button
-                        if (description != null) contentDescription = description
-                        // TalkBack activation behaves like a single tap.
-                        onClick {
-                            if (!dimmed) onKeyPress(key)
-                            true
-                        }
-                    }
+            .semantics {
+                role = Role.Button
+                if (description != null) contentDescription = description
+                // TalkBack activation behaves like a single tap.
+                onClick {
+                    if (!dimmed) onKeyPress(key)
+                    true
                 }
             },
         contentAlignment = Alignment.Center
@@ -599,14 +618,13 @@ private fun RowScope.KeySlot(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(46.dp)
-                .alpha(if (key.type == KeyType.EMOJI) 0.45f else 1f)
                 .clip(RoundedCornerShape(8.dp))
                 .background(keyBackground),
             contentAlignment = Alignment.Center
         ) {
             when (key.type) {
                 KeyType.TEXT -> {
-                    // Shift uppercases Latin letters only: "π" stays "π".
+                    // Shift uppercases letters: "π" stays "π".
                     val label = if (isShifted) KeyboardLayouts.applyShiftToLabel(key.label) else key.label
                     Text(
                         text = label,
@@ -615,7 +633,7 @@ private fun RowScope.KeySlot(
                     )
                 }
                 KeyType.SPACE -> Text(
-                    text = stringResource(R.string.kb_space_label),
+                    text = language,
                     color = colors.textMuted,
                     fontSize = 12.5.sp
                 )
@@ -663,7 +681,7 @@ private fun RowScope.KeySlot(
                 contentColor = colors.text,
                 shape = RoundedCornerShape(8.dp),
                 border = BorderStroke(1.dp, colors.borderSubtle),
-                shadowElevation = 4.dp
+                shadowElevation = 0.dp
             ) {
                 Box(
                     modifier = Modifier.fillMaxWidth(),
