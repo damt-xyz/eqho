@@ -1,0 +1,34 @@
+"""Rebuild the offline typing assets with Python 3, or verify them without network access."""
+import hashlib
+from pathlib import Path
+import sys
+import urllib.request
+import unicodedata
+
+ROOT = Path(__file__).resolve().parents[1] / 'app/src/main/assets/typing'
+REV = '525f9b560de45753a5ea01069454e72e9aa541c6'
+URL = f'https://raw.githubusercontent.com/hermitdave/FrequencyWords/{REV}/content/2018'
+ROOT.mkdir(parents=True, exist_ok=True)
+manifest = []
+for code in 'en mk sl de it es pt ru nl pl fr uk bg sk fi cs hr ro'.split():
+    path = ROOT / f'{code}.txt'
+    if '--check' not in sys.argv:
+        with urllib.request.urlopen(f'{URL}/{code}/{code}_50k.txt', timeout=30) as stream:
+            words = {}
+            script = 'CYRILLIC' if code in ('mk', 'ru', 'uk', 'bg') else 'LATIN'
+            for row in stream:
+                word = row.decode().split()[0]
+                if (3 <= len(word) <= 21 and word.islower() and word.isalpha()
+                        and all(unicodedata.name(ch).startswith(script) for ch in word)):
+                    words[word] = None
+                if len(words) == 15000:
+                    break
+            assert len(words) >= 10000
+            path.write_bytes(('\n'.join(words) + '\n').encode())
+    manifest.append(f'{hashlib.sha256(path.read_bytes()).hexdigest()}  {path.name}\n')
+    print(code, flush=True)
+checks = ROOT / 'SHA256SUMS'
+if '--check' in sys.argv:
+    assert checks.read_text() == ''.join(manifest)
+else:
+    checks.write_text(''.join(manifest))
