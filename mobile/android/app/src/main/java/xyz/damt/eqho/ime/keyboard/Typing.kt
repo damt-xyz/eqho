@@ -2,22 +2,39 @@ package xyz.damt.eqho.ime.keyboard
 
 import java.util.Locale
 
-// Limit automatic edits to reviewed typos and unambiguous swaps yielding a starter word.
+// An automatic edit must resolve to a reviewed correction or one unambiguous common word.
 class TypingLayout(val code: String, val name: String, rows: String, words: String, pairs: String) {
     val letters = rows.split(" ")
-    private val vocabulary = words.split(" ")
+    private val vocabulary = (words.split(" ") + everydayWords.getValue(code)).toSet()
     private val repairs = pairs.split(" ").associate { it.substringBefore("=") to it.substringAfter("=") }
 
     fun correction(input: String, known: Set<String> = emptySet(), personal: Set<String> = emptySet()): String? {
         val key = input.lowercase()
-        if (key in personal || key in vocabulary) return null
+        if (key in known || key in personal || key in vocabulary) return null
         if (input.drop(1).any(Char::isUpperCase) && !input.all(Char::isUpperCase)) return null
         repairs[key]?.let { return it.matchCase(input) }
-        if (key.length !in 5..24 || key in known || known.isEmpty()) return null
-        val swaps = (1 until key.lastIndex).map { i ->
-            key.substring(0, i) + key[i + 1] + key[i] + key.substring(i + 2)
-        }.filter { it in known }
-        return swaps.singleOrNull()?.takeIf { it in vocabulary }?.matchCase(input)
+        if (key.length !in 5..24 || known.isEmpty() || !key.all(Char::isLetter)) return null
+        val candidates = mutableSetOf<String>()
+        for (i in 1 until key.lastIndex) {
+            val swapped = key.substring(0, i) + key[i + 1] + key[i] + key.substring(i + 2)
+            if (swapped in known) candidates.add(swapped)
+        }
+        // Only repair internal omissions and repeated keys in longer words. Keep
+        // substitutions and uncertain endings for explicit selection in the strip.
+        if (key.length >= 6) {
+            vocabulary.forEach { candidate ->
+                if (candidate.first() != key.first() || candidate.last() != key.last() ||
+                    candidate !in known || !candidate.all(Char::isLetter)) return@forEach
+                if (candidate.length == key.length + 1 && oneEdit(key, candidate)) {
+                    candidates.add(candidate)
+                }
+                if (candidate.length == key.length - 1 && oneEdit(key, candidate)) {
+                    val i = key.commonPrefixWith(candidate).length
+                    if (i > 0 && key[i] == key[i - 1]) candidates.add(candidate)
+                }
+            }
+        }
+        return candidates.singleOrNull()?.takeIf { it in vocabulary }?.matchCase(input)
     }
 
     private fun String.matchCase(input: String) = when {
@@ -62,6 +79,15 @@ class TypingLayout(val code: String, val name: String, rows: String, words: Stri
 private const val Q = "qwertyuiop asdfghjkl zxcvbnm"
 private const val Z = "qwertzuiop asdfghjkl yxcvbnm"
 private const val SOUTH = "qwertzuiopš asdfghjklčž yxcvbnm"
+// This can only shorten an existing IME-owned word. Never adopt text from an editor.
+internal fun trackedRemainder(word: String, before: String, cursor: Int, cluster: Int): String? {
+    if (cluster != 1 || word.length < 2 || cursor < word.length || !word.last().isLetter()) return null
+    if (before.length > cursor || !before.endsWith(word)) return null
+    val boundary = before.length - word.length
+    if (cursor != word.length && (boundary == 0 || !before[boundary - 1].isWhitespace())) return null
+    return word.dropLast(1)
+}
+
 internal class CorrectionUndo {
     private var edit: Pair<String, String>? = null
 

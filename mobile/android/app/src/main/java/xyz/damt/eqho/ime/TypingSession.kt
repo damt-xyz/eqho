@@ -209,13 +209,20 @@ class TypingSession(private val context: Context, private val scope: CoroutineSc
     fun delete(): Boolean {
         val ic = connection() ?: return false
         if (allowed && cursor > 0 && undo.consume { from, to -> replace(ic, from, to) }) return true
+        val previousWord = word
         reset()
         if (!allowed || cursor <= 0) return false
         if (!ic.getSelectedText(0).isNullOrEmpty()) return false
         val before = ic.getTextBeforeCursor(128, 0)?.toString() ?: return false
         val count = lastCluster(before)
-        if (count < 2 || count == 128 || !ic.deleteSurroundingText(count, 0)) return false
+        val remaining = trackedRemainder(previousWord, before, cursor, count)
+        if (remaining == null && count < 2) return false
+        if (count == 128 || !ic.deleteSurroundingText(count, 0)) return false
         cursor -= count
+        if (remaining != null) {
+            word = remaining
+            update()
+        }
         return true
     }
 }
