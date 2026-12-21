@@ -1,5 +1,10 @@
 # Changelog
 
+## Android 0.2.0 (26) — 2026-12-21
+
+- Use Light and High quality across Android.
+- Keep existing selections and downloads when migrating saved quality settings.
+
 ## Android 0.2.0 (25) — 2026-12-20
 
 - Switch keyboards from the tools menu and type in 18 languages with offline suggestions, correction undo and personal words.
