@@ -85,7 +85,7 @@ class DictationSelectionTest {
         assertEquals(extras, EqhoVerifiedCatalog.PARAKEET_ONLY_LANGUAGE_CODES)
         val languages = extras.map { LanguageInfo(it, EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES.getValue(it), "") }
         for (code in extras) {
-            // Exactly one Standard option, European Turbo, with the same RAM rule as the others.
+            // Exactly one Light option, European Turbo, with the same RAM rule as the others.
             listOf(0L, 6144L, 8000L).forEach { ram ->
                 assertEquals(
                     listOf(QualityOption(DictationQuality.STANDARD, "parakeet-tdt-v3", 640)),
@@ -346,18 +346,18 @@ class DictationSelectionTest {
 
     @Test
     fun installedModelLabelUsesPlainWordsForCatalogKeys() {
-        assertEquals(INSTALLED_MODEL_LABEL_ENGLISH_STANDARD, "English, standard")
-        assertEquals(INSTALLED_MODEL_LABEL_ENGLISH_HIGH, "English, high quality")
-        assertEquals(INSTALLED_MODEL_LABEL_MANY_STANDARD, "Many languages, standard")
-        assertEquals(INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD, "European languages, standard")
-        assertEquals("English, standard", installedModelLabel("parakeet-110m-en"))
-        assertEquals("English, high quality", installedModelLabel("parakeet-tdt-v2"))
-        assertEquals("Many languages, standard", installedModelLabel("small-q5"))
-        assertEquals("European languages, standard", installedModelLabel("parakeet-tdt-v3"))
+        assertEquals(INSTALLED_MODEL_LABEL_ENGLISH_STANDARD, "English, Light")
+        assertEquals(INSTALLED_MODEL_LABEL_ENGLISH_HIGH, "English, High quality")
+        assertEquals(INSTALLED_MODEL_LABEL_MANY_STANDARD, "Many languages, Light")
+        assertEquals(INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD, "European languages, Light")
+        assertEquals("English, Light", installedModelLabel("parakeet-110m-en"))
+        assertEquals("English, High quality", installedModelLabel("parakeet-tdt-v2"))
+        assertEquals("Many languages, Light", installedModelLabel("small-q5"))
+        assertEquals("European languages, Light", installedModelLabel("parakeet-tdt-v3"))
         // Unknown keys are returned as-is.
         assertEquals("legacy-tiny", installedModelLabel("legacy-tiny"))
         // Case-insensitive lookup.
-        assertEquals("English, standard", installedModelLabel("PARAKEET-110M-EN"))
+        assertEquals("English, Light", installedModelLabel("PARAKEET-110M-EN"))
     }
 
     // -------------------------------------------------------- preferences

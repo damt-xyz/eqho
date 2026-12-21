@@ -188,7 +188,7 @@ data class NoticeData(
     val percent: Int = 0,
     val needGb: Int = 0,
     val haveGb: Int = 0,
-    /** For the slow box: the blocked card is not Standard and the language has a Standard option. */
+    /** For the slow box: the blocked card is not Light and the language has a Light option. */
     val standardAvailable: Boolean = false
 )
 
@@ -278,9 +278,9 @@ fun resolveLanguageTab(input: LanguageTabInput): LanguageTabState {
         input.ramNeedMbByKey,
         phone
     ) ?: return LanguageTabState(emptyList(), null, null, NoticeData())
-    // The "Standard works well here" line of the slow box only makes sense when a Standard card
+    // The "Light works well here" line of the slow box only makes sense when a Light card
     // OTHER than the blocked one exists (a European language has European Turbo as its only,
-    // Standard, card, so there is nothing to point to).
+    // Light, card, so there is nothing to point to).
     fun otherStandardExists(blocked: QualityOption?) =
         options.any { it.quality == DictationQuality.STANDARD && it != blocked }
     val installed = input.installedKeys.map(::norm).toSet()

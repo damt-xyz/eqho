@@ -21,7 +21,7 @@ class DownloadedCardsTest {
         assertTrue(resolveDownloadedCards(setOf("de|INVALID", "bad", "en|HIGH"), available).isEmpty())
     }
     @Test fun titlesUseEnglishAndApprovedQualityWords() {
-        assertEquals("German, Standard", DownloadedCard("de", DictationQuality.STANDARD, key).title)
+        assertEquals("German, Light", DownloadedCard("de", DictationQuality.STANDARD, key).title)
         assertEquals("High quality", qualityLabel(DictationQuality.HIGH))
     }
     @Test fun missingSelectionUsesResolvedQualityAndExplicitChoiceRestoresIt() {
@@ -35,7 +35,7 @@ class DownloadedCardsTest {
         assertTrue(labels.none { forbidden.containsMatchIn(it) })
     }
     @Test fun creditRetainsNameSourceAndLicence() {
-        val model = xyz.damt.eqho.engine.MobileModelInfo(key, "Standard", 640, 4096, false, "")
+        val model = xyz.damt.eqho.engine.MobileModelInfo(key, "Light", 640, 4096, false, "")
         val source = modelSource(model)
         assertEquals("CC-BY-4.0", source.licence)
         assertTrue(source.realModelName.startsWith("NVIDIA Parakeet"))

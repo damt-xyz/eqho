@@ -63,7 +63,7 @@
     <string name="lt_label_language">Dictation language</string>
     <string name="lt_label_quality">Quality</string>
     <string name="lt_label_downloaded">Downloaded</string>
-    <string name="lt_quality_standard">Standard</string>
+    <string name="lt_quality_standard">Light</string>
     <string name="lt_quality_high">High quality</string>
     <string name="lt_desc_standard_english">Fast and small</string>
     <string name="lt_desc_standard_other">Smaller file</string>

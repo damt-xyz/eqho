@@ -207,11 +207,11 @@ class EqhoV015FeaturesTest {
         val en = LanguageInfo("en", "English", "Verified")
         val playKeys = listOf("parakeet-110m-en", "parakeet-tdt-v2", "parakeet-tdt-v3")
         assertEquals(
-            "Standard gives cleaner results for German.",
+            "Light gives cleaner results for German.",
             onboardingSuitabilityNote(de, englishFlashModel, playKeys)
         )
         assertEquals(
-            "Standard gives cleaner results for German.",
+            "Light gives cleaner results for German.",
             onboardingSuitabilityNote(de, englishFlashModel, playKeys)
         )
         // A fitting pair, or no language or model, gives no note.

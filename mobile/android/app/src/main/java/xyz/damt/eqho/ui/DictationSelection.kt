@@ -27,10 +27,10 @@ data class QualityOption(
 )
 
 /** Plain-words labels for the "On this phone" list (a later task moves them to resources). */
-const val INSTALLED_MODEL_LABEL_ENGLISH_STANDARD = "English, standard"
-const val INSTALLED_MODEL_LABEL_ENGLISH_HIGH = "English, high quality"
-const val INSTALLED_MODEL_LABEL_MANY_STANDARD = "Many languages, standard"
-const val INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD = "European languages, standard"
+const val INSTALLED_MODEL_LABEL_ENGLISH_STANDARD = "English, Light"
+const val INSTALLED_MODEL_LABEL_ENGLISH_HIGH = "English, High quality"
+const val INSTALLED_MODEL_LABEL_MANY_STANDARD = "Many languages, Light"
+const val INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD = "European languages, Light"
 
 /** Global Mini (Whisper small) model key; the only non-sherpa verified model. */
 internal const val GLOBAL_MINI_KEY = "small-q5"
@@ -56,9 +56,9 @@ private data class QualityCandidate(
 /**
  * The models a language can use, best-first within each quality.
  *
- * Build with sherpa models (Play): English gets English Flash (Standard) and English Turbo
+ * Build with sherpa models (Play): English gets English Flash (Light) and English Turbo
  * (High); the non-English European languages of European Turbo (`EUROPEAN_TURBO_LANGUAGE_CODES`) get it as their
- * only option (Standard, TranscribePsy2 becomes High later); every other language has no model
+ * only option (Light, TranscribePsy2 becomes High later); every other language has no model
  * yet. Global Mini is never a candidate there.
  *
  * Build without sherpa models (F-Droid): the old candidates, Global Mini first. English falls

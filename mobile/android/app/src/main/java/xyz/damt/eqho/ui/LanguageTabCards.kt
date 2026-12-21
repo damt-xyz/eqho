@@ -357,7 +357,7 @@ private data class NoticeParts(
  * The temporary box under the cards (design v19): plain surface, hairline, 14 dp radius, no
  * shadow. Left a signature icon (all the same neutral colour), the title with the card name in
  * blue bold on ONE line, body lines as separate strings, the action bottom right and a close
- * x top right. [standardName] only fills the "slow" box (`Standard works well here.`).
+ * x top right. [standardName] only fills the "slow" box (`Light works well here.`).
  */
 @Composable
 internal fun NoticeBox(

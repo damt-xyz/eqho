@@ -421,7 +421,7 @@ data class ActiveModelSwitch(val modelKey: String, val quality: DictationQuality
 /**
  * Startup switch away from Global Mini (EQ-H7), a pure function. When the build has sherpa
  * models, the saved active model is `small-q5` and a Parakeet model for the saved language is
- * installed, the answer is the best such model (High before Standard; one the phone has the
+ * installed, the answer is the best such model (High before Light; one the phone has the
  * memory for and is not too slow for) with its quality. In every other case it is null and the
  * setting is left alone: sherpa-less build, another active model, or no installed Parakeet
  * model for the language (the phone keeps dictating with Global Mini until one is downloaded).
@@ -520,7 +520,7 @@ fun evaluateModelLanguageSuitability(
 
     // 1. English-only model paired with a non-English language
     if (model.englishOnly && !isEnglish) {
-        val way = if (sherpaBuild) languageModelName else "Standard"
+        val way = if (sherpaBuild) languageModelName else "Light"
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "English-only model active",
@@ -535,7 +535,7 @@ fun evaluateModelLanguageSuitability(
 
     // 2. Legacy pruned tiny/base multilingual models still cached on upgrading phones
     if (modelKey == "tiny-q5" || modelKey == "base-q5") {
-        val way = if (sherpaBuild) languageModelName else "Standard"
+        val way = if (sherpaBuild) languageModelName else "Light"
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "Legacy model active",
@@ -560,7 +560,7 @@ fun evaluateModelLanguageSuitability(
 
     // 4. Parakeet v3 active with a language outside its 16 languages
     if (modelKey == SherpaOnnxCatalog.PARAKEET_TDT_V3 && code !in SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES) {
-        val way = if (sherpaBuild) languageModelName else "Standard"
+        val way = if (sherpaBuild) languageModelName else "Light"
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
             title = "Language not supported by this model",

@@ -50,6 +50,31 @@ class LanguageTabLogicTest {
 
     private fun LanguageTabState.card(quality: DictationQuality) = cards.first { it.option.quality == quality }
 
+    @Test
+    fun qualityCardsFollowTheBuildCatalogAndKeepLegacyChoices() {
+        fun labels(code: String, keys: List<String> = allKeys) =
+            resolveLanguageTab(input(language = code).copy(availableModelKeys = keys))
+                .cards.map { qualityLabel(it.option.quality) }
+
+        assertEquals(listOf("Light", "High quality"), labels("en"))
+        assertEquals(listOf("High quality"), labels("en", listOf(turboEn)))
+        assertEquals(listOf("Light"), labels("de"))
+        assertEquals(listOf("Light"), labels("en", listOf(mini)))
+        assertTrue(labels("ja").isEmpty())
+        assertTrue(labels("zz", listOf(mini)).isEmpty())
+        assertEquals(flash, chosenOptionFor("en", "STANDARD", 8192L, allKeys)?.modelKey)
+        assertEquals(turboEn, chosenOptionFor("en", "HIGH", 8192L, allKeys)?.modelKey)
+    }
+
+    @Test
+    fun downloadedTitlesAndDiagnosticsKeepFullNamesAndHideModelKeys() {
+        val card = resolveDownloadedCards(setOf("pt|STANDARD"), allKeys).single()
+        assertEquals("pt|STANDARD", card.id)
+        assertEquals("Portuguese, Light", card.title)
+        assertEquals("European languages, Light", installedModelLabel(card.modelKey))
+        assertEquals("Light and High quality are ready", diagnosticPresentation("$turboEu and $turboEn are ready"))
+    }
+
     // ------------------------------------------------------------- own names
 
     @Test

@@ -6,7 +6,7 @@ data class DownloadedCard(val language: String, val quality: DictationQuality, v
     val title: String get() = "${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language] ?: language}, ${qualityLabel(quality)}"
 }
 
-fun qualityLabel(quality: DictationQuality): String = if (quality == DictationQuality.HIGH) "High quality" else "Standard"
+fun qualityLabel(quality: DictationQuality): String = if (quality == DictationQuality.HIGH) "High quality" else "Light"
 
 fun resolveDownloadedCards(ids: Set<String>, available: List<String>): List<DownloadedCard> = ids.mapNotNull { id ->
     val parts = id.split('|')
@@ -25,7 +25,7 @@ fun migrateDownloadedCards(languages: List<String>, available: List<String>, ins
 fun lastDownloadOwner(card: DownloadedCard, cards: List<DownloadedCard>): Boolean =
     cards.none { it.id != card.id && it.modelKey == card.modelKey }
 
-fun qualityForModel(key: String): String = if (key == xyz.damt.eqho.engine.SherpaOnnxCatalog.PARAKEET_TDT_V2) "High quality" else "Standard"
+fun qualityForModel(key: String): String = if (key == xyz.damt.eqho.engine.SherpaOnnxCatalog.PARAKEET_TDT_V2) "High quality" else "Light"
 
 fun ownedSelectionMissing(settings: xyz.damt.eqho.data.EqhoSettings, available: List<String>, resolvedKey: String? = null): Boolean {
     val options = qualityOptionsForLanguage(settings.selectedLanguageCode, 0L, available)
