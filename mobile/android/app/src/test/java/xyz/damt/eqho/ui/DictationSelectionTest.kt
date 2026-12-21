@@ -62,13 +62,13 @@ class DictationSelectionTest {
     }
 
     @Test
-    fun europeanLanguagesOfferEuropeanTurboAsTheOneStandardOption() {
+    fun europeanLanguagesOfferEuropeanTurboAsTheOneHighOption() {
         assertEquals(15, EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES.size)
         for (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
             // Unknown RAM (0) fits everything, like 6 GB+.
             listOf(0L, 6144L, 8000L).forEach { ram ->
                 assertEquals(
-                    listOf(QualityOption(DictationQuality.STANDARD, "parakeet-tdt-v3", 640)),
+                    listOf(QualityOption(DictationQuality.HIGH, "parakeet-tdt-v3", 640)),
                     optionsFor(code, ram)
                 )
             }
@@ -85,14 +85,14 @@ class DictationSelectionTest {
         assertEquals(extras, EqhoVerifiedCatalog.PARAKEET_ONLY_LANGUAGE_CODES)
         val languages = extras.map { LanguageInfo(it, EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES.getValue(it), "") }
         for (code in extras) {
-            // Exactly one Light option, European Turbo, with the same RAM rule as the others.
+            // Exactly one High quality option, European Turbo, with the same RAM rule as the others.
             listOf(0L, 6144L, 8000L).forEach { ram ->
                 assertEquals(
-                    listOf(QualityOption(DictationQuality.STANDARD, "parakeet-tdt-v3", 640)),
+                    listOf(QualityOption(DictationQuality.HIGH, "parakeet-tdt-v3", 640)),
                     optionsFor(code, ram)
                 )
                 assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage(code, ram, allFourKeys))
-                assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage(code, ram, allFourKeys))
+                assertEquals(DictationQuality.HIGH, defaultQualityForLanguage(code, ram, allFourKeys))
             }
             listOf(3000L, 4096L, 5000L).forEach { ram ->
                 assertEquals(emptyList<QualityOption>(), optionsFor(code, ram))
@@ -167,7 +167,7 @@ class DictationSelectionTest {
     fun languageCodesAndModelKeysAreCaseInsensitive() {
         assertEquals(optionsFor("en", 8192L), optionsFor(" EN ", 8192L))
         assertEquals(
-            listOf(QualityOption(DictationQuality.STANDARD, "parakeet-tdt-v3", 640)),
+            listOf(QualityOption(DictationQuality.HIGH, "parakeet-tdt-v3", 640)),
             optionsFor("ES", 8000L, available = setOf("SMALL-Q5", "PARAKEET-TDT-V3"))
         )
     }
@@ -215,10 +215,10 @@ class DictationSelectionTest {
         }
         // Without sherpa models English falls back to STANDARD (Global Mini).
         assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage("en", 8000L, fossKeys))
-        // The 15 European languages: European Turbo is their one STANDARD option when it fits.
+        // The 15 European languages: European Turbo is their one HIGH option when it fits.
         for (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
             listOf(0L, 6144L, 8000L).forEach { ram ->
-                assertEquals(DictationQuality.STANDARD, defaultQualityForLanguage(code, ram, allFourKeys))
+                assertEquals(DictationQuality.HIGH, defaultQualityForLanguage(code, ram, allFourKeys))
             }
             listOf(3000L, 4096L, 5000L).forEach { ram ->
                 assertNull(defaultQualityForLanguage(code, ram, allFourKeys))
@@ -270,7 +270,8 @@ class DictationSelectionTest {
 
     @Test
     fun resolveModelKeyFallsBackToTheOtherOptionWhenTheAskedOneIsUnavailable() {
-        // HIGH asked for German: there is only European Turbo (STANDARD) -> that one.
+        // STANDARD asked for German: there is only European Turbo (HIGH) -> that one.
+        assertEquals("parakeet-tdt-v3", resolveModelKey("de", DictationQuality.STANDARD, 8192L, allFourKeys))
         assertEquals("parakeet-tdt-v3", resolveModelKey("de", DictationQuality.HIGH, 8192L, allFourKeys))
         // HIGH asked on a 3 GB English phone: English Turbo does not fit -> Flash.
         assertEquals("parakeet-110m-en", resolveModelKey("en", DictationQuality.HIGH, 3000L, allFourKeys))
@@ -349,11 +350,11 @@ class DictationSelectionTest {
         assertEquals(INSTALLED_MODEL_LABEL_ENGLISH_STANDARD, "English, Light")
         assertEquals(INSTALLED_MODEL_LABEL_ENGLISH_HIGH, "English, High quality")
         assertEquals(INSTALLED_MODEL_LABEL_MANY_STANDARD, "Many languages, Light")
-        assertEquals(INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD, "European languages, Light")
+        assertEquals(INSTALLED_MODEL_LABEL_EUROPEAN_HIGH, "European languages, High quality")
         assertEquals("English, Light", installedModelLabel("parakeet-110m-en"))
         assertEquals("English, High quality", installedModelLabel("parakeet-tdt-v2"))
         assertEquals("Many languages, Light", installedModelLabel("small-q5"))
-        assertEquals("European languages, Light", installedModelLabel("parakeet-tdt-v3"))
+        assertEquals("European languages, High quality", installedModelLabel("parakeet-tdt-v3"))
         // Unknown keys are returned as-is.
         assertEquals("legacy-tiny", installedModelLabel("legacy-tiny"))
         // Case-insensitive lookup.

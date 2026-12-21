@@ -461,12 +461,12 @@ fun DictateTab(
                             }
                         } else {
                             Text(
-                                text = "Free this week: ${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} min",
+                                text = "Free version: ${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} min this week",
                                 color = colors.text,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
+                                lineHeight = 18.sp,
+                                style = TextStyle(lineBreak = LineBreak.Paragraph),
                                 modifier = Modifier.weight(1f)
                             )
                         }

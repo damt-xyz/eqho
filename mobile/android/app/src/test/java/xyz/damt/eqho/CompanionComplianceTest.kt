@@ -160,7 +160,7 @@ class CompanionComplianceTest {
         assertFalse("Analytics MUST be strictly OFF by default", defaults.analyticsEnabled)
         assertEquals("Distinct ID MUST be blank by default", "", defaults.analyticsDistinctId)
         assertFalse("Onboarding MUST start incomplete by default", defaults.onboardingDone)
-        assertEquals("Trash retention MUST default to 30 days", 30, defaults.historyTrashDays)
+        assertEquals("Trash retention MUST default to Never (0)", 0, defaults.historyTrashDays)
         assertEquals(ThemeMode.SYSTEM, defaults.themeMode)
         assertEquals(DictationTriggerMode.TAP, defaults.triggerMode)
         assertFalse("Auto-stop on silence MUST be OFF by default so user controls stop", defaults.vadAutoStopEnabled)

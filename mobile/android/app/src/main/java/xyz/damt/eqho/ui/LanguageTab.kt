@@ -316,11 +316,6 @@ fun LanguageTab(
                         modifier = Modifier.weight(1f)
                     )
                 }
-                // NEEDS-REVIEW: the one-card layout is not drawn yet; one card keeps the
-                // two-card width in the left column and the right column stays empty.
-                if (state.cards.size == 1) {
-                    Spacer(modifier = Modifier.weight(1f))
-                }
             }
         }
 
@@ -329,12 +324,14 @@ fun LanguageTab(
         if (notice != null && chosenCard != null && noticeVisible) {
             val isHigh = chosenCard.option.quality == DictationQuality.HIGH
             val cardName = stringResource(if (isHigh) R.string.lt_quality_high else R.string.lt_quality_standard)
-            Spacer(modifier = Modifier.height(2.dp))
+            val selectedCardIndex = state.cards.indexOfFirst { it.chosen }
             NoticeBox(
                 kind = notice,
                 data = state.noticeData,
                 cardName = cardName,
                 standardName = stringResource(R.string.lt_quality_standard),
+                cardCount = state.cards.size,
+                selectedCardIndex = selectedCardIndex,
                 onClose = {
                     dismissedNoticeKey = noticeKey
                     if (notice == NoticeKind.READY) onReadyShown()
@@ -452,8 +449,19 @@ fun LanguageTab(
                     onClick = {
                         val card = pendingCard
                         if (card != null && !lastDownloadOwner(card, ownedCards)) {
-                            onUpdateSettings { s -> s.copy(downloadedCards = s.downloadedCards - card.id, activeModelKey = if (card.language == s.selectedLanguageCode && state.chosen?.option?.quality == card.quality) ownedCards.firstOrNull { it.id != card.id && it.modelKey != card.modelKey }?.modelKey.orEmpty() else s.activeModelKey) }
-                        } else onDeleteModel(pending)
+                            onUpdateSettings { s ->
+                                s.copy(
+                                    downloadedCards = withoutDownloadedCard(s.downloadedCards, card, availableKeys),
+                                    activeModelKey = if (card.language == s.selectedLanguageCode && state.chosen?.option?.quality == card.quality) {
+                                        ownedCards.firstOrNull { it.id != card.id && it.modelKey != card.modelKey }?.modelKey.orEmpty()
+                                    } else {
+                                        s.activeModelKey
+                                    }
+                                )
+                            }
+                        } else {
+                            onDeleteModel(pending)
+                        }
                         modelPendingDelete = null
                     }
                 ) {

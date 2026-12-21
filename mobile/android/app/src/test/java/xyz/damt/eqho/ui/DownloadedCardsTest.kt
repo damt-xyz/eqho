@@ -10,23 +10,60 @@ class DownloadedCardsTest {
     @Test fun sharedRemovalKeepsFilesUntilLastOwner() {
         val cards = resolveDownloadedCards(setOf("de|STANDARD", "fr|STANDARD"), available)
         assertEquals(2, cards.size)
+        assertTrue(cards.all { it.quality == DictationQuality.HIGH })
         assertFalse(lastDownloadOwner(cards.first(), cards))
         assertTrue(lastDownloadOwner(cards.first(), listOf(cards.first())))
     }
     @Test fun migrationOnlyRegistersInstalledChoices() {
         assertTrue(migrateDownloadedCards(listOf("de"), available, emptySet()).isEmpty())
-        assertEquals(setOf("de|light"), migrateDownloadedCards(listOf("de"), available, setOf(key)))
+        assertEquals(setOf("de|high"), migrateDownloadedCards(listOf("de"), available, setOf(key)))
+    }
+    @Test fun legacyEuropeanLightCardsUpgradeCleanlyToHighQuality() {
+        val playAvailable = listOf(
+            SherpaOnnxCatalog.PARAKEET_110M_EN,
+            SherpaOnnxCatalog.PARAKEET_TDT_V2,
+            SherpaOnnxCatalog.PARAKEET_TDT_V3
+        )
+        val cards = resolveDownloadedCards(setOf("cs|light", "de|light", "de|high"), playAvailable)
+        assertEquals(2, cards.size)
+        assertEquals(DownloadedCard("cs", DictationQuality.HIGH, key), cards[0])
+        assertEquals("Czech, High quality", cards[0].title)
+        assertEquals(DownloadedCard("de", DictationQuality.HIGH, key), cards[1])
+        assertEquals("German, High quality", cards[1].title)
+
+        val legacySettings = xyz.damt.eqho.data.EqhoSettings(
+            selectedLanguageCode = "cs",
+            dictationQuality = "light",
+            downloadedCards = setOf("cs|light"),
+            downloadedCardsMigrated = true
+        )
+        assertFalse(ownedSelectionMissing(legacySettings, playAvailable, key))
+
+        val afterRemoval = withoutDownloadedCard(setOf("cs|light", "de|light"), cards[0], playAvailable)
+        assertEquals(setOf("de|light"), afterRemoval)
+
+        // English has both Light and High quality, so en|light must stay Light.
+        val enCards = resolveDownloadedCards(setOf("en|light"), playAvailable)
+        assertEquals(listOf(DownloadedCard("en", DictationQuality.STANDARD, SherpaOnnxCatalog.PARAKEET_110M_EN)), enCards)
+    }
+    @Test fun qualityForModelClassifiesV2AndV3AsHighQuality() {
+        assertEquals("High quality", qualityForModel(SherpaOnnxCatalog.PARAKEET_TDT_V2))
+        assertEquals("High quality", qualityForModel(SherpaOnnxCatalog.PARAKEET_TDT_V3))
+        assertEquals("Light", qualityForModel(SherpaOnnxCatalog.PARAKEET_110M_EN))
+        assertEquals("Light", qualityForModel(GLOBAL_MINI_KEY))
     }
     @Test fun malformedOrUnavailableChoicesNeverBecomeCards() {
         assertTrue(resolveDownloadedCards(setOf("de|INVALID", "bad", "en|HIGH"), available).isEmpty())
     }
     @Test fun titlesUseEnglishAndApprovedQualityWords() {
         assertEquals("German, Light", DownloadedCard("de", DictationQuality.STANDARD, key).title)
+        assertEquals("German, High quality", DownloadedCard("de", DictationQuality.HIGH, key).title)
         assertEquals("High quality", qualityLabel(DictationQuality.HIGH))
     }
     @Test fun missingSelectionUsesResolvedQualityAndExplicitChoiceRestoresIt() {
         val settings = xyz.damt.eqho.data.EqhoSettings(selectedLanguageCode = "de", dictationQuality = "HIGH", downloadedCardsMigrated = true)
         assertTrue(ownedSelectionMissing(settings, available, key))
+        assertFalse(ownedSelectionMissing(settings.copy(downloadedCards = setOf("de|HIGH")), available, key))
         assertFalse(ownedSelectionMissing(settings.copy(downloadedCards = setOf("de|STANDARD")), available, key))
     }
     @Test fun visibleQualityLabelsHaveNoModelOrFamilyNames() {
@@ -44,13 +81,13 @@ class DownloadedCardsTest {
     @Test fun pendingFailureAndCompletionFollowObservedDownloadLifecycle() {
         val pending = xyz.damt.eqho.data.EqhoSettings(downloadedCardsMigrated = true, pendingDownloadedCards = setOf("de|STANDARD"))
         val stale = reconcileDownloadedCards(pending, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.FAILED))
-        assertEquals(pending.copy(pendingDownloadedCards = setOf("de|light")), stale)
+        assertEquals(pending.copy(pendingDownloadedCards = setOf("de|high")), stale)
         val started = reconcileDownloadedCards(stale, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.QUEUED))
         val failed = reconcileDownloadedCards(started, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.FAILED))
         assertTrue(failed.pendingDownloadedCards.isEmpty())
         assertTrue(failed.downloadedCards.isEmpty())
         val completed = reconcileDownloadedCards(started, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.INSTALLED))
-        assertEquals(setOf("de|light"), completed.downloadedCards)
+        assertEquals(setOf("de|high"), completed.downloadedCards)
         assertTrue(completed.pendingDownloadedCards.isEmpty())
     }
 }

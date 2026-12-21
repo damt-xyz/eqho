@@ -44,7 +44,7 @@ data class EqhoSettings(
     val vadSilenceTimeoutMs: Int = 950,
     val useGpuAcceleration: Boolean = false,
     val streamingClausesEnabled: Boolean = true,
-    val historyTrashDays: Int = 30,
+    val historyTrashDays: Int = 0,
     val onboardingDone: Boolean = false,
     val floatingPillEnabled: Boolean = true,
     val floatingBubbleOnlyWhenTyping: Boolean = true,
@@ -190,7 +190,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         val vadSilenceTimeoutMs = prefs.getInt(KEY_VAD_SILENCE_TIMEOUT_MS, 950).coerceIn(500, 2500)
         val useGpuAcceleration = prefs.getBoolean(KEY_USE_GPU_ACCELERATION, false)
         val streamingClausesEnabled = prefs.getBoolean(KEY_STREAMING_CLAUSES_ENABLED, true)
-        val historyTrashDays = prefs.getInt(KEY_HISTORY_TRASH_DAYS, 30)
+        val historyTrashDays = prefs.getInt(KEY_HISTORY_TRASH_DAYS, 0)
         val onboardingDone = prefs.getBoolean(KEY_ONBOARDING_DONE, false)
         val floatingPillEnabled = prefs.getBoolean(KEY_FLOATING_PILL_ENABLED, true)
         val floatingBubbleOnlyWhenTyping = prefs.getBoolean(KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING, true)

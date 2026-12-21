@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 0.2.0 (31) — 2026-12-21
+
+- Show larger demo text, icon-led step pills, clearer setup icons, a top download progress bar, and a fast Light default for English during onboarding.
+- Expand single-quality Language cards to full width, add a rounded speech-bubble pointer to status notices, use High quality with a faceted diamond icon for the 640 MB multilingual model, and keep download numbers steady with tabular digits.
+- Clarify the weekly free-version usage labels in Dictate and Settings, link `Made by damt.xyz` in About, and default deleted dictation retention to Never (with all retention options selectable).
+
 ## Android 0.2.0 (30) — 2026-12-21
 
 - Enlarge the header status popup with a top-right close button and a subtle shadow, and remove the gray pressed box on the status dot.

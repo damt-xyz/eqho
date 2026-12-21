@@ -34,6 +34,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -63,6 +64,8 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.EqhoBrandMark
 import xyz.damt.eqho.ui.EqhoCancelIcon
 import xyz.damt.eqho.ui.EqhoCheckIcon
+import xyz.damt.eqho.ui.PhIcon
+import xyz.damt.eqho.ui.PhosphorGlyph
 import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.sin
@@ -72,7 +75,7 @@ import kotlin.math.sin
 // motion stays in step and calm. Kept free of Compose so they can be unit tested.
 // ---------------------------------------------------------------------------------------------
 
-internal const val DEMO_PHRASE = "Running about ten minutes late, start without me and I will catch up."
+internal const val DEMO_PHRASE = "Running ten minutes late, start without me."
 
 /** Page 1 step captions. Each entry is one sentence, shown as its own line. */
 internal val PAGE1_CAPTIONS: List<List<String>> = listOf(
@@ -258,7 +261,7 @@ private fun DemoStage(
         modifier = Modifier
             .fillMaxWidth()
             .widthIn(max = 300.dp)
-            .height(262.dp)
+            .height(286.dp)
             .clip(shape)
             .background(colors.surface)
             .border(0.8.dp, colors.borderSubtle, shape)
@@ -291,8 +294,9 @@ private fun DemoText(revealed: Int, committed: Float, alpha: Float, timeMs: Long
     }
     Text(
         text = text,
-        fontSize = 13.sp,
-        lineHeight = 19.sp,
+        fontSize = 26.sp,
+        lineHeight = 32.sp,
+        fontWeight = FontWeight.Medium,
         style = TextStyle(lineBreak = LineBreak.Paragraph),
         modifier = Modifier
             .fillMaxWidth()
@@ -359,20 +363,32 @@ private fun RoundAction(size: Dp, modifier: Modifier = Modifier, content: @Compo
     }
 }
 
-/** Step chips ("1 Tap" ...) that follow the demo, plus a one-line caption. */
+private data class DemoStepItem(val glyph: String, val label: String)
+
+/** Step pills ("1 Tap" -> "2 Speak" -> "3 Check") that follow the demo, plus a live caption. */
 @Composable
-private fun DemoSteps(labels: List<String>, captions: List<List<String>>, step: Int) {
+private fun DemoSteps(items: List<DemoStepItem>, captions: List<List<String>>, step: Int) {
     val colors = LocalEqhoColors.current
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            labels.forEachIndexed { index, label ->
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            items.forEachIndexed { index, item ->
+                if (index > 0) {
+                    PhIcon(
+                        glyph = PhosphorGlyph.CARET_RIGHT,
+                        tint = colors.textSubtle,
+                        size = 12.dp
+                    )
+                }
                 val active = index == step
                 val bg by animateColorAsState(
-                    targetValue = if (active) colors.accentFill else Color.Transparent,
+                    targetValue = if (active) colors.accentFill else colors.surface,
                     animationSpec = tween(320),
                     label = "demoStepBg"
                 )
@@ -386,17 +402,25 @@ private fun DemoSteps(labels: List<String>, captions: List<List<String>>, step: 
                     animationSpec = tween(320),
                     label = "demoStepBorder"
                 )
-                Text(
-                    text = "${index + 1} $label",
-                    color = fg,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Medium,
+                Row(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(bg)
                         .border(0.8.dp, border, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 10.dp, vertical = 3.dp)
-                )
+                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    PhIcon(glyph = item.glyph, tint = fg, size = 15.dp)
+                    Text(
+                        text = item.label,
+                        color = fg,
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                }
             }
         }
         Crossfade(
@@ -407,21 +431,22 @@ private fun DemoSteps(labels: List<String>, captions: List<List<String>>, step: 
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 36.dp),
+                    .heightIn(min = 44.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 captions[index].forEach { sentence ->
                     Text(
                         text = sentence,
-                        color = colors.textMuted,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp,
+                        color = colors.text,
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
                         style = TextStyle(lineBreak = LineBreak.Paragraph),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 16.dp)
+                            .heightIn(min = 20.dp)
                     )
                 }
             }
@@ -440,7 +465,7 @@ fun FloatingButtonDemo(active: Boolean) {
     val colors = LocalEqhoColors.current
     val t = demoTime(PAGE1_CYCLE_MS, PAGE1_STILL_MS, active)
     val f = page1Frame(t)
-    val keyboardHeight = 112.dp
+    val keyboardHeight = 96.dp
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -450,7 +475,14 @@ fun FloatingButtonDemo(active: Boolean) {
         DemoStage(
             description = "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
         ) {
-            DemoText(revealed = f.revealed, committed = f.committed, alpha = f.textAlpha, timeMs = t)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = keyboardHeight + 44.dp)
+                    .clipToBounds()
+            ) {
+                DemoText(revealed = f.revealed, committed = f.committed, alpha = f.textAlpha, timeMs = t)
+            }
 
             // Keyboard area slides up from the bottom of the stage.
             Box(
@@ -522,7 +554,11 @@ fun FloatingButtonDemo(active: Boolean) {
         }
 
         DemoSteps(
-            labels = listOf("Tap", "Speak", "Check"),
+            items = listOf(
+                DemoStepItem(PhosphorGlyph.HAND_TAP, "1 Tap"),
+                DemoStepItem(PhosphorGlyph.MICROPHONE, "2 Speak"),
+                DemoStepItem(PhosphorGlyph.CHECK_CIRCLE, "3 Check")
+            ),
             captions = PAGE1_CAPTIONS,
             step = f.step
         )
@@ -538,7 +574,7 @@ fun KeyboardDemo(active: Boolean) {
     val colors = LocalEqhoColors.current
     val t = demoTime(PAGE2_CYCLE_MS, PAGE2_STILL_MS, active)
     val f = page2Frame(t)
-    val keyboardHeight = 140.dp
+    val keyboardHeight = 118.dp
 
     Column(
         modifier = Modifier.fillMaxWidth(),
@@ -548,7 +584,14 @@ fun KeyboardDemo(active: Boolean) {
         DemoStage(
             description = "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
         ) {
-            DemoText(revealed = f.revealed, committed = f.committed, alpha = f.textAlpha, timeMs = t)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = keyboardHeight + 4.dp)
+                    .clipToBounds()
+            ) {
+                DemoText(revealed = f.revealed, committed = f.committed, alpha = f.textAlpha, timeMs = t)
+            }
 
             Column(
                 modifier = Modifier
@@ -622,7 +665,11 @@ fun KeyboardDemo(active: Boolean) {
         }
 
         DemoSteps(
-            labels = listOf("Type", "Talk", "Done"),
+            items = listOf(
+                DemoStepItem(PhosphorGlyph.HAND_TAP, "1 Tap"),
+                DemoStepItem(PhosphorGlyph.MICROPHONE, "2 Speak"),
+                DemoStepItem(PhosphorGlyph.CHECK_CIRCLE, "3 Done")
+            ),
             captions = PAGE2_CAPTIONS,
             step = f.step
         )

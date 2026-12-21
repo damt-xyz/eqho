@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -142,10 +144,37 @@ fun OnboardingFlow(
         if (windowFocused) refreshReadiness()
     }
 
-    val choices = remember(settings.selectedLanguageCode, settings.activeModelKey, deviceRamMb, models) {
-        downloadChoices(settings.selectedLanguageCode, settings.activeModelKey, deviceRamMb, models)
+    var explicitModelSelection by rememberSaveable { mutableStateOf(false) }
+    val installedKeys = remember(downloadStates) {
+        downloadStates.filterValues { it.status == ModelDownloadStatus.INSTALLED }.keys
+    }
+    val choices = remember(
+        settings.selectedLanguageCode,
+        settings.activeModelKey,
+        deviceRamMb,
+        models,
+        installedKeys,
+        explicitModelSelection
+    ) {
+        onboardingDownloadChoices(
+            language = settings.selectedLanguageCode,
+            savedKey = settings.activeModelKey,
+            deviceRamMb = deviceRamMb,
+            models = models,
+            installedKeys = installedKeys,
+            preferSavedKey = explicitModelSelection
+        )
     }
     val effectiveModelKey = choices.selected?.key.orEmpty()
+    val currentPage = pages[pagerState.currentPage.coerceIn(0, totalPages - 1)]
+    val activeDownload = remember(downloadStates, effectiveModelKey) {
+        val preferred = downloadStates[effectiveModelKey]?.takeIf {
+            it.status == ModelDownloadStatus.QUEUED || it.status == ModelDownloadStatus.DOWNLOADING
+        }
+        preferred ?: downloadStates.values.firstOrNull {
+            it.status == ModelDownloadStatus.QUEUED || it.status == ModelDownloadStatus.DOWNLOADING
+        }
+    }
 
     // Auto-start the floating Eqho button the instant Mic + Overlay permissions are granted
     LaunchedEffect(readiness.hasMicPermission, readiness.canDrawOverlays, isOverlayRunning) {
@@ -231,6 +260,56 @@ fun OnboardingFlow(
             }
         }
 
+        if (activeDownload != null) {
+            val isQueued = activeDownload.status == ModelDownloadStatus.QUEUED
+            val targetFraction = if (isQueued) {
+                0.04f
+            } else {
+                (activeDownload.progressPercent / 100f).coerceIn(0.02f, 1f)
+            }
+            val animatedFraction by animateFloatAsState(
+                targetValue = targetFraction,
+                animationSpec = tween(250),
+                label = "onboardingDownloadStrip"
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(colors.borderSubtle)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(animatedFraction)
+                            .fillMaxHeight()
+                            .background(
+                                Brush.horizontalGradient(listOf(colors.accentFill, colors.accentLine))
+                            )
+                    )
+                }
+                if (currentPage != OnboardingPage.MODEL) {
+                    Text(
+                        text = if (isQueued) {
+                            "Downloading voice model…"
+                        } else {
+                            "Downloading voice model · ${activeDownload.progressPercent}%"
+                        },
+                        color = colors.textMuted,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 20.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+
         // Every page is vertically centered between the top and bottom bars; scrolls on small screens.
         HorizontalPager(
             state = pagerState,
@@ -275,9 +354,21 @@ fun OnboardingFlow(
                             languages = languages,
                             models = models,
                             downloadStates = downloadStates,
-                            onSelectLanguage = onSelectLanguage,
-                            onSelectModel = onSelectModel,
-                            onDownloadModel = onDownloadModel,
+                            onSelectLanguage = { code ->
+                                explicitModelSelection = false
+                                onSelectLanguage(code)
+                            },
+                            onSelectModel = { key ->
+                                explicitModelSelection = true
+                                onSelectModel(key)
+                            },
+                            onDownloadModel = { model ->
+                                explicitModelSelection = true
+                                if (settings.activeModelKey != model.key) {
+                                    onSelectModel(model.key)
+                                }
+                                onDownloadModel(model)
+                            },
                             onCancelDownload = onCancelDownload
                         )
 
@@ -299,7 +390,6 @@ fun OnboardingFlow(
         // Bottom bar: always equal-width 44 dp buttons with a 10 dp gap. They use
         // OnboardingBottomButton (slimmer inner padding than the shared Eqho buttons)
         // so "Share anonymously" fits in full on a 360 dp screen.
-        val currentPage = pages[pagerState.currentPage.coerceIn(0, totalPages - 1)]
         val isLastPage = pagerState.currentPage == totalPages - 1
         Row(
             modifier = Modifier
@@ -404,8 +494,8 @@ private fun OnboardingBottomButton(
     text: String,
     primary: Boolean,
     onClick: () -> Unit,
-    enabled: Boolean = true,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true
 ) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
@@ -574,6 +664,7 @@ internal fun OnboardingKeyboardActions(
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        EqhoKeyboardIcon(tint = colors.accentLine, size = 18.dp)
         when {
             readiness.isImeSelected -> {
                 DoneCheckCircle(size = 18.dp)
@@ -659,9 +750,10 @@ private fun OnboardingCard(content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** One permission row: title + helper; trailing compact action, or the done mark once granted. */
+/** One permission row: large blue icon + title + helper; trailing action or done mark once granted. */
 @Composable
 private fun PermissionRow(
+    glyph: String,
     title: String,
     helper: String,
     granted: Boolean,
@@ -676,15 +768,16 @@ private fun PermissionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 56.dp)
+            .heightIn(min = 64.dp)
             .clickable {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 onAction()
             }
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
+        PhIcon(glyph = glyph, tint = colors.accentLine, size = 34.dp)
         Column(
             modifier = Modifier.weight(1f),
             verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -763,8 +856,9 @@ private fun PagePermissions(
         OnboardingGroupLabel("Required")
         OnboardingCard {
             PermissionRow(
+                glyph = PhosphorGlyph.MICROPHONE,
                 title = "Microphone",
-                helper = "To hear you dictate",
+                helper = "Hears your voice when you speak.",
                 granted = readiness.hasMicPermission,
                 actionLabel = "Allow",
                 primaryAction = true,
@@ -781,8 +875,9 @@ private fun PagePermissions(
         OnboardingGroupLabel("Optional")
         OnboardingCard {
             PermissionRow(
+                glyph = PhosphorGlyph.BROWSERS,
                 title = "Floating button",
-                helper = "Shows beside your keyboard",
+                helper = "Shows the talk button over any app.",
                 granted = readiness.canDrawOverlays,
                 actionLabel = "Open Settings",
                 primaryAction = false,
@@ -790,8 +885,9 @@ private fun PagePermissions(
             )
             HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
             PermissionRow(
+                glyph = PhosphorGlyph.TEXTBOX,
                 title = "Auto-Insert",
-                helper = "Types straight into the text box",
+                helper = "Types your words straight into the text box.",
                 granted = readiness.isAccessibilityEnabled,
                 actionLabel = "Enable",
                 primaryAction = false,
@@ -880,6 +976,7 @@ private fun PageLanguageAndModel(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            EqhoGlobeIcon(tint = colors.accentLine, size = 24.dp)
             Text(
                 text = "Language",
                 color = colors.text,
@@ -1057,6 +1154,11 @@ private fun OnboardingModelRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            if (qualityForModel(model.key) == "High quality") {
+                EqhoDiamondIcon(tint = colors.accentLine, size = 28.dp)
+            } else {
+                EqhoFeatherIcon(tint = colors.accentLine, size = 28.dp)
+            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1128,12 +1230,27 @@ private fun OnboardingModelRow(
             }
 
             when {
-                isInstalled -> Text(
-                    text = if (isSelected) "Installed" else "Use",
-                    color = if (isSelected) colors.textMuted else colors.accentLine,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.Medium
-                )
+                isInstalled -> if (isSelected) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        DoneCheckCircle(size = 18.dp)
+                        Text(
+                            text = "Installed",
+                            color = colors.textMuted,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                    }
+                } else {
+                    Text(
+                        text = "Use",
+                        color = colors.accentLine,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                }
 
                 isDownloading -> EqhoSecondaryButton(
                     text = "Cancel",
@@ -1144,6 +1261,9 @@ private fun OnboardingModelRow(
                 isSelected -> EqhoPrimaryButton(
                     text = if (progress.status == ModelDownloadStatus.FAILED) "Retry" else "Download",
                     compact = true,
+                    leadingIcon = if (progress.status == ModelDownloadStatus.FAILED) null else {
+                        { EqhoDownloadIcon(tint = Color.White, size = 14.dp) }
+                    },
                     onClick = onDownload
                 )
 
@@ -1169,6 +1289,9 @@ private fun OnboardingModelRow(
         if (isDownloading) {
             val nominalBytes = model.sizeMb * 1024L * 1024L
             val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
+            val totalMb = ((totalBytes + 524_288L) / 1_048_576L).coerceAtLeast(1L)
+            val downloadedMb = (progress.downloadedBytes / 1_048_576L).coerceIn(0L, totalMb)
+            val tabularStyle = TextStyle(fontFeatureSettings = "tnum")
             EqhoLinearProgressBar(
                 progressFraction = if (progress.status == ModelDownloadStatus.QUEUED) {
                     0.06f
@@ -1176,15 +1299,30 @@ private fun OnboardingModelRow(
                     progress.progressPercent / 100f
                 }
             )
-            Text(
-                text = if (progress.status == ModelDownloadStatus.QUEUED) {
-                    "Starting download…"
-                } else {
-                    "${progress.progressPercent}% · ${formatBytesMb(progress.downloadedBytes)} / ${formatBytesMb(totalBytes)}"
-                },
-                color = colors.textMuted,
-                fontSize = 12.sp
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = if (progress.status == ModelDownloadStatus.QUEUED) {
+                        "Starting download…"
+                    } else {
+                        "${progress.progressPercent}%"
+                    },
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    style = tabularStyle
+                )
+                if (progress.status != ModelDownloadStatus.QUEUED) {
+                    Text(
+                        text = "$downloadedMb / $totalMb MB",
+                        color = colors.textMuted,
+                        fontSize = 12.sp,
+                        style = tabularStyle
+                    )
+                }
+            }
         }
     }
 }
@@ -1217,8 +1355,11 @@ private fun PageTryLiveSandbox(
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     var testText by rememberSaveable { mutableStateOf("") }
 
+    val selectedStatus = downloadStates[effectiveModelKey]?.status
     val selectedInstalled = effectiveModelKey.isNotEmpty() &&
-        downloadStates[effectiveModelKey]?.status == ModelDownloadStatus.INSTALLED
+        selectedStatus == ModelDownloadStatus.INSTALLED
+    val selectedDownloading = effectiveModelKey.isNotEmpty() &&
+        (selectedStatus == ModelDownloadStatus.QUEUED || selectedStatus == ModelDownloadStatus.DOWNLOADING)
 
     OnboardingPageHeader(
         title = listOf(
@@ -1235,16 +1376,31 @@ private fun PageTryLiveSandbox(
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        SandboxStepRow(number = "1", text = "Tap the box below")
-        SandboxStepRow(number = "2", text = "Tap the floating Eqho button")
-        SandboxStepRow(number = "3", text = "Say a sentence, then tap the check")
+        SandboxStepRow(
+            number = "1",
+            text = "Tap the box below",
+            icon = { EqhoTextboxIcon(tint = colors.accentLine, size = 20.dp) }
+        )
+        SandboxStepRow(
+            number = "2",
+            text = "Tap the floating Eqho button",
+            icon = { EqhoBrandMark(modifier = Modifier.size(20.dp), contentDescription = null) }
+        )
+        SandboxStepRow(
+            number = "3",
+            text = "Say a sentence, then tap the check",
+            icon = { EqhoMicIcon(tint = colors.accentLine, size = 20.dp) }
+        )
     }
 
     // Quiet pointer back to setup when the floating button cannot work yet (no warning colors).
-    val setupHint = when {
+    val setupHint: Pair<String, (() -> Unit)?>? = when {
         !readiness.hasMicPermission || !readiness.canDrawOverlays || !isOverlayRunning ->
             "The floating button needs the permissions first." to onJumpToPermissions
-        !selectedInstalled -> "Download your chosen quality first." to onJumpToModel
+        selectedDownloading ->
+            "Voice model is downloading — try it once it finishes." to null
+        !selectedInstalled ->
+            "Download your chosen quality first." to onJumpToModel
         else -> null
     }
 
@@ -1261,8 +1417,10 @@ private fun PageTryLiveSandbox(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(start = 14.dp, end = 6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                EqhoNotePencilIcon(tint = colors.accentLine, size = 15.dp)
                 Text(
                     text = "SCRATCHPAD",
                     color = colors.textMuted,
@@ -1319,19 +1477,31 @@ private fun PageTryLiveSandbox(
     }
 
     if (setupHint != null) {
+        val action = setupHint.second
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            Text(
-                text = setupHint.first + "  Set up",
-                color = colors.textMuted,
-                fontSize = 12.sp,
-                textAlign = TextAlign.Center,
-                style = TextStyle(lineBreak = LineBreak.Paragraph),
-                modifier = Modifier
-                    .heightIn(min = 48.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { setupHint.second() }
-                    .padding(horizontal = 10.dp, vertical = 15.dp)
-            )
+            if (action != null) {
+                Text(
+                    text = setupHint.first + "  Set up",
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(lineBreak = LineBreak.Paragraph),
+                    modifier = Modifier
+                        .heightIn(min = 48.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable { action() }
+                        .padding(horizontal = 10.dp, vertical = 15.dp)
+                )
+            } else {
+                Text(
+                    text = setupHint.first,
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    textAlign = TextAlign.Center,
+                    style = TextStyle(lineBreak = LineBreak.Paragraph),
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
+                )
+            }
         }
     }
 }
@@ -1339,12 +1509,13 @@ private fun PageTryLiveSandbox(
 @Composable
 private fun SandboxStepRow(
     number: String,
-    text: String
+    text: String,
+    icon: @Composable () -> Unit
 ) {
     val colors = LocalEqhoColors.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         Box(
             modifier = Modifier
@@ -1360,6 +1531,12 @@ private fun SandboxStepRow(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Medium
             )
+        }
+        Box(
+            modifier = Modifier.size(22.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            icon()
         }
         Text(
             text = text,
@@ -1385,29 +1562,28 @@ private fun PageAnalyticsOptIn() {
             stringResource(R.string.onboarding_stats_title_1)
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_stats_subtitle_1)
+            stringResource(R.string.onboarding_stats_subtitle_1),
+            stringResource(R.string.onboarding_stats_subtitle_2)
         ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
 
     OnboardingCard {
         StatsRow(
+            glyph = PhosphorGlyph.CHART_BAR,
             title = "Shared",
             body = "App version, phone tier, models and languages used, lengths, and unlock events."
         )
         HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
         StatsRow(
+            glyph = PhosphorGlyph.SHIELD_CHECK,
             title = "Never collected",
             body = "Audio, text, passwords, or apps."
         )
     }
 
     Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-        Text(
-            text = "See exactly what is sent",
-            color = colors.accentLine,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.SemiBold,
+        Row(
             modifier = Modifier
                 .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(8.dp))
@@ -1420,33 +1596,50 @@ private fun PageAnalyticsOptIn() {
                         )
                     }
                 }
-                .padding(horizontal = 12.dp, vertical = 14.dp)
-        )
+                .padding(horizontal = 12.dp, vertical = 14.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "See exactly what is sent",
+                color = colors.accentLine,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold
+            )
+            EqhoArrowUpRightIcon(tint = colors.accentLine, size = 14.dp)
+        }
     }
 }
 
 @Composable
-private fun StatsRow(title: String, body: String) {
+private fun StatsRow(glyph: String, title: String, body: String) {
     val colors = LocalEqhoColors.current
-    Column(
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = title,
-            color = colors.text,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.Medium
-        )
-        Text(
-            text = body,
-            color = colors.textMuted,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            style = TextStyle(lineBreak = LineBreak.Paragraph)
-        )
+        PhIcon(glyph = glyph, tint = colors.accentLine, size = 28.dp)
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp)
+        ) {
+            Text(
+                text = title,
+                color = colors.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            Text(
+                text = body,
+                color = colors.textMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                style = TextStyle(lineBreak = LineBreak.Paragraph)
+            )
+        }
     }
 }
 

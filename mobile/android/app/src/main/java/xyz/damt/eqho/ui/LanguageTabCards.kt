@@ -33,9 +33,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -58,6 +59,7 @@ import xyz.damt.eqho.R
 import xyz.damt.eqho.theme.LanguageTabColors
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.theme.languageTabColors
+import kotlin.math.hypot
 
 /** Icon column (20 dp) and gap (8 dp) of the two-column card grid; identical in the top and bottom rows. */
 private val CardIconColumn = 20.dp
@@ -376,11 +378,34 @@ private data class NoticeParts(
     val action: String?
 )
 
+private val NoticeCardGap = 10.dp
+private val NoticePointerHeight = 8.dp
+private val NoticePointerWidth = 18.dp
+private val NoticePointerTipRadius = 2.8.dp
+private val NoticeCardCornerRadius = 14.dp
+
+/**
+ * Horizontal center of the speech-bubble pointer above [NoticeBox], aligned with the
+ * selected quality card in the row above. Pure geometry helper so it can be unit tested.
+ */
+internal fun noticePointerCenterX(
+    totalWidthPx: Float,
+    cardCount: Int,
+    selectedCardIndex: Int,
+    cardGapPx: Float
+): Float {
+    if (totalWidthPx <= 0f) return 0f
+    if (cardCount <= 1 || selectedCardIndex !in 0 until cardCount) return totalWidthPx * 0.5f
+    val cardWidth = ((totalWidthPx - cardGapPx * (cardCount - 1)) / cardCount).coerceAtLeast(0f)
+    return selectedCardIndex * (cardWidth + cardGapPx) + cardWidth * 0.5f
+}
+
 /**
  * The temporary box under the cards (design v19): plain surface, hairline, 14 dp radius, no
- * shadow. Left a signature icon (all the same neutral colour), the title with the card name in
- * blue bold on ONE line, body lines as separate strings, the action bottom right and a close
- * x top right. [standardName] only fills the "slow" box (`Light works well here.`).
+ * shadow, with a rounded-tip upward speech-bubble pointer aimed at the selected quality card.
+ * Left a signature icon (all the same neutral colour), the title with the card name in blue bold
+ * on ONE line, body lines as separate strings, the action bottom right and a close x top right.
+ * [standardName] only fills the "slow" box (`Light works well here.`).
  */
 @Composable
 internal fun NoticeBox(
@@ -388,12 +413,13 @@ internal fun NoticeBox(
     data: NoticeData,
     cardName: String,
     standardName: String,
+    cardCount: Int,
+    selectedCardIndex: Int,
     onClose: () -> Unit,
     onAction: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val c = languageTabColors()
-    val context = LocalContext.current
     val parts = when (kind) {
         NoticeKind.NEED_DOWNLOAD -> NoticeParts(
             PhosphorGlyph.CLOUD_ARROW_DOWN,
@@ -459,82 +485,140 @@ internal fun NoticeBox(
         withStyle(SpanStyle(color = c.blue, fontWeight = FontWeight.Bold)) { append(cardName) }
         append(suffix)
     }
-    val shape = RoundedCornerShape(14.dp)
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surface)
-            .border(1.dp, c.hairline, shape)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
-                PhIcon(glyph = parts.glyph, tint = c.text, size = 22.dp)
-            }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = title,
-                    color = c.text,
-                    fontSize = 14.sp,
-                    lineHeight = 22.sp,
-                    style = BodyTextStyle,
-                    modifier = Modifier.padding(end = 36.dp)
-                )
-                if (kind == NoticeKind.DOWNLOADING) {
-                    NoticeProgressBar(
-                        fraction = data.percent / 100f,
-                        modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
-                    )
-                }
-                parts.bodies.forEach { body ->
-                    Text(
-                        text = body,
-                        color = c.muted,
-                        fontSize = 13.sp,
-                        lineHeight = 20.sp,
-                        style = BodyTextStyle
-                    )
-                }
-                if (parts.action != null) {
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                        Box(
-                            modifier = Modifier
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .clickable(role = Role.Button, onClick = onAction)
-                                .padding(horizontal = 6.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = parts.action,
-                                color = c.blue,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                style = BodyTextStyle
-                            )
-                        }
-                    }
-                } else {
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-            }
-        }
-        val closeCd = stringResource(R.string.lt_notice_close)
+    val bodyStyle = if (kind == NoticeKind.DOWNLOADING) {
+        BodyTextStyle.copy(fontFeatureSettings = "tnum")
+    } else {
+        BodyTextStyle
+    }
+    val shape = RoundedCornerShape(NoticeCardCornerRadius)
+    Box(modifier = modifier.fillMaxWidth()) {
         Box(
             modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(48.dp)
-                .clip(RoundedCornerShape(24.dp))
-                .clickable(role = Role.Button, onClick = onClose)
-                .semantics { contentDescription = closeCd },
-            contentAlignment = Alignment.Center
+                .fillMaxWidth()
+                .padding(top = NoticePointerHeight)
+                .clip(shape)
+                .background(c.surface)
+                .border(1.dp, c.hairline, shape)
         ) {
-            PhIcon(glyph = PhosphorGlyph.X, tint = c.muted, size = 16.dp)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(modifier = Modifier.size(22.dp), contentAlignment = Alignment.Center) {
+                    PhIcon(glyph = parts.glyph, tint = c.text, size = 22.dp)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        color = c.text,
+                        fontSize = 14.sp,
+                        lineHeight = 22.sp,
+                        style = BodyTextStyle,
+                        modifier = Modifier.padding(end = 36.dp)
+                    )
+                    if (kind == NoticeKind.DOWNLOADING) {
+                        NoticeProgressBar(
+                            fraction = data.percent / 100f,
+                            modifier = Modifier.padding(top = 6.dp, bottom = 6.dp)
+                        )
+                    }
+                    parts.bodies.forEach { body ->
+                        Text(
+                            text = body,
+                            color = c.muted,
+                            fontSize = 13.sp,
+                            lineHeight = 20.sp,
+                            style = bodyStyle
+                        )
+                    }
+                    if (parts.action != null) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                            Box(
+                                modifier = Modifier
+                                    .heightIn(min = 48.dp)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(role = Role.Button, onClick = onAction)
+                                    .padding(horizontal = 6.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = parts.action,
+                                    color = c.blue,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    style = BodyTextStyle
+                                )
+                            }
+                        }
+                    } else {
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+                }
+            }
+            val closeCd = stringResource(R.string.lt_notice_close)
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(24.dp))
+                    .clickable(role = Role.Button, onClick = onClose)
+                    .semantics { contentDescription = closeCd },
+                contentAlignment = Alignment.Center
+            ) {
+                PhIcon(glyph = PhosphorGlyph.X, tint = c.muted, size = 16.dp)
+            }
+        }
+        Canvas(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(NoticePointerHeight + 2.dp)
+                .align(Alignment.TopStart)
+        ) {
+            val pointerH = NoticePointerHeight.toPx()
+            val halfW = (NoticePointerWidth / 2f).toPx()
+            val strokeW = 1.dp.toPx()
+            val halfStroke = strokeW / 2f
+            val baseY = pointerH + halfStroke
+            val fillBottomY = pointerH + 1.5.dp.toPx()
+            val minCenter = NoticeCardCornerRadius.toPx() + halfW
+            val maxCenter = (size.width - minCenter).coerceAtLeast(minCenter)
+            val tipX = noticePointerCenterX(
+                totalWidthPx = size.width,
+                cardCount = cardCount,
+                selectedCardIndex = selectedCardIndex,
+                cardGapPx = NoticeCardGap.toPx()
+            ).coerceIn(minCenter, maxCenter)
+
+            val legLen = hypot(halfW, pointerH).coerceAtLeast(1f)
+            val tipBack = NoticePointerTipRadius.toPx().coerceAtMost(legLen * 0.45f)
+            val dxTip = tipBack * (halfW / legLen)
+            val dyTip = tipBack * (pointerH / legLen)
+            val tipY = halfStroke + dyTip
+
+            val fillPath = Path().apply {
+                moveTo(tipX - halfW, fillBottomY)
+                lineTo(tipX - halfW, baseY)
+                lineTo(tipX - dxTip, tipY)
+                quadraticTo(tipX, halfStroke, tipX + dxTip, tipY)
+                lineTo(tipX + halfW, baseY)
+                lineTo(tipX + halfW, fillBottomY)
+                close()
+            }
+            drawPath(path = fillPath, color = c.surface)
+
+            val strokePath = Path().apply {
+                moveTo(tipX - halfW, baseY)
+                lineTo(tipX - dxTip, tipY)
+                quadraticTo(tipX, halfStroke, tipX + dxTip, tipY)
+                lineTo(tipX + halfW, baseY)
+            }
+            drawPath(
+                path = strokePath,
+                color = c.hairline,
+                style = Stroke(width = strokeW, cap = StrokeCap.Round, join = StrokeJoin.Round)
+            )
         }
     }
 }

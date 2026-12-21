@@ -67,7 +67,7 @@ val PhosphorFontFamily = FontFamily(
 
 object PhosphorGlyph {
     const val FEATHER = "\ue9c0"
-    const val DIAMOND = "\ue1ec"
+    const val DIAMOND = "\ue42c"
     const val SQUARES_FOUR = "\ue464"
     const val MICROPHONE = "\ue326"
     const val CLOCK_COUNTER_CLOCKWISE = "\ue1a0"
@@ -130,6 +130,12 @@ object PhosphorGlyph {
     const val GAUGE = "\ue628"
     const val WIFI_SLASH = "\ue4f2"
     const val CIRCLE = "\ue18a"
+
+    // Onboarding & quality UX; codepoints verified against res/font/phosphor.ttf
+    const val HAND_TAP = "\uec90"
+    const val TEXTBOX = "\ueb0a"
+    const val NOTE_PENCIL = "\ue34c"
+    const val BROWSERS = "\ue0f6"
 }
 
 @Composable
@@ -399,6 +405,36 @@ fun EqhoDownloadIcon(tint: Color, modifier: Modifier = Modifier.size(16.dp), siz
 @Composable
 fun EqhoTranslateIcon(tint: Color, modifier: Modifier = Modifier.size(15.dp), size: Dp = 15.dp) {
     PhIcon(glyph = PhosphorGlyph.TRANSLATE, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoHandTapIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
+    PhIcon(glyph = PhosphorGlyph.HAND_TAP, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoTextboxIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
+    PhIcon(glyph = PhosphorGlyph.TEXTBOX, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoNotePencilIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
+    PhIcon(glyph = PhosphorGlyph.NOTE_PENCIL, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoBrowsersIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
+    PhIcon(glyph = PhosphorGlyph.BROWSERS, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoFeatherIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
+    PhIcon(glyph = PhosphorGlyph.FEATHER, tint = tint, size = size, modifier = modifier)
+}
+
+@Composable
+fun EqhoDiamondIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
+    PhIcon(glyph = PhosphorGlyph.DIAMOND, tint = tint, size = size, modifier = modifier)
 }
 
 @Composable

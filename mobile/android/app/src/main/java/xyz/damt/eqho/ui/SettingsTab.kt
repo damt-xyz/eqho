@@ -1019,8 +1019,9 @@ private fun DataSection(
         SettingsOptionDialog(
             title = "Deleted dictations",
             options = trashOptions.map { trashLabel(it) },
-            // Unknown stored values fall back to the 30-day default, as before.
-            selectedIndex = trashOptions.indexOfFirst { it == settings.historyTrashDays }.coerceAtLeast(2),
+            // Unknown stored values fall back to Never (0).
+            selectedIndex = trashOptions.indexOfFirst { it == settings.historyTrashDays }
+                .let { if (it >= 0) it else trashOptions.indexOf(0) },
             onSelect = { idx -> onRetentionChanged(trashOptions[idx]) },
             onDismiss = { showTrashSelect = false }
         )
@@ -1307,9 +1308,9 @@ private fun HelpSection(
             } else {
                 val nowMs = System.currentTimeMillis()
                 SettingsRow(
-                    title = "Free this week",
+                    title = "Free version",
                     helper = buildString {
-                        append("${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} minutes used")
+                        append("${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} minutes used this week")
                         // The reset time is only shown once the weekly limit is reached.
                         if (weeklyQuota.isLimitReached) {
                             append(" · ")
@@ -1413,11 +1414,25 @@ private fun HelpSection(
             trailing = { SettingsTrailingLinkText("Open") }
         )
         SettingsRowDivider()
-        Text(
-            text = stringResource(R.string.made_by),
-            color = colors.textMuted,
-            fontSize = 12.sp,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+        SettingsRow(
+            title = stringResource(R.string.made_by),
+            onClick = {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                runCatching {
+                    context.startActivity(
+                        Intent(Intent.ACTION_VIEW, "https://damt.xyz".toUri())
+                    )
+                }
+            },
+            trailing = {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    SettingsTrailingLinkText("Open")
+                    EqhoArrowUpRightIcon(tint = colors.accentLine, size = 14.dp)
+                }
+            }
         )
     }
 

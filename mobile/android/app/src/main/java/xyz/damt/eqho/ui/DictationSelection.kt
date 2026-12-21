@@ -38,7 +38,7 @@ data class QualityOption(
 const val INSTALLED_MODEL_LABEL_ENGLISH_STANDARD = "English, Light"
 const val INSTALLED_MODEL_LABEL_ENGLISH_HIGH = "English, High quality"
 const val INSTALLED_MODEL_LABEL_MANY_STANDARD = "Many languages, Light"
-const val INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD = "European languages, Light"
+const val INSTALLED_MODEL_LABEL_EUROPEAN_HIGH = "European languages, High quality"
 
 /** Global Mini (Whisper small) model key; the only non-sherpa verified model. */
 internal const val GLOBAL_MINI_KEY = "small-q5"
@@ -65,9 +65,9 @@ private data class QualityCandidate(
  * The models a language can use, best-first within each quality.
  *
  * Build with sherpa models (Play): English gets English Flash (Light) and English Turbo
- * (High); the non-English European languages of European Turbo (`EUROPEAN_TURBO_LANGUAGE_CODES`) get it as their
- * only option (Light, TranscribePsy2 becomes High later); every other language has no model
- * yet. Global Mini is never a candidate there.
+ * (High); the non-English European languages of European Turbo (`EUROPEAN_TURBO_LANGUAGE_CODES`)
+ * get it as their High quality option; every other language has no model yet. Global Mini is
+ * never a candidate there.
  *
  * Build without sherpa models (F-Droid): the old candidates, Global Mini first. English falls
  * back to Global Mini because `migrateSavedModelKey` already lands English users on it.
@@ -84,7 +84,7 @@ private fun qualityCandidatesForLanguage(
                 QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V2)
             )
             code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES -> listOf(
-                QualityCandidate(DictationQuality.STANDARD, SherpaOnnxCatalog.PARAKEET_TDT_V3)
+                QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V3)
             )
             else -> emptyList()
         }
@@ -156,11 +156,11 @@ fun qualityOptionsForLanguage(
 }
 
 /**
- * The default quality for a language: HIGH for the 12 non-English European Global Mini
- * languages when their HIGH option exists on this phone (only in a build without sherpa
- * models: with them European Turbo is the one STANDARD option), STANDARD otherwise. In a build
- * with sherpa models the default is the quality of `recommendedModelKeyForLanguage` (English:
- * STANDARD = Flash under 6 GB sold memory, HIGH = Turbo from 6 GB). Null when nothing fits.
+ * The default quality for a language: HIGH for the non-English European languages when their
+ * HIGH option exists on this phone (in a build with sherpa models European Turbo is their one
+ * HIGH option), STANDARD otherwise. In a build with sherpa models the default is the quality of
+ * `recommendedModelKeyForLanguage` (English: STANDARD = Flash under 6 GB sold memory, HIGH =
+ * Turbo from 6 GB; European languages: HIGH). Null when nothing fits.
  */
 fun defaultQualityForLanguage(
     languageCode: String,
@@ -237,6 +237,6 @@ fun installedModelLabel(modelKey: String): String = when (modelKey.trim().lowerc
     SherpaOnnxCatalog.PARAKEET_110M_EN -> INSTALLED_MODEL_LABEL_ENGLISH_STANDARD
     SherpaOnnxCatalog.PARAKEET_TDT_V2 -> INSTALLED_MODEL_LABEL_ENGLISH_HIGH
     GLOBAL_MINI_KEY -> INSTALLED_MODEL_LABEL_MANY_STANDARD
-    SherpaOnnxCatalog.PARAKEET_TDT_V3 -> INSTALLED_MODEL_LABEL_EUROPEAN_STANDARD
+    SherpaOnnxCatalog.PARAKEET_TDT_V3 -> INSTALLED_MODEL_LABEL_EUROPEAN_HIGH
     else -> modelKey
 }

@@ -311,9 +311,9 @@ class ModelCatalogAndRecommendationTest {
         val models = curateVerifiedMobileModels(emptyList(), 8192L, includeSherpaModels = true).associateBy { it.key }
         val french = LanguageInfo("fr", "French", "Turbo best")
         val korean = LanguageInfo("ko", "Korean", "Verified")
-        // English-only model with French: European Turbo is named.
+        // English-only model with French: European Turbo is named by its quality label (High quality).
         val frWarning = evaluateModelLanguageSuitability(french, models.getValue("parakeet-110m-en"), catalogKeys)!!
-        assertTrue(frWarning.body.contains("Light"))
+        assertTrue(frWarning.body.contains("High quality"))
         assertFalse(frWarning.body.contains("Global Mini"))
         assertTrue(frWarning.suggestSwitchModel)
         // Korean has no model in the Play build: no advice to switch anywhere.
@@ -356,9 +356,9 @@ class ModelCatalogAndRecommendationTest {
             ActiveModelSwitch("parakeet-110m-en", DictationQuality.STANDARD),
             startupSwitchFromGlobalMini("small-q5", "en", twoInstalled, catalogKeys, 8192L, PhoneProfile(8, 4, 1500))
         )
-        // German: European Turbo.
+        // German: European Turbo (High quality).
         assertEquals(
-            ActiveModelSwitch("parakeet-tdt-v3", DictationQuality.STANDARD),
+            ActiveModelSwitch("parakeet-tdt-v3", DictationQuality.HIGH),
             startupSwitchFromGlobalMini(" SMALL-Q5 ", "de", twoInstalled, catalogKeys, 8192L)
         )
     }

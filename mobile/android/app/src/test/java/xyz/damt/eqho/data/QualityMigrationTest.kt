@@ -75,13 +75,21 @@ class QualityMigrationTest {
         assertEquals(key, current.activeModelKey)
         val cards = resolveDownloadedCards(current.downloadedCards, listOf(key))
         val german = cards.single { it.language == "de" }
+        assertEquals("de|high", german.id)
         assertFalse(lastDownloadOwner(german, cards))
-        store.updateSettings { it.copy(downloadedCards = it.downloadedCards - german.id) }
+        store.updateSettings { it.copy(downloadedCards = withoutDownloadedCard(it.downloadedCards, german, listOf(key))) }
         assertEquals(setOf("fr|light", "en|high", "xx|Future"), values["downloaded_cards"])
         store.updateSettings { reconcileDownloadedCards(it, listOf(key), mapOf(key to ModelDownloadStatus.CANCELLED)) }
+        assertEquals(setOf("fr|high", "en|high", "xx|Future"), store.settings.value.downloadedCards)
         assertTrue(store.settings.value.pendingDownloadedCards.isEmpty())
         assertTrue(store.settings.value.startedDownloadedCards.isEmpty())
         assertEquals(key, store.settings.value.activeModelKey)
+        store.close()
+    }
+
+    @Test fun freshStoreDefaultsDeletedDictationsRetentionToNever() {
+        val store = EqhoPreferencesStore(prefs)
+        assertEquals(0, store.settings.value.historyTrashDays)
         store.close()
     }
 

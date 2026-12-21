@@ -2,8 +2,8 @@ package xyz.damt.eqho.ui
 
 private val technicalNames = listOf(
     "parakeet-tdt-v2" to "High quality", "parakeet-110m-en" to "Light",
-    "parakeet-tdt-v3" to "Light", "English Turbo" to "High quality",
-    "European Turbo" to "Light", "English Flash" to "Light",
+    "parakeet-tdt-v3" to "High quality", "English Turbo" to "High quality",
+    "European Turbo" to "High quality", "English Flash" to "Light",
     "Global Mini" to "Light", "small-q5" to "Light"
 )
 private val privatePath = Regex("/(?:data|storage|sdcard|mnt)/[^\\s,;)]*")

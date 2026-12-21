@@ -56,7 +56,8 @@
     <string name="onboarding_try_title_1">Try&#160;it</string>
     <string name="onboarding_try_subtitle_1">Three quick&#160;steps.</string>
     <string name="onboarding_stats_title_1">Help make Eqho&#160;better</string>
-    <string name="onboarding_stats_subtitle_1">Optional, anonymous, and off until you say&#160;yes.</string>
+    <string name="onboarding_stats_subtitle_1">Optional, anonymous,&#160;and</string>
+    <string name="onboarding_stats_subtitle_2">off until you say&#160;yes.</string>
 
     <!-- EQ-H2B: Language tab (number and unit are joined with a non-breaking space) -->
     <string name="tab_language">Language</string>

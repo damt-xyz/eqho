@@ -65,4 +65,50 @@ class DownloadEligibilityTest {
         assertEquals(70, german.setupDownload(states).percent)
         assertTrue(downloadChoices("en", high.key, 6144, play).setupDownload(states).installed)
     }
+
+    @Test fun onboardingDefaultsEnglishToFastLightUnlessExplicitOrInstalled() {
+        // Fresh onboarding on 8 GB / 6 GB phone: English starts on fast Light (130 MB), with High available.
+        for (ram in listOf(6144L, 8192L, 12288L)) {
+            val fresh = onboardingDownloadChoices("en", "", ram, play)
+            assertEquals(light, fresh.selected)
+            assertEquals(listOf(high), fresh.alternatives)
+
+            // Even if a prior default saved High before install, fresh onboarding still picks Light.
+            val unsavedInstall = onboardingDownloadChoices("en", high.key, ram, play)
+            assertEquals(light, unsavedInstall.selected)
+            assertEquals(listOf(high), unsavedInstall.alternatives)
+
+            // Explicit user choice during onboarding keeps High quality selected.
+            val explicit = onboardingDownloadChoices("en", high.key, ram, play, preferSavedKey = true)
+            assertEquals(high, explicit.selected)
+            assertEquals(listOf(light), explicit.alternatives)
+
+            // Already installed High quality is preserved on rerun.
+            val alreadyInstalled = onboardingDownloadChoices(
+                "en",
+                high.key,
+                ram,
+                play,
+                installedKeys = setOf(high.key)
+            )
+            assertEquals(high, alreadyInstalled.selected)
+            assertEquals(listOf(light), alreadyInstalled.alternatives)
+        }
+
+        // Non-English European languages pick the 640 MB High quality model on 6 GB+ phones.
+        for (lang in listOf("cs", "de", "es")) {
+            val euro = onboardingDownloadChoices(lang, "", 8192L, play)
+            assertEquals(european, euro.selected)
+            assertTrue(euro.alternatives.isEmpty())
+
+            val lowRam = onboardingDownloadChoices(lang, "", 4096L, play)
+            assertNull(lowRam.selected)
+            assertEquals(6, lowRam.minimumGb)
+        }
+
+        // F-Droid catalog without sherpa models selects Global Mini cleanly.
+        val foss = listOf(mini)
+        assertEquals(mini, onboardingDownloadChoices("en", "", 4096L, foss).selected)
+        assertEquals(mini, onboardingDownloadChoices("de", "", 4096L, foss).selected)
+    }
 }

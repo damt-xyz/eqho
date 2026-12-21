@@ -439,10 +439,20 @@ class MainActivity : ComponentActivity() {
                             forceOnboardingFlow.value = false
                             requestedOnboardingPageFlow.value = null
                             applySettingsAndPrewarm(deviceRamMb) { current ->
+                                val qualityToken = if (selectedModelKey.isNotBlank()) {
+                                    xyz.damt.eqho.ui.qualityOptionsForLanguage(
+                                        current.selectedLanguageCode,
+                                        0L,
+                                        stableModels.map { it.key }
+                                    ).firstOrNull { it.modelKey == selectedModelKey }?.quality?.token
+                                } else {
+                                    null
+                                }
                                 current.copy(
                                     onboardingDone = true,
                                     floatingPillEnabled = true,
-                                    activeModelKey = selectedModelKey
+                                    activeModelKey = selectedModelKey,
+                                    dictationQuality = qualityToken ?: current.dictationQuality
                                 )
                             }
                             val finished = preferencesStore.settings.value
@@ -641,9 +651,12 @@ class MainActivity : ComponentActivity() {
             }
             if (!deleted) return@launch
             preferencesStore.updateSettings { s ->
-                val removed = xyz.damt.eqho.ui.resolveDownloadedCards(s.downloadedCards, allModels.map { it.key })
-                    .filter { it.modelKey == model.key }.map { it.id }.toSet()
-                s.copy(downloadedCards = s.downloadedCards - removed)
+                val available = allModels.map { it.key }
+                val remaining = s.downloadedCards.filterNot { id ->
+                    xyz.damt.eqho.ui.resolveDownloadedCards(setOf(id), available)
+                        .any { it.modelKey == model.key }
+                }.toSet()
+                s.copy(downloadedCards = remaining)
             }
             if (preferencesStore.settings.value.activeModelKey == model.key) {
                 val fallbackInstalled = withContext(Dispatchers.IO) {

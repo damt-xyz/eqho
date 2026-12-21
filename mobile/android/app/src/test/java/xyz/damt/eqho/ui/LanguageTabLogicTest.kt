@@ -58,8 +58,9 @@ class LanguageTabLogicTest {
 
         assertEquals(listOf("Light", "High quality"), labels("en"))
         assertEquals(listOf("High quality"), labels("en", listOf(turboEn)))
-        assertEquals(listOf("Light"), labels("de"))
+        assertEquals(listOf("High quality"), labels("de"))
         assertEquals(listOf("Light"), labels("en", listOf(mini)))
+        assertEquals(listOf("Light"), labels("de", listOf(mini)))
         assertTrue(labels("ja").isEmpty())
         assertTrue(labels("zz", listOf(mini)).isEmpty())
         assertEquals(flash, chosenOptionFor("en", "STANDARD", 8192L, allKeys)?.modelKey)
@@ -71,10 +72,11 @@ class LanguageTabLogicTest {
     @Test
     fun downloadedTitlesAndDiagnosticsKeepFullNamesAndHideModelKeys() {
         val card = resolveDownloadedCards(setOf("pt|STANDARD"), allKeys).single()
-        assertEquals("pt|light", card.id)
-        assertEquals("Portuguese, Light", card.title)
-        assertEquals("European languages, Light", installedModelLabel(card.modelKey))
-        assertEquals("Light and High quality are ready", diagnosticPresentation("$turboEu and $turboEn are ready"))
+        assertEquals("pt|high", card.id)
+        assertEquals("Portuguese, High quality", card.title)
+        assertEquals("European languages, High quality", installedModelLabel(card.modelKey))
+        assertEquals("Light and High quality are ready", diagnosticPresentation("$flash and $turboEu are ready"))
+        assertEquals("High quality and High quality are ready", diagnosticPresentation("$turboEu and $turboEn are ready"))
     }
 
     // ------------------------------------------------------------- own names
@@ -238,10 +240,10 @@ class LanguageTabLogicTest {
         assertEquals(NoticeKind.NEED_DOWNLOAD, state.notice)
         assertTrue(state.cards.none { it.kind == CardKind.ACTIVE_READY })
         assertEquals(CardKind.IDLE_DOWNLOADED, state.card(DictationQuality.STANDARD).kind)
-        // German has European Turbo as its one card; it is chosen and needs the download.
+        // German has European Turbo as its one High quality card; it is chosen and needs the download.
         val german = resolveLanguageTab(input(language = "de", installed = listOf(flash), active = flash))
         assertEquals(1, german.cards.size)
-        assertEquals(DictationQuality.STANDARD, german.chosen?.option?.quality)
+        assertEquals(DictationQuality.HIGH, german.chosen?.option?.quality)
         assertEquals(CardKind.CHOSEN_NEEDS_DOWNLOAD, german.chosen?.kind)
         assertEquals(NoticeKind.NEED_DOWNLOAD, german.notice)
     }
@@ -465,7 +467,7 @@ class LanguageTabLogicTest {
     fun aLanguageWithOneQualityGetsOneCard() {
         val state = resolveLanguageTab(input(language = "de", installed = listOf(turboEu), active = turboEu))
         assertEquals(1, state.cards.size)
-        assertEquals(DictationQuality.STANDARD, state.cards.single().option.quality)
+        assertEquals(DictationQuality.HIGH, state.cards.single().option.quality)
         assertEquals(turboEu, state.cards.single().option.modelKey)
         assertEquals(CardKind.ACTIVE_READY, state.cards.single().kind)
     }
@@ -585,5 +587,20 @@ class LanguageTabLogicTest {
         assertFalse(animationsEnabledFor(0f))
         assertTrue(animationsEnabledFor(1f))
         assertTrue(animationsEnabledFor(0.5f))
+    }
+
+    @Test
+    fun noticePointerCenterAlignsWithSingleAndTwoCardRows() {
+        val width = 330f
+        val gap = 10f
+        // Single full-width card: centered at 50%.
+        assertEquals(165f, noticePointerCenterX(width, cardCount = 1, selectedCardIndex = 0, cardGapPx = gap), 0.01f)
+        // Two cards: each card is (330 - 10) / 2 = 160 wide -> left center = 80, right center = 250.
+        assertEquals(80f, noticePointerCenterX(width, cardCount = 2, selectedCardIndex = 0, cardGapPx = gap), 0.01f)
+        assertEquals(250f, noticePointerCenterX(width, cardCount = 2, selectedCardIndex = 1, cardGapPx = gap), 0.01f)
+        // Missing/out-of-range selection falls back to center; zero width stays zero.
+        assertEquals(165f, noticePointerCenterX(width, cardCount = 0, selectedCardIndex = -1, cardGapPx = gap), 0.01f)
+        assertEquals(165f, noticePointerCenterX(width, cardCount = 2, selectedCardIndex = -1, cardGapPx = gap), 0.01f)
+        assertEquals(0f, noticePointerCenterX(0f, cardCount = 2, selectedCardIndex = 0, cardGapPx = gap), 0.01f)
     }
 }
