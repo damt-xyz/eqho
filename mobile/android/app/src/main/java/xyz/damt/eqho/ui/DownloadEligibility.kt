@@ -1,6 +1,8 @@
 package xyz.damt.eqho.ui
 
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.models.ModelDownloadProgress
+import xyz.damt.eqho.models.ModelDownloadStatus
 
 internal data class DownloadChoices(
     val selected: MobileModelInfo?,
@@ -37,3 +39,20 @@ internal fun canEnqueueDownload(
     models: List<MobileModelInfo>,
     deviceRamMb: Long
 ): Boolean = model in models && fitsSoldMemory(soldMemoryGb(deviceRamMb), model.ramRequirementMb)
+
+internal data class SetupDownload(
+    val installed: Boolean,
+    val percent: Int?,
+    val sizeMb: Long?,
+    val minimumGb: Int?
+)
+
+internal fun DownloadChoices.setupDownload(states: Map<String, ModelDownloadProgress>): SetupDownload {
+    val progress = selected?.let { states[it.key] }
+    val percent = when (progress?.status) {
+        ModelDownloadStatus.QUEUED -> 0
+        ModelDownloadStatus.DOWNLOADING -> progress.progressPercent
+        else -> null
+    }
+    return SetupDownload(progress?.status == ModelDownloadStatus.INSTALLED, percent, selected?.sizeMb, minimumGb)
+}

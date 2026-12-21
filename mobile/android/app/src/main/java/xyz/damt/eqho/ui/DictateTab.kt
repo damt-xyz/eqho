@@ -79,7 +79,6 @@ import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
 import xyz.damt.eqho.models.ModelDownloadProgress
-import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.DesktopIridescentWavePill
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.overlay.PillSideActionCircle
@@ -138,23 +137,11 @@ fun DictateTab(
         }
     }
 
-    val effectiveModelKey = settings.activeModelKey.ifBlank { recommendedModelKey }
-    val activeModel = models.firstOrNull { it.key == effectiveModelKey }
-        ?: offeredModels(models, effectiveModelKey).firstOrNull()
-    val anyModelInstalled = models.any {
-        downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED
+    val choices = remember(settings.selectedLanguageCode, settings.activeModelKey, recommendedModelKey, deviceRamMb, models) {
+        downloadChoices(settings.selectedLanguageCode, settings.activeModelKey.ifBlank { recommendedModelKey }, deviceRamMb, models)
     }
-    val downloadingPair = models.firstNotNullOfOrNull { model ->
-        val progress = downloadStates[model.key]
-        if (progress != null &&
-            (progress.status == ModelDownloadStatus.DOWNLOADING ||
-                progress.status == ModelDownloadStatus.QUEUED)
-        ) {
-            model to progress
-        } else {
-            null
-        }
-    }
+    val activeModel = choices.selected
+    val setup = choices.setupDownload(downloadStates)
 
     val selectedLanguage = remember(settings.selectedLanguageCode, languages) {
         languages.firstOrNull {
@@ -177,21 +164,18 @@ fun DictateTab(
             .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val setupIncomplete = !readiness.hasMicPermission || !anyModelInstalled
+        val setupIncomplete = !readiness.hasMicPermission || !setup.installed
 
         // 1. FINISH SETUP (replaces the old notice banners; gone once both steps are done)
         if (setupIncomplete) {
-            val setupModel = downloadChoices(settings.selectedLanguageCode, effectiveModelKey, deviceRamMb, models).selected
-            val setupDownloadPercent = downloadingPair?.second?.let { progress ->
-                if (progress.status == ModelDownloadStatus.QUEUED) 0 else progress.progressPercent
-            }
             SetupChecklistCard(
                 micAllowed = readiness.hasMicPermission,
-                modelInstalled = anyModelInstalled,
-                downloadingPercent = setupDownloadPercent,
-                modelSizeMb = (setupModel?.sizeMb ?: 0L).toInt(),
+                modelInstalled = setup.installed,
+                downloadingPercent = setup.percent,
+                modelSizeMb = setup.sizeMb,
+                minimumGb = setup.minimumGb,
                 onAllowMic = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                onDownloadModel = { setupModel?.let(onDownloadModel) ?: onNavigateToTab(DashboardTab.MODELS) },
+                onDownloadModel = { activeModel?.let(onDownloadModel) },
                 onChooseAnotherModel = { onNavigateToTab(DashboardTab.MODELS) }
             )
         }
@@ -290,8 +274,8 @@ fun DictateTab(
                             // No width cap: the chip takes the width it needs so the
                             // full model name ("European Turbo", "Global Mini")
                             // is always visible; the row title simply gives way.
-                            text = if (anyModelInstalled) {
-                                qualityForModel(effectiveModelKey)
+                            text = if (setup.installed && activeModel != null) {
+                                qualityForModel(activeModel.key)
                             } else {
                                 "Choose quality"
                             },

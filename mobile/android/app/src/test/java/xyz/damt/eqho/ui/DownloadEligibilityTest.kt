@@ -2,6 +2,8 @@ package xyz.damt.eqho.ui
 
 import org.junit.Assert.*
 import org.junit.Test
+import xyz.damt.eqho.models.ModelDownloadProgress
+import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 
@@ -45,5 +47,22 @@ class DownloadEligibilityTest {
         assertFalse(canEnqueueDownload(mini, foss, 3072))
         assertTrue(canEnqueueDownload(mini, foss, 4096))
         assertFalse(canEnqueueDownload(light, foss, 6144))
+    }
+
+    @Test fun setupIgnoresUnrelatedProgressAndAnInstalledStaleChoice() {
+        val states = mapOf(
+            high.key to ModelDownloadProgress(high.key, ModelDownloadStatus.INSTALLED),
+            european.key to ModelDownloadProgress(european.key, ModelDownloadStatus.DOWNLOADING, 70)
+        )
+        val blocked = downloadChoices("de", high.key, 4096, play)
+        assertEquals(SetupDownload(false, null, null, 6), blocked.setupDownload(states))
+        val english = downloadChoices("en", high.key, 4096, play)
+        val setup = english.setupDownload(states)
+        assertFalse(setup.installed)
+        assertNull(setup.percent)
+        assertEquals(light.sizeMb, setup.sizeMb)
+        val german = downloadChoices("de", high.key, 6144, play)
+        assertEquals(70, german.setupDownload(states).percent)
+        assertTrue(downloadChoices("en", high.key, 6144, play).setupDownload(states).installed)
     }
 }

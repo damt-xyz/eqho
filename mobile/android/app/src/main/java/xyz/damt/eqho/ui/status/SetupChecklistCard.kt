@@ -43,7 +43,8 @@ fun SetupChecklistCard(
     micAllowed: Boolean,
     modelInstalled: Boolean,
     downloadingPercent: Int?,
-    modelSizeMb: Int,
+    modelSizeMb: Long?,
+    minimumGb: Int?,
     onAllowMic: () -> Unit,
     onDownloadModel: () -> Unit,
     onChooseAnotherModel: () -> Unit
@@ -102,6 +103,8 @@ fun SetupChecklistCard(
                 done = modelInstalled,
                 title = "Offline model",
                 subtitle = when {
+                    modelSizeMb == null -> minimumGb?.let { "This language needs $it GB of RAM." }
+                        ?: "Choose a supported language."
                     modelInstalled -> "Installed"
                     downloadingPercent != null -> "$downloadingPercent% of $modelSizeMb MB"
                     else -> "$modelSizeMb MB · stays on your phone"
@@ -109,8 +112,8 @@ fun SetupChecklistCard(
             ) {
                 if (!modelInstalled && downloadingPercent == null) {
                     EqhoPrimaryButton(
-                        text = "Download",
-                        onClick = onDownloadModel,
+                        text = if (modelSizeMb == null) "Choose language" else "Download",
+                        onClick = if (modelSizeMb == null) onChooseAnotherModel else onDownloadModel,
                         compact = true
                     )
                 }
@@ -125,7 +128,7 @@ fun SetupChecklistCard(
                     )
                 }
 
-                !modelInstalled -> Text(
+                !modelInstalled && modelSizeMb != null -> Text(
                     text = "Choose another model",
                     color = colors.accentLine,
                     fontSize = 12.5.sp,
