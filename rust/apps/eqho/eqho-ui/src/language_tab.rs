@@ -307,12 +307,77 @@ pub fn chosen_speech_option(
         .or_else(|| options.first().copied())
 }
 
-/// Build the searchable language sheet rows (favorites pinned at top, native own name + English name).
+/// Build the searchable language sheet rows (favorites pinned at top, native own name + English
+/// name) without hardware-specific warnings (legacy helper for unit/render tests).
 #[must_use]
 pub fn build_language_sheet_rows(
     current_code: &str,
     favorites: &[String],
     query: &str,
+) -> Vec<LanguageSheetRow> {
+    build_language_sheet_rows_for_specs(
+        current_code,
+        favorites,
+        query,
+        HardwareSpecs {
+            gpu_vram_mb: 12_288,
+            cpu_threads: 8,
+            cpu_fast_simd: true,
+            total_ram_mb: Some(16_384),
+            available_ram_mb: Some(12_288),
+        },
+        "auto",
+    )
+}
+
+/// Return a short hardware spec warning when ALL models available for `lang` exceed this PC's
+/// detected specs under `engine_backend` (e.g. `"Needs 4 GB VRAM"` or `"Slow on this PC"`).
+/// Returns an empty string whenever at least one verified model for `lang` runs cleanly here.
+#[must_use]
+pub fn language_spec_warning_for_hardware(
+    lang: &str,
+    specs: HardwareSpecs,
+    engine_backend: &str,
+) -> String {
+    let use_gpu = effective_uses_gpu(engine_backend, specs);
+    let eff_specs = if use_gpu {
+        specs
+    } else {
+        HardwareSpecs {
+            gpu_vram_mb: 0,
+            ..specs
+        }
+    };
+    let options = quality_options_for_language_and_hardware(lang, use_gpu);
+    if options.is_empty() {
+        return String::new();
+    }
+    let mut min_vram_gb: Option<u64> = None;
+    for opt in &options {
+        match speech_hardware_constraint(opt.model_key, eff_specs, use_gpu) {
+            None => return String::new(),
+            Some(HardwareConstraint::Vram { need_gb, .. }) => {
+                min_vram_gb = Some(min_vram_gb.map_or(need_gb, |cur| cur.min(need_gb)));
+            }
+            Some(HardwareConstraint::SlowOnCpu) => {}
+        }
+    }
+    if let Some(gb) = min_vram_gb {
+        format!("Needs {gb} GB VRAM")
+    } else {
+        "Slow on this PC".to_owned()
+    }
+}
+
+/// Build the searchable language sheet rows with hardware spec warnings when all models for a
+/// language exceed this PC's VRAM/CPU specs.
+#[must_use]
+pub fn build_language_sheet_rows_for_specs(
+    current_code: &str,
+    favorites: &[String],
+    query: &str,
+    specs: HardwareSpecs,
+    engine_backend: &str,
 ) -> Vec<LanguageSheetRow> {
     let q = query.trim().to_lowercase();
     let cur = current_code.trim().to_ascii_lowercase();
@@ -336,12 +401,15 @@ pub fn build_language_sheet_rows(
             let is_favorite = favorites
                 .iter()
                 .any(|f| f.trim().eq_ignore_ascii_case(entry.code));
+            let spec_warning =
+                language_spec_warning_for_hardware(entry.code, specs, engine_backend);
             Some(LanguageSheetRow {
                 code: entry.code.into(),
                 own_name: own.into(),
                 english_name: eng.into(),
                 is_current: entry.code.eq_ignore_ascii_case(&cur),
                 is_favorite,
+                spec_warning: spec_warning.into(),
             })
         })
         .collect()
@@ -397,7 +465,10 @@ fn speech_hardware_constraint(
                 None
             }
         }
-        "kb-whisper-large-sv-q5" | "nb-whisper-large-no-q5" | "buzzasr-macedonian-q5" => {
+        "kb-whisper-large-sv-q5"
+        | "nb-whisper-large-no-q5"
+        | "buzzasr-macedonian-q5"
+        | "cminja-serbian-q5" => {
             if !use_gpu && matches!(specs.tier(), HardwareTier::CpuLight) {
                 Some(HardwareConstraint::SlowOnCpu)
             } else if use_gpu && specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
@@ -1676,6 +1747,24 @@ mod tests {
         assert_eq!(filtered.len(), 1);
         assert_eq!(filtered[0].code.as_str(), "mk");
         assert_eq!(filtered[0].english_name.as_str(), "Macedonian");
+        assert_eq!(filtered[0].spec_warning.as_str(), "");
+
+        // On an integrated-GPU PC (0 GB dedicated VRAM) under Vulkan mode, VRAM-only languages
+        // surface a direct spec warning in the language sheet while ONNX-backed English does not.
+        let igpu = HardwareSpecs {
+            gpu_vram_mb: 0,
+            cpu_threads: 8,
+            cpu_fast_simd: true,
+            total_ram_mb: Some(16_384),
+            available_ram_mb: Some(12_288),
+        };
+        let igpu_rows = build_language_sheet_rows_for_specs("en", &favs, "", igpu, "vulkan");
+        let en_row = igpu_rows.iter().find(|r| r.code == "en").unwrap();
+        let mk_row = igpu_rows.iter().find(|r| r.code == "mk").unwrap();
+        let sr_row = igpu_rows.iter().find(|r| r.code == "sr").unwrap();
+        assert_eq!(en_row.spec_warning.as_str(), "");
+        assert_eq!(mk_row.spec_warning.as_str(), "Needs 4 GB VRAM");
+        assert_eq!(sr_row.spec_warning.as_str(), "Needs 4 GB VRAM");
     }
 
     #[test]

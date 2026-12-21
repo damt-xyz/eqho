@@ -744,8 +744,6 @@ impl SherpaEngine {
         if audio.is_empty() {
             return Ok(Vec::new());
         }
-        let n_samples = i32::try_from(audio.len())
-            .map_err(|_| HostError::AudioTooLarge(audio.len()))?;
 
         if self.engine_kind == ModelEngine::SherpaCanary {
             self.ensure_canary_language(language)?;
@@ -785,9 +783,18 @@ impl SherpaEngine {
             unsafe { (self.api.set_offline_stream_option)(stream, key.as_ptr(), val.as_ptr()) };
         }
 
-        // SAFETY: `stream` is valid and `audio` holds `n_samples` contiguous 16 kHz `f32` samples.
+        // Pad 0.55 s of trailing silence so offline Conformer/Transducer/CTC/Canary encoders
+        // flush final lookahead frames instead of clipping the last words of a sentence.
+        const TAIL_SILENCE_SAMPLES: usize = 8_800;
+        let mut padded = Vec::with_capacity(audio.len() + TAIL_SILENCE_SAMPLES);
+        padded.extend_from_slice(audio);
+        padded.resize(audio.len() + TAIL_SILENCE_SAMPLES, 0.0_f32);
+        let padded_samples = i32::try_from(padded.len())
+            .map_err(|_| HostError::AudioTooLarge(padded.len()))?;
+
+        // SAFETY: `stream` is valid and `padded` holds `padded_samples` contiguous 16 kHz `f32` samples.
         unsafe {
-            (self.api.accept_waveform_offline)(stream, 16_000, audio.as_ptr(), n_samples);
+            (self.api.accept_waveform_offline)(stream, 16_000, padded.as_ptr(), padded_samples);
             (self.api.decode_offline_stream)(self.recognizer, stream);
         }
 

@@ -26,8 +26,8 @@ use eqho_core::textproc::{
     apply_replacements, clean_text, is_delete_command, match_command, smart_join,
 };
 use eqho_core::vad::{
-    BlockAssembler, FINE_CHUNK_SAMPLES, NEAR_SILENCE_FACTOR, PARTIAL_MAX_INFER_S, PhraseSegmenter,
-    SAMPLE_RATE, Segment, VadEvent, filter_segments, level_meter, voice_features,
+    AdaptiveVoiceEnvelope, BlockAssembler, FINE_CHUNK_SAMPLES, NEAR_SILENCE_FACTOR,
+    PARTIAL_MAX_INFER_S, PhraseSegmenter, SAMPLE_RATE, Segment, VadEvent, filter_segments,
 };
 use eqho_host::{ModelHostError, ModelInfo};
 use eqho_platform::{
@@ -147,7 +147,9 @@ pub fn friendly_app_label(process_name: Option<&str>) -> Option<String> {
     }
     let mapped = match stem.to_ascii_lowercase().as_str() {
         "windowsterminal" | "wt" | "alacritty" | "wezterm-gui" | "kitty" | "gnome-terminal-server"
-        | "konsole" | "xterm" | "powershell" | "pwsh" | "cmd" => Some("Terminal"),
+        | "gnome-terminal" | "ptyxis" | "ptyxis-agent" | "kgx" | "tilix" | "xfce4-terminal"
+        | "mate-terminal" | "terminator" | "foot" | "ghostty" | "konsole" | "xterm"
+        | "powershell" | "pwsh" | "cmd" => Some("Terminal"),
         "code" | "code - insiders" | "cursor" | "windsurf" => Some("Editor"),
         "chrome" | "google-chrome" | "chromium" => Some("Chrome"),
         "msedge" => Some("Edge"),
@@ -778,9 +780,11 @@ impl CoordinatorInner {
                              assembler: Arc<Mutex<BlockAssembler>>,
                              ui: Arc<dyn UiEventSink>|
          -> AudioBlockCallback {
+            let voice_env = Mutex::new(AdaptiveVoiceEnvelope::new());
             Box::new(move |block: &[f32]| {
-                let (loud, tone) = voice_features(block);
+                let (loud, tone) = lock_unpoisoned(&voice_env).process(block);
                 ui.set_overlay_waveform(loud, tone);
+                ui.set_overlay_level(loud);
                 let chunks = {
                     let mut asm = lock_unpoisoned(&assembler);
                     asm.push(block)
@@ -1120,11 +1124,6 @@ impl CoordinatorInner {
         segmenter: &mut PhraseSegmenter,
         skip_partials: bool,
     ) -> bool {
-        let rms = compute_rms(chunk);
-        if self.is_session_current(sid) {
-            self.ui.set_overlay_level(level_meter(rms));
-        }
-
         let (is_live_now, save_voice) = {
             let s = lock_unpoisoned(&self.settings);
             (
@@ -2488,14 +2487,6 @@ fn has_discrete_gpu(platform: &dyn EqhoPlatform, engine_backend: &str) -> bool {
 
 fn default_threads() -> u32 {
     eqho_core::modelpick::optimal_cpu_inference_threads()
-}
-
-fn compute_rms(samples: &[f32]) -> f32 {
-    if samples.is_empty() {
-        return 0.0;
-    }
-    let sum_sq: f64 = samples.iter().map(|&x| f64::from(x) * f64::from(x)).sum();
-    (sum_sq / samples.len() as f64).sqrt() as f32
 }
 
 fn format_transcribe_error(err: &ModelHostError) -> String {

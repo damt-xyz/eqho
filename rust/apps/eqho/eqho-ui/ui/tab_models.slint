@@ -93,7 +93,8 @@ export component DesktopQualityTile inherits Rectangle {
         : root.card.icon_key == "brain" ? Icons.brain
         : Icons.sparkle;
 
-    min-height: 78px * Theme.scale;
+    preferred-width: 0px;
+    height: 82px * Theme.scale;
     horizontal-stretch: 1;
     border-radius: 10px * Theme.scale;
     border-width: root.card.chosen ? 1.5px : 1px;
@@ -101,12 +102,9 @@ export component DesktopQualityTile inherits Rectangle {
         ? Theme.accent-line
         : tile-touch.has-hover ? Theme.border
         : Theme.border-subtle;
-    background: root.is-active-ready
-        ? (tile-touch.has-hover ? Theme.accent-selected : Theme.accent-muted)
-        : root.card.chosen
-            ? (Theme.dark ? #1B1D26 : #F4F8FF)
-            : tile-touch.has-hover ? Theme.surface-hover
-            : (Theme.dark ? #17171B : Theme.bg);
+    background: tile-touch.has-hover
+        ? Theme.surface-hover
+        : (Theme.dark ? #17171B : Theme.bg);
     opacity: root.is-unavailable ? 0.68 : 1.0;
 
     accessible-role: button;
@@ -121,13 +119,15 @@ export component DesktopQualityTile inherits Rectangle {
     VerticalLayout {
         padding-left: 12px * Theme.scale;
         padding-right: 12px * Theme.scale;
-        padding-top: 10px * Theme.scale;
-        padding-bottom: 10px * Theme.scale;
-        spacing: 6px * Theme.scale;
+        padding-top: 11px * Theme.scale;
+        padding-bottom: 11px * Theme.scale;
+        spacing: 8px * Theme.scale;
+        alignment: space-between;
 
         // Top row: Tier icon badge (Feather / Diamond / Lightning / Brain) + title on left,
         // active check / download ring / size status on right.
         HorizontalLayout {
+            height: 26px * Theme.scale;
             spacing: 8px * Theme.scale;
             alignment: space-between;
 
@@ -144,9 +144,7 @@ export component DesktopQualityTile inherits Rectangle {
                         width: 24px * Theme.scale;
                         height: 24px * Theme.scale;
                         border-radius: 7px * Theme.scale;
-                        background: root.card.chosen
-                            ? (Theme.dark ? #2563EB30 : #2563EB18)
-                            : Theme.surface-tertiary;
+                        background: Theme.surface-tertiary;
 
                         PhIcon {
                             glyph: root.tier-glyph;
@@ -212,8 +210,9 @@ export component DesktopQualityTile inherits Rectangle {
             }
         }
 
-        // Bottom row: short tagline on left + direct Download action chip when chosen & not yet cached
+        // Bottom row: fixed height so sibling tiles stay identical in height with or without Download chip
         HorizontalLayout {
+            height: 24px * Theme.scale;
             spacing: 8px * Theme.scale;
             alignment: space-between;
 
@@ -230,11 +229,11 @@ export component DesktopQualityTile inherits Rectangle {
                 min-width: dl-lay.preferred-width;
                 height: 24px * Theme.scale;
                 border-radius: 6px * Theme.scale;
-                background: dl-touch.pressed ? Theme.accent-selected
-                    : dl-touch.has-hover ? Theme.accent-muted
-                    : (Theme.dark ? #2563EB24 : #2563EB16);
+                background: dl-touch.pressed ? Theme.button-outline-pressed
+                    : dl-touch.has-hover ? Theme.surface-hover
+                    : Theme.surface;
                 border-width: 1px;
-                border-color: Theme.dark ? #60A5FA44 : #2563EB33;
+                border-color: Theme.accent-line;
                 horizontal-stretch: 0;
                 accessible-role: button;
                 accessible-label: "Download " + root.card.title;
@@ -267,23 +266,6 @@ export component DesktopQualityTile inherits Rectangle {
                     mouse-cursor: pointer;
                     clicked => { root.download-clicked(root.card.model_key); }
                 }
-            }
-        }
-
-        // Compact inline progress track when actively downloading
-        if root.is-downloading : Rectangle {
-            height: 4px * Theme.scale;
-            border-radius: 2px * Theme.scale;
-            background: Theme.border-subtle;
-            clip: true;
-
-            Rectangle {
-                x: 0px;
-                y: 0px;
-                width: parent.width * Math.clamp(root.card.progress, 0.03, 1.0);
-                height: parent.height;
-                border-radius: parent.border-radius;
-                background: Theme.accent;
             }
         }
     }
@@ -929,29 +911,82 @@ export component ModelsTab inherits Rectangle {
                                     }
                                 }
 
-                                // Subtle favorite star toggle (synced with floating pill)
-                                star-btn := Rectangle {
-                                    width: 24px * Theme.scale;
-                                    height: 24px * Theme.scale;
-                                    border-radius: 6px * Theme.scale;
-                                    background: star-touch.has-hover ? Theme.surface-hover : transparent;
+                                // Optional hardware spec indicator + vertically-centered favorite star
+                                HorizontalLayout {
                                     horizontal-stretch: 0;
-                                    accessible-role: button;
-                                    accessible-label: row.is_favorite ? "Unpin favorite language" : "Pin favorite language";
+                                    spacing: 2px * Theme.scale;
+                                    alignment: end;
 
-                                    Text {
-                                        text: row.is_favorite ? "★" : "☆";
-                                        font-size: 12px * Theme.scale;
-                                        color: row.is_favorite ? #F59E0B
-                                            : star-touch.has-hover ? Theme.text
-                                            : (Theme.dark ? #4D4D5C : #B6BCC8);
-                                        horizontal-alignment: center;
-                                        vertical-alignment: center;
+                                    if row.spec_warning != "" : VerticalLayout {
+                                        alignment: center;
+                                        horizontal-stretch: 0;
+
+                                        spec-badge := Rectangle {
+                                            width: 22px * Theme.scale;
+                                            height: 22px * Theme.scale;
+                                            border-radius: 6px * Theme.scale;
+                                            background: spec-touch.has-hover ? Theme.surface-hover : transparent;
+
+                                            PhIcon {
+                                                width: parent.width;
+                                                height: parent.height;
+                                                glyph: Icons.warning;
+                                                size: 12px;
+                                                icon-color: Theme.warning;
+                                            }
+
+                                            spec-touch := TouchArea {
+                                                mouse-cursor: pointer;
+                                                changed has-hover => {
+                                                    let tip = "This PC doesn't meet the recommended specs for this language (" + row.spec_warning + ")";
+                                                    if (self.has-hover) {
+                                                        HoverTooltip.text = tip;
+                                                        HoverTooltip.anchor-x = spec-badge.absolute-position.x;
+                                                        HoverTooltip.anchor-y = spec-badge.absolute-position.y;
+                                                        HoverTooltip.anchor-w = spec-badge.width;
+                                                        HoverTooltip.anchor-h = spec-badge.height;
+                                                        HoverTooltip.visible = true;
+                                                    } else if (HoverTooltip.text == tip) {
+                                                        HoverTooltip.visible = false;
+                                                    }
+                                                }
+                                                clicked => {
+                                                    HoverTooltip.visible = false;
+                                                    root.select-language-code(row.code);
+                                                }
+                                            }
+                                        }
                                     }
 
-                                    star-touch := TouchArea {
-                                        mouse-cursor: pointer;
-                                        clicked => { root.language-favorite-toggled(row.code); }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        horizontal-stretch: 0;
+
+                                        star-btn := Rectangle {
+                                            width: 24px * Theme.scale;
+                                            height: 24px * Theme.scale;
+                                            border-radius: 6px * Theme.scale;
+                                            background: star-touch.has-hover ? Theme.surface-hover : transparent;
+                                            accessible-role: button;
+                                            accessible-label: row.is_favorite ? "Unpin favorite language" : "Pin favorite language";
+
+                                            Text {
+                                                width: parent.width;
+                                                height: parent.height;
+                                                text: row.is_favorite ? "★" : "☆";
+                                                font-size: 13px * Theme.scale;
+                                                color: row.is_favorite ? #F59E0B
+                                                    : star-touch.has-hover ? Theme.text
+                                                    : (Theme.dark ? #4D4D5C : #B6BCC8);
+                                                horizontal-alignment: center;
+                                                vertical-alignment: center;
+                                            }
+
+                                            star-touch := TouchArea {
+                                                mouse-cursor: pointer;
+                                                clicked => { root.language-favorite-toggled(row.code); }
+                                            }
+                                        }
                                     }
                                 }
                             }

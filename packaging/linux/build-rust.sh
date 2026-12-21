@@ -127,8 +127,9 @@ if command -v appimagetool >/dev/null 2>&1; then
   cat > "$APPDIR/AppRun" <<'APPRUN'
 #!/usr/bin/env bash
 HERE="$(dirname "$(readlink -f "$0")")"
+# Bundled whisper/llama/sherpa .so files embed RUNPATH=$ORIGIN; never export LD_LIBRARY_PATH
+# pointing at usr/lib here, or whisper.cpp's libggml.so.1 shadows lib/llm/libggml.so.1 for llama.cpp.
 export EQHO_WHISPER_DLL_DIR="$HERE/usr/lib"
-export LD_LIBRARY_PATH="$HERE/usr/lib:${LD_LIBRARY_PATH:-}"
 exec "$HERE/usr/bin/Eqho" "$@"
 APPRUN
   chmod 755 "$APPDIR/AppRun"
@@ -162,8 +163,9 @@ if command -v dpkg-deb >/dev/null 2>&1; then
   fi
   cat > "$DEB_STAGE/usr/bin/eqho" <<'WRAPPER'
 #!/usr/bin/env bash
+# Bundled whisper/llama/sherpa .so files embed RUNPATH=$ORIGIN; never export LD_LIBRARY_PATH
+# pointing at /usr/lib/eqho/lib here, or whisper.cpp's libggml.so.1 shadows lib/llm/libggml.so.1.
 export EQHO_WHISPER_DLL_DIR="/usr/lib/eqho/lib"
-export LD_LIBRARY_PATH="/usr/lib/eqho/lib:${LD_LIBRARY_PATH:-}"
 exec /usr/lib/eqho/Eqho "$@"
 WRAPPER
   chmod 755 "$DEB_STAGE/usr/bin/eqho"

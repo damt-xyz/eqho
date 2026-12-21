@@ -25,6 +25,9 @@ pub const LIVE_SOFT_FLUSH_S: f64 = 7.5;
 /// Maximum continuous speech duration before forcing a Live delivery flush.
 pub const LIVE_MAX_PHRASE_S: f64 = 12.0;
 pub const MIN_PHRASE_DURATION_S: f64 = 0.4;
+/// Shorter minimum duration accepted when flushing an active utterance on stop so a quick final
+/// 1-2 word ending spoken right before pressing the hotkey is not discarded.
+pub const STOP_MIN_PHRASE_DURATION_S: f64 = 0.20;
 pub const PARTIAL_INTERVAL_S: f64 = 1.0;
 pub const LIVE_PARTIAL_INTERVAL_S: f64 = 0.75;
 pub const PARTIAL_TAIL_SECONDS: f64 = 10.0;
@@ -419,7 +422,9 @@ impl PhraseSegmenter {
         let threshold = self.vad.threshold();
         if self.is_speaking {
             let buf_duration = self.total_samples as f64 / SAMPLE_RATE as f64;
-            if buf_duration >= MIN_PHRASE_DURATION_S {
+            if buf_duration >= STOP_MIN_PHRASE_DURATION_S
+                && self.utterance_peak >= threshold * NEAR_SILENCE_FACTOR
+            {
                 return self.emit_phrase(threshold);
             }
             self.reset_phrase();
@@ -453,15 +458,20 @@ impl PhraseSegmenter {
             self.reset_phrase();
             return None;
         }
-        // Trim excess leading/trailing dead silence beyond 1 padding chunk (~250–500 ms) so
-        // Whisper never receives 1.2 s of silent runway to hallucinate YouTube outros on.
+        // Trim excess leading/trailing dead silence while keeping generous tail padding (~500 ms)
+        // so soft final consonants and sentence endings are never clipped before ASR decode.
         let active_gate = threshold * 0.85;
         let first_active = self.chunks.iter().position(|c| chunk_rms(c) > active_gate);
         let last_active = self.chunks.iter().rposition(|c| chunk_rms(c) > active_gate);
+        let tail_pad_chunks = if self.chunks.first().is_some_and(|c| c.len() <= FINE_CHUNK_SAMPLES) {
+            2
+        } else {
+            1
+        };
         let slice = match (first_active, last_active) {
             (Some(lo), Some(hi)) => {
                 let start = lo.saturating_sub(1);
-                let end = (hi + 2).min(self.chunks.len());
+                let end = (hi + 1 + tail_pad_chunks).min(self.chunks.len());
                 &self.chunks[start..end]
             }
             _ => &self.chunks[..],
@@ -736,6 +746,60 @@ pub fn voice_features(block: &[f32]) -> (f32, f32) {
     };
 
     (loud, tone)
+}
+
+/// Adaptive noise-floor-relative voice envelope tracker for responsive pill animations across
+/// both quiet studio mics and high-gain laptop mics (PipeWire/PulseAudio/WASAPI AGC).
+///
+/// Subtracts the continuously tracked ambient room noise floor in dB so background fan hum or
+/// mic boost settles cleanly to `0.0` during silence while spoken syllables jump to `0.6..1.0`.
+#[derive(Debug, Clone)]
+pub struct AdaptiveVoiceEnvelope {
+    noise_floor_db: Option<f32>,
+}
+
+impl Default for AdaptiveVoiceEnvelope {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AdaptiveVoiceEnvelope {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            noise_floor_db: None,
+        }
+    }
+
+    /// Process one 50 ms mic block and return noise-relative `(loud, tone)` in `0.0..=1.0`.
+    pub fn process(&mut self, block: &[f32]) -> (f32, f32) {
+        if block.is_empty() {
+            return (0.0, 0.5);
+        }
+        let rms = chunk_rms(block);
+        if !rms.is_finite() || rms <= 0.0003 {
+            return (0.0, 0.5);
+        }
+        let db = 20.0 * (rms + 1e-9).log10();
+        let floor = match self.noise_floor_db {
+            None => db,
+            Some(prev) if db < prev => prev + (db - prev) * 0.35,
+            Some(prev) if db < prev + 8.0 => prev + (db - prev) * 0.015,
+            Some(prev) => prev,
+        };
+        self.noise_floor_db = Some(floor);
+
+        let snr_db = (db - floor).max(0.0);
+        // Require at least +3.5 dB above ambient floor before driving the pill, reaching full
+        // amplitude at +24 dB above the room floor.
+        let loud = ((snr_db - 3.5) / 20.5).clamp(0.0, 1.0);
+        if loud <= 0.02 {
+            return (0.0, 0.5);
+        }
+        let (_, tone) = voice_features(block);
+        (loud, tone)
+    }
 }
 
 /// Pure-Rust in-place radix-2 Cooley-Tukey FFT for `FFT_N = 1024`.
@@ -1020,5 +1084,22 @@ mod tests {
                 prop_assert!(t <= max_t + 1e-7);
             }
         }
+    }
+
+    #[test]
+    fn adaptive_voice_envelope_zeros_loud_room_noise_and_spikes_on_speech() {
+        let mut env = AdaptiveVoiceEnvelope::new();
+        // Simulated noisy laptop mic floor (~-30 dB, rms ~0.03) must settle cleanly to 0.0.
+        let room_noise = sine_wave(120.0, 0.04, WAVE_BLOCK_SAMPLES);
+        for _ in 0..8 {
+            let (loud, _) = env.process(&room_noise);
+            assert!(loud < 0.05, "room noise should stay calm, got {loud}");
+        }
+        // Spoken syllable (+18 dB over room floor) must spike strongly, then settle back to 0.
+        let speech = sine_wave(800.0, 0.35, WAVE_BLOCK_SAMPLES);
+        let (speech_loud, _) = env.process(&speech);
+        assert!(speech_loud > 0.65, "speech should spike pill, got {speech_loud}");
+        let (after_loud, _) = env.process(&room_noise);
+        assert!(after_loud < 0.05, "pause after speech should drop back to 0, got {after_loud}");
     }
 }

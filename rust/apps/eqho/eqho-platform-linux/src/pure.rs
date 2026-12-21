@@ -475,6 +475,53 @@ pub const fn char_to_xkb_keysym(ch: char) -> Option<i32> {
     }
 }
 
+/// Return `true` when `app_name` identifies a Linux terminal emulator where clipboard paste uses
+/// `Ctrl+Shift+V` rather than `Ctrl+V` (which terminals treat as literal quoted-insert `^V`).
+#[must_use]
+pub fn is_linux_terminal_app(app_name: &str) -> bool {
+    let norm = app_name.trim().to_ascii_lowercase();
+    let stem = norm.rsplit('/').next().unwrap_or(norm.as_str());
+    matches!(
+        stem,
+        "ptyxis"
+            | "ptyxis-agent"
+            | "gnome-terminal"
+            | "gnome-terminal-server"
+            | "kgx"
+            | "gnome-console"
+            | "console"
+            | "konsole"
+            | "alacritty"
+            | "kitty"
+            | "wezterm"
+            | "wezterm-gui"
+            | "tilix"
+            | "xfce4-terminal"
+            | "mate-terminal"
+            | "terminator"
+            | "foot"
+            | "footclient"
+            | "ghostty"
+            | "xterm"
+            | "uxterm"
+            | "urxvt"
+            | "rxvt"
+            | "st"
+            | "sakura"
+            | "lxterminal"
+            | "qterminal"
+            | "guake"
+            | "yakuake"
+            | "rio"
+            | "warp"
+            | "warp-terminal"
+            | "tabby"
+            | "hyper"
+            | "blackbox"
+            | "cosmic-term"
+    )
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
@@ -603,5 +650,11 @@ Source #1
         assert_eq!(char_to_xkb_keysym('\n'), Some(0xFF0D));
         assert_eq!(char_to_xkb_keysym('€'), Some(0x0100_20AC));
         assert_eq!(char_to_xkb_keysym('\x07'), None);
+        assert!(is_linux_terminal_app("ptyxis"));
+        assert!(is_linux_terminal_app("gnome-terminal-server"));
+        assert!(is_linux_terminal_app("WezTerm-GUI"));
+        assert!(is_linux_terminal_app("kitty"));
+        assert!(!is_linux_terminal_app("firefox"));
+        assert!(!is_linux_terminal_app("code"));
     }
 }

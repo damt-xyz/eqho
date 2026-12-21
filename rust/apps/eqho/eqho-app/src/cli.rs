@@ -50,10 +50,11 @@ pub enum CliCommand {
     Version,
 }
 
-const VALID_TABS: [&str; 7] = [
+const VALID_TABS: [&str; 8] = [
     "general",
     "language",
     "models",
+    "proofread",
     "audio",
     "transcribe",
     "history",
@@ -63,7 +64,9 @@ const VALID_TABS: [&str; 7] = [
 /// Format CLI usage text.
 #[must_use]
 pub fn help_text() -> &'static str {
-    "\
+    #[cfg(windows)]
+    {
+        "\
 Eqho - Always-on local voice-to-text dictation
 
 USAGE:
@@ -71,8 +74,33 @@ USAGE:
 
 OPTIONS:
     --open-dashboard        Open the dashboard window immediately on startup
-    --tab=<name>            Select initial dashboard tab (general|language|audio|history|settings)
+    --tab=<name>            Select initial dashboard tab (general|language|proofread|audio|history|settings)
     --dll-dir <dir>         Override directory containing whisper.dll / ggml*.dll
+    --smoke                 Run headless self-checks and print JSON report
+    --e2e-wav <path.wav>    Run headless E2E transcription benchmark via --model-host
+      --model <key>         Model key for --e2e-wav (default: large-v3-turbo-q5)
+      --model-dir <dir>     Model cache directory override for --e2e-wav
+      --gpu <true|false>    Force GPU on/off for --e2e-wav
+    --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations
+    --toggle                Toggle dictation in a running Eqho instance
+    --model-host            Internal: run out-of-process whisper.cpp worker loop
+    --proofread-host        Internal: run out-of-process llama.cpp proofread worker loop
+    -h, --help              Print help information
+    -V, --version           Print version information
+"
+    }
+    #[cfg(not(windows))]
+    {
+        "\
+Eqho - Always-on local voice-to-text dictation
+
+USAGE:
+    Eqho [OPTIONS]
+
+OPTIONS:
+    --open-dashboard        Open the dashboard window immediately on startup
+    --tab=<name>            Select initial dashboard tab (general|language|proofread|audio|history|settings)
+    --dll-dir <dir>         Override directory containing libwhisper / libggml shared libraries
     --smoke                 Run headless self-checks and print JSON report
     --e2e-wav <path.wav>    Run headless E2E transcription benchmark via --model-host
       --model <key>         Model key for --e2e-wav (default: large-v3-turbo-q5)
@@ -85,6 +113,7 @@ OPTIONS:
     -h, --help              Print help information
     -V, --version           Print version information
 "
+    }
 }
 
 /// Parse CLI arguments (excluding `argv[0]`).
@@ -327,7 +356,7 @@ fn validate_tab(raw: &str) -> Result<String, String> {
         })
     } else {
         Err(format!(
-            "invalid --tab value '{raw}' (expected one of: general, language, models, audio, history, settings)"
+            "invalid --tab value '{raw}' (expected one of: general, language, models, proofread, audio, history, settings)"
         ))
     }
 }
@@ -437,6 +466,17 @@ mod tests {
                 demo_dashboard: false,
                 demo_license: None,
                 demo_crash_card: Some(DemoCrashCard::Preview),
+            }
+        );
+        assert_eq!(
+            parse_args(["--open-dashboard", "--tab=proofread"]).unwrap(),
+            CliCommand::Desktop {
+                open_dashboard: true,
+                tab: Some("proofread".to_owned()),
+                dll_dir: None,
+                demo_dashboard: false,
+                demo_license: None,
+                demo_crash_card: None,
             }
         );
         assert!(parse_args(["--tab=bogus"]).is_err());

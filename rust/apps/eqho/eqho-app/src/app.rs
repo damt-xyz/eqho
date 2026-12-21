@@ -45,7 +45,8 @@ use eqho_ui::{
     ProofreadLanguageTabInput, SpeechLanguageTabInput, SpeechModelFilter, Theme,
     apply_settings_to_window_with_specs, blur_snapshot, blur_snapshot_strong,
     build_history_model_filter_options, build_history_rows, build_history_rows_with_trash_meta,
-    build_language_options_with_favorites, build_language_sheet_rows, build_model_cards_for_specs,
+    build_language_options_with_favorites, build_language_sheet_rows_for_specs,
+    build_model_cards_for_specs,
     build_onboarding_model_options_for_specs, build_proofread_model_cards_for_specs,
     build_transcribe_language_options, build_transcribe_model_options_for_language,
     build_transcribe_rows, chosen_speech_option, dashboard_window_title,
@@ -405,7 +406,13 @@ fn sync_language_tab_to_dash(
     dash.set_downloaded_speech_items(ModelRc::new(VecModel::from(speech_state.downloaded)));
 
     let query = dash.get_language_sheet_query().to_string();
-    let sheet_rows = build_language_sheet_rows(&settings.language, &settings.favorite_languages, &query);
+    let sheet_rows = build_language_sheet_rows_for_specs(
+        &settings.language,
+        &settings.favorite_languages,
+        &query,
+        specs,
+        &settings.engine_backend,
+    );
     dash.set_language_sheet_rows(ModelRc::new(VecModel::from(sheet_rows)));
 
     let pr_state = resolve_proofread_language_tab(&ProofreadLanguageTabInput {
@@ -2743,10 +2750,14 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_language_favorite_toggled(move |code| {
             let c = ctrl_w.borrow();
-            let (lang, favorites) = {
+            let (lang, favorites, engine_backend) = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 let _ = s.toggle_favorite_language(code.as_str());
-                (s.language.clone(), s.favorite_languages.clone())
+                (
+                    s.language.clone(),
+                    s.favorite_languages.clone(),
+                    s.engine_backend.clone(),
+                )
             };
             c.save_settings(false);
             c.apply_theme_and_overlay();
@@ -2757,7 +2768,13 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 d.set_language_index(language_index_for_code_with_favorites(&lang, &favorites));
                 let q = d.get_language_sheet_query().to_string();
                 d.set_language_sheet_rows(ModelRc::new(VecModel::from(
-                    build_language_sheet_rows(&lang, &favorites, &q),
+                    build_language_sheet_rows_for_specs(
+                        &lang,
+                        &favorites,
+                        &q,
+                        c.hw_specs,
+                        &engine_backend,
+                    ),
                 )));
             }
         });
@@ -3041,14 +3058,25 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_language_sheet_query_changed(move |query| {
-            let (lang, favorites) = {
+            let (lang, favorites, hw_specs, engine_backend) = {
                 let c = ctrl_w.borrow();
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
-                (s.language.clone(), s.favorite_languages.clone())
+                (
+                    s.language.clone(),
+                    s.favorite_languages.clone(),
+                    c.hw_specs,
+                    s.engine_backend.clone(),
+                )
             };
             if let Some(d) = dash_w.upgrade() {
                 d.set_language_sheet_rows(ModelRc::new(VecModel::from(
-                    build_language_sheet_rows(&lang, &favorites, query.as_str()),
+                    build_language_sheet_rows_for_specs(
+                        &lang,
+                        &favorites,
+                        query.as_str(),
+                        hw_specs,
+                        &engine_backend,
+                    ),
                 )));
             }
         });

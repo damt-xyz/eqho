@@ -451,7 +451,17 @@ impl AudioBackend for LinuxAudioBackend {
                 let mut buf = vec![0.0_f32; BLOCK_SAMPLES];
                 let byte_len = buf.len() * std::mem::size_of::<f32>();
                 let mut err: c_int = 0;
-                while !stop_bg.load(Ordering::Acquire) {
+                // Drain 3 trailing 50 ms blocks (150 ms) after stop is signalled so audio already
+                // buffered in PipeWire/PulseAudio when the user presses the hotkey is not clipped.
+                let mut trailing_blocks_left: u8 = 3;
+                loop {
+                    let stopping = stop_bg.load(Ordering::Acquire);
+                    if stopping {
+                        if trailing_blocks_left == 0 {
+                            break;
+                        }
+                        trailing_blocks_left -= 1;
+                    }
                     // SAFETY: `pa` is a live `pa_simple` handle and `buf` has `byte_len` bytes.
                     let rc =
                         unsafe { (api.pa_simple_read)(pa, buf.as_mut_ptr().cast(), byte_len, &mut err) };
