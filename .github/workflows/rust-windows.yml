@@ -57,6 +57,15 @@ jobs:
           echo "VULKAN_SDK=$sdkDir" | Out-File -FilePath $env:GITHUB_ENV -Append
           echo "$sdkDir\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
+      - name: Install SPIRV-Headers (for ggml-vulkan)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git "%RUNNER_TEMP%\spirv-headers-src" || exit /b 1
+          cmake -S "%RUNNER_TEMP%\spirv-headers-src" -B "%RUNNER_TEMP%\spirv-headers-build" -G Ninja ^
+            -DCMAKE_INSTALL_PREFIX="%RUNNER_TEMP%\spirv-headers" || exit /b 1
+          cmake --install "%RUNNER_TEMP%\spirv-headers-build" || exit /b 1
+
       - name: Build clean-PC whisper.cpp v1.9.6 DLLs (Vulkan + OpenMP OFF + All CPU ISA + static CRT)
         shell: cmd
         run: |
@@ -65,6 +74,7 @@ jobs:
           cmake -S "%RUNNER_TEMP%\whisper.cpp" -B "%RUNNER_TEMP%\whisper-build" -G Ninja ^
             -DCMAKE_BUILD_TYPE=Release ^
             -DCMAKE_POLICY_DEFAULT_CMP0091=NEW ^
+            -DCMAKE_PREFIX_PATH="%RUNNER_TEMP%\spirv-headers" ^
             -DBUILD_SHARED_LIBS=ON ^
             -DGGML_VULKAN=ON ^
             -DGGML_OPENMP=OFF ^
@@ -83,10 +93,6 @@ jobs:
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
-          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git "%RUNNER_TEMP%\spirv-headers-src" || exit /b 1
-          cmake -S "%RUNNER_TEMP%\spirv-headers-src" -B "%RUNNER_TEMP%\spirv-headers-build" -G Ninja ^
-            -DCMAKE_INSTALL_PREFIX="%RUNNER_TEMP%\spirv-headers" || exit /b 1
-          cmake --install "%RUNNER_TEMP%\spirv-headers-build" || exit /b 1
           git clone --depth 1 --branch %LLAMA_CPP_TAG% https://github.com/ggml-org/llama.cpp.git "%RUNNER_TEMP%\llama.cpp" || exit /b 1
           cmake -S "%RUNNER_TEMP%\llama.cpp" -B "%RUNNER_TEMP%\llama-build" -G Ninja ^
             -DCMAKE_BUILD_TYPE=Release ^
@@ -117,10 +123,11 @@ jobs:
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
           git clone https://github.com/k2-fsa/sherpa-onnx.git "%RUNNER_TEMP%\sherpa-onnx" || exit /b 1
           git -C "%RUNNER_TEMP%\sherpa-onnx" checkout %SHERPA_ONNX_COMMIT% || exit /b 1
-          cmake -S "%RUNNER_TEMP%\sherpa-onnx" -B "%RUNNER_TEMP%\sherpa-build" -G Ninja ^
+          cmake -S "%RUNNER_TEMP%\sherpa-onnx" -B "%RUNNER_TEMP%\sherpa-build" -G "Visual Studio 17 2022" -A x64 ^
             -DCMAKE_BUILD_TYPE=Release ^
             -DCMAKE_POLICY_DEFAULT_CMP0091=NEW ^
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
+            -DSHERPA_ONNX_USE_STATIC_CRT=ON ^
             -DBUILD_SHARED_LIBS=ON ^
             -DSHERPA_ONNX_ENABLE_C_API=ON ^
             -DSHERPA_ONNX_ENABLE_BINARY=OFF ^
@@ -131,10 +138,13 @@ jobs:
             -DSHERPA_ONNX_ENABLE_TESTS=OFF ^
             -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF ^
             -DCMAKE_INSTALL_PREFIX="%RUNNER_TEMP%\sherpa-install" || exit /b 1
-          cmake --build "%RUNNER_TEMP%\sherpa-build" --config Release --target install || exit /b 1
+          cmake --build "%RUNNER_TEMP%\sherpa-build" --config Release --target install -- /m:2 || exit /b 1
           mkdir "%RUNNER_TEMP%\onnx-dlls"
-          for /R "%RUNNER_TEMP%\sherpa-install" %%F in (*.dll) do copy /Y "%%F" "%RUNNER_TEMP%\onnx-dlls\" || exit /b 1
+          for /R "%RUNNER_TEMP%\sherpa-install" %%F in (*.dll) do (
+            copy /Y "%%F" "%RUNNER_TEMP%\onnx-dlls\" || exit /b 1
+          )
           if not exist "%RUNNER_TEMP%\onnx-dlls\sherpa-onnx-c-api.dll" exit /b 1
+          if not exist "%RUNNER_TEMP%\onnx-dlls\onnxruntime.dll" exit /b 1
           dir "%RUNNER_TEMP%\onnx-dlls"
 
       - name: Build Eqho.exe + portable zip + Inno Setup installer
