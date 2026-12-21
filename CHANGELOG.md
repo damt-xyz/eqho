@@ -1,5 +1,9 @@
 # Changelog
 
+## Android 0.2.0 (28) — 2026-12-21
+
+- Remember the writing system for each supported language and apply it to new dictation and audio transcripts.
+
 ## Android 0.2.0 (27) — 2026-12-21
 
 - Check phone memory when choosing a dictation language and again before downloading.

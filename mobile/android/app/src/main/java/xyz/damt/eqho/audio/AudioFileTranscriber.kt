@@ -272,7 +272,7 @@ class AudioFileTranscriber(
                     requestedLang = requestedLang
                 )
                 val mergedRaw = parts.joinToString(" ").trim()
-                val formatted = if (mergedRaw.isNotEmpty()) {
+                val normalized = if (mergedRaw.isNotEmpty()) {
                     EngineRuntimeManager.engine.formatTranscript(
                         rawText = mergedRaw,
                         language = effectiveLang,
@@ -284,6 +284,7 @@ class AudioFileTranscriber(
                     ""
                 }
 
+                val formatted = xyz.damt.eqho.script.scriptOutput(normalized, storedLang, settings.scriptChoices)
                 if (formatted.isEmpty()) {
                     _state.value = AudioFileTranscriptionState(
                         isTranscribing = false,

@@ -61,6 +61,7 @@
     <!-- EQ-H2B: Language tab (number and unit are joined with a non-breaking space) -->
     <string name="tab_language">Language</string>
     <string name="lt_label_language">Dictation language</string>
+    <string name="lt_label_script">Script</string>
     <string name="lt_label_quality">Quality</string>
     <string name="lt_label_downloaded">Downloaded</string>
     <string name="lt_quality_standard">Light</string>

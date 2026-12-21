@@ -365,6 +365,7 @@ class EqhoInputMethodService : InputMethodService(),
                                 modelPath = modelPath,
                                 modelKey = activeKey,
                                 languageCode = settings.selectedLanguageCode,
+                                scriptChoices = settings.scriptChoices,
                                 hasMicPermission = checkSelfPermission(android.Manifest.permission.RECORD_AUDIO) ==
                                         android.content.pm.PackageManager.PERMISSION_GRANTED,
                                 vadAutoStopEnabled = settings.vadAutoStopEnabled,

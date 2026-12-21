@@ -10,6 +10,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -279,6 +282,8 @@ fun LanguageTab(
             englishName = englishName,
             onClick = { showLanguageSheet = true }
         )
+
+        ScriptSelector(settings, onUpdateSettings)
 
         if (state.cards.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
@@ -744,6 +749,48 @@ private fun LanguageSheetRow(row: LanguageRow, isCurrent: Boolean, onSelect: () 
         }
         if (isCurrent) {
             PhIcon(glyph = PhosphorGlyph.CHECK_CIRCLE, tint = c.blue, size = 20.dp)
+        }
+    }
+}
+
+@Composable
+private fun ScriptSelector(
+    settings: EqhoSettings,
+    onUpdateSettings: ((EqhoSettings) -> EqhoSettings) -> Unit
+) {
+    val language = xyz.damt.eqho.script.scriptKey(settings.selectedLanguageCode)
+    val choices = xyz.damt.eqho.script.scriptOptions(language)
+    if (choices.isEmpty()) return
+    val current = xyz.damt.eqho.script.resolveScript(language, settings.scriptChoices)
+    val colors = languageTabColors()
+    val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    LanguageTabLabel(text = stringResource(R.string.lt_label_script))
+    BoxWithConstraints(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .border(1.dp, colors.hairline, RoundedCornerShape(12.dp))
+            .background(colors.surface).padding(3.dp).selectableGroup()
+    ) {
+        @Composable
+        fun segment(option: xyz.damt.eqho.script.ScriptOption, modifier: Modifier) {
+            val selected = option.id == current
+            Box(
+                modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
+                    .background(if (selected) colors.selected else colors.surface)
+                    .then(if (selected) Modifier.border(1.dp, colors.blue, RoundedCornerShape(9.dp)) else Modifier)
+                    .selectable(selected, role = Role.Button) {
+                        onUpdateSettings { it.copy(scriptChoices = it.scriptChoices + (language to option.id)) }
+                    }.padding(4.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(option.label, color = if (selected) colors.blue else colors.text,
+                    fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
+        }
+        if (maxWidth < 100.dp * choices.size.toFloat() * scale) {
+            Column { choices.forEach { segment(it, Modifier.fillMaxWidth()) } }
+        } else {
+            Row(Modifier.fillMaxWidth()) { choices.forEach { segment(it, Modifier.weight(1f)) } }
         }
     }
 }

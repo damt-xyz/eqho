@@ -344,6 +344,42 @@ class DictationSessionControllerTest {
     }
 
     @Test
+    fun scriptIsAppliedBeforeInsertionAndHistory() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        val controller = DictationSessionController(
+            audioCapture = audioCapture,
+            engine = engine,
+            textSink = textSink,
+            coroutineScope = this,
+            dispatcher = testDispatcher,
+            ensureModelLoaded = { path ->
+                engine.initEngine(path)
+                Result.success(Unit)
+            },
+            modelFileExists = { true }
+        )
+
+        engine.transcriptToReturn = "Што?"
+        var history = ""
+        controller.onTranscriptCommitted = { text, _, _, _, _ -> history = text }
+        textSink.beforeCursorText = ""
+        controller.startListening(
+            modelPath = "/path/to/model.bin",
+            modelKey = "base-q5",
+            languageCode = "mk",
+            scriptChoices = mapOf("mk" to "latin-casual"),
+            hasMicPermission = true
+        )
+        advanceUntilIdle()
+
+        controller.stopAndTranscribe()
+        advanceUntilIdle()
+
+        assertEquals("Shto?", textSink.committedText)
+        assertEquals(textSink.committedText, history)
+    }
+
+    @Test
     fun test4_undoLastInsertDeletesExactCountAndDisables() = runTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         val controller = DictationSessionController(

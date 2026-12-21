@@ -25,6 +25,7 @@ data class EqhoSettings(
     val activeModelKey: String = "",
     /** Last model chosen in the Audio tab's Model picker; blank = never chosen (use the default). */
     val transcribeModelKey: String = "",
+    val scriptChoices: Map<String, String> = emptyMap(),
     /** Last quality chosen for the dictation language (`light`/`high`); blank = the default. */
     val dictationQuality: String = "",
     val downloadedCards: Set<String> = emptySet(),
@@ -206,6 +207,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             recentLanguageCodes = recents,
             activeModelKey = activeModel,
             transcribeModelKey = transcribeModel,
+            scriptChoices = xyz.damt.eqho.script.readScripts { prefs.getString("script_$it", null) },
             dictationQuality = dictationQuality,
             downloadedCards = prefs.getStringSet("downloaded_cards", emptySet()).orEmpty().toSet(),
             startedDownloadedCards = prefs.getStringSet("started_downloaded_cards", emptySet()).orEmpty().toSet(),
@@ -273,6 +275,9 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             putString(KEY_RECENT_LANGUAGES, sanitized.recentLanguageCodes.joinToString(","))
             putString(KEY_ACTIVE_MODEL, sanitized.activeModelKey)
             putString(KEY_TRANSCRIBE_MODEL, sanitized.transcribeModelKey)
+            xyz.damt.eqho.script.writeScripts(sanitized.scriptChoices) { code, id ->
+                putString("script_$code", id)
+            }
             putQualities(sanitized)
             putBoolean("downloaded_cards_migrated", sanitized.downloadedCardsMigrated)
             putString(KEY_THEME_MODE, sanitized.themeMode.name)

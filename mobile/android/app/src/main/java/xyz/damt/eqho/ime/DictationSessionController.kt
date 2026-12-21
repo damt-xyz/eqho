@@ -256,7 +256,8 @@ class DictationSessionController(
         useGpu: Boolean = true,
         streamingClausesEnabled: Boolean = true,
         vadSilenceTimeoutMs: Long = DEFAULT_VAD_SILENCE_MS,
-        quotaReached: Boolean = false
+        quotaReached: Boolean = false,
+        scriptChoices: Map<String, String> = emptyMap()
     ) {
         val myListeningEpoch: Long
         val myRunEpoch: Long
@@ -418,13 +419,13 @@ class DictationSessionController(
                 return@launch
             }
 
+            // Recognition context must stay in the model's original script.
+            val rawClauses = mutableListOf<String>()
             for (clauseBytes in myClauseChannel) {
                 if (sessionRunEpoch != myRunEpoch) break
                 if (clauseBytes.isEmpty()) continue
 
-                val rollingPrompt = synchronized(clausesLock) {
-                    buildRollingPrompt(joinClauses(committedClauses))
-                }
+                val rollingPrompt = buildRollingPrompt(joinClauses(rawClauses))
 
                 val result = engine.transcribePcm16Le(
                     pcm16Le = clauseBytes,
@@ -439,7 +440,10 @@ class DictationSessionController(
                 if (result.isSuccess) {
                     val transcript = result.getOrThrow()
                     totalInferMs.addAndGet(transcript.durationMs.coerceAtLeast(0L))
-                    val clauseText = transcript.text.trim()
+                    val original = transcript.text.trim()
+                    if (original.isEmpty()) continue
+                    rawClauses.add(original)
+                    val clauseText = xyz.damt.eqho.script.scriptOutput(original, languageCode, scriptChoices)
                     if (clauseText.isNotEmpty()) {
                         val preview: String
                         var liveDeltaToInsert: String? = null
