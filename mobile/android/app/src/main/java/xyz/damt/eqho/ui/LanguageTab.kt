@@ -212,7 +212,7 @@ fun LanguageTab(
         onUpdateSettings { s ->
             val current = s.activeModelKey.ifBlank { recommendedModelKey }
             val next = if (blocked) null else nextActiveModelKey(current, option.modelKey, installedKeys, options)
-            val withQuality = s.copy(dictationQuality = option.quality.name,
+            val withQuality = s.copy(dictationQuality = option.quality.token,
                 downloadedCards = if (option.modelKey in installedKeys) s.downloadedCards + DownloadedCard(language, option.quality, option.modelKey).id else s.downloadedCards)
             if (next != null && next != current) withQuality.copy(activeModelKey = next) else withQuality
         }

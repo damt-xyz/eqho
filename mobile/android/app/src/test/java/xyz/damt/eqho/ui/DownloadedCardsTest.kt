@@ -15,7 +15,7 @@ class DownloadedCardsTest {
     }
     @Test fun migrationOnlyRegistersInstalledChoices() {
         assertTrue(migrateDownloadedCards(listOf("de"), available, emptySet()).isEmpty())
-        assertEquals(setOf("de|STANDARD"), migrateDownloadedCards(listOf("de"), available, setOf(key)))
+        assertEquals(setOf("de|light"), migrateDownloadedCards(listOf("de"), available, setOf(key)))
     }
     @Test fun malformedOrUnavailableChoicesNeverBecomeCards() {
         assertTrue(resolveDownloadedCards(setOf("de|INVALID", "bad", "en|HIGH"), available).isEmpty())
@@ -44,13 +44,13 @@ class DownloadedCardsTest {
     @Test fun pendingFailureAndCompletionFollowObservedDownloadLifecycle() {
         val pending = xyz.damt.eqho.data.EqhoSettings(downloadedCardsMigrated = true, pendingDownloadedCards = setOf("de|STANDARD"))
         val stale = reconcileDownloadedCards(pending, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.FAILED))
-        assertEquals(pending, stale)
+        assertEquals(pending.copy(pendingDownloadedCards = setOf("de|light")), stale)
         val started = reconcileDownloadedCards(stale, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.QUEUED))
         val failed = reconcileDownloadedCards(started, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.FAILED))
         assertTrue(failed.pendingDownloadedCards.isEmpty())
         assertTrue(failed.downloadedCards.isEmpty())
         val completed = reconcileDownloadedCards(started, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.INSTALLED))
-        assertEquals(setOf("de|STANDARD"), completed.downloadedCards)
+        assertEquals(setOf("de|light"), completed.downloadedCards)
         assertTrue(completed.pendingDownloadedCards.isEmpty())
     }
 }

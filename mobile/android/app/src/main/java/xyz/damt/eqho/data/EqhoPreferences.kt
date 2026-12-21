@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import xyz.damt.eqho.ui.DictationQuality
 
 enum class ThemeMode {
     SYSTEM,
@@ -24,7 +25,7 @@ data class EqhoSettings(
     val activeModelKey: String = "",
     /** Last model chosen in the Audio tab's Model picker; blank = never chosen (use the default). */
     val transcribeModelKey: String = "",
-    /** Last quality chosen for the dictation language (`STANDARD`/`HIGH`); blank = the default. */
+    /** Last quality chosen for the dictation language (`light`/`high`); blank = the default. */
     val dictationQuality: String = "",
     val downloadedCards: Set<String> = emptySet(),
     val downloadedCardsMigrated: Boolean = false,
@@ -69,9 +70,23 @@ fun onnxModelsRootDir(context: Context): File = EqhoPreferencesStore.onnxModelsR
 fun onnxModelDir(context: Context, modelKey: String): File =
     EqhoPreferencesStore.onnxModelDir(context, modelKey)
 
-class EqhoPreferencesStore(context: Context) {
-    private val prefs: SharedPreferences =
+internal fun Set<String>.canonicalCardIds(): Set<String> = mapTo(linkedSetOf()) { id ->
+    val language = id.substringBefore('|')
+    val quality = DictationQuality.fromToken(id.substringAfter('|', ""))
+    if (language.isBlank() || quality == null) id else "$language|${quality.token}"
+}
+
+internal fun EqhoSettings.canonicalQualities(): EqhoSettings = copy(
+    dictationQuality = DictationQuality.fromToken(dictationQuality)?.token ?: dictationQuality,
+    downloadedCards = downloadedCards.canonicalCardIds(),
+    pendingDownloadedCards = pendingDownloadedCards.canonicalCardIds(),
+    startedDownloadedCards = startedDownloadedCards.canonicalCardIds()
+)
+
+class EqhoPreferencesStore internal constructor(private val prefs: SharedPreferences) {
+    constructor(context: Context) : this(
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+    )
 
     private val _settings = MutableStateFlow(readFromPrefs())
     val settings: StateFlow<EqhoSettings> = _settings.asStateFlow()
@@ -186,7 +201,7 @@ class EqhoPreferencesStore(context: Context) {
             ""
         }
 
-        return EqhoSettings(
+        val raw = EqhoSettings(
             selectedLanguageCode = selectedLang,
             recentLanguageCodes = recents,
             activeModelKey = activeModel,
@@ -216,12 +231,26 @@ class EqhoPreferencesStore(context: Context) {
             analyticsEnabled = analyticsEnabled,
             analyticsDistinctId = analyticsDistinctId
         )
+        val canonical = raw.canonicalQualities()
+        // Upgrade on first read without rewriting unrelated settings or triggering a listener loop.
+        if (canonical != raw) prefs.edit().apply {
+            putQualities(canonical)
+            apply()
+        }
+        return canonical
+    }
+
+    private fun SharedPreferences.Editor.putQualities(settings: EqhoSettings) {
+        putString(KEY_DICTATION_QUALITY, settings.dictationQuality)
+        putStringSet("downloaded_cards", settings.downloadedCards)
+        putStringSet("pending_downloaded_cards", settings.pendingDownloadedCards)
+        putStringSet("started_downloaded_cards", settings.startedDownloadedCards)
     }
 
     @Synchronized
     fun updateSettings(transform: (EqhoSettings) -> EqhoSettings) {
         val current = _settings.value
-        val candidate = transform(current)
+        val candidate = transform(current).canonicalQualities()
 
         // Strict invariant: when analyticsEnabled is false, analyticsDistinctId is always cleared!
         val sanitizedAnalyticsDistinctId = if (candidate.analyticsEnabled) {
@@ -244,10 +273,7 @@ class EqhoPreferencesStore(context: Context) {
             putString(KEY_RECENT_LANGUAGES, sanitized.recentLanguageCodes.joinToString(","))
             putString(KEY_ACTIVE_MODEL, sanitized.activeModelKey)
             putString(KEY_TRANSCRIBE_MODEL, sanitized.transcribeModelKey)
-            putString(KEY_DICTATION_QUALITY, sanitized.dictationQuality)
-            putStringSet("downloaded_cards", sanitized.downloadedCards)
-            putStringSet("pending_downloaded_cards", sanitized.pendingDownloadedCards)
-            putStringSet("started_downloaded_cards", sanitized.startedDownloadedCards)
+            putQualities(sanitized)
             putBoolean("downloaded_cards_migrated", sanitized.downloadedCardsMigrated)
             putString(KEY_THEME_MODE, sanitized.themeMode.name)
             putString(KEY_TRIGGER_MODE, sanitized.triggerMode.name)

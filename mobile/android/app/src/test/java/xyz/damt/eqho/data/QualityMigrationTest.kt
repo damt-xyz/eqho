@@ -1,0 +1,74 @@
+package xyz.damt.eqho.data
+
+import android.content.SharedPreferences
+import java.lang.reflect.Proxy
+import org.junit.Assert.*
+import org.junit.Test
+import xyz.damt.eqho.models.ModelDownloadStatus
+import xyz.damt.eqho.ui.*
+
+class QualityMigrationTest {
+    private val values = mutableMapOf<String, Any>()
+    private var writes = 0
+
+    // Exercise the production store on the JVM with an in-memory SharedPreferences backend.
+    private val prefs = Proxy.newProxyInstance(
+        javaClass.classLoader, arrayOf(SharedPreferences::class.java, SharedPreferences.Editor::class.java)
+    ) { proxy, method, args ->
+        when {
+            method.name == "edit" -> proxy
+            method.name.startsWith("get") -> values[args!![0] as String] ?: args[1]
+            method.name.startsWith("put") -> {
+                values[args!![0] as String] = args[1]!!
+                proxy
+            }
+            method.name == "apply" -> { writes++; null }
+            method.name.endsWith("Listener") -> null
+            else -> error(method.name)
+        }
+    } as SharedPreferences
+
+    @Test fun firstOpenMigratesOnceAndSharedOwnershipSurvivesRemoval() {
+        val old = mutableSetOf("de|STANDARD", "de|fast", "de|light", "fr|Fast", "en|HIGH", "xx|Future")
+        values["downloaded_cards"] = old
+        values["pending_downloaded_cards"] = setOf("pt|Standard", "pt|FAST")
+        values["started_downloaded_cards"] = setOf("pt|fAsT")
+        values["dictation_quality"] = "STANDARD"
+        values["downloaded_cards_migrated"] = true
+        val key = "parakeet-tdt-v3"
+        values["active_model_key"] = key
+        EqhoPreferencesStore(prefs).close()
+        assertEquals(1, writes)
+        assertEquals(6, old.size)
+        assertEquals("light", values["dictation_quality"])
+        assertEquals(setOf("de|light", "fr|light", "en|high", "xx|Future"), values["downloaded_cards"])
+        assertEquals(setOf("pt|light"), values["pending_downloaded_cards"])
+        assertEquals(setOf("pt|light"), values["started_downloaded_cards"])
+
+        val store = EqhoPreferencesStore(prefs)
+        assertEquals(1, writes)
+        val current = store.settings.value
+        assertTrue(current.downloadedCardsMigrated)
+        assertEquals(key, current.activeModelKey)
+        val cards = resolveDownloadedCards(current.downloadedCards, listOf(key))
+        val german = cards.single { it.language == "de" }
+        assertFalse(lastDownloadOwner(german, cards))
+        store.updateSettings { it.copy(downloadedCards = it.downloadedCards - german.id) }
+        assertEquals(setOf("fr|light", "en|high", "xx|Future"), values["downloaded_cards"])
+        store.updateSettings { reconcileDownloadedCards(it, listOf(key), mapOf(key to ModelDownloadStatus.CANCELLED)) }
+        assertTrue(store.settings.value.pendingDownloadedCards.isEmpty())
+        assertTrue(store.settings.value.startedDownloadedCards.isEmpty())
+        assertEquals(key, store.settings.value.activeModelKey)
+        store.close()
+    }
+
+    @Test fun updatesRoundTripLegacyHighAutoAndUnknownChoices() {
+        val store = EqhoPreferencesStore(prefs)
+        for ((input, expected) in listOf("HIGH" to "high", "fAsT" to "light", "" to "", "Future" to "Future")) {
+            store.updateSettings { it.copy(dictationQuality = input) }
+            assertEquals(expected, store.settings.value.dictationQuality)
+            assertEquals(expected, values["dictation_quality"])
+        }
+        store.close()
+    }
+}

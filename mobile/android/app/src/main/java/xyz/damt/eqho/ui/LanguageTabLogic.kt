@@ -240,7 +240,7 @@ fun chosenOptionFor(
 ): QualityOption? {
     val options = qualityOptionsForLanguage(languageCode, 0L, availableModelKeys)
     if (options.isEmpty()) return null
-    val asked = DictationQuality.entries.firstOrNull { it.name == storedQuality.trim().uppercase(Locale.ROOT) }
+    val asked = DictationQuality.fromToken(storedQuality)
     options.firstOrNull { it.quality == asked }?.let { return it }
     val default = defaultQualityForLanguage(languageCode, soldMemoryMb, availableModelKeys)
     val defaultOption = options.firstOrNull { it.quality == default } ?: options.first()

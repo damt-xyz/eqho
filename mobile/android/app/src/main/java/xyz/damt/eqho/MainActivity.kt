@@ -290,7 +290,7 @@ class MainActivity : ComponentActivity() {
             phone = readPhoneProfile(deviceRamMb)
         )?.let { switch ->
             preferencesStore.updateSettings {
-                it.copy(activeModelKey = switch.modelKey, dictationQuality = switch.quality.name)
+                it.copy(activeModelKey = switch.modelKey, dictationQuality = switch.quality.token)
             }
         }
 
@@ -410,7 +410,7 @@ class MainActivity : ComponentActivity() {
                             preferencesStore.updateSelectedLanguage(code)
                             val option = xyz.damt.eqho.ui.chosenOptionFor(code, "", deviceRamMb, stableModels.map { it.key })
                             if (option != null && stableModels.firstOrNull { it.key == option.modelKey }?.let { modelDownloadManager.isModelInstalled(it) } == true) {
-                                preferencesStore.updateSettings { current -> current.copy(dictationQuality = option.quality.name,
+                                preferencesStore.updateSettings { current -> current.copy(dictationQuality = option.quality.token,
                                     downloadedCards = current.downloadedCards + xyz.damt.eqho.ui.DownloadedCard(code, option.quality, option.modelKey).id) }
                             }
                         },
@@ -418,7 +418,7 @@ class MainActivity : ComponentActivity() {
                             applySettingsAndPrewarm(deviceRamMb) { current ->
                                 val option = xyz.damt.eqho.ui.qualityOptionsForLanguage(current.selectedLanguageCode, 0L, stableModels.map { it.key }).firstOrNull { it.modelKey == key }
                                 val id = option?.let { xyz.damt.eqho.ui.DownloadedCard(current.selectedLanguageCode, it.quality, key).id }
-                                current.copy(activeModelKey = key, dictationQuality = option?.quality?.name.orEmpty(),
+                                current.copy(activeModelKey = key, dictationQuality = option?.quality?.token.orEmpty(),
                                     downloadedCards = if (id != null && stableModels.firstOrNull { it.key == key }?.let { modelDownloadManager.isModelInstalled(it) } == true) current.downloadedCards + id else current.downloadedCards)
                             }
                         },
@@ -478,7 +478,7 @@ class MainActivity : ComponentActivity() {
                             preferencesStore.updateSelectedLanguage(code)
                             val option = xyz.damt.eqho.ui.chosenOptionFor(code, "", deviceRamMb, stableModels.map { it.key })
                             if (option != null && stableModels.firstOrNull { it.key == option.modelKey }?.let { modelDownloadManager.isModelInstalled(it) } == true) {
-                                preferencesStore.updateSettings { current -> current.copy(dictationQuality = option.quality.name,
+                                preferencesStore.updateSettings { current -> current.copy(dictationQuality = option.quality.token,
                                     downloadedCards = current.downloadedCards + xyz.damt.eqho.ui.DownloadedCard(code, option.quality, option.modelKey).id) }
                             }
                         },

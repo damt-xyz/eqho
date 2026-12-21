@@ -63,13 +63,15 @@ class LanguageTabLogicTest {
         assertTrue(labels("ja").isEmpty())
         assertTrue(labels("zz", listOf(mini)).isEmpty())
         assertEquals(flash, chosenOptionFor("en", "STANDARD", 8192L, allKeys)?.modelKey)
+        assertEquals(flash, chosenOptionFor("en", "light", 8192L, allKeys)?.modelKey)
+        assertEquals(flash, chosenOptionFor("en", "FaSt", 8192L, allKeys)?.modelKey)
         assertEquals(turboEn, chosenOptionFor("en", "HIGH", 8192L, allKeys)?.modelKey)
     }
 
     @Test
     fun downloadedTitlesAndDiagnosticsKeepFullNamesAndHideModelKeys() {
         val card = resolveDownloadedCards(setOf("pt|STANDARD"), allKeys).single()
-        assertEquals("pt|STANDARD", card.id)
+        assertEquals("pt|light", card.id)
         assertEquals("Portuguese, Light", card.title)
         assertEquals("European languages, Light", installedModelLabel(card.modelKey))
         assertEquals("Light and High quality are ready", diagnosticPresentation("$turboEu and $turboEn are ready"))

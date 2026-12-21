@@ -1,17 +1,20 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.data.canonicalCardIds
+import xyz.damt.eqho.data.canonicalQualities
+
 /** Persisted ownership is independent of the shared files. */
 data class DownloadedCard(val language: String, val quality: DictationQuality, val modelKey: String) {
-    val id: String get() = "$language|${quality.name}"
+    val id: String get() = "$language|${quality.token}"
     val title: String get() = "${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language] ?: language}, ${qualityLabel(quality)}"
 }
 
 fun qualityLabel(quality: DictationQuality): String = if (quality == DictationQuality.HIGH) "High quality" else "Light"
 
-fun resolveDownloadedCards(ids: Set<String>, available: List<String>): List<DownloadedCard> = ids.mapNotNull { id ->
+fun resolveDownloadedCards(ids: Set<String>, available: List<String>): List<DownloadedCard> = ids.canonicalCardIds().mapNotNull { id ->
     val parts = id.split('|')
     if (parts.size != 2) return@mapNotNull null
-    val quality = DictationQuality.entries.firstOrNull { it.name == parts[1] } ?: return@mapNotNull null
+    val quality = DictationQuality.fromToken(parts[1]) ?: return@mapNotNull null
     qualityOptionsForLanguage(parts[0], 0L, available).firstOrNull { it.quality == quality }
         ?.let { DownloadedCard(parts[0], quality, it.modelKey) }
 }
@@ -30,9 +33,9 @@ fun qualityForModel(key: String): String = if (key == xyz.damt.eqho.engine.Sherp
 fun ownedSelectionMissing(settings: xyz.damt.eqho.data.EqhoSettings, available: List<String>, resolvedKey: String? = null): Boolean {
     val options = qualityOptionsForLanguage(settings.selectedLanguageCode, 0L, available)
     val quality = options.firstOrNull { it.modelKey == resolvedKey }?.quality
-        ?: options.firstOrNull { it.quality.name == settings.dictationQuality }?.quality
+        ?: options.firstOrNull { it.quality == DictationQuality.fromToken(settings.dictationQuality) }?.quality
         ?: options.firstOrNull()?.quality ?: return false
-    return "${settings.selectedLanguageCode}|${quality.name}" !in settings.downloadedCards
+    return "${settings.selectedLanguageCode}|${quality.token}" !in settings.downloadedCards.canonicalCardIds()
 }
 
 fun reconcileDownloadedCards(
@@ -40,19 +43,20 @@ fun reconcileDownloadedCards(
     available: List<String>,
     statuses: Map<String, xyz.damt.eqho.models.ModelDownloadStatus>
 ): xyz.damt.eqho.data.EqhoSettings {
-    if (statuses.isEmpty()) return settings
+    val canonical = settings.canonicalQualities()
+    if (statuses.isEmpty()) return canonical
     val installed = statuses.filterValues { it == xyz.damt.eqho.models.ModelDownloadStatus.INSTALLED }.keys
-    val pending = resolveDownloadedCards(settings.pendingDownloadedCards, available)
-    val started = settings.startedDownloadedCards + pending.filter {
+    val pending = resolveDownloadedCards(canonical.pendingDownloadedCards, available)
+    val started = canonical.startedDownloadedCards + pending.filter {
         statuses[it.modelKey] in listOf(xyz.damt.eqho.models.ModelDownloadStatus.QUEUED, xyz.damt.eqho.models.ModelDownloadStatus.DOWNLOADING)
     }.map { it.id }
     val complete = pending.filter { it.modelKey in installed }.map { it.id }.toSet()
     val ended = pending.filter { it.id in started && statuses[it.modelKey] in listOf(
         xyz.damt.eqho.models.ModelDownloadStatus.FAILED, xyz.damt.eqho.models.ModelDownloadStatus.CANCELLED)
     }.map { it.id }.toSet()
-    return settings.copy(downloadedCardsMigrated = true,
-        downloadedCards = settings.downloadedCards + complete + if (settings.downloadedCardsMigrated) emptySet() else
-            migrateDownloadedCards(listOf(settings.selectedLanguageCode), available, installed),
-        pendingDownloadedCards = settings.pendingDownloadedCards - complete - ended,
+    return canonical.copy(downloadedCardsMigrated = true,
+        downloadedCards = canonical.downloadedCards + complete + if (canonical.downloadedCardsMigrated) emptySet() else
+            migrateDownloadedCards(listOf(canonical.selectedLanguageCode), available, installed),
+        pendingDownloadedCards = canonical.pendingDownloadedCards - complete - ended,
         startedDownloadedCards = started - complete - ended)
 }

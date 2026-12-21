@@ -15,9 +15,17 @@ import java.util.Locale
  * F-Droid `--no-sherpa`) is never offered; `deviceRamMb <= 0` means unknown
  * RAM and counts as fitting.
  */
-enum class DictationQuality {
-    STANDARD,
-    HIGH
+enum class DictationQuality(val token: String) {
+    STANDARD("light"),
+    HIGH("high");
+
+    companion object {
+        fun fromToken(value: String): DictationQuality? = when (value.trim().lowercase(Locale.ROOT)) {
+            "standard", "fast", STANDARD.token -> STANDARD
+            HIGH.token -> HIGH
+            else -> null
+        }
+    }
 }
 
 data class QualityOption(
