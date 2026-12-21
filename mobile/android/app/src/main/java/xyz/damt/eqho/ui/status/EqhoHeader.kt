@@ -14,10 +14,12 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -40,11 +42,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
@@ -54,15 +59,64 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import xyz.damt.eqho.theme.LocalEqhoColors
+import xyz.damt.eqho.ui.EqhoCloseIcon
 import xyz.damt.eqho.ui.EqhoMoonIcon
 import xyz.damt.eqho.ui.EqhoSettingsGearIcon
 import xyz.damt.eqho.ui.EqhoSunIcon
+
+/**
+ * Geometry and window behavior for [StatusDot] and [StatusPopup].
+ * Single source of truth shared between the composables and unit tests.
+ */
+internal object StatusPopupLayoutSpec {
+    val statusDotTouchTarget: Dp = 48.dp
+    val statusDotSize: Dp = 10.dp
+    val closeButtonTouchTarget: Dp = 48.dp
+    val closeIconSize: Dp = 16.dp
+    val contentHorizontalPadding: Dp = 16.dp
+    val closeButtonTextEndPadding: Dp = 32.dp
+    val actionMinHeight: Dp = 48.dp
+
+    val minWidth: Dp = 256.dp
+    val maxWidth: Dp = 304.dp
+    val cornerRadius: Dp = 12.dp
+
+    val cardShiftLeft: Dp = 64.dp
+    val shadowHorizontalInset: Dp = 12.dp
+    val shadowBottomInset: Dp = 14.dp
+    val darkShadowElevation: Dp = 6.dp
+    const val darkShadowAmbientAlpha: Float = 1f
+    const val darkShadowSpotAlpha: Float = 1f
+    val lightShadowElevation: Dp = 4.dp
+    const val lightShadowAmbientAlpha: Float = 0.50f
+    const val lightShadowSpotAlpha: Float = 0.65f
+
+    val arrowWidth: Dp = 12.dp
+    val arrowHeight: Dp = 6.dp
+    val arrowOverlap: Dp = 1.5.dp
+    val arrowCanvasHeight: Dp = arrowHeight + arrowOverlap
+
+    val popupOffsetX: Dp = -(cardShiftLeft + shadowHorizontalInset)
+    val popupOffsetY: Dp = 50.dp
+
+    val statusDotCenterX: Dp = statusDotSize / 2
+    val arrowLeft: Dp = -popupOffsetX + statusDotCenterX - arrowWidth / 2
+
+    val maxTotalWidthWithShadow: Dp = maxWidth + shadowHorizontalInset * 2
+
+    fun popupProperties(): PopupProperties = PopupProperties(
+        focusable = true,
+        dismissOnBackPress = true,
+        dismissOnClickOutside = true
+    )
+}
 
 /**
  * Shared main header (android redesign spec, section 1):
@@ -118,6 +172,7 @@ fun EqhoHeader(
                     motionAllowed = motionAllowed,
                     popupVisible = popupVisible,
                     onTogglePopup = { popupVisible = !popupVisible },
+                    onDismissPopup = { popupVisible = false },
                     onAction = onStatusAction
                 )
             }
@@ -192,6 +247,7 @@ private fun StatusDot(
     motionAllowed: Boolean,
     popupVisible: Boolean,
     onTogglePopup: () -> Unit,
+    onDismissPopup: () -> Unit,
     onAction: (() -> Unit)?
 ) {
     val colors = LocalEqhoColors.current
@@ -199,8 +255,12 @@ private fun StatusDot(
 
     Box(
         modifier = Modifier
-            .size(48.dp)
-            .clickable(onClick = onTogglePopup)
+            .size(StatusPopupLayoutSpec.statusDotTouchTarget)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = onTogglePopup
+            )
             .semantics {
                 contentDescription = spokenLabel
                 role = Role.Button
@@ -214,7 +274,7 @@ private fun StatusDot(
             is EqhoStatus.SetupNeeded -> {
                 Box(
                     modifier = Modifier
-                        .size(10.dp)
+                        .size(StatusPopupLayoutSpec.statusDotSize)
                         .clip(CircleShape)
                         .border(1.5.dp, colors.textSubtle, CircleShape)
                 )
@@ -226,7 +286,7 @@ private fun StatusDot(
             StatusPopup(
                 status = status,
                 onAction = onAction,
-                onDismiss = onTogglePopup
+                onDismiss = onDismissPopup
             )
         }
     }
@@ -234,10 +294,10 @@ private fun StatusDot(
 
 /** Solid 10 dp dot in [accent]. */
 @Composable
-private fun SolidDot(accent: androidx.compose.ui.graphics.Color) {
+private fun SolidDot(accent: Color) {
     Box(
         modifier = Modifier
-            .size(10.dp)
+            .size(StatusPopupLayoutSpec.statusDotSize)
             .clip(CircleShape)
             .background(accent)
     )
@@ -262,7 +322,7 @@ private fun ListeningDot(motionAllowed: Boolean) {
     }
     Box(
         modifier = Modifier
-            .size(10.dp)
+            .size(StatusPopupLayoutSpec.statusDotSize)
             .drawBehind {
                 // Halo rings extend past the 10 dp dot bounds (no clipping above).
                 val core = size.minDimension / 2f
@@ -308,7 +368,7 @@ private fun WorkingDot(motionAllowed: Boolean) {
     } else {
         0f
     }
-    Canvas(modifier = Modifier.size(10.dp)) {
+    Canvas(modifier = Modifier.size(StatusPopupLayoutSpec.statusDotSize)) {
         val stroke = 2.dp.toPx()
         val inset = stroke / 2f
         drawArc(
@@ -323,7 +383,7 @@ private fun WorkingDot(motionAllowed: Boolean) {
     }
 }
 
-/** Small popup (arrow up, surfaceTertiary): bold line + muted line + optional link action. */
+/** Status popup (arrow up, surfaceTertiary): title + close button, detail text, and optional action. */
 @Composable
 private fun StatusPopup(
     status: EqhoStatus,
@@ -332,6 +392,7 @@ private fun StatusPopup(
 ) {
     val colors = LocalEqhoColors.current
     val density = LocalDensity.current
+    val popupShape = RoundedCornerShape(StatusPopupLayoutSpec.cornerRadius)
     val actionLabel = when (status) {
         is EqhoStatus.SetupNeeded -> "Finish setup >"
         is EqhoStatus.Problem -> status.actionLabel + " >"
@@ -341,64 +402,164 @@ private fun StatusPopup(
     Popup(
         alignment = Alignment.TopStart,
         offset = IntOffset(
-            x = with(density) { (-44.dp).roundToPx() },
-            y = with(density) { 52.dp.roundToPx() }
+            x = with(density) { StatusPopupLayoutSpec.popupOffsetX.roundToPx() },
+            y = with(density) { StatusPopupLayoutSpec.popupOffsetY.roundToPx() }
         ),
         onDismissRequest = onDismiss,
-        properties = PopupProperties(focusable = true)
+        properties = StatusPopupLayoutSpec.popupProperties()
     ) {
         Box {
             Surface(
                 color = colors.surfaceTertiary,
-                shape = RoundedCornerShape(10.dp),
+                shape = popupShape,
                 border = BorderStroke(1.dp, colors.border),
-                shadowElevation = 8.dp,
-                modifier = Modifier.padding(top = 5.dp)
+                shadowElevation = 0.dp,
+                modifier = Modifier
+                    .padding(
+                        start = StatusPopupLayoutSpec.shadowHorizontalInset,
+                        end = StatusPopupLayoutSpec.shadowHorizontalInset,
+                        top = StatusPopupLayoutSpec.arrowHeight,
+                        bottom = StatusPopupLayoutSpec.shadowBottomInset
+                    )
+                    .widthIn(
+                        min = StatusPopupLayoutSpec.minWidth,
+                        max = StatusPopupLayoutSpec.maxWidth
+                    )
+                    .shadow(
+                        elevation = if (colors.isDark) {
+                            StatusPopupLayoutSpec.darkShadowElevation
+                        } else {
+                            StatusPopupLayoutSpec.lightShadowElevation
+                        },
+                        shape = popupShape,
+                        clip = false,
+                        ambientColor = Color.Black.copy(
+                            alpha = if (colors.isDark) {
+                                StatusPopupLayoutSpec.darkShadowAmbientAlpha
+                            } else {
+                                StatusPopupLayoutSpec.lightShadowAmbientAlpha
+                            }
+                        ),
+                        spotColor = Color.Black.copy(
+                            alpha = if (colors.isDark) {
+                                StatusPopupLayoutSpec.darkShadowSpotAlpha
+                            } else {
+                                StatusPopupLayoutSpec.lightShadowSpotAlpha
+                            }
+                        )
+                    )
             ) {
-                Column(
-                    modifier = Modifier
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
-                        .widthIn(min = 190.dp)
-                ) {
-                    Text(
-                        text = eqhoStatusPopupTitle(status),
-                        color = colors.text,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Text(
-                        text = eqhoStatusPopupDetail(status),
-                        color = colors.textMuted,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-                    if (actionLabel != null && onAction != null) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(
+                                start = StatusPopupLayoutSpec.contentHorizontalPadding,
+                                top = 14.dp,
+                                end = StatusPopupLayoutSpec.contentHorizontalPadding,
+                                bottom = if (actionLabel != null && onAction != null) 6.dp else 14.dp
+                            )
+                    ) {
                         Text(
-                            text = actionLabel,
-                            color = colors.accentLine,
-                            fontSize = 12.5.sp,
+                            text = eqhoStatusPopupTitle(status),
+                            color = colors.text,
+                            fontSize = 15.sp,
+                            lineHeight = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier
-                                .padding(top = 2.dp)
-                                .heightIn(min = 48.dp)
-                                .clickable(role = Role.Button) {
-                                    onDismiss()
-                                    onAction()
-                                }
-                                .wrapContentHeight(Alignment.CenterVertically)
+                                .fillMaxWidth()
+                                .padding(end = StatusPopupLayoutSpec.closeButtonTextEndPadding)
+                        )
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Text(
+                            text = eqhoStatusPopupDetail(status),
+                            color = colors.textMuted,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(end = StatusPopupLayoutSpec.closeButtonTextEndPadding)
+                        )
+                        if (actionLabel != null && onAction != null) {
+                            Text(
+                                text = actionLabel,
+                                color = colors.accentLine,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier
+                                    .padding(top = 4.dp)
+                                    .heightIn(min = StatusPopupLayoutSpec.actionMinHeight)
+                                    .clickable(role = Role.Button) {
+                                        onDismiss()
+                                        onAction()
+                                    }
+                                    .wrapContentHeight(Alignment.CenterVertically)
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .size(StatusPopupLayoutSpec.closeButtonTouchTarget)
+                            .clip(CircleShape)
+                            .clickable(onClick = onDismiss)
+                            .semantics {
+                                contentDescription = "Close"
+                                role = Role.Button
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EqhoCloseIcon(
+                            tint = colors.textMuted,
+                            size = StatusPopupLayoutSpec.closeIconSize
                         )
                     }
                 }
             }
-            // Arrow up: rotated square whose lower half hides behind the popup surface.
-            Box(
+
+            // Upward pointer arrow aligned with the 10 dp status dot center; its fill extends
+            // 1.5 dp into the card top to cover the 1 dp card top border beneath the arrow,
+            // while only the two angled upper sides are stroked.
+            Canvas(
                 modifier = Modifier
-                    .offset(x = 44.dp)
-                    .size(10.dp)
-                    .rotate(45f)
-                    .background(colors.surfaceTertiary)
-                    .border(1.dp, colors.border)
-            )
+                    .offset(x = StatusPopupLayoutSpec.arrowLeft, y = 0.dp)
+                    .size(
+                        width = StatusPopupLayoutSpec.arrowWidth,
+                        height = StatusPopupLayoutSpec.arrowCanvasHeight
+                    )
+            ) {
+                val w = size.width
+                val h = size.height
+                val arrowH = StatusPopupLayoutSpec.arrowHeight.toPx()
+                val strokePx = 1.dp.toPx()
+                val halfStroke = strokePx / 2f
+
+                val fillPath = Path().apply {
+                    moveTo(w / 2f, halfStroke)
+                    lineTo(w, arrowH + halfStroke)
+                    lineTo(w, h)
+                    lineTo(0f, h)
+                    lineTo(0f, arrowH + halfStroke)
+                    close()
+                }
+                drawPath(path = fillPath, color = colors.surfaceTertiary)
+
+                val strokePath = Path().apply {
+                    moveTo(0f, arrowH + halfStroke)
+                    lineTo(w / 2f, halfStroke)
+                    lineTo(w, arrowH + halfStroke)
+                }
+                drawPath(
+                    path = strokePath,
+                    color = colors.border,
+                    style = Stroke(
+                        width = strokePx,
+                        cap = StrokeCap.Round,
+                        join = StrokeJoin.Round
+                    )
+                )
+            }
         }
     }
 }

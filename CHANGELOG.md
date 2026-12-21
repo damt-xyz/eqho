@@ -1,5 +1,9 @@
 # Changelog
 
+## Android 0.2.0 (30) — 2026-12-21
+
+- Enlarge the header status popup with a top-right close button and a subtle shadow, and remove the gray pressed box on the status dot.
+
 ## Android 0.2.0 (29) — 2026-12-21
 
 - Show a feather for Light and a diamond for High quality on Language cards and in the Downloaded list.
