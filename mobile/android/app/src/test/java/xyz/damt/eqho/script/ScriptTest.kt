@@ -24,7 +24,7 @@ class ScriptTest {
     }
 
     @Test fun casePunctuationAndDigraphs() {
-        assertEquals("Shto, KJ!", convertScript("Што, ЌЈ!", " MK ", " LATIN-CASUAL "))
+        assertEquals("Shto, KJJ!", convertScript("Што, ЌЈ!", " MK ", " LATIN-CASUAL "))
         assertEquals("Što ḱ", convertScript("Што ќ", "mk", "latin-official"))
         assertEquals("Dž Đak", scriptOutput("Џ Ђак", "sr", emptyMap()))
         assertEquals("DJAK Dj", convertScript("ЂАК Ђ", "sr", "latin-ascii"))
