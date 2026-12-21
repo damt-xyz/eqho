@@ -32,12 +32,19 @@ class ScriptTest {
             convertScript("Lj nj dž injekcija konjugacija nadživeti podžanr tanjug", "sr", "cyrillic"))
         assertEquals("SHCHUKA", convertScript("ЩУКА", "ru", "latin-casual"))
         assertEquals("Ŝʺʹ", convertScript("Щъь", "ru", "latin-iso"))
-        assertEquals("Kyyiv", convertScript("Київ", "uk", "latin-casual"))
+        assertEquals("Kyiv", convertScript("Київ", "uk", "latin-casual"))
         assertEquals("Kyjiv", convertScript("Київ", "uk", "latin-iso"))
         assertEquals("Shtastie", convertScript("Щастие", "bg", "latin-casual"))
         assertEquals("Štă", convertScript("Щъ", "bg", "latin-iso"))
         assertEquals("Gk ou Ks us", convertScript("Γγ ού Ξ υς", "el", "latin-casual"))
         assertEquals("OU X ys", convertScript("ΟΥ Ξ υς", "el", "latin-iso"))
+    }
+
+    @Test fun ukrainianCasualUsesPreviousUnicodeLetter() {
+        assertEquals("Yizha, yi! Yi YIZHA KYIV", convertScript("Їжа, ї! Ї ЇЖА КИЇВ", "uk", "latin-casual"))
+        assertEquals("ai ii yii bI", convertScript("аї ії її бЇ", "uk", "latin-casual"))
+        assertEquals("𐐀i 😀yi 2yi-yi", convertScript("𐐀ї 😀ї 2ї-ї", "uk", "latin-casual"))
+        assertEquals("Ji aji", convertScript("Ї аї", "uk", "latin-iso"))
     }
 
     @Test fun audioLanguageAndSupplementaryScalars() {

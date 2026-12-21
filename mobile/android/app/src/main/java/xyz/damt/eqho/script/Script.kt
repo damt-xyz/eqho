@@ -50,7 +50,7 @@ fun convertScript(text: String, language: String, scriptId: String): String {
             else -> return text
         }
     }
-    val latin = transliterate(text, table, code == "el")
+    val latin = transliterate(text, table, greek = code == "el", ukCasual = code == "uk" && casualLatin)
     return if (id == "latin-ascii") serbianAscii(latin) else latin
 }
 
@@ -71,7 +71,7 @@ private fun greekBase(c: Char) = when (c) {
 private val greekPairs = mapOf("ου" to "ou", "αι" to "ai", "ει" to "ei", "οι" to "oi",
     "μπ" to "mp", "ντ" to "nt", "γκ" to "gk", "γγ" to "gk")
 
-private fun transliterate(text: String, table: Map<Char, String>, greek: Boolean) = buildString {
+private fun transliterate(text: String, table: Map<Char, String>, greek: Boolean, ukCasual: Boolean) = buildString {
     var i = 0
     while (i < text.length) {
         val ch = text[i]
@@ -80,7 +80,9 @@ private fun transliterate(text: String, table: Map<Char, String>, greek: Boolean
         val pair = if (greek && i + 1 < text.length) {
             greekPairs["$key${greekBase(text[i + 1].lowercaseChar())}"]
         } else null
-        val mapped = pair ?: table[key]
+        val mapped = if (ukCasual && lower == 'ї' && i > 0 && Character.isAlphabetic(text.codePointBefore(i))) {
+            "i"
+        } else pair ?: table[key]
         if (mapped == null) append(ch)
         else if (!ch.isUpperCase()) append(mapped)
         else {
