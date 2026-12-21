@@ -76,6 +76,7 @@ import kotlin.math.sin
 // ---------------------------------------------------------------------------------------------
 
 internal const val DEMO_PHRASE = "Running ten minutes late, start without me."
+internal const val PAGE2_DEMO_PHRASE = "Can we move our call to three today?"
 
 /** Page 1 step captions. Each entry is one sentence, shown as its own line. */
 internal val PAGE1_CAPTIONS: List<List<String>> = listOf(
@@ -120,11 +121,11 @@ internal fun window(t: Long, inStart: Long, inEnd: Long, outStart: Long, outEnd:
 internal fun pulse(t: Long, start: Long, end: Long): Float =
     if (t < start || t > end) -1f else (t - start).toFloat() / (end - start).toFloat()
 
-private fun revealed(t: Long, start: Long, end: Long): Int {
+private fun revealed(t: Long, start: Long, end: Long, totalLength: Int): Int {
     if (t <= start) return 0
-    if (t >= end) return DEMO_PHRASE.length
+    if (t >= end) return totalLength
     val x = (t - start).toFloat() / (end - start).toFloat()
-    return (x * DEMO_PHRASE.length).toInt().coerceIn(0, DEMO_PHRASE.length)
+    return (x * totalLength).toInt().coerceIn(0, totalLength)
 }
 
 internal data class Page1Frame(
@@ -147,7 +148,7 @@ internal fun page1Frame(tMs: Long): Page1Frame {
         tile = window(t, 1_300, 1_800, 2_750, 3_100) + window(t, 7_900, 8_400, 9_250, 9_800),
         tapRipple = pulse(t, 2_150, 2_950),
         cluster = window(t, 2_750, 3_250, 7_550, 8_000),
-        revealed = revealed(t, 3_400, 6_500),
+        revealed = revealed(t, 3_400, 6_500, DEMO_PHRASE.length),
         speaking = window(t, 3_300, 3_700, 6_400, 6_800),
         checkRipple = pulse(t, 6_850, 7_650),
         committed = ease(t, 7_150, 7_700),
@@ -176,7 +177,7 @@ internal fun page2Frame(tMs: Long): Page2Frame {
     return Page2Frame(
         keyRipple = pulse(t, 900, 1_650),
         listening = window(t, 1_350, 1_800, 5_850, 6_300),
-        revealed = revealed(t, 2_000, 5_000),
+        revealed = revealed(t, 2_000, 5_000, PAGE2_DEMO_PHRASE.length),
         speaking = window(t, 1_900, 2_300, 4_900, 5_300),
         capsuleRipple = pulse(t, 5_250, 6_000),
         committed = ease(t, 5_650, 6_200),
@@ -272,9 +273,9 @@ private fun DemoStage(
 
 /** Typed text with the newest words in blue (live) that settle to the normal text color. */
 @Composable
-private fun DemoText(revealed: Int, committed: Float, alpha: Float, timeMs: Long) {
+private fun DemoText(phrase: String, revealed: Int, committed: Float, alpha: Float, timeMs: Long) {
     val colors = LocalEqhoColors.current
-    val shown = DEMO_PHRASE.take(revealed)
+    val shown = phrase.take(revealed)
     val liveStart = if (committed >= 1f) {
         shown.length
     } else {
@@ -365,7 +366,7 @@ private fun RoundAction(size: Dp, modifier: Modifier = Modifier, content: @Compo
 
 private data class DemoStepItem(val glyph: String, val label: String)
 
-/** Step pills ("1 Tap" -> "2 Speak" -> "3 Check") that follow the demo, plus a live caption. */
+/** Step pills ("1. Tap" -> "2. Speak" -> "3. Check") that follow the demo, plus a live caption. */
 @Composable
 private fun DemoSteps(items: List<DemoStepItem>, captions: List<List<String>>, step: Int) {
     val colors = LocalEqhoColors.current
@@ -407,19 +408,19 @@ private fun DemoSteps(items: List<DemoStepItem>, captions: List<List<String>>, s
                         .clip(RoundedCornerShape(999.dp))
                         .background(bg)
                         .border(0.8.dp, border, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    PhIcon(glyph = item.glyph, tint = fg, size = 15.dp)
                     Text(
                         text = item.label,
                         color = fg,
-                        fontSize = 12.5.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false
                     )
+                    PhIcon(glyph = item.glyph, tint = fg, size = 14.dp)
                 }
             }
         }
@@ -481,7 +482,13 @@ fun FloatingButtonDemo(active: Boolean) {
                     .padding(bottom = keyboardHeight + 44.dp)
                     .clipToBounds()
             ) {
-                DemoText(revealed = f.revealed, committed = f.committed, alpha = f.textAlpha, timeMs = t)
+                DemoText(
+                    phrase = DEMO_PHRASE,
+                    revealed = f.revealed,
+                    committed = f.committed,
+                    alpha = f.textAlpha,
+                    timeMs = t
+                )
             }
 
             // Keyboard area slides up from the bottom of the stage.
@@ -555,9 +562,9 @@ fun FloatingButtonDemo(active: Boolean) {
 
         DemoSteps(
             items = listOf(
-                DemoStepItem(PhosphorGlyph.HAND_TAP, "1 Tap"),
-                DemoStepItem(PhosphorGlyph.MICROPHONE, "2 Speak"),
-                DemoStepItem(PhosphorGlyph.CHECK_CIRCLE, "3 Check")
+                DemoStepItem(PhosphorGlyph.HAND_TAP, "1. Tap"),
+                DemoStepItem(PhosphorGlyph.MICROPHONE, "2. Speak"),
+                DemoStepItem(PhosphorGlyph.CHECK_CIRCLE, "3. Check")
             ),
             captions = PAGE1_CAPTIONS,
             step = f.step
@@ -590,7 +597,13 @@ fun KeyboardDemo(active: Boolean) {
                     .padding(bottom = keyboardHeight + 4.dp)
                     .clipToBounds()
             ) {
-                DemoText(revealed = f.revealed, committed = f.committed, alpha = f.textAlpha, timeMs = t)
+                DemoText(
+                    phrase = PAGE2_DEMO_PHRASE,
+                    revealed = f.revealed,
+                    committed = f.committed,
+                    alpha = f.textAlpha,
+                    timeMs = t
+                )
             }
 
             Column(
@@ -666,9 +679,9 @@ fun KeyboardDemo(active: Boolean) {
 
         DemoSteps(
             items = listOf(
-                DemoStepItem(PhosphorGlyph.HAND_TAP, "1 Tap"),
-                DemoStepItem(PhosphorGlyph.MICROPHONE, "2 Speak"),
-                DemoStepItem(PhosphorGlyph.CHECK_CIRCLE, "3 Done")
+                DemoStepItem(PhosphorGlyph.HAND_TAP, "1. Tap"),
+                DemoStepItem(PhosphorGlyph.MICROPHONE, "2. Speak"),
+                DemoStepItem(PhosphorGlyph.CHECK_CIRCLE, "3. Done")
             ),
             captions = PAGE2_CAPTIONS,
             step = f.step

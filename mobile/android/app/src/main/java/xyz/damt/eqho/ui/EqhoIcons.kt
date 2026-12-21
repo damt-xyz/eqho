@@ -136,6 +136,7 @@ object PhosphorGlyph {
     const val TEXTBOX = "\ueb0a"
     const val NOTE_PENCIL = "\ue34c"
     const val BROWSERS = "\ue0f6"
+    const val LIST_CHECKS = "\ueadc"
 }
 
 @Composable

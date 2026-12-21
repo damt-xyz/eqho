@@ -1,6 +1,7 @@
 package xyz.damt.eqho.ui.onboarding
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -46,11 +47,12 @@ class OnboardingDemoTimelineTest {
 
     @Test
     fun page2StepsAndStillFrame() {
+        assertNotEquals(DEMO_PHRASE, PAGE2_DEMO_PHRASE)
         assertEquals(0, page2Frame(500).step)
         assertEquals(1, page2Frame(3_000).step)
         assertEquals(2, page2Frame(6_500).step)
         val still = page2Frame(PAGE2_STILL_MS)
-        assertEquals(DEMO_PHRASE.length, still.revealed)
+        assertEquals(PAGE2_DEMO_PHRASE.length, still.revealed)
         assertEquals(0f, still.listening, 0.001f)
         assertEquals(1f, still.committed, 0.001f)
     }

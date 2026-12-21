@@ -90,4 +90,22 @@ class DownloadedCardsTest {
         assertEquals(setOf("de|high"), completed.downloadedCards)
         assertTrue(completed.pendingDownloadedCards.isEmpty())
     }
+
+    @Test fun sharedLanguageNamesReturnSortedOtherAndAllLanguagesSharingModel() {
+        val enKey = SherpaOnnxCatalog.PARAKEET_110M_EN
+        val de = DownloadedCard("de", DictationQuality.HIGH, key)
+        val fr = DownloadedCard("fr", DictationQuality.HIGH, key)
+        val cs = DownloadedCard("cs", DictationQuality.HIGH, key)
+        val en = DownloadedCard("en", DictationQuality.STANDARD, enKey)
+        val owned = listOf(fr, de, en, cs)
+
+        assertEquals(listOf("Czech", "French"), sharedLanguageNamesForCard(de, owned))
+        assertEquals(listOf("Czech", "French", "German"), allSharedLanguageNamesForCard(de, owned))
+        assertTrue(sharedLanguageNamesForCard(en, owned).isEmpty())
+        assertEquals(listOf("English"), allSharedLanguageNamesForCard(en, owned))
+
+        // Card not yet in ownedCards still appears in allSharedLanguageNamesForCard.
+        val es = DownloadedCard("es", DictationQuality.HIGH, key)
+        assertEquals(listOf("Czech", "French", "German", "Spanish"), allSharedLanguageNamesForCard(es, owned))
+    }
 }

@@ -56,6 +56,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -63,8 +64,10 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -112,6 +115,7 @@ fun DictateTab(
 ) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     val (readiness, refreshReadiness) = rememberSystemReadiness()
     val isOverlayRunning by EqhoOverlayService.isRunning.collectAsState()
@@ -125,7 +129,11 @@ fun DictateTab(
         }
     }
 
-    var scratchpadText by rememberSaveable { mutableStateOf("") }
+    val scratchpadState = rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
+    val scratchpadBridgeToken = remember { Any() }
+    var scratchpadFocused by remember { mutableStateOf(false) }
     var copiedFeedback by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
@@ -156,6 +164,14 @@ fun DictateTab(
     val floatingToggleChecked = isOverlayRunning ||
         (settings.floatingPillEnabled && readiness.canDrawOverlays && readiness.isAccessibilityEnabled)
     var showPillHint by remember { mutableStateOf(!settings.dictatePillHintDismissed) }
+    val setupIncomplete = !readiness.hasMicPermission || !setup.installed
+
+    BindInAppScratchpad(
+        token = scratchpadBridgeToken,
+        valueState = scratchpadState,
+        isFocused = scratchpadFocused,
+        enabled = !setupIncomplete
+    )
 
     Column(
         modifier = Modifier
@@ -164,8 +180,6 @@ fun DictateTab(
             .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        val setupIncomplete = !readiness.hasMicPermission || !setup.installed
-
         // 1. FINISH SETUP (replaces the old notice banners; gone once both steps are done)
         if (setupIncomplete) {
             SetupChecklistCard(
@@ -188,7 +202,11 @@ fun DictateTab(
                 HeaderLink(
                     text = "Clear",
                     color = colors.accentLine,
-                    onClick = { scratchpadText = "" }
+                    onClick = {
+                        scratchpadState.value = TextFieldValue("")
+                        InAppScratchpadBridge.unregister(scratchpadBridgeToken)
+                        focusManager.clearFocus()
+                    }
                 )
             }
         ) {
@@ -201,7 +219,7 @@ fun DictateTab(
                         .fillMaxWidth()
                         .heightIn(min = 78.dp)
                 ) {
-                    if (scratchpadText.isEmpty()) {
+                    if (scratchpadState.value.text.isEmpty()) {
                         Text(
                             text = if (setupIncomplete) "Available after setup." else "Tap to test dictation...",
                             color = colors.textSubtle,
@@ -209,8 +227,8 @@ fun DictateTab(
                         )
                     }
                     BasicTextField(
-                        value = scratchpadText,
-                        onValueChange = { scratchpadText = it },
+                        value = scratchpadState.value,
+                        onValueChange = { scratchpadState.value = it },
                         enabled = !setupIncomplete,
                         textStyle = TextStyle(
                             color = colors.text,
@@ -221,9 +239,16 @@ fun DictateTab(
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 78.dp)
+                            .onFocusChanged { focusState ->
+                                val focused = focusState.isFocused
+                                scratchpadFocused = focused
+                                if (!focused) {
+                                    InAppScratchpadBridge.unregister(scratchpadBridgeToken)
+                                }
+                            }
                     )
                 }
-                if (scratchpadText.isNotEmpty()) {
+                if (scratchpadState.value.text.isNotEmpty()) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.End,
@@ -234,7 +259,9 @@ fun DictateTab(
                             compact = true,
                             onClick = {
                                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(ClipData.newPlainText("Eqho Scratchpad", scratchpadText))
+                                clipboard?.setPrimaryClip(
+                                    ClipData.newPlainText("Eqho Scratchpad", scratchpadState.value.text)
+                                )
                                 copiedFeedback = true
                             },
                             leadingIcon = {

@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 0.2.0 (32) — 2026-12-21
+
+- Insert floating-button dictation straight into the onboarding and Dictate scratchpads at the cursor, without touching the clipboard.
+- Polish onboarding demos with trailing step icons (`1. Tap`, `2. Speak`, `3. Check` / `3. Done`), a distinct second demo sentence, two-line subtitles, inline quality icons aligned with model details, and a checklist icon for shared stats.
+- Label Eqho Keyboard as `Voice & typing` in the Android keyboard picker, rename Settings `Help and about` to `About` with a cleaner summary, and make shared-language links in Downloaded tappable to view every language using that offline file.
+
 ## Android 0.2.0 (31) — 2026-12-21
 
 - Show larger demo text, icon-led step pills, clearer setup icons, a top download progress bar, and a fast Light default for English during onboarding.

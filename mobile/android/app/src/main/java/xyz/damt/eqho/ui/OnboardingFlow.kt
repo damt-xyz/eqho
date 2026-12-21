@@ -68,6 +68,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -75,12 +76,14 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -373,6 +376,7 @@ fun OnboardingFlow(
                         )
 
                         OnboardingPage.TRY -> PageTryLiveSandbox(
+                            isPageActive = currentPage == OnboardingPage.TRY,
                             readiness = readiness,
                             isOverlayRunning = isOverlayRunning,
                             effectiveModelKey = effectiveModelKey,
@@ -625,7 +629,8 @@ private fun ColumnScope.PageHowItWorks(isActive: Boolean) {
             stringResource(R.string.onboarding_how_title_2)
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_how_subtitle_1)
+            stringResource(R.string.onboarding_how_subtitle_1),
+            stringResource(R.string.onboarding_how_subtitle_2)
         )
     )
     Spacer(modifier = Modifier.height(4.dp))
@@ -643,7 +648,8 @@ private fun ColumnScope.PageEqhoKeyboard(
             stringResource(R.string.onboarding_keyboard_title_1)
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_keyboard_subtitle_1)
+            stringResource(R.string.onboarding_keyboard_subtitle_1),
+            stringResource(R.string.onboarding_keyboard_subtitle_2)
         )
     )
     Spacer(modifier = Modifier.height(4.dp))
@@ -847,7 +853,8 @@ private fun PagePermissions(
             stringResource(R.string.onboarding_permissions_title_1)
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_permissions_subtitle_1)
+            stringResource(R.string.onboarding_permissions_subtitle_1),
+            stringResource(R.string.onboarding_permissions_subtitle_2)
         ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
@@ -1154,11 +1161,6 @@ private fun OnboardingModelRow(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            if (qualityForModel(model.key) == "High quality") {
-                EqhoDiamondIcon(tint = colors.accentLine, size = 28.dp)
-            } else {
-                EqhoFeatherIcon(tint = colors.accentLine, size = 28.dp)
-            }
             Column(
                 modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
@@ -1166,19 +1168,30 @@ private fun OnboardingModelRow(
                 // The tag spells counts in full ("16 languages"). When name + seal +
                 // tag do not fit on one line, the tag flows under the name, so the
                 // model name itself is never cut.
+                val qualityTitle = qualityForModel(model.key)
                 FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
                     verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Text(
-                        text = qualityForModel(model.key),
-                        color = colors.text,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.align(Alignment.CenterVertically)
-                    )
+                    Row(
+                        modifier = Modifier.align(Alignment.CenterVertically),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        if (qualityTitle == "High quality") {
+                            EqhoDiamondIcon(tint = colors.accentLine, size = 16.dp)
+                        } else {
+                            EqhoFeatherIcon(tint = colors.accentLine, size = 16.dp)
+                        }
+                        Text(
+                            text = qualityTitle,
+                            color = colors.text,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                     if (isRecommended) {
                         Box(
                             modifier = Modifier
@@ -1343,6 +1356,7 @@ private fun modelLanguageTagLabel(modelKey: String): String {
 /** Page 5: "Try it" with three quick steps and the live scratchpad. */
 @Composable
 private fun PageTryLiveSandbox(
+    isPageActive: Boolean,
     readiness: SystemReadiness,
     isOverlayRunning: Boolean,
     effectiveModelKey: String,
@@ -1352,8 +1366,20 @@ private fun PageTryLiveSandbox(
 ) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    var testText by rememberSaveable { mutableStateOf("") }
+    val testTextState = rememberSaveable(stateSaver = TextFieldValue.Saver) {
+        mutableStateOf(TextFieldValue(""))
+    }
+    val bridgeToken = remember { Any() }
+    var isFocused by remember { mutableStateOf(false) }
+
+    BindInAppScratchpad(
+        token = bridgeToken,
+        valueState = testTextState,
+        isFocused = isFocused,
+        enabled = isPageActive
+    )
 
     val selectedStatus = downloadStates[effectiveModelKey]?.status
     val selectedInstalled = effectiveModelKey.isNotEmpty() &&
@@ -1439,7 +1465,9 @@ private fun PageTryLiveSandbox(
                         .clip(RoundedCornerShape(6.dp))
                         .clickable {
                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                            testText = ""
+                            testTextState.value = TextFieldValue("")
+                            InAppScratchpadBridge.unregister(bridgeToken)
+                            focusManager.clearFocus()
                         }
                         .padding(horizontal = 8.dp, vertical = 12.dp)
                 )
@@ -1451,7 +1479,7 @@ private fun PageTryLiveSandbox(
                     .heightIn(min = 104.dp)
                     .padding(14.dp)
             ) {
-                if (testText.isEmpty()) {
+                if (testTextState.value.text.isEmpty()) {
                     Text(
                         text = "Tap to test dictation...",
                         color = colors.textSubtle,
@@ -1460,8 +1488,8 @@ private fun PageTryLiveSandbox(
                     )
                 }
                 BasicTextField(
-                    value = testText,
-                    onValueChange = { testText = it },
+                    value = testTextState.value,
+                    onValueChange = { testTextState.value = it },
                     textStyle = TextStyle(
                         color = colors.text,
                         fontSize = 14.sp,
@@ -1471,6 +1499,13 @@ private fun PageTryLiveSandbox(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 76.dp)
+                        .onFocusChanged { focusState ->
+                            val focused = focusState.isFocused
+                            isFocused = focused
+                            if (!focused) {
+                                InAppScratchpadBridge.unregister(bridgeToken)
+                            }
+                        }
                 )
             }
         }
@@ -1570,7 +1605,7 @@ private fun PageAnalyticsOptIn() {
 
     OnboardingCard {
         StatsRow(
-            glyph = PhosphorGlyph.CHART_BAR,
+            glyph = PhosphorGlyph.LIST_CHECKS,
             title = "Shared",
             body = "App version, phone tier, models and languages used, lengths, and unlock events."
         )

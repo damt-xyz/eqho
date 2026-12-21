@@ -11,7 +11,7 @@
     <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. It notes whether a keyboard is open and which box has focus, and reads that box\'s text to place your words, in memory only. Skips password and PIN fields. The text it reads is never stored or sent.</string>
 
     <!-- EQ-R6B: Eqho typing keyboard -->
-    <string name="ime_subtype_keyboard">Eqho keyboard</string>
+    <string name="ime_subtype_keyboard">Voice &amp; typing</string>
     <string name="kb_listening">Listening</string>
     <string name="kb_transcribing">Transcribing…</string>
     <string name="kb_loading_model">Loading model…</string>
@@ -45,11 +45,14 @@
     <!-- EQ-H3B: onboarding page headings, one sentence per string (no wrap orphans: last two words joined) -->
     <string name="onboarding_how_title_1">Speak anywhere.</string>
     <string name="onboarding_how_title_2">100%&#160;offline.</string>
-    <string name="onboarding_how_subtitle_1">Tap the Eqho button above your keyboard, then&#160;talk.</string>
+    <string name="onboarding_how_subtitle_1">Tap the Eqho button&#160;above</string>
+    <string name="onboarding_how_subtitle_2">your keyboard, then&#160;talk.</string>
     <string name="onboarding_keyboard_title_1">Or use the Eqho&#160;keyboard</string>
-    <string name="onboarding_keyboard_subtitle_1">A keyboard like the one you know, with a talk button built&#160;in.</string>
+    <string name="onboarding_keyboard_subtitle_1">A keyboard like the one you&#160;know,</string>
+    <string name="onboarding_keyboard_subtitle_2">with a talk button built&#160;in.</string>
     <string name="onboarding_permissions_title_1">Allow three&#160;things</string>
-    <string name="onboarding_permissions_subtitle_1">Allow them once, and change them&#160;later.</string>
+    <string name="onboarding_permissions_subtitle_1">Allow them&#160;once,</string>
+    <string name="onboarding_permissions_subtitle_2">and change them&#160;later.</string>
     <string name="onboarding_model_title_1">Choose a&#160;model</string>
     <string name="onboarding_model_subtitle_1">Downloaded once over Wi-Fi.</string>
     <string name="onboarding_model_subtitle_2">After that, dictation works&#160;offline.</string>

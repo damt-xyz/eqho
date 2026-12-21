@@ -59,6 +59,24 @@ fun migrateDownloadedCards(languages: List<String>, available: List<String>, ins
 fun lastDownloadOwner(card: DownloadedCard, cards: List<DownloadedCard>): Boolean =
     cards.none { it.id != card.id && it.modelKey == card.modelKey }
 
+private fun downloadedCardLanguageName(language: String): String =
+    EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language]
+        ?: EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language.lowercase()]
+        ?: language
+
+fun sharedLanguageNamesForCard(card: DownloadedCard, ownedCards: List<DownloadedCard>): List<String> =
+    ownedCards
+        .filter { it.modelKey == card.modelKey && it.id != card.id }
+        .map { downloadedCardLanguageName(it.language) }
+        .distinct()
+        .sorted()
+
+fun allSharedLanguageNamesForCard(card: DownloadedCard, ownedCards: List<DownloadedCard>): List<String> =
+    (ownedCards.filter { it.modelKey == card.modelKey } + card)
+        .map { downloadedCardLanguageName(it.language) }
+        .distinct()
+        .sorted()
+
 fun qualityForModel(key: String): String =
     if (key.equals(SherpaOnnxCatalog.PARAKEET_TDT_V2, ignoreCase = true) ||
         key.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)

@@ -60,6 +60,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
@@ -193,6 +194,7 @@ fun LanguageTab(
     var showLanguageSheet by remember { mutableStateOf(false) }
     var modelPendingDelete by remember { mutableStateOf<MobileModelInfo?>(null) }
     var pendingCard by remember { mutableStateOf<DownloadedCard?>(null) }
+    var sharedLanguagesTarget by remember { mutableStateOf<Pair<DownloadedCard, MobileModelInfo>?>(null) }
     val ownedCards = resolveDownloadedCards(settings.downloadedCards, availableKeys)
         .filter { it.modelKey in installedKeys }
     var detailsOpenKey by remember { mutableStateOf<String?>(null) }
@@ -359,12 +361,25 @@ fun LanguageTab(
                     rows.forEachIndexed { index, (card, model) ->
                         if (index > 0) HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
                         val rowKey = card?.id ?: model.key
+                        val sharedLanguageNames = if (card != null) {
+                            sharedLanguageNamesForCard(card, ownedCards)
+                        } else {
+                            emptyList()
+                        }
                         DownloadedRow(
                             label = card?.title ?: "Old download",
                             quality = card?.quality,
                             sizeMb = model.sizeMb.toInt(),
                             model = model,
-                            sharedCount = ownedCards.count { it.modelKey == model.key && it.id != card?.id },
+                            sharedLanguageNames = sharedLanguageNames,
+                            onShowSharedLanguages = if (card != null && sharedLanguageNames.isNotEmpty()) {
+                                {
+                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                    sharedLanguagesTarget = card to model
+                                }
+                            } else {
+                                null
+                            },
                             detailsOpen = detailsOpenKey == rowKey,
                             onToggleDetails = {
                                 detailsOpenKey = if (detailsOpenKey == rowKey) null else rowKey
@@ -415,6 +430,72 @@ fun LanguageTab(
                 }
             }) { Text("Remove") } },
             dismissButton = { TextButton(onClick = { pendingRetired = null }) { Text("Cancel") } })
+    }
+
+    val sharedTarget = sharedLanguagesTarget
+    if (sharedTarget != null) {
+        val (targetCard, targetModel) = sharedTarget
+        val allNames = allSharedLanguageNamesForCard(targetCard, ownedCards)
+        AlertDialog(
+            onDismissRequest = { sharedLanguagesTarget = null },
+            containerColor = c.surface,
+            tonalElevation = 0.dp,
+            shape = RoundedCornerShape(12.dp),
+            title = {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "Shared offline download",
+                        color = c.text,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "${targetModel.sizeMb} MB · shared by ${allNames.size} ${if (allNames.size == 1) "language" else "languages"}",
+                        color = c.muted,
+                        fontSize = 12.sp
+                    )
+                }
+            },
+            text = {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    LazyColumn(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 220.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        items(allNames, key = { it }) { langName ->
+                            Text(
+                                text = langName,
+                                color = c.text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Removing one language keeps the file until the last language is removed.",
+                        color = c.muted,
+                        fontSize = 12.5.sp,
+                        lineHeight = 18.sp,
+                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { sharedLanguagesTarget = null }) {
+                    Text(
+                        text = "Close",
+                        color = c.blue,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            }
+        )
     }
 
     val pending = modelPendingDelete
@@ -539,7 +620,8 @@ private fun DownloadedRow(
     sizeMb: Int,
     quality: DictationQuality? = null,
     model: MobileModelInfo? = null,
-    sharedCount: Int = 0,
+    sharedLanguageNames: List<String> = emptyList(),
+    onShowSharedLanguages: (() -> Unit)? = null,
     detailsOpen: Boolean = false,
     onToggleDetails: (() -> Unit)? = null,
     onRemove: () -> Unit
@@ -549,15 +631,43 @@ private fun DownloadedRow(
         Row(modifier = Modifier.fillMaxWidth()) {
             Column(
                 modifier = Modifier.weight(1f).padding(top = 13.dp, end = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
+                verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 QualityTitle(label, quality, c.text)
-                if (sharedCount > 0) {
-                    Text(
-                        text = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}",
-                        color = c.muted,
-                        fontSize = 12.sp
-                    )
+                if (sharedLanguageNames.isNotEmpty()) {
+                    val sharedCount = sharedLanguageNames.size
+                    val sharedLabel = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}"
+                    Row(
+                        modifier = Modifier
+                            .heightIn(min = 36.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .then(
+                                if (onShowSharedLanguages != null) {
+                                    Modifier.clickable(role = Role.Button, onClick = onShowSharedLanguages)
+                                } else {
+                                    Modifier
+                                }
+                            )
+                            .semantics {
+                                contentDescription = "$sharedLabel. Tap to see all languages sharing this download."
+                            }
+                            .padding(end = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = sharedLabel,
+                            color = c.blue,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        )
+                        PhIcon(
+                            glyph = PhosphorGlyph.CARET_RIGHT,
+                            tint = c.blue,
+                            size = 12.dp,
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
+                    }
                 }
             }
             if (onToggleDetails != null) {

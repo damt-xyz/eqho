@@ -108,7 +108,7 @@ private enum class SettingsSection(
     DICTATION("Dictation", "Dictation", PhosphorGlyph.MICROPHONE),
     KEYBOARD("Keyboard", "Keyboard", PhosphorGlyph.KEYBOARD),
     DATA("Data and privacy", "Privacy", PhosphorGlyph.SHIELD_CHECK),
-    HELP("Help and about", "Help", PhosphorGlyph.INFO)
+    HELP("About", "About", PhosphorGlyph.INFO)
 }
 
 /**
@@ -312,9 +312,9 @@ private fun SettingsListCard(onOpen: (SettingsSection) -> Unit) {
                     "Deleted items, models, anonymous stats"
                 }
                 SettingsSection.HELP -> if (BuildConfig.IS_FOSS) {
-                    "Setup guide, voice test, version"
+                    "Setup guide, version"
                 } else {
-                    "Setup guide, voice test, Eqho Unlimited, version"
+                    "Setup guide, license, version"
                 }
             }
             Row(

@@ -78,6 +78,7 @@ import xyz.damt.eqho.ime.DictationTextSink
 import xyz.damt.eqho.ime.DictationUiState
 import xyz.damt.eqho.ime.EngineRuntimeManager
 import xyz.damt.eqho.theme.EqhoTheme
+import xyz.damt.eqho.ui.InAppScratchpadBridge
 import xyz.damt.eqho.ui.hardwareTierForRam
 import xyz.damt.eqho.ui.readSoldRamMb
 
@@ -186,6 +187,10 @@ class EqhoOverlayService : Service(),
 
     private val overlayTextSink = object : DictationTextSink {
         override fun commitText(text: String): Boolean {
+            if (InAppScratchpadBridge.isActive() && InAppScratchpadBridge.insertText(text)) {
+                lastInsertWasDirectFlow.value = true
+                return true
+            }
             val insertedDirectly = if (EqhoAccessibilityService.isServiceConnected.value) {
                 EqhoAccessibilityService.insertTextIntoFocusedField(text)
             } else {
@@ -199,7 +204,12 @@ class EqhoOverlayService : Service(),
             return copyToClipboard(text)
         }
 
-        override fun deleteLastCommitted(charCount: Int): Boolean = false
+        override fun deleteLastCommitted(charCount: Int): Boolean {
+            if (InAppScratchpadBridge.isActive()) {
+                return InAppScratchpadBridge.deleteLastChars(charCount)
+            }
+            return false
+        }
 
         override fun copyToClipboard(text: String): Boolean {
             val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
@@ -210,6 +220,9 @@ class EqhoOverlayService : Service(),
         }
 
         override fun textBeforeCursor(): String {
+            if (InAppScratchpadBridge.isActive()) {
+                return InAppScratchpadBridge.charBeforeCursor()
+            }
             return if (EqhoAccessibilityService.isServiceConnected.value) {
                 EqhoAccessibilityService.charBeforeCursor()
             } else {
@@ -218,9 +231,19 @@ class EqhoOverlayService : Service(),
         }
 
         override fun supportsLiveStreamingInsert(): Boolean =
-            EqhoAccessibilityService.isServiceConnected.value
+            InAppScratchpadBridge.isActive() || EqhoAccessibilityService.isServiceConnected.value
 
         override fun commitLiveClause(text: String, prependSpace: Boolean): Boolean {
+            if (InAppScratchpadBridge.isActive()) {
+                val ok = InAppScratchpadBridge.insertText(
+                    text = text,
+                    forceLeadingSpace = prependSpace
+                )
+                if (ok) {
+                    lastInsertWasDirectFlow.value = true
+                }
+                return ok
+            }
             if (!EqhoAccessibilityService.isServiceConnected.value) return false
             val ok = EqhoAccessibilityService.insertTextIntoFocusedField(
                 text = text,
