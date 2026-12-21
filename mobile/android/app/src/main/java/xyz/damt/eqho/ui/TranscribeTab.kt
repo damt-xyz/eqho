@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,9 +26,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
@@ -46,7 +43,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -56,8 +52,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import kotlinx.coroutines.delay
 import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.EqhoSettings
@@ -65,6 +59,7 @@ import xyz.damt.eqho.data.HistoryEntry
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.LocalEqhoColors
@@ -94,6 +89,29 @@ internal fun initialTranscribeModelKey(
 }
 
 /**
+ * Clean non-technical model labels for the Audio tab's Quality dropdown when Language is set to
+ * Auto-detect (never leaks technical model codenames).
+ */
+internal fun transcribeAutoModelLabel(modelKey: String): String =
+    when (modelKey.trim().lowercase(Locale.ROOT)) {
+        SherpaOnnxCatalog.PARAKEET_110M_EN -> "Light (English)"
+        SherpaOnnxCatalog.PARAKEET_TDT_V2 -> "High quality (English)"
+        SherpaOnnxCatalog.PARAKEET_TDT_V3 ->
+            "High quality (${SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.size} languages)"
+        GLOBAL_MINI_KEY -> "Light (Multilingual)"
+        else -> qualityForModel(modelKey)
+    }
+
+private fun dictationQualityForModelKey(modelKey: String): DictationQuality =
+    if (modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V2, ignoreCase = true) ||
+        modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
+    ) {
+        DictationQuality.HIGH
+    } else {
+        DictationQuality.STANDARD
+    }
+
+/**
  * Offline Audio-File Transcription studio matching Desktop Eqho 0.9.6.11 (`tab_transcribe.slint`):
  * - Hero card for picking local audio files (or receiving shared WhatsApp/Recorder voice notes)
  * - Model + Language (with Auto-detect) selectors and gentle English-only hint
@@ -112,6 +130,8 @@ fun TranscribeTab(
     pendingSharedAudioUri: Uri? = null,
     onSharedAudioUriConsumed: () -> Unit = {},
     onPersistSelectedModel: (String) -> Unit = {},
+    onToggleFavoriteLanguage: (String) -> Unit = {},
+    onDownloadModel: (MobileModelInfo) -> Unit = {},
     onNavigateToModels: () -> Unit,
     onOpenUpgrade: () -> Unit
 ) {
@@ -122,8 +142,11 @@ fun TranscribeTab(
     val state by transcriber.state.collectAsState()
     val archive by transcriber.archive.collectAsState()
 
+    val soldGb = remember(deviceRamMb) { soldMemoryGb(deviceRamMb) }
+    val phone = remember(deviceRamMb) { readPhoneProfile(deviceRamMb) }
+    val availableKeys = remember(models) { models.map { it.key } }
+    val ramNeedMbByKey = remember(models) { models.associate { it.key to it.ramRequirementMb } }
     val curatedLanguages = remember(languages) { curateUltraCleanLanguages(languages) }
-    // Global Mini is never offered in a build with sherpa models (only while it is the active one).
     val curatedModels = remember(models, deviceRamMb, settings.activeModelKey, recommendedModelKey) {
         offeredModels(
             curateVerifiedMobileModels(models, deviceRamMb),
@@ -133,23 +156,30 @@ fun TranscribeTab(
     val installedModels = remember(curatedModels, downloadStates) {
         curatedModels.filter { downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED }
     }
+    val installedKeys = remember(installedModels) { installedModels.map { it.key }.toSet() }
+    val languageRows = remember(curatedLanguages, availableKeys, ramNeedMbByKey, soldGb) {
+        buildLanguageRows(curatedLanguages, availableKeys, ramNeedMbByKey, soldGb)
+    }
 
     // Restore the persisted Audio-tab model when it is still installed and in the
     // catalog; otherwise fall back to the current default (global active model, then
     // the recommendation).
-    var selectedModelKey by remember(settings.activeModelKey, installedModels) {
+    var selectedModelKey by remember(settings.transcribeModelKey, settings.activeModelKey, installedModels) {
         mutableStateOf(
             initialTranscribeModelKey(
-                savedKey = settings.activeModelKey,
+                savedKey = settings.transcribeModelKey.ifBlank { settings.activeModelKey },
                 defaultKey = settings.activeModelKey.ifBlank { recommendedModelKey },
-                installedKeys = installedModels.map { it.key }.toSet(),
+                installedKeys = installedKeys,
                 catalogKeys = curatedModels.map { it.key }.toSet()
             )
         )
     }
     var selectedLanguageCode by rememberSaveable {
         mutableStateOf(
-            if (EqhoVerifiedCatalog.isEnglishOnlyModelKey(settings.activeModelKey.ifBlank { recommendedModelKey })) {
+            if (EqhoVerifiedCatalog.isEnglishOnlyModelKey(
+                    selectedModelKey.ifBlank { settings.activeModelKey.ifBlank { recommendedModelKey } }
+                )
+            ) {
                 "en"
             } else {
                 "auto"
@@ -168,10 +198,69 @@ fun TranscribeTab(
     val hasInstalledModel = installedModels.isNotEmpty()
     val isEnglishOnly = activeModel?.let { EqhoVerifiedCatalog.isEnglishOnlyModelKey(it.key) } ?: false
 
-    var showLanguagePicker by remember { mutableStateOf(false) }
+    var showLanguageMenu by remember { mutableStateOf(false) }
+    var showQualityMenu by remember { mutableStateOf(false) }
     var copiedId by remember { mutableStateOf<String?>(null) }
     var pendingExportEntry by remember { mutableStateOf<TranscribedFileEntry?>(null) }
     var expandedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
+
+    val qualityDropdownItems = remember(
+        selectedLanguageCode,
+        curatedModels,
+        availableKeys,
+        ramNeedMbByKey,
+        installedKeys,
+        activeModel,
+        downloadStates,
+        phone
+    ) {
+        if (selectedLanguageCode.equals("auto", ignoreCase = true)) {
+            curatedModels.map { model ->
+                val blocked = modelBlockedReason(model.key, model.ramRequirementMb, phone)
+                val isInstalled = model.key in installedKeys
+                val isActive = blocked == null && isInstalled &&
+                    model.key.equals(activeModel?.key, ignoreCase = true)
+                QualityDropdownItem(
+                    modelKey = model.key,
+                    quality = dictationQualityForModelKey(model.key),
+                    title = transcribeAutoModelLabel(model.key),
+                    subtitle = qualityDropdownSubtitle(
+                        sizeMb = model.sizeMb.toInt(),
+                        isInstalled = isInstalled,
+                        isActive = isActive,
+                        downloadProgress = downloadStates[model.key],
+                        blockedError = blocked,
+                        ramNeedGb = soldGbForRequirementMb(model.ramRequirementMb)
+                    ),
+                    isActive = isActive,
+                    isEnabled = blocked == null
+                )
+            }
+        } else {
+            qualityOptionsForLanguage(selectedLanguageCode, 0L, availableKeys).map { option ->
+                val needMb = ramNeedMbByKey[option.modelKey] ?: 0L
+                val blocked = modelBlockedReason(option.modelKey, needMb, phone)
+                val isInstalled = option.modelKey in installedKeys
+                val isActive = blocked == null && isInstalled &&
+                    option.modelKey.equals(activeModel?.key, ignoreCase = true)
+                QualityDropdownItem(
+                    modelKey = option.modelKey,
+                    quality = option.quality,
+                    title = qualityLabel(option.quality),
+                    subtitle = qualityDropdownSubtitle(
+                        sizeMb = option.sizeMb,
+                        isInstalled = isInstalled,
+                        isActive = isActive,
+                        downloadProgress = downloadStates[option.modelKey],
+                        blockedError = blocked,
+                        ramNeedGb = soldGbForRequirementMb(needMb)
+                    ),
+                    isActive = isActive,
+                    isEnabled = blocked == null
+                )
+            }
+        }
+    }
 
     LaunchedEffect(copiedId) {
         if (copiedId != null) {
@@ -311,23 +400,51 @@ fun TranscribeTab(
                         }
                     }
 
-                    // Model + Language selects (small label above the value). Both
-                    // side by side when they fit; stacked vertically otherwise, so
-                    // long model names ("European Turbo", "Global Mini") are
-                    // never truncated.
+                    // Quality + Language selects (small label above the value). Both
+                    // side by side when they fit; stacked vertically otherwise.
                     ModelLanguageChipRow(
                         modelChip = {
                             val modelLabel = activeModel?.let { qualityForModel(it.key) }
                                 ?: "Choose quality"
-                            TranscribeSelectorChip(
-                                label = "Quality",
-                                value = modelLabel,
-                                enabled = !state.isTranscribing,
-                                onClick = {
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    onNavigateToModels()
-                                }
-                            )
+                            Box(propagateMinConstraints = true) {
+                                TranscribeSelectorChip(
+                                    label = "Quality",
+                                    value = modelLabel,
+                                    enabled = !state.isTranscribing,
+                                    onClick = {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        showQualityMenu = true
+                                    }
+                                )
+                                QualityDropdownMenu(
+                                    expanded = showQualityMenu,
+                                    items = qualityDropdownItems,
+                                    onSelectItem = { item ->
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        val isInstalled = item.modelKey in installedKeys
+                                        if (isInstalled) {
+                                            selectedModelKey = item.modelKey
+                                            onPersistSelectedModel(item.modelKey)
+                                        } else {
+                                            val status = downloadStates[item.modelKey]?.status
+                                            val isBusy = status == ModelDownloadStatus.QUEUED ||
+                                                status == ModelDownloadStatus.DOWNLOADING
+                                            if (!isBusy) {
+                                                models.firstOrNull {
+                                                    it.key.equals(item.modelKey, ignoreCase = true)
+                                                }?.let(onDownloadModel)
+                                            }
+                                        }
+                                        showQualityMenu = false
+                                    },
+                                    onManageDownloads = {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        showQualityMenu = false
+                                        onNavigateToModels()
+                                    },
+                                    onDismiss = { showQualityMenu = false }
+                                )
+                            }
                         },
                         languageChip = {
                             val langDisplay = if (selectedLanguageCode == "auto") {
@@ -337,15 +454,57 @@ fun TranscribeTab(
                                     it.code.equals(selectedLanguageCode, ignoreCase = true)
                                 }?.name ?: selectedLanguageCode.uppercase()
                             }
-                            TranscribeSelectorChip(
-                                label = "Language",
-                                value = langDisplay,
-                                enabled = !state.isTranscribing,
-                                onClick = {
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    showLanguagePicker = true
-                                }
-                            )
+                            Box(propagateMinConstraints = true) {
+                                TranscribeSelectorChip(
+                                    label = "Language",
+                                    value = langDisplay,
+                                    enabled = !state.isTranscribing,
+                                    onClick = {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        showLanguageMenu = true
+                                    }
+                                )
+                                LanguageDropdownMenu(
+                                    expanded = showLanguageMenu,
+                                    rows = languageRows,
+                                    selectedCode = selectedLanguageCode,
+                                    favoriteLanguageCodes = settings.favoriteLanguageCodes,
+                                    includeAutoDetect = true,
+                                    onSelectAutoDetect = {
+                                        selectedLanguageCode = "auto"
+                                        if (activeModel != null && EqhoVerifiedCatalog.isEnglishOnlyModelKey(activeModel.key)) {
+                                            val multilingualInstalled = installedModels.firstOrNull {
+                                                !EqhoVerifiedCatalog.isEnglishOnlyModelKey(it.key)
+                                            }
+                                            if (multilingualInstalled != null) {
+                                                selectedModelKey = multilingualInstalled.key
+                                                onPersistSelectedModel(multilingualInstalled.key)
+                                            }
+                                        }
+                                        showLanguageMenu = false
+                                    },
+                                    onSelectLanguage = { code ->
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        selectedLanguageCode = code
+                                        val currentCompatible = activeModel != null &&
+                                            activeModel.key in installedKeys &&
+                                            isModelVisibleForLanguage(activeModel, code)
+                                        if (!currentCompatible) {
+                                            val compatibleInstalled = qualityOptionsForLanguage(code, 0L, availableKeys)
+                                                .firstOrNull { it.modelKey in installedKeys }
+                                                ?.modelKey
+                                            if (compatibleInstalled != null) {
+                                                selectedModelKey = compatibleInstalled
+                                                onPersistSelectedModel(compatibleInstalled)
+                                            }
+                                        }
+                                        showLanguageMenu = false
+                                    },
+                                    onToggleFavorite = onToggleFavoriteLanguage,
+                                    onDismiss = { showLanguageMenu = false },
+                                    maxHeight = 360.dp
+                                )
+                            }
                         }
                     )
 
@@ -565,20 +724,6 @@ fun TranscribeTab(
         item(key = "bottom_spacer") {
             Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))
         }
-    }
-
-    if (showLanguagePicker) {
-        // Only the languages the chosen model supports (e.g. English-only models list
-        // exactly English; Parakeet v3 lists its 16 languages).
-        TranscribeLanguagePickerDialog(
-            languages = supportedLanguagesForModel(activeModel?.key.orEmpty(), curatedLanguages),
-            selectedCode = selectedLanguageCode,
-            onSelect = { code ->
-                selectedLanguageCode = code
-                showLanguagePicker = false
-            },
-            onDismiss = { showLanguagePicker = false }
-        )
     }
 }
 
@@ -852,167 +997,5 @@ private fun TranscribeTextAction(
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
-    }
-}
-
-@Composable
-private fun TranscribeLanguagePickerDialog(
-    languages: List<LanguageInfo>,
-    selectedCode: String,
-    onSelect: (String) -> Unit,
-    onDismiss: () -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    val scrollState = rememberScrollState()
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 22.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = colors.surface,
-            border = BorderStroke(0.9.dp, colors.border)
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(18.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Audio Language",
-                        color = colors.text,
-                        fontSize = 16.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(32.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onDismiss),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        EqhoCloseIcon(tint = colors.textMuted, size = 16.dp)
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 390.dp)
-                        .verticalScroll(scrollState),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    // Auto-detect at the very top (matching Desktop 0.9.6.11)
-                    val autoSelected = selectedCode == "auto"
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onSelect("auto") },
-                        shape = RoundedCornerShape(10.dp),
-                        color = colors.canvas,
-                        border = BorderStroke(
-                            if (autoSelected) 1.2.dp else 0.8.dp,
-                            if (autoSelected) colors.accentLine else colors.borderSubtle
-                        )
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 13.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(9.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                EqhoGlobeIcon(tint = colors.accentLine, size = 16.dp)
-                                Column {
-                                    Text(
-                                        text = "Auto-detect",
-                                        color = colors.text,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                    Text(
-                                        text = "Detects language on first chunk",
-                                        color = colors.textMuted,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-                            if (autoSelected) {
-                                EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
-                            }
-                        }
-                    }
-
-                    languages.forEach { lang ->
-                        val selected = selectedCode.equals(lang.code, ignoreCase = true)
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .clickable { onSelect(lang.code) },
-                            shape = RoundedCornerShape(10.dp),
-                            color = colors.canvas,
-                            border = BorderStroke(
-                                if (selected) 1.2.dp else 0.8.dp,
-                                if (selected) colors.accentLine else colors.borderSubtle
-                            )
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 13.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(9.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = languageCodeTag(lang.code),
-                                        color = if (selected) colors.accentLine else colors.textSubtle,
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        modifier = Modifier.width(28.dp)
-                                    )
-                                    Text(
-                                        text = lang.name,
-                                        color = colors.text,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                                    )
-                                }
-                                if (selected) {
-                                    EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (scrollState.canScrollForward) {
-                    Text(
-                        text = "Scroll for more languages",
-                        color = colors.textSubtle,
-                        fontSize = 11.sp,
-                        modifier = Modifier.align(Alignment.CenterHorizontally)
-                    )
-                }
-            }
-        }
     }
 }

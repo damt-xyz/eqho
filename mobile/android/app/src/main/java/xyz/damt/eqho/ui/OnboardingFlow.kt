@@ -39,6 +39,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -79,6 +80,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -94,6 +96,7 @@ import kotlinx.coroutines.launch
 import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.R
 import xyz.damt.eqho.data.EqhoSettings
+import xyz.damt.eqho.data.toggleFavoriteLanguageCode
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.models.ModelDownloadProgress
@@ -352,6 +355,7 @@ fun OnboardingFlow(
 
                         OnboardingPage.MODEL -> PageLanguageAndModel(
                             selectedLanguageCode = settings.selectedLanguageCode,
+                            favoriteLanguageCodes = settings.favoriteLanguageCodes,
                             choices = choices,
                             deviceRamMb = deviceRamMb,
                             languages = languages,
@@ -360,6 +364,16 @@ fun OnboardingFlow(
                             onSelectLanguage = { code ->
                                 explicitModelSelection = false
                                 onSelectLanguage(code)
+                            },
+                            onToggleFavoriteLanguage = { code ->
+                                onUpdateSettings {
+                                    it.copy(
+                                        favoriteLanguageCodes = toggleFavoriteLanguageCode(
+                                            it.favoriteLanguageCodes,
+                                            code
+                                        )
+                                    )
+                                }
                             },
                             onSelectModel = { key ->
                                 explicitModelSelection = true
@@ -934,12 +948,14 @@ private fun openAppPermissionSettings(context: android.content.Context) {
 @Composable
 private fun PageLanguageAndModel(
     selectedLanguageCode: String,
+    favoriteLanguageCodes: Set<String> = emptySet(),
     choices: DownloadChoices,
     deviceRamMb: Long,
     languages: List<LanguageInfo>,
     models: List<MobileModelInfo>,
     downloadStates: Map<String, ModelDownloadProgress>,
     onSelectLanguage: (String) -> Unit,
+    onToggleFavoriteLanguage: ((String) -> Unit)? = null,
     onSelectModel: (String) -> Unit,
     onDownloadModel: (MobileModelInfo) -> Unit,
     onCancelDownload: (MobileModelInfo) -> Unit
@@ -1107,10 +1123,12 @@ private fun PageLanguageAndModel(
             deviceRamMb = deviceRamMb,
             languages = languages,
             models = models,
+            favoriteLanguageCodes = favoriteLanguageCodes,
             onSelectLanguage = { code ->
                 onSelectLanguage(code)
                 showLanguageDialog = false
             },
+            onToggleFavorite = onToggleFavoriteLanguage,
             onDismiss = { showLanguageDialog = false }
         )
     }
@@ -1805,7 +1823,9 @@ private fun OnboardingLanguagePickerDialog(
     languages: List<LanguageInfo>,
     models: List<MobileModelInfo>,
     onSelectLanguage: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    favoriteLanguageCodes: Set<String> = emptySet(),
+    onToggleFavorite: ((String) -> Unit)? = null
 ) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
@@ -1818,10 +1838,20 @@ private fun OnboardingLanguagePickerDialog(
     }
     val offeredLanguageCount = eligibleLanguages.size
     val multilingualEligible = offeredLanguageCount > 1
-    val filtered = eligibleLanguages.filter {
-        it.code.contains(query.trim(), true) || it.name.contains(query.trim(), true) ||
-            it.tier.contains(query.trim(), true)
+    val normalizedFavorites = remember(favoriteLanguageCodes) {
+        favoriteLanguageCodes.mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
     }
+    val filtered = remember(eligibleLanguages, query, favoriteLanguageCodes) {
+        val matching = eligibleLanguages.filter {
+            it.code.contains(query.trim(), true) || it.name.contains(query.trim(), true) ||
+                it.tier.contains(query.trim(), true)
+        }
+        sortWithFavoritesFirst(matching, favoriteLanguageCodes) { it.code }
+    }
+    val pinnedCount = remember(filtered, normalizedFavorites) {
+        filtered.count { it.code.trim().lowercase(Locale.ROOT) in normalizedFavorites }
+    }
+    val hasDividerAfterPinned = pinnedCount in 1 until filtered.size
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1894,8 +1924,9 @@ private fun OnboardingLanguagePickerDialog(
                             .padding(end = 8.dp),
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
-                        items(filtered, key = { it.code }) { lang ->
+                        itemsIndexed(filtered, key = { _, lang -> lang.code }) { index, lang ->
                             val isSelected = lang.code.equals(currentCode, ignoreCase = true)
+                            val isFavorite = lang.code.trim().lowercase(Locale.ROOT) in normalizedFavorites
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -1906,7 +1937,7 @@ private fun OnboardingLanguagePickerDialog(
                                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                         onSelectLanguage(lang.code)
                                     }
-                                    .padding(horizontal = 10.dp),
+                                    .padding(start = 10.dp, end = if (onToggleFavorite != null) 2.dp else 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
@@ -1928,6 +1959,32 @@ private fun OnboardingLanguagePickerDialog(
                                 if (isSelected) {
                                     EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
                                 }
+                                if (onToggleFavorite != null) {
+                                    val starCd = if (isFavorite) "Unpin ${lang.name}" else "Pin ${lang.name} to top"
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(CircleShape)
+                                            .clickable(role = Role.Button) {
+                                                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                                onToggleFavorite(lang.code)
+                                            }
+                                            .semantics { contentDescription = starCd },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        EqhoStarIcon(
+                                            tint = if (isFavorite) colors.accentLine else colors.textSubtle,
+                                            size = 16.dp
+                                        )
+                                    }
+                                }
+                            }
+                            if (hasDividerAfterPinned && index == pinnedCount - 1) {
+                                HorizontalDivider(
+                                    thickness = 0.8.dp,
+                                    color = colors.borderSubtle,
+                                    modifier = Modifier.padding(vertical = 4.dp)
+                                )
                             }
                         }
                     }

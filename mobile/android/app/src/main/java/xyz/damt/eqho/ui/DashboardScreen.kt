@@ -52,6 +52,7 @@ import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.ThemeMode
+import xyz.damt.eqho.data.toggleFavoriteLanguageCode
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.entitlement.EntitlementProvider
@@ -276,6 +277,14 @@ fun DashboardScreen(
         }
     }
 
+    val toggleFavoriteLanguage: (String) -> Unit = { code ->
+        onUpdateSettings { current ->
+            current.copy(
+                favoriteLanguageCodes = toggleFavoriteLanguageCode(current.favoriteLanguageCodes, code)
+            )
+        }
+    }
+
     Scaffold(
         containerColor = colors.canvas,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
@@ -347,6 +356,7 @@ fun DashboardScreen(
                     downloadStates = downloadStates,
                     onUpdateSettings = onUpdateSettings,
                     onSelectLanguage = onSelectLanguage,
+                    onToggleFavoriteLanguage = toggleFavoriteLanguage,
                     onDownloadModel = onDownloadModel,
                     onNavigateToTab = { selectTab(it) },
                     onOpenUpgrade = { openUpgradeDialog("general_card") },
@@ -365,6 +375,7 @@ fun DashboardScreen(
                     onReadyShown = { readyModelKey = null },
                     onUpdateSettings = onUpdateSettings,
                     onSelectLanguage = onSelectLanguage,
+                    onToggleFavoriteLanguage = toggleFavoriteLanguage,
                     onDownloadModel = onDownloadModel,
                     onCancelDownload = onCancelDownload,
                     onDeleteModel = onDeleteModel
@@ -385,6 +396,8 @@ fun DashboardScreen(
                             onPersistSelectedModel = { key ->
                                 onUpdateSettings { it.copy(transcribeModelKey = key) }
                             },
+                            onToggleFavoriteLanguage = toggleFavoriteLanguage,
+                            onDownloadModel = onDownloadModel,
                             onNavigateToModels = { selectTab(DashboardTab.MODELS) },
                             onOpenUpgrade = { openUpgradeDialog("transcribe_file") }
                         )

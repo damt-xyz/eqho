@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -27,19 +28,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -51,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -65,12 +63,15 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -81,7 +82,9 @@ import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
+import xyz.damt.eqho.ime.supportsLiveClauseStreaming
 import xyz.damt.eqho.models.ModelDownloadProgress
+import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.DesktopIridescentWavePill
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.overlay.PillSideActionCircle
@@ -108,6 +111,7 @@ fun DictateTab(
     downloadStates: Map<String, ModelDownloadProgress>,
     onUpdateSettings: ((EqhoSettings) -> EqhoSettings) -> Unit,
     onSelectLanguage: (String) -> Unit,
+    onToggleFavoriteLanguage: (String) -> Unit = {},
     onDownloadModel: (MobileModelInfo) -> Unit,
     onNavigateToTab: (DashboardTab) -> Unit,
     onOpenUpgrade: () -> Unit = {},
@@ -135,7 +139,8 @@ fun DictateTab(
     val scratchpadBridgeToken = remember { Any() }
     var scratchpadFocused by remember { mutableStateOf(false) }
     var copiedFeedback by remember { mutableStateOf(false) }
-    var showLanguageDialog by remember { mutableStateOf(false) }
+    var showLanguageMenu by remember { mutableStateOf(false) }
+    var showQualityMenu by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -150,6 +155,53 @@ fun DictateTab(
     }
     val activeModel = choices.selected
     val setup = choices.setupDownload(downloadStates)
+
+    val soldGb = remember(deviceRamMb) { soldMemoryGb(deviceRamMb) }
+    val phone = remember(deviceRamMb) { readPhoneProfile(deviceRamMb) }
+    val availableKeys = remember(models) { models.map { it.key } }
+    val ramNeedMbByKey = remember(models) { models.associate { it.key to it.ramRequirementMb } }
+    val curatedLanguages = remember(languages) { curateUltraCleanLanguages(languages) }
+    val installedKeys = remember(downloadStates) {
+        downloadStates.filterValues { it.status == ModelDownloadStatus.INSTALLED }.keys
+    }
+    val effectiveActiveKey = settings.activeModelKey.ifBlank { recommendedModelKey }
+    val languageRows = remember(curatedLanguages, availableKeys, ramNeedMbByKey, soldGb) {
+        buildLanguageRows(curatedLanguages, availableKeys, ramNeedMbByKey, soldGb)
+    }
+    val qualityOptions = remember(settings.selectedLanguageCode, availableKeys) {
+        qualityOptionsForLanguage(settings.selectedLanguageCode, 0L, availableKeys)
+    }
+    val qualityDropdownItems = remember(
+        qualityOptions,
+        installedKeys,
+        effectiveActiveKey,
+        downloadStates,
+        ramNeedMbByKey,
+        phone
+    ) {
+        qualityOptions.map { option ->
+            val needMb = ramNeedMbByKey[option.modelKey] ?: 0L
+            val blocked = modelBlockedReason(option.modelKey, needMb, phone)
+            val isInstalled = option.modelKey in installedKeys
+            val isActive = blocked == null && isInstalled &&
+                option.modelKey.equals(effectiveActiveKey, ignoreCase = true)
+            QualityDropdownItem(
+                modelKey = option.modelKey,
+                quality = option.quality,
+                title = qualityLabel(option.quality),
+                subtitle = qualityDropdownSubtitle(
+                    sizeMb = option.sizeMb,
+                    isInstalled = isInstalled,
+                    isActive = isActive,
+                    downloadProgress = downloadStates[option.modelKey],
+                    blockedError = blocked,
+                    ramNeedGb = soldGbForRequirementMb(needMb)
+                ),
+                isActive = isActive,
+                isEnabled = blocked == null
+            )
+        }
+    }
 
     val selectedLanguage = remember(settings.selectedLanguageCode, languages) {
         languages.firstOrNull {
@@ -284,9 +336,27 @@ fun DictateTab(
                     title = "Language",
                     onClick = {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        showLanguageDialog = true
+                        showLanguageMenu = true
                     },
-                    trailing = { ValueChip(text = selectedLanguageName) }
+                    trailing = {
+                        Box {
+                            ValueChip(text = selectedLanguageName)
+                            LanguageDropdownMenu(
+                                expanded = showLanguageMenu,
+                                rows = languageRows,
+                                selectedCode = settings.selectedLanguageCode,
+                                favoriteLanguageCodes = settings.favoriteLanguageCodes,
+                                onSelectLanguage = { code ->
+                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                    onSelectLanguage(code)
+                                    showLanguageMenu = false
+                                },
+                                onToggleFavorite = onToggleFavoriteLanguage,
+                                onDismiss = { showLanguageMenu = false },
+                                maxHeight = 340.dp
+                            )
+                        }
+                    }
                 )
                 HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
                 DictateRow(
@@ -294,29 +364,72 @@ fun DictateTab(
                     helper = suitabilityWarning?.body,
                     onClick = {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        onNavigateToTab(DashboardTab.MODELS)
+                        showQualityMenu = true
                     },
                     trailing = {
-                        ValueChip(
-                            // No width cap: the chip takes the width it needs so the
-                            // full model name ("European Turbo", "Global Mini")
-                            // is always visible; the row title simply gives way.
-                            text = if (setup.installed && activeModel != null) {
-                                qualityForModel(activeModel.key)
-                            } else {
-                                "Choose quality"
-                            },
-                            maxWidth = null
-                        )
+                        Box {
+                            ValueChip(
+                                text = if (setup.installed && activeModel != null) {
+                                    qualityForModel(activeModel.key)
+                                } else {
+                                    "Choose quality"
+                                },
+                                maxWidth = null
+                            )
+                            QualityDropdownMenu(
+                                expanded = showQualityMenu,
+                                items = qualityDropdownItems,
+                                onSelectItem = { item ->
+                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                    val isInstalled = item.modelKey in installedKeys
+                                    if (isInstalled) {
+                                        onUpdateSettings { s ->
+                                            val cardId = DownloadedCard(
+                                                s.selectedLanguageCode,
+                                                item.quality,
+                                                item.modelKey
+                                            ).id
+                                            s.copy(
+                                                activeModelKey = item.modelKey,
+                                                dictationQuality = item.quality.token,
+                                                downloadedCards = s.downloadedCards + cardId
+                                            )
+                                        }
+                                    } else {
+                                        val status = downloadStates[item.modelKey]?.status
+                                        val isBusy = status == ModelDownloadStatus.QUEUED ||
+                                            status == ModelDownloadStatus.DOWNLOADING
+                                        onUpdateSettings { s ->
+                                            s.copy(dictationQuality = item.quality.token)
+                                        }
+                                        if (!isBusy) {
+                                            models.firstOrNull {
+                                                it.key.equals(item.modelKey, ignoreCase = true)
+                                            }?.let(onDownloadModel)
+                                        }
+                                    }
+                                    showQualityMenu = false
+                                },
+                                onManageDownloads = {
+                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                    showQualityMenu = false
+                                    onNavigateToTab(DashboardTab.MODELS)
+                                },
+                                onDismiss = { showQualityMenu = false }
+                            )
+                        }
                     }
                 )
                 HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
                 DictateRow(
                     title = "Live streaming",
-                    helper = if (settings.streamingClausesEnabled) {
-                        "Words appear as you speak"
-                    } else {
-                        "Insert full text after tapping the check"
+                    helper = when {
+                        settings.streamingClausesEnabled &&
+                            activeModel != null &&
+                            !supportsLiveClauseStreaming(activeModel.key) ->
+                            "Uses full recording on stop for multilingual speech"
+                        settings.streamingClausesEnabled -> "Words appear as you speak"
+                        else -> "Insert full text after tapping the check"
                     },
                     trailing = {
                         EqhoSwitchControl(
@@ -456,66 +569,86 @@ fun DictateTab(
                 color = colors.surface
             ) {
                 Column(
-                    modifier = Modifier.padding(start = 14.dp, end = 6.dp, bottom = 12.dp)
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (weeklyQuota.isLimitReached) {
-                            Column(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(vertical = 6.dp),
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Row(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically
                             ) {
+                                EqhoTimerIcon(
+                                    tint = colors.accentLine,
+                                    modifier = Modifier.clearAndSetSemantics {},
+                                    size = 16.dp
+                                )
                                 Text(
-                                    text = "You used your ${weeklyQuota.limitMinutes} free minutes this week.",
+                                    text = "Free version",
                                     color = colors.text,
                                     fontSize = 14.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    lineHeight = 18.sp,
-                                    style = TextStyle(lineBreak = LineBreak.Paragraph)
-                                )
-                                Text(
-                                    text = weeklyQuota.formatResetLabel(System.currentTimeMillis()),
-                                    color = colors.textMuted,
-                                    fontSize = 12.sp
+                                    fontWeight = FontWeight.SemiBold
                                 )
                             }
-                        } else {
-                            Text(
-                                text = "Free version: ${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} min this week",
-                                color = colors.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Medium,
-                                lineHeight = 18.sp,
-                                style = TextStyle(lineBreak = LineBreak.Paragraph),
-                                modifier = Modifier.weight(1f)
-                            )
+                            if (weeklyQuota.isLimitReached) {
+                                val limit = weeklyQuota.limitMinutes
+                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = buildAnnotatedString {
+                                            withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
+                                                append("You used ")
+                                            }
+                                            withStyle(SpanStyle(color = colors.accentLine, fontWeight = FontWeight.Bold)) {
+                                                append(limit.toString())
+                                            }
+                                            withStyle(SpanStyle(color = colors.text, fontWeight = FontWeight.Bold)) {
+                                                append(" free minutes")
+                                            }
+                                            withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
+                                                append(" this week.")
+                                            }
+                                        },
+                                        fontSize = 13.5.sp,
+                                        lineHeight = 18.sp,
+                                        style = TextStyle(fontFeatureSettings = "tnum", lineBreak = LineBreak.Paragraph)
+                                    )
+                                    Text(
+                                        text = weeklyQuota.formatResetLabel(System.currentTimeMillis()),
+                                        color = colors.textMuted,
+                                        fontSize = 12.sp
+                                    )
+                                }
+                            } else {
+                                Text(
+                                    text = freeAllowanceUsageText(
+                                        usedMinutes = weeklyQuota.usedMinutesShown(),
+                                        limitMinutes = weeklyQuota.limitMinutes,
+                                        unitLabel = "min",
+                                        suffix = "this week",
+                                        accentColor = colors.accentLine,
+                                        boldTextColor = colors.text,
+                                        mutedColor = colors.textMuted
+                                    ),
+                                    fontSize = 13.5.sp,
+                                    lineHeight = 18.sp,
+                                    style = TextStyle(fontFeatureSettings = "tnum", lineBreak = LineBreak.Paragraph)
+                                )
+                            }
                         }
-                        Text(
-                            // "Unlock" alone until Play answers with a real price; never the hardcoded fallback.
+                        FreeVersionUnlockButton(
                             text = unlockButtonLabel(offerState),
-                            color = colors.accentLine,
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            maxLines = 1,
-                            modifier = Modifier
-                                .padding(start = 6.dp)
-                                .heightIn(min = 48.dp)
-                                .clip(RoundedCornerShape(6.dp))
-                                .clickable(role = Role.Button, onClick = onOpenUpgrade)
-                                .wrapContentHeight(Alignment.CenterVertically)
-                                .padding(horizontal = 8.dp)
+                            onClick = onOpenUpgrade
                         )
                     }
                     Box(
                         modifier = Modifier
-                            .padding(end = 8.dp)
                             .fillMaxWidth()
                             .height(4.dp)
                             .clip(RoundedCornerShape(999.dp))
@@ -552,190 +685,288 @@ fun DictateTab(
             onDismiss = { showAccessibilityDisclosure = false }
         )
     }
+}
 
-    if (showLanguageDialog) {
-        LanguageSelectorDialog(
-            currentCode = settings.selectedLanguageCode,
-            deviceRamMb = deviceRamMb,
-            languages = languages,
-            availableModelKeys = models.map { it.key },
-            onSelectLanguage = { code ->
-                onSelectLanguage(code)
-                showLanguageDialog = false
-            },
-            onDismiss = { showLanguageDialog = false }
-        )
-    }
+internal data class QualityDropdownItem(
+    val modelKey: String,
+    val quality: DictationQuality,
+    val title: String,
+    val subtitle: String,
+    val isActive: Boolean,
+    val isEnabled: Boolean
+)
 
+internal fun qualityDropdownSubtitle(
+    sizeMb: Int,
+    isInstalled: Boolean,
+    isActive: Boolean,
+    downloadProgress: ModelDownloadProgress?,
+    blockedError: CardError?,
+    ramNeedGb: Int
+): String = when {
+    blockedError == CardError.RAM -> "Needs $ramNeedGb GB RAM"
+    blockedError == CardError.SLOW -> "Too slow for this phone"
+    isInstalled && isActive -> "In use · $sizeMb MB"
+    isInstalled -> "Downloaded · $sizeMb MB"
+    downloadProgress?.status == ModelDownloadStatus.QUEUED -> "Downloading…"
+    downloadProgress?.status == ModelDownloadStatus.DOWNLOADING ->
+        "Downloading ${downloadProgress.progressPercent}%"
+    else -> "Download · $sizeMb MB"
 }
 
 @Composable
-private fun LanguageSelectorDialog(
-    currentCode: String,
-    deviceRamMb: Long,
-    languages: List<LanguageInfo>,
-    availableModelKeys: List<String>,
+internal fun LanguageDropdownMenu(
+    expanded: Boolean,
+    rows: List<LanguageRow>,
+    selectedCode: String,
+    favoriteLanguageCodes: Set<String>,
     onSelectLanguage: (String) -> Unit,
-    onDismiss: () -> Unit
+    onToggleFavorite: (String) -> Unit,
+    onDismiss: () -> Unit,
+    includeAutoDetect: Boolean = false,
+    onSelectAutoDetect: (() -> Unit)? = null,
+    maxHeight: Dp = 340.dp
 ) {
     val colors = LocalEqhoColors.current
-    var query by remember { mutableStateOf("") }
-    val multilingualEligible = remember(deviceRamMb) { isMultilingualRamEligible(deviceRamMb) }
-    val filtered = remember(query, languages, deviceRamMb, availableModelKeys) {
-        filterLanguagesForPicker(
-            languages = languages,
-            query = query,
-            deviceRamMb = deviceRamMb,
-            availableModelKeys = availableModelKeys
-        )
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    val normalizedFavorites = remember(favoriteLanguageCodes) {
+        favoriteLanguageCodes.mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
     }
-    // The real count of languages this build offers, never a fixed number.
-    val offeredLanguageCount = remember(languages, deviceRamMb, availableModelKeys) {
-        filterLanguagesForPicker(languages, "", deviceRamMb, availableModelKeys).size
+    val sortedRows = remember(rows, favoriteLanguageCodes) {
+        sortWithFavoritesFirst(rows, favoriteLanguageCodes) { it.code }
     }
+    val pinnedCount = remember(sortedRows, normalizedFavorites) {
+        sortedRows.count { it.code.trim().lowercase(Locale.ROOT) in normalizedFavorites }
+    }
+    val hasDividerAfterPinned = pinnedCount in 1 until sortedRows.size
 
-    AlertDialog(
+    DropdownMenu(
+        expanded = expanded,
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
-        tonalElevation = 0.dp,
+        border = BorderStroke(1.dp, colors.border),
         shape = RoundedCornerShape(12.dp),
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .widthIn(min = 240.dp, max = 300.dp)
+            .heightIn(max = maxHeight)
+    ) {
+        if (includeAutoDetect && onSelectAutoDetect != null) {
+            val autoSelected = selectedCode.equals("auto", ignoreCase = true)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 46.dp)
+                    .background(if (autoSelected) colors.surfaceTertiary.copy(alpha = 0.6f) else Color.Transparent)
+                    .clickable(role = Role.Button) {
+                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                        onSelectAutoDetect()
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                EqhoGlobeIcon(tint = colors.accentLine, size = 16.dp)
                 Text(
-                    text = "Language",
+                    text = "Auto-detect",
                     color = colors.text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold
+                    fontSize = 14.sp,
+                    fontWeight = if (autoSelected) FontWeight.SemiBold else FontWeight.Medium,
+                    modifier = Modifier.weight(1f)
                 )
-                Text(
-                    text = if (multilingualEligible) {
-                        "$offeredLanguageCount verified languages"
-                    } else {
-                        "English only (< 4 GB RAM)"
-                    },
-                    color = colors.textMuted,
-                    fontSize = 11.sp
-                )
-            }
-        },
-        text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                if (multilingualEligible) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(36.dp)
-                            .border(1.dp, colors.borderSubtle, RoundedCornerShape(8.dp)),
-                        color = colors.surfaceTertiary,
-                        shape = RoundedCornerShape(8.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .padding(horizontal = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EqhoSearchIcon(tint = colors.textMuted, size = 14.dp)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                                if (query.isEmpty()) {
-                                    Text("Search…", color = colors.textSubtle, fontSize = 13.sp)
-                                }
-                                BasicTextField(
-                                    value = query,
-                                    onValueChange = { query = it },
-                                    singleLine = true,
-                                    textStyle = TextStyle(color = colors.text, fontSize = 13.sp),
-                                    cursorBrush = SolidColor(colors.accentLine),
-                                    modifier = Modifier.fillMaxWidth()
-                                )
-                            }
-                            if (query.isNotEmpty()) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(22.dp)
-                                        .clip(CircleShape)
-                                        .clickable { query = "" },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    EqhoCancelIcon(tint = colors.textMuted, modifier = Modifier.size(10.dp))
-                                }
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
+                if (autoSelected) {
+                    EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
                 }
+            }
+            HorizontalDivider(
+                thickness = 0.8.dp,
+                color = colors.borderSubtle,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
 
-                val listState = rememberLazyListState()
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(if (multilingualEligible) 260.dp else 64.dp)
+        sortedRows.forEachIndexed { index, row ->
+            val isSelected = row.code.equals(selectedCode, ignoreCase = true)
+            val isFavorite = row.code.trim().lowercase(Locale.ROOT) in normalizedFavorites
+            val nameColor = if (row.canRun) colors.text else colors.textSubtle
+            val secondaryColor = if (row.canRun) colors.textMuted else colors.textSubtle
+            val starCd = if (isFavorite) "Unpin ${row.ownName}" else "Pin ${row.ownName} to top"
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 46.dp)
+                    .background(if (isSelected) colors.surfaceTertiary.copy(alpha = 0.6f) else Color.Transparent)
+                    .clickable(enabled = row.canRun, role = Role.Button) {
+                        onSelectLanguage(row.code)
+                    }
+                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
-                    LazyColumn(
-                        state = listState,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .eqhoVerticalScrollbar(listState, colors.border.copy(alpha = 0.85f))
-                            .padding(end = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        items(filtered, key = { it.code }) { lang ->
-                            val isSelected = lang.code.equals(currentCode, ignoreCase = true)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(46.dp)
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isSelected) colors.surfaceTertiary else Color.Transparent)
-                                    .clickable { onSelectLanguage(lang.code) }
-                                    .padding(horizontal = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = languageCodeTag(lang.code),
-                                    color = if (isSelected) colors.accentLine else colors.textSubtle,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    modifier = Modifier.width(30.dp)
-                                )
-                                Text(
-                                    text = lang.name,
-                                    color = colors.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
-                                    modifier = Modifier.weight(1f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                if (isSelected) {
-                                    EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
+                    Text(
+                        text = buildAnnotatedString {
+                            append(row.ownName)
+                            if (row.englishName != null) {
+                                withStyle(
+                                    SpanStyle(
+                                        color = secondaryColor,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Normal
+                                    )
+                                ) {
+                                    append("  ")
+                                    append(row.englishName)
                                 }
                             }
-                        }
-                    }
-                    if (listState.canScrollForward) {
-                        Box(
-                            modifier = Modifier
-                                .align(Alignment.BottomCenter)
-                                .fillMaxWidth()
-                                .height(26.dp)
-                                .background(
-                                    Brush.verticalGradient(
-                                        listOf(Color.Transparent, colors.surface)
-                                    )
-                                )
+                        },
+                        color = nameColor,
+                        fontSize = 14.sp,
+                        lineHeight = 19.sp,
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                    )
+                    if (!row.canRun) {
+                        Text(
+                            text = "Needs ${row.ramNeedGb}\u00A0GB RAM",
+                            color = colors.textSubtle,
+                            fontSize = 11.5.sp
                         )
                     }
                 }
+                if (isSelected) {
+                    EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
+                }
+                Box(
+                    modifier = Modifier
+                        .size(38.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button) {
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                            onToggleFavorite(row.code)
+                        }
+                        .semantics { contentDescription = starCd },
+                    contentAlignment = Alignment.Center
+                ) {
+                    EqhoStarIcon(
+                        tint = if (isFavorite) colors.accentLine else colors.textSubtle,
+                        size = 16.dp
+                    )
+                }
             }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.textMuted, fontSize = 13.sp)
+            if (hasDividerAfterPinned && index == pinnedCount - 1) {
+                HorizontalDivider(
+                    thickness = 0.8.dp,
+                    color = colors.borderSubtle,
+                    modifier = Modifier.padding(vertical = 4.dp)
+                )
             }
         }
-    )
+    }
+}
+
+@Composable
+internal fun QualityDropdownMenu(
+    expanded: Boolean,
+    items: List<QualityDropdownItem>,
+    onSelectItem: (QualityDropdownItem) -> Unit,
+    onManageDownloads: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    DropdownMenu(
+        expanded = expanded,
+        onDismissRequest = onDismiss,
+        containerColor = colors.surface,
+        border = BorderStroke(1.dp, colors.border),
+        shape = RoundedCornerShape(12.dp),
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
+        modifier = Modifier
+            .widthIn(min = 240.dp, max = 300.dp)
+            .heightIn(max = 340.dp)
+    ) {
+        items.forEach { item ->
+            val iconTint = if (!item.isEnabled) colors.textSubtle else colors.accentLine
+            val titleColor = when {
+                !item.isEnabled -> colors.textSubtle
+                item.isActive -> colors.accentLine
+                else -> colors.text
+            }
+            val subtitleColor = if (!item.isEnabled) colors.textSubtle else colors.textMuted
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .background(if (item.isActive) colors.surfaceTertiary.copy(alpha = 0.6f) else Color.Transparent)
+                    .clickable(enabled = item.isEnabled, role = Role.Button) {
+                        onSelectItem(item)
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (item.quality == DictationQuality.HIGH) {
+                    EqhoDiamondIcon(tint = iconTint, size = 16.dp)
+                } else {
+                    EqhoFeatherIcon(tint = iconTint, size = 16.dp)
+                }
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(1.dp)
+                ) {
+                    Text(
+                        text = item.title,
+                        color = titleColor,
+                        fontSize = 14.sp,
+                        fontWeight = if (item.isActive) FontWeight.SemiBold else FontWeight.Medium
+                    )
+                    Text(
+                        text = item.subtitle,
+                        color = subtitleColor,
+                        fontSize = 12.sp,
+                        style = TextStyle(fontFeatureSettings = "tnum")
+                    )
+                }
+                if (item.isActive) {
+                    EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
+                }
+            }
+        }
+        if (items.isNotEmpty()) {
+            HorizontalDivider(
+                thickness = 0.8.dp,
+                color = colors.borderSubtle,
+                modifier = Modifier.padding(vertical = 4.dp)
+            )
+        }
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 44.dp)
+                .clickable(role = Role.Button, onClick = onManageDownloads)
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(
+                text = "Manage downloads…",
+                color = colors.accentLine,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.Medium
+            )
+            EqhoChevronIcon(
+                tint = colors.accentLine,
+                direction = ChevronDirection.RIGHT,
+                size = 13.dp
+            )
+        }
+    }
 }
 
 /**

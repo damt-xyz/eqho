@@ -102,4 +102,28 @@ class QualityMigrationTest {
         }
         store.close()
     }
+
+    @Test fun favoriteLanguagesToggleAndSurviveRestart() {
+        assertEquals(setOf("cs"), toggleFavoriteLanguageCode(emptySet(), " CS "))
+        assertEquals(setOf("cs", "de"), toggleFavoriteLanguageCode(setOf("cs"), "de"))
+        assertEquals(setOf("de"), toggleFavoriteLanguageCode(setOf("cs", "de"), "CS"))
+        assertEquals(setOf("de"), toggleFavoriteLanguageCode(setOf(" DE "), "   "))
+
+        val store = EqhoPreferencesStore(prefs)
+        assertTrue(store.settings.value.favoriteLanguageCodes.isEmpty())
+        store.toggleFavoriteLanguage(" CS ")
+        store.toggleFavoriteLanguage("de")
+        assertEquals(setOf("cs", "de"), store.settings.value.favoriteLanguageCodes)
+        store.close()
+
+        val restored = EqhoPreferencesStore(prefs)
+        assertEquals(setOf("cs", "de"), restored.settings.value.favoriteLanguageCodes)
+        restored.toggleFavoriteLanguage("CS")
+        assertEquals(setOf("de"), restored.settings.value.favoriteLanguageCodes)
+        restored.close()
+
+        val afterRemoval = EqhoPreferencesStore(prefs)
+        assertEquals(setOf("de"), afterRemoval.settings.value.favoriteLanguageCodes)
+        afterRemoval.close()
+    }
 }

@@ -603,4 +603,72 @@ class LanguageTabLogicTest {
         assertEquals(165f, noticePointerCenterX(width, cardCount = 2, selectedCardIndex = -1, cardGapPx = gap), 0.01f)
         assertEquals(0f, noticePointerCenterX(0f, cardCount = 2, selectedCardIndex = 0, cardGapPx = gap), 0.01f)
     }
+
+    @Test
+    fun sortWithFavoritesFirstPinsMatchesAndPreservesRelativeOrder() {
+        val items = listOf("en", "es", "de", "fr", "cs")
+        assertEquals(items, sortWithFavoritesFirst(items, emptySet()) { it })
+        assertEquals(
+            listOf("de", "cs", "en", "es", "fr"),
+            sortWithFavoritesFirst(items, setOf("CS", "  de  ")) { it }
+        )
+        assertEquals(items, sortWithFavoritesFirst(items, setOf("zz")) { it })
+        assertEquals(items, sortWithFavoritesFirst(items, items.toSet()) { it })
+    }
+
+    @Test
+    fun qualityDropdownSubtitleAndAutoModelLabelsStayCleanAndAccurate() {
+        assertEquals(
+            "In use · 130 MB",
+            qualityDropdownSubtitle(130, isInstalled = true, isActive = true, null, null, 2)
+        )
+        assertEquals(
+            "Downloaded · 631 MB",
+            qualityDropdownSubtitle(631, isInstalled = true, isActive = false, null, null, 6)
+        )
+        assertEquals(
+            "Downloading…",
+            qualityDropdownSubtitle(
+                631,
+                isInstalled = false,
+                isActive = false,
+                ModelDownloadProgress(turboEn, ModelDownloadStatus.QUEUED, 0),
+                null,
+                6
+            )
+        )
+        assertEquals(
+            "Downloading 42%",
+            qualityDropdownSubtitle(
+                631,
+                isInstalled = false,
+                isActive = false,
+                ModelDownloadProgress(turboEn, ModelDownloadStatus.DOWNLOADING, 42),
+                null,
+                6
+            )
+        )
+        assertEquals(
+            "Download · 640 MB",
+            qualityDropdownSubtitle(640, isInstalled = false, isActive = false, null, null, 6)
+        )
+        assertEquals(
+            "Needs 6 GB RAM",
+            qualityDropdownSubtitle(640, isInstalled = false, isActive = false, null, CardError.RAM, 6)
+        )
+        assertEquals(
+            "Too slow for this phone",
+            qualityDropdownSubtitle(640, isInstalled = false, isActive = false, null, CardError.SLOW, 6)
+        )
+
+        val forbidden = Regex("\\b(Turbo|Flash|Mini|Global|European)\\b", RegexOption.IGNORE_CASE)
+        listOf(flash, turboEn, turboEu, mini).forEach { key ->
+            val label = transcribeAutoModelLabel(key)
+            assertFalse("Forbidden technical term in '$label'", forbidden.containsMatchIn(label))
+        }
+        assertEquals("Light (English)", transcribeAutoModelLabel(flash))
+        assertEquals("High quality (English)", transcribeAutoModelLabel(turboEn))
+        assertEquals("High quality (16 languages)", transcribeAutoModelLabel(turboEu))
+        assertEquals("Light (Multilingual)", transcribeAutoModelLabel(mini))
+    }
 }

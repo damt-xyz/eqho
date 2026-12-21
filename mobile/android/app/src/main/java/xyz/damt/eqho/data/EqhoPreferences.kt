@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
+import java.util.Locale
 import xyz.damt.eqho.ui.DictationQuality
 
 enum class ThemeMode {
@@ -22,6 +23,7 @@ enum class DictationTriggerMode {
 data class EqhoSettings(
     val selectedLanguageCode: String = "en",
     val recentLanguageCodes: List<String> = listOf("en"),
+    val favoriteLanguageCodes: Set<String> = emptySet(),
     val activeModelKey: String = "",
     /** Last model chosen in the Audio tab's Model picker; blank = never chosen (use the default). */
     val transcribeModelKey: String = "",
@@ -71,6 +73,19 @@ fun onnxModelsRootDir(context: Context): File = EqhoPreferencesStore.onnxModelsR
 fun onnxModelDir(context: Context, modelKey: String): File =
     EqhoPreferencesStore.onnxModelDir(context, modelKey)
 
+internal fun normalizeFavoriteLanguageCodes(codes: Collection<String>): Set<String> =
+    codes.asSequence()
+        .map { it.trim().lowercase(Locale.ROOT) }
+        .filter { it.isNotEmpty() }
+        .toCollection(linkedSetOf())
+
+fun toggleFavoriteLanguageCode(current: Set<String>, code: String): Set<String> {
+    val clean = code.trim().lowercase(Locale.ROOT)
+    val normalized = normalizeFavoriteLanguageCodes(current)
+    if (clean.isEmpty()) return normalized
+    return if (clean in normalized) normalized - clean else normalized + clean
+}
+
 internal fun Set<String>.canonicalCardIds(): Set<String> = mapTo(linkedSetOf()) { id ->
     val language = id.substringBefore('|')
     val quality = DictationQuality.fromToken(id.substringAfter('|', ""))
@@ -110,6 +125,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
 
         private const val KEY_SELECTED_LANGUAGE = "selected_language_code"
         private const val KEY_RECENT_LANGUAGES = "recent_language_codes"
+        private const val KEY_FAVORITE_LANGUAGE_CODES = "favorite_language_codes"
         private const val KEY_ACTIVE_MODEL = "active_model_key"
         private const val KEY_TRANSCRIBE_MODEL = "transcribe_model_key"
         private const val KEY_DICTATION_QUALITY = "dictation_quality"
@@ -162,6 +178,9 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             .distinct()
             .take(8)
             .ifEmpty { listOf("en") }
+        val favorites = normalizeFavoriteLanguageCodes(
+            prefs.getStringSet(KEY_FAVORITE_LANGUAGE_CODES, emptySet()).orEmpty()
+        )
 
         val activeModel = prefs.getString(KEY_ACTIVE_MODEL, "").orEmpty()
         val transcribeModel = prefs.getString(KEY_TRANSCRIBE_MODEL, "").orEmpty()
@@ -205,6 +224,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         val raw = EqhoSettings(
             selectedLanguageCode = selectedLang,
             recentLanguageCodes = recents,
+            favoriteLanguageCodes = favorites,
             activeModelKey = activeModel,
             transcribeModelKey = transcribeModel,
             scriptChoices = xyz.damt.eqho.script.readScripts { prefs.getString("script_$it", null) },
@@ -265,7 +285,8 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             idleUnloadMinutes = candidate.idleUnloadMinutes.coerceIn(1, 30),
             vadSilenceTimeoutMs = candidate.vadSilenceTimeoutMs.coerceIn(500, 2500),
             analyticsDistinctId = sanitizedAnalyticsDistinctId,
-            recentLanguageCodes = candidate.recentLanguageCodes.distinct().take(8)
+            recentLanguageCodes = candidate.recentLanguageCodes.distinct().take(8),
+            favoriteLanguageCodes = normalizeFavoriteLanguageCodes(candidate.favoriteLanguageCodes)
         )
 
         if (sanitized == current) return
@@ -273,6 +294,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         prefs.edit().apply {
             putString(KEY_SELECTED_LANGUAGE, sanitized.selectedLanguageCode)
             putString(KEY_RECENT_LANGUAGES, sanitized.recentLanguageCodes.joinToString(","))
+            putStringSet(KEY_FAVORITE_LANGUAGE_CODES, sanitized.favoriteLanguageCodes.toSet())
             putString(KEY_ACTIVE_MODEL, sanitized.activeModelKey)
             putString(KEY_TRANSCRIBE_MODEL, sanitized.transcribeModelKey)
             xyz.damt.eqho.script.writeScripts(sanitized.scriptChoices) { code, id ->
@@ -313,6 +335,14 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             current.copy(
                 selectedLanguageCode = languageCode,
                 recentLanguageCodes = updatedRecents
+            )
+        }
+    }
+
+    fun toggleFavoriteLanguage(code: String) {
+        updateSettings { current ->
+            current.copy(
+                favoriteLanguageCodes = toggleFavoriteLanguageCode(current.favoriteLanguageCodes, code)
             )
         }
     }

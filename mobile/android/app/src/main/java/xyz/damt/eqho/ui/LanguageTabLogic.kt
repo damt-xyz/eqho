@@ -116,6 +116,21 @@ fun filterLanguageRows(rows: List<LanguageRow>, query: String): List<LanguageRow
     }
 }
 
+/**
+ * Pins favorite items at the top while preserving the relative order within favorites and
+ * within non-favorites. Matching is case-insensitive and whitespace-trimmed.
+ */
+fun <T> sortWithFavoritesFirst(
+    items: List<T>,
+    favoriteCodes: Set<String>,
+    codeOf: (T) -> String
+): List<T> {
+    if (favoriteCodes.isEmpty() || items.size <= 1) return items
+    val favorites = favoriteCodes.mapTo(HashSet()) { it.trim().lowercase(Locale.ROOT) }
+    val (pinned, rest) = items.partition { codeOf(it).trim().lowercase(Locale.ROOT) in favorites }
+    return if (pinned.isEmpty() || rest.isEmpty()) items else pinned + rest
+}
+
 // ------------------------------------------------------------- debug override
 
 /** The states the debug override can force on the selected card (debug builds only). */

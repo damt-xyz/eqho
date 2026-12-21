@@ -70,9 +70,7 @@ private val BodyTextStyle = TextStyle(lineBreak = LineBreak.Paragraph)
 @Composable
 internal fun QualityTitle(label: String, quality: DictationQuality?, color: Color, bold: Boolean = false) {
     val title = buildAnnotatedString {
-        append(label)
         if (quality != null) {
-            append('\u00a0')
             withStyle(SpanStyle(
                 fontFamily = PhosphorFontFamily,
                 fontWeight = FontWeight.Normal,
@@ -80,7 +78,9 @@ internal fun QualityTitle(label: String, quality: DictationQuality?, color: Colo
             )) {
                 append(if (quality == DictationQuality.HIGH) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER)
             }
+            append('\u00a0')
         }
+        append(label)
     }
     Text(
         text = title,

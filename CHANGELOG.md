@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 0.2.0 (33) — 2026-12-21
+
+- Decode multilingual speech using the full recording on stop so mid-sentence pauses never flip languages, while keeping live streaming for English and Whisper models.
+- Pin favorite languages to the top of every language picker with a star toggle, and add anchored Language and Quality dropdown menus directly on the Dictate and Audio tabs.
+- Place Light and High quality icons before titles on Language cards and Downloaded rows, and refresh the Free version card and Settings allowance row with a timer icon, highlighted usage count, and a larger Unlock button.
+
 ## Android 0.2.0 (32) — 2026-12-21
 
 - Insert floating-button dictation straight into the onboarding and Dictate scratchpads at the cursor, without touching the clipboard.

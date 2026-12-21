@@ -65,13 +65,17 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1307,24 +1311,68 @@ private fun HelpSection(
                 )
             } else {
                 val nowMs = System.currentTimeMillis()
-                SettingsRow(
-                    title = "Free version",
-                    helper = buildString {
-                        append("${weeklyQuota.usedMinutesShown()} of ${weeklyQuota.limitMinutes} minutes used this week")
-                        // The reset time is only shown once the weekly limit is reached.
-                        if (weeklyQuota.isLimitReached) {
+                val used = weeklyQuota.usedMinutesShown()
+                val limit = weeklyQuota.limitMinutes
+                val helperText = buildAnnotatedString {
+                    append(
+                        freeAllowanceUsageText(
+                            usedMinutes = used,
+                            limitMinutes = limit,
+                            unitLabel = "minutes",
+                            suffix = "used this week",
+                            accentColor = colors.accentLine,
+                            boldTextColor = colors.text,
+                            mutedColor = colors.textMuted
+                        )
+                    )
+                    // The reset time is only shown once the weekly limit is reached.
+                    if (weeklyQuota.isLimitReached) {
+                        withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
                             append(" · ")
                             append(weeklyQuota.formatResetLabel(nowMs))
                         }
-                    },
-                    trailing = {
-                        EqhoPrimaryButton(
-                            text = unlockButtonLabel(offerState),
-                            compact = true,
-                            onClick = onOpenUpgrade
+                    }
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(
+                        modifier = Modifier.weight(1f),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            EqhoTimerIcon(
+                                tint = colors.accentLine,
+                                modifier = Modifier.clearAndSetSemantics {},
+                                size = 16.dp
+                            )
+                            Text(
+                                text = "Free version",
+                                color = colors.text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                        Text(
+                            text = helperText,
+                            fontSize = 12.5.sp,
+                            lineHeight = 17.sp,
+                            style = TextStyle(fontFeatureSettings = "tnum", lineBreak = LineBreak.Paragraph)
                         )
                     }
-                )
+                    FreeVersionUnlockButton(
+                        text = unlockButtonLabel(offerState),
+                        onClick = onOpenUpgrade
+                    )
+                }
                 SettingsRowDivider()
                 SettingsRow(
                     title = "Restore purchase",
@@ -1518,6 +1566,64 @@ internal fun unlockButtonLabel(offer: BillingOfferState): String =
 
 internal fun WeeklyQuotaSnapshot.usedMinutesShown(): Int =
     if (usedMs <= 0L) 0 else usedMinutesRounded.coerceAtLeast(1)
+
+/**
+ * Shared styled allowance text: blue bold used minutes, bold limit + unit, muted regular suffix.
+ */
+internal fun freeAllowanceUsageText(
+    usedMinutes: Int,
+    limitMinutes: Int,
+    unitLabel: String,
+    suffix: String,
+    accentColor: Color,
+    boldTextColor: Color,
+    mutedColor: Color
+): AnnotatedString = buildAnnotatedString {
+    withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.Bold)) {
+        append(usedMinutes.toString())
+    }
+    withStyle(SpanStyle(color = boldTextColor, fontWeight = FontWeight.Bold)) {
+        append(" of $limitMinutes $unitLabel")
+    }
+    if (suffix.isNotEmpty()) {
+        withStyle(SpanStyle(color = mutedColor, fontWeight = FontWeight.Normal)) {
+            append(" $suffix")
+        }
+    }
+}
+
+@Composable
+internal fun FreeVersionUnlockButton(
+    text: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    val shape = RoundedCornerShape(10.dp)
+    Box(
+        modifier = modifier
+            .heightIn(min = 42.dp)
+            .clip(shape)
+            .background(colors.accentFill)
+            .clickable(role = Role.Button) {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
+                onClick()
+            }
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = text,
+            color = Color.White,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false
+        )
+    }
+}
 
 // ---------------------------------------------------------------------------------------------
 // Building blocks

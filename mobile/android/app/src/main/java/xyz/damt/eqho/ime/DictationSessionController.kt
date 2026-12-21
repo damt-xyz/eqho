@@ -18,6 +18,7 @@ import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.EqhoStreamingSegmenter
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
+import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.models.UsableModelPath
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -65,6 +66,14 @@ sealed class DictationUiState {
     data class RecoveryCopied(val text: String) : DictationUiState()
     data class Error(val message: String) : DictationUiState()
 }
+
+/**
+ * Returns `false` for `parakeet-tdt-v3`, which is an unconstrained 25-language auto-detect
+ * transducer with no language lock — slicing it on short pauses destroys language stability.
+ * English-only Parakeet models and Whisper models keep live clause streaming.
+ */
+internal fun supportsLiveClauseStreaming(modelKey: String): Boolean =
+    !modelKey.trim().equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
 
 class DictationSessionController(
     private val audioCapture: EqhoAudioCapture,
@@ -322,10 +331,12 @@ class DictationSessionController(
         val initiallyWarm = engine.isEngineLoaded()
         modelReadyFlag = initiallyWarm
 
+        val effectiveLiveClauses = streamingClausesEnabled && supportsLiveClauseStreaming(modelKey)
+
         val newSegmenter = engine.createStreamingSegmenter(
             sensitivity = vadSensitivity,
             autoStopSilenceMs = vadSilenceTimeoutMs,
-            liveClauses = streamingClausesEnabled
+            liveClauses = effectiveLiveClauses
         )
         synchronized(segmenterLock) {
             segmenter = newSegmenter
@@ -456,7 +467,7 @@ class DictationSessionController(
                             preview = joinClauses(committedClauses)
                             currentLivePreview = preview
 
-                            if (streamingClausesEnabled &&
+                            if (effectiveLiveClauses &&
                                 !liveInsertAbortedForSession &&
                                 textSink.supportsLiveStreamingInsert()
                             ) {

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -105,6 +106,7 @@ fun LanguageTab(
     onReadyShown: () -> Unit,
     onUpdateSettings: ((EqhoSettings) -> EqhoSettings) -> Unit,
     onSelectLanguage: (String) -> Unit,
+    onToggleFavoriteLanguage: (String) -> Unit = {},
     onDownloadModel: (MobileModelInfo) -> Unit,
     onCancelDownload: (MobileModelInfo) -> Unit,
     onDeleteModel: (MobileModelInfo) -> Unit
@@ -409,10 +411,12 @@ fun LanguageTab(
         LanguageSheet(
             rows = buildLanguageRows(curatedLanguages, availableKeys, ramNeedMbByKey, soldGb),
             currentCode = settings.selectedLanguageCode,
+            favoriteLanguageCodes = settings.favoriteLanguageCodes,
             onSelect = { code ->
                 showLanguageSheet = false
                 chooseLanguage(code)
             },
+            onToggleFavorite = onToggleFavoriteLanguage,
             onDismiss = { showLanguageSheet = false }
         )
     }
@@ -722,12 +726,23 @@ private fun DownloadedRow(
 private fun LanguageSheet(
     rows: List<LanguageRow>,
     currentCode: String,
+    favoriteLanguageCodes: Set<String>,
     onSelect: (String) -> Unit,
+    onToggleFavorite: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
     val c = languageTabColors()
     var query by remember { mutableStateOf("") }
-    val shown = remember(rows, query) { filterLanguageRows(rows, query) }
+    val normalizedFavorites = remember(favoriteLanguageCodes) {
+        favoriteLanguageCodes.mapTo(HashSet()) { it.trim().lowercase(java.util.Locale.ROOT) }
+    }
+    val shown = remember(rows, query, favoriteLanguageCodes) {
+        sortWithFavoritesFirst(filterLanguageRows(rows, query), favoriteLanguageCodes) { it.code }
+    }
+    val pinnedCount = remember(shown, normalizedFavorites) {
+        shown.count { it.code.trim().lowercase(java.util.Locale.ROOT) in normalizedFavorites }
+    }
+    val hasDividerAfterPinned = pinnedCount in 1 until shown.size
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -745,12 +760,22 @@ private fun LanguageSheet(
             LanguageSearchField(query = query, onQueryChange = { query = it })
             Spacer(modifier = Modifier.height(6.dp))
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
-                items(shown, key = { it.code }) { row ->
+                itemsIndexed(shown, key = { _, row -> row.code }) { index, row ->
+                    val isFavorite = row.code.trim().lowercase(java.util.Locale.ROOT) in normalizedFavorites
                     LanguageSheetRow(
                         row = row,
                         isCurrent = row.code.equals(currentCode, ignoreCase = true),
-                        onSelect = { onSelect(row.code) }
+                        isFavorite = isFavorite,
+                        onSelect = { onSelect(row.code) },
+                        onToggleFavorite = { onToggleFavorite(row.code) }
                     )
+                    if (hasDividerAfterPinned && index == pinnedCount - 1) {
+                        HorizontalDivider(
+                            thickness = 0.8.dp,
+                            color = c.hairline,
+                            modifier = Modifier.padding(vertical = 4.dp)
+                        )
+                    }
                 }
             }
             Spacer(modifier = Modifier.navigationBarsPadding().height(8.dp))
@@ -806,8 +831,17 @@ private fun LanguageSearchField(query: String, onQueryChange: (String) -> Unit) 
 }
 
 @Composable
-private fun LanguageSheetRow(row: LanguageRow, isCurrent: Boolean, onSelect: () -> Unit) {
+private fun LanguageSheetRow(
+    row: LanguageRow,
+    isCurrent: Boolean,
+    isFavorite: Boolean,
+    onSelect: () -> Unit,
+    onToggleFavorite: () -> Unit
+) {
     val c = languageTabColors()
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
     val nameColor = if (row.canRun) c.text else c.dim
     val cd = when {
         !row.canRun -> stringResource(
@@ -821,13 +855,14 @@ private fun LanguageSheetRow(row: LanguageRow, isCurrent: Boolean, onSelect: () 
         )
         else -> row.englishName?.let { "${row.ownName}, $it" } ?: row.ownName
     }
+    val starCd = if (isFavorite) "Unpin ${row.ownName}" else "Pin ${row.ownName} to top"
     Row(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 52.dp)
             .clickable(enabled = row.canRun, role = Role.Button, onClick = onSelect)
             .semantics { contentDescription = cd }
-            .padding(horizontal = 4.dp, vertical = 6.dp),
+            .padding(start = 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f)) {
@@ -863,6 +898,22 @@ private fun LanguageSheetRow(row: LanguageRow, isCurrent: Boolean, onSelect: () 
         }
         if (isCurrent) {
             PhIcon(glyph = PhosphorGlyph.CHECK_CIRCLE, tint = c.blue, size = 20.dp)
+        }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(RoundedCornerShape(24.dp))
+                .clickable(role = Role.Button) {
+                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                    onToggleFavorite()
+                }
+                .semantics { contentDescription = starCd },
+            contentAlignment = Alignment.Center
+        ) {
+            EqhoStarIcon(
+                tint = if (isFavorite) colors.accentLine else colors.textSubtle,
+                size = 18.dp
+            )
         }
     }
 }

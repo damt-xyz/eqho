@@ -786,4 +786,118 @@ class DictationSessionControllerTest {
             controller.uiState.value
         )
     }
+
+    @Test
+    fun test13_supportsLiveClauseStreamingDisablesOnlyMultilingualParakeetV3() {
+        assertFalse(supportsLiveClauseStreaming("parakeet-tdt-v3"))
+        assertFalse(supportsLiveClauseStreaming("PARAKEET-TDT-V3"))
+        assertFalse(supportsLiveClauseStreaming("  Parakeet-Tdt-V3  "))
+        assertTrue(supportsLiveClauseStreaming("parakeet-110m-en"))
+        assertTrue(supportsLiveClauseStreaming("parakeet-tdt-v2"))
+        assertTrue(supportsLiveClauseStreaming("small-q5"))
+        assertTrue(supportsLiveClauseStreaming(""))
+    }
+
+    @Test
+    fun test14_multilingualParakeetV3DisablesLiveClausesInSegmenterAndLiveInsert() = runTest {
+        val testDispatcher = StandardTestDispatcher(testScheduler)
+        var capturedLiveClauses: Boolean? = null
+        var liveClauseCommitted = false
+        var finalCommittedText: String? = null
+
+        val streamingSink = object : DictationTextSink {
+            override fun commitText(text: String): Boolean {
+                finalCommittedText = text
+                return true
+            }
+
+            override fun deleteLastCommitted(charCount: Int): Boolean = true
+            override fun copyToClipboard(text: String): Boolean = true
+            override fun textBeforeCursor(): String = ""
+            override fun supportsLiveStreamingInsert(): Boolean = true
+            override fun commitLiveClause(text: String, prependSpace: Boolean): Boolean {
+                liveClauseCommitted = true
+                return true
+            }
+        }
+
+        val recordingSegmenterEngine = object : EqhoNativeEngine by engine {
+            override fun isEngineLoaded(): Boolean = true
+            override fun transcribePcm16(
+                samples: ShortArray,
+                language: String,
+                initialPrompt: String,
+                removeFillers: Boolean,
+                voiceCommands: Boolean
+            ): Result<TranscriptResult> = Result.success(TranscriptResult("Dobrý den světe.", 100L, language))
+
+            override fun transcribePcm16Le(
+                pcm16Le: ByteArray,
+                language: String,
+                initialPrompt: String,
+                removeFillers: Boolean,
+                voiceCommands: Boolean
+            ): Result<TranscriptResult> = transcribePcm16(
+                samples = pcm16LeToShortArray(pcm16Le),
+                language = language,
+                initialPrompt = initialPrompt,
+                removeFillers = removeFillers,
+                voiceCommands = voiceCommands
+            )
+
+            override fun createStreamingSegmenter(
+                sensitivity: Float,
+                autoStopSilenceMs: Long,
+                liveClauses: Boolean
+            ): xyz.damt.eqho.engine.EqhoStreamingSegmenter {
+                capturedLiveClauses = liveClauses
+                return object : xyz.damt.eqho.engine.EqhoStreamingSegmenter {
+                    override fun pushPcm16Le(pcm16Le: ByteArray): xyz.damt.eqho.engine.StreamingChunkResult =
+                        xyz.damt.eqho.engine.StreamingChunkResult(
+                            rms = 0.2f,
+                            level = 0.5f,
+                            isSpeech = true,
+                            speechDetected = true,
+                            silenceMs = 0L,
+                            shouldAutoStop = false,
+                            readyClausePcm16Le = ByteArray(0)
+                        )
+
+                    override fun flushFinalPcm16Le(): ByteArray = ByteArray(3200) { 1 }
+                    override fun reset() = Unit
+                    override fun close() = Unit
+                }
+            }
+        }
+
+        val controller = DictationSessionController(
+            audioCapture = audioCapture,
+            engine = recordingSegmenterEngine,
+            textSink = streamingSink,
+            coroutineScope = this,
+            dispatcher = testDispatcher,
+            ensureModelLoaded = { Result.success(Unit) },
+            modelFileExists = { true }
+        )
+
+        controller.startListening(
+            modelPath = "/path/to/parakeet-tdt-v3",
+            modelKey = "parakeet-tdt-v3",
+            languageCode = "cs",
+            hasMicPermission = true,
+            streamingClausesEnabled = true
+        )
+        advanceUntilIdle()
+
+        assertEquals(false, capturedLiveClauses)
+        audioCapture.onChunkCallback?.invoke(ShortArray(800) { 3000 })
+        advanceUntilIdle()
+        assertFalse("Multilingual Parakeet v3 must not insert live clauses mid-session", liveClauseCommitted)
+
+        controller.stopAndTranscribe()
+        advanceUntilIdle()
+
+        assertFalse("Multilingual Parakeet v3 must commit once on stop", liveClauseCommitted)
+        assertEquals("Dobrý den světe.", finalCommittedText)
+    }
 }
