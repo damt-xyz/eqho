@@ -29,6 +29,10 @@
     <string name="kb_caps_lock">Caps lock</string>
     <string name="kb_backspace">Backspace</string>
     <string name="kb_emoji">Emoji</string>
+    <string name="kb_tools">Keyboard tools</string>
+    <string name="kb_globe">Next language. Touch and hold to switch keyboards.</string>
+    <string name="kb_comma_emoji">Comma. Touch and hold for emoji.</string>
+    <string name="kb_at_emoji">At sign. Touch and hold for emoji.</string>
     <string name="kb_enter">Enter</string>
     <string name="kb_action_go">Go</string>
     <string name="kb_action_search">Search</string>

@@ -1,6 +1,7 @@
 package xyz.damt.eqho.ime.keyboard
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -97,14 +98,14 @@ class KeyboardLayoutsTest {
     }
 
     @Test
-    fun qwertyBottomRowIsSymbolsToggleCommaEmojiSpacePeriodEnter() {
+    fun qwertyBottomRowIsSymbolsToggleCommaGlobeSpacePeriodEnter() {
         val row = KeyboardLayouts.letters.rows[3]
         val ids = row.keys.map { it.id }
         assertEquals(
             listOf(
                 KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1,
                 "letter_comma",
-                KeyboardLayouts.KEY_ID_EMOJI,
+                KeyboardLayouts.KEY_ID_GLOBE,
                 KeyboardLayouts.KEY_ID_SPACE,
                 "letter_period",
                 KeyboardLayouts.KEY_ID_ENTER
@@ -116,7 +117,7 @@ class KeyboardLayoutsTest {
             listOf(
                 KeyType.LAYER_SWITCH,
                 KeyType.TEXT,
-                KeyType.EMOJI,
+                KeyType.GLOBE,
                 KeyType.SPACE,
                 KeyType.TEXT,
                 KeyType.ENTER
@@ -124,7 +125,7 @@ class KeyboardLayoutsTest {
             types
         )
         assertEquals(" ", row.keys[3].output)
-        assertEquals(5f, row.keys[3].widthWeight, 0f)
+        assertEquals(4.5f, row.keys[3].widthWeight, 0f)
     }
 
     @Test
@@ -155,12 +156,15 @@ class KeyboardLayoutsTest {
     }
 
     @Test
-    fun symbolLayersHaveAbcToggleInBottomRow() {
+    fun symbolLayersHaveAbcToggleGlobeAndSpaceInBottomRow() {
         listOf(KeyboardLayouts.symbols1, KeyboardLayouts.symbols2).forEach { layer ->
             val bottom = layer.rows[3].keys
             assertEquals(KeyboardLayouts.KEY_ID_LAYER_LETTERS, bottom.first().id)
             assertEquals("ABC", bottom.first().label)
             assertEquals(KeyType.LAYER_SWITCH, bottom.first().type)
+            assertEquals(KeyboardLayouts.KEY_ID_GLOBE, bottom[2].id)
+            assertEquals(KeyType.GLOBE, bottom[2].type)
+            assertEquals(4.5f, bottom[3].widthWeight, 0f)
             assertEquals(KeyType.ENTER, bottom.last().type)
         }
     }
@@ -197,10 +201,76 @@ class KeyboardLayoutsTest {
                     KeyType.TEXT -> assertEquals(key.label, key.output)
                     KeyType.SPACE -> assertEquals(" ", key.output)
                     KeyType.SHIFT, KeyType.BACKSPACE, KeyType.ENTER, KeyType.LAYER_SWITCH,
-                    KeyType.EMOJI, KeyType.SPACER ->
+                    KeyType.EMOJI, KeyType.GLOBE, KeyType.SPACER ->
                         assertEquals("", key.output)
                 }
             }
         }
+    }
+
+    @Test
+    fun longPressHintsMatchGboardAcrossLettersAndEmailLayers() {
+        val expectedRows = listOf(
+            "1234567890",
+            "@#\$_&-+()",
+            "*\"':;!?"
+        )
+        listOf(KeyboardLayerId.LETTERS, KeyboardLayerId.LETTERS_EMAIL).forEach { layer ->
+            expectedRows.forEachIndexed { rowIndex, expected ->
+                expected.forEachIndexed { letterIndex, ch ->
+                    assertEquals(
+                        "layer=$layer row=$rowIndex col=$letterIndex",
+                        ch.toString(),
+                        KeyboardLayouts.longPressHintFor(layer, rowIndex, letterIndex)
+                    )
+                }
+                // Extra non-English letter keys beyond Gboard's hint map get no superscript hint.
+                assertNull(KeyboardLayouts.longPressHintFor(layer, rowIndex, expected.length))
+                assertNull(KeyboardLayouts.longPressHintFor(layer, rowIndex, expected.length + 1))
+                assertNull(KeyboardLayouts.longPressHintFor(layer, rowIndex, -1))
+            }
+            // Bottom row has no superscript hints.
+            assertNull(KeyboardLayouts.longPressHintFor(layer, 3, 0))
+            assertNull(KeyboardLayouts.longPressHintFor(layer, 3, 1))
+        }
+    }
+
+    @Test
+    fun longPressHintsAreNullOnSymbolLayers() {
+        listOf(KeyboardLayerId.SYMBOLS_1, KeyboardLayerId.SYMBOLS_2).forEach { layer ->
+            for (rowIndex in 0..3) {
+                for (letterIndex in 0..9) {
+                    assertNull(KeyboardLayouts.longPressHintFor(layer, rowIndex, letterIndex))
+                }
+            }
+        }
+    }
+
+    @Test
+    fun longPressOptionsCombinesHintFirstThenDeduplicatedVariants() {
+        assertEquals("1", KeyboardLayouts.longPressOptions("q", "1"))
+        assertEquals("_", KeyboardLayouts.longPressOptions("f", "_"))
+        assertEquals("3éèêëěę", KeyboardLayouts.longPressOptions("e", "3"))
+        assertEquals("@áàâäãåąăæ", KeyboardLayouts.longPressOptions("a", "@"))
+        assertEquals("?!…:;", KeyboardLayouts.longPressOptions(".", null))
+        assertEquals("", KeyboardLayouts.longPressOptions("w", null))
+        // Hint already present in variants is kept first without duplication.
+        assertEquals("!?…:;", KeyboardLayouts.longPressOptions(".", "!"))
+    }
+
+    @Test
+    fun formatSpaceBarLabelHandlesSingleAndMultipleLanguages() {
+        assertEquals("English", formatSpaceBarLabel("en", listOf("en"), "English"))
+        assertEquals("English", formatSpaceBarLabel("en", emptyList(), "English"))
+        assertEquals("English", formatSpaceBarLabel("en", listOf("en", "en"), "English"))
+
+        assertEquals("EN • CS", formatSpaceBarLabel("en", listOf("en", "cs"), "English"))
+        assertEquals("CS • EN", formatSpaceBarLabel("cs", listOf("en", "cs"), "Čeština"))
+        assertEquals("EN • CS • DE", formatSpaceBarLabel("en", listOf("en", "cs", "de"), "English"))
+        // Capped at 3 codes with the active language always first.
+        assertEquals(
+            "DE • EN • CS",
+            formatSpaceBarLabel("de", listOf("en", "cs", "de", "fr", "es"), "Deutsch")
+        )
     }
 }

@@ -348,12 +348,18 @@ class KeyboardControllerTest {
     }
 
     @Test
-    fun emojiPlaceholderAndSpacersAreInert() {
+    fun globeEmojiAndSpacersAreInert() {
         val sink = FakeSink()
         val controller = KeyboardController(sink)
         controller.onStartInput(EditorInfo.IME_NULL, textCapsInputType)
 
-        assertFalse(controller.onKeyPress(key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_EMOJI)))
+        val globe = key(KeyboardLayerId.LETTERS, KeyboardLayouts.KEY_ID_GLOBE)
+        assertEquals(KeyType.GLOBE, globe.type)
+        assertFalse(controller.onKeyPress(globe))
+
+        val emoji = KeyDef(KeyboardLayouts.KEY_ID_EMOJI, "smiley", "", 1f, KeyType.EMOJI)
+        assertFalse(controller.onKeyPress(emoji))
+
         val spacer = KeyboardLayouts.letters.rows[1].keys.first()
         assertEquals(KeyType.SPACER, spacer.type)
         assertFalse(controller.onKeyPress(spacer))

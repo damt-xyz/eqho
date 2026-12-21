@@ -1,5 +1,10 @@
 # Changelog
 
+## Android 0.2.0 (34) — 2026-12-22
+
+- Redesign the Eqho typing keyboard to match familiar Gboard proportions and structure in Eqho's palette: taller keys, top-right number and symbol long-press hints, pill-shaped `?123` and `Enter` keys, combined emoji/comma key, always-available globe key, and multi-language space bar label.
+- Keep the top keyboard strip focused on the tools menu on the left, word suggestions in the middle, and the Eqho voice dictation button on the right.
+
 ## Android 0.2.0 (33) — 2026-12-21
 
 - Decode multilingual speech using the full recording on stop so mid-sentence pauses never flip languages, while keeping live streaming for English and Whisper models.

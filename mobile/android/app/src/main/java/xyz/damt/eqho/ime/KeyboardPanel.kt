@@ -50,7 +50,7 @@ internal fun KeyboardPanel(
 ) {
     val context = LocalContext.current
     val colors = LocalEqhoColors.current
-    Column(Modifier.fillMaxWidth().height(216.dp).padding(horizontal = 8.dp)) {
+    Column(Modifier.fillMaxWidth().height(244.dp).padding(horizontal = 8.dp)) {
         if (panel == "emoji") {
             EmojiPanel(typing, { show("") }, press)
             return@Column

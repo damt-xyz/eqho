@@ -124,8 +124,8 @@ class KeyboardController(private val sink: InputSink) {
         KeyType.BACKSPACE -> handleBackspace()
         KeyType.ENTER -> handleEnter()
         KeyType.LAYER_SWITCH -> switchLayer(key)
-        // The UI handles the emoji panel.
-        KeyType.EMOJI -> false
+        // The UI handles the emoji panel and globe language/keyboard switcher.
+        KeyType.EMOJI, KeyType.GLOBE -> false
         // Spacers are layout elements, not keys.
         KeyType.SPACER -> false
     }

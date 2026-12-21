@@ -1,10 +1,12 @@
 package xyz.damt.eqho.ime.keyboard
 
+import java.util.Locale
+
 /**
  * Pure keyboard layout data for the Eqho typing keyboard (phase 1).
  *
- * Layouts are plain data: the Compose UI maps [KeyDef] to visuals (46 dp keys,
- * Phosphor icons for shift/backspace, labels for the rest). No Android or UI
+ * Layouts are plain data: the Compose UI maps [KeyDef] to visuals (50 dp keys,
+ * Phosphor icons for shift/backspace/globe, labels for the rest). No Android or UI
  * types are referenced here. Layer structure follows the Gboard layout decided
  * in the Android redesign: 4 rows for every layer, letters QWERTY, two symbol
  * layers (`?123` and `=\<`).
@@ -29,6 +31,8 @@ enum class KeyType {
     LAYER_SWITCH,
     /** Opens the emoji panel in the host UI. */
     EMOJI,
+    /** Cycles enabled typing languages or opens the keyboard picker in the host UI. */
+    GLOBE,
     /** Invisible spacing element used to offset a row (no key is drawn). */
     SPACER
 }
@@ -66,9 +70,16 @@ object KeyboardLayouts {
     const val KEY_ID_SPACE = "space"
     const val KEY_ID_ENTER = "enter"
     const val KEY_ID_EMOJI = "emoji_slot"
+    const val KEY_ID_GLOBE = "globe"
     const val KEY_ID_LAYER_LETTERS = "layer_letters"
     const val KEY_ID_LAYER_SYMBOLS_1 = "layer_symbols_1"
     const val KEY_ID_LAYER_SYMBOLS_2 = "layer_symbols_2"
+
+    private val LONG_PRESS_HINTS = listOf(
+        "1234567890",
+        "@#\$_&-+()",
+        "*\"':;!?"
+    )
 
     /** Letters layer: qwertyuiop / asdfghjkl / shift + zxcvbnm + backspace. */
     val letters: KeyboardLayer = KeyboardLayer(
@@ -115,12 +126,12 @@ object KeyboardLayouts {
                         widthWeight = 1f,
                         type = KeyType.TEXT
                     ),
-                    emojiKey(),
+                    globeKey(),
                     KeyDef(
                         id = KEY_ID_SPACE,
                         label = "space",
                         output = " ",
-                        widthWeight = 5f,
+                        widthWeight = 4.5f,
                         type = KeyType.SPACE
                     ),
                     KeyDef(
@@ -242,7 +253,35 @@ object KeyboardLayouts {
             .joinToString(separator = "")
 
     /**
-     * Bottom row shared by both symbol layers: ABC, comma, emoji,
+     * Top-right superscript long-press hint for letter keys on [KeyboardLayerId.LETTERS]
+     * and [KeyboardLayerId.LETTERS_EMAIL], matching Gboard's 3-row hint map.
+     *
+     * [letterIndex] counts only letter ([KeyType.TEXT]) keys within [rowIndex],
+     * ignoring spacers, Shift, and Backspace.
+     */
+    fun longPressHintFor(layer: KeyboardLayerId, rowIndex: Int, letterIndex: Int): String? {
+        if (layer != KeyboardLayerId.LETTERS && layer != KeyboardLayerId.LETTERS_EMAIL) return null
+        val rowHints = LONG_PRESS_HINTS.getOrNull(rowIndex) ?: return null
+        return rowHints.getOrNull(letterIndex)?.toString()
+    }
+
+    /**
+     * Combines the superscript [hint] (if present) first, followed by any
+     * [variants] characters for [output] not already included, preserving order.
+     */
+    fun longPressOptions(output: String, hint: String?): String = buildString {
+        if (!hint.isNullOrEmpty()) {
+            for (ch in hint) {
+                if (indexOf(ch) < 0) append(ch)
+            }
+        }
+        for (ch in variants(output)) {
+            if (indexOf(ch) < 0) append(ch)
+        }
+    }
+
+    /**
+     * Bottom row shared by both symbol layers: ABC, comma, globe,
      * space, period, enter.
      */
     private fun bottomRow(): List<KeyDef> = listOf(
@@ -260,12 +299,12 @@ object KeyboardLayouts {
             widthWeight = 1f,
             type = KeyType.TEXT
         ),
-        emojiKey(),
+        globeKey(),
         KeyDef(
             id = KEY_ID_SPACE,
             label = "space",
             output = " ",
-            widthWeight = 5f,
+            widthWeight = 4.5f,
             type = KeyType.SPACE
         ),
         KeyDef(
@@ -300,13 +339,13 @@ object KeyboardLayouts {
         type = KeyType.TEXT
     )
 
-    /** Emoji key shown between comma and space on every layer. */
-    private fun emojiKey(): KeyDef = KeyDef(
-        id = KEY_ID_EMOJI,
-        label = "smiley",
+    /** Globe key shown between comma and space on every layer. */
+    private fun globeKey(): KeyDef = KeyDef(
+        id = KEY_ID_GLOBE,
+        label = "globe",
         output = "",
         widthWeight = 1f,
-        type = KeyType.EMOJI
+        type = KeyType.GLOBE
     )
 
     /** Half-width invisible element used to offset the middle letter row. */
@@ -317,4 +356,22 @@ object KeyboardLayouts {
         widthWeight = 0.5f,
         type = KeyType.SPACER
     )
+}
+
+/**
+ * Formats the space bar label: shows active language code first followed by up to
+ * two other enabled codes uppercased and separated by `" • "` (e.g. `"EN • CS"`)
+ * when multiple typing languages are enabled, or [activeName] when only one is active.
+ */
+fun formatSpaceBarLabel(
+    activeCode: String,
+    enabledCodes: List<String>,
+    activeName: String
+): String {
+    val distinct = enabledCodes.filter { it.isNotBlank() }.distinct()
+    if (distinct.size <= 1) return activeName
+    val ordered = (listOf(activeCode).filter { it.isNotBlank() } + distinct.filter { it != activeCode })
+        .distinct()
+        .take(3)
+    return ordered.joinToString(separator = " • ") { it.uppercase(Locale.ROOT) }
 }
