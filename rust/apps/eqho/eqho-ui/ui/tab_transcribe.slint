@@ -10,6 +10,8 @@ import {
     WordExportButton,
     CustomExportTargetButton,
     ExportTargetsPickerCard,
+    TranscriptProofreadControl,
+    TranscriptCompareView,
 } from "tab_history.slint";
 
 component SmallIconAction inherits Rectangle {
@@ -70,112 +72,14 @@ component SmallIconAction inherits Rectangle {
     }
 }
 
-// Interactive AI Proofread On/Off button with built-in sliding switch indicator.
-component ProofreadToggleButton inherits Rectangle {
-    in property <bool> checked: false;
-    callback toggled(bool);
-
-    property <string> tip: root.checked
-        ? "Local AI Proofread is ON (click to turn off)"
-        : "Local AI Proofread is OFF (click to turn on)";
-
-    min-width: lay.preferred-width;
-    height: 31px * Theme.scale;
-    border-radius: 9px * Theme.scale;
-    background: root.checked
-        ? (touch.has-hover ? (Theme.dark ? #2563EB3A : #2563EB24) : Theme.accent-muted)
-        : (touch.pressed ? Theme.button-outline-pressed
-            : touch.has-hover ? Theme.surface-hover
-            : (Theme.dark ? #FFFFFF0C : #FFFFFFE0));
-    border-width: 1px;
-    border-color: root.checked
-        ? (Theme.dark ? #60A5FA66 : #2563EB55)
-        : Theme.border;
-    horizontal-stretch: 0;
-
-    accessible-role: switch;
-    accessible-checked: root.checked;
-    accessible-label: "AI Proofread";
-    accessible-action-default => { root.toggled(!root.checked); }
-
-    lay := HorizontalLayout {
-        padding-left: 10px * Theme.scale;
-        padding-right: 8px * Theme.scale;
-        spacing: 7px * Theme.scale;
-        alignment: center;
-
-        VerticalLayout {
-            alignment: center;
-            PhIcon {
-                glyph: Icons.sparkle;
-                size: 13px;
-                icon-color: root.checked ? Theme.accent-text : Theme.text-muted;
-            }
-        }
-
-        Text {
-            text: "AI Proofread";
-            font-size: Theme.font-size-xs;
-            font-weight: 600;
-            color: root.checked ? Theme.accent-text : Theme.text;
-            vertical-alignment: center;
-            accessible-role: none;
-        }
-
-        // Mini sliding On/Off switch pill
-        VerticalLayout {
-            alignment: center;
-            Rectangle {
-                width: 28px * Theme.scale;
-                height: 16px * Theme.scale;
-                border-radius: 8px * Theme.scale;
-                background: root.checked
-                    ? Theme.accent
-                    : (Theme.dark ? #FFFFFF26 : #0F111524);
-
-                Rectangle {
-                    width: 12px * Theme.scale;
-                    height: 12px * Theme.scale;
-                    border-radius: 6px * Theme.scale;
-                    x: root.checked ? (parent.width - self.width - 2px * Theme.scale) : 2px * Theme.scale;
-                    y: (parent.height - self.height) / 2;
-                    background: #FFFFFF;
-                    animate x { duration: 120ms; easing: ease-out; }
-                }
-            }
-        }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        changed has-hover => {
-            if (self.has-hover) {
-                HoverTooltip.text = root.tip;
-                HoverTooltip.anchor-x = root.absolute-position.x;
-                HoverTooltip.anchor-y = root.absolute-position.y;
-                HoverTooltip.anchor-w = root.width;
-                HoverTooltip.anchor-h = root.height;
-                HoverTooltip.visible = true;
-            } else if (HoverTooltip.text == root.tip) {
-                HoverTooltip.visible = false;
-            }
-        }
-        clicked => {
-            HoverTooltip.visible = false;
-            root.toggled(!root.checked);
-        }
-    }
-}
-
 export component TranscribeTab inherits Rectangle {
     in property <length> window-height: 560px;
 
-    in property <[string]> model-options: ["English Ultra"];
-    in-out property <int> model-index: 0;
+    in property <[string]> model-options: ["Light", "High quality"];
+    in-out property <int> model-index: 1;
     in property <[string]> language-options: ["Auto-detect", "English"];
-    in-out property <int> language-index: 0;
+    in-out property <int> language-index: 1;
     in property <string> language-hint: "";
-    in-out property <bool> proofread-enabled: false;
     in-out property <bool> transcribing-file: false;
     in-out property <string> transcribe-status: "";
     in-out property <string> transcribe-query: "";
@@ -183,6 +87,8 @@ export component TranscribeTab inherits Rectangle {
     in property <[HistoryRowItem]> transcribe-rows: [];
     in-out property <string> copied-ts-key: "";
     in-out property <string> expanded-original-ts: "";
+    in-out property <string> compare-ts-key: "";
+    in-out property <string> proofreading-ts-key: "";
     in property <image> word-export-icon;
     in property <[ExportTargetItem]> export-targets: [];
 
@@ -190,7 +96,7 @@ export component TranscribeTab inherits Rectangle {
     callback transcribe-filter-changed();
     callback model-selected(int);
     callback language-selected(int);
-    callback proofread-enabled-toggled(bool);
+    callback proofread-history-entry(string);
     callback retranscribe-history-audio(string);
     callback open-history-audio(string);
     callback open-history-in-target(string, string, string, string);
@@ -209,69 +115,67 @@ export component TranscribeTab inherits Rectangle {
         height: parent.height;
         spacing: 0px;
 
-        // Sticky top region: hero studio card, Export Apps panel (when open), and archive filter bar
+        // Sticky top region: calm neutral hero card, Export Apps panel (when open), and archive filter bar
         VerticalLayout {
             vertical-stretch: 0;
             padding-left: Theme.space-16;
             padding-right: Theme.space-16;
-            padding-top: Theme.space-16;
+            padding-top: Theme.space-12;
             padding-bottom: Theme.space-10;
             spacing: Theme.space-12;
 
-            // Featured Audio Transcription Hero Card
+            // Calm neutral desktop Audio Transcription card (no blue background wash)
             Rectangle {
-                background: Theme.dark ? #131926 : #EFF6FF;
-                border-radius: 16px * Theme.scale;
-                border-width: 1.5px;
-                border-color: root.transcribing-file
-                    ? Theme.accent
-                    : (Theme.dark ? #3B82F644 : #2563EB33);
+                background: Theme.surface;
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: root.transcribing-file ? Theme.accent-line : Theme.border-subtle;
                 min-height: hero-lay.preferred-height;
 
                 hero-lay := VerticalLayout {
-                    padding: 18px * Theme.scale;
+                    padding: 16px * Theme.scale;
                     spacing: 14px * Theme.scale;
 
                     HorizontalLayout {
                         spacing: 16px * Theme.scale;
                         alignment: space-between;
 
-                        // Left: Emblem + Headline + Description
+                        // Left: Neutral emblem + Headline + Description
                         HorizontalLayout {
                             horizontal-stretch: 1;
-                            spacing: 14px * Theme.scale;
+                            spacing: 12px * Theme.scale;
                             alignment: start;
 
                             Rectangle {
-                                width: 50px * Theme.scale;
-                                height: 50px * Theme.scale;
-                                border-radius: 14px * Theme.scale;
-                                background: Theme.dark ? #2563EB2E : #2563EB18;
+                                width: 46px * Theme.scale;
+                                height: 46px * Theme.scale;
+                                border-radius: 12px * Theme.scale;
+                                background: Theme.surface-tertiary;
                                 border-width: 1px;
-                                border-color: Theme.dark ? #60A5FA44 : #2563EB30;
+                                border-color: Theme.border-subtle;
                                 horizontal-stretch: 0;
 
                                 PhIcon {
                                     glyph: Icons.waveform;
-                                    size: 25px;
-                                    icon-color: Theme.accent-text;
+                                    size: 22px;
+                                    icon-color: Theme.text;
                                 }
                             }
 
                             VerticalLayout {
                                 horizontal-stretch: 1;
-                                spacing: 4px * Theme.scale;
+                                spacing: 3px * Theme.scale;
                                 alignment: center;
 
                                 Text {
                                     text: "Audio File Transcription";
-                                    font-size: 17px * Theme.scale;
+                                    font-size: 16px * Theme.scale;
                                     font-weight: 700;
                                     color: Theme.text;
                                 }
 
                                 Text {
-                                    text: "Turn pre-recorded audio files into text offline. For live mic dictation anywhere, press your hotkey.";
+                                    text: "Turn pre-recorded audio files into text offline, then run AI Proofread and compare edits.";
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     wrap: word-wrap;
@@ -286,8 +190,8 @@ export component TranscribeTab inherits Rectangle {
 
                             cta-btn := Rectangle {
                                 min-width: cta-lay.preferred-width;
-                                height: 42px * Theme.scale;
-                                border-radius: 11px * Theme.scale;
+                                height: 40px * Theme.scale;
+                                border-radius: 10px * Theme.scale;
                                 background: root.transcribing-file
                                     ? Theme.accent-muted
                                     : cta-touch.pressed ? Theme.accent.darker(0.10)
@@ -308,14 +212,14 @@ export component TranscribeTab inherits Rectangle {
                                 cta-lay := HorizontalLayout {
                                     padding-left: 16px * Theme.scale;
                                     padding-right: 16px * Theme.scale;
-                                    spacing: 8px * Theme.scale;
+                                    spacing: 7px * Theme.scale;
                                     alignment: center;
 
                                     VerticalLayout {
                                         alignment: center;
                                         PhIcon {
                                             glyph: Icons.file-audio;
-                                            size: 17px;
+                                            size: 16px;
                                             icon-color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
                                         }
                                     }
@@ -342,7 +246,7 @@ export component TranscribeTab inherits Rectangle {
                         }
                     }
 
-                    // Interactive pipeline controls: Speech Model dropdown + Language (with Auto-detect) + AI Proofread toggle
+                    // Clean Language (Auto-detect / 32 langs) + Quality (Light / High quality) controls
                     HorizontalLayout {
                         spacing: 10px * Theme.scale;
                         alignment: space-between;
@@ -352,14 +256,6 @@ export component TranscribeTab inherits Rectangle {
                             alignment: start;
 
                             Dropdown {
-                                model: root.model-options;
-                                current-index <=> root.model-index;
-                                window-height: root.window-height;
-                                accessible-name: "Speech model for transcription";
-                                selected(i) => { root.model-selected(i); }
-                            }
-
-                            Dropdown {
                                 model: root.language-options;
                                 current-index <=> root.language-index;
                                 window-height: root.window-height;
@@ -367,12 +263,12 @@ export component TranscribeTab inherits Rectangle {
                                 selected(i) => { root.language-selected(i); }
                             }
 
-                            ProofreadToggleButton {
-                                checked: root.proofread-enabled;
-                                toggled(v) => {
-                                    root.proofread-enabled = v;
-                                    root.proofread-enabled-toggled(v);
-                                }
+                            Dropdown {
+                                model: root.model-options;
+                                current-index <=> root.model-index;
+                                window-height: root.window-height;
+                                accessible-name: "Model quality (Light or High quality)";
+                                selected(i) => { root.model-selected(i); }
                             }
                         }
 
@@ -456,8 +352,17 @@ export component TranscribeTab inherits Rectangle {
                 alignment: space-between;
 
                 HorizontalLayout {
-                    spacing: 8px * Theme.scale;
+                    spacing: 6px * Theme.scale;
                     alignment: start;
+
+                    VerticalLayout {
+                        alignment: center;
+                        PhIcon {
+                            glyph: Icons.file-audio;
+                            size: 13px;
+                            icon-color: Theme.text-muted;
+                        }
+                    }
 
                     Text {
                         text: "TRANSCRIBED AUDIO";
@@ -556,7 +461,8 @@ export component TranscribeTab inherits Rectangle {
 
             // Ordered transcribed audio rows
             for row[idx] in root.transcribe-rows : tr-card := Rectangle {
-                property <bool> viewing-original: row.original_text != "" && root.expanded-original-ts == row.ts_key;
+                property <bool> viewing-compare: row.original_text != "" && root.compare-ts-key == row.ts_key;
+                property <bool> viewing-original: row.original_text != "" && !self.viewing-compare && root.expanded-original-ts == row.ts_key;
                 property <string> display-title: row.source_file != "" ? row.source_file : "Saved Voice Recording";
                 property <int> order-num: root.transcribe-oldest-first ? (idx + 1) : (root.transcribe-rows.length - idx);
 
@@ -570,7 +476,7 @@ export component TranscribeTab inherits Rectangle {
                     padding: Theme.space-14;
                     spacing: 10px * Theme.scale;
 
-                    // Top row: Order badge + Source file title + Proofread/Original + Action buttons
+                    // Top row: Neutral order badge + Source file title + Post-transcript AI Proofread / Compare + Actions
                     HorizontalLayout {
                         spacing: Theme.space-10;
                         alignment: space-between;
@@ -580,19 +486,21 @@ export component TranscribeTab inherits Rectangle {
                             spacing: 8px * Theme.scale;
                             alignment: start;
 
-                            // Order number badge
+                            // Calm neutral order badge
                             Rectangle {
                                 min-width: num-lbl.preferred-width + 12px * Theme.scale;
                                 height: 22px * Theme.scale;
                                 border-radius: 6px * Theme.scale;
-                                background: Theme.accent-muted;
+                                background: Theme.surface-tertiary;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
                                 horizontal-stretch: 0;
 
                                 num-lbl := Text {
                                     text: "#" + tr-card.order-num;
                                     font-size: Theme.font-size-xs;
                                     font-weight: 700;
-                                    color: Theme.accent-text;
+                                    color: Theme.text-muted;
                                     horizontal-alignment: center;
                                     vertical-alignment: center;
                                 }
@@ -603,7 +511,7 @@ export component TranscribeTab inherits Rectangle {
                                 PhIcon {
                                     glyph: Icons.file-audio;
                                     size: 15px;
-                                    icon-color: Theme.accent-text;
+                                    icon-color: Theme.text-muted;
                                 }
                             }
 
@@ -628,86 +536,27 @@ export component TranscribeTab inherits Rectangle {
                                 }
                             }
 
-                            if row.original_text != "" : Rectangle {
-                                min-width: tr-seg-lay.preferred-width;
-                                height: 22px * Theme.scale;
-                                border-radius: 7px * Theme.scale;
-                                background: Theme.dark ? #14141A : Theme.surface-tertiary;
-                                border-width: 1px;
-                                border-color: Theme.border-subtle;
-                                horizontal-stretch: 0;
-
-                                tr-seg-lay := HorizontalLayout {
-                                    padding: 2px;
-                                    spacing: 2px;
-                                    alignment: center;
-
-                                    tr-pr-seg := Rectangle {
-                                        property <bool> active: !tr-card.viewing-original;
-                                        min-width: tr-pr-lay.preferred-width;
-                                        height: 18px * Theme.scale;
-                                        border-radius: 5px * Theme.scale;
-                                        background: self.active
-                                            ? Theme.accent-muted
-                                            : tr-pr-touch.has-hover ? Theme.surface-hover : transparent;
-
-                                        tr-pr-lay := HorizontalLayout {
-                                            padding-left: 6px * Theme.scale;
-                                            padding-right: 7px * Theme.scale;
-                                            spacing: 4px * Theme.scale;
-                                            alignment: center;
-                                            VerticalLayout {
-                                                alignment: center;
-                                                PhIcon {
-                                                    glyph: Icons.sparkle;
-                                                    size: 11px;
-                                                    icon-color: tr-pr-seg.active ? Theme.accent-text : Theme.text-muted;
-                                                }
-                                            }
-                                            Text {
-                                                text: "Proofread";
-                                                font-size: Theme.font-size-xs;
-                                                font-weight: tr-pr-seg.active ? 600 : 500;
-                                                color: tr-pr-seg.active ? Theme.accent-text
-                                                    : tr-pr-touch.has-hover ? Theme.text : Theme.text-muted;
-                                                vertical-alignment: center;
-                                            }
-                                        }
-
-                                        tr-pr-touch := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => { root.expanded-original-ts = ""; }
-                                        }
-                                    }
-
-                                    tr-orig-seg := Rectangle {
-                                        property <bool> active: tr-card.viewing-original;
-                                        min-width: tr-orig-lay.preferred-width;
-                                        height: 18px * Theme.scale;
-                                        border-radius: 5px * Theme.scale;
-                                        background: self.active
-                                            ? (Theme.dark ? #FFFFFF1A : Theme.surface)
-                                            : tr-orig-touch.has-hover ? Theme.surface-hover : transparent;
-                                        border-width: self.active && !Theme.dark ? 1px : 0px;
-                                        border-color: Theme.border-subtle;
-
-                                        tr-orig-lay := HorizontalLayout {
-                                            padding-left: 7px * Theme.scale;
-                                            padding-right: 7px * Theme.scale;
-                                            alignment: center;
-                                            Text {
-                                                text: "Original";
-                                                font-size: Theme.font-size-xs;
-                                                font-weight: tr-orig-seg.active ? 600 : 500;
-                                                color: tr-orig-seg.active || tr-orig-touch.has-hover ? Theme.text : Theme.text-muted;
-                                                vertical-alignment: center;
-                                            }
-                                        }
-
-                                        tr-orig-touch := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => { root.expanded-original-ts = row.ts_key; }
-                                        }
+                            TranscriptProofreadControl {
+                                has-original: row.original_text != "";
+                                viewing-original: tr-card.viewing-original;
+                                viewing-compare: tr-card.viewing-compare;
+                                is-proofreading: root.proofreading-ts-key == row.ts_key;
+                                busy: root.proofreading-ts-key != "";
+                                proofread-clicked => { root.proofread-history-entry(row.ts_key); }
+                                show-proofread => {
+                                    if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
+                                    if (root.expanded-original-ts == row.ts_key) { root.expanded-original-ts = ""; }
+                                }
+                                show-original => {
+                                    if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
+                                    root.expanded-original-ts = row.ts_key;
+                                }
+                                show-compare => {
+                                    if (root.compare-ts-key == row.ts_key) {
+                                        root.compare-ts-key = "";
+                                    } else {
+                                        root.expanded-original-ts = "";
+                                        root.compare-ts-key = row.ts_key;
                                     }
                                 }
                             }
@@ -805,9 +654,8 @@ export component TranscribeTab inherits Rectangle {
                         background: Theme.border-subtle;
                     }
 
-                    // Selectable transcript text
-                    TextInput {
-                        width: parent.width;
+                    // Single-pane selectable transcript text OR side-by-side Original vs. AI Proofread Compare
+                    if !tr-card.viewing-compare : TextInput {
                         text: tr-card.viewing-original ? row.original_text : row.text;
                         read-only: true;
                         font-size: Theme.font-size-base;
@@ -817,6 +665,13 @@ export component TranscribeTab inherits Rectangle {
                         single-line: false;
                         wrap: word-wrap;
                         accessible-label: tr-card.viewing-original ? "Original transcript text" : "Audio transcript text";
+                    }
+
+                    if tr-card.viewing-compare : TranscriptCompareView {
+                        original-text: row.original_text;
+                        proofread-text: row.text;
+                        diff-count-label: row.diff_count_label;
+                        diff-summary: row.diff_summary;
                     }
                 }
             }

@@ -195,6 +195,45 @@ pub(crate) fn resolve_onnx_dll_dir_with_env(
     whisper_dll_dir.join("onnx")
 }
 
+/// Return available free storage bytes on the volume hosting `path` (`None` if unavailable).
+#[must_use]
+pub fn available_disk_bytes(path: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+        use windows::core::PCWSTR;
+
+        let mut target = path.to_path_buf();
+        while !target.exists() {
+            if !target.pop() {
+                return None;
+            }
+        }
+        let wide: Vec<u16> = target
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let mut free_avail: u64 = 0;
+        // SAFETY: `wide` is a valid NUL-terminated UTF-16 path and `free_avail` is a valid out-pointer.
+        let ok = unsafe {
+            GetDiskFreeSpaceExW(
+                PCWSTR(wide.as_ptr()),
+                Some(&mut free_avail),
+                None,
+                None,
+            )
+        };
+        if ok.is_ok() { Some(free_avail) } else { None }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+}
+
 /// Resolve whether the UI and overlay should use dark mode.
 ///
 /// - `"light"` => `false`

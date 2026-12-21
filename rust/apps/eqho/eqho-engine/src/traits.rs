@@ -181,6 +181,17 @@ pub trait ProofreadBackend: Send {
         custom_vocab: &str,
     ) -> Result<String, ModelHostError>;
 
+    fn proofread_with_options(
+        &mut self,
+        raw_text: &str,
+        mode: &str,
+        language: &str,
+        custom_vocab: &str,
+        _options: &eqho_core::proofread::ProofreadOptions,
+    ) -> Result<String, ModelHostError> {
+        self.proofread(raw_text, mode, language, custom_vocab)
+    }
+
     fn shutdown(&mut self);
 }
 
@@ -231,6 +242,17 @@ impl ProofreadBackend for ProofreadHost {
         custom_vocab: &str,
     ) -> Result<String, ModelHostError> {
         ProofreadHost::proofread(self, raw_text, mode, language, custom_vocab)
+    }
+
+    fn proofread_with_options(
+        &mut self,
+        raw_text: &str,
+        mode: &str,
+        language: &str,
+        custom_vocab: &str,
+        options: &eqho_core::proofread::ProofreadOptions,
+    ) -> Result<String, ModelHostError> {
+        ProofreadHost::proofread_with_options(self, raw_text, mode, language, custom_vocab, options)
     }
 
     fn shutdown(&mut self) {

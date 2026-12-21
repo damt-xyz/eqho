@@ -8,11 +8,13 @@ use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use damt_platform::Clock;
-use damt_platform_win::{RawStoreLicense, StorePurchaseOutcome};
+use damt_platform_win::{RawStoreAddonLicense, RawStoreLicense, StorePurchaseOutcome};
 use eqho_app::license::{
-    CachedLicense, LICENSE_RECHECK_INTERVAL, LicenseCache, LicenseManager, LicenseState,
-    STORE_FEATURE_ENABLED, STORE_ID, StoreLicenseTexts, format_trial_days_left, map_raw_license,
+    CachedLicense, FALLBACK_PRICE_LABEL, LICENSE_RECHECK_INTERVAL, LicenseCache, LicenseManager,
+    LicenseState, STORE_FEATURE_ENABLED, STORE_ID, StoreLicenseTexts, UNLIMITED_ADDON_ID,
+    UNLIMITED_OFFER_TOKEN, format_trial_days_left, map_raw_license,
 };
+use eqho_core::quota::{WEEKLY_FREE_LIMIT_MS, WeeklyQuotaStore};
 use eqho_core::history::TranscriptHistory;
 use eqho_core::settings::Settings;
 use eqho_engine::{DictationCoordinator, SpeechBackend, UiEventSink};
@@ -425,6 +427,75 @@ fn store_copy_plurals_and_zero_github_links() {
 
     let empty_days = StoreLicenseTexts::for_days(None);
     assert!(empty_days.trial_days_left_text.is_empty());
+
+    assert_eq!(UNLIMITED_ADDON_ID, "9PBMDXC339T9");
+    assert_eq!(UNLIMITED_OFFER_TOKEN, "eqho_unlimited_unlock");
+    assert_eq!(FALLBACK_PRICE_LABEL, "$9.99");
+
+    // Weekly quota texts & Durable Add-On grandfathering
+    let dir = temp_test_dir("addon_quota");
+    let quota_path = dir.join("quota.json");
+    let quota = WeeklyQuotaStore::new(&quota_path);
+    let now_ms = 1_800_000_000_000u64;
+    let snap0 = quota.snapshot(now_ms);
+    let qtexts0 = StoreLicenseTexts::for_weekly_quota(snap0, now_ms, "");
+    assert!(qtexts0.buy_label.contains("$9.99"));
+    assert!(qtexts0.trial_days_left_text.contains("60 min"));
+    assert!(!qtexts0.trial_ended_body.to_ascii_lowercase().contains("github"));
+
+    let snap_full = quota.record_ms(WEEKLY_FREE_LIMIT_MS, now_ms);
+    assert!(snap_full.is_limit_reached());
+    let qtexts_full = StoreLicenseTexts::for_weekly_quota(snap_full, now_ms, "€9.99");
+    assert_eq!(qtexts_full.buy_label, "Unlock Unlimited (€9.99)");
+    assert!(qtexts_full.trial_ended_body.contains("€9.99"));
+
+    let empty_app = RawStoreLicense {
+        is_active: true,
+        is_trial: false,
+        expiration_universal_time: 0,
+        trial_time_remaining_100ns: 0,
+    };
+
+    // Paid 0.9.x user with cached LicenseState::Full stays Full even if Durable Add-On is inactive
+    let cache_path = dir.join("license.json");
+    let clock = FakeClock::new(BASE_UNIX_SECS);
+    LicenseCache::new(&cache_path)
+        .save(&CachedLicense {
+            schema_version: 1,
+            state: LicenseState::Full,
+            checked_at: ts(BASE_UNIX_SECS),
+        })
+        .unwrap();
+    let mut gf_mgr = LicenseManager::new(Some(cache_path.clone()), clock.clone());
+    assert_eq!(
+        gf_mgr.on_addon_query_result(Ok(RawStoreAddonLicense {
+            app_license: empty_app,
+            unlimited_addon_active: false,
+            localized_price: Some("$9.99".to_owned()),
+        })),
+        LicenseState::Full
+    );
+
+    // Fresh Free user activates Unlimited as soon as Durable Add-On becomes active
+    let cache_path2 = dir.join("license2.json");
+    let mut free_mgr = LicenseManager::new(Some(cache_path2), clock);
+    assert_eq!(
+        free_mgr.on_addon_query_result(Ok(RawStoreAddonLicense {
+            app_license: empty_app,
+            unlimited_addon_active: false,
+            localized_price: Some("$9.99".to_owned()),
+        })),
+        LicenseState::Unknown
+    );
+    assert_eq!(
+        free_mgr.on_addon_query_result(Ok(RawStoreAddonLicense {
+            app_license: empty_app,
+            unlimited_addon_active: true,
+            localized_price: Some("$9.99".to_owned()),
+        })),
+        LicenseState::Full
+    );
+    let _ = fs::remove_dir_all(&dir);
 }
 
 // --- Coordinator suspension test (TrialExpired quietly disables hotkey & dictation) ---

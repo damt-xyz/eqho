@@ -9,7 +9,7 @@ authors.workspace = true
 
 [features]
 default = []
-store = ["windows/Services_Store"]
+store = ["windows/Services_Store", "windows/Foundation_Collections"]
 
 [dependencies]
 damt-platform.workspace = true

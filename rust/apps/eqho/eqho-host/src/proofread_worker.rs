@@ -8,8 +8,8 @@ use std::path::Path;
 
 use eqho_core::modelstore::looks_like_memory_error;
 use eqho_core::proofread::{
-    PROOFREAD_STOP_SEQUENCES, build_proofread_prompt, normalize_proofread_model,
-    proofread_model_path, sanitize_proofread_output,
+    PROOFREAD_STOP_SEQUENCES, ProofreadOptions, build_proofread_prompt_with_options,
+    normalize_proofread_model, proofread_model_path, sanitize_proofread_output,
 };
 
 use crate::llama_ffi::LlamaEngine;
@@ -127,6 +127,10 @@ pub fn run_proofread_child_stdio_loop() -> i32 {
                 mode,
                 language,
                 custom_vocab,
+                keep_tone,
+                trim_fillers,
+                fix_corrections,
+                custom_instructions,
             } => {
                 let Some(eng) = engine.as_mut() else {
                     if proofread_protocol::write_response(
@@ -158,12 +162,19 @@ pub fn run_proofread_child_stdio_loop() -> i32 {
                     continue;
                 }
 
-                let prompt = build_proofread_prompt(
+                let options = ProofreadOptions {
+                    keep_tone,
+                    trim_fillers,
+                    fix_corrections,
+                    custom_instructions,
+                };
+                let prompt = build_proofread_prompt_with_options(
                     trimmed,
                     &mode,
                     &language,
                     &custom_vocab,
                     &loaded_model_key,
+                    &options,
                 );
                 // Token budget scales smoothly with input length so long dictations never clip
                 // while short sentences cannot run away.

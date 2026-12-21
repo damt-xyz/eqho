@@ -8,7 +8,7 @@ pub mod smoke;
 pub mod traits;
 pub mod wav_source;
 
-pub use coordinator::DictationCoordinator;
+pub use coordinator::{DictationCoordinator, ProofreadEntryOutcome};
 pub use smoke::{SmokeCheck, SmokeReport, run_smoke};
 pub use traits::{
     DictationSessionStats, EqhoPlatform, NoopProofreadBackend, NoopUiSink, ProofreadBackend,

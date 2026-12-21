@@ -305,13 +305,13 @@ export component SettingsModal inherits Rectangle {
     in-out property <string> overlay-active-preset: "default";
     in-out property <string> overlay-preset-status: "";
 
-    in property <string> app-version: "0.9.6.1";
-    in property <string> active-engine-display: "whisper.cpp 1.8.4";
+    in property <string> app-version: "0.10.0";
+    in property <string> active-engine-display: "whisper.cpp 1.9.6";
     in property <string> active-driver-display: "Vulkan";
     in property <bool> store-build: false;
     in property <string> license-state: "unknown";
     in property <string> trial-days-left-text: "";
-    in property <string> buy-label: "Buy Eqho";
+    in property <string> buy-label: "Unlock Unlimited ($9.99)";
     in property <string> made-with-slint-label: "Made with Slint";
 
     callback close-requested();
@@ -606,41 +606,6 @@ export component SettingsModal inherits Rectangle {
                         // --- DICTATION ---
                         if root.active-section == "dictation" : VerticalLayout {
                             spacing: Theme.space-12;
-
-                            SettingsGroup {
-                                title: "AI PROOFREAD";
-                                CompactRow {
-                                    label: "Local AI Proofread";
-                                    help: root.proofread-status-text != ""
-                                        ? root.proofread-status-text
-                                        : "Fixes speech-to-text typos & self-corrections offline (keeps verbatim original in History)";
-                                    Toggle {
-                                        checked <=> root.proofread-enabled;
-                                        accessible-name: "Local AI Proofread";
-                                        toggled(v) => { root.proofread-enabled-toggled(v); }
-                                    }
-                                }
-                                Rectangle { height: 1px; background: Theme.border-subtle; }
-                                StackedSettingRow {
-                                    label: "Proofread Style";
-                                    help: "Light Fix preserves your exact phrasing; Clear & Concise also trims spoken rambling";
-                                    TabList {
-                                        items: ["Light Fix", "Clear & Concise"];
-                                        selected <=> root.proofread-mode-index;
-                                        accessible-name: "Proofread Style";
-                                        picked(i) => { root.proofread-mode-changed(i); }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    alignment: start;
-                                    LinkButton {
-                                        text: "Manage proofread models →";
-                                        font-size: Theme.font-size-sm;
-                                        padding-y: 2px;
-                                        clicked => { root.open-proofread-models(); }
-                                    }
-                                }
-                            }
 
                             SettingsGroup {
                                 CompactRow {
@@ -1146,9 +1111,9 @@ export component SettingsModal inherits Rectangle {
                                         color: Theme.text-muted;
                                     }
                                     Text {
-                                        text: root.license-state == "full" ? "Full license"
-                                            : root.license-state == "trial-expired" ? "Trial ended"
-                                            : "Free trial";
+                                        text: root.license-state == "full" ? "Unlimited (one-time)"
+                                            : root.license-state == "trial-expired" ? "Free (weekly limit reached)"
+                                            : "Free (60 min / 7 days)";
                                         font-size: Theme.font-size-sm;
                                         font-weight: 600;
                                         color: Theme.text;
@@ -1158,14 +1123,14 @@ export component SettingsModal inherits Rectangle {
                                 if root.license-state != "full" : HorizontalLayout {
                                     alignment: space-between;
                                     Text {
-                                        text: "Trial status";
+                                        text: "Weekly allowance";
                                         font-size: Theme.font-size-sm;
                                         color: Theme.text-muted;
                                     }
                                     Text {
-                                        text: root.license-state == "trial-expired" ? "Expired"
-                                            : root.trial-days-left-text != "" ? root.trial-days-left-text
-                                            : "15-day free trial";
+                                        text: root.trial-days-left-text != "" ? root.trial-days-left-text
+                                            : root.license-state == "trial-expired" ? "Weekly limit reached"
+                                            : "60 min free per 7 days";
                                         font-size: Theme.font-size-sm;
                                         font-weight: 600;
                                         color: Theme.text;

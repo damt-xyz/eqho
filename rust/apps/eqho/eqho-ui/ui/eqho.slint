@@ -1,17 +1,48 @@
 // Eqho Slint 1.19 Root UI: DashboardWindow & EqhoTray.
 import { Theme } from "@app-theme/theme.slint";
-import { ModelCardItem, HistoryRowItem, ExportTargetItem, LanguageOption, QualityOption, OnboardingModelOption } from "types.slint";
-import { TopBar, TourCard, RecoveryBanner, StoreTrialBanner, StoreTrialFooter } from "components.slint";
+import {
+    DownloadedModelItem,
+    ExportTargetItem,
+    HeaderStatusState,
+    HistoryRowItem,
+    LanguageNoticeState,
+    LanguageOption,
+    LanguageSheetRow,
+    ModelCardItem,
+    OnboardingModelOption,
+    QualityCardItem,
+    QualityOption,
+    ScriptOptionItem,
+} from "types.slint";
+import { TopBar, HeaderStatusPopup, TourCard, RecoveryBanner, StoreTrialBanner, StoreTrialFooter } from "components.slint";
 import { HoverTooltip, TooltipOverlay } from "icons.slint";
 import { GeneralTab } from "tab_general.slint";
 import { ModelsTab } from "tab_models.slint";
+import { ProofreadTab } from "tab_proofread.slint";
 import { TranscribeTab } from "tab_transcribe.slint";
 import { HistoryTab } from "tab_history.slint";
 import { SettingsModal } from "settings_modal.slint";
 import { OnboardingView } from "onboarding.slint";
 import { CrashPreviewItem, CrashReportCard } from "crash_card.slint";
 
-export { Theme, HoverTooltip, ModelCardItem, HistoryRowItem, ExportTargetItem, LanguageOption, QualityOption, OnboardingModelOption, CrashPreviewItem, CrashReportCard }
+export {
+    Theme,
+    HoverTooltip,
+    ModelCardItem,
+    HistoryRowItem,
+    ExportTargetItem,
+    LanguageOption,
+    LanguageSheetRow,
+    ScriptOptionItem,
+    QualityOption,
+    QualityCardItem,
+    LanguageNoticeState,
+    DownloadedModelItem,
+    HeaderStatusState,
+    OnboardingModelOption,
+    CrashPreviewItem,
+    CrashReportCard,
+}
 
 export component DashboardWindow inherits Window {
     min-width: 600px;
@@ -36,6 +67,20 @@ export component DashboardWindow inherits Window {
     in-out property <int> onboarding-step: 0;
     in property <image> logo-image;
 
+    // Top-bar status dot, 2px bottom status gradient strip, and click popup
+    in property <HeaderStatusState> header-status: {
+        kind: "ready",
+        progress: 1.0,
+        indeterminate: false,
+        title: "Ready",
+        detail: "Dictation works offline on this PC.",
+        action_label: "",
+        action_kind: "",
+        spoken_label: "Eqho status: ready",
+    };
+    in-out property <bool> status-popup-open: false;
+    callback header-status-action-clicked(string);
+
     // Recovery banner
     in-out property <string> recovery-text: "";
     in-out property <string> recovery-paste-target: "";
@@ -44,19 +89,21 @@ export component DashboardWindow inherits Window {
     callback view-recovery-in-history();
     callback dismiss-recovery();
 
-    // Microsoft Store trial & purchase state (all hidden when store-build is false)
+    // Microsoft Store weekly free quota & Unlimited Durable Add-On state (hidden when store-build is false)
     in-out property <bool> store-build: false;
     in-out property <string> license-state: "unknown";
     in-out property <int> trial-days-left: -1;
-    in-out property <string> trial-ended-title: "Your trial has ended.";
-    in-out property <string> trial-ended-body: "If you'd like to keep using Eqho, please buy it.";
-    in-out property <string> buy-label: "Buy Eqho";
+    in-out property <string> trial-ended-title: "Weekly free limit reached";
+    in-out property <string> trial-ended-body: "Unlock Eqho Unlimited once for $9.99 (no subscription), or wait for your weekly reset.";
+    in-out property <string> buy-label: "Unlock Unlimited ($9.99)";
     in-out property <string> trial-days-left-text: "";
     in-out property <string> made-with-slint-label: "Made with Slint";
     callback buy-clicked();
 
     property <bool> trial-ended: root.store-build && root.license-state == "trial-expired";
-    property <bool> trial-running: root.store-build && root.license-state == "trial" && root.trial-days-left > 0;
+    property <bool> trial-running: root.store-build
+        && root.license-state == "trial"
+        && (root.trial-days-left > 0 || root.trial-days-left-text != "");
 
     // TopBar, Settings modal & Interactive Guide callbacks
     callback tab-selected(string);
@@ -92,6 +139,10 @@ export component DashboardWindow inherits Window {
     in-out property <bool> proofread-enabled: false;
     in-out property <int> proofread-mode-index: 0;
     in-out property <string> proofread-status-text: "";
+    in-out property <bool> proofread-keep-tone: true;
+    in-out property <bool> proofread-trim-fillers: true;
+    in-out property <bool> proofread-fix-corrections: true;
+    in-out property <string> proofread-instructions: "";
     in-out property <bool> proofread-downloading: false;
     in-out property <float> proofread-download-progress: 0.0;
     in-out property <bool> proofread-has-error: false;
@@ -117,6 +168,10 @@ export component DashboardWindow inherits Window {
     callback format-cleanup-toggled(bool);
     callback proofread-enabled-toggled(bool);
     callback proofread-mode-changed(int);
+    callback proofread-keep-tone-toggled(bool);
+    callback proofread-trim-fillers-toggled(bool);
+    callback proofread-fix-corrections-toggled(bool);
+    callback proofread-instructions-changed(string);
     callback cancel-proofread-download();
     callback sound-feedback-toggled(bool);
     callback wrong-language-alert-toggled(bool);
@@ -125,7 +180,7 @@ export component DashboardWindow inherits Window {
     callback delivery-mode-changed(int);
     callback paste-mode-changed(int);
 
-    // Models tab properties & callbacks
+    // Language tab properties & callbacks
     in-out property <string> hardware-summary: "On this PC, speech models run on your graphics card.";
     in-out property <int> engine-backend-index: 0;
     in-out property <int> model-category-index: 0;
@@ -143,8 +198,20 @@ export component DashboardWindow inherits Window {
     in property <bool> prefer-cpu-models: false;
     in property <[ModelCardItem]> proofread-models: [];
     in property <string> current-language-name: "English";
+    in property <string> lang-own-name: "English";
+    in property <string> lang-english-name: "";
+    in property <string> general-quality-summary: "High quality · Ready";
+    in property <[LanguageSheetRow]> language-sheet-rows: [];
+    in-out property <string> language-sheet-query: "";
+    in property <[ScriptOptionItem]> language-script-options: [];
+    in property <[QualityCardItem]> speech-quality-cards: [];
+    in property <LanguageNoticeState> speech-notice;
+    in property <[DownloadedModelItem]> downloaded-speech-items: [];
+    in property <[QualityCardItem]> proofread-quality-cards: [];
+    in property <LanguageNoticeState> proofread-notice;
+    in property <[DownloadedModelItem]> downloaded-proofread-items: [];
     in property <string> active-speech-model-name: "English Ultra";
-    in property <int> total-speech-count: 9;
+    in property <int> total-speech-count: 10;
     in-out property <int> filter-lang-mode: 0;
     in-out property <bool> filter-q-compact: false;
     in-out property <bool> filter-q-fast: false;
@@ -156,6 +223,16 @@ export component DashboardWindow inherits Window {
 
     callback engine-backend-changed(int);
     callback speech-filter-changed();
+    callback language-sheet-query-changed(string);
+    callback select-language-code(string);
+    callback select-language-script(string);
+    callback choose-speech-quality(string);
+    callback speech-notice-action(string);
+    callback dismiss-speech-notice();
+    callback remove-downloaded-speech(string, string);
+    callback choose-proofread-quality(string);
+    callback proofread-notice-action(string);
+    callback dismiss-proofread-notice();
     callback select-model(string);
     callback download-model(string);
     callback cancel-download-model(string);
@@ -178,14 +255,16 @@ export component DashboardWindow inherits Window {
     in-out property <string> trash-retention-label: "Recently Deleted auto-clears after 30 days";
     in-out property <string> copied-ts-key: "";
     in-out property <string> expanded-original-ts: "";
+    in-out property <string> compare-ts-key: "";
+    in-out property <string> proofreading-ts-key: "";
     in-out property <bool> transcribing-file: false;
     in-out property <string> transcribe-status: "";
     in-out property <string> transcribe-query: "";
     in-out property <bool> transcribe-oldest-first: false;
-    in property <[string]> transcribe-model-options: ["English Ultra"];
-    in-out property <int> transcribe-model-index: 0;
+    in property <[string]> transcribe-model-options: ["Light", "High quality"];
+    in-out property <int> transcribe-model-index: 1;
     in property <[string]> transcribe-language-options: ["Auto-detect", "English"];
-    in-out property <int> transcribe-language-index: 0;
+    in-out property <int> transcribe-language-index: 1;
     in property <string> transcribe-language-hint: "";
     in property <[HistoryRowItem]> transcribe-rows: [];
     in property <image> word-export-icon;
@@ -196,6 +275,7 @@ export component DashboardWindow inherits Window {
     callback transcribe-model-selected(int);
     callback transcribe-language-selected(int);
     callback transcribe-audio-file();
+    callback proofread-history-entry(string);
     callback retranscribe-history-audio(string);
     callback open-history-audio(string);
     callback open-history-in-target(string, string, string, string);
@@ -246,8 +326,8 @@ export component DashboardWindow inherits Window {
     in-out property <bool> overlay-has-custom-preset: false;
     in-out property <string> overlay-active-preset: "default";
     in-out property <string> overlay-preset-status: "";
-    in property <string> app-version: "0.9.6.1";
-    in-out property <string> active-engine-display: "whisper.cpp 1.8.4";
+    in property <string> app-version: "0.10.0";
+    in-out property <string> active-engine-display: "whisper.cpp 1.9.6";
     in-out property <string> active-driver-display: "Vulkan";
 
     callback theme-mode-changed(int);
@@ -395,10 +475,18 @@ export component DashboardWindow inherits Window {
             settings-open: root.settings-open;
             tour-active: root.tour-active;
             logo-image: root.logo-image;
+            header-status: root.header-status;
+            status-popup-open <=> root.status-popup-open;
             tab-selected(t) => { root.tab-selected(t); }
             theme-toggled => { root.theme-toggled(); }
-            settings-clicked => { root.open-settings(); }
-            tour-clicked => { root.start-tour(); }
+            settings-clicked => {
+                root.status-popup-open = false;
+                root.open-settings();
+            }
+            tour-clicked => {
+                root.status-popup-open = false;
+                root.start-tour();
+            }
         }
 
         if root.trial-ended : VerticalLayout {
@@ -445,6 +533,9 @@ export component DashboardWindow inherits Window {
                 language-options: root.language-options;
                 language-index <=> root.language-index;
                 language-warning <=> root.language-warning;
+                lang-own-name: root.lang-own-name;
+                lang-english-name: root.lang-english-name;
+                general-quality-summary: root.general-quality-summary;
                 quality-options: root.quality-options;
                 quality-index <=> root.quality-index;
                 quality-detail <=> root.quality-detail;
@@ -481,6 +572,10 @@ export component DashboardWindow inherits Window {
                     root.active-tab = "models";
                     root.tab-selected("models");
                 }
+                open-proofread-tab => {
+                    root.active-tab = "proofread";
+                    root.tab-selected("proofread");
+                }
                 initial-prompt-changed(s) => { root.initial-prompt-changed(s); }
                 format-cleanup-toggled(b) => { root.format-cleanup-toggled(b); }
                 proofread-enabled-toggled(b) => { root.proofread-enabled-toggled(b); }
@@ -497,47 +592,63 @@ export component DashboardWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 engine-backend-index: root.engine-backend-index;
-                model-category-index <=> root.model-category-index;
-                speech-group-mode <=> root.speech-group-mode;
-                gpu-models: root.gpu-models;
-                cpu-models: root.cpu-models;
-                speech-g1-title: root.speech-g1-title;
-                speech-g1-models: root.speech-g1-models;
-                speech-g2-title: root.speech-g2-title;
-                speech-g2-models: root.speech-g2-models;
-                speech-g3-title: root.speech-g3-title;
-                speech-g3-models: root.speech-g3-models;
-                speech-g4-title: root.speech-g4-title;
-                speech-g4-models: root.speech-g4-models;
-                prefer-cpu-models: root.prefer-cpu-models;
-                proofread-models: root.proofread-models;
-                current-language-name: root.current-language-name;
-                total-speech-count: root.total-speech-count;
-                filter-lang-mode <=> root.filter-lang-mode;
-                filter-q-compact <=> root.filter-q-compact;
-                filter-q-fast <=> root.filter-q-fast;
-                filter-q-balanced <=> root.filter-q-balanced;
-                filter-q-best <=> root.filter-q-best;
-                filter-downloaded-only <=> root.filter-downloaded-only;
-                filter-compatible-only <=> root.filter-compatible-only;
-                proofread-enabled <=> root.proofread-enabled;
-                proofread-mode-index <=> root.proofread-mode-index;
-                proofread-status-text <=> root.proofread-status-text;
+                lang-own-name: root.lang-own-name;
+                lang-english-name: root.lang-english-name;
+                language-sheet-rows: root.language-sheet-rows;
+                language-sheet-query <=> root.language-sheet-query;
+                script-options: root.language-script-options;
+                speech-quality-cards: root.speech-quality-cards;
+                speech-notice: root.speech-notice;
+                downloaded-speech-items: root.downloaded-speech-items;
 
                 open-engine-settings => {
                     root.settings-section = "system";
                     root.open-settings();
                 }
-                speech-filter-changed => { root.speech-filter-changed(); }
-                select-model(k) => { root.select-model(k); }
+                open-model-folder => { root.open-model-folder(); }
+                language-sheet-query-changed(q) => { root.language-sheet-query-changed(q); }
+                select-language-code(c) => { root.select-language-code(c); }
+                select-language-script(id) => { root.select-language-script(id); }
+                language-favorite-toggled(c) => { root.language-favorite-toggled(c); }
+                choose-speech-quality(q) => { root.choose-speech-quality(q); }
                 download-model(k) => { root.download-model(k); }
                 cancel-download-model(k) => { root.cancel-download-model(k); }
-                delete-model(k) => { root.delete-model(k); }
+                speech-notice-action(a) => { root.speech-notice-action(a); }
+                dismiss-speech-notice => { root.dismiss-speech-notice(); }
+                remove-downloaded-speech(rid, mk) => { root.remove-downloaded-speech(rid, mk); }
+                open-url(u) => { root.open-url(u); }
+            }
+
+            if root.active-tab == "proofread" : ProofreadTab {
+                width: parent.width;
+                height: parent.height;
+                engine-backend-index: root.engine-backend-index;
+                proofread-enabled <=> root.proofread-enabled;
+                proofread-mode-index <=> root.proofread-mode-index;
+                proofread-status-text <=> root.proofread-status-text;
+                proofread-keep-tone <=> root.proofread-keep-tone;
+                proofread-trim-fillers <=> root.proofread-trim-fillers;
+                proofread-fix-corrections <=> root.proofread-fix-corrections;
+                proofread-instructions <=> root.proofread-instructions;
+                proofread-quality-cards: root.proofread-quality-cards;
+                proofread-notice: root.proofread-notice;
+                downloaded-proofread-items: root.downloaded-proofread-items;
+
+                open-engine-settings => {
+                    root.settings-section = "system";
+                    root.open-settings();
+                }
+                open-model-folder => { root.open-model-folder(); }
                 proofread-enabled-toggled(b) => { root.proofread-enabled-toggled(b); }
                 proofread-mode-changed(i) => { root.proofread-mode-changed(i); }
-                select-proofread-model(k) => { root.select-proofread-model(k); }
+                proofread-keep-tone-toggled(b) => { root.proofread-keep-tone-toggled(b); }
+                proofread-trim-fillers-toggled(b) => { root.proofread-trim-fillers-toggled(b); }
+                proofread-fix-corrections-toggled(b) => { root.proofread-fix-corrections-toggled(b); }
+                proofread-instructions-changed(s) => { root.proofread-instructions-changed(s); }
+                choose-proofread-quality(k) => { root.choose-proofread-quality(k); }
                 download-proofread-model(k) => { root.download-proofread-model(k); }
-                cancel-download-proofread-model(k) => { root.cancel-download-proofread-model(k); }
+                proofread-notice-action(a) => { root.proofread-notice-action(a); }
+                dismiss-proofread-notice => { root.dismiss-proofread-notice(); }
                 delete-proofread-model(k) => { root.delete-proofread-model(k); }
                 open-url(u) => { root.open-url(u); }
             }
@@ -551,7 +662,6 @@ export component DashboardWindow inherits Window {
                 language-options: root.transcribe-language-options;
                 language-index <=> root.transcribe-language-index;
                 language-hint: root.transcribe-language-hint;
-                proofread-enabled <=> root.proofread-enabled;
                 transcribing-file: root.transcribing-file;
                 transcribe-status <=> root.transcribe-status;
                 transcribe-query <=> root.transcribe-query;
@@ -559,6 +669,8 @@ export component DashboardWindow inherits Window {
                 transcribe-rows: root.transcribe-rows;
                 copied-ts-key: root.copied-ts-key;
                 expanded-original-ts <=> root.expanded-original-ts;
+                compare-ts-key <=> root.compare-ts-key;
+                proofreading-ts-key: root.proofreading-ts-key;
                 word-export-icon: root.word-export-icon;
                 export-targets: root.export-targets;
 
@@ -566,7 +678,7 @@ export component DashboardWindow inherits Window {
                 transcribe-filter-changed => { root.transcribe-filter-changed(); }
                 model-selected(i) => { root.transcribe-model-selected(i); }
                 language-selected(i) => { root.transcribe-language-selected(i); }
-                proofread-enabled-toggled(b) => { root.proofread-enabled-toggled(b); }
+                proofread-history-entry(ts) => { root.proofread-history-entry(ts); }
                 retranscribe-history-audio(p) => { root.retranscribe-history-audio(p); }
                 open-history-audio(p) => { root.open-history-audio(p); }
                 open-history-in-target(id, ts, m, t) => { root.open-history-in-target(id, ts, m, t); }
@@ -592,11 +704,14 @@ export component DashboardWindow inherits Window {
                 trash-retention-label: root.trash-retention-label;
                 copied-ts-key: root.copied-ts-key;
                 expanded-original-ts <=> root.expanded-original-ts;
+                compare-ts-key <=> root.compare-ts-key;
+                proofreading-ts-key: root.proofreading-ts-key;
                 transcribing-file: root.transcribing-file;
                 word-export-icon: root.word-export-icon;
                 export-targets: root.export-targets;
 
                 history-filter-changed => { root.history-filter-changed(); }
+                proofread-history-entry(ts) => { root.proofread-history-entry(ts); }
                 retranscribe-history-audio(p) => { root.retranscribe-history-audio(p); }
                 open-history-audio(p) => { root.open-history-audio(p); }
                 open-history-in-target(id, ts, m, t) => { root.open-history-in-target(id, ts, m, t); }
@@ -704,9 +819,8 @@ export component DashboardWindow inherits Window {
         proofread-mode-changed(i) => { root.proofread-mode-changed(i); }
         open-proofread-models => {
             root.close-settings();
-            root.active-tab = "models";
-            root.model-category-index = 1;
-            root.tab-selected("models");
+            root.active-tab = "proofread";
+            root.tab-selected("proofread");
         }
         remove-fillers-toggled(b) => { root.remove-fillers-toggled(b); }
         voice-commands-toggled(b) => { root.voice-commands-toggled(b); }
@@ -743,6 +857,15 @@ export component DashboardWindow inherits Window {
         buy-clicked => { root.buy-clicked(); }
         start-onboarding => { root.start-onboarding(); }
         start-tour => { root.start-tour(); }
+    }
+
+    // Header status dot click popup (rendered above all tab content; clicks outside dismiss)
+    if !root.onboarding-active && !root.settings-open && root.status-popup-open : HeaderStatusPopup {
+        width: root.width;
+        height: root.height;
+        status: root.header-status;
+        action-clicked(kind) => { root.header-status-action-clicked(kind); }
+        dismiss => { root.status-popup-open = false; }
     }
 
     // Topmost hover tooltip pill for all graphical/icon-only controls

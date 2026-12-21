@@ -28,7 +28,9 @@ use eqho_core::settings::{
     supported_language_name,
 };
 use eqho_core::vad::level_meter;
-use eqho_engine::{DictationCoordinator, DictationSessionStats, UiEventSink};
+use eqho_engine::{
+    DictationCoordinator, DictationSessionStats, ProofreadEntryOutcome, UiEventSink,
+};
 use eqho_host::downloader::{download_ggml_model_cancellable, download_proofread_model_cancellable};
 use eqho_host::{HostError, ModelHost, ModelHostConfig, ProofreadHost, ProofreadHostConfig};
 use eqho_overlay::{
@@ -39,24 +41,28 @@ use eqho_platform::{
     MicPrivacyProbe,
 };
 use eqho_ui::{
-    DashboardWindow, EqhoTray, ModelCardItem, SpeechModelFilter, Theme,
+    DashboardWindow, DictationQuality, EqhoTray, HeaderStatusInput, ModelCardItem,
+    ProofreadLanguageTabInput, SpeechLanguageTabInput, SpeechModelFilter, Theme,
     apply_settings_to_window_with_specs, blur_snapshot, blur_snapshot_strong,
     build_history_model_filter_options, build_history_rows, build_history_rows_with_trash_meta,
-    build_language_options_with_favorites, build_model_cards_for_specs,
+    build_language_options_with_favorites, build_language_sheet_rows, build_model_cards_for_specs,
     build_onboarding_model_options_for_specs, build_proofread_model_cards_for_specs,
-    build_transcribe_language_options, build_transcribe_model_options, build_transcribe_rows,
-    dashboard_window_title, default_transcribe_language_index, delivery_mode_index,
-    delivery_mode_key, engine_backend_key,
-    filter_history_entries_with_model, filter_speech_model_cards, format_active_driver_display,
-    group_speech_model_cards, history_trash_days_value, language_code_for_index_with_favorites,
+    build_transcribe_language_options, build_transcribe_model_options_for_language,
+    build_transcribe_rows, chosen_speech_option, dashboard_window_title,
+    default_quality_for_language_and_specs, delivery_mode_index, delivery_mode_key,
+    effective_uses_gpu, engine_backend_key, filter_history_entries_with_model,
+    filter_speech_model_cards, format_active_driver_display, group_speech_model_cards,
+    history_trash_days_value, language_code_for_index_with_favorites,
     language_index_for_code_with_favorites, language_warning_text_for_specs, model_short_name,
     onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
-    split_model_cards, status_summary_title, sync_export_targets_with_icons,
-    sync_overlay_settings_to_window, theme_mode_key, transcribe_language_code_for_index,
-    transcribe_language_hint, transcribe_model_index_for_key, transcribe_model_key_for_index,
-    ui_scale_value, ui_zoom_factor, volume_duck_key, wordmark_image,
+    quality_options_for_language_and_hardware, resolve_header_status,
+    resolve_proofread_language_tab, resolve_speech_language_tab, split_model_cards,
+    status_summary_title, sync_export_targets_with_icons, sync_overlay_settings_to_window,
+    theme_mode_key, transcribe_language_code_for_index, transcribe_language_hint_for_quality,
+    transcribe_model_index_for_language, transcribe_model_key_for_language, ui_scale_value,
+    ui_zoom_factor, volume_duck_key, wordmark_image,
 };
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
@@ -67,12 +73,14 @@ use crate::crash_card::{CrashCardDeps, DemoCrashCard};
 use crate::license::{DemoLicense, demo_license_is_honoured};
 #[cfg(feature = "store")]
 use crate::license::{
-    LICENSE_CACHE_FILE_NAME, LicenseState, STORE_FEATURE_ENABLED, StoreLicenseTexts,
-    demo_license_state,
+    FALLBACK_PRICE_LABEL, LICENSE_CACHE_FILE_NAME, LicenseState, STORE_FEATURE_ENABLED,
+    StoreLicenseTexts, demo_license_state,
 };
+#[cfg(feature = "store")]
+use eqho_core::quota::{QUOTA_FILE_NAME, WeeklyQuotaSnapshot, WeeklyQuotaStore};
 use crate::paths::{
-    RuntimePaths, resolve_dll_dir, resolve_llm_dll_dir, resolve_onnx_dll_dir, resolve_runtime_paths,
-    resolve_theme_is_dark,
+    RuntimePaths, available_disk_bytes, resolve_dll_dir, resolve_llm_dll_dir, resolve_onnx_dll_dir,
+    resolve_runtime_paths, resolve_theme_is_dark,
 };
 
 const SINGLE_INSTANCE_ID: &str = "xyz.damt.eqho";
@@ -333,6 +341,8 @@ fn now_epoch_secs() -> f64 {
 struct UiSyncSnapshot {
     is_dictating: bool,
     dictation_allowed: bool,
+    has_mic: bool,
+    transcribing_file: bool,
     recovery_text: Option<String>,
     recovery_paste_target: Option<String>,
     downloading_key: Option<String>,
@@ -341,13 +351,97 @@ struct UiSyncSnapshot {
     download_detail: String,
     download_done_key: Option<String>,
     download_error_key: Option<String>,
+    ready_key: Option<String>,
+    dismissed_speech_notice_key: Option<String>,
+    proofread_chosen_key: Option<String>,
     proofread_downloading_key: Option<String>,
     proofread_loading_key: Option<String>,
     proofread_download_progress: f32,
     proofread_download_detail: String,
     proofread_download_error_key: Option<String>,
+    proofread_ready_key: Option<String>,
+    dismissed_proofread_notice_key: Option<String>,
     hotkey: String,
     light_taskbar: bool,
+}
+
+/// Sync the Language tab (Speech + Proofread cards, contextual NoticeBox, grouped Downloaded list,
+/// searchable LanguagePickerSheet, and General tab's summary row) onto `dash`.
+fn sync_language_tab_to_dash(
+    dash: &DashboardWindow,
+    settings: &Settings,
+    snap: &UiSyncSnapshot,
+    cached: &[&str],
+    cached_pr: &[&str],
+    specs: HardwareSpecs,
+) {
+    let model_dir = settings.resolve_model_dir();
+    let free_storage_bytes = available_disk_bytes(&model_dir);
+
+    let speech_state = resolve_speech_language_tab(&SpeechLanguageTabInput {
+        language_code: &settings.language,
+        language_scripts: &settings.language_scripts,
+        stored_quality: &settings.dictation_quality,
+        active_model_key: &settings.model_size,
+        cached_keys: cached,
+        downloading_key: snap.downloading_key.as_deref(),
+        loading_key: snap.loading_key.as_deref(),
+        download_progress: snap.download_progress,
+        download_detail: &snap.download_detail,
+        error_key: snap.download_error_key.as_deref(),
+        ready_key: snap.ready_key.as_deref(),
+        free_storage_bytes,
+        specs,
+        engine_backend: &settings.engine_backend,
+        owned_cards: &settings.downloaded_cards,
+        dismissed_notice_key: snap.dismissed_speech_notice_key.as_deref(),
+    });
+    dash.set_lang_own_name(speech_state.own_name.into());
+    dash.set_lang_english_name(speech_state.english_name.into());
+    dash.set_language_script_options(ModelRc::new(VecModel::from(speech_state.script_options)));
+    dash.set_general_quality_summary(speech_state.general_summary_quality.into());
+    dash.set_speech_quality_cards(ModelRc::new(VecModel::from(speech_state.cards)));
+    dash.set_speech_notice(speech_state.notice);
+    dash.set_downloaded_speech_items(ModelRc::new(VecModel::from(speech_state.downloaded)));
+
+    let query = dash.get_language_sheet_query().to_string();
+    let sheet_rows = build_language_sheet_rows(&settings.language, &settings.favorite_languages, &query);
+    dash.set_language_sheet_rows(ModelRc::new(VecModel::from(sheet_rows)));
+
+    let pr_state = resolve_proofread_language_tab(&ProofreadLanguageTabInput {
+        active_model_key: &settings.proofread_model,
+        chosen_model_key: snap.proofread_chosen_key.as_deref(),
+        cached_keys: cached_pr,
+        downloading_key: snap.proofread_downloading_key.as_deref(),
+        loading_key: snap.proofread_loading_key.as_deref(),
+        download_progress: snap.proofread_download_progress,
+        download_detail: &snap.proofread_download_detail,
+        error_key: snap.proofread_download_error_key.as_deref(),
+        ready_key: snap.proofread_ready_key.as_deref(),
+        free_storage_bytes,
+        specs,
+        engine_backend: &settings.engine_backend,
+        dismissed_notice_key: snap.dismissed_proofread_notice_key.as_deref(),
+    });
+    dash.set_proofread_quality_cards(ModelRc::new(VecModel::from(pr_state.cards)));
+    dash.set_proofread_notice(pr_state.notice);
+    dash.set_downloaded_proofread_items(ModelRc::new(VecModel::from(pr_state.downloaded)));
+
+    let header_status = resolve_header_status(&HeaderStatusInput {
+        has_mic: snap.has_mic,
+        any_model_installed: !cached.is_empty(),
+        is_dictating: snap.is_dictating,
+        transcribing_file: snap.transcribing_file,
+        downloading_key: snap.downloading_key.as_deref(),
+        download_progress: snap.download_progress,
+        proofread_downloading_key: snap.proofread_downloading_key.as_deref(),
+        proofread_download_progress: snap.proofread_download_progress,
+        loading_key: snap.loading_key.as_deref(),
+        active_model_key: &settings.model_size,
+        chosen_model_key: &speech_state.chosen_model_key,
+        download_error_key: snap.download_error_key.as_deref(),
+    });
+    dash.set_header_status(header_status);
 }
 
 /// Thread-safe bridge from `DictationCoordinator` (and background download threads)
@@ -486,6 +580,7 @@ impl AppUiSink {
                     specs,
                     &settings.engine_backend,
                 );
+                sync_language_tab_to_dash(&dash, &settings, &snap, &cached, &cached_pr, specs);
                 dash.set_language_warning(
                     language_warning_text_for_specs(&settings.language, &settings.model_size, specs)
                         .into(),
@@ -709,6 +804,7 @@ impl UiEventSink for AppUiSink {
             snap.is_dictating = active;
         }
         self.refresh_tray();
+        self.refresh_models_in_dash();
         let dash_weak_opt = self
             .dash_weak
             .lock()
@@ -913,6 +1009,15 @@ impl UiEventSink for AppUiSink {
 
     fn on_dictation_finished(&self, stats: &DictationSessionStats) {
         crate::usage_stats::record_dictation(stats);
+        #[cfg(feature = "store")]
+        {
+            let secs = stats.duration_secs;
+            if secs > 0.0 {
+                let _ = slint::invoke_from_event_loop(move || {
+                    store_license::record_usage_secs(secs);
+                });
+            }
+        }
     }
 
     fn on_history_changed(&self) {
@@ -1031,6 +1136,15 @@ struct AppController {
     license_now: jiff::Timestamp,
     #[cfg(feature = "store")]
     demo_license_active: bool,
+    #[cfg(feature = "store")]
+    quota_store: WeeklyQuotaStore,
+    #[cfg(feature = "store")]
+    price_label: String,
+}
+
+#[cfg(feature = "store")]
+fn now_ms_from_ts(ts: jiff::Timestamp) -> u64 {
+    u64::try_from(ts.as_millisecond()).unwrap_or(0)
 }
 
 impl AppController {
@@ -1040,11 +1154,47 @@ impl AppController {
             return;
         };
         let resolved = self.license_state.resolve_at(self.license_now);
-        let days_left = resolved.trial_days_left(self.license_now);
-        let texts = StoreLicenseTexts::for_days(days_left);
+        let now_ms = now_ms_from_ts(self.license_now);
         dash.set_store_build(STORE_FEATURE_ENABLED);
-        dash.set_license_state(resolved.ui_state_tag().into());
-        dash.set_trial_days_left(resolved.trial_days_left_i32(self.license_now));
+
+        if resolved == LicenseState::Full {
+            dash.set_license_state("full".into());
+            dash.set_trial_days_left(-1);
+            dash.set_trial_days_left_text("".into());
+            dash.set_buy_label(format!("Unlock Unlimited ({})", self.price_label).into());
+            dash.set_made_with_slint_label("Made with Slint".into());
+            return;
+        }
+
+        let snap = if self.demo_license_active {
+            match resolved {
+                LicenseState::TrialExpired => WeeklyQuotaSnapshot {
+                    cycle_active: true,
+                    cycle_start_ms: now_ms.saturating_sub(2 * 86_400_000),
+                    resets_at_ms: now_ms.saturating_add(5 * 86_400_000),
+                    used_ms: eqho_core::quota::WEEKLY_FREE_LIMIT_MS,
+                    limit_ms: eqho_core::quota::WEEKLY_FREE_LIMIT_MS,
+                },
+                _ => WeeklyQuotaSnapshot {
+                    cycle_active: true,
+                    cycle_start_ms: now_ms.saturating_sub(2 * 86_400_000),
+                    resets_at_ms: now_ms.saturating_add(5 * 86_400_000),
+                    used_ms: 22 * 60_000,
+                    limit_ms: eqho_core::quota::WEEKLY_FREE_LIMIT_MS,
+                },
+            }
+        } else {
+            self.quota_store.snapshot(now_ms)
+        };
+
+        let texts = StoreLicenseTexts::for_weekly_quota(snap, now_ms, &self.price_label);
+        let ui_tag = if snap.is_limit_reached() {
+            "trial-expired"
+        } else {
+            "trial"
+        };
+        dash.set_license_state(ui_tag.into());
+        dash.set_trial_days_left(if snap.is_limit_reached() { 0 } else { 1 });
         dash.set_trial_ended_title(texts.trial_ended_title.into());
         dash.set_trial_ended_body(texts.trial_ended_body.into());
         dash.set_buy_label(texts.buy_label.into());
@@ -1057,7 +1207,16 @@ impl AppController {
         let resolved = state.resolve_at(now);
         self.license_state = resolved;
         self.license_now = now;
-        let allowed = resolved.allows_dictation();
+        let allowed = if self.demo_license_active {
+            resolved.allows_dictation()
+        } else if resolved == LicenseState::Full {
+            true
+        } else {
+            !self
+                .quota_store
+                .snapshot(now_ms_from_ts(now))
+                .is_limit_reached()
+        };
         self.coordinator.set_dictation_suspended(!allowed);
         {
             let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
@@ -1068,6 +1227,26 @@ impl AppController {
         }
         self.ui_sink.refresh_tray();
         self.sync_license_to_dash();
+    }
+
+    #[cfg(feature = "store")]
+    fn set_price_label(&mut self, price: String) {
+        let trimmed = price.trim();
+        if !trimmed.is_empty() && self.price_label != trimmed {
+            self.price_label = trimmed.to_owned();
+            self.sync_license_to_dash();
+        }
+    }
+
+    #[cfg(feature = "store")]
+    fn record_weekly_usage_secs(&mut self, secs: f64, now: jiff::Timestamp) {
+        if self.demo_license_active || self.license_state == LicenseState::Full || secs <= 0.0 {
+            return;
+        }
+        let add_ms = (secs * 1000.0).round().max(1.0) as u64;
+        let _ = self.quota_store.record_ms(add_ms, now_ms_from_ts(now));
+        let cur = self.license_state;
+        self.apply_license_state(cur, now);
     }
 
     fn save_settings(&self, reload_model: bool) {
@@ -1209,12 +1388,12 @@ impl AppController {
         let threads = eqho_core::modelpick::optimal_cpu_inference_threads();
         let (engine_label, driver) = if is_onnx_speech_model(&model_size) {
             (
-                "sherpa-onnx 2.0.3 (ONNX CPU)".to_owned(),
+                "sherpa-onnx 2.0.5-dev (ONNX CPU)".to_owned(),
                 format!("ONNX CPU ({threads} threads)"),
             )
         } else {
             (
-                "whisper.cpp 1.8.4".to_owned(),
+                "whisper.cpp 1.9.6".to_owned(),
                 format_active_driver_display(
                     &backend,
                     self.hw_class,
@@ -1287,30 +1466,32 @@ impl AppController {
             &s.language,
             &s.favorite_languages,
         ));
-        dash.set_transcribe_model_options(ModelRc::new(VecModel::from(
-            build_transcribe_model_options(&cached)
-                .into_iter()
-                .map(SharedString::from)
-                .collect::<Vec<_>>(),
-        )));
-        dash.set_transcribe_model_index(transcribe_model_index_for_key(&s.model_size));
+        let use_gpu_audio = effective_uses_gpu(&s.engine_backend, self.hw_specs);
         dash.set_transcribe_language_options(ModelRc::new(VecModel::from(
             build_transcribe_language_options(&s.favorite_languages)
                 .into_iter()
                 .map(SharedString::from)
                 .collect::<Vec<_>>(),
         )));
-        if is_english_only_model(&s.model_size) {
-            let en_tr_idx =
-                default_transcribe_language_index(&s.model_size, &s.favorite_languages);
-            dash.set_transcribe_language_index(en_tr_idx);
-        }
         let tr_lang_code = transcribe_language_code_for_index(
             dash.get_transcribe_language_index(),
             &s.favorite_languages,
         );
+        let tr_opts =
+            build_transcribe_model_options_for_language(tr_lang_code, use_gpu_audio, &cached);
+        let cur_tr_idx = dash
+            .get_transcribe_model_index()
+            .clamp(0, tr_opts.len().saturating_sub(1) as i32);
+        dash.set_transcribe_model_options(ModelRc::new(VecModel::from(
+            tr_opts
+                .into_iter()
+                .map(SharedString::from)
+                .collect::<Vec<_>>(),
+        )));
+        dash.set_transcribe_model_index(cur_tr_idx);
         dash.set_transcribe_language_hint(
-            transcribe_language_hint(&s.model_size, tr_lang_code).into(),
+            transcribe_language_hint_for_quality(tr_lang_code, use_gpu_audio, cur_tr_idx, &cached)
+                .into(),
         );
         dash.set_total_speech_count(total_speech);
         let prefer_cpu = !eqho_ui::effective_uses_gpu(&s.engine_backend, self.hw_specs);
@@ -1356,6 +1537,7 @@ impl AppController {
             self.hw_specs,
             &s.engine_backend,
         );
+        sync_language_tab_to_dash(dash, &s, &snap, &cached, &cached_pr, self.hw_specs);
         dash.set_window_title(dashboard_window_title(&s.model_size, snap.is_dictating).into());
         self.refresh_onboarding_models(None);
     }
@@ -1535,6 +1717,10 @@ impl AppController {
             }
         }
         let count = self.mic_devices.len();
+        {
+            let mut snap = self.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+            snap.has_mic = count > 0;
+        }
         let mut restart_test = false;
         if let Some(dash) = &self.dashboard {
             dash.set_mic_names(ModelRc::new(VecModel::from(mic_names)));
@@ -1564,6 +1750,7 @@ impl AppController {
         if restart_test {
             self.start_mic_test();
         }
+        self.refresh_models();
     }
 
     fn start_download(&mut self, model_key: String) {
@@ -1632,20 +1819,61 @@ impl AppController {
                         // CRITICAL: Drop `settings_arc` lock BEFORE calling into `coordinator`
                         // or `ui` so `on_model_progress -> refresh_models_in_dash` can never
                         // re-entrantly deadlock on `settings_arc`!
-                        let updated_settings = {
+                        let (updated_settings, should_activate) = {
                             let mut s = settings_arc.lock().unwrap_or_else(|e| e.into_inner());
-                            s.model_size = model_key.clone();
-                            if is_english_only_model(&model_key) && s.language != "en" {
-                                s.language = "en".to_owned();
-                                s.record_recent_language("en");
+                            let use_gpu = effective_uses_gpu(&s.engine_backend, ui.hw_specs);
+                            let eff_specs = if use_gpu {
+                                ui.hw_specs
+                            } else {
+                                HardwareSpecs {
+                                    gpu_vram_mb: 0,
+                                    ..ui.hw_specs
+                                }
+                            };
+                            let chosen_opt = chosen_speech_option(
+                                &s.language,
+                                &s.dictation_quality,
+                                &s.model_size,
+                                eff_specs,
+                                use_gpu,
+                            );
+                            // Record ownership for the current language card if it matches this model.
+                            if let Some(opt) = chosen_opt
+                                && opt.model_key.eq_ignore_ascii_case(&model_key)
+                            {
+                                let card_id = format!("{}|{}", s.language, opt.quality.id());
+                                if !s.downloaded_cards.contains(&card_id) {
+                                    s.downloaded_cards.push(card_id);
+                                }
+                            }
+                            let matches_choice = chosen_opt
+                                .map(|o| o.model_key.eq_ignore_ascii_case(&model_key))
+                                .unwrap_or(true);
+                            let prev_missing = !is_speech_model_cached(&model_dir, &s.model_size);
+                            let activate = matches_choice || prev_missing;
+                            if activate {
+                                s.model_size = model_key.clone();
+                                if is_english_only_model(&model_key) && s.language != "en" {
+                                    s.language = "en".to_owned();
+                                    s.record_recent_language("en");
+                                }
                             }
                             let _ = s.save_to_path(&settings_path);
-                            s.clone()
+                            (s.clone(), activate)
                         };
-                        ui.on_model_progress(&model_key, "Loading model into memory…", Some(1.0));
-                        coordinator.apply_settings(updated_settings, false);
-                        let _ = coordinator.preload_model();
-                        ui.on_model_progress(&model_key, "Ready", None);
+                        if should_activate {
+                            {
+                                let mut snap = ui.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                                snap.ready_key = Some(model_key.clone());
+                                snap.dismissed_speech_notice_key = None;
+                            }
+                            ui.on_model_progress(&model_key, "Loading model into memory…", Some(1.0));
+                            coordinator.apply_settings(updated_settings, false);
+                            let _ = coordinator.preload_model();
+                            ui.on_model_progress(&model_key, "Ready", None);
+                        } else {
+                            ui.on_model_progress(&model_key, "Ready", None);
+                        }
                         ui.refresh_models_in_dash();
                     }
                     Err(HostError::DownloadCancelled) => {
@@ -1740,6 +1968,12 @@ impl AppController {
                             let _ = s.save_to_path(&settings_path);
                             s.clone()
                         };
+                        {
+                            let mut snap = ui.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                            snap.proofread_chosen_key = Some(model_key.clone());
+                            snap.proofread_ready_key = Some(model_key.clone());
+                            snap.dismissed_proofread_notice_key = None;
+                        }
                         coordinator.apply_settings(updated_settings.clone(), false);
                         if updated_settings.proofread_enabled {
                             ui.on_proofread_progress(
@@ -2061,14 +2295,95 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
 
     // TopBar, Settings modal & Interactive Guide tour
     {
+        let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_tab_selected(move |t| {
+            let tab_s = t.to_string();
+            if tab_s != "models" {
+                let c = ctrl_w.borrow();
+                let cleared = {
+                    let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                    let had = snap.ready_key.is_some() || snap.proofread_ready_key.is_some();
+                    snap.ready_key = None;
+                    snap.proofread_ready_key = None;
+                    had
+                };
+                if cleared {
+                    c.refresh_models();
+                }
+            }
             if let Some(d) = dash_w.upgrade() {
                 d.set_active_tab(t);
                 if d.get_tour_active() {
                     capture_tour_backdrop(&d);
                 }
             }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_header_status_action_clicked(move |action_kind| match action_kind.as_str() {
+            "setup" => {
+                let has_model = {
+                    let c = ctrl_w.borrow();
+                    let dir = c
+                        .settings
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .resolve_model_dir();
+                    !cached_model_keys(&dir).is_empty()
+                };
+                if has_model {
+                    if let Some(d) = dash_w.upgrade() {
+                        d.set_active_tab("general".into());
+                    }
+                    ctrl_w.borrow_mut().refresh_mics(true);
+                } else if let Some(d) = dash_w.upgrade() {
+                    d.set_active_tab("models".into());
+                    d.set_model_category_index(0);
+                }
+            }
+            "retry" => {
+                let retry_key = {
+                    let c = ctrl_w.borrow();
+                    let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    let snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    snap.download_error_key.unwrap_or_else(|| {
+                        let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                        let eff_specs = if use_gpu {
+                            c.hw_specs
+                        } else {
+                            HardwareSpecs {
+                                gpu_vram_mb: 0,
+                                ..c.hw_specs
+                            }
+                        };
+                        chosen_speech_option(
+                            &s.language,
+                            &s.dictation_quality,
+                            &s.model_size,
+                            eff_specs,
+                            use_gpu,
+                        )
+                        .map(|o| o.model_key.to_owned())
+                        .unwrap_or(s.model_size)
+                    })
+                };
+                if !retry_key.is_empty() {
+                    if let Some(d) = dash_w.upgrade() {
+                        d.set_active_tab("models".into());
+                        d.set_model_category_index(0);
+                    }
+                    {
+                        let c = ctrl_w.borrow();
+                        let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                        snap.dismissed_speech_notice_key = None;
+                    }
+                    ctrl_w.borrow_mut().start_download(retry_key);
+                }
+            }
+            _ => {}
         });
     }
     {
@@ -2348,24 +2663,79 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_language_selected(move |idx| {
-            let c = ctrl_w.borrow();
-            let (code, model_size) = {
+            let (preload_needed, effective_model, effective_lang) = {
+                let c = ctrl_w.borrow();
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 let code = language_code_for_index_with_favorites(idx, &s.favorite_languages);
+                let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                let eff_specs = if use_gpu {
+                    c.hw_specs
+                } else {
+                    HardwareSpecs {
+                        gpu_vram_mb: 0,
+                        ..c.hw_specs
+                    }
+                };
                 s.language = code.to_owned();
                 s.record_recent_language(code);
-                (code, s.model_size.clone())
+                let def_q = default_quality_for_language_and_specs(code, eff_specs, use_gpu);
+                s.dictation_quality = def_q.id().to_owned();
+                let opts = quality_options_for_language_and_hardware(code, use_gpu);
+                let model_dir = s.resolve_model_dir();
+                let resolved_opt = opts
+                    .iter()
+                    .copied()
+                    .find(|o| o.quality == def_q)
+                    .or_else(|| opts.first().copied());
+                let mut switched = false;
+                if let Some(opt) = resolved_opt
+                    && is_speech_model_cached(&model_dir, opt.model_key)
+                {
+                    let card_id = format!("{code}|{}", opt.quality.id());
+                    if !s.downloaded_cards.contains(&card_id) {
+                        s.downloaded_cards.push(card_id);
+                    }
+                    if s.model_size != opt.model_key {
+                        s.model_size = opt.model_key.to_owned();
+                        switched = true;
+                    }
+                }
+                (switched, s.model_size.clone(), s.language.clone())
             };
-            c.save_settings(false);
-            c.apply_theme_and_overlay();
-            if let Some(d) = dash_w.upgrade() {
-                d.set_language_warning(
-                    language_warning_text_for_specs(code, &model_size, c.hw_specs).into(),
-                );
+            {
+                let c = ctrl_w.borrow();
+                {
+                    let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                    snap.dismissed_speech_notice_key = None;
+                    snap.ready_key = None;
+                    if preload_needed {
+                        snap.loading_key = Some(effective_model.clone());
+                    }
+                }
+                c.save_settings(false);
+                c.apply_theme_and_overlay();
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_language_warning(
+                        language_warning_text_for_specs(
+                            &effective_lang,
+                            &effective_model,
+                            c.hw_specs,
+                        )
+                        .into(),
+                    );
+                }
+                c.refresh_models();
+                let rec_key = recommend_model_for_specs(c.hw_specs, &effective_lang);
+                c.refresh_onboarding_models(Some(rec_key));
+                if preload_needed {
+                    let coord = c.coordinator.clone();
+                    let _ = thread::Builder::new()
+                        .name("eqho-lang-dropdown-reload".into())
+                        .spawn(move || {
+                            let _ = coord.preload_model();
+                        });
+                }
             }
-            c.refresh_models();
-            let rec_key = recommend_model_for_specs(c.hw_specs, code);
-            c.refresh_onboarding_models(Some(rec_key));
         });
     }
     {
@@ -2385,6 +2755,10 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     build_language_options_with_favorites(&favorites),
                 )));
                 d.set_language_index(language_index_for_code_with_favorites(&lang, &favorites));
+                let q = d.get_language_sheet_query().to_string();
+                d.set_language_sheet_rows(ModelRc::new(VecModel::from(
+                    build_language_sheet_rows(&lang, &favorites, &q),
+                )));
             }
         });
     }
@@ -2546,6 +2920,50 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_keep_tone_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .proofread_keep_tone = v;
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_trim_fillers_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .proofread_trim_fillers = v;
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_fix_corrections_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .proofread_fix_corrections = v;
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_instructions_changed(move |text| {
+            let c = ctrl_w.borrow();
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .proofread_instructions = text.to_string();
+            c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         dash.on_cancel_proofread_download(move || {
             ctrl_w.borrow_mut().cancel_proofread_download("");
         });
@@ -2618,7 +3036,446 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         });
     }
 
-    // Models tab
+    // Language tab callbacks (Dictation Language, Quality cards, NoticeBox, grouped Downloaded list)
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_language_sheet_query_changed(move |query| {
+            let (lang, favorites) = {
+                let c = ctrl_w.borrow();
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                (s.language.clone(), s.favorite_languages.clone())
+            };
+            if let Some(d) = dash_w.upgrade() {
+                d.set_language_sheet_rows(ModelRc::new(VecModel::from(
+                    build_language_sheet_rows(&lang, &favorites, query.as_str()),
+                )));
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_select_language_code(move |code| {
+            let code_s = code.trim().to_ascii_lowercase();
+            let (preload_needed, effective_model, effective_lang) = {
+                let c = ctrl_w.borrow();
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                let eff_specs = if use_gpu {
+                    c.hw_specs
+                } else {
+                    HardwareSpecs {
+                        gpu_vram_mb: 0,
+                        ..c.hw_specs
+                    }
+                };
+                s.language = code_s.clone();
+                s.record_recent_language(&code_s);
+                let def_q = default_quality_for_language_and_specs(&code_s, eff_specs, use_gpu);
+                s.dictation_quality = def_q.id().to_owned();
+                let opts = quality_options_for_language_and_hardware(&code_s, use_gpu);
+                let model_dir = s.resolve_model_dir();
+                let resolved_opt = opts
+                    .iter()
+                    .copied()
+                    .find(|o| o.quality == def_q)
+                    .or_else(|| opts.first().copied());
+                let mut switched = false;
+                if let Some(opt) = resolved_opt
+                    && is_speech_model_cached(&model_dir, opt.model_key)
+                {
+                    let card_id = format!("{code_s}|{}", opt.quality.id());
+                    if !s.downloaded_cards.contains(&card_id) {
+                        s.downloaded_cards.push(card_id);
+                    }
+                    if s.model_size != opt.model_key {
+                        s.model_size = opt.model_key.to_owned();
+                        switched = true;
+                    }
+                }
+                (switched, s.model_size.clone(), s.language.clone())
+            };
+            {
+                let c = ctrl_w.borrow();
+                {
+                    let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                    snap.dismissed_speech_notice_key = None;
+                    snap.ready_key = None;
+                    if preload_needed {
+                        snap.loading_key = Some(effective_model.clone());
+                    }
+                }
+                c.save_settings(false);
+                c.apply_theme_and_overlay();
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_language_warning(
+                        language_warning_text_for_specs(
+                            &effective_lang,
+                            &effective_model,
+                            c.hw_specs,
+                        )
+                        .into(),
+                    );
+                }
+                c.refresh_models();
+                let rec_key = recommend_model_for_specs(c.hw_specs, &effective_lang);
+                c.refresh_onboarding_models(Some(rec_key));
+                if preload_needed {
+                    let coord = c.coordinator.clone();
+                    let _ = thread::Builder::new()
+                        .name("eqho-lang-model-reload".into())
+                        .spawn(move || {
+                            let _ = coord.preload_model();
+                        });
+                }
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_select_language_script(move |script_id| {
+            let sid = script_id.trim().to_ascii_lowercase();
+            if sid.is_empty() {
+                return;
+            }
+            {
+                let c = ctrl_w.borrow();
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let lang = s.language.trim().to_ascii_lowercase();
+                s.language_scripts.insert(lang, sid);
+            }
+            let c = ctrl_w.borrow();
+            c.save_settings(false);
+            c.refresh_models();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_choose_speech_quality(move |quality_id| {
+            let Some(q) = DictationQuality::parse(quality_id.as_str()) else {
+                return;
+            };
+            let (preload_needed, effective_model, effective_lang) = {
+                let c = ctrl_w.borrow();
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                s.dictation_quality = q.id().to_owned();
+                let opts = quality_options_for_language_and_hardware(&s.language, use_gpu);
+                let model_dir = s.resolve_model_dir();
+                let mut switched = false;
+                if let Some(opt) = opts.iter().copied().find(|o| o.quality == q)
+                    && is_speech_model_cached(&model_dir, opt.model_key)
+                {
+                    let card_id = format!("{}|{}", s.language, opt.quality.id());
+                    if !s.downloaded_cards.contains(&card_id) {
+                        s.downloaded_cards.push(card_id);
+                    }
+                    if s.model_size != opt.model_key {
+                        s.model_size = opt.model_key.to_owned();
+                        switched = true;
+                    }
+                }
+                (switched, s.model_size.clone(), s.language.clone())
+            };
+            let c = ctrl_w.borrow();
+            {
+                let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                snap.dismissed_speech_notice_key = None;
+                snap.ready_key = None;
+                if preload_needed {
+                    snap.loading_key = Some(effective_model.clone());
+                }
+            }
+            c.save_settings(false);
+            c.refresh_models();
+            if let Some(d) = dash_w.upgrade() {
+                d.set_language_warning(
+                    language_warning_text_for_specs(
+                        &effective_lang,
+                        &effective_model,
+                        c.hw_specs,
+                    )
+                    .into(),
+                );
+            }
+            if preload_needed {
+                let coord = c.coordinator.clone();
+                let _ = thread::Builder::new()
+                    .name("eqho-quality-model-reload".into())
+                    .spawn(move || {
+                        let _ = coord.preload_model();
+                    });
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_speech_notice_action(move |action_kind| match action_kind.as_str() {
+            "download" | "retry" => {
+                let target_key = {
+                    let c = ctrl_w.borrow();
+                    let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                    let eff_specs = if use_gpu {
+                        c.hw_specs
+                    } else {
+                        HardwareSpecs {
+                            gpu_vram_mb: 0,
+                            ..c.hw_specs
+                        }
+                    };
+                    chosen_speech_option(
+                        &s.language,
+                        &s.dictation_quality,
+                        &s.model_size,
+                        eff_specs,
+                        use_gpu,
+                    )
+                    .map(|o| o.model_key.to_owned())
+                };
+                if let Some(k) = target_key {
+                    {
+                        let c = ctrl_w.borrow();
+                        let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                        snap.dismissed_speech_notice_key = None;
+                    }
+                    ctrl_w.borrow_mut().start_download(k);
+                }
+            }
+            "cancel" => {
+                let key = {
+                    let c = ctrl_w.borrow();
+                    let snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                    snap.downloading_key.clone().unwrap_or_default()
+                };
+                ctrl_w.borrow_mut().cancel_download(&key);
+            }
+            "open_folder" => {
+                let model_dir = ctrl_w
+                    .borrow()
+                    .settings
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .resolve_model_dir();
+                let _ = std::fs::create_dir_all(&model_dir);
+                open_folder(&model_dir);
+            }
+            _ => {}
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_dismiss_speech_notice(move || {
+            let c = ctrl_w.borrow();
+            let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let model_dir = s.resolve_model_dir();
+            let cached = cached_model_keys(&model_dir);
+            let free_storage_bytes = available_disk_bytes(&model_dir);
+            {
+                let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                let state = resolve_speech_language_tab(&SpeechLanguageTabInput {
+                    language_code: &s.language,
+                    language_scripts: &s.language_scripts,
+                    stored_quality: &s.dictation_quality,
+                    active_model_key: &s.model_size,
+                    cached_keys: &cached,
+                    downloading_key: snap.downloading_key.as_deref(),
+                    loading_key: snap.loading_key.as_deref(),
+                    download_progress: snap.download_progress,
+                    download_detail: &snap.download_detail,
+                    error_key: snap.download_error_key.as_deref(),
+                    ready_key: snap.ready_key.as_deref(),
+                    free_storage_bytes,
+                    specs: c.hw_specs,
+                    engine_backend: &s.engine_backend,
+                    owned_cards: &s.downloaded_cards,
+                    dismissed_notice_key: None,
+                });
+                if !state.notice_key.is_empty() {
+                    snap.dismissed_speech_notice_key = Some(state.notice_key);
+                }
+                if state.notice.kind == "ready" {
+                    snap.ready_key = None;
+                }
+            }
+            c.refresh_models();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_remove_downloaded_speech(move |row_id, model_key| {
+            let c = ctrl_w.borrow();
+            let (model_dir, delete_files, switch_active) = {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                s.downloaded_cards
+                    .retain(|id| !id.eq_ignore_ascii_case(row_id.as_str()));
+                let still_owned = s.downloaded_cards.iter().any(|id| {
+                    let Some((lang, q_raw)) = id.split_once('|') else {
+                        return false;
+                    };
+                    let Some(q) = DictationQuality::parse(q_raw) else {
+                        return false;
+                    };
+                    quality_options_for_language_and_hardware(lang, use_gpu)
+                        .into_iter()
+                        .chain(quality_options_for_language_and_hardware(lang, !use_gpu))
+                        .any(|o| o.quality == q && o.model_key == model_key.as_str())
+                });
+                let dir = s.resolve_model_dir();
+                let delete = !still_owned;
+                let was_active = delete && s.model_size == model_key.as_str();
+                (dir, delete, was_active)
+            };
+            if delete_files {
+                let _ = remove_speech_model_files(&model_dir, &model_key);
+                if switch_active {
+                    let fallback = cached_model_keys(&model_dir).first().copied();
+                    if let Some(next) = fallback {
+                        let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                        s.model_size = next.to_owned();
+                    }
+                }
+            }
+            {
+                let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                if snap.ready_key.as_deref() == Some(model_key.as_str()) {
+                    snap.ready_key = None;
+                }
+                snap.dismissed_speech_notice_key = None;
+            }
+            c.save_settings(false);
+            c.refresh_models();
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_choose_proofread_quality(move |model_key| {
+            let key_s = model_key.to_string();
+            let (is_cached, enabled, coord, ui) = {
+                let c = ctrl_w.borrow();
+                {
+                    let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                    snap.proofread_chosen_key = Some(key_s.clone());
+                    snap.dismissed_proofread_notice_key = None;
+                    snap.proofread_ready_key = None;
+                }
+                let (dir, enabled) = {
+                    let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    (s.resolve_model_dir(), s.proofread_enabled)
+                };
+                let cached = cached_proofread_model_keys(&dir).contains(&key_s.as_str());
+                if cached {
+                    {
+                        let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                        s.proofread_model = key_s.clone();
+                    }
+                    c.save_settings(false);
+                }
+                c.refresh_models();
+                (cached, enabled, c.coordinator.clone(), Arc::clone(&c.ui_sink))
+            };
+            if is_cached && enabled {
+                ui.on_proofread_progress(&key_s, "Loading proofread model…", Some(1.0));
+                let _ = thread::Builder::new()
+                    .name("eqho-proofread-reload".into())
+                    .spawn(move || {
+                        let _ = coord.preload_proofread_model();
+                        ui.on_proofread_progress(&key_s, "Ready", None);
+                    });
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_proofread_notice_action(move |action_kind| match action_kind.as_str() {
+            "download" | "retry" => {
+                let target_key = {
+                    let c = ctrl_w.borrow();
+                    let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    let snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                    let model_dir = s.resolve_model_dir();
+                    let cached_pr = cached_proofread_model_keys(&model_dir);
+                    let state = resolve_proofread_language_tab(&ProofreadLanguageTabInput {
+                        active_model_key: &s.proofread_model,
+                        chosen_model_key: snap.proofread_chosen_key.as_deref(),
+                        cached_keys: &cached_pr,
+                        downloading_key: snap.proofread_downloading_key.as_deref(),
+                        loading_key: snap.proofread_loading_key.as_deref(),
+                        download_progress: snap.proofread_download_progress,
+                        download_detail: &snap.proofread_download_detail,
+                        error_key: snap.proofread_download_error_key.as_deref(),
+                        ready_key: snap.proofread_ready_key.as_deref(),
+                        free_storage_bytes: available_disk_bytes(&model_dir),
+                        specs: c.hw_specs,
+                        engine_backend: &s.engine_backend,
+                        dismissed_notice_key: None,
+                    });
+                    state.chosen_model_key
+                };
+                if !target_key.is_empty() {
+                    {
+                        let c = ctrl_w.borrow();
+                        let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                        snap.dismissed_proofread_notice_key = None;
+                    }
+                    ctrl_w.borrow_mut().start_proofread_download(target_key);
+                }
+            }
+            "cancel" => {
+                ctrl_w.borrow_mut().cancel_proofread_download("");
+            }
+            "open_folder" => {
+                let model_dir = ctrl_w
+                    .borrow()
+                    .settings
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .resolve_model_dir();
+                let _ = std::fs::create_dir_all(&model_dir);
+                open_folder(&model_dir);
+            }
+            _ => {}
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_dismiss_proofread_notice(move || {
+            let c = ctrl_w.borrow();
+            let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let model_dir = s.resolve_model_dir();
+            let cached_pr = cached_proofread_model_keys(&model_dir);
+            {
+                let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                let state = resolve_proofread_language_tab(&ProofreadLanguageTabInput {
+                    active_model_key: &s.proofread_model,
+                    chosen_model_key: snap.proofread_chosen_key.as_deref(),
+                    cached_keys: &cached_pr,
+                    downloading_key: snap.proofread_downloading_key.as_deref(),
+                    loading_key: snap.proofread_loading_key.as_deref(),
+                    download_progress: snap.proofread_download_progress,
+                    download_detail: &snap.proofread_download_detail,
+                    error_key: snap.proofread_download_error_key.as_deref(),
+                    ready_key: snap.proofread_ready_key.as_deref(),
+                    free_storage_bytes: available_disk_bytes(&model_dir),
+                    specs: c.hw_specs,
+                    engine_backend: &s.engine_backend,
+                    dismissed_notice_key: None,
+                });
+                if !state.notice_key.is_empty() {
+                    snap.dismissed_proofread_notice_key = Some(state.notice_key);
+                }
+                if state.notice.kind == "ready" {
+                    snap.proofread_ready_key = None;
+                }
+            }
+            c.refresh_models();
+        });
+    }
+
+    // Models tab (legacy / shared actions)
     {
         let ctrl_w = Rc::clone(ctrl);
         dash.on_engine_backend_changed(move |idx| {
@@ -2761,15 +3618,37 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         dash.on_delete_proofread_model(move |key| {
             let c = ctrl_w.borrow();
-            let (selected, model_dir) = {
+            let (was_selected, model_dir) = {
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
-                (s.proofread_model.clone(), s.resolve_model_dir())
+                (s.proofread_model == key.as_str(), s.resolve_model_dir())
             };
-            if selected == key.as_str() {
-                return;
-            }
             let path = proofread_model_path(&model_dir, &key);
             let _ = std::fs::remove_file(path);
+            if was_selected {
+                let fallback = cached_proofread_model_keys(&model_dir).first().copied();
+                {
+                    let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    if let Some(next) = fallback {
+                        s.proofread_model = next.to_owned();
+                    } else {
+                        s.proofread_enabled = false;
+                    }
+                }
+                let coord = c.coordinator.clone();
+                let _ = thread::Builder::new()
+                    .name("eqho-proofread-unload".into())
+                    .spawn(move || {
+                        coord.unload_proofread_model();
+                    });
+                c.save_settings(false);
+            }
+            {
+                let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                if snap.proofread_ready_key.as_deref() == Some(key.as_str()) {
+                    snap.proofread_ready_key = None;
+                }
+                snap.dismissed_proofread_notice_key = None;
+            }
             c.refresh_models();
         });
     }
@@ -2921,71 +3800,62 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_transcribe_model_selected(move |idx| {
-            let key = transcribe_model_key_for_index(idx).to_owned();
-            let (is_cached, favs) = {
+            let (tr_lang_code, use_gpu, key, is_cached, cached, opt_title) = {
                 let c = ctrl_w.borrow();
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 let dir = s.resolve_model_dir();
-                (is_speech_model_cached(&dir, &key), s.favorite_languages)
+                let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                let tr_lang_idx = dash_w
+                    .upgrade()
+                    .map(|d| d.get_transcribe_language_index())
+                    .unwrap_or(0);
+                let lang_code =
+                    transcribe_language_code_for_index(tr_lang_idx, &s.favorite_languages);
+                let key = transcribe_model_key_for_language(lang_code, use_gpu, idx).to_owned();
+                let cached = cached_model_keys(&dir);
+                let is_cached = cached.contains(&key.as_str());
+                let title = eqho_ui::transcribe_quality_options(lang_code, use_gpu)
+                    .get(idx.max(0) as usize)
+                    .map(|o| o.quality.title())
+                    .unwrap_or("High quality");
+                (lang_code, use_gpu, key, is_cached, cached, title)
             };
             if is_cached {
-                let coord = {
-                    let c = ctrl_w.borrow();
-                    let (effective_lang, lang_changed, was_en_only) = {
-                        let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
-                        let prev_en = is_english_only_model(&s.model_size);
-                        s.model_size = key.clone();
-                        let changed = is_english_only_model(&key) && s.language != "en";
-                        if changed {
-                            s.language = "en".to_owned();
-                            s.record_recent_language("en");
-                        }
-                        (s.language.clone(), changed, prev_en)
-                    };
+                let c = ctrl_w.borrow();
+                if let Some(d) = dash_w.upgrade() {
+                    d.set_transcribe_language_hint(
+                        transcribe_language_hint_for_quality(tr_lang_code, use_gpu, idx, &cached)
+                            .into(),
+                    );
+                    d.set_transcribe_status("".into());
+                }
+                // Keep live dictation model synced when Audio is set to the same language.
+                let same_lang = {
+                    let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    s.language.eq_ignore_ascii_case(tr_lang_code)
+                };
+                if same_lang {
                     {
-                        let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
-                        snap.loading_key = Some(key.clone());
+                        let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                        s.model_size = key.clone();
+                        s.dictation_quality = if opt_title.eq_ignore_ascii_case("light") {
+                            "light".to_owned()
+                        } else {
+                            "high".to_owned()
+                        };
                     }
                     c.save_settings(false);
-                    if lang_changed {
-                        c.apply_theme_and_overlay();
-                    }
-                    if let Some(d) = dash_w.upgrade() {
-                        if is_english_only_model(&key) {
-                            d.set_transcribe_language_index(
-                                default_transcribe_language_index(&key, &favs),
-                            );
-                        } else if was_en_only {
-                            d.set_transcribe_language_index(0);
-                        }
-                    }
                     c.refresh_models();
-                    if let Some(d) = dash_w.upgrade() {
-                        d.set_language_warning(
-                            language_warning_text_for_specs(&effective_lang, &key, c.hw_specs)
-                                .into(),
-                        );
-                        let tr_code = transcribe_language_code_for_index(
-                            d.get_transcribe_language_index(),
-                            &favs,
-                        );
-                        d.set_transcribe_language_hint(
-                            transcribe_language_hint(&key, tr_code).into(),
-                        );
-                        d.set_transcribe_status("".into());
-                    }
-                    c.coordinator.clone()
-                };
-                let _ = thread::Builder::new()
-                    .name("eqho-transcribe-model-reload".into())
-                    .spawn(move || {
-                        let _ = coord.preload_model();
-                    });
+                    let coord = c.coordinator.clone();
+                    let _ = thread::Builder::new()
+                        .name("eqho-transcribe-model-reload".into())
+                        .spawn(move || {
+                            let _ = coord.preload_model();
+                        });
+                }
             } else {
                 if let Some(d) = dash_w.upgrade() {
-                    d.set_transcribe_status(
-                        format!("Downloading {}…", model_short_name(&key)).into(),
-                    );
+                    d.set_transcribe_status(format!("Downloading {opt_title}…").into());
                 }
                 ctrl_w.borrow_mut().start_download(key);
             }
@@ -2997,12 +3867,105 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         dash.on_transcribe_language_selected(move |idx| {
             let c = ctrl_w.borrow();
             let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let dir = s.resolve_model_dir();
+            let cached = cached_model_keys(&dir);
+            let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
             let code = transcribe_language_code_for_index(idx, &s.favorite_languages);
+            let opts = build_transcribe_model_options_for_language(code, use_gpu, &cached);
+            let model_idx = transcribe_model_index_for_language(
+                code,
+                use_gpu,
+                &s.dictation_quality,
+                &s.model_size,
+            );
             if let Some(d) = dash_w.upgrade() {
+                d.set_transcribe_model_options(ModelRc::new(VecModel::from(
+                    opts.into_iter().map(SharedString::from).collect::<Vec<_>>(),
+                )));
+                d.set_transcribe_model_index(model_idx);
                 d.set_transcribe_language_hint(
-                    transcribe_language_hint(&s.model_size, code).into(),
+                    transcribe_language_hint_for_quality(code, use_gpu, model_idx, &cached).into(),
                 );
+                d.set_transcribe_status("".into());
             }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_proofread_history_entry(move |ts_key| {
+            let ts_str = ts_key.to_string();
+            if ts_str.trim().is_empty() {
+                return;
+            }
+            if let Some(d) = dash_w.upgrade()
+                && !d.get_proofreading_ts_key().is_empty()
+            {
+                return;
+            }
+            let (pr_model, is_cached) = {
+                let c = ctrl_w.borrow();
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let dir = s.resolve_model_dir();
+                let cached = cached_proofread_model_keys(&dir);
+                let ok = cached.contains(&s.proofread_model.as_str());
+                (s.proofread_model, ok)
+            };
+            if !is_cached {
+                if let Some(d) = dash_w.upgrade() {
+                    let msg = "Downloading local AI Proofread model… click AI Proofread once ready.";
+                    d.set_transcribe_status(msg.into());
+                    d.set_history_status(msg.into());
+                }
+                ctrl_w.borrow_mut().start_proofread_download(pr_model);
+                return;
+            }
+            if let Some(d) = dash_w.upgrade() {
+                d.set_proofreading_ts_key(ts_str.clone().into());
+                d.set_transcribe_status("Proofreading transcript…".into());
+                d.set_history_status("Proofreading transcript…".into());
+            }
+            let coord = ctrl_w.borrow().coordinator.clone();
+            let dash_w2 = dash_w.clone();
+            let _ = thread::Builder::new()
+                .name("eqho-proofread-entry".into())
+                .spawn(move || {
+                    let dash_prog = dash_w2.clone();
+                    let res = coord.proofread_history_entry(&ts_str, move |msg| {
+                        let m = msg.to_owned();
+                        let dw = dash_prog.clone();
+                        let _ = slint::invoke_from_event_loop(move || {
+                            if let Some(d) = dw.upgrade() {
+                                d.set_transcribe_status(m.clone().into());
+                                d.set_history_status(m.into());
+                            }
+                        });
+                    });
+                    let _ = slint::invoke_from_event_loop(move || {
+                        if let Some(d) = dash_w2.upgrade() {
+                            d.set_proofreading_ts_key("".into());
+                            match res {
+                                Ok(ProofreadEntryOutcome::Updated) => {
+                                    d.set_expanded_original_ts("".into());
+                                    d.set_compare_ts_key(ts_str.into());
+                                    let msg = "AI Proofread complete · comparing Original vs. AI Proofread";
+                                    d.set_transcribe_status(msg.into());
+                                    d.set_history_status(msg.into());
+                                }
+                                Ok(ProofreadEntryOutcome::AlreadyClean) => {
+                                    let msg = "Transcript already looks clean · no changes needed";
+                                    d.set_transcribe_status(msg.into());
+                                    d.set_history_status(msg.into());
+                                }
+                                Err(err) => {
+                                    let msg = format!("AI Proofread failed: {err}");
+                                    d.set_transcribe_status(msg.clone().into());
+                                    d.set_history_status(msg.into());
+                                }
+                            }
+                        }
+                    });
+                });
         });
     }
     {
@@ -3015,28 +3978,55 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_transcribe_audio_file(move || {
-            let tr_lang_idx = if let Some(d) = dash_w.upgrade() {
+            #[cfg(feature = "store")]
+            {
+                let suspended = ctrl_w.borrow().coordinator.is_dictation_suspended();
+                if suspended {
+                    if let Some(d) = dash_w.upgrade() {
+                        let msg = "Weekly free limit reached · unlock Unlimited to transcribe more audio";
+                        d.set_history_status(msg.into());
+                        d.set_transcribe_status(msg.into());
+                    }
+                    return;
+                }
+            }
+            let (tr_lang_idx, tr_model_idx) = if let Some(d) = dash_w.upgrade() {
                 if d.get_transcribing_file() {
                     return;
                 }
+                (d.get_transcribe_language_index(), d.get_transcribe_model_index())
+            } else {
+                (0, 0)
+            };
+            let (lang_override, model_override, is_cached) = {
+                let c = ctrl_w.borrow();
+                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let dir = s.resolve_model_dir();
+                let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+                let lang = transcribe_language_code_for_index(tr_lang_idx, &s.favorite_languages)
+                    .to_owned();
+                let mk = transcribe_model_key_for_language(&lang, use_gpu, tr_model_idx).to_owned();
+                let cached = is_speech_model_cached(&dir, &mk);
+                (lang, mk, cached)
+            };
+            if !is_cached {
+                if let Some(d) = dash_w.upgrade() {
+                    let msg = "Downloading speech model for this language… click Select Audio once ready.";
+                    d.set_transcribe_status(msg.into());
+                    d.set_history_status(msg.into());
+                }
+                ctrl_w.borrow_mut().start_download(model_override);
+                return;
+            }
+            if let Some(d) = dash_w.upgrade() {
                 d.set_transcribing_file(true);
                 d.set_history_status("Choose an audio file…".into());
                 d.set_transcribe_status("Choose an audio file…".into());
-                d.get_transcribe_language_index()
-            } else {
-                0
-            };
+            }
             let c = ctrl_w.borrow();
-            let favs = c
-                .settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .favorite_languages
-                .clone();
-            let lang_override =
-                transcribe_language_code_for_index(tr_lang_idx, &favs).to_owned();
             let coord = c.coordinator.clone();
             let platform = Arc::clone(&c.platform);
+            let ui_sink = Arc::clone(&c.ui_sink);
             let dash_w2 = dash_w.clone();
             let _ = thread::Builder::new()
                 .name("eqho-transcribe-file".into())
@@ -3054,10 +4044,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     run_audio_file_transcription(
                         coord,
                         platform,
+                        ui_sink,
                         dash_w2,
                         chosen,
                         None,
                         Some(lang_override),
+                        Some(model_override),
                     );
                 });
         });
@@ -3066,16 +4058,16 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_retranscribe_history_audio(move |audio_rel| {
-            let tr_lang_idx = if let Some(d) = dash_w.upgrade() {
+            let (tr_lang_idx, tr_model_idx) = if let Some(d) = dash_w.upgrade() {
                 if d.get_transcribing_file() {
                     return;
                 }
                 d.set_transcribing_file(true);
                 d.set_history_status("Preparing saved recording…".into());
                 d.set_transcribe_status("Preparing saved recording…".into());
-                d.get_transcribe_language_index()
+                (d.get_transcribe_language_index(), d.get_transcribe_model_index())
             } else {
-                0
+                (0, 0)
             };
             let c = ctrl_w.borrow();
             let rel_str = audio_rel.to_string();
@@ -3095,16 +4087,15 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 }
                 return;
             }
-            let favs = c
-                .settings
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .favorite_languages
-                .clone();
+            let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
             let lang_override =
-                transcribe_language_code_for_index(tr_lang_idx, &favs).to_owned();
+                transcribe_language_code_for_index(tr_lang_idx, &s.favorite_languages).to_owned();
+            let model_override =
+                transcribe_model_key_for_language(&lang_override, use_gpu, tr_model_idx).to_owned();
             let coord = c.coordinator.clone();
             let platform = Arc::clone(&c.platform);
+            let ui_sink = Arc::clone(&c.ui_sink);
             let dash_w2 = dash_w.clone();
             let _ = thread::Builder::new()
                 .name("eqho-retranscribe".into())
@@ -3112,10 +4103,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     run_audio_file_transcription(
                         coord,
                         platform,
+                        ui_sink,
                         dash_w2,
                         full_path,
                         Some(rel_str),
                         Some(lang_override),
+                        Some(model_override),
                     );
                 });
         });
@@ -4191,19 +5184,29 @@ fn slint_key_to_hotkey_combo(
     Some(parts.join("+"))
 }
 
+#[allow(clippy::too_many_arguments)]
 fn run_audio_file_transcription(
     coord: DictationCoordinator,
     platform: Arc<EqhoPlatformImpl>,
+    ui_sink: Arc<AppUiSink>,
     dash_w: slint::Weak<DashboardWindow>,
     path: PathBuf,
     existing_recording_rel: Option<String>,
     language_override: Option<String>,
+    model_override: Option<String>,
 ) {
+    {
+        let mut snap = ui_sink.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+        snap.transcribing_file = true;
+    }
+    ui_sink.refresh_models_in_dash();
+
     let dash_prog = dash_w.clone();
-    let res = coord.transcribe_audio_file_with_language(
+    let res = coord.transcribe_audio_file_with_options(
         &path,
         existing_recording_rel.as_deref(),
         language_override.as_deref(),
+        model_override.as_deref(),
         move |status| {
             let msg = status.to_owned();
             let dw = dash_prog.clone();
@@ -4215,8 +5218,22 @@ fn run_audio_file_transcription(
             });
         },
     );
+    {
+        let mut snap = ui_sink.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+        snap.transcribing_file = false;
+    }
+    ui_sink.refresh_models_in_dash();
     match res {
         Ok(entry) => {
+            #[cfg(feature = "store")]
+            {
+                let used_secs = entry.duration;
+                if used_secs > 0.0 {
+                    let _ = slint::invoke_from_event_loop(move || {
+                        store_license::record_usage_secs(used_secs);
+                    });
+                }
+            }
             let _ = platform.set_text(&entry.text, false);
             let secs = entry.duration.round() as u64;
             let dur_label = if secs >= 60 {
@@ -5374,6 +6391,8 @@ pub fn run_desktop_app(
     let snapshot = Arc::new(Mutex::new(UiSyncSnapshot {
         is_dictating: false,
         dictation_allowed: true,
+        has_mic: true,
+        transcribing_file: false,
         recovery_text: None,
         recovery_paste_target: None,
         downloading_key: None,
@@ -5382,11 +6401,16 @@ pub fn run_desktop_app(
         download_detail: String::new(),
         download_done_key: None,
         download_error_key: None,
+        ready_key: None,
+        dismissed_speech_notice_key: None,
+        proofread_chosen_key: None,
         proofread_downloading_key: None,
         proofread_loading_key: None,
         proofread_download_progress: 0.0,
         proofread_download_detail: String::new(),
         proofread_download_error_key: None,
+        proofread_ready_key: None,
+        dismissed_proofread_notice_key: None,
         hotkey: settings.hotkey.clone(),
         light_taskbar,
     }));
@@ -5499,6 +6523,10 @@ pub fn run_desktop_app(
         license_now: startup_now,
         #[cfg(feature = "store")]
         demo_license_active: honoured_demo_license.is_some(),
+        #[cfg(feature = "store")]
+        quota_store: WeeklyQuotaStore::new(paths.config_dir.join(QUOTA_FILE_NAME)),
+        #[cfg(feature = "store")]
+        price_label: FALLBACK_PRICE_LABEL.to_owned(),
     }));
 
     #[cfg(feature = "store")]
@@ -5719,9 +6747,11 @@ mod store_license {
 
     use damt_app::ErrorLog;
     use damt_platform::Clock;
-    use damt_platform_win::{RawStoreLicense, StorePurchaseOutcome};
+    use damt_platform_win::{RawStoreAddonLicense, StorePurchaseOutcome};
 
     use crate::license::{LicenseManager, LicenseState};
+    #[cfg(windows)]
+    use crate::license::{UNLIMITED_ADDON_ID, UNLIMITED_OFFER_TOKEN};
 
     use super::{AppController, RcWeak};
 
@@ -5800,6 +6830,20 @@ mod store_license {
         }
     }
 
+    pub fn record_usage_secs(secs: f64) {
+        let target = RUNTIME.with(|slot| {
+            let borrow = slot.borrow();
+            let rt = borrow.as_ref()?;
+            Some((rt.ctrl.clone(), rt.clock.now().timestamp()))
+        });
+        if let Some((ctrl, now)) = target
+            && let Some(rc) = ctrl.upgrade()
+            && let Ok(mut c) = rc.try_borrow_mut()
+        {
+            c.record_weekly_usage_secs(secs, now);
+        }
+    }
+
     pub fn refresh() {
         let can_start = RUNTIME.with(|slot| {
             let mut borrow = slot.borrow_mut();
@@ -5819,12 +6863,16 @@ mod store_license {
 
         #[cfg(windows)]
         {
-            damt_platform_win::query_app_license_async(|res| {
-                let mapped = res.map_err(|err| err.to_string());
-                let _ = slint::invoke_from_event_loop(move || {
-                    on_query_completed(mapped);
-                });
-            });
+            damt_platform_win::query_unlimited_addon_license_async(
+                UNLIMITED_ADDON_ID.to_owned(),
+                UNLIMITED_OFFER_TOKEN.to_owned(),
+                |res| {
+                    let mapped = res.map_err(|err| err.to_string());
+                    let _ = slint::invoke_from_event_loop(move || {
+                        on_query_completed(mapped);
+                    });
+                },
+            );
         }
         #[cfg(not(windows))]
         {
@@ -5834,12 +6882,16 @@ mod store_license {
         }
     }
 
-    fn on_query_completed(res: Result<RawStoreLicense, String>) {
+    fn on_query_completed(res: Result<RawStoreAddonLicense, String>) {
+        let price = res
+            .as_ref()
+            .ok()
+            .and_then(|raw| raw.localized_price.clone());
         let update = RUNTIME.with(|slot| {
             let mut borrow = slot.borrow_mut();
             let rt = borrow.as_mut()?;
             rt.in_flight = false;
-            let state = rt.manager.on_query_result(res);
+            let state = rt.manager.on_addon_query_result(res);
             rt.last_applied = state;
             if let Some(err) = rt.manager.last_error() {
                 if !rt.error_logged {
@@ -5853,6 +6905,12 @@ mod store_license {
         });
 
         if let Some((ctrl, state, now)) = update {
+            if let Some(price_str) = price
+                && let Some(rc) = ctrl.upgrade()
+                && let Ok(mut c) = rc.try_borrow_mut()
+            {
+                c.set_price_label(price_str);
+            }
             push_state(&ctrl, state, now);
         }
     }
@@ -5873,7 +6931,7 @@ mod store_license {
         #[cfg(windows)]
         {
             if let Err(err) =
-                damt_platform_win::request_purchase_async(crate::license::STORE_ID, hwnd, |res| {
+                damt_platform_win::request_purchase_async(UNLIMITED_ADDON_ID, hwnd, |res| {
                     let mapped = res.map_err(|err| err.to_string());
                     let _ = slint::invoke_from_event_loop(move || {
                         on_purchase_completed(mapped);

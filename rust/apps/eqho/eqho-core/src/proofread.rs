@@ -122,10 +122,30 @@ pub fn proofread_model_path(model_dir: &Path, model_key: &str) -> PathBuf {
     proofread_models_dir(model_dir).join(info.gguf_filename)
 }
 
-/// Build the ChatML prompt for local proofreading.
+/// Granular user-configurable proofreading rules wired from the dedicated Proofread tab.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ProofreadOptions {
+    pub keep_tone: bool,
+    pub trim_fillers: bool,
+    pub fix_corrections: bool,
+    pub custom_instructions: String,
+}
+
+impl Default for ProofreadOptions {
+    fn default() -> Self {
+        Self {
+            keep_tone: true,
+            trim_fillers: true,
+            fix_corrections: true,
+            custom_instructions: String::new(),
+        }
+    }
+}
+
+/// Build the ChatML prompt for local proofreading using default granular rules.
 ///
 /// Uses explicit `<transcript>...</transcript>` delimiters and compact few-shot examples so small
-/// 0.6B–4B models consistently resolve spoken self-corrections and ASR homophones without adding
+/// 0.6B-4B models consistently resolve spoken self-corrections and ASR homophones without adding
 /// conversational chatter or answering dictated questions.
 #[must_use]
 pub fn build_proofread_prompt(
@@ -135,7 +155,78 @@ pub fn build_proofread_prompt(
     custom_vocab: &str,
     model_key: &str,
 ) -> String {
+    build_proofread_prompt_with_options(
+        raw_text,
+        mode,
+        lang,
+        custom_vocab,
+        model_key,
+        &ProofreadOptions::default(),
+    )
+}
+
+/// Deterministically collapse accidental immediate word stutters like `"Let's Let's"`,
+/// `"the the"`, or `"I I"` while preserving intentional repeated words (`"had had"`, `"that that"`,
+/// `"very very"`, `"bye bye"`, `"ha ha"`) and preserving punctuation on the second token.
+#[must_use]
+pub fn collapse_immediate_word_repeats(text: &str) -> String {
+    const ALLOWED_REPEATS: &[&str] = &[
+        "had", "that", "is", "can", "very", "so", "no", "yes", "bye", "ha", "oh", "blah",
+    ];
+    let mut lines_out = Vec::new();
+    for line in text.split('\n') {
+        let tokens: Vec<&str> = line.split_whitespace().collect();
+        let mut kept: Vec<String> = Vec::with_capacity(tokens.len());
+        for tok in tokens {
+            if let Some(prev) = kept.last() {
+                let prev_ends_sentence = prev.ends_with(['.', '!', '?', ',', ';', ':']);
+                let prev_clean = prev.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'');
+                let tok_clean = tok.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'');
+                if !prev_ends_sentence
+                    && !prev_clean.is_empty()
+                    && prev_clean.eq_ignore_ascii_case(tok_clean)
+                    && !ALLOWED_REPEATS
+                        .iter()
+                        .any(|w| prev_clean.eq_ignore_ascii_case(w))
+                {
+                    // Keep the first token's casing (e.g. sentence-initial "Let's") plus any
+                    // trailing punctuation from the second token.
+                    let trailing: String = tok
+                        .chars()
+                        .rev()
+                        .take_while(|c| !c.is_alphanumeric() && *c != '\'')
+                        .collect::<Vec<_>>()
+                        .into_iter()
+                        .rev()
+                        .collect();
+                    if !trailing.is_empty()
+                        && !prev.ends_with(&trailing)
+                        && let Some(last) = kept.last_mut()
+                    {
+                        last.push_str(&trailing);
+                    }
+                    continue;
+                }
+            }
+            kept.push(tok.to_owned());
+        }
+        lines_out.push(kept.join(" "));
+    }
+    lines_out.join("\n")
+}
+
+/// Build the ChatML prompt for local proofreading with explicit granular rules and user instructions.
+#[must_use]
+pub fn build_proofread_prompt_with_options(
+    raw_text: &str,
+    mode: &str,
+    lang: &str,
+    custom_vocab: &str,
+    model_key: &str,
+    options: &ProofreadOptions,
+) -> String {
     let norm_mode = normalize_proofread_mode(mode);
+    let pre_cleaned = collapse_immediate_word_repeats(raw_text.trim());
     let vocab_hint = custom_vocab
         .split([',', '\n', ';'])
         .map(str::trim)
@@ -153,21 +244,33 @@ pub fn build_proofread_prompt(
         ""
     };
 
-    let (mode_rule, ex1_in, ex1_out, ex2_in, ex2_out) = if norm_mode == "clear" {
+    let (mode_rule, ex1_in, ex1_out, ex2_in, ex2_out, ex3_in, ex3_out) = if norm_mode == "clear" {
         (
-            "Clean up messy spoken brain-dump dictation into clear, natural sentences. Stitch broken pause fragments (removing stray mid-sentence periods, ellipses, and random capitals), fix obvious phonetic speech-to-text mishearings from context, remove filler ('so basically', 'like', 'um', 'kind of', 'I mean'), resolve self-corrections and restarts, and tighten rambling phrasing while keeping the speaker's casual voice and preserving every question as a question.",
+            "Clean up messy spoken dictation into clear, natural, grammatically complete sentences:\n\
+1. Remove stuttered or duplicated consecutive words (e.g. 'Let's Let's' -> 'Let's', 'I I' -> 'I').\n\
+2. Stitch broken pause fragments and fix stray mid-sentence capitals (e.g. 'work On both' -> 'work on both').\n\
+3. Fix speech-to-text mishearings from context, trim spoken fillers, and resolve self-corrections.\n\
+4. Tighten repetitive phrasing into smooth sentences, but NEVER delete words in a way that leaves an incomplete or broken sentence (every sentence must remain grammatically complete with ending punctuation).",
             "So basically the button that is In the settings panel. Of the app which basically Is... A bit grenish. Greenish Like I don't like that the whole main tap is green. What do you think? What is the... A better approach here.",
             "I don't like that the button in the settings panel is greenish or that the whole main tab is green. What do you think is a better approach here?",
             "The textbook blur is working good, wait not textbook, text box, and also did we discuss the... Auto safing option and what does it mean? I'm just... Curious.",
             "The text box blur is working well. Also, did we discuss the autosaving option and what it means? I'm just curious.",
+            "I like option two. Let's Let's have both those ideas. Let's work On both those ideas. Okay?",
+            "I like option two. Let's work on both of those ideas. Okay?",
         )
     } else {
         (
-            "Proofread raw speech-to-text dictation. Stitch broken mid-sentence pauses (removing stray periods, ellipses, and random mid-sentence capitals), fix obvious phonetic speech-to-text mishearings from context, resolve spoken self-corrections and repeated corrected words, and fix punctuation while preserving the speaker's wording, tone, and questions.",
+            "Proofread raw speech-to-text dictation while keeping the speaker's wording and tone:\n\
+1. Remove stuttered or duplicated consecutive words (e.g. 'Let's Let's' -> 'Let's', 'the the' -> 'the').\n\
+2. Stitch broken mid-sentence pauses and fix stray capitals (e.g. 'work On both' -> 'work on both', 'menu. Of the app' -> 'menu of the app').\n\
+3. Fix obvious speech-to-text mishearings from context and resolve spoken self-corrections.\n\
+4. Keep every sentence grammatically complete with clean punctuation. NEVER drop words that leave a sentence unfinished or broken.",
             "Also the button that is In the settings menu. Of the app is... A bit grenish. Greenish And I don't think the textbook, wait not textbook, text box works on the main tap.",
             "Also, the button in the settings menu of the app is a bit greenish, and I don't think the text box works on the main tab.",
             "Let's meet on Monday, wait actually Tuesday at 3pm? Why do we have the popap... What does sync mean here? Does that work?",
             "Let's meet on Tuesday at 3pm. Why do we have the popup? What does sync mean here? Does that work?",
+            "I like option two. Let's Let's keep both those ideas. Let's work On both those ideas. Okay?",
+            "I like option two. Let's keep both those ideas. Let's work on both those ideas. Okay?",
         )
     };
 
@@ -177,15 +280,30 @@ pub fn build_proofread_prompt(
 
     let mut sys = if is_english {
         format!(
-            "Offline dictation editor. {mode_rule}\n\
+            "Offline dictation editor.\n{mode_rule}\n\
 Output ONLY the cleaned text inside <out>...</out>. Keep the exact input language ({lang_label}): NEVER translate, NEVER answer questions, NEVER add commentary."
         )
     } else {
         format!(
-            "Offline dictation editor for {lang_label}. {mode_rule}\n\
+            "Offline dictation editor for {lang_label}.\n{mode_rule}\n\
 Output ONLY the cleaned {lang_label} text inside <out>...</out>. Preserve the exact language and alphabet ({lang_label}): NEVER translate to English, NEVER answer questions, NEVER add commentary."
         )
     };
+    if !options.keep_tone {
+        sys.push_str("\nTone: polish phrasing into crisp, professional prose.");
+    }
+    if !options.trim_fillers {
+        sys.push_str("\nKeep spoken filler words unless clearly accidental.");
+    }
+    if !options.fix_corrections {
+        sys.push_str("\nDo not drop restarted phrases; fix spelling and punctuation only.");
+    }
+    let extra = options.custom_instructions.trim();
+    if !extra.is_empty() {
+        let clipped: String = extra.chars().take(400).collect();
+        sys.push_str("\nAdditional user instructions: ");
+        sys.push_str(&clipped);
+    }
     if !vocab_hint.is_empty() {
         sys.push_str("\nPreferred spellings: ");
         sys.push_str(&vocab_hint);
@@ -198,18 +316,18 @@ Output ONLY the cleaned {lang_label} text inside <out>...</out>. Preserve the ex
 <|im_start|>assistant\n{think_prefill}<out>{ex1_out}</out><|im_end|>\n\
 <|im_start|>user\n<transcript>{ex2_in}</transcript><|im_end|>\n\
 <|im_start|>assistant\n{think_prefill}<out>{ex2_out}</out><|im_end|>\n\
-<|im_start|>user\n<transcript>{}</transcript><|im_end|>\n\
-<|im_start|>assistant\n{think_prefill}<out>",
-            raw_text.trim()
+<|im_start|>user\n<transcript>{ex3_in}</transcript><|im_end|>\n\
+<|im_start|>assistant\n{think_prefill}<out>{ex3_out}</out><|im_end|>\n\
+<|im_start|>user\n<transcript>{pre_cleaned}</transcript><|im_end|>\n\
+<|im_start|>assistant\n{think_prefill}<out>"
         )
     } else {
         // Avoid English-only few-shots for non-English dictation so compact 1.5B-1.7B models
         // never drift into translating the speaker's language into English.
         format!(
             "<|im_start|>system\n{sys}<|im_end|>\n\
-<|im_start|>user\n<transcript>{}</transcript><|im_end|>\n\
-<|im_start|>assistant\n{think_prefill}<out>",
-            raw_text.trim()
+<|im_start|>user\n<transcript>{pre_cleaned}</transcript><|im_end|>\n\
+<|im_start|>assistant\n{think_prefill}<out>"
         )
     }
 }
@@ -427,7 +545,9 @@ pub fn sanitize_proofread_output(raw_input: &str, llm_output: &str) -> Option<St
         }
     }
 
-    Some(final_str.to_owned())
+    // 9. Deterministically collapse any surviving immediate stutter repeats ("Let's Let's" -> "Let's").
+    let deduped = collapse_immediate_word_repeats(final_str);
+    Some(deduped)
 }
 
 /// Returns `true` when `proofread` differs meaningfully from `original`.
@@ -530,6 +650,22 @@ mod tests {
         // Severe truncation rejected
         let long_in = "First we need to check the audio input settings, then verify the overlay blur slider, and finally test the history copy action.";
         assert_eq!(sanitize_proofread_output(long_in, "Check settings."), None);
+
+        // Immediate stutter repeats ("Let's Let's", "the the") are deterministically collapsed
+        assert_eq!(
+            collapse_immediate_word_repeats(
+                "I like option two. Let's Let's have both those ideas. I had had lunch."
+            ),
+            "I like option two. Let's have both those ideas. I had had lunch."
+        );
+        assert_eq!(
+            sanitize_proofread_output(
+                "Let's Let's work on both ideas.",
+                "Let's Let's work on both ideas."
+            )
+            .as_deref(),
+            Some("Let's work on both ideas.")
+        );
     }
 
     #[test]

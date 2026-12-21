@@ -1,9 +1,76 @@
-// General Tab: Pinned quick left column (Audio Input, Hotkey) + scrollable right column (Speech, Behavior).
+// Dictation Tab: Pinned quick left column (Microphone, Hotkey) + scrollable right column
+// (Speech with interactive searchable Language dropdown, and Behavior).
 import { Theme } from "@app-theme/theme.slint";
-import { Button, ButtonKind, Dropdown, ProgressLine, Slider, TabList, Toggle, CompactRow } from "@damt-ui/kit.slint";
+import { Dropdown, Slider, TabList, Toggle, CompactRow } from "@damt-ui/kit.slint";
 import { LanguageOption, QualityOption } from "types.slint";
-import { FlagDropdown, QualityDropdown, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
+import { FlagDropdown, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
+
+// Compact square settings/models button placed beside the Dictation Language dropdown.
+component LanguageManageButton inherits Rectangle {
+    callback clicked();
+
+    property <string> tip: "Choose Light / High quality, Writing Script & downloads";
+
+    height: 32px * Theme.scale;
+    min-width: lay.preferred-width;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 9px * Theme.scale;
+    border-width: 1px;
+    border-color: touch.has-hover ? Theme.text-muted : Theme.border;
+    background: touch.pressed ? Theme.button-outline-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : Theme.dark ? #FFFFFF08 : Theme.surface;
+
+    accessible-role: button;
+    accessible-label: root.tip;
+    accessible-action-default => { root.clicked(); }
+
+    lay := HorizontalLayout {
+        padding-left: 10px * Theme.scale;
+        padding-right: 10px * Theme.scale;
+        spacing: 5px * Theme.scale;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            PhIcon {
+                glyph: Icons.sliders;
+                size: 13px;
+                icon-color: touch.has-hover ? Theme.text : Theme.text-muted;
+            }
+        }
+        Text {
+            text: "Models";
+            font-size: Theme.font-size-xs;
+            font-weight: 500;
+            color: touch.has-hover ? Theme.text : Theme.text-muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover) {
+                HoverTooltip.text = root.tip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tip) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            HoverTooltip.visible = false;
+            root.clicked();
+        }
+    }
+}
 
 // Inline Phosphor info icon badge with a rich hover tooltip explaining Custom Vocabulary.
 component InfoHoverBadge inherits Rectangle {
@@ -102,6 +169,9 @@ export component GeneralTab inherits Rectangle {
     in property <[LanguageOption]> language-options: [];
     in-out property <int> language-index: 0;
     in-out property <string> language-warning: "";
+    in property <string> lang-own-name: "English";
+    in property <string> lang-english-name: "";
+    in property <string> general-quality-summary: "High quality · Ready";
     in property <[QualityOption]> quality-options: [];
     in-out property <int> quality-index: 1;
     in-out property <string> quality-detail: "";
@@ -136,6 +206,7 @@ export component GeneralTab inherits Rectangle {
     callback quality-selected(int);
     callback cancel-quality-download();
     callback open-models-tab();
+    callback open-proofread-tab();
     callback initial-prompt-changed(string);
     callback format-cleanup-toggled(bool);
     callback proofread-enabled-toggled(bool);
@@ -204,6 +275,7 @@ export component GeneralTab inherits Rectangle {
 
                 SectionCard {
                     title: "MICROPHONE";
+                    icon: Icons.mic;
                     StackedSettingRow {
                         label: "Microphone";
                         help: "Select your input device";
@@ -237,6 +309,7 @@ export component GeneralTab inherits Rectangle {
 
                 SectionCard {
                     title: "HOTKEY";
+                    icon: Icons.keyboard;
                     StackedSettingRow {
                         label: "Global Hotkey";
                         help: "Press to activate/deactivate dictation";
@@ -313,121 +386,25 @@ export component GeneralTab inherits Rectangle {
 
                 SectionCard {
                     title: "SPEECH";
-                    HorizontalLayout {
-                        spacing: Theme.space-10;
-                        Text {
-                            width: 78px * Theme.scale;
-                            horizontal-stretch: 0;
-                            text: "Language";
-                            font-size: Theme.font-size-base;
-                            font-weight: 500;
-                            color: Theme.text;
-                            vertical-alignment: center;
-                        }
-                        FlagDropdown {
-                            horizontal-stretch: 1;
-                            min-width: 0px;
-                            model: root.language-options;
-                            current-index <=> root.language-index;
-                            window-height: root.window-height;
-                            accessible-name: "Language";
-                            selected(i) => { root.language-selected(i); }
-                            favorite-toggled(c) => { root.language-favorite-toggled(c); }
-                        }
-                    }
-                    VerticalLayout {
-                        spacing: 6px;
+                    icon: Icons.translate;
+                    StackedSettingRow {
+                        label: "Dictation Language";
+                        help: root.general-quality-summary;
                         HorizontalLayout {
-                            spacing: Theme.space-10;
-                            Text {
-                                width: 78px * Theme.scale;
-                                horizontal-stretch: 0;
-                                text: "Quality";
-                                font-size: Theme.font-size-base;
-                                font-weight: 500;
-                                color: Theme.text;
-                                vertical-alignment: center;
-                            }
-                            QualityDropdown {
+                            spacing: Theme.space-8;
+                            FlagDropdown {
                                 horizontal-stretch: 1;
-                                model: root.quality-options;
-                                current-index <=> root.quality-index;
+                                min-width: 0px;
+                                preferred-width: 0px;
+                                model: root.language-options;
+                                current-index <=> root.language-index;
                                 window-height: root.window-height;
-                                accessible-name: "Quality";
-                                selected(i) => { root.quality-selected(i); }
+                                accessible-name: "Dictation Language";
+                                selected(i) => { root.language-selected(i); }
+                                favorite-toggled(c) => { root.language-favorite-toggled(c); }
                             }
-                        }
-                        if root.quality-downloading : VerticalLayout {
-                            padding-left: 78px * Theme.scale + Theme.space-10;
-                            spacing: 6px;
-                            ProgressLine {
-                                progress: root.quality-download-progress;
-                                accessible-name: "Quality model download progress";
-                            }
-                            HorizontalLayout {
-                                spacing: Theme.space-8;
-                                alignment: space-between;
-                                Text {
-                                    horizontal-stretch: 1;
-                                    text: root.quality-detail;
-                                    font-size: Theme.font-size-xs;
-                                    color: Theme.text-muted;
-                                    vertical-alignment: center;
-                                    wrap: word-wrap;
-                                }
-                                Button {
-                                    horizontal-stretch: 0;
-                                    text: "Cancel";
-                                    kind: ButtonKind.outline;
-                                    clicked => { root.cancel-quality-download(); }
-                                }
-                            }
-                        }
-                        if root.quality-warning != "" : HorizontalLayout {
-                            padding-left: 78px * Theme.scale + Theme.space-10;
-                            Rectangle {
-                                horizontal-stretch: 1;
-                                border-radius: 8px;
-                                background: Theme.dark ? #F59E0B1A : #FEF3C7;
-                                border-width: 1px;
-                                border-color: Theme.dark ? #F59E0B55 : #D9770655;
-                                min-height: q-warn-2c.preferred-height;
-                                q-warn-2c := HorizontalLayout {
-                                    padding-left: 9px * Theme.scale;
-                                    padding-right: 9px * Theme.scale;
-                                    padding-top: 6px * Theme.scale;
-                                    padding-bottom: 6px * Theme.scale;
-                                    spacing: 7px * Theme.scale;
-                                    alignment: start;
-                                    VerticalLayout {
-                                        horizontal-stretch: 0;
-                                        alignment: center;
-                                        PhIcon {
-                                            glyph: Icons.warning;
-                                            size: 14px;
-                                            icon-color: Theme.dark ? #FBBF24 : #B45309;
-                                        }
-                                    }
-                                    Text {
-                                        horizontal-stretch: 1;
-                                        text: root.quality-warning;
-                                        font-size: Theme.font-size-xs;
-                                        font-weight: 500;
-                                        color: Theme.dark ? #FDE68A : #92400E;
-                                        vertical-alignment: center;
-                                        wrap: word-wrap;
-                                    }
-                                }
-                            }
-                        }
-                        if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
-                            padding-left: 78px * Theme.scale + Theme.space-10;
-                            Text {
-                                horizontal-stretch: 1;
-                                text: root.quality-detail;
-                                font-size: Theme.font-size-xs;
-                                color: root.quality-has-error ? Theme.error : Theme.text-muted;
-                                wrap: word-wrap;
+                            LanguageManageButton {
+                                clicked => { root.open-models-tab(); }
                             }
                         }
                     }
@@ -477,6 +454,7 @@ export component GeneralTab inherits Rectangle {
 
                 SectionCard {
                     title: "BEHAVIOR";
+                    icon: Icons.general;
                     CompactRow {
                         label: "Auto-format";
                         help: "Clean up punctuation and capitalization";
@@ -490,50 +468,52 @@ export component GeneralTab inherits Rectangle {
                         label: "AI Proofread";
                         help: root.proofread-status-text != ""
                             ? root.proofread-status-text
-                            : "Fix typos & self-corrections locally (keeps original in History)";
-                        Toggle {
-                            checked <=> root.proofread-enabled;
-                            accessible-name: "AI Proofread";
-                            toggled(v) => { root.proofread-enabled-toggled(v); }
-                        }
-                    }
-                    if root.proofread-enabled || root.proofread-downloading : VerticalLayout {
-                        spacing: 6px;
-                        if root.proofread-downloading : VerticalLayout {
-                            spacing: 6px;
-                            ProgressLine {
-                                progress: root.proofread-download-progress;
-                                accessible-name: "Proofread model download progress";
-                            }
-                            HorizontalLayout {
-                                spacing: Theme.space-8;
-                                alignment: space-between;
-                                Text {
-                                    horizontal-stretch: 1;
-                                    text: root.proofread-status-text;
-                                    font-size: Theme.font-size-xs;
-                                    color: Theme.text-muted;
-                                    vertical-alignment: center;
-                                    wrap: word-wrap;
+                            : "Clean up live dictation offline (customize rules in Proofread tab)";
+                        HorizontalLayout {
+                            spacing: 8px * Theme.scale;
+                            alignment: end;
+
+                            cfg-pr := Rectangle {
+                                height: 24px * Theme.scale;
+                                min-width: cfg-pr-lay.preferred-width;
+                                border-radius: 6px * Theme.scale;
+                                background: cfg-pr-touch.has-hover ? Theme.surface-hover : transparent;
+                                accessible-role: button;
+                                accessible-label: "Configure AI Proofread rules and models";
+                                accessible-action-default => { root.open-proofread-tab(); }
+
+                                cfg-pr-lay := HorizontalLayout {
+                                    padding-left: 7px * Theme.scale;
+                                    padding-right: 7px * Theme.scale;
+                                    spacing: 4px * Theme.scale;
+                                    alignment: center;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        PhIcon {
+                                            glyph: Icons.sparkle;
+                                            size: 12px;
+                                            icon-color: cfg-pr-touch.has-hover ? Theme.accent-text : Theme.text-muted;
+                                        }
+                                    }
+                                    Text {
+                                        text: "Rules";
+                                        font-size: Theme.font-size-xs;
+                                        font-weight: 500;
+                                        color: cfg-pr-touch.has-hover ? Theme.accent-text : Theme.text-muted;
+                                        vertical-alignment: center;
+                                    }
                                 }
-                                Button {
-                                    horizontal-stretch: 0;
-                                    text: "Cancel";
-                                    kind: ButtonKind.outline;
-                                    clicked => { root.cancel-proofread-download(); }
+
+                                cfg-pr-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.open-proofread-tab(); }
                                 }
                             }
-                        }
-                        if root.proofread-enabled : StackedSettingRow {
-                            label: "Proofread Style";
-                            help: root.proofread-mode-index == 1
-                                ? "Clear & Concise: trims rambling while keeping your voice"
-                                : "Light Fix: resolves typos & self-corrections, preserves wording";
-                            TabList {
-                                items: ["Light Fix", "Clear & Concise"];
-                                selected <=> root.proofread-mode-index;
-                                accessible-name: "Proofread Style";
-                                picked(i) => { root.proofread-mode-changed(i); }
+
+                            Toggle {
+                                checked <=> root.proofread-enabled;
+                                accessible-name: "Auto-proofread live dictation";
+                                toggled(v) => { root.proofread-enabled-toggled(v); }
                             }
                         }
                     }
@@ -601,6 +581,7 @@ export component GeneralTab inherits Rectangle {
 
             SectionCard {
                 title: "MICROPHONE";
+                icon: Icons.mic;
                 StackedSettingRow {
                     label: "Microphone";
                     help: "Select your input device";
@@ -634,6 +615,7 @@ export component GeneralTab inherits Rectangle {
 
             SectionCard {
                 title: "HOTKEY";
+                icon: Icons.keyboard;
                 StackedSettingRow {
                     label: "Global Hotkey";
                     help: "Press to activate/deactivate dictation";
@@ -683,121 +665,25 @@ export component GeneralTab inherits Rectangle {
 
             SectionCard {
                 title: "SPEECH";
-                HorizontalLayout {
-                    spacing: Theme.space-10;
-                    Text {
-                        width: 78px * Theme.scale;
-                        horizontal-stretch: 0;
-                        text: "Language";
-                        font-size: Theme.font-size-base;
-                        font-weight: 500;
-                        color: Theme.text;
-                        vertical-alignment: center;
-                    }
-                    FlagDropdown {
-                        horizontal-stretch: 1;
-                        min-width: 0px;
-                        model: root.language-options;
-                        current-index <=> root.language-index;
-                        window-height: root.window-height;
-                        accessible-name: "Language";
-                        selected(i) => { root.language-selected(i); }
-                        favorite-toggled(c) => { root.language-favorite-toggled(c); }
-                    }
-                }
-                VerticalLayout {
-                    spacing: 6px;
+                icon: Icons.translate;
+                StackedSettingRow {
+                    label: "Dictation Language";
+                    help: root.general-quality-summary;
                     HorizontalLayout {
-                        spacing: Theme.space-10;
-                        Text {
-                            width: 78px * Theme.scale;
-                            horizontal-stretch: 0;
-                            text: "Quality";
-                            font-size: Theme.font-size-base;
-                            font-weight: 500;
-                            color: Theme.text;
-                            vertical-alignment: center;
-                        }
-                        QualityDropdown {
+                        spacing: Theme.space-8;
+                        FlagDropdown {
                             horizontal-stretch: 1;
-                            model: root.quality-options;
-                            current-index <=> root.quality-index;
+                            min-width: 0px;
+                            preferred-width: 0px;
+                            model: root.language-options;
+                            current-index <=> root.language-index;
                             window-height: root.window-height;
-                            accessible-name: "Quality";
-                            selected(i) => { root.quality-selected(i); }
+                            accessible-name: "Dictation Language";
+                            selected(i) => { root.language-selected(i); }
+                            favorite-toggled(c) => { root.language-favorite-toggled(c); }
                         }
-                    }
-                    if root.quality-downloading : VerticalLayout {
-                        padding-left: 78px * Theme.scale + Theme.space-10;
-                        spacing: 6px;
-                        ProgressLine {
-                            progress: root.quality-download-progress;
-                            accessible-name: "Quality model download progress";
-                        }
-                        HorizontalLayout {
-                            spacing: Theme.space-8;
-                            alignment: space-between;
-                            Text {
-                                horizontal-stretch: 1;
-                                text: root.quality-detail;
-                                font-size: Theme.font-size-xs;
-                                color: Theme.text-muted;
-                                vertical-alignment: center;
-                                wrap: word-wrap;
-                            }
-                            Button {
-                                horizontal-stretch: 0;
-                                text: "Cancel";
-                                kind: ButtonKind.outline;
-                                clicked => { root.cancel-quality-download(); }
-                            }
-                        }
-                    }
-                    if root.quality-warning != "" : HorizontalLayout {
-                        padding-left: 78px * Theme.scale + Theme.space-10;
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            border-radius: 8px;
-                            background: Theme.dark ? #F59E0B1A : #FEF3C7;
-                            border-width: 1px;
-                            border-color: Theme.dark ? #F59E0B55 : #D9770655;
-                            min-height: q-warn-1c.preferred-height;
-                            q-warn-1c := HorizontalLayout {
-                                padding-left: 9px * Theme.scale;
-                                padding-right: 9px * Theme.scale;
-                                padding-top: 6px * Theme.scale;
-                                padding-bottom: 6px * Theme.scale;
-                                spacing: 7px * Theme.scale;
-                                alignment: start;
-                                VerticalLayout {
-                                    horizontal-stretch: 0;
-                                    alignment: center;
-                                    PhIcon {
-                                        glyph: Icons.warning;
-                                        size: 14px;
-                                        icon-color: Theme.dark ? #FBBF24 : #B45309;
-                                    }
-                                }
-                                Text {
-                                    horizontal-stretch: 1;
-                                    text: root.quality-warning;
-                                    font-size: Theme.font-size-xs;
-                                    font-weight: 500;
-                                    color: Theme.dark ? #FDE68A : #92400E;
-                                    vertical-alignment: center;
-                                    wrap: word-wrap;
-                                }
-                            }
-                        }
-                    }
-                    if !root.quality-downloading && root.quality-detail != "" : HorizontalLayout {
-                        padding-left: 78px * Theme.scale + Theme.space-10;
-                        Text {
-                            horizontal-stretch: 1;
-                            text: root.quality-detail;
-                            font-size: Theme.font-size-xs;
-                            color: root.quality-has-error ? Theme.error : Theme.text-muted;
-                            wrap: word-wrap;
+                        LanguageManageButton {
+                            clicked => { root.open-models-tab(); }
                         }
                     }
                 }
@@ -847,6 +733,7 @@ export component GeneralTab inherits Rectangle {
 
             SectionCard {
                 title: "BEHAVIOR";
+                icon: Icons.general;
                 CompactRow {
                     label: "Auto-format";
                     help: "Clean up punctuation and capitalization";
@@ -860,51 +747,11 @@ export component GeneralTab inherits Rectangle {
                     label: "AI Proofread";
                     help: root.proofread-status-text != ""
                         ? root.proofread-status-text
-                        : "Fix typos & self-corrections locally (keeps original in History)";
+                        : "Clean up live dictation offline (customize rules in Proofread tab)";
                     Toggle {
                         checked <=> root.proofread-enabled;
-                        accessible-name: "AI Proofread";
+                        accessible-name: "Auto-proofread live dictation";
                         toggled(v) => { root.proofread-enabled-toggled(v); }
-                    }
-                }
-                if root.proofread-enabled || root.proofread-downloading : VerticalLayout {
-                    spacing: 6px;
-                    if root.proofread-downloading : VerticalLayout {
-                        spacing: 6px;
-                        ProgressLine {
-                            progress: root.proofread-download-progress;
-                            accessible-name: "Proofread model download progress";
-                        }
-                        HorizontalLayout {
-                            spacing: Theme.space-8;
-                            alignment: space-between;
-                            Text {
-                                horizontal-stretch: 1;
-                                text: root.proofread-status-text;
-                                font-size: Theme.font-size-xs;
-                                color: Theme.text-muted;
-                                vertical-alignment: center;
-                                wrap: word-wrap;
-                            }
-                            Button {
-                                horizontal-stretch: 0;
-                                text: "Cancel";
-                                kind: ButtonKind.outline;
-                                clicked => { root.cancel-proofread-download(); }
-                            }
-                        }
-                    }
-                    if root.proofread-enabled : StackedSettingRow {
-                        label: "Proofread Style";
-                        help: root.proofread-mode-index == 1
-                            ? "Clear & Concise: trims rambling while keeping your voice"
-                            : "Light Fix: resolves typos & self-corrections, preserves wording";
-                        TabList {
-                            items: ["Light Fix", "Clear & Concise"];
-                            selected <=> root.proofread-mode-index;
-                            accessible-name: "Proofread Style";
-                            picked(i) => { root.proofread-mode-changed(i); }
-                        }
                     }
                 }
                 CompactRow {

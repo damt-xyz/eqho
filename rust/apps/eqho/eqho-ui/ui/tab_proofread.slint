@@ -1,0 +1,429 @@
+// Proofread Tab: Dedicated 2-column Desktop Bento workspace for local offline AI Proofread
+// (live dictation toggle, style presets, fine-tune rules, custom instructions, Quick & Smart
+// local LLM models, and downloaded model management).
+import { Theme } from "@app-theme/theme.slint";
+import { CompactRow, TabList, Toggle } from "@damt-ui/kit.slint";
+import {
+    DownloadedModelItem,
+    LanguageNoticeState,
+    QualityCardItem,
+} from "types.slint";
+import { ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
+import { DesktopQualityTile, DesktopInlineNotice, DownloadedModelRow } from "tab_models.slint";
+import { Icons } from "icons.slint";
+
+export component ProofreadTab inherits Rectangle {
+    in property <int> engine-backend-index: 0;
+
+    in-out property <bool> proofread-enabled: false;
+    in-out property <int> proofread-mode-index: 0;
+    in-out property <string> proofread-status-text: "";
+    in-out property <bool> proofread-keep-tone: true;
+    in-out property <bool> proofread-trim-fillers: true;
+    in-out property <bool> proofread-fix-corrections: true;
+    in-out property <string> proofread-instructions: "";
+
+    in property <[QualityCardItem]> proofread-quality-cards: [];
+    in property <LanguageNoticeState> proofread-notice;
+    in property <[DownloadedModelItem]> downloaded-proofread-items: [];
+
+    callback open-engine-settings();
+    callback open-model-folder();
+    callback proofread-enabled-toggled(bool);
+    callback proofread-mode-changed(int);
+    callback proofread-keep-tone-toggled(bool);
+    callback proofread-trim-fillers-toggled(bool);
+    callback proofread-fix-corrections-toggled(bool);
+    callback proofread-instructions-changed(string);
+    callback choose-proofread-quality(string);
+    callback download-proofread-model(string);
+    callback proofread-notice-action(string);
+    callback dismiss-proofread-notice();
+    callback delete-proofread-model(string);
+    callback open-url(string);
+
+    property <bool> two-col: root.width >= 760px;
+    property <string> expanded-info-id: "";
+    property <string> confirm-remove-id: "";
+    property <string> engine-chip-label: root.engine-backend-index == 1 ? "Engine: GPU"
+        : root.engine-backend-index == 2 ? "Engine: CPU"
+        : "Engine: Auto";
+
+    background: Theme.bg;
+
+    // Two-column Desktop Bento (Left: style & fine-tune rules, Right: Quick/Smart models & archive)
+    if root.two-col : HorizontalLayout {
+        width: parent.width;
+        height: parent.height;
+        padding-left: Theme.space-16;
+        padding-right: 6px;
+        spacing: Theme.space-10;
+
+        // Left column: AI Proofread toggle, Style & Fine-tune rules
+        ScrollArea {
+            show-scrollbar: false;
+            width: Math.clamp(
+                (parent.width - 42px) * 0.45,
+                Math.min(340px * Theme.scale, (parent.width - 42px) * 0.48),
+                480px * Theme.scale
+            );
+            horizontal-stretch: 0;
+            height: parent.height;
+
+            VerticalLayout {
+                padding-top: Theme.space-12;
+                padding-bottom: Theme.space-16;
+                spacing: Theme.space-10;
+                alignment: start;
+
+                SectionCard {
+                    title: "AI PROOFREAD";
+                    icon: Icons.sparkle;
+
+                    CompactRow {
+                        label: "Auto-proofread live dictation";
+                        help: root.proofread-status-text != ""
+                            ? root.proofread-status-text
+                            : "Clean up live dictation offline. Audio & History can always be proofread on demand.";
+                        Toggle {
+                            checked <=> root.proofread-enabled;
+                            accessible-name: "Auto-proofread live dictation";
+                            toggled(v) => { root.proofread-enabled-toggled(v); }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border-subtle;
+                    }
+
+                    StackedSettingRow {
+                        label: "Proofread Style";
+                        help: root.proofread-mode-index == 1
+                            ? "Clear & Concise: trims rambling while keeping your natural voice"
+                            : "Light Fix: resolves typos & self-corrections while preserving your exact wording";
+                        TabList {
+                            items: ["Light Fix", "Clear & Concise"];
+                            selected <=> root.proofread-mode-index;
+                            accessible-name: "Proofread Style";
+                            picked(i) => { root.proofread-mode-changed(i); }
+                        }
+                    }
+                }
+
+                SectionCard {
+                    title: "FINE-TUNE RULES";
+                    icon: Icons.pencil-line;
+
+                    CompactRow {
+                        label: "Keep casual tone";
+                        help: "Avoid rewriting your natural voice into formal prose";
+                        Toggle {
+                            checked <=> root.proofread-keep-tone;
+                            accessible-name: "Keep casual tone";
+                            toggled(v) => { root.proofread-keep-tone-toggled(v); }
+                        }
+                    }
+
+                    CompactRow {
+                        label: "Remove spoken fillers";
+                        help: "Trim \"um\", \"uh\", \"like\", \"basically\", and false starts";
+                        Toggle {
+                            checked <=> root.proofread-trim-fillers;
+                            accessible-name: "Remove spoken fillers";
+                            toggled(v) => { root.proofread-trim-fillers-toggled(v); }
+                        }
+                    }
+
+                    CompactRow {
+                        label: "Fix self-corrections";
+                        help: "Resolve spoken edits like \"Monday, wait no, Tuesday\"";
+                        Toggle {
+                            checked <=> root.proofread-fix-corrections;
+                            accessible-name: "Fix self-corrections";
+                            toggled(v) => { root.proofread-fix-corrections-toggled(v); }
+                        }
+                    }
+
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border-subtle;
+                    }
+
+                    StackedSettingRow {
+                        label: "Custom Instructions";
+                        help: "Optional rules applied to every AI Proofread pass";
+                        ThemedTextEdit {
+                            height: 68px;
+                            text <=> root.proofread-instructions;
+                            placeholder-text: "e.g. Keep technical acronyms uppercase, write numbers as digits, never rewrite slang…";
+                            font-size: Theme.font-size-sm;
+                            edited(s) => { root.proofread-instructions-changed(s); }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Right column: Quick / Smart offline models + Downloaded archive
+        ScrollArea {
+            horizontal-stretch: 1;
+            height: parent.height;
+
+            VerticalLayout {
+                padding-top: Theme.space-12;
+                padding-bottom: Theme.space-16;
+                padding-right: 4px;
+                spacing: Theme.space-10;
+                alignment: start;
+
+                SectionCard {
+                    title: "PROOFREAD MODEL";
+                    icon: Icons.brain;
+                    action-label: root.engine-chip-label;
+                    action-glyph: Icons.settings;
+                    action-tooltip: "Configure inference engine & model storage in Settings";
+                    action-clicked => { root.open-engine-settings(); }
+
+                    Text {
+                        text: "Runs 100% offline on this PC. Originals are always saved in History so you can compare every edit side by side.";
+                        font-size: Theme.font-size-xs;
+                        color: Theme.text-muted;
+                        wrap: word-wrap;
+                    }
+
+                    if root.proofread-quality-cards.length > 0 : HorizontalLayout {
+                        spacing: 8px * Theme.scale;
+
+                        for card in root.proofread-quality-cards : DesktopQualityTile {
+                            card: card;
+                            choose-clicked(qid) => { root.choose-proofread-quality(qid); }
+                            download-clicked(mk) => { root.download-proofread-model(mk); }
+                        }
+                    }
+
+                    if root.proofread-notice.visible : DesktopInlineNotice {
+                        notice: root.proofread-notice;
+                        action-clicked(ak) => { root.proofread-notice-action(ak); }
+                        close-clicked => { root.dismiss-proofread-notice(); }
+                    }
+                }
+
+                if root.downloaded-proofread-items.length > 0 : SectionCard {
+                    title: "DOWNLOADED MODELS";
+                    icon: Icons.hard-drives;
+                    action-label: "Open folder";
+                    action-glyph: Icons.folder;
+                    action-tooltip: "Open local offline model folder";
+                    action-clicked => { root.open-model-folder(); }
+
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        for item[idx] in root.downloaded-proofread-items : VerticalLayout {
+                            spacing: 0px;
+
+                            if idx > 0 : Rectangle {
+                                height: 1px;
+                                background: Theme.border-subtle;
+                            }
+
+                            DownloadedModelRow {
+                                item: item;
+                                details-open: root.expanded-info-id == item.row_id;
+                                confirm-remove: root.confirm-remove-id == item.row_id;
+                                toggle-details(rid) => {
+                                    root.expanded-info-id = root.expanded-info-id == rid ? "" : rid;
+                                }
+                                request-remove(rid) => {
+                                    root.confirm-remove-id = rid;
+                                }
+                                cancel-remove => {
+                                    root.confirm-remove-id = "";
+                                }
+                                confirm-remove-clicked(rid, mk) => {
+                                    root.confirm-remove-id = "";
+                                    if (root.expanded-info-id == rid) {
+                                        root.expanded-info-id = "";
+                                    }
+                                    root.delete-proofread-model(mk);
+                                }
+                                open-url(u) => { root.open-url(u); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Single-column narrow layout
+    if !root.two-col : ScrollArea {
+        width: parent.width;
+        height: parent.height;
+
+        VerticalLayout {
+            padding: Theme.space-16;
+            padding-top: Theme.space-12;
+            spacing: Theme.space-10;
+            alignment: start;
+
+            SectionCard {
+                title: "AI PROOFREAD";
+                icon: Icons.sparkle;
+
+                CompactRow {
+                    label: "Auto-proofread live dictation";
+                    help: root.proofread-status-text != ""
+                        ? root.proofread-status-text
+                        : "Clean up live dictation offline. Audio & History can always be proofread on demand.";
+                    Toggle {
+                        checked <=> root.proofread-enabled;
+                        accessible-name: "Auto-proofread live dictation";
+                        toggled(v) => { root.proofread-enabled-toggled(v); }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border-subtle;
+                }
+
+                StackedSettingRow {
+                    label: "Proofread Style";
+                    help: root.proofread-mode-index == 1
+                        ? "Clear & Concise: trims rambling while keeping your natural voice"
+                        : "Light Fix: resolves typos & self-corrections while preserving your exact wording";
+                    TabList {
+                        items: ["Light Fix", "Clear & Concise"];
+                        selected <=> root.proofread-mode-index;
+                        accessible-name: "Proofread Style";
+                        picked(i) => { root.proofread-mode-changed(i); }
+                    }
+                }
+            }
+
+            SectionCard {
+                title: "PROOFREAD MODEL";
+                icon: Icons.brain;
+                action-label: root.engine-chip-label;
+                action-glyph: Icons.settings;
+                action-tooltip: "Configure inference engine & model storage in Settings";
+                action-clicked => { root.open-engine-settings(); }
+
+                if root.proofread-quality-cards.length > 0 : VerticalLayout {
+                    spacing: 8px * Theme.scale;
+
+                    for card in root.proofread-quality-cards : DesktopQualityTile {
+                        card: card;
+                        choose-clicked(qid) => { root.choose-proofread-quality(qid); }
+                        download-clicked(mk) => { root.download-proofread-model(mk); }
+                    }
+                }
+
+                if root.proofread-notice.visible : DesktopInlineNotice {
+                    notice: root.proofread-notice;
+                    action-clicked(ak) => { root.proofread-notice-action(ak); }
+                    close-clicked => { root.dismiss-proofread-notice(); }
+                }
+            }
+
+            SectionCard {
+                title: "FINE-TUNE RULES";
+                icon: Icons.pencil-line;
+
+                CompactRow {
+                    label: "Keep casual tone";
+                    help: "Avoid rewriting your natural voice into formal prose";
+                    Toggle {
+                        checked <=> root.proofread-keep-tone;
+                        accessible-name: "Keep casual tone";
+                        toggled(v) => { root.proofread-keep-tone-toggled(v); }
+                    }
+                }
+
+                CompactRow {
+                    label: "Remove spoken fillers";
+                    help: "Trim \"um\", \"uh\", \"like\", \"basically\", and false starts";
+                    Toggle {
+                        checked <=> root.proofread-trim-fillers;
+                        accessible-name: "Remove spoken fillers";
+                        toggled(v) => { root.proofread-trim-fillers-toggled(v); }
+                    }
+                }
+
+                CompactRow {
+                    label: "Fix self-corrections";
+                    help: "Resolve spoken edits like \"Monday, wait no, Tuesday\"";
+                    Toggle {
+                        checked <=> root.proofread-fix-corrections;
+                        accessible-name: "Fix self-corrections";
+                        toggled(v) => { root.proofread-fix-corrections-toggled(v); }
+                    }
+                }
+
+                Rectangle {
+                    height: 1px;
+                    background: Theme.border-subtle;
+                }
+
+                StackedSettingRow {
+                    label: "Custom Instructions";
+                    help: "Optional rules applied to every AI Proofread pass";
+                    ThemedTextEdit {
+                        height: 68px;
+                        text <=> root.proofread-instructions;
+                        placeholder-text: "e.g. Keep technical acronyms uppercase, write numbers as digits, never rewrite slang…";
+                        font-size: Theme.font-size-sm;
+                        edited(s) => { root.proofread-instructions-changed(s); }
+                    }
+                }
+            }
+
+            if root.downloaded-proofread-items.length > 0 : SectionCard {
+                title: "DOWNLOADED MODELS";
+                icon: Icons.hard-drives;
+                action-label: "Open folder";
+                action-glyph: Icons.folder;
+                action-tooltip: "Open local offline model folder";
+                action-clicked => { root.open-model-folder(); }
+
+                VerticalLayout {
+                    spacing: 0px;
+
+                    for item[idx] in root.downloaded-proofread-items : VerticalLayout {
+                        spacing: 0px;
+
+                        if idx > 0 : Rectangle {
+                            height: 1px;
+                            background: Theme.border-subtle;
+                        }
+
+                        DownloadedModelRow {
+                            item: item;
+                            details-open: root.expanded-info-id == item.row_id;
+                            confirm-remove: root.confirm-remove-id == item.row_id;
+                            toggle-details(rid) => {
+                                root.expanded-info-id = root.expanded-info-id == rid ? "" : rid;
+                            }
+                            request-remove(rid) => {
+                                root.confirm-remove-id = rid;
+                            }
+                            cancel-remove => {
+                                root.confirm-remove-id = "";
+                            }
+                            confirm-remove-clicked(rid, mk) => {
+                                root.confirm-remove-id = "";
+                                if (root.expanded-info-id == rid) {
+                                    root.expanded-info-id = "";
+                                }
+                                root.delete-proofread-model(mk);
+                            }
+                            open-url(u) => { root.open-url(u); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

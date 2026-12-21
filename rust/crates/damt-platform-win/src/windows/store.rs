@@ -7,7 +7,7 @@ use windows::Win32::System::Com::{COINIT_MULTITHREADED, CoInitializeEx, CoUninit
 use windows::Win32::UI::Shell::IInitializeWithWindow;
 use windows::core::{HSTRING, Interface};
 
-use crate::{RawStoreLicense, StorePurchaseOutcome};
+use crate::{RawStoreAddonLicense, RawStoreLicense, StorePurchaseOutcome};
 
 struct MtaComGuard {
     should_uninit: bool,
@@ -64,6 +64,93 @@ where
         let result = query_app_license_on_current_thread();
         on_complete(result);
     });
+}
+
+/// Queries `StoreContext::GetDefault()?.GetAppLicenseAsync()` on a background thread and checks
+/// `AddOnLicenses()` for an active Durable Add-On matching `addon_store_id` or `offer_token`
+/// (`"eqho_unlimited_unlock"`).
+pub fn query_unlimited_addon_license_async<F>(
+    addon_store_id: String,
+    offer_token: String,
+    on_complete: F,
+) where
+    F: FnOnce(Result<RawStoreAddonLicense, PlatformError>) + Send + 'static,
+{
+    std::thread::spawn(move || {
+        let result = query_unlimited_addon_on_current_thread(&addon_store_id, &offer_token);
+        on_complete(result);
+    });
+}
+
+fn query_unlimited_addon_on_current_thread(
+    addon_store_id: &str,
+    offer_token: &str,
+) -> Result<RawStoreAddonLicense, PlatformError> {
+    let _com = MtaComGuard::init()?;
+    let context = StoreContext::GetDefault()
+        .map_err(|err| PlatformError(format!("StoreContext::GetDefault failed: {err}")))?;
+    let license = context
+        .GetAppLicenseAsync()
+        .map_err(|err| PlatformError(format!("StoreContext::GetAppLicenseAsync failed: {err}")))?
+        .join()
+        .map_err(|err| {
+            PlatformError(format!(
+                "StoreContext::GetAppLicenseAsync join failed: {err}"
+            ))
+        })?;
+    let is_active = license
+        .IsActive()
+        .map_err(|err| PlatformError(format!("StoreAppLicense::IsActive failed: {err}")))?;
+    let is_trial = license
+        .IsTrial()
+        .map_err(|err| PlatformError(format!("StoreAppLicense::IsTrial failed: {err}")))?;
+    let expiration = license
+        .ExpirationDate()
+        .map_err(|err| PlatformError(format!("StoreAppLicense::ExpirationDate failed: {err}")))?;
+    let trial_remaining = license.TrialTimeRemaining().map_err(|err| {
+        PlatformError(format!("StoreAppLicense::TrialTimeRemaining failed: {err}"))
+    })?;
+
+    let mut unlimited_addon_active = false;
+    let id_norm = addon_store_id.trim();
+    let has_real_id = !id_norm.is_empty() && id_norm != "9NBLGGH4XXXX";
+    let token_norm = offer_token.trim();
+
+    if let Ok(addons) = license.AddOnLicenses() {
+        for pair in addons {
+            let Ok(key) = pair.Key() else { continue };
+            let Ok(val) = pair.Value() else { continue };
+            if !val.IsActive().unwrap_or(false) {
+                continue;
+            }
+            let key_str = key.to_string_lossy();
+            let val_token = val
+                .InAppOfferToken()
+                .map(|s| s.to_string_lossy())
+                .unwrap_or_default();
+            let id_match = has_real_id
+                && key_str
+                    .to_ascii_uppercase()
+                    .starts_with(&id_norm.to_ascii_uppercase());
+            let token_match =
+                !token_norm.is_empty() && val_token.eq_ignore_ascii_case(token_norm);
+            if id_match || token_match {
+                unlimited_addon_active = true;
+                break;
+            }
+        }
+    }
+
+    Ok(RawStoreAddonLicense {
+        app_license: RawStoreLicense {
+            is_active,
+            is_trial,
+            expiration_universal_time: expiration.UniversalTime,
+            trial_time_remaining_100ns: trial_remaining.Duration,
+        },
+        unlimited_addon_active,
+        localized_price: None,
+    })
 }
 
 fn query_app_license_on_current_thread() -> Result<RawStoreLicense, PlatformError> {

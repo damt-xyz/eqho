@@ -412,6 +412,60 @@ impl TranscriptHistory {
         self.write_locked(&entries)
     }
 
+    /// Find an active (non-trashed) entry matching `ts_key` (`"{:.6}"` or exact timestamp string).
+    pub fn find_active_by_key(&self, ts_key: &str) -> Option<TranscriptEntry> {
+        let key = ts_key.trim();
+        if key.is_empty() {
+            return None;
+        }
+        let parsed = key.parse::<f64>().ok();
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        self.read_locked().into_iter().find(|e| {
+            e.deleted_at.is_none()
+                && (format!("{:.6}", e.ts) == key
+                    || parsed.is_some_and(|t| (e.ts - t).abs() < 1e-5))
+        })
+    }
+
+    /// Apply post-transcription AI Proofread output to an active entry identified by `ts_key`.
+    /// Preserves the true verbatim original in `original_text` (even if re-proofread) and writes
+    /// the polished text to `text`. Returns `Ok(true)` if the entry changed and was persisted.
+    pub fn apply_proofread_by_key(
+        &self,
+        ts_key: &str,
+        proofread_text: &str,
+    ) -> Result<bool, HistoryError> {
+        let key = ts_key.trim();
+        let polished = proofread_text.trim();
+        if key.is_empty() || polished.is_empty() {
+            return Ok(false);
+        }
+        let parsed = key.parse::<f64>().ok();
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut entries = self.read_locked();
+        let mut changed = false;
+        for e in &mut entries {
+            if e.deleted_at.is_none() {
+                let matches = format!("{:.6}", e.ts) == key
+                    || parsed.is_some_and(|t| (e.ts - t).abs() < 1e-5);
+                if matches {
+                    let verbatim = e.original_text.clone().unwrap_or_else(|| e.text.clone());
+                    if verbatim.trim() == polished {
+                        return Ok(false);
+                    }
+                    e.original_text = Some(verbatim);
+                    e.text = polished.to_owned();
+                    changed = true;
+                    break;
+                }
+            }
+        }
+        if changed {
+            self.write_locked(&entries)?;
+        }
+        Ok(changed)
+    }
+
     /// Clear `paste_failed` on the active entry identified by its `ts_key` (formatted `"{:.6}"`
     /// or exact timestamp string) once the user copies or recovers it.
     /// Returns `Ok(true)` if an entry was updated and persisted.
@@ -888,6 +942,64 @@ mod tests {
             hist.delete(entry.ts).unwrap();
             assert_eq!(hist.read_all().len(), 0);
         }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn apply_proofread_by_key_preserves_verbatim_original() {
+        let dir = temp_dir("apply_proofread");
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        let entry = hist
+            .append_with_source(
+                "This is working good for the textbook blur.",
+                2.5,
+                "medium.en",
+                "en",
+                false,
+                None,
+                None,
+                Some("sample.wav"),
+            )
+            .unwrap()
+            .unwrap();
+        let key = format!("{:.6}", entry.ts);
+
+        assert_eq!(
+            hist.find_active_by_key(&key).map(|e| e.text),
+            Some("This is working good for the textbook blur.".to_owned())
+        );
+
+        // Identical text is a no-op
+        assert!(
+            !hist
+                .apply_proofread_by_key(&key, "This is working good for the textbook blur.")
+                .unwrap()
+        );
+
+        // First proofread saves verbatim original
+        assert!(
+            hist.apply_proofread_by_key(&key, "This is working well for the text box blur.")
+                .unwrap()
+        );
+        let updated = hist.find_active_by_key(&key).unwrap();
+        assert_eq!(updated.text, "This is working well for the text box blur.");
+        assert_eq!(
+            updated.original_text.as_deref(),
+            Some("This is working good for the textbook blur.")
+        );
+
+        // Re-proofreading keeps the original verbatim text rather than overwriting it
+        assert!(
+            hist.apply_proofread_by_key(&key, "This works well for the text box blur.")
+                .unwrap()
+        );
+        let updated2 = hist.find_active_by_key(&key).unwrap();
+        assert_eq!(updated2.text, "This works well for the text box blur.");
+        assert_eq!(
+            updated2.original_text.as_deref(),
+            Some("This is working good for the textbook blur.")
+        );
+
         let _ = fs::remove_dir_all(&dir);
     }
 }

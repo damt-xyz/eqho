@@ -166,9 +166,12 @@ pub fn quality_tier_index_for_model(lang: &str, model_key: &str) -> i32 {
 pub fn model_quality_tier_for_hardware(model_key: &str, use_gpu: bool) -> &'static str {
     match model_key {
         "small.en-q5" | "small-q5" => "Compact",
-        "moonshine-base.en" => "Fast",
+        "parakeet-110m-en" | "moonshine-base.en" => "Fast",
         "large-v3-turbo-q5" | "large-v3-turbo" => "Balanced",
-        "medium.en" | "large-v3" | "parakeet-tdt-v2" => "Best",
+        "medium.en" | "large-v3" | "parakeet-tdt-v2" | "canary-1b-v2"
+        | "cohere-transcribe-2.0-nano" | "kb-whisper-large-sv-q5" | "nb-whisper-large-no-q5"
+        | "buzzasr-macedonian-q5" | "cminja-serbian-q5" => "Best",
+        "arabic-fastconformer" | "indicconformer-hi" | "reazonspeech-ja" => "Fast",
         "parakeet-tdt-v3" => {
             if use_gpu {
                 "Fast"
@@ -192,13 +195,23 @@ pub fn model_tagline(model_key: &str) -> &'static str {
     match model_key {
         "medium.en" => "Dedicated 24-layer English GPU model · sharpest phrasing nuance for English",
         "parakeet-tdt-v2" => "Top CPU English accuracy · blazing ~480ms response without a GPU",
+        "parakeet-110m-en" => "Ultra-fast 130 MB English with punctuation on any PC",
         "moonshine-base.en" => "Light and snappy English on any laptop CPU (~336ms)",
-        "small.en-q5" => "Smallest English download · light 181 MB fit for older PCs",
-        "large-v3-turbo-q5" => "Fast everyday 21-language GPU default · 3x smaller with ~99.5% accuracy",
-        "large-v3-turbo" => "Full uncompressed Turbo 21-language weights · crisp speed on 6 GB+ GPUs",
+        "small.en-q5" => "Compact 181 MB Whisper English download",
+        "large-v3-turbo-q5" => "Fast everyday 24-language GPU default · 3x smaller with ~99.5% accuracy",
+        "large-v3-turbo" => "Full uncompressed Turbo 24-language weights · crisp speed on 6 GB+ GPUs",
         "large-v3" => "Flagship 32-layer Whisper Large v3 · maximum multilingual nuance (6 GB+ GPUs)",
-        "parakeet-tdt-v3" => "Fast ~700ms CPU dictation across 13 verified European languages",
-        "small-q5" => "Compact 181 MB multilingual fallback · runs across all 21 languages",
+        "parakeet-tdt-v3" => "Fast ~700ms CPU dictation across 16 verified European languages",
+        "small-q5" => "Compact 181 MB multilingual fallback · runs across curated languages",
+        "canary-1b-v2" => "High-accuracy CPU European dictation (cs, hr, ro, sv, da, sl)",
+        "cohere-transcribe-2.0-nano" => "Top accuracy & speed for Arabic, Greek, Japanese, Korean, and Vietnamese",
+        "kb-whisper-large-sv-q5" => "National Library of Sweden specialist Swedish dictation (5.6% WER)",
+        "nb-whisper-large-no-q5" => "National Library of Norway specialist Norwegian dictation (6.4% WER)",
+        "buzzasr-macedonian-q5" => "Dedicated high-accuracy Macedonian dictation (6.5% WER)",
+        "cminja-serbian-q5" => "Dedicated Serbian dictation with full punctuation (Latin & Cyrillic)",
+        "arabic-fastconformer" => "Ultra-light 127 MB Arabic CPU dictation",
+        "indicconformer-hi" => "Ultra-light 132 MB Hindi CPU dictation",
+        "reazonspeech-ja" => "Compact 155 MB Japanese CPU dictation",
         _ => "Offline speech recognition model",
     }
 }
@@ -227,7 +240,18 @@ pub fn proofread_mode_key(idx: i32) -> &'static str {
     if idx == 1 { "clear" } else { "light" }
 }
 
-/// Human-friendly status subtitle shown below the `AI Proofread` toggle in General & Settings.
+/// Distinct quality-tier label for a local proofreading LLM key (`Quick` or `Smart`).
+#[must_use]
+pub fn proofread_tier_label(model_key: &str) -> String {
+    match model_key {
+        "qwen3-0.6b" => "Quick".to_owned(),
+        "qwen3-1.7b" | "qwen2.5-1.5b" => "Smart".to_owned(),
+        "qwen3-4b" => "Deep".to_owned(),
+        _ => proofread_model_short_name(model_key),
+    }
+}
+
+/// Human-friendly status subtitle shown below the `Auto-proofread live dictation` toggle.
 #[must_use]
 pub fn proofread_status_text(
     enabled: bool,
@@ -237,12 +261,12 @@ pub fn proofread_status_text(
     download_detail: &str,
     error_key: Option<&str>,
 ) -> String {
-    let name = proofread_model_short_name(selected_key);
+    let name = proofread_tier_label(selected_key);
     let size = proofread_model_info(selected_key)
         .map(|m| model_size_label(m.size_mb))
         .unwrap_or_default();
     if let Some(dk) = downloading_key {
-        let dl_name = proofread_model_short_name(dk);
+        let dl_name = proofread_tier_label(dk);
         if download_detail.trim().is_empty() {
             return format!("Downloading {dl_name}…");
         }
@@ -250,8 +274,8 @@ pub fn proofread_status_text(
     }
     if let Some(ek) = error_key {
         return format!(
-            "Couldn't download {}. Try again in Models -> Proofread",
-            proofread_model_short_name(ek)
+            "Couldn't download {}. Click Download below to retry.",
+            proofread_tier_label(ek)
         );
     }
     if cached_keys.contains(&selected_key) {
@@ -288,13 +312,17 @@ pub fn model_hardware_meta(model_key: &str) -> (bool, &'static str) {
             true,
             "GPU model (Whisper Large v3 FP16): flagship 32-layer 21-language accuracy for 6 GB+ GPUs (2.9 GB)",
         ),
+        "parakeet-110m-en" => (
+            false,
+            "CPU model (Parakeet TDT 110M ONNX): very fast 130 MB English with punctuation",
+        ),
         "parakeet-tdt-v2" => (
             false,
             "CPU model (Parakeet TDT v2 ONNX): blazing ~480ms English on laptops, no GPU needed",
         ),
         "parakeet-tdt-v3" => (
             false,
-            "CPU model (Parakeet TDT v3 ONNX): fast ~700ms across 13 verified European languages",
+            "CPU model (Parakeet TDT v3 ONNX): fast ~700ms across 16 verified European languages",
         ),
         "moonshine-base.en" => (
             false,
@@ -307,6 +335,42 @@ pub fn model_hardware_meta(model_key: &str) -> (bool, &'static str) {
         "small-q5" => (
             false,
             "CPU/GPU model (Whisper Small Q5): compact 181 MB multilingual fallback for CPUs",
+        ),
+        "canary-1b-v2" => (
+            false,
+            "CPU model (NVIDIA Canary-1B-v2 INT8 ONNX): high-accuracy European dictation (1.4 GB)",
+        ),
+        "cohere-transcribe-2.0-nano" => (
+            false,
+            "CPU model (Cohere Transcribe 2.0 Nano INT8 ONNX): fast ~0.10 RTF Arabic, Greek, Japanese, Korean & Vietnamese (912 MB)",
+        ),
+        "kb-whisper-large-sv-q5" => (
+            true,
+            "GPU/CPU model (KBLab Whisper Large Swedish Q5): specialist Swedish (1.0 GB)",
+        ),
+        "nb-whisper-large-no-q5" => (
+            true,
+            "GPU/CPU model (NbAiLab Whisper Large Norwegian Q5): specialist Norwegian (1.0 GB)",
+        ),
+        "buzzasr-macedonian-q5" => (
+            true,
+            "GPU/CPU model (BuzzASR Macedonian Q5): specialist Macedonian (1.0 GB)",
+        ),
+        "cminja-serbian-q5" => (
+            true,
+            "GPU/CPU model (Whisper Medium Serbian Q5): specialist Serbian (514 MB)",
+        ),
+        "arabic-fastconformer" => (
+            false,
+            "CPU model (NVIDIA FastConformer Arabic INT8 ONNX): ultra-light 127 MB Arabic",
+        ),
+        "indicconformer-hi" => (
+            false,
+            "CPU model (AI4Bharat IndicConformer Hindi INT8 ONNX): ultra-light 132 MB Hindi",
+        ),
+        "reazonspeech-ja" => (
+            false,
+            "CPU model (ReazonSpeech Zipformer Japanese INT8 ONNX): compact 155 MB Japanese",
         ),
         _ => (false, "CPU model: runs on standard processors"),
     }
@@ -730,11 +794,21 @@ pub fn model_source_label(model_key: &str) -> &str {
         "large-v3-turbo-q5" => "OpenAI Whisper Large v3 Turbo (5-bit quantized · whisper.cpp)",
         "large-v3-turbo" => "OpenAI Whisper Large v3 Turbo (FP16 full precision · whisper.cpp)",
         "large-v3" => "OpenAI Whisper Large v3 (32-layer FP16 · whisper.cpp)",
+        "parakeet-110m-en" => "NVIDIA Parakeet TDT 110M (INT8 ONNX · sherpa-onnx)",
         "parakeet-tdt-v2" => "NVIDIA Parakeet TDT 0.6B v2 (INT8 ONNX · sherpa-onnx)",
         "parakeet-tdt-v3" => "NVIDIA Parakeet TDT 0.6B v3 (INT8 ONNX · sherpa-onnx)",
         "moonshine-base.en" => "Useful Sensors Moonshine Base EN (INT8 ONNX · sherpa-onnx)",
         "small-q5" => "OpenAI Whisper Small (5-bit quantized · whisper.cpp)",
         "small.en-q5" => "OpenAI Whisper Small English (5-bit quantized · whisper.cpp)",
+        "canary-1b-v2" => "NVIDIA Canary-1B-v2 (INT8 ONNX · sherpa-onnx)",
+        "cohere-transcribe-2.0-nano" => "Cohere Transcribe 2.0 Nano (INT8 ONNX · sherpa-onnx)",
+        "kb-whisper-large-sv-q5" => "KBLab Whisper Large Swedish (5-bit quantized · whisper.cpp)",
+        "nb-whisper-large-no-q5" => "NbAiLab Whisper Large Norwegian (5-bit quantized · whisper.cpp)",
+        "buzzasr-macedonian-q5" => "BuzzASR Macedonian Whisper Large (5-bit quantized · whisper.cpp)",
+        "cminja-serbian-q5" => "Whisper Medium Serbian (5-bit quantized · whisper.cpp)",
+        "arabic-fastconformer" => "NVIDIA FastConformer Arabic (INT8 ONNX · sherpa-onnx)",
+        "indicconformer-hi" => "AI4Bharat IndicConformer Hindi (INT8 ONNX · sherpa-onnx)",
+        "reazonspeech-ja" => "ReazonSpeech Zipformer Japanese (INT8 ONNX · sherpa-onnx)",
         "qwen3-1.7b" => "Qwen3 1.7B (GGUF Q4_K_M · llama.cpp)",
         "qwen3-4b" => "Qwen3 4B (GGUF Q4_K_M · llama.cpp)",
         "qwen2.5-1.5b" => "Qwen2.5 1.5B Instruct (GGUF Q4_K_M · llama.cpp)",
@@ -989,11 +1063,12 @@ pub fn split_model_cards(cards: Vec<ModelCardItem>) -> (Vec<ModelCardItem>, Vec<
             "large-v3-turbo-q5" => 1,
             "large-v3-turbo" => 2,
             "large-v3" => 3,
-            "parakeet-tdt-v2" => 0,
-            "parakeet-tdt-v3" => 1,
-            "moonshine-base.en" => 2,
-            "small-q5" => 3,
-            "small.en-q5" => 4,
+            "parakeet-110m-en" => 0,
+            "parakeet-tdt-v2" => 1,
+            "parakeet-tdt-v3" => 2,
+            "moonshine-base.en" => 3,
+            "small-q5" => 4,
+            "small.en-q5" => 5,
             _ => 99,
         }
     };
@@ -1183,6 +1258,119 @@ fn civil_from_days(z: i64) -> (i64, u32, u32) {
     (year, m as u32, d as u32)
 }
 
+/// Strip leading/trailing punctuation for word-level comparison while preserving apostrophes.
+fn strip_edge_punct(w: &str) -> &str {
+    w.trim_matches(|c: char| !c.is_alphanumeric() && c != '\'')
+}
+
+/// Compute a concise human-readable summary of word-level edits made by AI Proofread.
+/// Returns `(count_label, changes_summary)` such as `("3 edits", "\"good\" -> \"well\"  ·  \"mates\" -> \"makes\"")`.
+#[must_use]
+pub fn summarize_proofread_diff(original: &str, proofread: &str) -> (String, String) {
+    let orig_words: Vec<&str> = original.split_whitespace().collect();
+    let new_words: Vec<&str> = proofread.split_whitespace().collect();
+    if orig_words.is_empty() && new_words.is_empty() {
+        return (String::new(), String::new());
+    }
+
+    const MAX_LCS_WORDS: usize = 320;
+    if orig_words.len() > MAX_LCS_WORDS || new_words.len() > MAX_LCS_WORDS {
+        let delta = new_words.len() as isize - orig_words.len() as isize;
+        let summary = if delta == 0 {
+            "Phrasing and punctuation refined across long transcript".to_owned()
+        } else if delta < 0 {
+            format!("Trimmed {} words and refined phrasing", delta.unsigned_abs())
+        } else {
+            format!("Expanded by {} words and refined phrasing", delta)
+        };
+        return ("Edited".to_owned(), summary);
+    }
+
+    let n = orig_words.len();
+    let m = new_words.len();
+    let orig_norm: Vec<String> = orig_words
+        .iter()
+        .map(|w| strip_edge_punct(w).to_lowercase())
+        .collect();
+    let new_norm: Vec<String> = new_words
+        .iter()
+        .map(|w| strip_edge_punct(w).to_lowercase())
+        .collect();
+
+    let cols = m + 1;
+    let mut dp = vec![0u16; (n + 1) * cols];
+    for i in (0..n).rev() {
+        for j in (0..m).rev() {
+            let val = if orig_norm[i] == new_norm[j] {
+                dp[(i + 1) * cols + (j + 1)] + 1
+            } else {
+                dp[(i + 1) * cols + j].max(dp[i * cols + (j + 1)])
+            };
+            dp[i * cols + j] = val;
+        }
+    }
+
+    let mut i = 0usize;
+    let mut j = 0usize;
+    let mut hunks: Vec<(Vec<&str>, Vec<&str>)> = Vec::new();
+    let mut cur_rem: Vec<&str> = Vec::new();
+    let mut cur_add: Vec<&str> = Vec::new();
+
+    while i < n || j < m {
+        if i < n && j < m && orig_norm[i] == new_norm[j] {
+            if !cur_rem.is_empty() || !cur_add.is_empty() {
+                hunks.push((std::mem::take(&mut cur_rem), std::mem::take(&mut cur_add)));
+            }
+            i += 1;
+            j += 1;
+        } else if i < n && (j == m || dp[(i + 1) * cols + j] >= dp[i * cols + (j + 1)]) {
+            cur_rem.push(orig_words[i]);
+            i += 1;
+        } else {
+            cur_add.push(new_words[j]);
+            j += 1;
+        }
+    }
+    if !cur_rem.is_empty() || !cur_add.is_empty() {
+        hunks.push((cur_rem, cur_add));
+    }
+
+    if hunks.is_empty() {
+        if original.trim() != proofread.trim() {
+            return (
+                "Formatting".to_owned(),
+                "Punctuation and capitalization refined".to_owned(),
+            );
+        }
+        return (String::new(), String::new());
+    }
+
+    let total_edits = hunks.len();
+    let count_label = if total_edits == 1 {
+        "1 edit".to_owned()
+    } else {
+        format!("{total_edits} edits")
+    };
+
+    const MAX_SHOWN: usize = 6;
+    let mut parts: Vec<String> = Vec::with_capacity(total_edits.min(MAX_SHOWN) + 1);
+    for (rem, add) in hunks.iter().take(MAX_SHOWN) {
+        let rem_str = rem.join(" ");
+        let add_str = add.join(" ");
+        if rem.is_empty() {
+            parts.push(format!("+ \"{add_str}\""));
+        } else if add.is_empty() {
+            parts.push(format!("- \"{rem_str}\""));
+        } else {
+            parts.push(format!("\"{rem_str}\" -> \"{add_str}\""));
+        }
+    }
+    if total_edits > MAX_SHOWN {
+        parts.push(format!("+{} more", total_edits - MAX_SHOWN));
+    }
+    (count_label, parts.join("  ·  "))
+}
+
 /// Convert `TranscriptEntry` items into Slint `HistoryRowItem` structs (local timezone timestamps).
 pub fn build_history_rows(entries: &[TranscriptEntry]) -> Vec<HistoryRowItem> {
     build_history_rows_with_trash_meta(entries, 30, 0.0)
@@ -1223,12 +1411,19 @@ pub fn build_history_rows_with_trash_meta(
                     }
                 }
             };
+            let (diff_count_label, diff_summary) = e
+                .original_text
+                .as_deref()
+                .map(|orig| summarize_proofread_diff(orig, &e.text))
+                .unwrap_or_default();
             HistoryRowItem {
                 ts_key: format!("{:.6}", e.ts).into(),
                 timestamp_text: format_timestamp_local(e.ts).into(),
                 meta_text: meta_parts.join("  ·  ").into(),
                 text: e.text.clone().into(),
                 original_text: e.original_text.clone().unwrap_or_default().into(),
+                diff_count_label: diff_count_label.into(),
+                diff_summary: diff_summary.into(),
                 audio_path: e.audio_path.clone().unwrap_or_default().into(),
                 source_file: e.source_file.clone().unwrap_or_default().into(),
                 paste_failed: e.paste_failed,
@@ -1491,17 +1686,160 @@ pub fn ordered_languages_with_favorites(
 }
 
 /// Canonical speech model order for the Transcribe tab Model selector dropdown.
-pub const TRANSCRIBE_MODEL_KEYS: [&str; 9] = [
+pub const TRANSCRIBE_MODEL_KEYS: [&str; 10] = [
     "medium.en",
     "large-v3",
     "large-v3-turbo-q5",
     "large-v3-turbo",
     "parakeet-tdt-v2",
+    "parakeet-110m-en",
     "parakeet-tdt-v3",
     "moonshine-base.en",
     "small.en-q5",
     "small-q5",
 ];
+
+/// Resolve the clean 2-tier (`Light` / `High quality`) quality options for the Audio tab given
+/// the selected audio language (`"auto"` or any of the 32 curated codes) and GPU/CPU mode.
+#[must_use]
+pub fn transcribe_quality_options(
+    lang_code: &str,
+    use_gpu: bool,
+) -> Vec<crate::language_tab::DesktopQualityOption> {
+    if lang_code.trim().eq_ignore_ascii_case("auto") {
+        let specs: &[(&str, crate::language_tab::DictationQuality, &str)] = if use_gpu {
+            &[
+                (
+                    "large-v3-turbo-q5",
+                    crate::language_tab::DictationQuality::Light,
+                    "Fast everyday",
+                ),
+                (
+                    "large-v3",
+                    crate::language_tab::DictationQuality::High,
+                    "Most accurate",
+                ),
+            ]
+        } else {
+            &[
+                (
+                    "small-q5",
+                    crate::language_tab::DictationQuality::Light,
+                    "Small download",
+                ),
+                (
+                    "large-v3-turbo-q5",
+                    crate::language_tab::DictationQuality::High,
+                    "Most accurate",
+                ),
+            ]
+        };
+        return specs
+            .iter()
+            .map(|&(model_key, quality, description)| {
+                let size_mb = model_info(model_key).map(|m| m.size_mb).unwrap_or(0);
+                crate::language_tab::DesktopQualityOption {
+                    quality,
+                    model_key,
+                    description,
+                    size_mb,
+                }
+            })
+            .collect();
+    }
+    crate::language_tab::quality_options_for_language_and_hardware(lang_code, use_gpu)
+}
+
+/// Build clean `Light` / `High quality` dropdown labels for the Audio tab given the selected
+/// language, hardware mode, and cached model keys (never raw model names like `"Flash Euro"`).
+#[must_use]
+pub fn build_transcribe_model_options_for_language(
+    lang_code: &str,
+    use_gpu: bool,
+    cached_keys: &[&str],
+) -> Vec<String> {
+    transcribe_quality_options(lang_code, use_gpu)
+        .into_iter()
+        .map(|opt| {
+            let title = opt.quality.title();
+            if cached_keys.contains(&opt.model_key) {
+                title.to_owned()
+            } else {
+                format!("{title} (Download)")
+            }
+        })
+        .collect()
+}
+
+/// Resolve the active Quality dropdown index (`0` = Light or single card, `1` = High quality)
+/// for the Audio tab.
+#[must_use]
+pub fn transcribe_model_index_for_language(
+    lang_code: &str,
+    use_gpu: bool,
+    stored_quality: &str,
+    active_model_key: &str,
+) -> i32 {
+    let opts = transcribe_quality_options(lang_code, use_gpu);
+    if opts.is_empty() {
+        return 0;
+    }
+    if let Some(pos) = opts.iter().position(|o| o.model_key == active_model_key) {
+        return pos as i32;
+    }
+    if let Some(q) = crate::language_tab::DictationQuality::parse(stored_quality)
+        && let Some(pos) = opts.iter().position(|o| o.quality == q)
+    {
+        return pos as i32;
+    }
+    (opts.len() - 1) as i32
+}
+
+/// Resolve the underlying speech model key from the Audio tab Quality dropdown index.
+#[must_use]
+pub fn transcribe_model_key_for_language(
+    lang_code: &str,
+    use_gpu: bool,
+    quality_idx: i32,
+) -> &'static str {
+    let opts = transcribe_quality_options(lang_code, use_gpu);
+    let idx = (quality_idx.max(0) as usize).min(opts.len().saturating_sub(1));
+    opts.get(idx).map(|o| o.model_key).unwrap_or("large-v3-turbo-q5")
+}
+
+/// Default Audio tab Language dropdown index matching the user's active dictation language
+/// (`"Auto-detect"` remains available at index `0`).
+#[must_use]
+pub fn default_transcribe_language_index_for_lang(active_lang: &str, favorites: &[String]) -> i32 {
+    let norm = active_lang.trim().to_ascii_lowercase();
+    if norm.is_empty() || norm == "auto" {
+        return 0;
+    }
+    language_index_for_code_with_favorites(&norm, favorites) + 1
+}
+
+/// Calm inline note shown on the Audio tab only when the chosen Quality tier is not downloaded yet.
+#[must_use]
+pub fn transcribe_language_hint_for_quality(
+    lang_code: &str,
+    use_gpu: bool,
+    quality_idx: i32,
+    cached_keys: &[&str],
+) -> String {
+    let opts = transcribe_quality_options(lang_code, use_gpu);
+    let idx = (quality_idx.max(0) as usize).min(opts.len().saturating_sub(1));
+    let Some(opt) = opts.get(idx) else {
+        return String::new();
+    };
+    if cached_keys.contains(&opt.model_key) {
+        return String::new();
+    }
+    let size = model_size_label(opt.size_mb);
+    format!(
+        "{} ({size}) isn't downloaded yet. Pick it from the Quality menu or Language tab to download.",
+        opt.quality.title()
+    )
+}
 
 /// Build dropdown labels for the Transcribe tab Speech Model picker, appending `(Download)` only
 /// on models not yet downloaded locally.
@@ -1582,7 +1920,7 @@ pub fn transcribe_language_hint(model_key: &str, lang_code: &str) -> String {
         {
             let name = supported_language_name(lang_code).unwrap_or(lang_code);
             return format!(
-                "European Turbo supports 13 European languages (not {name}). Pick Global Ultra or Global Balanced."
+                "European Turbo supports 16 European languages (not {name}). Pick Global Ultra or Global Balanced."
             );
         }
         return String::new();
@@ -1590,7 +1928,7 @@ pub fn transcribe_language_hint(model_key: &str, lang_code: &str) -> String {
     let model_name = model_short_name(model_key);
     if lang_code.eq_ignore_ascii_case("auto") {
         format!(
-            "{model_name} is English-only. Pick Global Ultra or Global Balanced to auto-detect all 21 languages."
+            "{model_name} is English-only. Pick Global Ultra or Global Balanced to auto-detect all 32 languages."
         )
     } else if !lang_code.eq_ignore_ascii_case("en") {
         let name = supported_language_name(lang_code).unwrap_or(lang_code);
@@ -1646,76 +1984,35 @@ pub fn onboarding_model_copy_for_key(model_key: &str) -> (String, String) {
     (summary, url)
 }
 
-/// Build curated light-to-heavy model choices for Onboarding Step 4 tailored to language & real PC specs.
+/// Build curated `Light` / `High quality` model choices for Onboarding Step 4 tailored to
+/// all 32 supported languages & real PC specs.
 pub fn build_onboarding_model_options_for_specs(
     specs: HardwareSpecs,
     lang: &str,
     selected_key: &str,
     cached_keys: &[&str],
 ) -> Vec<OnboardingModelOption> {
-    let recommended = recommend_model_for_specs(specs, lang);
     let use_gpu = specs.hardware_class() == HardwareClass::Gpu;
-    let is_parakeet_eu = is_parakeet_v3_language(lang);
-    let picks: Vec<(&str, &str)> = if lang == "en" {
-        if use_gpu {
-            vec![
-                ("moonshine-base.en", "Fast light English on any CPU (~336ms)"),
-                ("small.en-q5", "Compact 181 MB Whisper English for 2 GB GPUs"),
-                ("large-v3-turbo-q5", "Fast GPU pick across 21 languages (547 MB)"),
-                ("medium.en", "Full 24-layer English studio accuracy (1.5 GB)"),
-            ]
-        } else {
-            vec![
-                ("moonshine-base.en", "Fast & light English on any CPU (~336ms)"),
-                ("small.en-q5", "Compact 181 MB Whisper English"),
-                ("parakeet-tdt-v2", "Best CPU speed & accuracy (~480ms)"),
-            ]
-        }
-    } else if use_gpu {
-        if is_parakeet_eu {
-            vec![
-                ("small-q5", "Compact 181 MB Whisper for 2 GB GPUs or CPU"),
-                ("parakeet-tdt-v3", "Fast ~700ms CPU engine (13 European languages)"),
-                ("large-v3-turbo-q5", "Primary GPU pick: top 21-language accuracy"),
-                ("large-v3", "Flagship 32-layer studio accuracy (2.9 GB)"),
-            ]
-        } else {
-            vec![
-                ("small-q5", "Compact 181 MB Whisper for 2 GB GPUs or CPU"),
-                ("large-v3-turbo-q5", "Primary GPU pick: top 21-language accuracy"),
-                ("large-v3-turbo", "Full-precision 1.5 GB weights for 6 GB+ GPUs"),
-                ("large-v3", "Flagship 32-layer studio accuracy (2.9 GB)"),
-            ]
-        }
-    } else if is_parakeet_eu {
-        vec![
-            ("small-q5", "Compact 181 MB Whisper across 21 languages"),
-            ("parakeet-tdt-v3", "Blazing ~700ms CPU speed (13 European languages)"),
-            ("large-v3-turbo-q5", "Highest accuracy (best with a dedicated GPU)"),
-        ]
-    } else {
-        vec![
-            ("small-q5", "Compact 181 MB Whisper on CPU"),
-            ("large-v3-turbo-q5", "Highest accuracy (best with a dedicated GPU)"),
-        ]
-    };
+    let opts = crate::language_tab::quality_options_for_language_and_hardware(lang, use_gpu);
+    let recommended = crate::language_tab::chosen_speech_option(lang, "", "", specs, use_gpu)
+        .map(|o| o.model_key)
+        .unwrap_or_else(|| recommend_model_for_specs(specs, lang));
 
-    let active_key = if picks.iter().any(|(k, _)| *k == selected_key) {
+    let active_key = if opts.iter().any(|o| o.model_key == selected_key) {
         selected_key
     } else {
         recommended
     };
 
-    picks
-        .iter()
-        .filter_map(|&(key, tagline)| {
-            let info = model_info(key)?;
+    opts.iter()
+        .filter_map(|opt| {
+            let info = model_info(opt.model_key)?;
             let hw_warn = speech_model_suitability_warning(info.key, lang, specs, use_gpu);
             Some(OnboardingModelOption {
                 key: info.key.into(),
-                name: model_short_name(info.key).into(),
+                name: opt.quality.title().into(),
                 size_label: model_size_label(info.size_mb).into(),
-                tagline: tagline.into(),
+                tagline: format!("{} · {}", opt.description, model_tagline(info.key)).into(),
                 browse_url: info.browse_url().into(),
                 is_recommended: info.key == recommended,
                 is_selected: info.key == active_key,
@@ -2067,12 +2364,12 @@ pub fn format_active_engine_display(
     let drv = gpu_driver_label();
     if using_gpu {
         if let Some(name) = gpu_name.filter(|n| !n.trim().is_empty()) {
-            format!("GPU ({drv}: {}) · whisper.cpp 1.8.4", name.trim())
+            format!("GPU ({drv}: {}) · whisper.cpp 1.9.6", name.trim())
         } else {
-            format!("GPU ({drv}) · whisper.cpp 1.8.4")
+            format!("GPU ({drv}) · whisper.cpp 1.9.6")
         }
     } else {
-        format!("CPU ({cpu_threads} threads) · whisper.cpp 1.8.4")
+        format!("CPU ({cpu_threads} threads) · whisper.cpp 1.9.6")
     }
 }
 
@@ -2196,14 +2493,26 @@ pub fn apply_settings_to_window_with_specs(
             .map(slint::SharedString::from)
             .collect::<Vec<_>>(),
     )));
+    let use_gpu = effective_uses_gpu(&settings.engine_backend, specs);
     let default_tr_idx =
-        default_transcribe_language_index(&settings.model_size, &settings.favorite_languages);
+        default_transcribe_language_index_for_lang(&settings.language, &settings.favorite_languages);
     let default_tr_code =
         transcribe_language_code_for_index(default_tr_idx, &settings.favorite_languages);
     window.set_transcribe_language_index(default_tr_idx);
-    window.set_transcribe_language_hint(
-        transcribe_language_hint(&settings.model_size, default_tr_code).into(),
+    window.set_transcribe_model_options(ModelRc::new(VecModel::from(
+        build_transcribe_model_options_for_language(default_tr_code, use_gpu, &[])
+            .into_iter()
+            .map(slint::SharedString::from)
+            .collect::<Vec<_>>(),
+    )));
+    let default_tr_model_idx = transcribe_model_index_for_language(
+        default_tr_code,
+        use_gpu,
+        &settings.dictation_quality,
+        &settings.model_size,
     );
+    window.set_transcribe_model_index(default_tr_model_idx);
+    window.set_transcribe_language_hint(String::new().into());
     window.set_language_index(language_index_for_code_with_favorites(
         &settings.language,
         &settings.favorite_languages,
@@ -2219,6 +2528,10 @@ pub fn apply_settings_to_window_with_specs(
     window.set_format_cleanup(settings.format_cleanup);
     window.set_proofread_enabled(settings.proofread_enabled);
     window.set_proofread_mode_index(proofread_mode_index(&settings.proofread_mode));
+    window.set_proofread_keep_tone(settings.proofread_keep_tone);
+    window.set_proofread_trim_fillers(settings.proofread_trim_fillers);
+    window.set_proofread_fix_corrections(settings.proofread_fix_corrections);
+    window.set_proofread_instructions(settings.proofread_instructions.clone().into());
     window.set_proofread_status_text(
         proofread_status_text(
             settings.proofread_enabled,
@@ -2367,7 +2680,7 @@ mod tests {
                 "en",
                 None,
                 "large-v3-turbo-q5",
-                "large-v3-turbo-q5",
+                "parakeet-110m-en",
             ),
             (
                 HardwareSpecs {
@@ -2391,9 +2704,9 @@ mod tests {
                     total_ram_mb: Some(4096),
                 },
                 "en",
-                Some("moonshine-base.en"),
+                Some("parakeet-110m-en"),
                 "small-q5",
-                "moonshine-base.en",
+                "parakeet-110m-en",
             ),
         ];
 
@@ -2410,8 +2723,8 @@ mod tests {
                 lang,
             );
             let (gpu_cards, cpu_cards) = split_model_cards(cards);
-            assert_eq!(gpu_cards.len(), 4);
-            assert_eq!(cpu_cards.len(), 5);
+            assert_eq!(gpu_cards.len(), 8);
+            assert_eq!(cpu_cards.len(), 11);
             let all_cards: Vec<_> = gpu_cards.iter().chain(cpu_cards.iter()).collect();
             let rec_en: Vec<_> = all_cards
                 .iter()
@@ -2578,9 +2891,9 @@ mod tests {
         assert_eq!(cpu_multi.current_index, 1);
         assert!(cpu_multi.options[1].is_recommended);
 
-        // Non-European language on CPU recommends Small Q5 cleanly and hides Parakeet v3.
-        let cpu_ja = build_quality_picker_state_for_engine(
-            "ja",
+        // Non-European Whisper language (`zh`) on CPU recommends Small Q5 cleanly and hides Parakeet v3.
+        let cpu_zh = build_quality_picker_state_for_engine(
+            "zh",
             "small-q5",
             &["small-q5"],
             None,
@@ -2591,9 +2904,9 @@ mod tests {
             cpu_only,
             "auto",
         );
-        assert_eq!(cpu_ja.options.len(), 2);
-        assert_eq!(cpu_ja.current_index, 0);
-        assert!(cpu_ja.options[0].is_recommended);
+        assert_eq!(cpu_zh.options.len(), 2);
+        assert_eq!(cpu_zh.current_index, 0);
+        assert!(cpu_zh.options[0].is_recommended);
 
         // Active download highlights the tier being downloaded and sets `is_downloading` on that option.
         let dl_state = build_quality_picker_state(
@@ -2660,7 +2973,7 @@ mod tests {
         assert_eq!(q4.download_detail.as_str(), "Downloading 35%");
 
         let status = proofread_status_text(true, "qwen3-1.7b", &["qwen3-1.7b"], None, "", None);
-        assert!(status.contains("Smart Fix"));
+        assert!(status.contains("Smart"));
 
         let entries = vec![TranscriptEntry {
             ts: 1_700_000_000.0,
@@ -2691,16 +3004,20 @@ mod tests {
         assert!(en_tip.is_empty());
 
         let (eu_lbl, eu_tip) = model_languages_meta("parakeet-tdt-v3");
-        assert_eq!(eu_lbl, "13 EU langs");
+        assert_eq!(eu_lbl, "16 EU langs");
         assert!(eu_tip.contains("Bulgarian"));
+        assert!(eu_tip.contains("Czech"));
+        assert!(eu_tip.contains("Croatian"));
+        assert!(eu_tip.contains("Romanian"));
         assert!(eu_tip.contains("German"));
         assert!(!eu_tip.contains("Arabic"));
 
         let (all_lbl, all_tip) = model_languages_meta("large-v3-turbo-q5");
-        assert_eq!(all_lbl, "21 langs");
+        assert_eq!(all_lbl, "32 langs");
         assert!(all_tip.contains("Arabic"));
         assert!(all_tip.contains("Japanese"));
-        assert!(all_tip.contains("Bulgarian"));
+        assert!(all_tip.contains("Macedonian"));
+        assert!(all_tip.contains("Serbian"));
 
         let gpu = HardwareSpecs::from_class(HardwareClass::Gpu);
         let cards = build_model_cards_for_specs(
@@ -2714,7 +3031,7 @@ mod tests {
             gpu,
             "ar",
         );
-        assert_eq!(cards.len(), 9);
+        assert_eq!(cards.len(), 19);
         for c in &cards {
             assert!(!c.source_model.is_empty(), "missing source_model for {}", c.key);
             assert!(
@@ -2731,7 +3048,7 @@ mod tests {
             );
         }
 
-        // Matches current language ("ar"): hides English-only (4) and Parakeet v3 (1) -> leaves 4 global models
+        // Matches current language ("ar"): hides English-only (5) and Parakeet v3 (1) -> leaves 13 non-EN/non-v3 models
         let match_ar = filter_speech_model_cards(
             cards.clone(),
             SpeechModelFilter {
@@ -2740,10 +3057,10 @@ mod tests {
             },
             "ar",
         );
-        assert_eq!(match_ar.len(), 4);
+        assert_eq!(match_ar.len(), 13);
         assert!(match_ar.iter().all(|c| !c.is_english_only && c.key != "parakeet-tdt-v3"));
 
-        // Compatible only on GPU + Arabic: hides Small Q5 (weak Arabic warning), English-only, Parakeet v3 -> 3 GPU models
+        // Compatible only on GPU + Arabic: keeps only the 5 verified Arabic models (3 Whisper GPU + Cohere Nano + Arabic FastConformer)
         let compat_ar = filter_speech_model_cards(
             cards.clone(),
             SpeechModelFilter {
@@ -2752,7 +3069,7 @@ mod tests {
             },
             "ar",
         );
-        assert_eq!(compat_ar.len(), 3);
+        assert_eq!(compat_ar.len(), 5);
 
         // Multi-check Quality (Balanced + Compact) + Downloaded only -> leaves cached Global Balanced & Global Mini
         let multi = filter_speech_model_cards(
@@ -2858,5 +3175,42 @@ mod tests {
         assert_eq!(by_quality[1].0, "BALANCED");
         assert_eq!(by_quality[2].0, "FAST");
         assert_eq!(by_quality[3].0, "COMPACT");
+    }
+
+    #[test]
+    fn proofread_diff_and_audio_light_hq_options_work() {
+        let (cnt, summary) = summarize_proofread_diff(
+            "I think the textbook blur is working good and the AI mates piece is weird.",
+            "I think the text box blur is working well, and the AI makes piece is weird.",
+        );
+        assert_eq!(cnt, "3 edits");
+        assert!(summary.contains("\"textbook\" -> \"text box\""));
+        assert!(summary.contains("\"good\" -> \"well,\""));
+        assert!(summary.contains("\"mates\" -> \"makes\""));
+
+        let (fmt_cnt, fmt_sum) = summarize_proofread_diff("hello world", "Hello, world.");
+        assert_eq!(fmt_cnt, "Formatting");
+        assert!(fmt_sum.contains("Punctuation"));
+
+        // Audio Quality dropdown uses clean Light / High quality tiers (no raw model names).
+        let en_opts =
+            build_transcribe_model_options_for_language("en", true, &["medium.en"]);
+        assert_eq!(en_opts, vec!["Light (Download)", "High quality"]);
+        assert_eq!(
+            transcribe_model_key_for_language("en", true, 0),
+            "parakeet-110m-en"
+        );
+        assert_eq!(transcribe_model_key_for_language("en", true, 1), "medium.en");
+
+        let mk_opts = build_transcribe_model_options_for_language("mk", true, &[]);
+        assert_eq!(mk_opts, vec!["High quality (Download)"]);
+        assert_eq!(
+            transcribe_model_key_for_language("mk", true, 0),
+            "buzzasr-macedonian-q5"
+        );
+
+        let auto_opts =
+            build_transcribe_model_options_for_language("auto", true, &["large-v3-turbo-q5"]);
+        assert_eq!(auto_opts, vec!["Light", "High quality (Download)"]);
     }
 }

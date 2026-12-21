@@ -219,6 +219,15 @@ impl std::fmt::Debug for DictationCoordinator {
     }
 }
 
+/// Outcome of running post-transcription AI Proofread on an existing history/audio entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProofreadEntryOutcome {
+    /// Entry was updated with proofread text and its verbatim original was preserved.
+    Updated,
+    /// Proofreader ran successfully and found no meaningful changes to make.
+    AlreadyClean,
+}
+
 impl DictationCoordinator {
     pub fn new(
         settings: Settings,
@@ -287,15 +296,21 @@ impl DictationCoordinator {
     }
 
     /// Decode an external audio file (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`) or a saved Eqho
-    /// voice recording, transcribe it offline with the active Speech model + Language + optional
-    /// Local AI Proofread, append the result to History, and return the saved [`TranscriptEntry`].
+    /// voice recording, transcribe it offline, append the verbatim result to History, and return
+    /// the saved [`TranscriptEntry`]. AI Proofread is triggered post-transcription on demand.
     pub fn transcribe_audio_file(
         &self,
         path: &Path,
         existing_recording_rel: Option<&str>,
         on_progress: impl FnMut(&str),
     ) -> Result<TranscriptEntry, String> {
-        self.transcribe_audio_file_with_language(path, existing_recording_rel, None, on_progress)
+        self.transcribe_audio_file_with_options(
+            path,
+            existing_recording_rel,
+            None,
+            None,
+            on_progress,
+        )
     }
 
     /// Same as [`Self::transcribe_audio_file`], with an optional `language_override` such as
@@ -305,6 +320,26 @@ impl DictationCoordinator {
         path: &Path,
         existing_recording_rel: Option<&str>,
         language_override: Option<&str>,
+        on_progress: impl FnMut(&str),
+    ) -> Result<TranscriptEntry, String> {
+        self.transcribe_audio_file_with_options(
+            path,
+            existing_recording_rel,
+            language_override,
+            None,
+            on_progress,
+        )
+    }
+
+    /// Same as [`Self::transcribe_audio_file`], with optional `language_override` and
+    /// `model_override` so the Audio tab can use the exact Light / High quality model chosen
+    /// for a file's language without overwriting live dictation settings.
+    pub fn transcribe_audio_file_with_options(
+        &self,
+        path: &Path,
+        existing_recording_rel: Option<&str>,
+        language_override: Option<&str>,
+        model_override: Option<&str>,
         mut on_progress: impl FnMut(&str),
     ) -> Result<TranscriptEntry, String> {
         if self.is_running() || self.is_finishing() {
@@ -316,7 +351,10 @@ impl DictationCoordinator {
             return Err("Audio file is empty.".to_owned());
         }
         let duration_s = samples.len() as f64 / SAMPLE_RATE as f64;
-        let settings = lock_unpoisoned(&self.inner.settings).clone();
+        let mut settings = lock_unpoisoned(&self.inner.settings).clone();
+        if let Some(mk) = model_override.map(str::trim).filter(|s| !s.is_empty()) {
+            settings.model_size = mk.to_owned();
+        }
 
         on_progress("Loading speech model…");
         self.inner.ensure_model_loaded(&settings)?;
@@ -420,29 +458,9 @@ impl DictationCoordinator {
         };
         effective_settings.language = effective_lang.clone();
 
-        let (final_text, original_text) = if effective_settings.proofread_enabled {
-            on_progress("Proofreading…");
-            let polished = self.inner.try_proofread_with_progress(
-                &raw_text,
-                &effective_settings,
-                |idx, total| {
-                    if total > 1 {
-                        on_progress(&format!("Proofreading ({idx} / {total})…"));
-                    } else {
-                        on_progress("Proofreading…");
-                    }
-                },
-            );
-            if let Some(polished) = polished
-                && eqho_core::proofread::has_meaningful_change(&raw_text, &polished)
-            {
-                (polished, Some(raw_text.clone()))
-            } else {
-                (raw_text, None)
-            }
-        } else {
-            (raw_text, None)
-        };
+        // Audio-file transcriptions always land verbatim first; AI Proofread is offered
+        // directly on the completed transcript with side-by-side comparison.
+        let final_text = apply_output_script(&raw_text, &effective_settings);
 
         let source_name = path
             .file_name()
@@ -459,7 +477,7 @@ impl DictationCoordinator {
                 &effective_settings.model_size,
                 &effective_lang,
                 false,
-                original_text.as_deref(),
+                None,
                 existing_recording_rel,
                 source_name,
             )
@@ -467,6 +485,62 @@ impl DictationCoordinator {
             .ok_or_else(|| "No speech detected in audio file.".to_owned())?;
         self.inner.ui.on_history_changed();
         Ok(entry)
+    }
+
+    /// Run local offline AI Proofread on an already-saved History / Audio transcript identified
+    /// by `ts_key`. Preserves the verbatim original in `original_text` so the UI can show a
+    /// side-by-side comparison of every edit made.
+    pub fn proofread_history_entry(
+        &self,
+        ts_key: &str,
+        mut on_progress: impl FnMut(&str),
+    ) -> Result<ProofreadEntryOutcome, String> {
+        let entry = self
+            .inner
+            .history
+            .find_active_by_key(ts_key)
+            .ok_or_else(|| "Transcript entry not found.".to_owned())?;
+        let source_text = entry
+            .original_text
+            .as_deref()
+            .unwrap_or(&entry.text)
+            .trim()
+            .to_owned();
+        if source_text.is_empty() {
+            return Ok(ProofreadEntryOutcome::AlreadyClean);
+        }
+
+        let mut effective_settings = lock_unpoisoned(&self.inner.settings).clone();
+        if !entry.lang.trim().is_empty() && entry.lang != "auto" {
+            effective_settings.language = entry.lang.clone();
+        }
+        on_progress("Proofreading…");
+        let polished = self.inner.try_proofread_result(
+            &source_text,
+            &effective_settings,
+            |idx, total| {
+                if total > 1 {
+                    on_progress(&format!("Proofreading ({idx} / {total})…"));
+                } else {
+                    on_progress("Proofreading…");
+                }
+            },
+        )?;
+        let final_text = apply_output_script(&polished, &effective_settings);
+        if !eqho_core::proofread::has_meaningful_change(&source_text, &final_text) {
+            return Ok(ProofreadEntryOutcome::AlreadyClean);
+        }
+        let changed = self
+            .inner
+            .history
+            .apply_proofread_by_key(ts_key, &final_text)
+            .map_err(|e| format!("Failed to save proofread transcript: {e}"))?;
+        if changed {
+            self.inner.ui.on_history_changed();
+            Ok(ProofreadEntryOutcome::Updated)
+        } else {
+            Ok(ProofreadEntryOutcome::AlreadyClean)
+        }
     }
 
     pub fn is_dictation_suspended(&self) -> bool {
@@ -1292,7 +1366,8 @@ impl CoordinatorInner {
                 let finishing = st.finishing;
                 drop(st);
                 if !finishing {
-                    self.ui.update_overlay_text(&display);
+                    let converted = apply_output_script(&display, settings);
+                    self.ui.update_overlay_text(&converted);
                 }
                 return;
             }
@@ -1319,7 +1394,7 @@ impl CoordinatorInner {
         // In Live mode, skip LLM proofreading on ultra-short 1-3 word pause fragments (which
         // lack context and can mis-guess partial words like "A bit pluish." -> "Plush").
         let live_phrase_long_enough = raw_cleaned.split_whitespace().count() >= 4;
-        let (cleaned, phrase_proofread_ran, phrase_proofread_changed) =
+        let (cleaned_native, phrase_proofread_ran, phrase_proofread_changed) =
             if settings.proofread_enabled && live_phrase_long_enough {
                 if let Some(polished) = self.try_proofread(&raw_cleaned, settings) {
                     if eqho_core::proofread::has_meaningful_change(&raw_cleaned, &polished) {
@@ -1333,6 +1408,8 @@ impl CoordinatorInner {
             } else {
                 (raw_cleaned.clone(), false, false)
             };
+        let cleaned = apply_output_script(&cleaned_native, settings);
+        let raw_cleaned = apply_output_script(&raw_cleaned, settings);
 
         let chunk_to_inject = prefix_for_continuation(&prior_committed, &cleaned);
         let original_chunk = prefix_for_continuation(&prior_original, &raw_cleaned);
@@ -1668,7 +1745,7 @@ impl CoordinatorInner {
         // Optional local AI Proofread pass on finalized batch text (falls back seamlessly to
         // `raw_pending_formatted` on any error, timeout, missing model, or guardrail rejection).
         let mut proofread_ran = live_proofread_ran;
-        let (pending_formatted, proofread_original_pending) =
+        let (pending_native, proofread_original_native) =
             if settings.proofread_enabled && !raw_pending_formatted.is_empty() {
                 self.ui.update_overlay_text(PROOFREADING_TEXT);
                 if let Some(polished) = self.try_proofread(&raw_pending_formatted, &settings) {
@@ -1687,6 +1764,10 @@ impl CoordinatorInner {
             } else {
                 (raw_pending_formatted, None)
             };
+        let pending_formatted = apply_output_script(&pending_native, &settings);
+        let proofread_original_pending = proofread_original_native
+            .as_deref()
+            .map(|orig| apply_output_script(orig, &settings));
 
         let pending_chunk = if pending_formatted.is_empty() {
             String::new()
@@ -1911,7 +1992,7 @@ impl CoordinatorInner {
         }
     }
 
-    fn notify_proofread_failure_once(&self, err: &ModelHostError) {
+    fn notify_proofread_failure_once(&self, err: &str) {
         let should_notify = {
             let mut st = lock_unpoisoned(&self.state);
             if st.proofread_error_notified {
@@ -1929,49 +2010,58 @@ impl CoordinatorInner {
     }
 
     fn try_proofread(&self, raw_text: &str, settings: &Settings) -> Option<String> {
-        self.try_proofread_with_progress(raw_text, settings, |_, _| {})
+        match self.try_proofread_result(raw_text, settings, |_, _| {}) {
+            Ok(out) => Some(out),
+            Err(err) => {
+                self.notify_proofread_failure_once(&err);
+                None
+            }
+        }
     }
 
-    fn try_proofread_with_progress(
+    fn try_proofread_result(
         &self,
         raw_text: &str,
         settings: &Settings,
         mut on_chunk: impl FnMut(usize, usize),
-    ) -> Option<String> {
+    ) -> Result<String, String> {
         let chunks = eqho_core::proofread::split_text_for_proofread(
             raw_text,
             eqho_core::proofread::PROOFREAD_CHUNK_MAX_CHARS,
         );
         if chunks.is_empty() {
-            return None;
+            return Ok(raw_text.to_owned());
         }
         let use_gpu = has_discrete_gpu(self.platform.as_ref(), &settings.engine_backend);
         let model_dir = settings.resolve_model_dir();
         let threads = default_threads();
         {
             let mut backend = lock_unpoisoned(&self.proofread);
-            if let Err(err) =
-                backend.ensure_loaded(&settings.proofread_model, &model_dir, use_gpu, threads)
-            {
-                drop(backend);
-                self.notify_proofread_failure_once(&err);
-                return None;
-            }
+            backend
+                .ensure_loaded(&settings.proofread_model, &model_dir, use_gpu, threads)
+                .map_err(|err| err.to_string())?;
         }
 
+        let pr_options = eqho_core::proofread::ProofreadOptions {
+            keep_tone: settings.proofread_keep_tone,
+            trim_fillers: settings.proofread_trim_fillers,
+            fix_corrections: settings.proofread_fix_corrections,
+            custom_instructions: settings.proofread_instructions.clone(),
+        };
         let total = chunks.len();
         let mut polished_parts = Vec::with_capacity(total);
         let mut any_succeeded = false;
-        let mut had_error = false;
+        let mut last_err: Option<String> = None;
         for (idx, chunk) in chunks.iter().enumerate() {
             on_chunk(idx + 1, total);
             let res = {
                 let mut backend = lock_unpoisoned(&self.proofread);
-                backend.proofread(
+                backend.proofread_with_options(
                     chunk,
                     &settings.proofread_mode,
                     &settings.language,
                     &settings.initial_prompt,
+                    &pr_options,
                 )
             };
             match res {
@@ -1984,19 +2074,21 @@ impl CoordinatorInner {
                     }
                 }
                 Err(err) => {
-                    had_error = true;
-                    self.notify_proofread_failure_once(&err);
+                    last_err = Some(err.to_string());
                     polished_parts.push(chunk.clone());
                 }
             }
         }
-        if !had_error {
+        if last_err.is_none() {
             lock_unpoisoned(&self.state).proofread_error_notified = false;
         }
         if !any_succeeded {
-            return None;
+            if let Some(err) = last_err {
+                return Err(err);
+            }
+            return Ok(raw_text.to_owned());
         }
-        Some(polished_parts.join(" "))
+        Ok(polished_parts.join(" "))
     }
 
     fn ensure_model_loaded(&self, settings: &Settings) -> Result<ModelInfo, String> {
@@ -2303,6 +2395,14 @@ impl CoordinatorInner {
         let st = lock_unpoisoned(&self.state);
         st.active_session == sid
     }
+}
+
+fn apply_output_script(text: &str, settings: &Settings) -> String {
+    let script_id = eqho_core::script::resolve_script_for_language(
+        &settings.language,
+        &settings.language_scripts,
+    );
+    eqho_core::script::convert_script(text, &settings.language, script_id)
 }
 
 fn format_phrase_parts(parts: &[String], settings: &Settings) -> String {

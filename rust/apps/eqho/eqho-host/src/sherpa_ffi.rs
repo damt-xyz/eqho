@@ -1,6 +1,6 @@
-//! Dynamic `sherpa-onnx` (`v2.0.3`) C ABI bindings via `libloading`.
+//! Dynamic `sherpa-onnx` (post-`v2.0.4`, commit `bf08db5e63`) C ABI bindings via `libloading`.
 //!
-//! Struct layouts and function signatures match `rust/vendor/sherpa-onnx-v2.0.3/c-api.h` verbatim.
+//! Struct layouts and function signatures match `rust/vendor/sherpa-onnx-v2.0.5-dev/c-api.h` verbatim.
 //! `sherpa-onnx-c-api.dll` / `libsherpa-onnx-c-api.so` / `libsherpa-onnx-c-api.dylib` and its
 //! co-located `onnxruntime` library are loaded from an isolated `onnx/` directory so they never
 //! collide with `whisper.cpp` or `llama.cpp`.
@@ -9,9 +9,7 @@ use std::ffi::{CStr, CString, c_char};
 #[cfg(unix)]
 use std::ffi::c_int;
 use std::fmt;
-use std::path::Path;
-#[cfg(unix)]
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::ptr::null;
 
 use eqho_core::modelstore::ModelEngine;
@@ -198,6 +196,18 @@ struct SherpaOnnxOfflineCohereTranscribeModelConfig {
 
 #[repr(C)]
 #[derive(Clone, Copy)]
+struct SherpaOnnxOfflineW2vBertCtcModelConfig {
+    model: *const c_char,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
+struct SherpaOnnxKaldiModelConfig {
+    model_dir: *const c_char,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy)]
 struct SherpaOnnxOfflineModelConfig {
     transducer: SherpaOnnxOfflineTransducerModelConfig,
     paraformer: SherpaOnnxOfflineParaformerModelConfig,
@@ -225,6 +235,8 @@ struct SherpaOnnxOfflineModelConfig {
     fire_red_asr_ctc: SherpaOnnxOfflineFireRedAsrCtcModelConfig,
     qwen3_asr: SherpaOnnxOfflineQwen3ASRModelConfig,
     cohere_transcribe: SherpaOnnxOfflineCohereTranscribeModelConfig,
+    w2v_bert_ctc: SherpaOnnxOfflineW2vBertCtcModelConfig,
+    kaldi: SherpaOnnxKaldiModelConfig,
 }
 
 #[repr(C)]
@@ -286,10 +298,19 @@ struct SherpaApi {
     create_offline_recognizer: unsafe extern "C" fn(
         *const SherpaOnnxOfflineRecognizerConfig,
     ) -> *const SherpaOnnxOfflineRecognizer,
+    set_offline_recognizer_config: unsafe extern "C" fn(
+        *const SherpaOnnxOfflineRecognizer,
+        *const SherpaOnnxOfflineRecognizerConfig,
+    ),
     destroy_offline_recognizer: unsafe extern "C" fn(*const SherpaOnnxOfflineRecognizer),
     create_offline_stream: unsafe extern "C" fn(
         *const SherpaOnnxOfflineRecognizer,
     ) -> *const SherpaOnnxOfflineStream,
+    set_offline_stream_option: unsafe extern "C" fn(
+        *const SherpaOnnxOfflineStream,
+        *const c_char,
+        *const c_char,
+    ),
     destroy_offline_stream: unsafe extern "C" fn(*const SherpaOnnxOfflineStream),
     accept_waveform_offline: unsafe extern "C" fn(
         *const SherpaOnnxOfflineStream,
@@ -425,7 +446,7 @@ impl SherpaApi {
             Ok(*sym)
         }
 
-        // SAFETY: All signatures match `rust/vendor/sherpa-onnx-v2.0.3/c-api.h`.
+        // SAFETY: All signatures match `rust/vendor/sherpa-onnx-v2.0.5-dev/c-api.h`.
         unsafe {
             Ok(Self {
                 get_version_str: load_sym(
@@ -438,6 +459,11 @@ impl SherpaApi {
                     "SherpaOnnxCreateOfflineRecognizer",
                     b"SherpaOnnxCreateOfflineRecognizer\0",
                 )?,
+                set_offline_recognizer_config: load_sym(
+                    &lib,
+                    "SherpaOnnxOfflineRecognizerSetConfig",
+                    b"SherpaOnnxOfflineRecognizerSetConfig\0",
+                )?,
                 destroy_offline_recognizer: load_sym(
                     &lib,
                     "SherpaOnnxDestroyOfflineRecognizer",
@@ -447,6 +473,11 @@ impl SherpaApi {
                     &lib,
                     "SherpaOnnxCreateOfflineStream",
                     b"SherpaOnnxCreateOfflineStream\0",
+                )?,
+                set_offline_stream_option: load_sym(
+                    &lib,
+                    "SherpaOnnxOfflineStreamSetOption",
+                    b"SherpaOnnxOfflineStreamSetOption\0",
                 )?,
                 destroy_offline_stream: load_sym(
                     &lib,
@@ -499,10 +530,15 @@ unsafe fn cstr_to_string(ptr: *const c_char) -> String {
         .into_owned()
 }
 
-/// Live `sherpa-onnx` offline recognizer wrapping Parakeet TDT or Moonshine ONNX models.
+/// Live `sherpa-onnx` offline recognizer wrapping Parakeet TDT, Moonshine, Canary-1B-v2,
+/// Cohere Transcribe 2.0 Nano, NeMo CTC, or Zipformer ONNX models.
 pub struct SherpaEngine {
     api: SherpaApi,
     recognizer: *const SherpaOnnxOfflineRecognizer,
+    engine_kind: ModelEngine,
+    model_dir: PathBuf,
+    threads: u32,
+    active_canary_lang: String,
     version: String,
 }
 
@@ -522,6 +558,21 @@ impl Drop for SherpaEngine {
             self.recognizer = null();
         }
     }
+}
+
+/// Normalize a language code for `sherpa-onnx` multilingual decoders (`Canary` / `Cohere`),
+/// stripping region tags (`"ar-EG"` -> `"ar"`) and falling back to `fallback` for empty/`"auto"`.
+fn normalize_sherpa_lang(language: &str, fallback: &str) -> String {
+    let trimmed = language.trim().to_ascii_lowercase();
+    if trimmed.is_empty() || trimmed == "auto" {
+        return fallback.to_owned();
+    }
+    trimmed
+        .split(['-', '_'])
+        .next()
+        .filter(|s| !s.is_empty())
+        .unwrap_or(fallback)
+        .to_owned()
 }
 
 impl SherpaEngine {
@@ -553,6 +604,7 @@ impl SherpaEngine {
 
         // Keep owned CStrings alive across `SherpaOnnxCreateOfflineRecognizer`.
         let mut owned: Vec<CString> = Vec::new();
+        let mut initial_canary_lang = String::new();
         match engine_kind {
             ModelEngine::SherpaParakeetTdt => {
                 let encoder = c_path(&model_dir.join("encoder.int8.onnx"))?;
@@ -564,6 +616,45 @@ impl SherpaEngine {
                 cfg.model_config.transducer.joiner = joiner.as_ptr();
                 cfg.model_config.model_type = model_type.as_ptr();
                 owned.extend([encoder, decoder, joiner, model_type]);
+            }
+            ModelEngine::SherpaZipformer => {
+                let encoder = c_path(&model_dir.join("encoder.int8.onnx"))?;
+                let decoder = c_path(&model_dir.join("decoder.int8.onnx"))?;
+                let joiner = c_path(&model_dir.join("joiner.int8.onnx"))?;
+                cfg.model_config.transducer.encoder = encoder.as_ptr();
+                cfg.model_config.transducer.decoder = decoder.as_ptr();
+                cfg.model_config.transducer.joiner = joiner.as_ptr();
+                owned.extend([encoder, decoder, joiner]);
+            }
+            ModelEngine::SherpaNemoCtc => {
+                let model = c_path(&model_dir.join("model.int8.onnx"))?;
+                cfg.model_config.nemo_ctc.model = model.as_ptr();
+                owned.push(model);
+            }
+            ModelEngine::SherpaCanary => {
+                cfg.feat_config.feature_dim = 128;
+                let encoder = c_path(&model_dir.join("encoder.int8.onnx"))?;
+                let decoder = c_path(&model_dir.join("decoder.int8.onnx"))?;
+                let lang = CString::new("en")?;
+                cfg.model_config.canary.encoder = encoder.as_ptr();
+                cfg.model_config.canary.decoder = decoder.as_ptr();
+                cfg.model_config.canary.src_lang = lang.as_ptr();
+                cfg.model_config.canary.tgt_lang = lang.as_ptr();
+                cfg.model_config.canary.use_pnc = 1;
+                initial_canary_lang = "en".to_owned();
+                owned.extend([encoder, decoder, lang]);
+            }
+            ModelEngine::SherpaCohereTranscribe => {
+                cfg.feat_config.feature_dim = 128;
+                let encoder = c_path(&model_dir.join("cohere-encoder.int8.onnx"))?;
+                let decoder = c_path(&model_dir.join("cohere-decoder.int8.onnx"))?;
+                let lang = CString::new("en")?;
+                cfg.model_config.cohere_transcribe.encoder = encoder.as_ptr();
+                cfg.model_config.cohere_transcribe.decoder = decoder.as_ptr();
+                cfg.model_config.cohere_transcribe.language = lang.as_ptr();
+                cfg.model_config.cohere_transcribe.use_punct = 1;
+                cfg.model_config.cohere_transcribe.use_itn = 1;
+                owned.extend([encoder, decoder, lang]);
             }
             ModelEngine::SherpaMoonshine => {
                 let pre = c_path(&model_dir.join("preprocess.onnx"))?;
@@ -598,23 +689,67 @@ impl SherpaEngine {
         Ok(Self {
             api,
             recognizer,
+            engine_kind,
+            model_dir: model_dir.to_path_buf(),
+            threads,
+            active_canary_lang: initial_canary_lang,
             version,
         })
     }
 
-    /// Return the loaded `sherpa-onnx` version string (e.g. `"2.0.3"`).
+    /// Update the Canary-1B-v2 `src_lang` / `tgt_lang` in-place (0 ms, no model reload).
+    fn ensure_canary_language(&mut self, language: &str) -> Result<(), HostError> {
+        let norm = normalize_sherpa_lang(language, "en");
+        if self.active_canary_lang == norm {
+            return Ok(());
+        }
+        // SAFETY: Zero-initialized C config struct matching `c-api.h`.
+        let mut cfg: SherpaOnnxOfflineRecognizerConfig = unsafe { std::mem::zeroed() };
+        cfg.feat_config.sample_rate = 16_000;
+        cfg.feat_config.feature_dim = 128;
+        cfg.model_config.num_threads = self.threads.clamp(1, 16) as i32;
+        let provider = CString::new("cpu")?;
+        let decoding_method = CString::new("greedy_search")?;
+        let tokens = c_path(&self.model_dir.join("tokens.txt"))?;
+        let encoder = c_path(&self.model_dir.join("encoder.int8.onnx"))?;
+        let decoder = c_path(&self.model_dir.join("decoder.int8.onnx"))?;
+        let lang_c = CString::new(norm.as_str())?;
+        cfg.model_config.provider = provider.as_ptr();
+        cfg.model_config.tokens = tokens.as_ptr();
+        cfg.decoding_method = decoding_method.as_ptr();
+        cfg.model_config.canary.encoder = encoder.as_ptr();
+        cfg.model_config.canary.decoder = decoder.as_ptr();
+        cfg.model_config.canary.src_lang = lang_c.as_ptr();
+        cfg.model_config.canary.tgt_lang = lang_c.as_ptr();
+        cfg.model_config.canary.use_pnc = 1;
+        // SAFETY: `self.recognizer` and all pointer fields in `cfg` remain valid for this call.
+        unsafe { (self.api.set_offline_recognizer_config)(self.recognizer, &cfg) };
+        drop((provider, decoding_method, tokens, encoder, decoder, lang_c));
+        self.active_canary_lang = norm;
+        Ok(())
+    }
+
+    /// Return the loaded `sherpa-onnx` version string (e.g. `"2.0.5"`).
     #[must_use]
     pub fn version(&self) -> &str {
         &self.version
     }
 
     /// Transcribe mono 16 kHz `f32` PCM samples using the loaded ONNX model.
-    pub fn transcribe(&mut self, audio: &[f32]) -> Result<Vec<HostSegment>, HostError> {
+    pub fn transcribe(
+        &mut self,
+        audio: &[f32],
+        language: &str,
+    ) -> Result<Vec<HostSegment>, HostError> {
         if audio.is_empty() {
             return Ok(Vec::new());
         }
         let n_samples = i32::try_from(audio.len())
             .map_err(|_| HostError::AudioTooLarge(audio.len()))?;
+
+        if self.engine_kind == ModelEngine::SherpaCanary {
+            self.ensure_canary_language(language)?;
+        }
 
         // SAFETY: `self.recognizer` is a valid non-null handle.
         let stream = unsafe { (self.api.create_offline_stream)(self.recognizer) };
@@ -636,6 +771,19 @@ impl SherpaEngine {
             api: &self.api,
             stream,
         };
+
+        if self.engine_kind == ModelEngine::SherpaCohereTranscribe {
+            let norm = normalize_sherpa_lang(language, "en");
+            if norm == "zh" {
+                return Err(HostError::InitModelFailed(
+                    "Cohere Transcribe 2.0 Nano int8 is disabled for Mandarin (zh) due to decoder repetition; select Whisper for Mandarin.".into(),
+                ));
+            }
+            let key = CString::new("language")?;
+            let val = CString::new(norm.as_str())?;
+            // SAFETY: `stream`, `key`, and `val` are valid for the duration of the call.
+            unsafe { (self.api.set_offline_stream_option)(stream, key.as_ptr(), val.as_ptr()) };
+        }
 
         // SAFETY: `stream` is valid and `audio` holds `n_samples` contiguous 16 kHz `f32` samples.
         unsafe {
@@ -674,35 +822,38 @@ mod tests {
 
     use super::*;
 
-    /// Ground-truth 64-bit C ABI layout verified directly with `cc` against
-    /// `rust/vendor/sherpa-onnx-v2.0.3/c-api.h`.
+    /// Ground-truth 64-bit C ABI layout verified directly with `gcc` against
+    /// `rust/vendor/sherpa-onnx-v2.0.5-dev/c-api.h` (commit `bf08db5e63`).
     #[test]
     #[cfg(target_pointer_width = "64")]
-    fn c_abi_struct_layout_matches_v2_0_3_header() {
-        assert_eq!(size_of::<SherpaOnnxOfflineModelConfig>(), 504);
+    fn c_abi_struct_layout_matches_v2_0_5_dev_header() {
+        assert_eq!(size_of::<SherpaOnnxOfflineModelConfig>(), 520);
         assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, transducer), 0);
         assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, tokens), 96);
         assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, num_threads), 104);
         assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, provider), 112);
         assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, model_type), 120);
         assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, moonshine), 176);
+        assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, canary), 248);
         assert_eq!(
             offset_of!(SherpaOnnxOfflineModelConfig, cohere_transcribe),
             472
         );
+        assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, w2v_bert_ctc), 504);
+        assert_eq!(offset_of!(SherpaOnnxOfflineModelConfig, kaldi), 512);
 
-        assert_eq!(size_of::<SherpaOnnxOfflineRecognizerConfig>(), 624);
+        assert_eq!(size_of::<SherpaOnnxOfflineRecognizerConfig>(), 640);
         assert_eq!(
             offset_of!(SherpaOnnxOfflineRecognizerConfig, model_config),
             8
         );
         assert_eq!(
             offset_of!(SherpaOnnxOfflineRecognizerConfig, decoding_method),
-            528
+            544
         );
         assert_eq!(
             offset_of!(SherpaOnnxOfflineRecognizerConfig, ctc_fst_decoder_config),
-            608
+            624
         );
 
         assert_eq!(size_of::<SherpaOnnxOfflineRecognizerResult>(), 128);
@@ -746,7 +897,7 @@ mod tests {
         .expect("load SherpaEngine");
         let load_ms = t_load.elapsed().as_millis();
         let t_inf = std::time::Instant::now();
-        let segs = eng.transcribe(&samples).expect("transcribe audio");
+        let segs = eng.transcribe(&samples, "en").expect("transcribe audio");
         let inf_ms = t_inf.elapsed().as_millis();
         let text: String = segs.iter().map(|s| s.text.as_str()).collect::<Vec<_>>().join(" ");
         eprintln!(

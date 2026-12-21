@@ -13,10 +13,13 @@ pub mod modelpick;
 pub mod modelstore;
 pub mod pillfx;
 pub mod proofread;
+pub mod quota;
 pub mod recovery;
+pub mod script;
 pub mod settings;
 pub mod textproc;
 pub mod vad;
+mod zh_script;
 
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
 

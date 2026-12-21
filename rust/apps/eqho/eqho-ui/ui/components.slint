@@ -1,7 +1,7 @@
 // Reusable Toolcraft-inspired layout & chrome components for Eqho.
 import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, Card } from "@damt-ui/kit.slint";
-import { LanguageOption, QualityOption } from "types.slint";
+import { HeaderStatusState, LanguageOption, QualityOption } from "types.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
 // Scrollable container with a thin themed scrollbar when content overflows.
@@ -105,10 +105,11 @@ export component StackedSettingRow inherits VerticalLayout {
     }
 }
 
-// Clean hairline card with an optional integrated header bar separated by a 1px divider line,
-// plus an optional subtle right-aligned header indicator/action pill.
+// Clean hairline card with an optional integrated header bar (with optional leading icon)
+// separated by a 1px divider line, plus an optional subtle right-aligned header action pill.
 export component SectionCard inherits Card {
     in property <string> title: "";
+    in property <string> icon: "";
     in property <string> action-label: "";
     in property <string> action-glyph: "";
     in property <string> action-tooltip: "";
@@ -128,13 +129,27 @@ export component SectionCard inherits Card {
                 padding-bottom: root.action-label != "" ? 6px : Theme.space-8;
                 alignment: space-between;
 
-                Text {
-                    text: root.title;
-                    font-size: Theme.font-size-sm;
-                    font-weight: 700;
-                    letter-spacing: 0.6px;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
+                HorizontalLayout {
+                    spacing: 6px * Theme.scale;
+                    alignment: start;
+
+                    if root.icon != "" : VerticalLayout {
+                        alignment: center;
+                        PhIcon {
+                            glyph: root.icon;
+                            size: 13px;
+                            icon-color: Theme.text-muted;
+                        }
+                    }
+
+                    Text {
+                        text: root.title;
+                        font-size: Theme.font-size-sm;
+                        font-weight: 700;
+                        letter-spacing: 0.6px;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
                 }
 
                 if root.action-label != "" : header-action := Rectangle {
@@ -216,11 +231,11 @@ export component SectionCard inherits Card {
     }
 }
 
-// Calm banner shown in Microsoft Store builds when the 15-day trial has ended.
+// Calm banner shown in Microsoft Store builds when the weekly free dictation quota is reached.
 export component StoreTrialBanner inherits Card {
-    in property <string> title: "Your trial has ended.";
-    in property <string> body: "If you'd like to keep using Eqho, please buy it.";
-    in property <string> buy-label: "Buy Eqho";
+    in property <string> title: "Weekly free limit reached";
+    in property <string> body: "Unlock Eqho Unlimited once for $9.99 (no subscription), or wait for your weekly reset.";
+    in property <string> buy-label: "Unlock Unlimited ($9.99)";
     callback buy-clicked();
 
     shadow: false;
@@ -270,11 +285,11 @@ export component StoreTrialBanner inherits Card {
     }
 }
 
-// Quiet one-line footer shown in Microsoft Store builds while a trial is active.
+// Quiet one-line footer shown in Microsoft Store builds on the Free weekly quota tier.
 // ("Made with Slint" attribution lives in Settings -> About per Slint's Royalty-Free License.)
 export component StoreTrialFooter inherits Rectangle {
     in property <string> days-left-text: "";
-    in property <string> buy-label: "Buy Eqho";
+    in property <string> buy-label: "Unlock Unlimited ($9.99)";
     callback buy-clicked();
     callback brand-clicked();
 
@@ -644,19 +659,271 @@ export component EqhoWordmark inherits Rectangle {
     }
 }
 
-// 68 px GatherOS-inspired top bar: crisp pure-vector wordmark (left), prominent floating
-// 3-tab capsule pill (center, no search icon), and smaller borderless utility icons (right).
+// 10px top-bar status dot positioned tight beside the wordmark.
+// Never color alone: each state has its own shape (solid blue, pulsing dual-halo blue,
+// rotating open-top blue arc, hollow grey circle, solid red) + hover tooltip + click popup.
+component HeaderStatusDot inherits Rectangle {
+    in property <HeaderStatusState> status;
+    in property <bool> popup-open: false;
+    callback clicked();
+
+    property <string> effective-kind: root.status.kind == "" ? "ready" : root.status.kind;
+    property <bool> is-listening: root.effective-kind == "listening";
+    property <bool> is-working: root.effective-kind == "working";
+    property <bool> is-setup: root.effective-kind == "setup";
+    property <bool> is-problem: root.effective-kind == "problem";
+    property <string> hover-tip: root.status.detail != ""
+        ? ((root.status.title != "" ? root.status.title : "Ready") + " · " + root.status.detail)
+        : (root.status.title != "" ? root.status.title : "Ready");
+
+    property <float> pulse: root.is-listening
+        ? Math.mod(animation-tick() / 1ms, 1300) / 1300
+        : 0.0;
+    property <float> spin-deg: root.is-working
+        ? Math.mod(animation-tick() / 1ms, 1100) / 1100 * 360.0
+        : 0.0;
+
+    property <angle> arc-start: -60deg + root.spin-deg * 1deg;
+    property <angle> arc-end: root.arc-start + 300deg;
+    property <float> arc-r: 4.0;
+    property <float> arc-x1: 5.0 + root.arc-r * Math.cos(root.arc-start);
+    property <float> arc-y1: 5.0 + root.arc-r * Math.sin(root.arc-start);
+    property <float> arc-x2: 5.0 + root.arc-r * Math.cos(root.arc-end);
+    property <float> arc-y2: 5.0 + root.arc-r * Math.sin(root.arc-end);
+
+    width: 18px * Theme.scale;
+    height: 18px * Theme.scale;
+    border-radius: 9px * Theme.scale;
+    background: dot-touch.has-hover || root.popup-open ? Theme.surface-hover : transparent;
+
+    accessible-role: button;
+    accessible-label: root.status.spoken-label != "" ? root.status.spoken-label : "Eqho status: ready";
+    accessible-action-default => { root.clicked(); }
+
+    // Listening dual pulsing halos (drawn behind solid core, unclipped)
+    if root.is-listening : Rectangle {
+        property <length> d-outer: (10px + root.pulse * 14px) * Theme.scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: self.d-outer;
+        height: self.d-outer;
+        border-radius: self.width / 2;
+        background: Theme.accent-line;
+        opacity: 0.14 * (1.0 - root.pulse);
+    }
+    if root.is-listening : Rectangle {
+        property <length> d-inner: (10px + root.pulse * 6px) * Theme.scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: self.d-inner;
+        height: self.d-inner;
+        border-radius: self.width / 2;
+        background: Theme.accent-line;
+        opacity: 0.30 * (1.0 - root.pulse);
+    }
+
+    // Solid dot for Ready, Listening, or Problem
+    if !root.is-working && !root.is-setup : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 9px * Theme.scale;
+        height: 9px * Theme.scale;
+        border-radius: self.width / 2;
+        background: root.is-problem ? Theme.error : Theme.accent-line;
+    }
+
+    // Hollow grey dot for Setup needed
+    if root.is-setup : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 9px * Theme.scale;
+        height: 9px * Theme.scale;
+        border-radius: self.width / 2;
+        background: transparent;
+        border-width: 1.5px * Theme.scale;
+        border-color: Theme.text-subtle;
+    }
+
+    // Open-top 300 deg rotating arc for Working (downloading / transcribing / loading)
+    if root.is-working : Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 10px * Theme.scale;
+        height: 10px * Theme.scale;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        stroke: Theme.accent-line;
+        stroke-width: 1.9px * Theme.scale;
+        fill: transparent;
+
+        MoveTo {
+            x: root.arc-x1;
+            y: root.arc-y1;
+        }
+        ArcTo {
+            radius-x: root.arc-r;
+            radius-y: root.arc-r;
+            x-rotation: 0;
+            large-arc: true;
+            sweep: true;
+            x: root.arc-x2;
+            y: root.arc-y2;
+        }
+    }
+
+    dot-touch := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover && !root.popup-open) {
+                HoverTooltip.text = root.hover-tip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.hover-tip) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            HoverTooltip.visible = false;
+            root.clicked();
+        }
+    }
+}
+
+// Click popup anchored directly under the header status dot (bold title + muted detail +
+// optional one-tap action link such as "Finish setup >" or "Retry >").
+export component HeaderStatusPopup inherits Rectangle {
+    in property <HeaderStatusState> status;
+    callback action-clicked(string);
+    callback dismiss();
+
+    background: transparent;
+
+    // Click-away transparent scrim covering the full window
+    TouchArea {
+        clicked => { root.dismiss(); }
+    }
+
+    // Anchored bubble below the status dot (wordmark 62px + 2px gap + 9px half-dot = 73px from 16px left edge)
+    bubble := Rectangle {
+        x: Theme.space-16;
+        y: 54px * Theme.scale;
+        width: Math.max(220px * Theme.scale, Math.min(280px * Theme.scale, card-col.preferred-width));
+        height: card-body.height + 6px;
+        background: transparent;
+
+        // Absorb clicks on the card itself so they don't hit the scrim
+        TouchArea {}
+
+        // Card surface
+        card-body := Rectangle {
+            x: 0px;
+            y: 6px;
+            width: parent.width;
+            height: card-col.preferred-height;
+            border-radius: 10px * Theme.scale;
+            background: Theme.surface-tertiary;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: Theme.dark ? 16px : 6px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: Theme.dark ? #00000070 : #00000018;
+
+            card-col := VerticalLayout {
+                padding-left: 12px * Theme.scale;
+                padding-right: 12px * Theme.scale;
+                padding-top: 9px * Theme.scale;
+                padding-bottom: 9px * Theme.scale;
+                spacing: 3px * Theme.scale;
+
+                Text {
+                    text: root.status.title != "" ? root.status.title : "Ready";
+                    font-size: 12.5px * Theme.scale;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: root.status.detail != "" ? root.status.detail : "Dictation works offline on this PC.";
+                    font-size: 12px * Theme.scale;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+
+                if root.status.action-label != "" : Rectangle {
+                    height: act-lbl.preferred-height + 8px;
+                    background: transparent;
+                    accessible-role: button;
+                    accessible-label: root.status.action-label;
+                    accessible-action-default => {
+                        root.dismiss();
+                        root.action-clicked(root.status.action-kind);
+                    }
+
+                    act-lbl := Text {
+                        x: 0px;
+                        y: 6px;
+                        text: root.status.action-label;
+                        font-size: 12.5px * Theme.scale;
+                        font-weight: 600;
+                        color: act-touch.pressed ? Theme.accent-text-pressed : Theme.accent-line;
+                        accessible-role: none;
+                    }
+
+                    act-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.dismiss();
+                            root.action-clicked(root.status.action-kind);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Seamless base mask so card border does not cut across the upward pointer base
+        Rectangle {
+            x: 68px * Theme.scale;
+            y: 5.5px;
+            width: 10px;
+            height: 2.5px;
+            background: Theme.surface-tertiary;
+        }
+
+        // Crisp upward pointer triangle aligned directly beneath the status dot center
+        Path {
+            x: 67px * Theme.scale;
+            y: 0px;
+            width: 12px;
+            height: 7px;
+            viewbox-width: 12;
+            viewbox-height: 7;
+            fill: Theme.surface-tertiary;
+            stroke: Theme.border;
+            stroke-width: 1px;
+            commands: "M 0.5 7 L 6 1 L 11.5 7";
+        }
+    }
+}
+
+// Clean floating desktop top bar: pure-vector wordmark + snug status dot (left),
+// centered 4-tab capsule pill (Dictation · Language · Audio · History), and utility icons (right).
 export component TopBar inherits Rectangle {
     in-out property <string> active-tab;
     in property <bool> settings-open: false;
     in property <bool> tour-active: false;
     in property <image> logo-image;
+    in property <HeaderStatusState> header-status;
+    in-out property <bool> status-popup-open: false;
     callback tab-selected(string);
     callback theme-toggled();
     callback settings-clicked();
     callback tour-clicked();
 
-    height: 68px * Theme.scale;
+    height: 66px * Theme.scale;
     background: Theme.bg;
 
     HorizontalLayout {
@@ -664,22 +931,40 @@ export component TopBar inherits Rectangle {
         padding-right: Theme.space-16;
         alignment: space-between;
 
-        // Left: crisp pure-vector horizontal wordmark (native Slint Path, zero bitmap aliasing)
+        // Left: crisp pure-vector horizontal wordmark + snug hover/click status dot
         HorizontalLayout {
-            spacing: Theme.space-8;
+            spacing: 2px * Theme.scale;
             alignment: start;
-            width: 120px * Theme.scale;
+            min-width: 82px * Theme.scale;
+            preferred-width: 112px * Theme.scale;
+            horizontal-stretch: 1;
 
             VerticalLayout {
                 alignment: center;
                 EqhoWordmark {}
             }
+
+            VerticalLayout {
+                alignment: center;
+                padding-top: 2px * Theme.scale;
+                HeaderStatusDot {
+                    status: root.header-status;
+                    popup-open: root.status-popup-open;
+                    clicked => { root.status-popup-open = !root.status-popup-open; }
+                }
+            }
         }
 
-        // Center: prominent floating capsule pill nav bar (General · Models · History)
+        // Center: prominent floating capsule pill nav bar with FIXED equal tab widths so
+        // switching tabs never resizes the pill or shifts neighboring tabs.
         VerticalLayout {
             alignment: center;
-            Rectangle {
+            nav-bar := Rectangle {
+                property <bool> compact: root.width < 760px;
+                property <length> tab-w: self.compact
+                    ? Math.max(76px, Math.min(98px * Theme.scale, (root.width - 208px) / 5))
+                    : 108px * Theme.scale;
+
                 height: 42px * Theme.scale;
                 border-radius: 21px * Theme.scale;
                 background: Theme.surface;
@@ -691,16 +976,17 @@ export component TopBar inherits Rectangle {
 
                 HorizontalLayout {
                     padding: 4px * Theme.scale;
-                    spacing: 4px * Theme.scale;
+                    spacing: (nav-bar.compact ? 2px : 4px) * Theme.scale;
 
                     for nav-item in [
-                        { id: "general", label: "General" },
-                        { id: "models", label: "Models" },
+                        { id: "general", label: "Dictation" },
+                        { id: "models", label: "Language" },
+                        { id: "proofread", label: "Proofread" },
                         { id: "transcribe", label: "Audio" },
                         { id: "history", label: "History" },
                     ] : pill := Rectangle {
                         property <bool> is-active: root.active-tab == nav-item.id;
-                        min-width: Math.max(86px * Theme.scale, pill-row.preferred-width);
+                        width: nav-bar.tab-w;
                         height: 34px * Theme.scale;
                         border-radius: 17px * Theme.scale;
                         background: pill.is-active ? Theme.accent
@@ -717,9 +1003,9 @@ export component TopBar inherits Rectangle {
                         }
 
                         pill-row := HorizontalLayout {
-                            padding-left: 14px * Theme.scale;
-                            padding-right: 14px * Theme.scale;
-                            spacing: 6px * Theme.scale;
+                            padding-left: (nav-bar.compact ? 4px : 8px) * Theme.scale;
+                            padding-right: (nav-bar.compact ? 4px : 8px) * Theme.scale;
+                            spacing: (nav-bar.compact ? 3px : 4px) * Theme.scale;
                             alignment: center;
 
                             // Unified Phosphor icon shown ONLY on the active tab (GatherOS style;
@@ -728,17 +1014,18 @@ export component TopBar inherits Rectangle {
                                 alignment: center;
                                 PhIcon {
                                     glyph: nav-item.id == "general" ? Icons.mic
-                                        : nav-item.id == "models" ? Icons.models
+                                        : nav-item.id == "models" ? Icons.translate
+                                        : nav-item.id == "proofread" ? Icons.sparkle
                                         : nav-item.id == "transcribe" ? Icons.waveform
                                         : Icons.history;
-                                    size: 15px;
+                                    size: nav-bar.compact ? 12px : 15px;
                                     icon-color: Theme.on-accent;
                                 }
                             }
 
                             Text {
                                 text: nav-item.label;
-                                font-size: Theme.font-size-base;
+                                font-size: nav-bar.compact ? 10.5px * Theme.scale : Theme.font-size-base;
                                 font-weight: pill.is-active ? 600 : 500;
                                 color: pill.is-active ? Theme.on-accent : (nav-touch.has-hover ? Theme.text : Theme.text-muted);
                                 horizontal-alignment: center;
@@ -750,6 +1037,7 @@ export component TopBar inherits Rectangle {
                         nav-touch := TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
+                                root.status-popup-open = false;
                                 root.active-tab = nav-item.id;
                                 root.tab-selected(nav-item.id);
                             }
@@ -761,7 +1049,9 @@ export component TopBar inherits Rectangle {
 
         // Right: smaller, calmer utility icons (Guide/Tour, Theme, Settings popup)
         HorizontalLayout {
-            width: 120px * Theme.scale;
+            min-width: 82px * Theme.scale;
+            preferred-width: 112px * Theme.scale;
+            horizontal-stretch: 1;
             alignment: end;
             spacing: 4px * Theme.scale;
 
@@ -813,14 +1103,6 @@ export component TopBar inherits Rectangle {
             }
         }
     }
-
-    // 1 px bottom hairline
-    Rectangle {
-        y: parent.height - 1px;
-        width: parent.width;
-        height: 1px;
-        background: Theme.border-subtle;
-    }
 }
 
 // Floating bottom-left contextual walkthrough card with deep frosted-glass styling:
@@ -842,16 +1124,16 @@ export component TourCard inherits Rectangle {
     property <color> fg-primary: root.light-card ? #1A1C1F : #F5F6F8;
     property <color> fg-body: root.light-card ? #4B4F58 : #C4C8D1;
     property <color> fg-muted: root.light-card ? #74747E : #989DA8;
-    property <string> card-title: root.step == 0 ? "General controls"
-        : root.step == 1 ? "Offline speech models"
+    property <string> card-title: root.step == 0 ? "Dictation controls"
+        : root.step == 1 ? "Language & Quality"
         : root.step == 2 ? "History & Recovery"
         : "Focused Settings";
     property <string> card-body: root.step == 0
-        ? "Pick your mic, tune sensitivity, set your global hotkey, and switch between Batch or Live dictation."
+        ? "Pick your mic, hotkey, local AI Proofread, and switch between Batch or Live Stream dictation."
         : root.step == 1
-            ? "Download and switch between local English and multilingual Whisper, Parakeet, and Moonshine models. Everything stays 100% offline."
+            ? "Pick from 32 offline languages, choose Light or High quality, set your writing script, and manage downloads."
             : root.step == 2
-                ? "Search local transcripts, recover unpasted dictations with one click, or restore items from Recently Deleted."
+                ? "Search local transcripts, compare AI Proofread edits side by side, or recover unpasted dictations."
                 : "Click the gear icon anytime to tune the floating pill, inference engine, replacements, startup, and storage.";
 
     width: 308px;
@@ -960,7 +1242,7 @@ export component TourCard inherits Rectangle {
                 alignment: center;
                 PhIcon {
                     glyph: root.step == 0 ? Icons.mic
-                        : root.step == 1 ? Icons.models
+                        : root.step == 1 ? Icons.translate
                         : root.step == 2 ? Icons.history
                         : Icons.settings;
                     size: 16px;

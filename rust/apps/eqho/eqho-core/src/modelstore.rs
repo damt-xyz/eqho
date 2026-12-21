@@ -1,8 +1,9 @@
-//! Model metadata, GGML filename & HuggingFace URL mapping, and memory checks.
+//! Model metadata, GGML/ONNX filename & download URL mapping, SHA-256 verification metadata,
+//! and memory checks.
 
 use std::path::{Path, PathBuf};
 
-pub const LOW_MEMORY_LOAD_TEXT: &str = "Not enough free memory to load the speech model. Close some programs, or pick a smaller model in Eqho → Models.";
+pub const LOW_MEMORY_LOAD_TEXT: &str = "Not enough free memory to load the speech model. Close some programs, or pick a smaller option in Eqho -> Language.";
 
 const MEMORY_ERROR_MARKERS: [&str; 5] = [
     "memoryerror",
@@ -21,13 +22,26 @@ pub enum ModelEngine {
     SherpaParakeetTdt,
     /// Multi-file Useful Sensors Moonshine ONNX model executed via `sherpa-onnx` (`int8` CPU).
     SherpaMoonshine,
+    /// Multi-file NVIDIA Canary-1B-v2 encoder-decoder ONNX model (`sherpa-onnx`, `feature_dim=128`).
+    SherpaCanary,
+    /// Multi-file Cohere Transcribe 2.0 Nano ONNX model (`sherpa-onnx` post-2.0.4, `feature_dim=128`).
+    SherpaCohereTranscribe,
+    /// Multi-file NVIDIA/AI4Bharat NeMo EncDec CTC ONNX model (`sherpa-onnx`, `feature_dim=80`).
+    SherpaNemoCtc,
+    /// Multi-file k2-fsa Zipformer transducer ONNX model (`sherpa-onnx`, `feature_dim=80`).
+    SherpaZipformer,
 }
 
 /// One downloadable file inside a multi-file ONNX speech model directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ModelFile {
     pub filename: &'static str,
+    /// Primary download URL (GitHub Releases `damt-xyz/eqho-models` for mirrored models).
     pub download_url: &'static str,
+    /// Fallback download URL (pinned Hugging Face commit) tried when `download_url` fails.
+    pub fallback_url: &'static str,
+    /// Optional lowercase hex SHA-256 checksum verified before activating the downloaded file.
+    pub sha256: &'static str,
     /// Approximate size in MiB (used for combined multi-file download progress weighting).
     pub size_mb: u64,
     /// Minimum valid cached byte count to distinguish a real artifact from an empty/corrupt file.
@@ -43,35 +57,86 @@ pub struct ModelInfo {
     pub ggml_name: &'static str,
     pub ggml_filename: &'static str,
     pub download_url: &'static str,
+    /// Optional secondary mirror URL for single-file GGML downloads when `download_url` fails.
+    pub fallback_url: &'static str,
+    /// Optional lowercase hex SHA-256 verified before activating a single-file GGML download.
+    pub sha256: &'static str,
     pub browse_repo_url: &'static str,
-    /// Non-empty for multi-file `sherpa-onnx` models (`SherpaParakeetTdt` / `SherpaMoonshine`).
+    /// Underlying upstream model name for attribution (shown in the (i) details panel).
+    pub source_name: &'static str,
+    /// Upstream model license tag (e.g. `"CC-BY-4.0"`, `"MIT"`, `"Apache-2.0"`).
+    pub license: &'static str,
+    /// Non-empty for multi-file `sherpa-onnx` models.
     pub onnx_files: &'static [ModelFile],
     pub english_only: bool,
     pub quantized: bool,
 }
 
+const PARAKEET_110M_EN_FILES: &[ModelFile] = &[
+    ModelFile {
+        filename: "encoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-flash-v1/encoder.int8.onnx",
+        fallback_url: "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/encoder.int8.onnx",
+        sha256: "0f35509ddeb9b39002fb077d979a9fe74f06eb0bc4dd5c34f512f82e5111d657",
+        size_mb: 125,
+        min_bytes: 50_000_000,
+    },
+    ModelFile {
+        filename: "decoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-flash-v1/decoder.int8.onnx",
+        fallback_url: "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/decoder.int8.onnx",
+        sha256: "f7c331c5504c2e593c76ed22b728e3f554af6c4a383dde862e719ced08b1da19",
+        size_mb: 4,
+        min_bytes: 1_000_000,
+    },
+    ModelFile {
+        filename: "joiner.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-flash-v1/joiner.int8.onnx",
+        fallback_url: "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/joiner.int8.onnx",
+        sha256: "bf7dff69e9f2cdbe9943d70da358f38b361c115ba0105bae7e908e0d6ec782f6",
+        size_mb: 1,
+        min_bytes: 500_000,
+    },
+    ModelFile {
+        filename: "tokens.txt",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-flash-v1/tokens.txt",
+        fallback_url: "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/tokens.txt",
+        sha256: "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
+        size_mb: 1,
+        min_bytes: 1_000,
+    },
+];
+
 const PARAKEET_V2_FILES: &[ModelFile] = &[
     ModelFile {
         filename: "encoder.int8.onnx",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/main/encoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-turbo-v1/encoder.int8.onnx",
+        fallback_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/encoder.int8.onnx",
+        sha256: "92a10bd9c23936ea0566c29f963bc57c2a5df4261b6a8921c39abea66557ca8b",
         size_mb: 622,
         min_bytes: 100_000_000,
     },
     ModelFile {
         filename: "decoder.int8.onnx",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/main/decoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-turbo-v1/decoder.int8.onnx",
+        fallback_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/decoder.int8.onnx",
+        sha256: "4d097bae3bac5c96018d5293ba39f1b657296102b142affda40378f38b020f41",
         size_mb: 7,
         min_bytes: 1_000_000,
     },
     ModelFile {
         filename: "joiner.int8.onnx",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/main/joiner.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-turbo-v1/joiner.int8.onnx",
+        fallback_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/joiner.int8.onnx",
+        sha256: "77a29f3e5ac7d37074e0af465391b80f314015d5b97f0f90c6c7767f1d56f428",
         size_mb: 2,
         min_bytes: 500_000,
     },
     ModelFile {
         filename: "tokens.txt",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/main/tokens.txt",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-turbo-v1/tokens.txt",
+        fallback_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114/tokens.txt",
+        sha256: "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d",
         size_mb: 1,
         min_bytes: 1_000,
     },
@@ -80,25 +145,33 @@ const PARAKEET_V2_FILES: &[ModelFile] = &[
 const PARAKEET_V3_FILES: &[ModelFile] = &[
     ModelFile {
         filename: "encoder.int8.onnx",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/encoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/european-turbo-v1/encoder.int8.onnx",
+        fallback_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0/encoder.int8.onnx",
+        sha256: "269c3819b33395c9a85b68afa6378d76cb52ccb2f38cb9e657285c23e0a1ebe8",
         size_mb: 622,
         min_bytes: 100_000_000,
     },
     ModelFile {
         filename: "decoder.int8.onnx",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/decoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/european-turbo-v1/decoder.int8.onnx",
+        fallback_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0/decoder.int8.onnx",
+        sha256: "0222a86147299d4dee90edf95b6d13827edb42ad8b7c9cf0b2582f030937c0b5",
         size_mb: 11,
         min_bytes: 1_000_000,
     },
     ModelFile {
         filename: "joiner.int8.onnx",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/joiner.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/european-turbo-v1/joiner.int8.onnx",
+        fallback_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0/joiner.int8.onnx",
+        sha256: "cbd02f3696e9944970111fb439d9c3fd365a80374565f13f2b9c7007d253fc98",
         size_mb: 6,
         min_bytes: 1_000_000,
     },
     ModelFile {
         filename: "tokens.txt",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/tokens.txt",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/european-turbo-v1/tokens.txt",
+        fallback_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/47ae16ffe8296c615b38407145d645adf5f9e8c0/tokens.txt",
+        sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
         size_mb: 1,
         min_bytes: 1_000,
     },
@@ -108,42 +181,185 @@ const MOONSHINE_BASE_EN_FILES: &[ModelFile] = &[
     ModelFile {
         filename: "preprocess.onnx",
         download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base-en-int8/resolve/main/preprocess.onnx",
+        fallback_url: "",
+        sha256: "",
         size_mb: 13,
         min_bytes: 1_000_000,
     },
     ModelFile {
         filename: "encode.int8.onnx",
         download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base-en-int8/resolve/main/encode.int8.onnx",
+        fallback_url: "",
+        sha256: "",
         size_mb: 48,
         min_bytes: 10_000_000,
     },
     ModelFile {
         filename: "uncached_decode.int8.onnx",
         download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base-en-int8/resolve/main/uncached_decode.int8.onnx",
+        fallback_url: "",
+        sha256: "",
         size_mb: 117,
         min_bytes: 20_000_000,
     },
     ModelFile {
         filename: "cached_decode.int8.onnx",
         download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base-en-int8/resolve/main/cached_decode.int8.onnx",
+        fallback_url: "",
+        sha256: "",
         size_mb: 95,
         min_bytes: 20_000_000,
     },
     ModelFile {
         filename: "tokens.txt",
         download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base-en-int8/resolve/main/tokens.txt",
+        fallback_url: "",
+        sha256: "",
         size_mb: 1,
         min_bytes: 1_000,
     },
 ];
 
-/// ISO 639-1 codes empirically verified on NVIDIA Parakeet TDT 0.6B v3 within Eqho's 21 Ultra-Clean
-/// languages (13 European languages).
-pub const PARAKEET_V3_LANGUAGES: &[&str] = &[
-    "bg", "de", "en", "es", "fi", "fr", "it", "nl", "pl", "pt", "ru", "sk", "uk",
+const CANARY_1B_V2_FILES: &[ModelFile] = &[
+    ModelFile {
+        filename: "encoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/canary-1b-v2-v1/encoder.int8.onnx",
+        fallback_url: "https://huggingface.co/Sarphix/canary-1b-v2-sherpa-onnx-int8/resolve/main/encoder.int8.onnx",
+        sha256: "0d8f349aaa015d47c81d88c4ba3a5461c19bc09ebb72bf4c61698eec9f09e968",
+        size_mb: 818,
+        min_bytes: 100_000_000,
+    },
+    ModelFile {
+        filename: "decoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/canary-1b-v2-v1/decoder.int8.onnx",
+        fallback_url: "https://huggingface.co/Sarphix/canary-1b-v2-sherpa-onnx-int8/resolve/main/decoder.int8.onnx",
+        sha256: "e68d839a8939a0c1d55d03fd5c6e6d3f113cfc97038027ffe566b8e3a4be2cd8",
+        size_mb: 533,
+        min_bytes: 100_000_000,
+    },
+    ModelFile {
+        filename: "tokens.txt",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/canary-1b-v2-v1/tokens.txt",
+        fallback_url: "https://huggingface.co/Sarphix/canary-1b-v2-sherpa-onnx-int8/resolve/main/tokens.txt",
+        sha256: "399db68418b655f50275779cfe425c55a5ef6dda12cf38375d709566927ef513",
+        size_mb: 1,
+        min_bytes: 1_000,
+    },
 ];
 
-/// Returns `true` when `lang` is one of the 13 empirically verified European languages for Parakeet TDT v3.
+const COHERE_NANO_FILES: &[ModelFile] = &[
+    ModelFile {
+        filename: "cohere-encoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/cohere-transcribe-2.0-nano-v1/cohere-encoder.int8.onnx",
+        fallback_url: "",
+        sha256: "7625f9d004119645e2060e4838ac89eeece62b7908d69b210a4d33af56723104",
+        size_mb: 720,
+        min_bytes: 100_000_000,
+    },
+    ModelFile {
+        filename: "cohere-decoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/cohere-transcribe-2.0-nano-v1/cohere-decoder.int8.onnx",
+        fallback_url: "",
+        sha256: "2cf352c3c11f894d5bee528a5adbaa66751dd541655996085e3fb0d7a52ed706",
+        size_mb: 191,
+        min_bytes: 50_000_000,
+    },
+    ModelFile {
+        filename: "tokens.txt",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/cohere-transcribe-2.0-nano-v1/tokens.txt",
+        fallback_url: "",
+        sha256: "21ab6cd6f8e45f78021764f2e904e66434ff3a82508463a7f0a218eada320899",
+        size_mb: 1,
+        min_bytes: 1_000,
+    },
+];
+
+const ARABIC_FASTCONFORMER_FILES: &[ModelFile] = &[
+    ModelFile {
+        filename: "model.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/arabic-fastconformer-v1/model.int8.onnx",
+        fallback_url: "",
+        sha256: "912732c8bc49e389ecd9e9223d258d70b879a2acebc8cd6e443e9f888bf50401",
+        size_mb: 126,
+        min_bytes: 50_000_000,
+    },
+    ModelFile {
+        filename: "tokens.txt",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/arabic-fastconformer-v1/tokens.txt",
+        fallback_url: "",
+        sha256: "b5d39b52143723e71d997ed5dd8a68aa5facbd0a7c84a47669f83b0033d33164",
+        size_mb: 1,
+        min_bytes: 1_000,
+    },
+];
+
+const INDICCONFORMER_HI_FILES: &[ModelFile] = &[
+    ModelFile {
+        filename: "model.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/indicconformer-hi-v1/model.int8.onnx",
+        fallback_url: "",
+        sha256: "f52f61f264638dac41df0e6d3ac2b38df7ae61e7a069a56409119c10579bbb13",
+        size_mb: 131,
+        min_bytes: 50_000_000,
+    },
+    ModelFile {
+        filename: "tokens.txt",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/indicconformer-hi-v1/tokens.txt",
+        fallback_url: "",
+        sha256: "152e58dc9469feb8f74fb006245616ad7cd91b3f7a5ace72ec53f970db10c981",
+        size_mb: 1,
+        min_bytes: 1_000,
+    },
+];
+
+const REAZONSPEECH_JA_FILES: &[ModelFile] = &[
+    ModelFile {
+        filename: "encoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/reazonspeech-ja-v1/encoder.int8.onnx",
+        fallback_url: "",
+        sha256: "2c7bd08a8a99f9ddd0d9e458456577b1f6279214e51426f114f9eced44c54e1d",
+        size_mb: 148,
+        min_bytes: 50_000_000,
+    },
+    ModelFile {
+        filename: "decoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/reazonspeech-ja-v1/decoder.int8.onnx",
+        fallback_url: "",
+        sha256: "8f0bff94d38797b03b762634ed03211a8e303d06cc4603cdd0cf4199d6eb1485",
+        size_mb: 3,
+        min_bytes: 500_000,
+    },
+    ModelFile {
+        filename: "joiner.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/reazonspeech-ja-v1/joiner.int8.onnx",
+        fallback_url: "",
+        sha256: "49cc7ea1d3d35a40a27442db5e89996da64bf0e683a903dce76e99e57a12e4de",
+        size_mb: 3,
+        min_bytes: 500_000,
+    },
+    ModelFile {
+        filename: "tokens.txt",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/reazonspeech-ja-v1/tokens.txt",
+        fallback_url: "",
+        sha256: "2c3ac659818a48a0c04010e0593bbc4d7c8a24a054340b01131499c05fd52def",
+        size_mb: 1,
+        min_bytes: 1_000,
+    },
+];
+
+/// ISO 639-1 codes empirically verified on NVIDIA Parakeet TDT 0.6B v3 (`<= 14%` WER).
+pub const PARAKEET_V3_LANGUAGES: &[&str] = &[
+    "bg", "cs", "de", "en", "es", "fi", "fr", "hr", "it", "nl", "pl", "pt", "ro", "ru", "sk", "uk",
+];
+
+/// ISO 639-1 codes empirically verified on NVIDIA Canary-1B-v2 `int8` (`<= 14%` WER).
+pub const CANARY_V2_LANGUAGES: &[&str] = &["cs", "da", "hr", "ro", "sl", "sv"];
+
+/// ISO 639-1 codes empirically verified on Cohere Transcribe 2.0 Nano `int8` (`<= 9%` WER/CER;
+/// Mandarin `zh` is explicitly excluded due to an `int8` decoder repetition bug).
+pub const COHERE_NANO_LANGUAGES: &[&str] = &["ar", "el", "ja", "ko", "vi"];
+
+/// Returns `true` when `lang` is one of the 16 empirically verified European languages for Parakeet TDT v3.
 #[must_use]
 pub fn is_parakeet_v3_language(lang: &str) -> bool {
     let norm = lang.trim();
@@ -152,10 +368,28 @@ pub fn is_parakeet_v3_language(lang: &str) -> bool {
         .any(|code| code.eq_ignore_ascii_case(norm))
 }
 
-/// Curated 9-model speech catalog empirically verified across accuracy, latency, and exact
-/// Hugging Face download sizes (MiB, matching Windows Explorer and Eqho's live downloader).
+/// Returns `true` when `lang` is empirically verified on NVIDIA Canary-1B-v2 `int8`.
+#[must_use]
+pub fn is_canary_v2_language(lang: &str) -> bool {
+    let norm = lang.trim();
+    CANARY_V2_LANGUAGES
+        .iter()
+        .any(|code| code.eq_ignore_ascii_case(norm))
+}
+
+/// Returns `true` when `lang` is empirically verified on Cohere Transcribe 2.0 Nano `int8`.
+#[must_use]
+pub fn is_cohere_nano_language(lang: &str) -> bool {
+    let norm = lang.trim();
+    COHERE_NANO_LANGUAGES
+        .iter()
+        .any(|code| code.eq_ignore_ascii_case(norm))
+}
+
+/// Curated 19-model commercial speech catalog empirically verified on 200-clip FLEURS tests
+/// (`<= 14%` WER/CER across all 32 supported languages).
 pub const MODELS: &[ModelInfo] = &[
-    // English-optimized (Mini -> Light -> Turbo -> Ultra)
+    // English-optimized
     ModelInfo {
         key: "medium.en",
         label: "English Ultra (1.5 GB, full-precision 24-layer GPU English)",
@@ -164,7 +398,11 @@ pub const MODELS: &[ModelInfo] = &[
         ggml_name: "medium.en",
         ggml_filename: "ggml-medium.en.bin",
         download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.en.bin",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "",
+        source_name: "OpenAI Whisper Medium English",
+        license: "MIT",
         onnx_files: &[],
         english_only: true,
         quantized: false,
@@ -176,9 +414,30 @@ pub const MODELS: &[ModelInfo] = &[
         engine: ModelEngine::SherpaParakeetTdt,
         ggml_name: "",
         ggml_filename: "",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/main/encoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-turbo-v1/encoder.int8.onnx",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8",
+        source_name: "NVIDIA Parakeet TDT 0.6B v2",
+        license: "CC-BY-4.0",
         onnx_files: PARAKEET_V2_FILES,
+        english_only: true,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "parakeet-110m-en",
+        label: "English Flash (130 MB, very fast small English)",
+        size_mb: 130,
+        engine: ModelEngine::SherpaParakeetTdt,
+        ggml_name: "",
+        ggml_filename: "",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/english-flash-v1/encoder.int8.onnx",
+        fallback_url: "",
+        sha256: "",
+        browse_repo_url: "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8",
+        source_name: "NVIDIA Parakeet TDT 110M",
+        license: "CC-BY-4.0",
+        onnx_files: PARAKEET_110M_EN_FILES,
         english_only: true,
         quantized: true,
     },
@@ -190,25 +449,33 @@ pub const MODELS: &[ModelInfo] = &[
         ggml_name: "",
         ggml_filename: "",
         download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base-en-int8/resolve/main/encode.int8.onnx",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "https://huggingface.co/csukuangfj/sherpa-onnx-moonshine-base-en-int8",
+        source_name: "Useful Sensors Moonshine Base EN",
+        license: "MIT",
         onnx_files: MOONSHINE_BASE_EN_FILES,
         english_only: true,
         quantized: true,
     },
     ModelInfo {
         key: "small.en-q5",
-        label: "English Mini (181 MB, smallest English download)",
+        label: "English Mini (181 MB, compact Whisper English)",
         size_mb: 181,
         engine: ModelEngine::WhisperCpp,
         ggml_name: "small.en-q5_1",
         ggml_filename: "ggml-small.en-q5_1.bin",
         download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "",
+        source_name: "OpenAI Whisper Small English (Q5)",
+        license: "MIT",
         onnx_files: &[],
         english_only: true,
         quantized: true,
     },
-    // Multilingual (Mini -> Balanced -> Turbo -> Ultra)
+    // Multilingual & European
     ModelInfo {
         key: "large-v3-turbo-q5",
         label: "Global Balanced (547 MB, everyday GPU multilingual)",
@@ -217,7 +484,11 @@ pub const MODELS: &[ModelInfo] = &[
         ggml_name: "large-v3-turbo-q5_0",
         ggml_filename: "ggml-large-v3-turbo-q5_0.bin",
         download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "",
+        source_name: "OpenAI Whisper Large v3 Turbo (Q5)",
+        license: "MIT",
         onnx_files: &[],
         english_only: false,
         quantized: true,
@@ -230,7 +501,11 @@ pub const MODELS: &[ModelInfo] = &[
         ggml_name: "large-v3-turbo",
         ggml_filename: "ggml-large-v3-turbo.bin",
         download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "",
+        source_name: "OpenAI Whisper Large v3 Turbo",
+        license: "MIT",
         onnx_files: &[],
         english_only: false,
         quantized: false,
@@ -243,42 +518,209 @@ pub const MODELS: &[ModelInfo] = &[
         ggml_name: "large-v3",
         ggml_filename: "ggml-large-v3.bin",
         download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "",
+        source_name: "OpenAI Whisper Large v3",
+        license: "MIT",
         onnx_files: &[],
         english_only: false,
         quantized: false,
     },
     ModelInfo {
         key: "parakeet-tdt-v3",
-        label: "European Turbo (640 MB, fast CPU, 13 European languages)",
+        label: "European Turbo (640 MB, fast CPU, 16 European languages)",
         size_mb: 640,
         engine: ModelEngine::SherpaParakeetTdt,
         ggml_name: "",
         ggml_filename: "",
-        download_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/resolve/main/encoder.int8.onnx",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/european-turbo-v1/encoder.int8.onnx",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
+        source_name: "NVIDIA Parakeet TDT 0.6B v3",
+        license: "CC-BY-4.0",
         onnx_files: PARAKEET_V3_FILES,
         english_only: false,
         quantized: true,
     },
     ModelInfo {
         key: "small-q5",
-        label: "Global Mini (181 MB, smallest 21-language download)",
+        label: "Global Mini (181 MB, compact multilingual download)",
         size_mb: 181,
         engine: ModelEngine::WhisperCpp,
         ggml_name: "small-q5_1",
         ggml_filename: "ggml-small-q5_1.bin",
         download_url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+        fallback_url: "",
+        sha256: "",
         browse_repo_url: "",
+        source_name: "OpenAI Whisper Small (Q5)",
+        license: "MIT",
         onnx_files: &[],
+        english_only: false,
+        quantized: true,
+    },
+    // New 0.10.0 verified high-accuracy multilingual & language-specialist models
+    ModelInfo {
+        key: "canary-1b-v2",
+        label: "European High (1.4 GB, sharp European accuracy on CPU)",
+        size_mb: 1352,
+        engine: ModelEngine::SherpaCanary,
+        ggml_name: "",
+        ggml_filename: "",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/canary-1b-v2-v1/encoder.int8.onnx",
+        fallback_url: "",
+        sha256: "",
+        browse_repo_url: "https://huggingface.co/Sarphix/canary-1b-v2-sherpa-onnx-int8",
+        source_name: "NVIDIA Canary-1B-v2 (INT8)",
+        license: "CC-BY-4.0",
+        onnx_files: CANARY_1B_V2_FILES,
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "cohere-transcribe-2.0-nano",
+        label: "Global High (912 MB, sharp Arabic, Greek, Japanese, Korean & Vietnamese)",
+        size_mb: 912,
+        engine: ModelEngine::SherpaCohereTranscribe,
+        ggml_name: "",
+        ggml_filename: "",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/cohere-transcribe-2.0-nano-v1/cohere-encoder.int8.onnx",
+        fallback_url: "",
+        sha256: "",
+        browse_repo_url: "https://huggingface.co/CohereLabs/cohere-transcribe-03-2026",
+        source_name: "Cohere Transcribe 2.0 Nano (INT8)",
+        license: "Apache-2.0",
+        onnx_files: COHERE_NANO_FILES,
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "kb-whisper-large-sv-q5",
+        label: "Swedish High (1.0 GB, KBLab National Library Swedish)",
+        size_mb: 1031,
+        engine: ModelEngine::WhisperCpp,
+        ggml_name: "kb-whisper-large-sv-q5_0",
+        ggml_filename: "ggml-kb-whisper-large-sv-q5_0.bin",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/kb-whisper-large-sv-v1/ggml-kb-whisper-large-sv-q5_0.bin",
+        fallback_url: "https://huggingface.co/KBLab/kb-whisper-large/resolve/main/ggml-model-q5_0.bin",
+        sha256: "6d2863812d7410322bb7d8647a5c7260761300fa946714c9ed66d22bb30bcb19",
+        browse_repo_url: "https://huggingface.co/KBLab/kb-whisper-large",
+        source_name: "KBLab Whisper Large Swedish (Q5)",
+        license: "Apache-2.0",
+        onnx_files: &[],
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "nb-whisper-large-no-q5",
+        label: "Norwegian High (1.0 GB, NbAiLab National Library Norwegian)",
+        size_mb: 1031,
+        engine: ModelEngine::WhisperCpp,
+        ggml_name: "nb-whisper-large-no-q5_0",
+        ggml_filename: "ggml-nb-whisper-large-no-q5_0.bin",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/nb-whisper-large-no-v1/ggml-nb-whisper-large-no-q5_0.bin",
+        fallback_url: "https://huggingface.co/NbAiLab/nb-whisper-large/resolve/main/ggml-model-q5_0.bin",
+        sha256: "feb5951ae694a62cfeb81fb501f6cfa8cc50d96bcddb1e4e8215f7006bac23a2",
+        browse_repo_url: "https://huggingface.co/NbAiLab/nb-whisper-large",
+        source_name: "NbAiLab Whisper Large Norwegian (Q5)",
+        license: "Apache-2.0",
+        onnx_files: &[],
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "buzzasr-macedonian-q5",
+        label: "Macedonian High (1.0 GB, BuzzASR Macedonian)",
+        size_mb: 1031,
+        engine: ModelEngine::WhisperCpp,
+        ggml_name: "macedonian-buzzasr-q5_0",
+        ggml_filename: "ggml-macedonian-buzzasr-q5_0.bin",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/buzzasr-macedonian-v1/ggml-macedonian-buzzasr-q5_0.bin",
+        fallback_url: "https://huggingface.co/Chatsum/macedonian-whisper-large-v3-ggml/resolve/main/ggml-model-q5_0.bin",
+        sha256: "49c81024a4ad012b54c6a118afb018a31f5a368e628175e527d884bb6cffff4b",
+        browse_repo_url: "https://huggingface.co/BuzzASR/macedonian",
+        source_name: "BuzzASR Macedonian Whisper Large (Q5)",
+        license: "MIT",
+        onnx_files: &[],
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "cminja-serbian-q5",
+        label: "Serbian High (514 MB, dedicated Serbian Whisper Medium)",
+        size_mb: 514,
+        engine: ModelEngine::WhisperCpp,
+        ggml_name: "cminja-whisper-ft-medium-sr-q5_0",
+        ggml_filename: "ggml-cminja-whisper-ft-medium-sr-q5_0.bin",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/cminja-serbian-v1/ggml-cminja-whisper-ft-medium-sr-q5_0.bin",
+        fallback_url: "",
+        sha256: "270380ec2a3103ee56b97eef03a8c22eef565ba45f1dc4d8e445d4b7892703bd",
+        browse_repo_url: "https://huggingface.co/cminja/whisper-ft-medium-sr",
+        source_name: "Whisper Medium Serbian (cminja, Q5)",
+        license: "MIT",
+        onnx_files: &[],
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "arabic-fastconformer",
+        label: "Arabic Light (127 MB, fast lightweight Arabic CPU)",
+        size_mb: 127,
+        engine: ModelEngine::SherpaNemoCtc,
+        ggml_name: "",
+        ggml_filename: "",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/arabic-fastconformer-v1/model.int8.onnx",
+        fallback_url: "",
+        sha256: "",
+        browse_repo_url: "https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pc_v1.0",
+        source_name: "NVIDIA FastConformer Arabic (INT8)",
+        license: "CC-BY-4.0",
+        onnx_files: ARABIC_FASTCONFORMER_FILES,
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "indicconformer-hi",
+        label: "Hindi Light (132 MB, fast lightweight Hindi CPU)",
+        size_mb: 132,
+        engine: ModelEngine::SherpaNemoCtc,
+        ggml_name: "",
+        ggml_filename: "",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/indicconformer-hi-v1/model.int8.onnx",
+        fallback_url: "",
+        sha256: "",
+        browse_repo_url: "https://huggingface.co/ai4bharat/indicconformer_stt_hi_hybrid_rnnt_large",
+        source_name: "AI4Bharat IndicConformer Hindi (INT8)",
+        license: "MIT",
+        onnx_files: INDICCONFORMER_HI_FILES,
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
+        key: "reazonspeech-ja",
+        label: "Japanese Light (155 MB, fast lightweight Japanese CPU)",
+        size_mb: 155,
+        engine: ModelEngine::SherpaZipformer,
+        ggml_name: "",
+        ggml_filename: "",
+        download_url: "https://github.com/damt-xyz/eqho-models/releases/download/reazonspeech-ja-v1/encoder.int8.onnx",
+        fallback_url: "",
+        sha256: "",
+        browse_repo_url: "https://huggingface.co/reazon-research/reazonspeech-k2-v2",
+        source_name: "ReazonSpeech Zipformer Japanese (INT8)",
+        license: "Apache-2.0",
+        onnx_files: REAZONSPEECH_JA_FILES,
         english_only: false,
         quantized: true,
     },
 ];
 
-pub const MODEL_SIZES_MB: [(&str, u64); 9] = [
+pub const MODEL_SIZES_MB: [(&str, u64); 19] = [
     ("medium.en", 1462),
     ("parakeet-tdt-v2", 631),
+    ("parakeet-110m-en", 130),
     ("moonshine-base.en", 274),
     ("small.en-q5", 181),
     ("large-v3-turbo-q5", 547),
@@ -286,13 +728,18 @@ pub const MODEL_SIZES_MB: [(&str, u64); 9] = [
     ("large-v3", 2952),
     ("parakeet-tdt-v3", 640),
     ("small-q5", 181),
+    ("canary-1b-v2", 1352),
+    ("cohere-transcribe-2.0-nano", 912),
+    ("kb-whisper-large-sv-q5", 1031),
+    ("nb-whisper-large-no-q5", 1031),
+    ("buzzasr-macedonian-q5", 1031),
+    ("cminja-serbian-q5", 514),
+    ("arabic-fastconformer", 127),
+    ("indicconformer-hi", 132),
+    ("reazonspeech-ja", 155),
 ];
 
 /// Map any current or legacy/removed speech model key onto a valid key in [`MODELS`].
-///
-/// Existing users upgrading from older releases with removed models (such as `distil-large-v3`,
-/// `distil-medium.en`, `medium`, `tiny`, `base`, or `moonshine-tiny.en`) migrate cleanly to the
-/// closest verified replacement reusing cached files already on disk.
 #[must_use]
 pub fn normalize_speech_model_key(raw: &str) -> &'static str {
     let trimmed = raw.trim();
@@ -322,14 +769,14 @@ pub fn model_engine(model_key: &str) -> ModelEngine {
         .unwrap_or(ModelEngine::WhisperCpp)
 }
 
-/// Returns `true` when `model_key` runs on `sherpa-onnx` (Parakeet TDT or Moonshine).
+/// Returns `true` when `model_key` runs on `sherpa-onnx`.
 #[must_use]
 pub fn is_onnx_speech_model(model_key: &str) -> bool {
     !matches!(model_engine(model_key), ModelEngine::WhisperCpp)
 }
 
 impl ModelInfo {
-    /// Human-browsable Hugging Face model page so clicking opens file details/checksums rather
+    /// Human-browsable upstream model page so clicking opens attribution/license info rather
     /// than triggering a blind binary download.
     #[must_use]
     pub fn browse_url(&self) -> String {
@@ -423,7 +870,7 @@ pub fn required_memory_mb(model_key: &str) -> u64 {
 
 pub fn low_memory_warning(free_mb: u64, need_mb: u64) -> String {
     format!(
-        "Your computer is short on free memory (about {:.1} GB free; this speech model needs about {:.1} GB). Close some programs, or pick a smaller model in Eqho → Models.",
+        "Your computer is short on free memory (about {:.1} GB free; this speech model needs about {:.1} GB). Close some programs, or pick a smaller option in Eqho -> Language.",
         free_mb as f64 / 1024.0,
         need_mb as f64 / 1024.0
     )
@@ -441,8 +888,8 @@ mod tests {
 
     #[test]
     fn model_table_and_paths() {
-        assert_eq!(MODELS.len(), 9);
-        assert_eq!(MODEL_SIZES_MB.len(), 9);
+        assert_eq!(MODELS.len(), 19);
+        assert_eq!(MODEL_SIZES_MB.len(), 19);
         for (k, sz) in MODEL_SIZES_MB {
             assert_eq!(model_info(k).unwrap().size_mb, sz);
         }
@@ -452,58 +899,77 @@ mod tests {
             PathBuf::from("/tmp/models/whispercpp/ggml-large-v3-turbo.bin")
         );
         assert_eq!(
-            whispercpp_model_path(dir, "large-v3-turbo-q5"),
-            PathBuf::from("/tmp/models/whispercpp/ggml-large-v3-turbo-q5_0.bin")
+            whispercpp_model_path(dir, "cminja-serbian-q5"),
+            PathBuf::from("/tmp/models/whispercpp/ggml-cminja-whisper-ft-medium-sr-q5_0.bin")
         );
         assert_eq!(
-            whispercpp_model_path(dir, "small.en-q5"),
-            PathBuf::from("/tmp/models/whispercpp/ggml-small.en-q5_1.bin")
+            whispercpp_model_path(dir, "kb-whisper-large-sv-q5"),
+            PathBuf::from("/tmp/models/whispercpp/ggml-kb-whisper-large-sv-q5_0.bin")
         );
         assert_eq!(
             whispercpp_model_path(dir, "unknown-model"),
             PathBuf::from("/tmp/models/whispercpp/ggml-small-q5_1.bin")
         );
         assert_eq!(
-            speech_model_storage_path(dir, "parakeet-tdt-v2"),
-            PathBuf::from("/tmp/models/onnx/parakeet-tdt-v2")
+            speech_model_storage_path(dir, "canary-1b-v2"),
+            PathBuf::from("/tmp/models/onnx/canary-1b-v2")
+        );
+        assert_eq!(model_engine("canary-1b-v2"), ModelEngine::SherpaCanary);
+        assert_eq!(
+            model_engine("cohere-transcribe-2.0-nano"),
+            ModelEngine::SherpaCohereTranscribe
         );
         assert_eq!(
-            model_engine("parakeet-tdt-v2"),
-            ModelEngine::SherpaParakeetTdt
+            model_engine("arabic-fastconformer"),
+            ModelEngine::SherpaNemoCtc
         );
+        assert_eq!(model_engine("indicconformer-hi"), ModelEngine::SherpaNemoCtc);
         assert_eq!(
-            model_engine("moonshine-base.en"),
-            ModelEngine::SherpaMoonshine
+            model_engine("reazonspeech-ja"),
+            ModelEngine::SherpaZipformer
         );
-        assert_eq!(PARAKEET_V3_LANGUAGES.len(), 13);
-        assert!(is_parakeet_v3_language("bg"));
-        assert!(is_parakeet_v3_language("de"));
-        assert!(is_parakeet_v3_language("fi"));
-        assert!(!is_parakeet_v3_language("el"));
-        assert!(!is_parakeet_v3_language("sv"));
-        assert!(!is_parakeet_v3_language("da"));
-        assert!(!is_parakeet_v3_language("ar"));
-        assert!(!is_parakeet_v3_language("ja"));
-        for code in PARAKEET_V3_LANGUAGES {
+        assert!(is_canary_v2_language("da"));
+        assert!(is_canary_v2_language("sl"));
+        assert!(!is_canary_v2_language("el"));
+        assert!(is_cohere_nano_language("ar"));
+        assert!(is_cohere_nano_language("el"));
+        assert!(!is_cohere_nano_language("zh"));
+        for code in PARAKEET_V3_LANGUAGES
+            .iter()
+            .chain(CANARY_V2_LANGUAGES.iter())
+            .chain(COHERE_NANO_LANGUAGES.iter())
+        {
             assert!(
                 crate::settings::supported_language_name(code).is_some(),
-                "Parakeet v3 language {code} must exist in LANGUAGE_TIERS"
+                "language {code} must exist in LANGUAGE_TIERS"
             );
         }
-        assert_eq!(
-            model_info("small-q5").unwrap().download_url,
-            "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin"
-        );
-        assert_eq!(
-            model_info("large-v3-turbo").unwrap().browse_url(),
-            "https://huggingface.co/ggerganov/whisper.cpp/blob/main/ggml-large-v3-turbo.bin"
-        );
-        assert_eq!(
-            model_info("parakeet-tdt-v2").unwrap().browse_url(),
-            "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
-        );
+        // Every mirrored 0.10.0 release must carry valid 64-char SHA-256 digests.
+        for key in [
+            "canary-1b-v2",
+            "cohere-transcribe-2.0-nano",
+            "arabic-fastconformer",
+            "indicconformer-hi",
+            "reazonspeech-ja",
+        ] {
+            let m = model_info(key).unwrap();
+            assert!(!m.onnx_files.is_empty());
+            for f in m.onnx_files {
+                assert!(f.download_url.starts_with("https://github.com/damt-xyz/eqho-models/"));
+                assert_eq!(f.sha256.len(), 64, "missing sha256 for {key}/{}", f.filename);
+            }
+        }
+        for key in [
+            "kb-whisper-large-sv-q5",
+            "nb-whisper-large-no-q5",
+            "buzzasr-macedonian-q5",
+            "cminja-serbian-q5",
+        ] {
+            let m = model_info(key).unwrap();
+            assert!(m.download_url.starts_with("https://github.com/damt-xyz/eqho-models/"));
+            assert_eq!(m.sha256.len(), 64, "missing sha256 for {key}");
+        }
         assert_eq!(normalize_speech_model_key("distil-large-v3"), "large-v3-turbo");
-        assert_eq!(normalize_speech_model_key("moonshine-tiny.en"), "moonshine-base.en");
         assert_eq!(normalize_speech_model_key("tiny"), "small-q5");
     }
 

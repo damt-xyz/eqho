@@ -303,13 +303,31 @@ impl ProofreadHost {
         }
     }
 
-    /// Run a single stateless dictation proofreading pass through the loaded child process.
+    /// Run a single stateless dictation proofreading pass using default granular rules.
     pub fn proofread(
         &mut self,
         text: &str,
         mode: &str,
         language: &str,
         custom_vocab: &str,
+    ) -> Result<String, ModelHostError> {
+        self.proofread_with_options(
+            text,
+            mode,
+            language,
+            custom_vocab,
+            &eqho_core::proofread::ProofreadOptions::default(),
+        )
+    }
+
+    /// Run a single stateless dictation proofreading pass with explicit granular rules.
+    pub fn proofread_with_options(
+        &mut self,
+        text: &str,
+        mode: &str,
+        language: &str,
+        custom_vocab: &str,
+        options: &eqho_core::proofread::ProofreadOptions,
     ) -> Result<String, ModelHostError> {
         let Some(sess) = self.session.as_mut() else {
             return Err(ModelHostError::NotReady);
@@ -326,6 +344,10 @@ impl ProofreadHost {
             mode: mode.to_owned(),
             language: language.to_owned(),
             custom_vocab: custom_vocab.to_owned(),
+            keep_tone: options.keep_tone,
+            trim_fillers: options.trim_fillers,
+            fix_corrections: options.fix_corrections,
+            custom_instructions: options.custom_instructions.clone(),
         };
         if let Err(err) = proofread_protocol::write_request(&mut sess.stdin, &req) {
             self.shutdown();

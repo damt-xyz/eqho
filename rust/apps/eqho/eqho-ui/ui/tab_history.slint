@@ -7,11 +7,14 @@ import { ScrollArea, SectionCard, ThemedLineEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
 // Compact quiet square (or badged) toolbar icon button with shared HoverTooltip.
+// Set `emphasized: true` for primary panel triggers (like Filter) so they read one clean
+// shade brighter than secondary utility icons without feeling loud.
 component ToolbarIconButton inherits Rectangle {
     in property <string> glyph;
     in property <string> tooltip;
     in property <int> badge-count: 0;
     in property <bool> active: false;
+    in property <bool> emphasized: false;
     in property <bool> enabled: true;
     callback clicked();
 
@@ -23,11 +26,17 @@ component ToolbarIconButton inherits Rectangle {
     border-width: 1px;
     border-color: root.active
         ? Theme.accent
-        : Theme.border;
+        : root.emphasized
+            ? (Theme.dark ? #4A4C5E : #BFC6D4)
+            : Theme.border;
     background: !root.enabled
         ? (Theme.dark ? #FFFFFF04 : #00000004)
         : touch.pressed ? Theme.button-outline-pressed
         : root.active ? Theme.accent-muted
+        : root.emphasized
+            ? (touch.has-hover
+                ? (Theme.dark ? #363846 : #DCE1EB)
+                : (Theme.dark ? #2B2D38 : #E7EBF2))
         : touch.has-hover ? Theme.surface-hover
         : Theme.dark ? #FFFFFF08 : Theme.surface;
     opacity: root.enabled ? 1.0 : 0.45;
@@ -54,7 +63,7 @@ component ToolbarIconButton inherits Rectangle {
                 size: 15px;
                 icon-color: root.active
                     ? Theme.accent-text
-                    : touch.has-hover && root.enabled ? Theme.text : Theme.text-muted;
+                    : (root.emphasized || touch.has-hover) && root.enabled ? Theme.text : Theme.text-muted;
             }
         }
 
@@ -62,7 +71,7 @@ component ToolbarIconButton inherits Rectangle {
             text: root.badge-count;
             font-size: Theme.font-size-xs;
             font-weight: 600;
-            color: root.active ? Theme.accent-text : Theme.text-muted;
+            color: root.active ? Theme.accent-text : (root.emphasized ? Theme.text : Theme.text-muted);
             vertical-alignment: center;
             accessible-role: none;
         }
@@ -91,8 +100,8 @@ component ToolbarIconButton inherits Rectangle {
     }
 }
 
-// Inverted high-contrast "+" button placed on the far left of the export cluster to clearly
-// signal "add another writer/reader app or document format".
+// Subtle elevated-gray "+" button placed on the left of the export cluster to signal
+// "add another writer/reader app or document format" without feeling harsh or overly bright.
 export component PlusTargetButton inherits Rectangle {
     in property <bool> active: false;
     callback clicked();
@@ -104,15 +113,17 @@ export component PlusTargetButton inherits Rectangle {
     horizontal-stretch: 0;
     vertical-stretch: 0;
     border-radius: 9px * Theme.scale;
-    border-width: root.active ? 1.5px : 1px;
+    border-width: 1px;
     border-color: root.active
         ? Theme.accent
-        : (Theme.dark ? #FFFFFFE0 : #17181EE0);
-    background: touch.pressed
-        ? (Theme.dark ? #D8DDE6 : #0B0C10)
-        : touch.has-hover
-            ? (Theme.dark ? #FFFFFF : #262832)
-            : (Theme.dark ? #F2F4F8 : #17181E);
+        : (Theme.dark ? #4A4C5E : #BFC6D4);
+    background: root.active
+        ? Theme.accent-muted
+        : touch.pressed
+            ? Theme.button-outline-pressed
+            : touch.has-hover
+                ? (Theme.dark ? #363846 : #DCE1EB)
+                : (Theme.dark ? #2B2D38 : #E7EBF2);
 
     accessible-role: button;
     accessible-label: root.tip;
@@ -121,7 +132,7 @@ export component PlusTargetButton inherits Rectangle {
     PhIcon {
         glyph: Icons.plus;
         size: 14px;
-        icon-color: Theme.dark ? #111318 : #FFFFFF;
+        icon-color: root.active ? Theme.accent-text : Theme.text;
     }
 
     touch := TouchArea {
@@ -442,6 +453,365 @@ export component ExportTargetsPickerCard inherits Rectangle {
     }
 }
 
+// Shared post-transcription AI Proofread action + 3-way view toggle (Proofread | Original | Compare)
+// used across both Audio and History transcript cards.
+export component TranscriptProofreadControl inherits HorizontalLayout {
+    in property <bool> has-original: false;
+    in property <bool> viewing-original: false;
+    in property <bool> viewing-compare: false;
+    in property <bool> is-proofreading: false;
+    in property <bool> busy: false;
+
+    callback proofread-clicked();
+    callback show-proofread();
+    callback show-original();
+    callback show-compare();
+
+    horizontal-stretch: 0;
+    alignment: center;
+
+    // Mode A: Not proofread yet -> single crisp "AI Proofread" button
+    if !root.has-original : pr-btn := Rectangle {
+        min-width: pr-action-lay.preferred-width;
+        height: 24px * Theme.scale;
+        border-radius: 7px * Theme.scale;
+        background: root.is-proofreading ? Theme.accent-muted
+            : pr-action-touch.has-hover && !root.busy ? Theme.surface-hover
+            : (Theme.dark ? #14141A : Theme.surface-tertiary);
+        border-width: 1px;
+        border-color: (root.is-proofreading || (pr-action-touch.has-hover && !root.busy))
+            ? Theme.border
+            : Theme.border-subtle;
+        opacity: (root.busy && !root.is-proofreading) ? 0.55 : 1.0;
+
+        accessible-role: button;
+        accessible-label: "Run local AI Proofread";
+        accessible-action-default => {
+            if (!root.busy && !root.is-proofreading) {
+                root.proofread-clicked();
+            }
+        }
+
+        pr-action-touch := TouchArea {
+            enabled: !root.busy && !root.is-proofreading;
+            mouse-cursor: self.enabled ? pointer : default;
+            changed has-hover => {
+                if (self.has-hover && !root.busy) {
+                    HoverTooltip.text = "Run local AI Proofread on this transcript and compare edits";
+                    HoverTooltip.anchor-x = pr-btn.absolute-position.x;
+                    HoverTooltip.anchor-y = pr-btn.absolute-position.y;
+                    HoverTooltip.anchor-w = pr-btn.width;
+                    HoverTooltip.anchor-h = pr-btn.height;
+                    HoverTooltip.visible = true;
+                } else if (HoverTooltip.text == "Run local AI Proofread on this transcript and compare edits") {
+                    HoverTooltip.visible = false;
+                }
+            }
+            clicked => {
+                HoverTooltip.visible = false;
+                root.proofread-clicked();
+            }
+        }
+
+        pr-action-lay := HorizontalLayout {
+            padding-left: 8px * Theme.scale;
+            padding-right: 9px * Theme.scale;
+            spacing: 5px * Theme.scale;
+            alignment: center;
+
+            VerticalLayout {
+                alignment: center;
+                PhIcon {
+                    glyph: Icons.sparkle;
+                    size: 11px;
+                    icon-color: root.is-proofreading || pr-action-touch.has-hover
+                        ? Theme.accent-text
+                        : Theme.text-muted;
+                }
+            }
+            Text {
+                text: root.is-proofreading ? "Proofreading…" : "AI Proofread";
+                font-size: Theme.font-size-xs;
+                font-weight: 600;
+                color: root.is-proofreading || pr-action-touch.has-hover
+                    ? Theme.accent-text
+                    : Theme.text;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+    }
+
+    // Mode B: Already proofread -> Proofread | Original | Compare 3-way segmented control
+    if root.has-original : Rectangle {
+        min-width: seg-toggle-lay.preferred-width;
+        height: 24px * Theme.scale;
+        border-radius: 7px * Theme.scale;
+        background: Theme.dark ? #14141A : Theme.surface-tertiary;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+
+        seg-toggle-lay := HorizontalLayout {
+            padding: 2px;
+            spacing: 2px;
+            alignment: center;
+
+            pr-seg := Rectangle {
+                property <bool> active: !root.viewing-original && !root.viewing-compare;
+                min-width: pr-seg-lay.preferred-width;
+                height: 20px * Theme.scale;
+                border-radius: 5px * Theme.scale;
+                background: self.active
+                    ? Theme.accent-muted
+                    : pr-seg-touch.has-hover ? Theme.surface-hover : transparent;
+                accessible-role: button;
+                accessible-label: "Show proofread text";
+                accessible-action-default => { root.show-proofread(); }
+
+                pr-seg-lay := HorizontalLayout {
+                    padding-left: 6px * Theme.scale;
+                    padding-right: 7px * Theme.scale;
+                    spacing: 4px * Theme.scale;
+                    alignment: center;
+                    VerticalLayout {
+                        alignment: center;
+                        PhIcon {
+                            glyph: Icons.sparkle;
+                            size: 11px;
+                            icon-color: pr-seg.active ? Theme.accent-text : Theme.text-muted;
+                        }
+                    }
+                    Text {
+                        text: "Proofread";
+                        font-size: Theme.font-size-xs;
+                        font-weight: pr-seg.active ? 600 : 500;
+                        color: pr-seg.active ? Theme.accent-text
+                            : pr-seg-touch.has-hover ? Theme.text : Theme.text-muted;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+                pr-seg-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.show-proofread(); }
+                }
+            }
+
+            orig-seg := Rectangle {
+                property <bool> active: root.viewing-original && !root.viewing-compare;
+                min-width: orig-seg-lay.preferred-width;
+                height: 20px * Theme.scale;
+                border-radius: 5px * Theme.scale;
+                background: self.active
+                    ? (Theme.dark ? #FFFFFF1A : Theme.surface)
+                    : orig-seg-touch.has-hover ? Theme.surface-hover : transparent;
+                border-width: self.active && !Theme.dark ? 1px : 0px;
+                border-color: Theme.border-subtle;
+                accessible-role: button;
+                accessible-label: "Show original transcript";
+                accessible-action-default => { root.show-original(); }
+
+                orig-seg-lay := HorizontalLayout {
+                    padding-left: 7px * Theme.scale;
+                    padding-right: 7px * Theme.scale;
+                    alignment: center;
+                    Text {
+                        text: "Original";
+                        font-size: Theme.font-size-xs;
+                        font-weight: orig-seg.active ? 600 : 500;
+                        color: orig-seg.active || orig-seg-touch.has-hover ? Theme.text : Theme.text-muted;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+                orig-seg-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.show-original(); }
+                }
+            }
+
+            cmp-seg := Rectangle {
+                property <bool> active: root.viewing-compare;
+                min-width: cmp-seg-lay.preferred-width;
+                height: 20px * Theme.scale;
+                border-radius: 5px * Theme.scale;
+                background: self.active
+                    ? Theme.accent
+                    : cmp-seg-touch.has-hover ? Theme.surface-hover : transparent;
+                accessible-role: button;
+                accessible-label: "Compare original and AI proofread side by side";
+                accessible-action-default => { root.show-compare(); }
+
+                cmp-seg-lay := HorizontalLayout {
+                    padding-left: 7px * Theme.scale;
+                    padding-right: 7px * Theme.scale;
+                    alignment: center;
+                    Text {
+                        text: "Compare";
+                        font-size: Theme.font-size-xs;
+                        font-weight: cmp-seg.active ? 600 : 500;
+                        color: cmp-seg.active ? #FFFFFF
+                            : cmp-seg-touch.has-hover ? Theme.text : Theme.text-muted;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+                cmp-seg-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.show-compare(); }
+                }
+            }
+        }
+    }
+}
+
+// Side-by-side comparison body showing Original vs. AI Proofread simultaneously plus a
+// compact "What changed" edit summary bar below.
+export component TranscriptCompareView inherits VerticalLayout {
+    in property <string> original-text;
+    in property <string> proofread-text;
+    in property <string> diff-count-label;
+    in property <string> diff-summary;
+
+    spacing: 8px * Theme.scale;
+
+    HorizontalLayout {
+        spacing: 10px * Theme.scale;
+
+        // Left pane: Verbatim Original (locked exact 50% width)
+        Rectangle {
+            width: (parent.width - 10px * Theme.scale) / 2;
+            horizontal-stretch: 0;
+            border-radius: 9px * Theme.scale;
+            background: Theme.dark ? #131317 : Theme.bg;
+            border-width: 1px;
+            border-color: Theme.border-subtle;
+            min-height: orig-col.preferred-height;
+
+            orig-col := VerticalLayout {
+                padding: 10px * Theme.scale;
+                spacing: 6px * Theme.scale;
+
+                Text {
+                    text: "ORIGINAL";
+                    font-size: 10px * Theme.scale;
+                    font-weight: 700;
+                    letter-spacing: 0.6px;
+                    color: Theme.text-muted;
+                }
+
+                TextInput {
+                    text: root.original-text;
+                    read-only: true;
+                    font-size: Theme.font-size-sm;
+                    color: Theme.text-muted;
+                    selection-background-color: Theme.accent-selected;
+                    selection-foreground-color: Theme.text;
+                    single-line: false;
+                    wrap: word-wrap;
+                    accessible-label: "Original transcript text";
+                }
+            }
+        }
+
+        // Right pane: AI Proofread (locked exact 50% width, neutral background, blue outline + title/icon only)
+        Rectangle {
+            width: (parent.width - 10px * Theme.scale) / 2;
+            horizontal-stretch: 0;
+            border-radius: 9px * Theme.scale;
+            background: Theme.dark ? #131317 : Theme.bg;
+            border-width: 1px;
+            border-color: Theme.dark ? #3B82F666 : #2563EB55;
+            min-height: pr-col.preferred-height;
+
+            pr-col := VerticalLayout {
+                padding: 10px * Theme.scale;
+                spacing: 6px * Theme.scale;
+
+                HorizontalLayout {
+                    spacing: 5px * Theme.scale;
+                    alignment: start;
+                    VerticalLayout {
+                        alignment: center;
+                        PhIcon {
+                            glyph: Icons.sparkle;
+                            size: 11px;
+                            icon-color: Theme.accent-text;
+                        }
+                    }
+                    Text {
+                        text: "AI PROOFREAD";
+                        font-size: 10px * Theme.scale;
+                        font-weight: 700;
+                        letter-spacing: 0.6px;
+                        color: Theme.accent-text;
+                        vertical-alignment: center;
+                    }
+                }
+
+                TextInput {
+                    text: root.proofread-text;
+                    read-only: true;
+                    font-size: Theme.font-size-sm;
+                    color: Theme.text;
+                    selection-background-color: Theme.accent-selected;
+                    selection-foreground-color: Theme.text;
+                    single-line: false;
+                    wrap: word-wrap;
+                    accessible-label: "AI Proofread transcript text";
+                }
+            }
+        }
+    }
+
+    // Concise "What changed" edit strip showing exact word-level substitutions/additions/deletions
+    if root.diff-summary != "" : Rectangle {
+        border-radius: 8px * Theme.scale;
+        background: Theme.dark ? #131317 : Theme.bg;
+        border-width: 1px;
+        border-color: Theme.border-subtle;
+        min-height: diff-lay.preferred-height;
+
+        diff-lay := HorizontalLayout {
+            padding-left: 10px * Theme.scale;
+            padding-right: 10px * Theme.scale;
+            padding-top: 7px * Theme.scale;
+            padding-bottom: 7px * Theme.scale;
+            spacing: 8px * Theme.scale;
+            alignment: start;
+
+            if root.diff-count-label != "" : VerticalLayout {
+                alignment: start;
+                horizontal-stretch: 0;
+                Rectangle {
+                    min-width: cnt-lbl.preferred-width + 12px * Theme.scale;
+                    height: 19px * Theme.scale;
+                    border-radius: 5px * Theme.scale;
+                    background: Theme.accent-muted;
+
+                    cnt-lbl := Text {
+                        text: root.diff-count-label;
+                        font-size: 10.5px * Theme.scale;
+                        font-weight: 700;
+                        color: Theme.accent-text;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            Text {
+                horizontal-stretch: 1;
+                text: root.diff-summary;
+                font-size: Theme.font-size-xs;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
 export component HistoryTab inherits Rectangle {
     in property <length> window-height: 560px;
 
@@ -456,11 +826,14 @@ export component HistoryTab inherits Rectangle {
     in-out property <string> trash-retention-label: "Recently Deleted auto-clears after 30 days";
     in-out property <string> copied-ts-key: "";
     in-out property <string> expanded-original-ts: "";
+    in-out property <string> compare-ts-key: "";
+    in-out property <string> proofreading-ts-key: "";
     in-out property <bool> transcribing-file: false;
     in property <image> word-export-icon;
     in property <[ExportTargetItem]> export-targets: [];
 
     callback history-filter-changed();
+    callback proofread-history-entry(string);
     callback retranscribe-history-audio(string);
     callback open-history-audio(string);
     callback open-history-in-target(string, string, string, string);
@@ -511,6 +884,7 @@ export component HistoryTab inherits Rectangle {
                 }
                 ToolbarIconButton {
                     glyph: Icons.funnel;
+                    emphasized: true;
                     badge-count: root.active-filter-count;
                     active: root.show-filter-panel || root.active-filter-count > 0;
                     tooltip: root.active-filter-count > 0
@@ -813,7 +1187,7 @@ export component HistoryTab inherits Rectangle {
                         ? "No recently deleted transcripts."
                         : (root.history-query != "" || root.history-period-index != 0 || root.history-model-index != 0)
                             ? "No matches."
-                            : "No dictations yet. Press your hotkey and speak, or use the Transcribe tab for audio files.";
+                            : "No dictations yet. Press your hotkey and speak, or use the Audio tab for audio files.";
                     font-size: Theme.font-size-base;
                     color: Theme.text-muted;
                     horizontal-alignment: center;
@@ -822,400 +1196,330 @@ export component HistoryTab inherits Rectangle {
 
             // Transcript rows
             for row in root.history-rows : row-card := Rectangle {
-                property <bool> viewing-original: row.original_text != "" && root.expanded-original-ts == row.ts_key;
+                property <bool> viewing-compare: row.original_text != "" && root.compare-ts-key == row.ts_key;
+                property <bool> viewing-original: row.original_text != "" && !self.viewing-compare && root.expanded-original-ts == row.ts_key;
                 background: Theme.surface;
                 border-radius: Theme.radius-card;
                 border-width: (row.paste_failed && !root.showing-trash) ? 1.5px : 1px;
                 border-color: (row.paste_failed && !root.showing-trash)
                     ? Theme.warning
                     : Theme.border-subtle;
-                min-height: row-lay.preferred-height;
+                min-height: row-outer.preferred-height;
 
-                row-lay := HorizontalLayout {
+                row-outer := VerticalLayout {
                     padding: Theme.space-14;
-                    spacing: Theme.space-12;
-                    alignment: space-between;
+                    spacing: 10px * Theme.scale;
 
-                    VerticalLayout {
-                        horizontal-stretch: 1;
-                        spacing: 5px;
+                    HorizontalLayout {
+                        spacing: Theme.space-12;
+                        alignment: space-between;
 
-                        HorizontalLayout {
-                            spacing: Theme.space-8;
-                            alignment: start;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 5px;
 
-                            Text {
-                                text: row.meta_text != "" ? row.timestamp_text + "  ·  " + row.meta_text : row.timestamp_text;
-                                font-size: Theme.font-size-xs;
-                                color: Theme.text-muted;
-                                vertical-alignment: center;
-                            }
+                            HorizontalLayout {
+                                spacing: Theme.space-8;
+                                alignment: start;
 
-                            if row.source_file != "" : Rectangle {
-                                min-width: src-chip-lay.preferred-width;
-                                height: 20px * Theme.scale;
-                                border-radius: 6px * Theme.scale;
-                                background: Theme.dark ? #FFFFFF0E : #0F11150A;
-                                border-width: 1px;
-                                border-color: Theme.border-subtle;
-                                horizontal-stretch: 0;
+                                Text {
+                                    text: row.meta_text != "" ? row.timestamp_text + "  ·  " + row.meta_text : row.timestamp_text;
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-muted;
+                                    vertical-alignment: center;
+                                }
 
-                                src-chip-lay := HorizontalLayout {
-                                    padding-left: 6px * Theme.scale;
-                                    padding-right: 7px * Theme.scale;
-                                    spacing: 4px * Theme.scale;
-                                    alignment: center;
+                                if row.source_file != "" : Rectangle {
+                                    min-width: src-chip-lay.preferred-width;
+                                    height: 20px * Theme.scale;
+                                    border-radius: 6px * Theme.scale;
+                                    background: Theme.dark ? #FFFFFF0E : #0F11150A;
+                                    border-width: 1px;
+                                    border-color: Theme.border-subtle;
+                                    horizontal-stretch: 0;
 
-                                    VerticalLayout {
+                                    src-chip-lay := HorizontalLayout {
+                                        padding-left: 6px * Theme.scale;
+                                        padding-right: 7px * Theme.scale;
+                                        spacing: 4px * Theme.scale;
                                         alignment: center;
-                                        PhIcon {
-                                            glyph: Icons.file-audio;
-                                            size: 11px;
-                                            icon-color: Theme.text-muted;
+
+                                        VerticalLayout {
+                                            alignment: center;
+                                            PhIcon {
+                                                glyph: Icons.file-audio;
+                                                size: 11px;
+                                                icon-color: Theme.text-muted;
+                                            }
+                                        }
+                                        Text {
+                                            text: row.source_file;
+                                            font-size: Theme.font-size-xs;
+                                            color: Theme.text-muted;
+                                            vertical-alignment: center;
                                         }
                                     }
-                                    Text {
-                                        text: row.source_file;
+                                }
+
+                                if !root.showing-trash : TranscriptProofreadControl {
+                                    has-original: row.original_text != "";
+                                    viewing-original: row-card.viewing-original;
+                                    viewing-compare: row-card.viewing-compare;
+                                    is-proofreading: root.proofreading-ts-key == row.ts_key;
+                                    busy: root.proofreading-ts-key != "";
+                                    proofread-clicked => { root.proofread-history-entry(row.ts_key); }
+                                    show-proofread => {
+                                        if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
+                                        if (root.expanded-original-ts == row.ts_key) { root.expanded-original-ts = ""; }
+                                    }
+                                    show-original => {
+                                        if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
+                                        root.expanded-original-ts = row.ts_key;
+                                    }
+                                    show-compare => {
+                                        if (root.compare-ts-key == row.ts_key) {
+                                            root.compare-ts-key = "";
+                                        } else {
+                                            root.expanded-original-ts = "";
+                                            root.compare-ts-key = row.ts_key;
+                                        }
+                                    }
+                                }
+
+                                if row.paste_failed && !root.showing-trash : HorizontalLayout {
+                                    spacing: 5px * Theme.scale;
+                                    alignment: start;
+                                    Rectangle {
+                                        width: 6px * Theme.scale;
+                                        height: not-pasted-lbl.preferred-height;
+                                        Rectangle {
+                                            width: 6px * Theme.scale;
+                                            height: 6px * Theme.scale;
+                                            y: (parent.height - self.height) / 2;
+                                            border-radius: 3px * Theme.scale;
+                                            background: Theme.warning;
+                                        }
+                                    }
+                                    not-pasted-lbl := Text {
+                                        text: "Not pasted";
                                         font-size: Theme.font-size-xs;
-                                        color: Theme.text-muted;
+                                        font-weight: 600;
+                                        color: Theme.warning;
                                         vertical-alignment: center;
                                     }
                                 }
-                            }
 
-                            if row.original_text != "" : Rectangle {
-                                min-width: seg-toggle-lay.preferred-width;
-                                height: 22px * Theme.scale;
-                                border-radius: 7px * Theme.scale;
-                                background: Theme.dark ? #14141A : Theme.surface-tertiary;
-                                border-width: 1px;
-                                border-color: Theme.border-subtle;
-                                horizontal-stretch: 0;
-
-                                seg-toggle-lay := HorizontalLayout {
-                                    padding: 2px;
-                                    spacing: 2px;
-                                    alignment: center;
-
-                                    // Left segment: Proofread (default active)
-                                    pr-seg := Rectangle {
-                                        property <bool> active: !row-card.viewing-original;
-                                        min-width: pr-seg-lay.preferred-width;
-                                        height: 18px * Theme.scale;
-                                        border-radius: 5px * Theme.scale;
-                                        background: self.active
-                                            ? Theme.accent-muted
-                                            : pr-seg-touch.has-hover ? Theme.surface-hover : transparent;
-                                        accessible-role: button;
-                                        accessible-label: "Show proofread text";
-                                        accessible-action-default => {
-                                            root.expanded-original-ts = "";
-                                        }
-
-                                        pr-seg-lay := HorizontalLayout {
-                                            padding-left: 6px * Theme.scale;
-                                            padding-right: 7px * Theme.scale;
-                                            spacing: 4px * Theme.scale;
-                                            alignment: center;
-
-                                            VerticalLayout {
-                                                alignment: center;
-                                                PhIcon {
-                                                    glyph: Icons.sparkle;
-                                                    size: 11px;
-                                                    icon-color: pr-seg.active ? Theme.accent-text : Theme.text-muted;
-                                                }
-                                            }
-
-                                            Text {
-                                                text: "Proofread";
-                                                font-size: Theme.font-size-xs;
-                                                font-weight: pr-seg.active ? 600 : 500;
-                                                color: pr-seg.active ? Theme.accent-text
-                                                    : pr-seg-touch.has-hover ? Theme.text : Theme.text-muted;
-                                                vertical-alignment: center;
-                                                accessible-role: none;
-                                            }
-                                        }
-
-                                        pr-seg-touch := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => {
-                                                root.expanded-original-ts = "";
-                                            }
-                                        }
-                                    }
-
-                                    // Right segment: Original verbatim dictation
-                                    orig-seg := Rectangle {
-                                        property <bool> active: row-card.viewing-original;
-                                        min-width: orig-seg-lay.preferred-width;
-                                        height: 18px * Theme.scale;
-                                        border-radius: 5px * Theme.scale;
-                                        background: self.active
-                                            ? (Theme.dark ? #FFFFFF1A : Theme.surface)
-                                            : orig-seg-touch.has-hover ? Theme.surface-hover : transparent;
-                                        border-width: self.active && !Theme.dark ? 1px : 0px;
-                                        border-color: Theme.border-subtle;
-                                        accessible-role: button;
-                                        accessible-label: "Show original dictation";
-                                        accessible-action-default => {
-                                            root.expanded-original-ts = row.ts_key;
-                                        }
-
-                                        orig-seg-lay := HorizontalLayout {
-                                            padding-left: 7px * Theme.scale;
-                                            padding-right: 7px * Theme.scale;
-                                            alignment: center;
-
-                                            Text {
-                                                text: "Original";
-                                                font-size: Theme.font-size-xs;
-                                                font-weight: orig-seg.active ? 600 : 500;
-                                                color: orig-seg.active || orig-seg-touch.has-hover ? Theme.text : Theme.text-muted;
-                                                vertical-alignment: center;
-                                                accessible-role: none;
-                                            }
-                                        }
-
-                                        orig-seg-touch := TouchArea {
-                                            mouse-cursor: pointer;
-                                            clicked => {
-                                                root.expanded-original-ts = row.ts_key;
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-
-                            if row.paste_failed && !root.showing-trash : HorizontalLayout {
-                                spacing: 5px * Theme.scale;
-                                alignment: start;
-                                Rectangle {
-                                    width: 6px * Theme.scale;
-                                    height: not-pasted-lbl.preferred-height;
-                                    Rectangle {
-                                        width: 6px * Theme.scale;
-                                        height: 6px * Theme.scale;
-                                        y: (parent.height - self.height) / 2;
-                                        border-radius: 3px * Theme.scale;
-                                        background: Theme.warning;
-                                    }
-                                }
-                                not-pasted-lbl := Text {
-                                    text: "Not pasted";
+                                if root.showing-trash && row.trash_expiry_text != "" : Text {
+                                    text: "·  " + row.trash_expiry_text;
                                     font-size: Theme.font-size-xs;
-                                    font-weight: 600;
-                                    color: Theme.warning;
+                                    color: Theme.text-subtle;
                                     vertical-alignment: center;
                                 }
                             }
 
-                            if root.showing-trash && row.trash_expiry_text != "" : Text {
-                                text: "·  " + row.trash_expiry_text;
+                            // Single-column selectable transcript text (hidden when side-by-side Compare is open below)
+                            if !row-card.viewing-compare : FocusScope {
+                                focus-on-click: false;
+                                min-height: transcript-input.preferred-height;
+                                capture-key-pressed(ev) => {
+                                    if (row.paste_failed
+                                        && !root.showing-trash
+                                        && (ev.modifiers.control || ev.modifiers.meta)
+                                        && (ev.text == "c" || ev.text == "C")) {
+                                        root.mark-history-copied(row.ts_key);
+                                    }
+                                    return reject;
+                                }
+
+                                transcript-input := TextInput {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: row-card.viewing-original ? row.original_text : row.text;
+                                    read-only: true;
+                                    font-size: Theme.font-size-base;
+                                    color: row-card.viewing-original ? Theme.text-muted : Theme.text;
+                                    selection-background-color: Theme.accent-selected;
+                                    selection-foreground-color: Theme.text;
+                                    single-line: false;
+                                    wrap: word-wrap;
+                                    accessible-label: row-card.viewing-original ? "Original dictation text" : "Transcript text";
+                                }
+                            }
+                        }
+
+                        // Normal History row controls
+                        if !root.showing-trash && root.confirm-delete-ts != row.ts_key : HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 6px;
+                            alignment: start;
+
+                            if row.audio_path != "" : ToolbarIconButton {
+                                glyph: Icons.play;
+                                tooltip: "Play saved recording";
+                                clicked => { root.open-history-audio(row.audio_path); }
+                            }
+                            if row.audio_path != "" : ToolbarIconButton {
+                                glyph: Icons.retry;
+                                tooltip: "Re-transcribe with current speech model";
+                                enabled: !root.transcribing-file;
+                                clicked => { root.retranscribe-history-audio(row.audio_path); }
+                            }
+                            PlusTargetButton {
+                                active: root.show-export-picker;
+                                clicked => {
+                                    root.show-export-picker = !root.show-export-picker;
+                                }
+                            }
+                            WordExportButton {
+                                icon: root.word-export-icon;
+                                clicked => {
+                                    root.open-history-in-target(
+                                        "word",
+                                        row.ts_key,
+                                        row.meta_text != "" ? row.timestamp_text + " · " + row.meta_text : row.timestamp_text,
+                                        row-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            for target in root.export-targets : CustomExportTargetButton {
+                                target: target;
+                                clicked => {
+                                    root.open-history-in-target(
+                                        target.id,
+                                        row.ts_key,
+                                        row.meta_text != "" ? row.timestamp_text + " · " + row.meta_text : row.timestamp_text,
+                                        row-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            Button {
+                                text: root.copied-ts-key == row.ts_key ? "Copied" : "Copy";
+                                kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.outline;
+                                clicked => {
+                                    root.copy-history-entry(
+                                        row.ts_key,
+                                        row-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            del-btn := CloseButton {
+                                accessible-name: "Move to Recently Deleted";
+                                hover-changed(h) => {
+                                    if (h) {
+                                        HoverTooltip.text = "Move to Recently Deleted";
+                                        HoverTooltip.anchor-x = self.absolute-position.x;
+                                        HoverTooltip.anchor-y = self.absolute-position.y;
+                                        HoverTooltip.anchor-w = self.width;
+                                        HoverTooltip.anchor-h = self.height;
+                                        HoverTooltip.visible = true;
+                                    } else if (HoverTooltip.text == "Move to Recently Deleted") {
+                                        HoverTooltip.visible = false;
+                                    }
+                                }
+                                clicked => {
+                                    root.confirm-clear-all = false;
+                                    root.confirm-delete-ts = row.ts_key;
+                                }
+                            }
+                        }
+
+                        if !root.showing-trash && root.confirm-delete-ts == row.ts_key : HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 6px;
+                            alignment: start;
+                            Text {
+                                height: 30px;
+                                text: "Delete?";
                                 font-size: Theme.font-size-xs;
-                                color: Theme.text-subtle;
+                                font-weight: 600;
+                                color: Theme.text-muted;
                                 vertical-alignment: center;
                             }
-                        }
-
-                        // Read-only TextInput so users can highlight & Ctrl+C any portion of a
-                        // transcript without making local history editable; Ctrl+C also clears the
-                        // yellow "Not pasted" highlight once the user copies the text.
-                        FocusScope {
-                            focus-on-click: false;
-                            min-height: transcript-input.preferred-height;
-                            capture-key-pressed(ev) => {
-                                if (row.paste_failed
-                                    && !root.showing-trash
-                                    && (ev.modifiers.control || ev.modifiers.meta)
-                                    && (ev.text == "c" || ev.text == "C")) {
-                                    root.mark-history-copied(row.ts_key);
-                                }
-                                return reject;
-                            }
-
-                            transcript-input := TextInput {
-                                width: parent.width;
-                                height: parent.height;
-                                text: row-card.viewing-original ? row.original_text : row.text;
-                                read-only: true;
-                                font-size: Theme.font-size-base;
-                                color: row-card.viewing-original ? Theme.text-muted : Theme.text;
-                                selection-background-color: Theme.accent-selected;
-                                selection-foreground-color: Theme.text;
-                                single-line: false;
-                                wrap: word-wrap;
-                                accessible-label: row-card.viewing-original ? "Original dictation text" : "Transcript text";
-                            }
-                        }
-                    }
-
-                    // Normal History row controls:
-                    // Optional Play/Re-transcribe -> Inverted "+" (leftmost) -> Word icon -> custom app icons / short .md/.txt/.rtf -> Copy -> ×
-                    if !root.showing-trash && root.confirm-delete-ts != row.ts_key : HorizontalLayout {
-                        horizontal-stretch: 0;
-                        spacing: 6px;
-                        alignment: start;
-
-                        if row.audio_path != "" : ToolbarIconButton {
-                            glyph: Icons.play;
-                            tooltip: "Play saved recording";
-                            clicked => { root.open-history-audio(row.audio_path); }
-                        }
-                        if row.audio_path != "" : ToolbarIconButton {
-                            glyph: Icons.retry;
-                            tooltip: "Re-transcribe with current speech model";
-                            enabled: !root.transcribing-file;
-                            clicked => { root.retranscribe-history-audio(row.audio_path); }
-                        }
-                        PlusTargetButton {
-                            active: root.show-export-picker;
-                            clicked => {
-                                root.show-export-picker = !root.show-export-picker;
-                            }
-                        }
-                        WordExportButton {
-                            icon: root.word-export-icon;
-                            clicked => {
-                                root.open-history-in-target(
-                                    "word",
-                                    row.ts_key,
-                                    row.meta_text != "" ? row.timestamp_text + " · " + row.meta_text : row.timestamp_text,
-                                    row-card.viewing-original ? row.original_text : row.text
-                                );
-                            }
-                        }
-                        for target in root.export-targets : CustomExportTargetButton {
-                            target: target;
-                            clicked => {
-                                root.open-history-in-target(
-                                    target.id,
-                                    row.ts_key,
-                                    row.meta_text != "" ? row.timestamp_text + " · " + row.meta_text : row.timestamp_text,
-                                    row-card.viewing-original ? row.original_text : row.text
-                                );
-                            }
-                        }
-                        Button {
-                            text: root.copied-ts-key == row.ts_key ? "Copied" : "Copy";
-                            kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.outline;
-                            clicked => {
-                                root.copy-history-entry(
-                                    row.ts_key,
-                                    row-card.viewing-original ? row.original_text : row.text
-                                );
-                            }
-                        }
-                        del-btn := CloseButton {
-                            accessible-name: "Move to Recently Deleted";
-                            hover-changed(h) => {
-                                if (h) {
-                                    HoverTooltip.text = "Move to Recently Deleted";
-                                    HoverTooltip.anchor-x = self.absolute-position.x;
-                                    HoverTooltip.anchor-y = self.absolute-position.y;
-                                    HoverTooltip.anchor-w = self.width;
-                                    HoverTooltip.anchor-h = self.height;
-                                    HoverTooltip.visible = true;
-                                } else if (HoverTooltip.text == "Move to Recently Deleted") {
-                                    HoverTooltip.visible = false;
+                            Button {
+                                text: "Confirm";
+                                kind: ButtonKind.accent;
+                                clicked => {
+                                    root.confirm-delete-ts = "";
+                                    root.delete-history-entry(row.ts_key);
                                 }
                             }
-                            clicked => {
-                                root.confirm-clear-all = false;
-                                root.confirm-delete-ts = row.ts_key;
+                            Button {
+                                text: "Cancel";
+                                kind: ButtonKind.outline;
+                                clicked => { root.confirm-delete-ts = ""; }
                             }
                         }
-                    }
 
-                    if !root.showing-trash && root.confirm-delete-ts == row.ts_key : HorizontalLayout {
-                        horizontal-stretch: 0;
-                        spacing: 6px;
-                        alignment: start;
-                        Text {
-                            height: 30px;
-                            text: "Delete?";
-                            font-size: Theme.font-size-xs;
-                            font-weight: 600;
-                            color: Theme.text-muted;
-                            vertical-alignment: center;
-                        }
-                        Button {
-                            text: "Confirm";
-                            kind: ButtonKind.accent;
-                            clicked => {
-                                root.confirm-delete-ts = "";
-                                root.delete-history-entry(row.ts_key);
+                        // Trash row controls (Restore, Copy, Delete forever with confirmation)
+                        if root.showing-trash && root.confirm-delete-ts != row.ts_key : HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 6px;
+                            alignment: start;
+                            Button {
+                                text: "Restore";
+                                kind: ButtonKind.outline;
+                                clicked => { root.restore-trash-entry(row.ts_key); }
                             }
-                        }
-                        Button {
-                            text: "Cancel";
-                            kind: ButtonKind.outline;
-                            clicked => { root.confirm-delete-ts = ""; }
-                        }
-                    }
-
-                    // Trash row controls (Restore, Copy, Delete forever with confirmation)
-                    if root.showing-trash && root.confirm-delete-ts != row.ts_key : HorizontalLayout {
-                        horizontal-stretch: 0;
-                        spacing: 6px;
-                        alignment: start;
-                        Button {
-                            text: "Restore";
-                            kind: ButtonKind.outline;
-                            clicked => { root.restore-trash-entry(row.ts_key); }
-                        }
-                        Button {
-                            text: root.copied-ts-key == row.ts_key ? "Copied" : "Copy";
-                            kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.text;
-                            clicked => { root.copy-history-entry(row.ts_key, row.text); }
-                        }
-                        perm-del-btn := CloseButton {
-                            accessible-name: "Delete forever";
-                            hover-changed(h) => {
-                                if (h) {
-                                    HoverTooltip.text = "Delete forever";
-                                    HoverTooltip.anchor-x = self.absolute-position.x;
-                                    HoverTooltip.anchor-y = self.absolute-position.y;
-                                    HoverTooltip.anchor-w = self.width;
-                                    HoverTooltip.anchor-h = self.height;
-                                    HoverTooltip.visible = true;
-                                } else if (HoverTooltip.text == "Delete forever") {
-                                    HoverTooltip.visible = false;
+                            Button {
+                                text: root.copied-ts-key == row.ts_key ? "Copied" : "Copy";
+                                kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.text;
+                                clicked => { root.copy-history-entry(row.ts_key, row.text); }
+                            }
+                            perm-del-btn := CloseButton {
+                                accessible-name: "Delete forever";
+                                hover-changed(h) => {
+                                    if (h) {
+                                        HoverTooltip.text = "Delete forever";
+                                        HoverTooltip.anchor-x = self.absolute-position.x;
+                                        HoverTooltip.anchor-y = self.absolute-position.y;
+                                        HoverTooltip.anchor-w = self.width;
+                                        HoverTooltip.anchor-h = self.height;
+                                        HoverTooltip.visible = true;
+                                    } else if (HoverTooltip.text == "Delete forever") {
+                                        HoverTooltip.visible = false;
+                                    }
+                                }
+                                clicked => {
+                                    root.confirm-empty-trash = false;
+                                    root.confirm-delete-ts = row.ts_key;
                                 }
                             }
-                            clicked => {
-                                root.confirm-empty-trash = false;
-                                root.confirm-delete-ts = row.ts_key;
+                        }
+
+                        if root.showing-trash && root.confirm-delete-ts == row.ts_key : HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 6px;
+                            alignment: start;
+                            Text {
+                                height: 30px;
+                                text: "Delete forever?";
+                                font-size: Theme.font-size-xs;
+                                font-weight: 600;
+                                color: Theme.error;
+                                vertical-alignment: center;
+                            }
+                            Button {
+                                text: "Delete";
+                                kind: ButtonKind.accent;
+                                clicked => {
+                                    root.confirm-delete-ts = "";
+                                    root.delete-trash-permanently(row.ts_key);
+                                }
+                            }
+                            Button {
+                                text: "Cancel";
+                                kind: ButtonKind.outline;
+                                clicked => { root.confirm-delete-ts = ""; }
                             }
                         }
                     }
 
-                    if root.showing-trash && root.confirm-delete-ts == row.ts_key : HorizontalLayout {
-                        horizontal-stretch: 0;
-                        spacing: 6px;
-                        alignment: start;
-                        Text {
-                            height: 30px;
-                            text: "Delete forever?";
-                            font-size: Theme.font-size-xs;
-                            font-weight: 600;
-                            color: Theme.error;
-                            vertical-alignment: center;
-                        }
-                        Button {
-                            text: "Delete";
-                            kind: ButtonKind.accent;
-                            clicked => {
-                                root.confirm-delete-ts = "";
-                                root.delete-trash-permanently(row.ts_key);
-                            }
-                        }
-                        Button {
-                            text: "Cancel";
-                            kind: ButtonKind.outline;
-                            clicked => { root.confirm-delete-ts = ""; }
-                        }
+                    // Full-width side-by-side Original vs. AI Proofread comparison
+                    if row-card.viewing-compare : TranscriptCompareView {
+                        original-text: row.original_text;
+                        proofread-text: row.text;
+                        diff-count-label: row.diff_count_label;
+                        diff-summary: row.diff_summary;
                     }
                 }
             }

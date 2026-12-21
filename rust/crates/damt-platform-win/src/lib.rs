@@ -10,7 +10,8 @@ pub mod pure;
 
 pub use pure::{
     AutostartCommand, AutostartCommandError, AutostartKind, AutostartPathSelector, ExStyle,
-    FocusStateMapper, IdleMath, MotionMath, MsixVersionError, RawStoreLicense, RectMath,
+    FocusStateMapper, IdleMath, MotionMath, MsixVersionError, RawStoreAddonLicense,
+    RawStoreLicense, RectMath,
     RegistryValue, SessionEventMapper, StartupTaskToggleState, StoreLicenseKind,
     StoreLicenseMapper, StorePurchaseOutcome, TaskbarThemeMath, ToastXml, aumid_registry_subkey,
     format_msix_version, game_bar_exe_path, is_game_bar_exe_value_name, notify_icon_path,
@@ -26,4 +27,7 @@ pub use windows::{
 };
 
 #[cfg(all(windows, feature = "store"))]
-pub use windows::{query_app_license, query_app_license_async, request_purchase_async};
+pub use windows::{
+    query_app_license, query_app_license_async, query_unlimited_addon_license_async,
+    request_purchase_async,
+};

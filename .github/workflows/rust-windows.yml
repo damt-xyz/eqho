@@ -19,9 +19,9 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
-      WHISPER_CPP_TAG: v1.8.4
+      WHISPER_CPP_TAG: v1.9.6
       LLAMA_CPP_TAG: b12894
-      SHERPA_ONNX_TAG: v2.0.3
+      SHERPA_ONNX_COMMIT: bf08db5e635a17e2b16fb44fddc115a0c7b87dff
       VULKAN_SDK_VERSION: 1.4.304.0
       EQHO_POSTHOG_KEY: ${{ secrets.EQHO_POSTHOG_KEY }}
 
@@ -57,7 +57,7 @@ jobs:
           echo "VULKAN_SDK=$sdkDir" | Out-File -FilePath $env:GITHUB_ENV -Append
           echo "$sdkDir\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
-      - name: Build clean-PC whisper.cpp v1.8.4 DLLs (Vulkan + OpenMP OFF + All CPU ISA + static CRT)
+      - name: Build clean-PC whisper.cpp v1.9.6 DLLs (Vulkan + OpenMP OFF + All CPU ISA + static CRT)
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
@@ -110,35 +110,32 @@ jobs:
           if not exist "%RUNNER_TEMP%\llama-dlls\llama.dll" exit /b 1
           dir "%RUNNER_TEMP%\llama-dlls"
 
-      - name: Fetch sherpa-onnx v2.0.3 Windows x64 shared DLLs (static CRT /MT)
-        timeout-minutes: 10
-        shell: pwsh
+      - name: Build sherpa-onnx post-v2.0.4 Windows x64 shared DLLs (static CRT /MT, Cohere 2.0 Nano support)
+        timeout-minutes: 25
+        shell: cmd
         run: |
-          $ErrorActionPreference = 'Stop'
-          $ProgressPreference = 'SilentlyContinue'
-          $tag = $env:SHERPA_ONNX_TAG
-          $url = "https://github.com/k2-fsa/sherpa-onnx/releases/download/$tag/sherpa-onnx-$tag-win-x64-shared-MT-Release-no-tts-lib.tar.bz2"
-          $arc = "$env:RUNNER_TEMP\sherpa-onnx.tar.bz2"
-          $ext = "$env:RUNNER_TEMP\sherpa-extract"
-          $dst = "$env:RUNNER_TEMP\onnx-dlls"
-          New-Item -ItemType Directory -Force -Path $ext, $dst | Out-Null
-          Write-Host "Downloading $url ..."
-          & curl.exe -fSL --retry 3 --connect-timeout 30 --max-time 300 -o $arc $url
-          if ($LASTEXITCODE -ne 0) { throw "curl download failed for sherpa-onnx (exit $LASTEXITCODE)" }
-          $sizeMb = [math]::Round((Get-Item $arc).Length / 1MB, 1)
-          Write-Host "Downloaded $arc ($sizeMb MB). Extracting with 7z..."
-          $sevenZip = (Get-Command 7z.exe -ErrorAction SilentlyContinue)?.Source
-          if (-not $sevenZip) { $sevenZip = "C:\Program Files\7-Zip\7z.exe" }
-          if (-not (Test-Path $sevenZip)) { throw "7z.exe not found at $sevenZip" }
-          & $sevenZip x -y $arc "-o$ext" | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "7z bz2 extract failed for sherpa-onnx (exit $LASTEXITCODE)" }
-          $tarFile = Get-ChildItem -Path $ext -Filter "*.tar" -File | Select-Object -First 1
-          if (-not $tarFile) { throw "No .tar archive produced from $arc" }
-          & $sevenZip x -y $tarFile.FullName "-o$ext" | Out-Null
-          if ($LASTEXITCODE -ne 0) { throw "7z tar extract failed for sherpa-onnx (exit $LASTEXITCODE)" }
-          Get-ChildItem -Path $ext -Recurse -Filter "*.dll" -File | Copy-Item -Destination $dst -Force
-          if (-not (Test-Path "$dst\sherpa-onnx-c-api.dll")) { throw "sherpa-onnx-c-api.dll missing after extraction" }
-          Get-ChildItem $dst
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          git clone https://github.com/k2-fsa/sherpa-onnx.git "%RUNNER_TEMP%\sherpa-onnx" || exit /b 1
+          git -C "%RUNNER_TEMP%\sherpa-onnx" checkout %SHERPA_ONNX_COMMIT% || exit /b 1
+          cmake -S "%RUNNER_TEMP%\sherpa-onnx" -B "%RUNNER_TEMP%\sherpa-build" -G Ninja ^
+            -DCMAKE_BUILD_TYPE=Release ^
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
+            -DBUILD_SHARED_LIBS=ON ^
+            -DSHERPA_ONNX_ENABLE_C_API=ON ^
+            -DSHERPA_ONNX_ENABLE_BINARY=OFF ^
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF ^
+            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF ^
+            -DSHERPA_ONNX_ENABLE_TTS=OFF ^
+            -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF ^
+            -DSHERPA_ONNX_ENABLE_TESTS=OFF ^
+            -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF ^
+            -DCMAKE_INSTALL_PREFIX="%RUNNER_TEMP%\sherpa-install" || exit /b 1
+          cmake --build "%RUNNER_TEMP%\sherpa-build" --config Release --target install || exit /b 1
+          mkdir "%RUNNER_TEMP%\onnx-dlls"
+          for /R "%RUNNER_TEMP%\sherpa-install" %%F in (*.dll) do copy /Y "%%F" "%RUNNER_TEMP%\onnx-dlls\" || exit /b 1
+          if not exist "%RUNNER_TEMP%\onnx-dlls\sherpa-onnx-c-api.dll" exit /b 1
+          dir "%RUNNER_TEMP%\onnx-dlls"
 
       - name: Build Eqho.exe + portable zip + Inno Setup installer
         shell: pwsh

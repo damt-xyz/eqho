@@ -50,7 +50,15 @@ pub enum CliCommand {
     Version,
 }
 
-const VALID_TABS: [&str; 6] = ["general", "models", "audio", "transcribe", "history", "settings"];
+const VALID_TABS: [&str; 7] = [
+    "general",
+    "language",
+    "models",
+    "audio",
+    "transcribe",
+    "history",
+    "settings",
+];
 
 /// Format CLI usage text.
 #[must_use]
@@ -63,7 +71,7 @@ USAGE:
 
 OPTIONS:
     --open-dashboard        Open the dashboard window immediately on startup
-    --tab=<name>            Select initial dashboard tab (general|models|audio|history|settings)
+    --tab=<name>            Select initial dashboard tab (general|language|audio|history|settings)
     --dll-dir <dir>         Override directory containing whisper.dll / ggml*.dll
     --smoke                 Run headless self-checks and print JSON report
     --e2e-wav <path.wav>    Run headless E2E transcription benchmark via --model-host
@@ -312,14 +320,14 @@ fn validate_crash_test(raw: &str) -> Result<CrashTestKind, String> {
 fn validate_tab(raw: &str) -> Result<String, String> {
     let lower = raw.trim().to_ascii_lowercase();
     if VALID_TABS.contains(&lower.as_str()) {
-        Ok(if lower == "audio" {
-            "transcribe".to_owned()
-        } else {
-            lower
+        Ok(match lower.as_str() {
+            "audio" => "transcribe".to_owned(),
+            "language" => "models".to_owned(),
+            _ => lower,
         })
     } else {
         Err(format!(
-            "invalid --tab value '{raw}' (expected one of: general, models, audio, history, settings)"
+            "invalid --tab value '{raw}' (expected one of: general, language, models, audio, history, settings)"
         ))
     }
 }

@@ -283,13 +283,11 @@ pub struct LanguageEntry {
     pub tier: LanguageTier,
 }
 
-/// All 21 empirically verified Ultra-Clean languages across two honesty tiers:
-/// - `Tuned` (17): <= 10% clean error on GPU (`Large v3 Turbo Q5`) and solid CPU performance
-///   (`Parakeet TDT v3` for European languages or `Small Q5` for Asian languages).
-/// - `Strong` (4): <= 10% clean error on GPU (`Large v3 Turbo Q5`), recommended with a
-///   dedicated GPU rather than `Small Q5` on CPU (`fi` also runs on `Parakeet TDT v3`).
+/// All 32 empirically verified languages (`<= 14%` clean WER/CER) across two hardware tiers:
+/// - Tuned: GPU + CPU ready (27)
+/// - Strong: GPU recommended (5)
 pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
-    // Tuned: GPU + CPU ready (17)
+    // Tuned: GPU + CPU ready (27)
     LanguageEntry { code: "en", name: "English", tier: LanguageTier::Tuned },
     LanguageEntry { code: "es", name: "Spanish", tier: LanguageTier::Tuned },
     LanguageEntry { code: "de", name: "German", tier: LanguageTier::Tuned },
@@ -302,16 +300,27 @@ pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
     LanguageEntry { code: "uk", name: "Ukrainian", tier: LanguageTier::Tuned },
     LanguageEntry { code: "bg", name: "Bulgarian", tier: LanguageTier::Tuned },
     LanguageEntry { code: "sk", name: "Slovak", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "cs", name: "Czech", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "hr", name: "Croatian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "ro", name: "Romanian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "sv", name: "Swedish", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "da", name: "Danish", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "sl", name: "Slovenian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "el", name: "Greek", tier: LanguageTier::Tuned },
     LanguageEntry { code: "zh", name: "Mandarin", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ja", name: "Japanese", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ko", name: "Korean", tier: LanguageTier::Tuned },
     LanguageEntry { code: "vi", name: "Vietnamese", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "ar", name: "Arabic", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "hi", name: "Hindi", tier: LanguageTier::Tuned },
     LanguageEntry { code: "id", name: "Indonesian", tier: LanguageTier::Tuned },
-    // Strong: GPU recommended (4)
-    LanguageEntry { code: "ar", name: "Arabic", tier: LanguageTier::Strong },
+    LanguageEntry { code: "fi", name: "Finnish", tier: LanguageTier::Tuned },
+    // Strong: GPU recommended (5)
+    LanguageEntry { code: "no", name: "Norwegian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "mk", name: "Macedonian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "sr", name: "Serbian", tier: LanguageTier::Strong },
     LanguageEntry { code: "tr", name: "Turkish", tier: LanguageTier::Strong },
     LanguageEntry { code: "ms", name: "Malay", tier: LanguageTier::Strong },
-    LanguageEntry { code: "fi", name: "Finnish", tier: LanguageTier::Strong },
 ];
 
 pub fn supported_language_name(code: &str) -> Option<&'static str> {
@@ -321,8 +330,49 @@ pub fn supported_language_name(code: &str) -> Option<&'static str> {
         .map(|entry| entry.name)
 }
 
+/// Native (own) display name for each supported dictation language, matching Eqho Android.
+#[must_use]
+pub fn language_own_name(code: &str) -> &'static str {
+    match code.trim().to_ascii_lowercase().as_str() {
+        "en" => "English",
+        "es" => "Español",
+        "de" => "Deutsch",
+        "it" => "Italiano",
+        "pt" => "Português",
+        "fr" => "Français",
+        "nl" => "Nederlands",
+        "pl" => "Polski",
+        "ru" => "Русский",
+        "uk" => "Українська",
+        "bg" => "Български",
+        "sk" => "Slovenčina",
+        "cs" => "Čeština",
+        "hr" => "Hrvatski",
+        "ro" => "Română",
+        "sv" => "Svenska",
+        "no" => "Norsk",
+        "da" => "Dansk",
+        "sl" => "Slovenščina",
+        "mk" => "Македонски",
+        "sr" => "Srpski",
+        "el" => "Ελληνικά",
+        "hi" => "हिन्दी",
+        "fi" => "Suomi",
+        "zh" => "中文",
+        "ja" => "日本語",
+        "ko" => "한국어",
+        "vi" => "Tiếng Việt",
+        "id" => "Bahasa Indonesia",
+        "ar" => "العربية",
+        "tr" => "Türkçe",
+        "ms" => "Bahasa Melayu",
+        _ => supported_language_name(code).unwrap_or("English"),
+    }
+}
+
 pub fn is_english_only_model(model_key: &str) -> bool {
     model_key.starts_with("distil")
+        || model_key == "parakeet-110m-en"
         || model_key == "parakeet-tdt-v2"
         || model_key.ends_with(".en")
         || model_key.contains(".en-")
@@ -498,6 +548,32 @@ pub struct Settings {
     /// Active local GGUF proofreading model key (see `eqho_core::proofread::PROOFREAD_MODELS`).
     #[serde(default = "default_proofread_model")]
     pub proofread_model: String,
+    /// Keep the speaker's natural casual tone instead of making phrasing overly formal.
+    #[serde(default = "default_true")]
+    pub proofread_keep_tone: bool,
+    /// Remove spoken fillers ("um", "uh", "like", "so basically") during AI Proofread.
+    #[serde(default = "default_true")]
+    pub proofread_trim_fillers: bool,
+    /// Resolve spoken self-corrections ("Monday, no wait, Tuesday") during AI Proofread.
+    #[serde(default = "default_true")]
+    pub proofread_fix_corrections: bool,
+    /// Optional user-defined instructions appended to the local AI Proofread system prompt.
+    #[serde(default)]
+    pub proofread_instructions: String,
+    /// Chosen dictation quality tier on the Language tab (`""` = auto default, `"light"`, `"high"`).
+    #[serde(default)]
+    pub dictation_quality: String,
+    /// Per-language writing-system preference for multi-script languages (e.g. `"mk" -> "latin-casual"`,
+    /// `"sr" -> "cyrillic"`, `"zh" -> "traditional"`).
+    #[serde(default)]
+    pub language_scripts: BTreeMap<String, String>,
+    /// Owned `language|quality` entries shown in the grouped Downloaded list (e.g. `"en|high"`).
+    #[serde(default)]
+    pub downloaded_cards: Vec<String>,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 fn default_proofread_mode() -> String {
@@ -564,6 +640,13 @@ impl Default for Settings {
             proofread_enabled: false,
             proofread_mode: "light".to_owned(),
             proofread_model: crate::proofread::DEFAULT_PROOFREAD_MODEL.to_owned(),
+            proofread_keep_tone: true,
+            proofread_trim_fillers: true,
+            proofread_fix_corrections: true,
+            proofread_instructions: String::new(),
+            dictation_quality: String::new(),
+            language_scripts: BTreeMap::new(),
+            downloaded_cards: Vec::new(),
         }
     }
 }
@@ -799,6 +882,60 @@ impl Settings {
         if let Some(v) = obj.get("proofread_model") {
             let raw = coerce_string(v, &s.proofread_model);
             s.proofread_model = crate::proofread::normalize_proofread_model(&raw).to_owned();
+        }
+        if let Some(v) = obj.get("dictation_quality") {
+            let raw = coerce_string(v, &s.dictation_quality)
+                .trim()
+                .to_ascii_lowercase();
+            s.dictation_quality = match raw.as_str() {
+                "light" | "high" => raw,
+                "fast" | "standard" => "light".to_owned(),
+                _ => String::new(),
+            };
+        }
+        if let Some(v) = obj.get("language_scripts")
+            && let Some(map) = v.as_object()
+        {
+            let mut out = BTreeMap::new();
+            for (k, val) in map {
+                let code = k.trim().to_ascii_lowercase();
+                if let Some(script_raw) = val.as_str() {
+                    let script = script_raw.trim().to_ascii_lowercase();
+                    if crate::script::script_options_for_language(&code)
+                        .iter()
+                        .any(|opt| opt.id == script)
+                    {
+                        out.insert(code, script);
+                    }
+                }
+            }
+            s.language_scripts = out;
+        }
+        if let Some(v) = obj.get("proofread_keep_tone") {
+            s.proofread_keep_tone = coerce_bool(v, s.proofread_keep_tone);
+        }
+        if let Some(v) = obj.get("proofread_trim_fillers") {
+            s.proofread_trim_fillers = coerce_bool(v, s.proofread_trim_fillers);
+        }
+        if let Some(v) = obj.get("proofread_fix_corrections") {
+            s.proofread_fix_corrections = coerce_bool(v, s.proofread_fix_corrections);
+        }
+        if let Some(v) = obj.get("proofread_instructions") {
+            s.proofread_instructions = coerce_string(v, &s.proofread_instructions);
+        }
+        if let Some(v) = obj.get("downloaded_cards")
+            && let Some(arr) = v.as_array()
+        {
+            let mut out = Vec::new();
+            for item in arr {
+                if let Some(raw) = item.as_str() {
+                    let trimmed = raw.trim().to_ascii_lowercase();
+                    if trimmed.contains('|') && !out.contains(&trimmed) {
+                        out.push(trimmed);
+                    }
+                }
+            }
+            s.downloaded_cards = out;
         }
 
         s.clamp_ranges();
@@ -1394,7 +1531,7 @@ mod tests {
 
     #[test]
     fn language_tiers_have_exact_counts_and_unique_codes() {
-        assert_eq!(LANGUAGE_TIERS.len(), 21);
+        assert_eq!(LANGUAGE_TIERS.len(), 32);
         let tuned = LANGUAGE_TIERS
             .iter()
             .filter(|e| e.tier == LanguageTier::Tuned)
@@ -1407,17 +1544,33 @@ mod tests {
             .iter()
             .filter(|e| e.tier == LanguageTier::Experimental)
             .count();
-        assert_eq!(tuned, 17);
-        assert_eq!(strong, 4);
+        assert_eq!(tuned, 27);
+        assert_eq!(strong, 5);
         assert_eq!(exp, 0);
 
         let codes: HashSet<&str> = LANGUAGE_TIERS.iter().map(|e| e.code).collect();
-        assert_eq!(codes.len(), 21);
+        assert_eq!(codes.len(), 32);
         assert_eq!(supported_language_name("en"), Some("English"));
+        assert_eq!(supported_language_name("cs"), Some("Czech"));
+        assert_eq!(supported_language_name("hr"), Some("Croatian"));
+        assert_eq!(supported_language_name("ro"), Some("Romanian"));
+        assert_eq!(supported_language_name("sv"), Some("Swedish"));
+        assert_eq!(supported_language_name("no"), Some("Norwegian"));
+        assert_eq!(supported_language_name("da"), Some("Danish"));
+        assert_eq!(supported_language_name("sl"), Some("Slovenian"));
+        assert_eq!(supported_language_name("mk"), Some("Macedonian"));
+        assert_eq!(supported_language_name("sr"), Some("Serbian"));
+        assert_eq!(supported_language_name("hi"), Some("Hindi"));
+        assert_eq!(supported_language_name("el"), Some("Greek"));
+        assert_eq!(language_own_name("de"), "Deutsch");
+        assert_eq!(language_own_name("mk"), "Македонски");
+        assert_eq!(language_own_name("sr"), "Srpski");
+        assert_eq!(language_own_name("el"), "Ελληνικά");
+        assert_eq!(language_own_name("hi"), "हिन्दी");
         assert_eq!(supported_language_name("ar"), Some("Arabic"));
-        assert_eq!(supported_language_name("mk"), None);
         assert_eq!(supported_language_name("fo"), None);
         assert_eq!(supported_language_name("xx"), None);
+        assert!(is_english_only_model("parakeet-110m-en"));
     }
 
     #[test]
@@ -1426,7 +1579,7 @@ mod tests {
         let path = dir.join("settings.json");
         fs::write(
             &path,
-            r#"{"language": "mk", "model_size": "distil-large-v3", "recent_languages": ["de", "fo", "ar", "mk"]}"#,
+            r#"{"language": "fo", "model_size": "distil-large-v3", "recent_languages": ["de", "fo", "ar", "mt"]}"#,
         )
         .unwrap();
         let s = Settings::load_from_path(&path);

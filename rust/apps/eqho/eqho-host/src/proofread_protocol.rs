@@ -6,6 +6,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::HostError;
 
+fn default_true() -> bool {
+    true
+}
+
 /// Request sent from the parent Eqho process to the isolated proofreading LLM child process.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
@@ -22,6 +26,14 @@ pub enum ProofreadRequest {
         mode: String,
         language: String,
         custom_vocab: String,
+        #[serde(default = "default_true")]
+        keep_tone: bool,
+        #[serde(default = "default_true")]
+        trim_fillers: bool,
+        #[serde(default = "default_true")]
+        fix_corrections: bool,
+        #[serde(default)]
+        custom_instructions: String,
     },
     Shutdown,
 }

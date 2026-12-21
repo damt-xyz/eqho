@@ -53,6 +53,8 @@ fn is_close_acoustic_pair(a: &str, b: &str) -> bool {
             | ("it", "es")
             | ("pl", "sk")
             | ("sk", "pl")
+            | ("cs", "sk")
+            | ("sk", "cs")
             | ("de", "nl")
             | ("nl", "de")
     )
@@ -75,8 +77,8 @@ fn expected_script_for_lang(code: &str) -> Option<ScriptFamily> {
         "zh" => Some(ScriptFamily::Cjk),
         "ja" => Some(ScriptFamily::Kana),
         "ko" => Some(ScriptFamily::Hangul),
-        "en" | "es" | "de" | "it" | "pt" | "fr" | "nl" | "pl" | "sk" | "vi" | "id" | "tr"
-        | "ms" | "fi" => Some(ScriptFamily::Latin),
+        "en" | "es" | "de" | "it" | "pt" | "fr" | "nl" | "pl" | "sk" | "cs" | "hr" | "ro"
+        | "vi" | "id" | "tr" | "ms" | "fi" => Some(ScriptFamily::Latin),
         _ => None,
     }
 }
@@ -177,6 +179,30 @@ const LATIN_STOPWORDS: &[(&str, &[&str])] = &[
             "nie", "som", "ale", "ako", "pre", "ešte", "este", "teraz", "toto", "veľmi", "velmi",
             "všetko", "vsetko", "keď", "ked", "pretože", "ktory", "ktorý", "ahoj", "ďakujem",
             "dakujem", "môžem", "mozem", "chcem", "bude", "sme",
+        ],
+    ),
+    (
+        "cs",
+        &[
+            "jsem", "jsme", "jsou", "není", "neni", "ale", "jako", "pro", "ještě", "jeste",
+            "teď", "ted", "tohle", "velmi", "všechno", "vsechno", "když", "kdyz", "protože",
+            "protoze", "který", "ktery", "ahoj", "děkuji", "dekuji", "můžu", "muzu", "chci",
+        ],
+    ),
+    (
+        "hr",
+        &[
+            "nije", "sam", "smo", "ali", "kao", "za", "još", "jos", "sada", "ovo", "vrlo",
+            "sve", "kada", "zato", "koji", "koja", "bok", "hvala", "mogu", "želim", "zelim",
+            "ovdje", "uvijek", "možda", "mozda",
+        ],
+    ),
+    (
+        "ro",
+        &[
+            "este", "sunt", "dar", "pentru", "care", "încă", "inca", "acum", "acest", "foarte",
+            "tot", "când", "cand", "pentru", "bună", "buna", "mulțumesc", "multumesc", "vreau",
+            "poate", "aici", "acolo", "bine", "așa", "asa",
         ],
     ),
     (

@@ -20,9 +20,9 @@ pub const UNDERBAR_RADIUS: f32 = 13.0;
 /// 26px underbar fits comfortably 6px below the pill with breathing room above the taskbar.
 pub const UNDERBAR_BOTTOM_RESERVE: i32 = UNDERBAR_GAP + UNDERBAR_HEIGHT as i32 + 8;
 
-/// Width of the searchable 21-language 3-column horizontal grid popup in pixels.
+/// Width of the searchable 24-language 3-column horizontal grid popup in pixels.
 pub const POPUP_WIDTH: u32 = 432;
-/// Number of horizontal columns in the language grid popup (3 x 7 = 21 languages, zero scroll).
+/// Number of horizontal columns in the language grid popup (3 x 8 = 24 languages, zero scroll).
 pub const POPUP_GRID_COLS: usize = 3;
 /// Horizontal gap in pixels between adjacent columns in the language grid popup.
 pub const POPUP_COL_GAP: u32 = 4;
@@ -36,8 +36,8 @@ pub const POPUP_SEARCH_HEIGHT: u32 = 26;
 pub const POPUP_SEARCH_GAP: i32 = 4;
 /// Height of each language list row in pixels.
 pub const LANG_ROW_HEIGHT: u32 = 28;
-/// Maximum number of visible language rows in the popup viewport.
-pub const LANG_VISIBLE_ROWS: usize = 7;
+/// Maximum number of visible language rows in the popup viewport (3 x 8 = 24 languages).
+pub const LANG_VISIBLE_ROWS: usize = 8;
 /// Gap between the popup and the under-pill bar.
 pub const POPUP_GAP: i32 = 6;
 /// Bottom padding below the language list when no recent strip is visible.
@@ -1653,10 +1653,10 @@ mod tests {
     }
 
     #[test]
-    fn filter_languages_covers_all_21_and_matches_code_and_name() {
+    fn filter_languages_covers_all_32_and_matches_code_and_name() {
         let all = filter_languages("");
-        assert_eq!(all.len(), 21);
-        assert_eq!(filter_languages("   ").len(), 21);
+        assert_eq!(all.len(), 32);
+        assert_eq!(filter_languages("   ").len(), 32);
 
         let by_code = filter_languages("bg");
         assert!(!by_code.is_empty());
@@ -1716,10 +1716,10 @@ mod tests {
     #[test]
     fn lang_popup_layout_hit_testing_and_screen_clamping() {
         let recents = vec!["en".to_owned(), "de".to_owned(), "bg".to_owned()];
-        let popup = LangPopupLayout::compute(21, &recents, 0);
-        // 3 columns x 7 rows = all 21 languages visible at once with zero vertical scrolling.
+        let popup = LangPopupLayout::compute(24, &recents, 0);
+        // 3 columns x 8 rows = all 24 languages visible at once with zero vertical scrolling.
         assert_eq!(popup.cols, POPUP_GRID_COLS);
-        assert_eq!(popup.total_grid_rows, 7);
+        assert_eq!(popup.total_grid_rows, 8);
         assert_eq!(popup.visible_rows, LANG_VISIBLE_ROWS);
         assert_eq!(popup.max_list_scroll(), 0);
 
@@ -1747,7 +1747,7 @@ mod tests {
         // Favorite languages pin to the very front of the filtered list.
         let favs = vec!["bg".to_owned(), "nl".to_owned()];
         let ordered = filter_languages_with_favorites("", &favs);
-        assert_eq!(ordered.len(), 21);
+        assert_eq!(ordered.len(), 32);
         assert_eq!(ordered[0].code, "bg");
         assert_eq!(ordered[1].code, "nl");
 

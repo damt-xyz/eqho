@@ -105,6 +105,12 @@ pub fn run_child_stdio_loop() -> i32 {
                     ),
                     ModelEngine::SherpaParakeetTdt => "loading Parakeet TDT model (cpu)".into(),
                     ModelEngine::SherpaMoonshine => "loading Moonshine model (cpu)".into(),
+                    ModelEngine::SherpaCanary => "loading Canary-1B-v2 model (cpu)".into(),
+                    ModelEngine::SherpaCohereTranscribe => {
+                        "loading Cohere Transcribe 2.0 Nano model (cpu)".into()
+                    }
+                    ModelEngine::SherpaNemoCtc => "loading NeMo CTC model (cpu)".into(),
+                    ModelEngine::SherpaZipformer => "loading Zipformer model (cpu)".into(),
                 };
                 if protocol::write_response(
                     &mut writer,
@@ -133,7 +139,12 @@ pub fn run_child_stdio_loop() -> i32 {
                             )
                         })
                     }
-                    ModelEngine::SherpaParakeetTdt | ModelEngine::SherpaMoonshine => {
+                    ModelEngine::SherpaParakeetTdt
+                    | ModelEngine::SherpaMoonshine
+                    | ModelEngine::SherpaCanary
+                    | ModelEngine::SherpaCohereTranscribe
+                    | ModelEngine::SherpaNemoCtc
+                    | ModelEngine::SherpaZipformer => {
                         let resolved_onnx = if onnx_dll_dir.trim().is_empty() {
                             Path::new(&dll_dir).join("onnx")
                         } else {
@@ -219,7 +230,7 @@ pub fn run_child_stdio_loop() -> i32 {
                         let det = w.last_detected_language().map(|(c, p)| (c.to_owned(), p));
                         (r, det)
                     }
-                    LoadedSpeechEngine::Sherpa(s) => (s.transcribe(&audio), None),
+                    LoadedSpeechEngine::Sherpa(s) => (s.transcribe(&audio, &language), None),
                 };
                 match res {
                     Ok(segments) => {

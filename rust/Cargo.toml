@@ -1,4 +1,4 @@
-# Eqho 0.9.x Rust workspace (see docs/rust/PLAN.md).
+# Eqho 0.10.x Rust workspace (see docs/rust/PLAN.md).
 [workspace]
 resolver = "3"
 members = [
@@ -24,7 +24,7 @@ members = [
 ]
 
 [workspace.package]
-version = "0.9.6"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.95"
 license = "AGPL-3.0-only"

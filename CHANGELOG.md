@@ -9,6 +9,26 @@ Date format: `YYYY-MM-DD`.
 ### Fixed
 - **Legacy Python (`src/`):** First-time model downloads no longer fail with `TqdmKeyError` when Hugging Face passes a named progress bar (#2, thanks `@cha0t1cnu3tral`).
 
+## [0.10.0] - 2026-12-21
+
+32 verified offline languages (+8 newly unlocked: Swedish, Norwegian, Danish, Slovenian, Macedonian, Serbian, Hindi, Greek), cross-platform `Light` and `High quality` 2-card Language tab with conditional 3-option/2-option multi-script output (`Cyrillic` / `Latin` / `Greeklish` / `Simplified` / `Traditional`), upgraded `whisper.cpp 1.9.6` + post-2.0.4 `sherpa-onnx` runtimes with 9 newly mirrored commercial models (GitHub Releases primary + HF fallback + SHA-256 verification), top-bar live status dot & progress strip, and Microsoft Store Free (60 min / 7 days) + one-time `$9.99` Unlimited unlock.
+
+### Added
+- **32 Verified Offline Languages & 9 New Commercial Models:** Expanded from 24 to 32 curated languages empirically verified `<= 14%` WER/CER on 200-clip local FLEURS tests, unlocking **Swedish (`sv`)**, **Norwegian (`no`)**, **Danish (`da`)**, **Slovenian (`sl`)**, **Macedonian (`mk`)**, **Serbian (`sr`)**, **Hindi (`hi`)**, and **Greek (`el`)**, and upgrading Arabic, Japanese, Korean, Vietnamese, Czech, Croatian, and Romanian with **Cohere Transcribe 2.0 Nano**, **NVIDIA Canary-1B-v2**, **KBLab Swedish**, **NbAiLab Norwegian**, **BuzzASR Macedonian**, **Whisper Medium Serbian (`cminja`)**, **NVIDIA Arabic FastConformer**, **AI4Bharat IndicConformer Hindi**, and **ReazonSpeech Japanese**. All new models download from `damt-xyz/eqho-models` GitHub Releases (primary) with Hugging Face fallback and streaming SHA-256 verification.
+- **Conditional Multi-Script Output Toggle (3 Options for Cyrillic/Greek, 2 for Mandarin):** Selecting a multi-script language automatically reveals a clean segmented `Script` selector directly below the Language picker (hidden for all other 25 languages):
+  - **Macedonian (`mk`):** `Cyrillic` (default) | `Latin (sh, ch)` | `Latin (š, č)`
+  - **Serbian (`sr`):** `Latin (č, š)` (default) | `Cyrillic` | `Latin (c, s)`
+  - **Russian (`ru`), Ukrainian (`uk`), Bulgarian (`bg`):** `Cyrillic` (default) | `Latin (sh, ch)` | `Latin (š, č)`
+  - **Greek (`el`):** `Greek` (default) | `Greeklish` | `Latin (ELOT)`
+  - **Mandarin (`zh`):** `Simplified` (default) | `Traditional` (Apache-2.0 OpenCC character tables)
+  Works offline in < 0.1 ms with smart Title Case / ALL-CAPS preservation across live streaming, batch dictation, audio-file transcription, and AI Proofread.
+- **Redesigned Language Tab & Top-Bar Status Strip (Android Cross-Platform Parity):** Unified both Speech and Proofread views into up to 2 calm quality cards (**`Light`** and **`High quality`**), a searchable native-name language sheet with pinned Favorites, temporary contextual notices (download progress, storage/VRAM checks), a grouped archive-style `Downloaded` section with `(i)` attribution credits, and a top-bar 10px status dot + 2px animated progress strip + status popup.
+- **Microsoft Store Free Weekly Quota + `$9.99` Durable Add-On (`eqho_unlimited_unlock` / `9PBMDXC339T9`):** Switched Microsoft Store builds from a 15-day time trial to **Free (60 minutes per rolling 7-day window, never cutting off mid-sentence)** plus an optional one-time `$9.99` Unlimited unlock Durable Add-On. Existing paid `0.9.x` Store owners keep `Full` Unlimited status automatically; open-source builds remain 100% unlocked.
+
+### Changed
+- **Engine Upgrades:** Upgraded `whisper.cpp` from `v1.8.4` to **`v1.9.6`** and `sherpa-onnx` from `v2.0.3` to pinned post-`v2.0.4` commit `bf08db5e63` (adding native `Canary-1B-v2`, `Cohere Transcribe 2.0 Nano`, `NeMo CTC`, and `Zipformer` ONNX support with 0 ms per-stream language switching and an explicit Mandarin guard on Cohere `int8`).
+- **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
+
 ## [0.9.6] - 2026-12-13
 
 Optional 100% offline Local AI Proofread (`llama.cpp`), fast ONNX CPU speech models (`sherpa-onnx`), curated 21 high-accuracy languages with synced Favorites and a 3-column language grid, redesigned Models tab with friendly names, 3-way grouping, and inline Model Details, History model filter + `Proofread | Original` switch, Soft Ice Pebble Light pill with vocal-cord wave cadence, and non-blocking auto-resuming focus recovery.
