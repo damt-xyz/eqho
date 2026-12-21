@@ -364,6 +364,7 @@ fun LanguageTab(
                         val rowKey = card?.id ?: model.key
                         DownloadedRow(
                             label = card?.title ?: "Old download",
+                            quality = card?.quality,
                             sizeMb = model.sizeMb.toInt(),
                             model = model,
                             sharedCount = ownedCards.count { it.modelKey == model.key && it.id != card?.id },
@@ -528,6 +529,7 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
 private fun DownloadedRow(
     label: String,
     sizeMb: Int,
+    quality: DictationQuality? = null,
     model: MobileModelInfo? = null,
     sharedCount: Int = 0,
     detailsOpen: Boolean = false,
@@ -541,13 +543,7 @@ private fun DownloadedRow(
                 modifier = Modifier.weight(1f).padding(top = 13.dp, end = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Text(
-                    text = label,
-                    color = c.text,
-                    fontSize = 15.sp,
-                    lineHeight = 21.sp,
-                    style = TextStyle(lineBreak = LineBreak.Paragraph)
-                )
+                QualityTitle(label, quality, c.text)
                 if (sharedCount > 0) {
                     Text(
                         text = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}",

@@ -66,6 +66,8 @@ val PhosphorFontFamily = FontFamily(
 )
 
 object PhosphorGlyph {
+    const val FEATHER = "\ue9c0"
+    const val DIAMOND = "\ue1ec"
     const val SQUARES_FOUR = "\ue464"
     const val MICROPHONE = "\ue326"
     const val CLOCK_COUNTER_CLOCKWISE = "\ue1a0"

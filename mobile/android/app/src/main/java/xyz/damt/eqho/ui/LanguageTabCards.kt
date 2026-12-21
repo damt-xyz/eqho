@@ -38,13 +38,17 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -60,6 +64,32 @@ private val CardIconColumn = 20.dp
 private val CardColumnGap = 8.dp
 
 private val BodyTextStyle = TextStyle(lineBreak = LineBreak.Paragraph)
+
+@Composable
+internal fun QualityTitle(label: String, quality: DictationQuality?, color: Color, bold: Boolean = false) {
+    val title = buildAnnotatedString {
+        append(label)
+        if (quality != null) {
+            append('\u00a0')
+            withStyle(SpanStyle(
+                fontFamily = PhosphorFontFamily,
+                fontWeight = FontWeight.Normal,
+                baselineShift = BaselineShift(-0.08f)
+            )) {
+                append(if (quality == DictationQuality.HIGH) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER)
+            }
+        }
+    }
+    Text(
+        text = title,
+        modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(label) },
+        color = color,
+        fontSize = 15.sp,
+        lineHeight = if (bold) 20.sp else 21.sp,
+        fontWeight = if (bold) FontWeight.SemiBold else null,
+        style = BodyTextStyle
+    )
+}
 
 /**
  * One quality card (design v19): a two-column grid, icon column + text column, the same in the
@@ -141,14 +171,7 @@ internal fun QualityCard(
                     CardIndicator(card = card, animationsOn = animationsOn, c = c)
                 }
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        color = titleColor,
-                        fontSize = 15.sp,
-                        lineHeight = 20.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        style = BodyTextStyle
-                    )
+                    QualityTitle(title, card.option.quality, titleColor, bold = true)
                     Text(
                         text = description,
                         color = descriptionColor,
