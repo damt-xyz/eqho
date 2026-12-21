@@ -19,7 +19,9 @@ class QualityMigrationTest {
             method.name == "edit" -> proxy
             method.name.startsWith("get") -> values[args!![0] as String] ?: args[1]
             method.name.startsWith("put") -> {
-                values[args!![0] as String] = args[1]!!
+                val key = args!![0] as String
+                val value = args[1]
+                if (value == null) values.remove(key) else values[key] = value
                 proxy
             }
             method.name == "apply" -> { writes++; null }
@@ -27,6 +29,27 @@ class QualityMigrationTest {
             else -> error(method.name)
         }
     } as SharedPreferences
+
+    @Test fun scriptChoicesSurviveRestartAndClearIndependently() {
+        val choices = mapOf("mk" to "latin-official", "zh" to "traditional")
+        val initial = EqhoPreferencesStore(prefs)
+        initial.updateSettings { it.copy(scriptChoices = choices) }
+        initial.close()
+
+        val restored = EqhoPreferencesStore(prefs)
+        assertEquals(choices, restored.settings.value.scriptChoices)
+        restored.updateSettings { it.copy(scriptChoices = it.scriptChoices - "mk") }
+        restored.close()
+
+        val remaining = EqhoPreferencesStore(prefs)
+        assertEquals(choices - "mk", remaining.settings.value.scriptChoices)
+        remaining.updateSettings { it.copy(scriptChoices = emptyMap()) }
+        remaining.close()
+
+        val cleared = EqhoPreferencesStore(prefs)
+        assertTrue(cleared.settings.value.scriptChoices.isEmpty())
+        cleared.close()
+    }
 
     @Test fun firstOpenMigratesOnceAndSharedOwnershipSurvivesRemoval() {
         val old = mutableSetOf("de|STANDARD", "de|fast", "de|light", "fr|Fast", "en|HIGH", "xx|Future")

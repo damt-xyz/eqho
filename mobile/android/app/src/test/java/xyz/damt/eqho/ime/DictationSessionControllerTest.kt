@@ -368,6 +368,7 @@ class DictationSessionControllerTest {
             modelKey = "base-q5",
             languageCode = "mk",
             scriptChoices = mapOf("mk" to "latin-casual"),
+            streamingClausesEnabled = false,
             hasMicPermission = true
         )
         advanceUntilIdle()
