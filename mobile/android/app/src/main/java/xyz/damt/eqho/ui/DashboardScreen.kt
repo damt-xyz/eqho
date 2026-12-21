@@ -311,7 +311,10 @@ fun DashboardScreen(
                         },
                         onStatusAction = when (headerStatus) {
                             is EqhoStatus.Problem -> failedDownloadModel?.let { model ->
-                                { onDownloadModel(model) }
+                                {
+                                    if (canEnqueueDownload(model, models, deviceRamMb)) onDownloadModel(model)
+                                    else selectTab(DashboardTab.MODELS)
+                                }
                             }
                             is EqhoStatus.SetupNeeded -> {
                                 { selectTab(DashboardTab.DICTATE) }

@@ -374,6 +374,18 @@ class MainActivity : ComponentActivity() {
             val stableModels = remember(deviceRamMb) { models }
             val stableLanguages = remember { languages }
 
+            fun selectLanguage(code: String) {
+                preferencesStore.updateSelectedLanguage(code)
+                val model = xyz.damt.eqho.ui.downloadChoices(code, "", deviceRamMb, stableModels).selected ?: return
+                if (!modelDownloadManager.isModelInstalled(model)) return
+                val option = xyz.damt.eqho.ui.qualityOptionsForLanguage(code, deviceRamMb, stableModels.map { it.key })
+                    .firstOrNull { it.modelKey == model.key } ?: return
+                val id = xyz.damt.eqho.ui.DownloadedCard(code, option.quality, model.key).id
+                preferencesStore.updateSettings { current ->
+                    current.copy(dictationQuality = option.quality.token, downloadedCards = current.downloadedCards + id)
+                }
+            }
+
             // The guide opens automatically only on the very first launch; the two
             // explicit reopen paths flip it back on. Saved state keeps an in-progress
             // guide open across rotation / activity recreation.
@@ -398,7 +410,6 @@ class MainActivity : ComponentActivity() {
                         deviceRamMb = deviceRamMb,
                         languages = stableLanguages,
                         models = stableModels,
-                        recommendedModelKey = recommendedModelKey,
                         downloadStates = downloadStates,
                         onAnalyticsOptInChanged = { enabled ->
                             handleAnalyticsOptInChanged(enabled)
@@ -406,15 +417,10 @@ class MainActivity : ComponentActivity() {
                         onUpdateSettings = { transform ->
                             applySettingsAndPrewarm(deviceRamMb, transform)
                         },
-                        onSelectLanguage = { code ->
-                            preferencesStore.updateSelectedLanguage(code)
-                            val option = xyz.damt.eqho.ui.chosenOptionFor(code, "", deviceRamMb, stableModels.map { it.key })
-                            if (option != null && stableModels.firstOrNull { it.key == option.modelKey }?.let { modelDownloadManager.isModelInstalled(it) } == true) {
-                                preferencesStore.updateSettings { current -> current.copy(dictationQuality = option.quality.token,
-                                    downloadedCards = current.downloadedCards + xyz.damt.eqho.ui.DownloadedCard(code, option.quality, option.modelKey).id) }
-                            }
-                        },
-                        onSelectModel = { key ->
+                        onSelectLanguage = ::selectLanguage,
+                        onSelectModel = select@{ key ->
+                            val model = stableModels.firstOrNull { it.key == key } ?: return@select
+                            if (!xyz.damt.eqho.ui.canEnqueueDownload(model, stableModels, deviceRamMb)) return@select
                             applySettingsAndPrewarm(deviceRamMb) { current ->
                                 val option = xyz.damt.eqho.ui.qualityOptionsForLanguage(current.selectedLanguageCode, 0L, stableModels.map { it.key }).firstOrNull { it.modelKey == key }
                                 val id = option?.let { xyz.damt.eqho.ui.DownloadedCard(current.selectedLanguageCode, it.quality, key).id }
@@ -436,7 +442,7 @@ class MainActivity : ComponentActivity() {
                                 current.copy(
                                     onboardingDone = true,
                                     floatingPillEnabled = true,
-                                    activeModelKey = current.activeModelKey.ifBlank { selectedModelKey }
+                                    activeModelKey = selectedModelKey
                                 )
                             }
                             val finished = preferencesStore.settings.value
@@ -474,14 +480,7 @@ class MainActivity : ComponentActivity() {
                         onUpdateSettings = { transform ->
                             applySettingsAndPrewarm(deviceRamMb, transform)
                         },
-                        onSelectLanguage = { code ->
-                            preferencesStore.updateSelectedLanguage(code)
-                            val option = xyz.damt.eqho.ui.chosenOptionFor(code, "", deviceRamMb, stableModels.map { it.key })
-                            if (option != null && stableModels.firstOrNull { it.key == option.modelKey }?.let { modelDownloadManager.isModelInstalled(it) } == true) {
-                                preferencesStore.updateSettings { current -> current.copy(dictationQuality = option.quality.token,
-                                    downloadedCards = current.downloadedCards + xyz.damt.eqho.ui.DownloadedCard(code, option.quality, option.modelKey).id) }
-                            }
-                        },
+                        onSelectLanguage = ::selectLanguage,
                         onAnalyticsOptInChanged = { enabled ->
                             handleAnalyticsOptInChanged(enabled)
                         },
@@ -624,6 +623,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun enqueueOwnedDownload(model: MobileModelInfo, models: List<MobileModelInfo>) {
+        if (!xyz.damt.eqho.ui.canEnqueueDownload(model, models, readSoldRamMb(this))) return
         preferencesStore.updateSettings { current ->
             val option = xyz.damt.eqho.ui.qualityOptionsForLanguage(current.selectedLanguageCode, 0L, models.map { it.key })
                 .firstOrNull { it.modelKey == model.key }

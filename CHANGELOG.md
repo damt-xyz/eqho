@@ -1,5 +1,10 @@
 # Changelog
 
+## Android 0.2.0 (27) — 2026-12-21
+
+- Check phone memory when choosing a dictation language and again before downloading.
+- Explain the memory requirement when no quality fits.
+
 ## Android 0.2.0 (26) — 2026-12-21
 
 - Use Light and High quality across Android.

@@ -112,7 +112,6 @@ fun OnboardingFlow(
     deviceRamMb: Long,
     languages: List<LanguageInfo>,
     models: List<MobileModelInfo>,
-    recommendedModelKey: String,
     downloadStates: Map<String, ModelDownloadProgress>,
     onAnalyticsOptInChanged: (Boolean) -> Unit,
     onUpdateSettings: ((EqhoSettings) -> EqhoSettings) -> Unit,
@@ -143,9 +142,10 @@ fun OnboardingFlow(
         if (windowFocused) refreshReadiness()
     }
 
-    val effectiveModelKey = settings.activeModelKey.ifBlank {
-        recommendedModelKey.ifBlank { offeredModels(models, "").firstOrNull()?.key.orEmpty() }
+    val choices = remember(settings.selectedLanguageCode, settings.activeModelKey, deviceRamMb, models) {
+        downloadChoices(settings.selectedLanguageCode, settings.activeModelKey, deviceRamMb, models)
     }
+    val effectiveModelKey = choices.selected?.key.orEmpty()
 
     // Auto-start the floating Eqho button the instant Mic + Overlay permissions are granted
     LaunchedEffect(readiness.hasMicPermission, readiness.canDrawOverlays, isOverlayRunning) {
@@ -270,22 +270,12 @@ fun OnboardingFlow(
 
                         OnboardingPage.MODEL -> PageLanguageAndModel(
                             selectedLanguageCode = settings.selectedLanguageCode,
-                            effectiveModelKey = effectiveModelKey,
+                            choices = choices,
                             deviceRamMb = deviceRamMb,
                             languages = languages,
                             models = models,
                             downloadStates = downloadStates,
-                            onSelectLanguage = { code ->
-                                onSelectLanguage(code)
-                                // If switching to a non-English language while an English-only model is active,
-                                // smoothly move selection to the best multilingual model so user never hits a dead end.
-                                val currentModel = models.firstOrNull { it.key == effectiveModelKey }
-                                if (!code.equals("en", ignoreCase = true) && currentModel?.englishOnly == true) {
-                                    onSelectModel(
-                                        recommendedModelKeyForLanguage(code, deviceRamMb, models.map { it.key })
-                                    )
-                                }
-                            },
+                            onSelectLanguage = onSelectLanguage,
                             onSelectModel = onSelectModel,
                             onDownloadModel = onDownloadModel,
                             onCancelDownload = onCancelDownload
@@ -295,7 +285,6 @@ fun OnboardingFlow(
                             readiness = readiness,
                             isOverlayRunning = isOverlayRunning,
                             effectiveModelKey = effectiveModelKey,
-                            models = models,
                             downloadStates = downloadStates,
                             onJumpToPermissions = { scrollTo(OnboardingPage.PERMISSIONS) },
                             onJumpToModel = { scrollTo(OnboardingPage.MODEL) }
@@ -375,10 +364,11 @@ fun OnboardingFlow(
                     )
                     OnboardingBottomButton(
                         text = if (isLastPage) "Start using Eqho" else "Continue",
+                        enabled = currentPage != OnboardingPage.MODEL || choices.selected != null,
                         primary = true,
                         onClick = {
                             if (currentPage == OnboardingPage.MODEL &&
-                                settings.activeModelKey.isBlank() &&
+                                settings.activeModelKey != effectiveModelKey &&
                                 effectiveModelKey.isNotBlank()
                             ) {
                                 onSelectModel(effectiveModelKey)
@@ -414,6 +404,7 @@ private fun OnboardingBottomButton(
     text: String,
     primary: Boolean,
     onClick: () -> Unit,
+    enabled: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalEqhoColors.current
@@ -440,6 +431,7 @@ private fun OnboardingBottomButton(
     if (primary) {
         Button(
             onClick = click,
+            enabled = enabled,
             modifier = modifier,
             shape = shape,
             colors = ButtonDefaults.buttonColors(
@@ -839,7 +831,7 @@ private fun openAppPermissionSettings(context: android.content.Context) {
 @Composable
 private fun PageLanguageAndModel(
     selectedLanguageCode: String,
-    effectiveModelKey: String,
+    choices: DownloadChoices,
     deviceRamMb: Long,
     languages: List<LanguageInfo>,
     models: List<MobileModelInfo>,
@@ -856,7 +848,6 @@ private fun PageLanguageAndModel(
     var languagesPreviewModel by remember { mutableStateOf<MobileModelInfo?>(null) }
     var showOtherModels by rememberSaveable { mutableStateOf(false) }
 
-    val isEnglishSelected = selectedLanguageCode.equals("en", ignoreCase = true)
     val selectedLanguage = remember(selectedLanguageCode, languages) {
         languages.firstOrNull { it.code.equals(selectedLanguageCode, ignoreCase = true) }
     }
@@ -866,27 +857,8 @@ private fun PageLanguageAndModel(
         recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb, availableKeys)
     }
 
-    // Hide irrelevant English-only models when the user picks a non-English language!
-    // Global Mini is never offered in a build with sherpa models (only while it is the active one).
-    val visibleModels = remember(models, selectedLanguageCode, effectiveModelKey) {
-        val offered = offeredModels(models, effectiveModelKey)
-        offered.filter { model -> qualityOptionsForLanguage(selectedLanguageCode, 0L, availableKeys).any { it.modelKey == model.key } }
-    }
-
-    // Auto-normalize if user already had an English-only model saved while a non-English language is active
-    LaunchedEffect(selectedLanguageCode, effectiveModelKey, models) {
-        if (!isEnglishSelected) {
-            val active = models.firstOrNull { it.key == effectiveModelKey }
-            if (active?.englishOnly == true) {
-                onSelectModel(recommendedForLang)
-            }
-        }
-    }
-
-    val selectedModel = visibleModels.firstOrNull { it.key == effectiveModelKey }
-        ?: visibleModels.firstOrNull { it.key == recommendedForLang }
-        ?: visibleModels.firstOrNull()
-    val otherModels = visibleModels.filter { it.key != selectedModel?.key }
+    val selectedModel = choices.selected
+    val otherModels = choices.alternatives
 
     OnboardingPageHeader(
         title = listOf(
@@ -948,13 +920,20 @@ private fun PageLanguageAndModel(
             }
         }
 
-        if (selectedModel != null) {
+        if (selectedModel == null) {
+            val need = choices.minimumGb
+            Text(
+                text = if (need == null) "Choose another dictation language."
+                    else "$selectedLanguageName needs at least $need GB of RAM.",
+                color = colors.text
+            )
+        } else {
             HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
             OnboardingModelRow(
                 model = selectedModel,
                 progress = downloadStates[selectedModel.key]
                     ?: ModelDownloadProgress(selectedModel.key, ModelDownloadStatus.NOT_INSTALLED),
-                isSelected = selectedModel.key == effectiveModelKey,
+                isSelected = true,
                 isRecommended = selectedModel.key == recommendedForLang,
                 suitabilityNote = onboardingSuitabilityNote(selectedLanguage, selectedModel, availableKeys),
                 onSelect = { onSelectModel(selectedModel.key) },
@@ -962,6 +941,16 @@ private fun PageLanguageAndModel(
                 onCancel = { onCancelDownload(selectedModel) },
                 onShowLanguages = { languagesPreviewModel = selectedModel }
             )
+        }
+
+        // An older build may already have queued a now-ineligible download.
+        models.filter { model ->
+            !canEnqueueDownload(model, models, deviceRamMb) &&
+                downloadStates[model.key]?.status in listOf(ModelDownloadStatus.QUEUED, ModelDownloadStatus.DOWNLOADING)
+        }.forEach { model ->
+            TextButton(onClick = { onCancelDownload(model) }) {
+                Text("Cancel download of ${installedModelLabel(model.key)}")
+            }
         }
 
         if (showOtherModels) {
@@ -1013,7 +1002,7 @@ private fun PageLanguageAndModel(
             currentCode = selectedLanguageCode,
             deviceRamMb = deviceRamMb,
             languages = languages,
-            availableModelKeys = availableKeys,
+            models = models,
             onSelectLanguage = { code ->
                 onSelectLanguage(code)
                 showLanguageDialog = false
@@ -1219,7 +1208,6 @@ private fun PageTryLiveSandbox(
     readiness: SystemReadiness,
     isOverlayRunning: Boolean,
     effectiveModelKey: String,
-    models: List<MobileModelInfo>,
     downloadStates: Map<String, ModelDownloadProgress>,
     onJumpToPermissions: () -> Unit,
     onJumpToModel: () -> Unit
@@ -1229,10 +1217,8 @@ private fun PageTryLiveSandbox(
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     var testText by rememberSaveable { mutableStateOf("") }
 
-    val anyModelInstalled = models.any {
-        downloadStates[it.key]?.status == ModelDownloadStatus.INSTALLED
-    }
-    val activeModel = models.firstOrNull { it.key == effectiveModelKey } ?: models.firstOrNull()
+    val selectedInstalled = effectiveModelKey.isNotEmpty() &&
+        downloadStates[effectiveModelKey]?.status == ModelDownloadStatus.INSTALLED
 
     OnboardingPageHeader(
         title = listOf(
@@ -1258,7 +1244,7 @@ private fun PageTryLiveSandbox(
     val setupHint = when {
         !readiness.hasMicPermission || !readiness.canDrawOverlays || !isOverlayRunning ->
             "The floating button needs the permissions first." to onJumpToPermissions
-        !anyModelInstalled -> "Download your chosen quality first." to onJumpToModel
+        !selectedInstalled -> "Download your chosen quality first." to onJumpToModel
         else -> null
     }
 
@@ -1589,7 +1575,7 @@ private fun OnboardingLanguagePickerDialog(
     currentCode: String,
     deviceRamMb: Long,
     languages: List<LanguageInfo>,
-    availableModelKeys: List<String>,
+    models: List<MobileModelInfo>,
     onSelectLanguage: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1597,18 +1583,16 @@ private fun OnboardingLanguagePickerDialog(
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     var query by remember { mutableStateOf("") }
-    val multilingualEligible = remember(deviceRamMb) { isMultilingualRamEligible(deviceRamMb) }
-    val filtered = remember(query, languages, deviceRamMb, availableModelKeys) {
-        filterLanguagesForPicker(
-            languages = languages,
-            query = query,
-            deviceRamMb = deviceRamMb,
-            availableModelKeys = availableModelKeys
-        )
+    val eligibleLanguages = remember(languages, deviceRamMb, models) {
+        filterLanguagesForPicker(languages, "", deviceRamMb, models.map { it.key }).filter {
+            downloadChoices(it.code, "", deviceRamMb, models).selected != null
+        }
     }
-    // The real count of languages this build offers, never a fixed number.
-    val offeredLanguageCount = remember(languages, deviceRamMb, availableModelKeys) {
-        filterLanguagesForPicker(languages, "", deviceRamMb, availableModelKeys).size
+    val offeredLanguageCount = eligibleLanguages.size
+    val multilingualEligible = offeredLanguageCount > 1
+    val filtered = eligibleLanguages.filter {
+        it.code.contains(query.trim(), true) || it.name.contains(query.trim(), true) ||
+            it.tier.contains(query.trim(), true)
     }
 
     AlertDialog(
@@ -1625,7 +1609,7 @@ private fun OnboardingLanguagePickerDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (multilingualEligible) "$offeredLanguageCount verified languages" else "English only (< 4 GB RAM)",
+                    text = if (offeredLanguageCount == 1) "1 verified language" else "$offeredLanguageCount verified languages",
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )

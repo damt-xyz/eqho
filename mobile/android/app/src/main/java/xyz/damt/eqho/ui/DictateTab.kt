@@ -181,7 +181,7 @@ fun DictateTab(
 
         // 1. FINISH SETUP (replaces the old notice banners; gone once both steps are done)
         if (setupIncomplete) {
-            val setupModel = activeModel ?: models.firstOrNull { it.recommended } ?: models.firstOrNull()
+            val setupModel = downloadChoices(settings.selectedLanguageCode, effectiveModelKey, deviceRamMb, models).selected
             val setupDownloadPercent = downloadingPair?.second?.let { progress ->
                 if (progress.status == ModelDownloadStatus.QUEUED) 0 else progress.progressPercent
             }
@@ -191,7 +191,7 @@ fun DictateTab(
                 downloadingPercent = setupDownloadPercent,
                 modelSizeMb = (setupModel?.sizeMb ?: 0L).toInt(),
                 onAllowMic = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                onDownloadModel = { setupModel?.let(onDownloadModel) },
+                onDownloadModel = { setupModel?.let(onDownloadModel) ?: onNavigateToTab(DashboardTab.MODELS) },
                 onChooseAnotherModel = { onNavigateToTab(DashboardTab.MODELS) }
             )
         }

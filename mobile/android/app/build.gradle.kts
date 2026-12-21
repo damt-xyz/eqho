@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val eqhoVersionCode = 26
+val eqhoVersionCode = 27 // internal 0.2.0.5
 val eqhoVersionName = "0.2.0"
 
 base {
