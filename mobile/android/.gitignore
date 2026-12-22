@@ -4,3 +4,8 @@ local.properties
 build/
 app/build/
 app/src/main/jniLibs/
+
+# Android signing keystores (keep strictly outside git)
+*.jks
+*.keystore
+signing/

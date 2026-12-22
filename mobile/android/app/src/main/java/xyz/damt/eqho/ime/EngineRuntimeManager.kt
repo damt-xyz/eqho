@@ -27,6 +27,8 @@ import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.models.UsableModelPath
+import xyz.damt.eqho.ui.recommendedModelKeyForLanguage
+import xyz.damt.eqho.ui.resolveDictationModelKeyForLanguage
 import java.io.File
 
 data class DictationPerfMetrics(
@@ -148,6 +150,59 @@ object EngineRuntimeManager {
         )
         val modelFile = resolvedModelFile(context, ggmlFilename)
         return effectiveKey to modelFile.absolutePath
+    }
+
+    /**
+     * Language-aware model resolution for live dictation (keyboard & floating button).
+     * Never returns an English-only model path when [languageCode] is non-English; returns
+     * `(recommendedKey, null)` when no compatible model is installed on disk so
+     * [DictationSessionController] cleanly prompts `SetupRequirement.MODEL_MISSING`.
+     */
+    fun resolveDictationModelForLanguage(
+        context: Context,
+        activeModelKey: String,
+        languageCode: String,
+        deviceRamMb: Long
+    ): Pair<String, String?> {
+        val models = engine.listMobileModels(deviceRamMb)
+        val availableKeys = models.map { it.key }
+        val candidateKeys = buildList {
+            addAll(availableKeys)
+            val trimmedActive = activeModelKey.trim()
+            if (trimmedActive.isNotEmpty() &&
+                availableKeys.none { it.equals(trimmedActive, ignoreCase = true) }
+            ) {
+                add(trimmedActive)
+            }
+        }
+        val installedKeys = candidateKeys.filter { key ->
+            val (_, path) = resolveActiveModelPath(
+                context = context,
+                activeModelKey = key,
+                deviceRamMb = deviceRamMb
+            )
+            UsableModelPath.isUsable(path)
+        }
+        val chosenKey = resolveDictationModelKeyForLanguage(
+            languageCode = languageCode,
+            activeModelKey = activeModelKey,
+            availableModelKeys = availableKeys,
+            installedModelKeys = installedKeys,
+            deviceRamMb = deviceRamMb
+        )
+        if (chosenKey != null) {
+            return resolveActiveModelPath(
+                context = context,
+                activeModelKey = chosenKey,
+                deviceRamMb = deviceRamMb
+            )
+        }
+        val fallbackKey = recommendedModelKeyForLanguage(
+            languageCode = languageCode,
+            deviceRamMb = deviceRamMb,
+            availableModelKeys = availableKeys
+        )
+        return fallbackKey to null
     }
 
     /**

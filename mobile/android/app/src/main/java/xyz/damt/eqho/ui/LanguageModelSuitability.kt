@@ -277,6 +277,88 @@ fun recommendedModelKeyForLanguage(
     }
 }
 
+/**
+ * Resolves the installed model key to use for live dictation in [languageCode].
+ *
+ * Prevents silently running an English-only model when a non-English language is selected:
+ * - For non-English languages: keeps [activeModelKey] only if it supports [languageCode]
+ *   and is installed; otherwise picks an installed model that supports [languageCode];
+ *   returns `null` when no compatible model is installed (so dictation prompts the user
+ *   to download the model instead of producing garbled English).
+ * - For English / blank / `"auto"`: keeps [activeModelKey] when installed, otherwise falls
+ *   back to an installed model compatible with [languageCode], or `null` if none is installed.
+ */
+fun resolveDictationModelKeyForLanguage(
+    languageCode: String,
+    activeModelKey: String,
+    availableModelKeys: Collection<String>,
+    installedModelKeys: Collection<String>,
+    deviceRamMb: Long
+): String? {
+    val installedByNorm = LinkedHashMap<String, String>()
+    for (raw in installedModelKeys) {
+        val trimmed = raw.trim()
+        val norm = trimmed.lowercase(Locale.ROOT)
+        if (norm.isNotEmpty() && norm !in installedByNorm) {
+            installedByNorm[norm] = trimmed
+        }
+    }
+    if (installedByNorm.isEmpty()) return null
+
+    val code = languageCode.trim().lowercase(Locale.ROOT)
+    val activeNorm = activeModelKey.trim().lowercase(Locale.ROOT)
+
+    if (code.isBlank() || code == "auto" || code == "en") {
+        if (activeNorm.isNotEmpty()) {
+            installedByNorm[activeNorm]?.let { return it }
+        }
+        val englishOptions = qualityOptionsForLanguage("en", 0L, availableModelKeys)
+        for (option in englishOptions) {
+            val optNorm = option.modelKey.trim().lowercase(Locale.ROOT)
+            installedByNorm[optNorm]?.let { return it }
+        }
+        return if (code != "en") installedByNorm.values.firstOrNull() else null
+    }
+
+    val languageOptions = qualityOptionsForLanguage(code, 0L, availableModelKeys)
+    val compatibleNorms = LinkedHashSet<String>()
+    for (option in languageOptions) {
+        val optNorm = option.modelKey.trim().lowercase(Locale.ROOT)
+        if (optNorm.isNotEmpty() && !EqhoVerifiedCatalog.isEnglishOnlyModelKey(optNorm)) {
+            compatibleNorms.add(optNorm)
+        }
+    }
+    if (code in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET &&
+        !EqhoVerifiedCatalog.isEnglishOnlyModelKey(GLOBAL_MINI_KEY)
+    ) {
+        compatibleNorms.add(GLOBAL_MINI_KEY)
+    }
+
+    if (activeNorm.isNotEmpty() && activeNorm in compatibleNorms) {
+        installedByNorm[activeNorm]?.let { return it }
+    }
+
+    val recommendedNorm = recommendedModelKeyForLanguage(code, deviceRamMb, availableModelKeys)
+        .trim()
+        .lowercase(Locale.ROOT)
+    if (recommendedNorm in compatibleNorms) {
+        installedByNorm[recommendedNorm]?.let { return it }
+    }
+
+    for (option in languageOptions) {
+        val optNorm = option.modelKey.trim().lowercase(Locale.ROOT)
+        if (optNorm in compatibleNorms) {
+            installedByNorm[optNorm]?.let { return it }
+        }
+    }
+
+    if (GLOBAL_MINI_KEY in compatibleNorms) {
+        installedByNorm[GLOBAL_MINI_KEY]?.let { return it }
+    }
+
+    return null
+}
+
 enum class LanguageQualityTier(val label: String) {
     VERIFIED("Verified"),
     TURBO_RECOMMENDED("Turbo best")

@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 0.2.0 (35) — 2026-12-22
+
+- Guard live keyboard and floating-button dictation against running an English-only speech model when a non-English language is selected: auto-select an installed compatible model when available, or prompt to download the required language model instead.
+- Prewarm and switch the active speech model immediately when changing languages to an already-downloaded model.
+- Ignore Android keystore files and `signing/` folders in `.gitignore`.
+
 ## Android 0.2.0 (34) — 2026-12-22
 
 - Redesign the Eqho typing keyboard to match familiar Gboard proportions and structure in Eqho's palette: taller keys, top-right number and symbol long-press hints, pill-shaped `?123` and `Enter` keys, combined emoji/comma key, always-available globe key, and multi-language space bar label.

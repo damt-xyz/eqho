@@ -343,9 +343,10 @@ class EqhoInputMethodService : InputMethodService(),
                             suppressPrivacyForActiveSession = ImePrivacyPolicy
                                 .shouldSuppressHistoryPersistence(currentInputEditorInfo)
                             val deviceRamMb = readSoldRamMb(this@EqhoInputMethodService)
-                            val (activeKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
+                            val (activeKey, modelPath) = EngineRuntimeManager.resolveDictationModelForLanguage(
                                 context = this@EqhoInputMethodService,
                                 activeModelKey = settings.activeModelKey,
+                                languageCode = settings.selectedLanguageCode,
                                 deviceRamMb = deviceRamMb
                             )
 

@@ -732,9 +732,10 @@ class EqhoOverlayService : Service(),
 
         val currentSettings = preferencesStore.settings.value
         val deviceRamMb = readSoldRamMb(this)
-        val (activeKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
+        val (activeKey, modelPath) = EngineRuntimeManager.resolveDictationModelForLanguage(
             context = this,
             activeModelKey = currentSettings.activeModelKey,
+            languageCode = currentSettings.selectedLanguageCode,
             deviceRamMb = deviceRamMb
         )
         val hasMic = ContextCompat.checkSelfPermission(

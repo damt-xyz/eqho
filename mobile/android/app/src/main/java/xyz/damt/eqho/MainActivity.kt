@@ -376,13 +376,19 @@ class MainActivity : ComponentActivity() {
 
             fun selectLanguage(code: String) {
                 preferencesStore.updateSelectedLanguage(code)
-                val model = xyz.damt.eqho.ui.downloadChoices(code, "", deviceRamMb, stableModels).selected ?: return
-                if (!modelDownloadManager.isModelInstalled(model)) return
+                val choices = xyz.damt.eqho.ui.downloadChoices(code, "", deviceRamMb, stableModels)
+                val model = listOfNotNull(choices.selected)
+                    .plus(choices.alternatives)
+                    .firstOrNull { modelDownloadManager.isModelInstalled(it) } ?: return
                 val option = xyz.damt.eqho.ui.qualityOptionsForLanguage(code, deviceRamMb, stableModels.map { it.key })
                     .firstOrNull { it.modelKey == model.key } ?: return
                 val id = xyz.damt.eqho.ui.DownloadedCard(code, option.quality, model.key).id
-                preferencesStore.updateSettings { current ->
-                    current.copy(dictationQuality = option.quality.token, downloadedCards = current.downloadedCards + id)
+                applySettingsAndPrewarm(deviceRamMb) { current ->
+                    current.copy(
+                        activeModelKey = model.key,
+                        dictationQuality = option.quality.token,
+                        downloadedCards = current.downloadedCards + id
+                    )
                 }
             }
 
