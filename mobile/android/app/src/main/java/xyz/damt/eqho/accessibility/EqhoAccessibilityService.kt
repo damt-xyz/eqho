@@ -249,17 +249,20 @@ internal fun isPlausibleKeyboardAnchorTopY(
  *
  * Once anchored for an open keyboard session, ignores small/transient Gboard height jitter
  * (key-press popups, suggestion strip toggles, fullscreen host glitches) and only moves if the
- * keyboard would actually collide with the bubble.
+ * keyboard would actually collide with the bubble. While the keyboard is still opening
+ * ([keyboardSettling]) it follows every change: the suggestion strip often arrives last, and the
+ * bubble would otherwise stay on top of the message box and its send button.
  */
 internal fun shouldRepositionAnchoredBubble(
     alreadyAnchoredInSession: Boolean,
     currentBubbleY: Int,
     bubbleHeightPx: Int,
     imeTopY: Int,
-    density: Float
+    density: Float,
+    keyboardSettling: Boolean = false
 ): Boolean {
     if (imeTopY <= 0) return false
-    if (!alreadyAnchoredInSession) return true
+    if (!alreadyAnchoredInSession || keyboardSettling) return true
     val minClearancePx = (16f * density.coerceAtLeast(0.75f)).toInt()
     return (currentBubbleY + bubbleHeightPx) > (imeTopY - minClearancePx)
 }

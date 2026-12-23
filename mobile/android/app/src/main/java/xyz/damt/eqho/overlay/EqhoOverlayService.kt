@@ -20,6 +20,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.quicksettings.TileService
 import android.view.Gravity
@@ -100,6 +101,9 @@ class EqhoOverlayService : Service(),
         // nor the expanded pill ever covers WhatsApp / Messenger / Telegram chat input bars (~68dp).
         private const val COMPOSER_CLEARANCE_DP = 76f
 
+        /** A keyboard that just opened may still grow, for example by its suggestion strip. */
+        private const val KEYBOARD_SETTLE_MS = 1_500L
+
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
 
@@ -174,6 +178,7 @@ class EqhoOverlayService : Service(),
     private var bubbleY: Int = 0
     private var bubbleUserMoved: Boolean = false
     private var bubbleAnchoredForCurrentTypingSession: Boolean = false
+    private var typingStartedAtMs: Long = 0L
     private var pillX: Int = 0
     private var pillY: Int = 0
     private var pillUserMovedInSession: Boolean = false
@@ -392,6 +397,7 @@ class EqhoOverlayService : Service(),
                 overlayView?.visibility = if (showWindow) View.VISIBLE else View.GONE
                 if (typingActive && !wasTyping) {
                     bubbleAnchoredForCurrentTypingSession = false
+                    typingStartedAtMs = SystemClock.elapsedRealtime()
                     if (!bubbleUserMoved && displayModeFlow.value == OverlayDisplayMode.BUBBLE) {
                         anchorBubbleAboveKeyboardEdge(force = true)
                     }
@@ -977,7 +983,8 @@ class EqhoOverlayService : Service(),
                 currentBubbleY = bubbleY,
                 bubbleHeightPx = bubbleWindowPx,
                 imeTopY = imeTop,
-                density = density
+                density = density,
+                keyboardSettling = SystemClock.elapsedRealtime() - typingStartedAtMs < KEYBOARD_SETTLE_MS
             )
         ) {
             return

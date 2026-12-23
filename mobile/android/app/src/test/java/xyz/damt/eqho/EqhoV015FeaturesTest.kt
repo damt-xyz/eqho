@@ -122,6 +122,17 @@ class EqhoV015FeaturesTest {
             )
         )
         assertTrue(
+            "While the keyboard is still opening the bubble follows it",
+            xyz.damt.eqho.accessibility.shouldRepositionAnchoredBubble(
+                alreadyAnchoredInSession = true,
+                currentBubbleY = 1095,
+                bubbleHeightPx = 180,
+                imeTopY = 1420,
+                density = 3f,
+                keyboardSettling = true
+            )
+        )
+        assertTrue(
             xyz.damt.eqho.accessibility.shouldRepositionAnchoredBubble(
                 alreadyAnchoredInSession = true,
                 currentBubbleY = 1095,
