@@ -137,7 +137,6 @@ object PhosphorGlyph {
     const val NOTE_PENCIL = "\ue34c"
     const val BROWSERS = "\ue0f6"
     const val LIST_CHECKS = "\ueadc"
-    const val TIMER = "\ue492"
     const val STAR = "\ue46a"
 }
 
@@ -438,11 +437,6 @@ fun EqhoFeatherIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp
 @Composable
 fun EqhoDiamondIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
     PhIcon(glyph = PhosphorGlyph.DIAMOND, tint = tint, size = size, modifier = modifier)
-}
-
-@Composable
-fun EqhoTimerIcon(tint: Color, modifier: Modifier = Modifier, size: Dp = 18.dp) {
-    PhIcon(glyph = PhosphorGlyph.TIMER, tint = tint, size = size, modifier = modifier)
 }
 
 @Composable

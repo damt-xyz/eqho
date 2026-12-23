@@ -1,5 +1,12 @@
 # Changelog
 
+## Android 0.2.0 (40) — 2026-12-23
+
+- Remove the small box with a "," above the Pause length and Mic sensitivity sliders. It should have shown the value but was too narrow; the value stays visible at the right.
+- Make the press state round on the theme and Settings buttons, on the keyboard's round buttons and on the clear button in the language search.
+- Tap/Hold and similar switchers have the same space on all sides.
+- Free version: no icon, and the used minutes sit under the bar in plain grey, in Dictate and in Settings.
+
 ## Android 0.2.0 (39) — 2026-12-23
 
 - Count the 60 free minutes per week by how long you speak, for dictation as well as audio files. Dictation used to count only the time the phone needed to write the text, so the limit was almost never reached.

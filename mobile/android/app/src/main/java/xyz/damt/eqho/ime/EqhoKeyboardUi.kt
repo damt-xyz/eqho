@@ -3,12 +3,15 @@ package xyz.damt.eqho.ime
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -504,12 +507,19 @@ private fun EqhoCapsule(
 ) {
     val colors = LocalEqhoColors.current
     val borderColor = if (colors.isDark) colors.accentLine.copy(alpha = 0.45f) else colors.border
+    val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = Modifier
             .height(48.dp)
             .width(58.dp)
             .alpha(if (enabled) 1f else 0.5f)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick
+            )
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center
     ) {
@@ -518,6 +528,7 @@ private fun EqhoCapsule(
                 .size(width = 58.dp, height = 34.dp)
                 .clip(CircleShape)
                 .background(colors.surface)
+                .indication(interactionSource, LocalIndication.current)
                 .border(1.dp, borderColor, CircleShape),
             contentAlignment = Alignment.Center
         ) {
@@ -580,6 +591,7 @@ private fun CircleAction(glyph: String, description: String, onClick: () -> Unit
         modifier = Modifier
             .height(48.dp)
             .width(48.dp)
+            .clip(CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center

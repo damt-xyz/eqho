@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -48,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
@@ -56,7 +54,6 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
@@ -581,104 +578,12 @@ fun DictateTab(
                 shape = allowanceShape,
                 color = colors.surface
             ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Row(
-                            modifier = Modifier.weight(1f),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EqhoTimerIcon(
-                                tint = colors.accentLine,
-                                modifier = Modifier.clearAndSetSemantics {},
-                                size = 16.dp
-                            )
-                            Text(
-                                text = "Free version",
-                                color = colors.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        FreeVersionUnlockButton(
-                            text = unlockButtonLabel(offerState),
-                            onClick = onOpenUpgrade
-                        )
-                    }
-                    if (weeklyQuota.isLimitReached) {
-                        val limit = weeklyQuota.limitMinutes
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = buildAnnotatedString {
-                                    withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
-                                        append("You used ")
-                                    }
-                                    withStyle(SpanStyle(color = colors.accentLine, fontWeight = FontWeight.Bold)) {
-                                        append(limit.toString())
-                                    }
-                                    withStyle(SpanStyle(color = colors.text, fontWeight = FontWeight.Bold)) {
-                                        append(" free minutes")
-                                    }
-                                    withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
-                                        append(" this week.")
-                                    }
-                                },
-                                fontSize = 14.sp,
-                                lineHeight = 18.sp,
-                                style = EqhoTextStyles.TabularParagraph
-                            )
-                            Text(
-                                text = weeklyQuota.formatResetLabel(System.currentTimeMillis()),
-                                color = colors.textMuted,
-                                fontSize = 12.sp
-                            )
-                        }
-                    } else {
-                        Text(
-                            text = freeAllowanceUsageText(
-                                usedMinutes = weeklyQuota.usedMinutesShown(),
-                                limitMinutes = weeklyQuota.limitMinutes,
-                                unitLabel = "min",
-                                suffix = "this week",
-                                accentColor = colors.accentLine,
-                                boldTextColor = colors.text,
-                                mutedColor = colors.textMuted
-                            ),
-                            fontSize = 14.sp,
-                            lineHeight = 18.sp,
-                            style = EqhoTextStyles.TabularParagraph
-                        )
-                    }
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(4.dp)
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(colors.surfaceTertiary)
-                    ) {
-                        val usedFraction = weeklyQuota.usedFraction
-                        if (usedFraction > 0f) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(usedFraction)
-                                    .fillMaxHeight()
-                                    .clip(RoundedCornerShape(999.dp))
-                                    .background(
-                                        Brush.horizontalGradient(
-                                            listOf(colors.accentFill, colors.accentLine)
-                                        )
-                                    )
-                            )
-                        }
-                    }
-                }
+                FreeVersionAllowance(
+                    quota = weeklyQuota,
+                    unlockLabel = unlockButtonLabel(offerState),
+                    onUnlock = onOpenUpgrade,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                )
             }
         }
 

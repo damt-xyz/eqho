@@ -66,15 +66,11 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -1317,69 +1313,12 @@ private fun HelpSection(
                     trailing = { EqhoCheckIcon(tint = colors.accentLine, size = 16.dp) }
                 )
             } else {
-                val nowMs = System.currentTimeMillis()
-                val used = weeklyQuota.usedMinutesShown()
-                val limit = weeklyQuota.limitMinutes
-                val helperText = buildAnnotatedString {
-                    append(
-                        freeAllowanceUsageText(
-                            usedMinutes = used,
-                            limitMinutes = limit,
-                            unitLabel = "minutes",
-                            suffix = "used this week",
-                            accentColor = colors.accentLine,
-                            boldTextColor = colors.text,
-                            mutedColor = colors.textMuted
-                        )
-                    )
-                    // The reset time is only shown once the weekly limit is reached.
-                    if (weeklyQuota.isLimitReached) {
-                        withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
-                            append(" · ")
-                            append(weeklyQuota.formatResetLabel(nowMs))
-                        }
-                    }
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp)
-                        .padding(horizontal = 14.dp, vertical = 11.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(
-                        modifier = Modifier.weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            EqhoTimerIcon(
-                                tint = colors.accentLine,
-                                modifier = Modifier.clearAndSetSemantics {},
-                                size = 16.dp
-                            )
-                            Text(
-                                text = "Free version",
-                                color = colors.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        }
-                        Text(
-                            text = helperText,
-                            fontSize = 13.sp,
-                            lineHeight = 17.sp,
-                            style = EqhoTextStyles.TabularParagraph
-                        )
-                    }
-                    FreeVersionUnlockButton(
-                        text = unlockButtonLabel(offerState),
-                        onClick = onOpenUpgrade
-                    )
-                }
+                FreeVersionAllowance(
+                    quota = weeklyQuota,
+                    unlockLabel = unlockButtonLabel(offerState),
+                    onUnlock = onOpenUpgrade,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                )
                 SettingsRowDivider()
                 SettingsRow(
                     title = "Restore purchase",
@@ -1574,28 +1513,67 @@ internal fun unlockButtonLabel(offer: BillingOfferState): String =
 internal fun WeeklyQuotaSnapshot.usedMinutesShown(): Int =
     if (usedMs <= 0L) 0 else usedMinutesRounded.coerceAtLeast(1)
 
-/**
- * Shared styled allowance text: blue bold used minutes, bold limit + unit, muted regular suffix.
- */
-internal fun freeAllowanceUsageText(
-    usedMinutes: Int,
-    limitMinutes: Int,
-    unitLabel: String,
-    suffix: String,
-    accentColor: Color,
-    boldTextColor: Color,
-    mutedColor: Color
-): AnnotatedString = buildAnnotatedString {
-    withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.Bold)) {
-        append(usedMinutes.toString())
+/** What is used of the free minutes, or that they are used up and when they come back. */
+internal fun freeAllowanceText(quota: WeeklyQuotaSnapshot, nowMs: Long): String =
+    if (quota.isLimitReached) {
+        "You used your ${quota.limitMinutes} free minutes.\n${quota.formatResetLabel(nowMs)}"
+    } else {
+        "${quota.usedMinutesShown()} of ${quota.limitMinutes} min used this week"
     }
-    withStyle(SpanStyle(color = boldTextColor, fontWeight = FontWeight.Bold)) {
-        append(" of $limitMinutes $unitLabel")
-    }
-    if (suffix.isNotEmpty()) {
-        withStyle(SpanStyle(color = mutedColor, fontWeight = FontWeight.Normal)) {
-            append(" $suffix")
+
+/** Title and Unlock button, the usage bar, and what the bar means. Used on Dictate and in Settings. */
+@Composable
+internal fun FreeVersionAllowance(
+    quota: WeeklyQuotaSnapshot,
+    unlockLabel: String,
+    onUnlock: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalEqhoColors.current
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Free version",
+                color = colors.text,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            FreeVersionUnlockButton(text = unlockLabel, onClick = onUnlock)
         }
+        Spacer(modifier = Modifier.height(12.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .clip(CircleShape)
+                .background(colors.surfaceTertiary)
+        ) {
+            val usedFraction = quota.usedFraction
+            if (usedFraction > 0f) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(usedFraction)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(
+                            Brush.horizontalGradient(listOf(colors.accentFill, colors.accentLine))
+                        )
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = freeAllowanceText(quota, System.currentTimeMillis()),
+            color = colors.textMuted,
+            fontSize = 12.sp,
+            lineHeight = 16.sp,
+            style = EqhoTextStyles.TabularParagraph
+        )
     }
 }
 

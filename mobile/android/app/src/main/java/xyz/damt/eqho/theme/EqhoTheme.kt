@@ -1,11 +1,11 @@
 package xyz.damt.eqho.theme
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
@@ -43,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -357,8 +357,8 @@ fun EqhoStatusPill(
 }
 
 /**
- * Compact segmented control (android redesign spec): 34 dp visual pills inside a
- * 48 dp tall touch surface so every segment meets the minimum touch target.
+ * Compact segmented control (android redesign spec): a 40 dp frame around 34 dp pills, so the
+ * gap is 3 dp on every side. The touch area stays 48 dp tall.
  * The selected segment is filled `accentFill` with white text.
  */
 @Composable
@@ -369,29 +369,36 @@ fun EqhoSegmentedControl(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalEqhoColors.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(8.dp),
-        color = colors.surfaceTertiary,
-        border = BorderStroke(0.8.dp, colors.borderSubtle)
-    ) {
-        Row(modifier = Modifier.height(48.dp)) {
+    val frameShape = RoundedCornerShape(8.dp)
+    Box(modifier = modifier.height(48.dp), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(40.dp)
+                .background(colors.surfaceTertiary, frameShape)
+                .border(0.8.dp, colors.borderSubtle, frameShape)
+        )
+        Row(modifier = Modifier.fillMaxSize().padding(horizontal = 3.dp)) {
             options.forEachIndexed { index, label ->
                 val selected = index == selectedIndex
+                val interactionSource = remember { MutableInteractionSource() }
                 Box(
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
-                        .clickable { onSelect(index) }
+                        .clickable(interactionSource = interactionSource, indication = null) {
+                            onSelect(index)
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
                     Box(
                         modifier = Modifier
-                            .align(Alignment.Center)
-                            .padding(horizontal = 3.dp)
                             .fillMaxWidth()
                             .height(34.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (selected) colors.accentFill else Color.Transparent),
+                            // Frame corner minus the gap, so the gap also stays even in the corners.
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(if (selected) colors.accentFill else Color.Transparent)
+                            .indication(interactionSource, LocalIndication.current),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -423,8 +430,8 @@ fun micSensitivityPercent(sensitivity: Float): Int = (sensitivity * 100f).roundT
 
 /**
  * Gradient slider (redesign spec section 7): 6 dp track filled with the accentFill ->
- * accentLine horizontal gradient, 20 dp white thumb, and a value bubble above the
- * thumb while dragging. Built on the Material3 slider slots so semantics, keyboard
+ * accentLine horizontal gradient and a 20 dp white thumb. The row's own label shows the
+ * value while dragging. Built on the Material3 slider slots so semantics, keyboard
  * support and the 48 dp touch target come unchanged.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -433,13 +440,10 @@ fun EqhoGradientSlider(
     value: Float,
     onValueChange: (Float) -> Unit,
     valueRange: ClosedFloatingPointRange<Float>,
-    valueText: String,
     modifier: Modifier = Modifier,
     steps: Int = 0
 ) {
     val colors = LocalEqhoColors.current
-    val interactionSource = remember { MutableInteractionSource() }
-    val dragging by interactionSource.collectIsDraggedAsState()
 
     Slider(
         value = value,
@@ -447,37 +451,14 @@ fun EqhoGradientSlider(
         modifier = modifier,
         valueRange = valueRange,
         steps = steps,
-        interactionSource = interactionSource,
         thumb = {
-            Box(modifier = Modifier.size(20.dp)) {
-                Box(
-                    modifier = Modifier
-                        .matchParentSize()
-                        .background(Color.White, CircleShape)
-                        .border(0.8.dp, colors.border, CircleShape)
-                )
-                if (dragging) {
-                    // Static value bubble centered on the thumb, floating above the track.
-                    // It only exists while the finger is down, so there is no idle motion.
-                    Surface(
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .offset(y = -34.dp)
-                            .clearAndSetSemantics {},
-                        shape = RoundedCornerShape(8.dp),
-                        color = colors.surfaceTertiary,
-                        border = BorderStroke(0.8.dp, colors.border)
-                    ) {
-                        Text(
-                            text = valueText,
-                            color = colors.text,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)
-                        )
-                    }
-                }
-            }
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .background(colors.border, CircleShape)
+                    .padding(0.8.dp)
+                    .background(Color.White, CircleShape)
+            )
         },
         track = { state ->
             val span = valueRange.endInclusive - valueRange.start
@@ -579,7 +560,6 @@ fun EqhoSliderRow(
             value = value,
             onValueChange = onValueChange,
             valueRange = valueRange,
-            valueText = valueText,
             steps = steps
         )
         // The slider keeps its full 48 dp touch row; the words sit in its empty lower

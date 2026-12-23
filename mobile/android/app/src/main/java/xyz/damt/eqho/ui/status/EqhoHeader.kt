@@ -217,6 +217,7 @@ private fun HeaderCircleButton(
     Box(
         modifier = Modifier
             .size(48.dp)
+            .clip(CircleShape)
             .clickable(onClick = onClick)
             .semantics {
                 this.contentDescription = contentDescription
