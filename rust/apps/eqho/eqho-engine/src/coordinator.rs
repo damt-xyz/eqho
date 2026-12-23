@@ -42,6 +42,7 @@ use crate::wav_source::TestAudioStream;
 
 const AUDIO_QUEUE_CAPACITY: usize = 128;
 const CLIPBOARD_RESTORE_DELAY: Duration = Duration::from_millis(200);
+const PROOFREAD_WARM_UP_TEXT: &str = "Hello there.";
 const INJECT_SETTLE_DELAY: Duration = Duration::from_millis(20);
 const DISCRETE_GPU_MIN_VRAM_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_BACKSPACE_CHARS: usize = 400;
@@ -53,7 +54,7 @@ pub const PROOFREADING_TEXT: &str = "Proofreading…";
 const FOCUS_RESTORE_FAILED_TEXT: &str = "Couldn't return focus to your target window — your dictation is saved in Eqho (Copy Last Dictation).";
 const MIC_PRIVACY_BLOCKED_TEXT: &str = "Windows is blocking the microphone. Turn on microphone access for desktop apps — the settings page is opening now.";
 const MIC_UNAVAILABLE_TEXT: &str =
-    "No microphone found. Plug one in, or choose another one in Eqho → General → Microphone.";
+    "No microphone found. Plug one in, or choose another one in Eqho → Dictation → Input device.";
 
 #[derive(Debug)]
 enum InjectError {
@@ -277,7 +278,10 @@ impl DictationCoordinator {
         *guard = backend;
     }
 
-    /// Warm-load the currently configured local proofreading model if enabled and downloaded.
+    /// Load the configured proofreading model if enabled, and run it once so the first dictated
+    /// phrase does not pay for reading the instructions or compiling GPU shaders.
+    ///
+    /// Called at startup and on explicit user actions, so it retries after an earlier failure.
     pub fn preload_proofread_model(&self) -> Result<(), String> {
         let settings = lock_unpoisoned(&self.inner.settings).clone();
         if !settings.proofread_enabled {
@@ -287,8 +291,19 @@ impl DictationCoordinator {
         let model_dir = settings.resolve_model_dir();
         let threads = default_threads();
         let mut backend = lock_unpoisoned(&self.inner.proofread);
+        backend.reset_failures();
         backend
             .ensure_loaded(&settings.proofread_model, &model_dir, use_gpu, threads)
+            .and_then(|()| {
+                backend.proofread_with_options(
+                    PROOFREAD_WARM_UP_TEXT,
+                    &settings.proofread_mode,
+                    &settings.language,
+                    &settings.initial_prompt,
+                    &proofread_options(&settings),
+                )
+            })
+            .map(|_| ())
             .map_err(|e| e.to_string())
     }
 
@@ -412,7 +427,14 @@ impl DictationCoordinator {
             let (segs, acoustic_lang) = {
                 let mut backend = lock_unpoisoned(&self.inner.speech);
                 let segs = backend
-                    .transcribe(chunk, &chunk_lang, beam_size, &settings.initial_prompt)
+                    // `"auto"` reports its own detection; a locked language needs none.
+                    .transcribe(
+                        chunk,
+                        &chunk_lang,
+                        beam_size,
+                        &settings.initial_prompt,
+                        false,
+                    )
                     .map_err(|e| format_transcribe_error(&e))?;
                 let det = backend.last_detected_language();
                 (segs, det)
@@ -517,6 +539,8 @@ impl DictationCoordinator {
             effective_settings.language = entry.lang.clone();
         }
         on_progress("Proofreading…");
+        // The user asked for this explicitly, so give a previously failed model another try.
+        lock_unpoisoned(&self.inner.proofread).reset_failures();
         let polished = self.inner.try_proofread_result(
             &source_text,
             &effective_settings,
@@ -1190,7 +1214,8 @@ impl CoordinatorInner {
                 let t0 = Instant::now();
                 let (res, acoustic_lang) = {
                     let mut backend = lock_unpoisoned(&self.speech);
-                    let r = backend.transcribe(&audio, lang, 1, &settings.initial_prompt);
+                    // Previews skip acoustic language ID, which would double their latency.
+                    let r = backend.transcribe(&audio, lang, 1, &settings.initial_prompt, false);
                     let det = backend.last_detected_language();
                     (r, det)
                 };
@@ -1213,6 +1238,7 @@ impl CoordinatorInner {
                                 acoustic_lang.as_ref().map(|(c, p)| (c.as_str(), *p)),
                                 &text,
                                 duration_s,
+                                false,
                             );
                             let st = lock_unpoisoned(&self.state);
                             if st.active_session == sid && !st.finishing {
@@ -1251,23 +1277,30 @@ impl CoordinatorInner {
                     if is_fast_arch {
                         1
                     } else {
-                        let has_real_dgpu = self
-                            .platform
-                            .list_adapters()
-                            .iter()
-                            .any(|a| a.dedicated_video_memory_bytes >= DISCRETE_GPU_MIN_VRAM_BYTES);
-                        let backend = lock_unpoisoned(&self.speech);
-                        let gpu = backend.info().is_some_and(|i| {
+                        let gpu = lock_unpoisoned(&self.speech).info().is_some_and(|i| {
                             i.device == "cuda" || i.device == "gpu" || i.device == "vulkan"
                         });
-                        if gpu && has_real_dgpu { 2 } else { 1 }
+                        // Asking the driver for its adapters is slow, so only do it when the
+                        // model really runs on a GPU.
+                        let has_real_dgpu = || {
+                            self.platform.list_adapters().iter().any(|a| {
+                                a.dedicated_video_memory_bytes >= DISCRETE_GPU_MIN_VRAM_BYTES
+                            })
+                        };
+                        if gpu && has_real_dgpu() { 2 } else { 1 }
                     }
                 };
 
                 let t0 = Instant::now();
                 let (res, acoustic_lang) = {
                     let mut backend = lock_unpoisoned(&self.speech);
-                    let r = backend.transcribe(&audio, lang, beam_size, &settings.initial_prompt);
+                    let r = backend.transcribe(
+                        &audio,
+                        lang,
+                        beam_size,
+                        &settings.initial_prompt,
+                        settings.wrong_language_alert,
+                    );
                     let det = backend.last_detected_language();
                     (r, det)
                 };
@@ -1294,6 +1327,7 @@ impl CoordinatorInner {
                                 acoustic_lang.as_ref().map(|(c, p)| (c.as_str(), *p)),
                                 &text,
                                 duration_s,
+                                true,
                             );
                             self.deliver_complete(sid, text, &latest_settings);
                         }
@@ -1928,6 +1962,7 @@ impl CoordinatorInner {
         acoustic_lang: Option<(&str, f32)>,
         text: &str,
         duration_s: f64,
+        is_final: bool,
     ) {
         if !settings.wrong_language_alert {
             return;
@@ -1935,7 +1970,8 @@ impl CoordinatorInner {
         let Some(mismatch) =
             detect_language_mismatch(&settings.language, acoustic_lang, text, duration_s)
         else {
-            if duration_s >= 1.2 {
+            // Previews carry no acoustic evidence, so only a final phrase may clear the warning.
+            if is_final && duration_s >= 1.2 {
                 let clear_border = {
                     let mut st = lock_unpoisoned(&self.state);
                     if st.active_session == sid && st.wrong_lang_active {
@@ -2041,12 +2077,7 @@ impl CoordinatorInner {
                 .map_err(|err| err.to_string())?;
         }
 
-        let pr_options = eqho_core::proofread::ProofreadOptions {
-            keep_tone: settings.proofread_keep_tone,
-            trim_fillers: settings.proofread_trim_fillers,
-            fix_corrections: settings.proofread_fix_corrections,
-            custom_instructions: settings.proofread_instructions.clone(),
-        };
+        let pr_options = proofread_options(settings);
         let total = chunks.len();
         let mut polished_parts = Vec::with_capacity(total);
         let mut any_succeeded = false;
@@ -2393,6 +2424,15 @@ impl CoordinatorInner {
     fn is_session_current_for_flush(&self, sid: u64) -> bool {
         let st = lock_unpoisoned(&self.state);
         st.active_session == sid
+    }
+}
+
+fn proofread_options(settings: &Settings) -> eqho_core::proofread::ProofreadOptions {
+    eqho_core::proofread::ProofreadOptions {
+        keep_tone: settings.proofread_keep_tone,
+        trim_fillers: settings.proofread_trim_fillers,
+        fix_corrections: settings.proofread_fix_corrections,
+        custom_instructions: settings.proofread_instructions.clone(),
     }
 }
 
@@ -2824,6 +2864,7 @@ mod tests {
             language: &str,
             _beam_size: u32,
             _initial_prompt: &str,
+            _detect_language: bool,
         ) -> Result<Vec<HostSegment>, ModelHostError> {
             lock_unpoisoned(&self.recorded_languages).push(language.to_owned());
             if !self.delay.is_zero() {
@@ -2894,8 +2935,9 @@ mod tests {
         let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
         let ui = Arc::new(RecordingUi::new());
         let speech = FakeSpeech::with_responses(vec![
-            Ok(vec![seg("hello")]),       // partial
-            Ok(vec![seg("hello world")]), // complete phrase
+            // A busy machine skips the live preview, so the phrase may get either response.
+            Ok(vec![seg("hello world")]),
+            Ok(vec![seg("hello world")]),
         ]);
         let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
         let coord = DictationCoordinator::new(
@@ -3283,7 +3325,7 @@ mod tests {
     #[test]
     fn run_smoke_passes_all_pure_checks() {
         let platform = FakePlatform::new(WindowHandle::NONE);
-        let report = crate::smoke::run_smoke(&platform, None);
+        let report = crate::smoke::run_smoke(&platform, None, None);
         assert!(report.ok, "smoke report failed: {:?}", report.checks);
         assert!(report.checks.len() >= 5);
     }
@@ -4293,7 +4335,10 @@ mod tests {
         let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
         let ui = Arc::new(RecordingUi::new());
         let speech = FakeSpeech::with_responses(vec![
-            Ok(vec![seg("the textbook")]),
+            // Same text twice: a busy machine skips the live preview.
+            Ok(vec![seg(
+                "the textbook, not textbook, text box blur works great",
+            )]),
             Ok(vec![seg(
                 "the textbook, not textbook, text box blur works great",
             )]),
@@ -4345,7 +4390,8 @@ mod tests {
         let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
         let ui = Arc::new(RecordingUi::new());
         let speech = FakeSpeech::with_responses(vec![
-            Ok(vec![seg("what time")]),
+            // Same text twice: a busy machine skips the live preview.
+            Ok(vec![seg("what time is the meeting tomorrow")]),
             Ok(vec![seg("what time is the meeting tomorrow")]),
         ]);
         let settings = Settings {

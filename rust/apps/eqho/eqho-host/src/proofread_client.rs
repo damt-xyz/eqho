@@ -1,14 +1,19 @@
 //! Parent-process [`ProofreadHost`] supervisor for `Eqho.exe --proofread-host`.
 //!
 //! Mirrors [`crate::ModelHost`] with strict timeouts, kill-on-timeout/crash recovery,
-//! automatic GPU->CPU OOM fallback, and zero RAM/VRAM usage when AI Proofread is off.
+//! automatic GPU->CPU fallback, and zero RAM/VRAM usage when AI Proofread is off.
+//!
+//! A model that fails to load is not retried on every phrase: the failure is remembered until the
+//! model, its file, or the GPU setting changes, or [`ProofreadHost::reset_failures`] is called.
 
-use std::io::{BufReader, BufWriter};
+use std::collections::VecDeque;
+use std::io::{BufRead, BufReader, BufWriter, Write};
 use std::path::{Path, PathBuf};
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Command, ExitStatus, Stdio};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime};
 
 use eqho_core::modelstore::looks_like_memory_error;
 
@@ -17,6 +22,12 @@ use crate::proofread_protocol::{self, ProofreadRequest, ProofreadResponse};
 
 const DEFAULT_LOAD_TIMEOUT: Duration = Duration::from_secs(60);
 const DEFAULT_PROOFREAD_TIMEOUT: Duration = Duration::from_secs(25);
+/// Grace period for a crashing child to publish its real exit code before it is killed.
+const EXIT_CODE_GRACE: Duration = Duration::from_millis(500);
+const MAX_STDERR_LINES: usize = 40;
+const MAX_STDERR_LINE_CHARS: usize = 300;
+/// Consecutive crashes or timeouts while proofreading before the model is paused.
+const MAX_RUNTIME_FAILURES: u32 = 2;
 
 /// Configuration for spawning the isolated `--proofread-host` child process.
 #[derive(Debug, Clone)]
@@ -47,6 +58,55 @@ pub struct ProofreadHostInfo {
     pub model: String,
     pub device: String,
     pub llama_version: String,
+    pub device_name: String,
+}
+
+/// Identity of one load attempt. A new or replaced model file changes the stamp, so finishing a
+/// download clears an earlier failure automatically.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct LoadKey {
+    model_key: String,
+    model_file: PathBuf,
+    file_stamp: Option<(u64, SystemTime)>,
+}
+
+impl LoadKey {
+    fn new(model_key: &str, model_dir: &Path) -> Self {
+        let model_file = eqho_core::proofread::proofread_model_path(model_dir, model_key);
+        let file_stamp = std::fs::metadata(&model_file)
+            .ok()
+            .and_then(|m| Some((m.len(), m.modified().ok()?)));
+        Self {
+            model_key: model_key.to_owned(),
+            model_file,
+            file_stamp,
+        }
+    }
+}
+
+type StderrTail = Arc<Mutex<VecDeque<String>>>;
+
+/// Describe how a child ended, e.g. `exit code 0xC0000409` or `signal 6`.
+fn describe_exit(status: Option<ExitStatus>) -> String {
+    let Some(status) = status else {
+        return "exit code unknown".to_owned();
+    };
+    if let Some(code) = status.code() {
+        // Windows crash codes (NTSTATUS) are negative as `i32` and only readable in hex.
+        return if code < 0 {
+            format!("exit code 0x{:08X}", code.cast_unsigned())
+        } else {
+            format!("exit code {code}")
+        };
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::ExitStatusExt;
+        if let Some(signal) = status.signal() {
+            return format!("signal {signal}");
+        }
+    }
+    "exit code unknown".to_owned()
 }
 
 #[derive(Debug)]
@@ -55,6 +115,8 @@ struct ProofreadChildSession {
     stdin: BufWriter<ChildStdin>,
     rx: Receiver<Result<ProofreadResponse, String>>,
     reader_thread: Option<JoinHandle<()>>,
+    stderr_thread: Option<JoinHandle<()>>,
+    stderr_tail: StderrTail,
 }
 
 impl ProofreadChildSession {
@@ -63,7 +125,8 @@ impl ProofreadChildSession {
         cmd.args(&config.child_args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
-            .stderr(Stdio::inherit());
+            // `Stdio::inherit()` discards stderr in a Windows GUI process, hiding every crash.
+            .stderr(Stdio::piped());
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -83,6 +146,15 @@ impl ProofreadChildSession {
             .stdout
             .take()
             .ok_or_else(|| ModelHostError::SpawnFailed("proofread child stdout unavailable".into()))?;
+
+        let stderr_tail = StderrTail::default();
+        let stderr_thread = child.stderr.take().and_then(|stderr| {
+            let tail = Arc::clone(&stderr_tail);
+            thread::Builder::new()
+                .name("eqho-proofread-stderr".into())
+                .spawn(move || forward_stderr(BufReader::new(stderr), &tail))
+                .ok()
+        });
 
         let (tx, rx) = mpsc::channel();
         let reader_thread = thread::Builder::new()
@@ -114,6 +186,8 @@ impl ProofreadChildSession {
             stdin: BufWriter::new(stdin),
             rx,
             reader_thread: Some(reader_thread),
+            stderr_thread,
+            stderr_tail,
         })
     }
 
@@ -121,13 +195,60 @@ impl ProofreadChildSession {
         matches!(self.child.try_wait(), Ok(None))
     }
 
-    fn kill_and_reap(mut self) {
+    fn kill_and_reap(self) {
+        let _ = self.kill_and_reap_with_status();
+    }
+
+    fn kill_and_reap_with_status(mut self) -> (Option<ExitStatus>, StderrTail) {
         let _ = self.child.kill();
-        let _ = self.child.wait();
+        let status = self.child.wait().ok();
         drop(self.stdin);
-        if let Some(handle) = self.reader_thread.take() {
+        for handle in [self.reader_thread.take(), self.stderr_thread.take()]
+            .into_iter()
+            .flatten()
+        {
             let _ = handle.join();
         }
+        (status, self.stderr_tail)
+    }
+
+    /// Reap a child whose stdout closed and explain why it died.
+    fn reap_crashed(mut self, reason: &str) -> String {
+        let deadline = Instant::now() + EXIT_CODE_GRACE;
+        while self.is_alive() && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(10));
+        }
+        let (status, tail) = self.kill_and_reap_with_status();
+        let lines = tail.lock().unwrap_or_else(|e| e.into_inner());
+        let mut message = format!("{reason}, {}", describe_exit(status));
+        if let Some(last) = lines.back() {
+            message.push_str(": ");
+            message.push_str(last);
+        }
+        message
+    }
+}
+
+/// Copy child stderr to ours and keep the last lines for error messages.
+fn forward_stderr(mut reader: impl BufRead, tail: &StderrTail) {
+    let mut raw = Vec::new();
+    loop {
+        raw.clear();
+        match reader.read_until(b'\n', &mut raw) {
+            Ok(0) | Err(_) => return,
+            Ok(_) => {}
+        }
+        let _ = std::io::stderr().write_all(&raw);
+        let text = String::from_utf8_lossy(&raw);
+        let line = text.trim();
+        if line.is_empty() {
+            continue;
+        }
+        let mut lines = tail.lock().unwrap_or_else(|e| e.into_inner());
+        if lines.len() == MAX_STDERR_LINES {
+            lines.pop_front();
+        }
+        lines.push_back(line.chars().take(MAX_STDERR_LINE_CHARS).collect());
     }
 }
 
@@ -137,9 +258,16 @@ pub struct ProofreadHost {
     config: ProofreadHostConfig,
     session: Option<ProofreadChildSession>,
     current_model: Option<String>,
-    current_use_gpu: bool,
+    /// GPU preference the session was requested with. It may run on CPU after a GPU failure.
+    requested_gpu: bool,
     info: Option<ProofreadHostInfo>,
     last_error: Option<String>,
+    /// Model that must not be loaded on GPU again after a failed attempt.
+    gpu_blocked: Option<LoadKey>,
+    /// Model paused after failing, with the GPU preference and error to report.
+    paused: Option<(LoadKey, bool, ModelHostError)>,
+    current_key: Option<LoadKey>,
+    runtime_failures: u32,
 }
 
 impl Drop for ProofreadHost {
@@ -155,9 +283,13 @@ impl ProofreadHost {
             config,
             session: None,
             current_model: None,
-            current_use_gpu: false,
+            requested_gpu: false,
             info: None,
             last_error: None,
+            gpu_blocked: None,
+            paused: None,
+            current_key: None,
+            runtime_failures: 0,
         }
     }
 
@@ -176,8 +308,19 @@ impl ProofreadHost {
         self.session.is_some() && self.current_model.as_deref() == Some(model_key)
     }
 
-    /// Ensure `model_key` is loaded in the child process. If GPU load fails with OOM,
-    /// automatically retries once on CPU before returning an error.
+    /// Forget earlier failures so the next [`Self::ensure_loaded`] tries again.
+    pub fn reset_failures(&mut self) {
+        self.gpu_blocked = None;
+        self.paused = None;
+        self.runtime_failures = 0;
+    }
+
+    /// Ensure `model_key` is loaded in the child process. If the GPU load fails, retries once on
+    /// CPU before returning an error.
+    ///
+    /// A failure is returned immediately on later calls, without spawning anything, until the
+    /// model, its file, or `use_gpu` changes. Dictation calls this for every phrase, so retrying
+    /// here would stall all of them.
     pub fn ensure_loaded(
         &mut self,
         model_key: &str,
@@ -188,22 +331,57 @@ impl ProofreadHost {
         if let Some(sess) = self.session.as_mut()
             && sess.is_alive()
             && self.current_model.as_deref() == Some(model_key)
-            && self.current_use_gpu == use_gpu
+            && self.requested_gpu == use_gpu
             && let Some(info) = self.info.clone()
         {
             return Ok(info);
         }
 
-        match self.load_once(model_key, model_dir, use_gpu, threads) {
-            Ok(info) => Ok(info),
-            Err(err) if use_gpu => {
-                // Graceful fallback to CPU when GPU VRAM is busy with Whisper.
-                let gpu_err = err.to_string();
-                eprintln!("eqho-proofread: GPU load failed ({gpu_err}), retrying on CPU");
-                self.load_once(model_key, model_dir, false, threads)
+        let key = LoadKey::new(model_key, model_dir);
+        if let Some((paused_key, paused_gpu, err)) = &self.paused {
+            if *paused_key == key && *paused_gpu == use_gpu {
+                return Err(err.clone());
             }
-            Err(err) => Err(err),
+            self.reset_failures();
         }
+
+        let try_gpu = use_gpu && self.gpu_blocked.as_ref() != Some(&key);
+        let mut result = self.load_once(model_key, model_dir, try_gpu, threads);
+        if try_gpu && let Err(gpu_err) = &result {
+            // Graceful fallback to CPU when GPU VRAM is busy with Whisper or the driver fails.
+            eprintln!("eqho-proofread: GPU load failed ({gpu_err}), retrying on CPU");
+            self.gpu_blocked = Some(key.clone());
+            result = self.load_once(model_key, model_dir, false, threads);
+        }
+        match &result {
+            Ok(_) => {
+                self.requested_gpu = use_gpu;
+                self.current_key = Some(key);
+            }
+            Err(err) => self.paused = Some((key, use_gpu, err.clone())),
+        }
+        result
+    }
+
+    /// Check in a throwaway child that the llama.cpp runtime loads and can open model files.
+    pub fn probe(&mut self) -> Result<ProofreadHostInfo, ModelHostError> {
+        let req = ProofreadRequest::Probe {
+            llm_dll_dir: self.config.llm_dll_dir.to_string_lossy().into_owned(),
+        };
+        let result = self.start_session(&req);
+        self.stop_session();
+        result
+    }
+
+    /// Count a crash or timeout while proofreading, and pause the model once it keeps failing.
+    fn note_runtime_failure(&mut self, err: &ModelHostError) {
+        self.runtime_failures += 1;
+        if self.runtime_failures >= MAX_RUNTIME_FAILURES
+            && let Some(key) = self.current_key.take()
+        {
+            self.paused = Some((key, self.requested_gpu, err.clone()));
+        }
+        self.last_error = Some(err.to_string());
     }
 
     fn load_once(
@@ -213,10 +391,6 @@ impl ProofreadHost {
         use_gpu: bool,
         threads: u32,
     ) -> Result<ProofreadHostInfo, ModelHostError> {
-        self.shutdown();
-        self.last_error = None;
-
-        let mut sess = ProofreadChildSession::spawn(&self.config)?;
         let req = ProofreadRequest::Load {
             model_key: model_key.to_owned(),
             model_dir: model_dir.to_string_lossy().into_owned(),
@@ -224,7 +398,23 @@ impl ProofreadHost {
             use_gpu,
             threads: threads.max(1),
         };
-        if let Err(err) = proofread_protocol::write_request(&mut sess.stdin, &req) {
+        let info = self.start_session(&req)?;
+        // Remember the requested key: the child reports a normalized one, and comparing against
+        // that would reload the model for every phrase.
+        self.current_model = Some(model_key.to_owned());
+        Ok(info)
+    }
+
+    /// Spawn a fresh child, send `req`, and wait for `Ready`.
+    fn start_session(
+        &mut self,
+        req: &ProofreadRequest,
+    ) -> Result<ProofreadHostInfo, ModelHostError> {
+        self.stop_session();
+        self.last_error = None;
+
+        let mut sess = ProofreadChildSession::spawn(&self.config)?;
+        if let Err(err) = proofread_protocol::write_request(&mut sess.stdin, req) {
             sess.kill_and_reap();
             let e = ModelHostError::Protocol(err.to_string());
             self.last_error = Some(e.to_string());
@@ -249,15 +439,15 @@ impl ProofreadHost {
                     model,
                     device,
                     llama_version,
+                    device_name,
                 })) => {
                     let info = ProofreadHostInfo {
-                        model: model.clone(),
+                        model,
                         device,
                         llama_version,
+                        device_name,
                     };
                     self.session = Some(sess);
-                    self.current_model = Some(model);
-                    self.current_use_gpu = use_gpu;
                     self.info = Some(info.clone());
                     self.last_error = None;
                     return Ok(info);
@@ -279,8 +469,7 @@ impl ProofreadHost {
                     return Err(e);
                 }
                 Ok(Err(msg)) => {
-                    sess.kill_and_reap();
-                    let e = ModelHostError::LoadFailed(msg);
+                    let e = ModelHostError::LoadFailed(sess.reap_crashed(&msg));
                     self.last_error = Some(e.to_string());
                     return Err(e);
                 }
@@ -333,7 +522,7 @@ impl ProofreadHost {
             return Err(ModelHostError::NotReady);
         };
         if !sess.is_alive() {
-            self.shutdown();
+            self.stop_session();
             return Err(ModelHostError::TranscribeFailed(
                 "proofread host not alive".into(),
             ));
@@ -350,48 +539,60 @@ impl ProofreadHost {
             custom_instructions: options.custom_instructions.clone(),
         };
         if let Err(err) = proofread_protocol::write_request(&mut sess.stdin, &req) {
-            self.shutdown();
+            self.stop_session();
             return Err(ModelHostError::Protocol(err.to_string()));
         }
 
-        match sess.rx.recv_timeout(self.config.proofread_timeout) {
-            Ok(Ok(ProofreadResponse::Result { text })) => Ok(text),
+        let err = match sess.rx.recv_timeout(self.config.proofread_timeout) {
+            Ok(Ok(ProofreadResponse::Result { text })) => {
+                self.runtime_failures = 0;
+                return Ok(text);
+            }
             Ok(Ok(ProofreadResponse::Error { message, is_oom })) => {
-                if is_oom || looks_like_memory_error(&message) {
-                    self.shutdown();
-                    Err(ModelHostError::LowMemory(message))
-                } else {
-                    Err(ModelHostError::TranscribeFailed(message))
+                if !is_oom && !looks_like_memory_error(&message) {
+                    // The child handled this one phrase cleanly and stays usable.
+                    return Err(ModelHostError::TranscribeFailed(message));
                 }
+                self.stop_session();
+                ModelHostError::LowMemory(message)
             }
             Ok(Ok(_)) => {
-                self.shutdown();
-                Err(ModelHostError::Protocol(
-                    "unexpected response during Proofread".into(),
-                ))
+                self.stop_session();
+                ModelHostError::Protocol("unexpected response during Proofread".into())
             }
             Ok(Err(msg)) => {
-                self.shutdown();
-                Err(ModelHostError::TranscribeFailed(msg))
+                let detail = match self.session.take() {
+                    Some(sess) => sess.reap_crashed(&msg),
+                    None => msg,
+                };
+                self.stop_session();
+                ModelHostError::TranscribeFailed(detail)
             }
             Err(RecvTimeoutError::Timeout) => {
-                self.shutdown();
-                Err(ModelHostError::Timeout(format!(
+                self.stop_session();
+                ModelHostError::Timeout(format!(
                     "proofread timed out after {}s",
                     self.config.proofread_timeout.as_secs()
-                )))
-            }
-            Err(RecvTimeoutError::Disconnected) => {
-                self.shutdown();
-                Err(ModelHostError::TranscribeFailed(
-                    "proofread reader disconnected".into(),
                 ))
             }
-        }
+            Err(RecvTimeoutError::Disconnected) => {
+                self.stop_session();
+                ModelHostError::TranscribeFailed("proofread reader disconnected".into())
+            }
+        };
+        self.note_runtime_failure(&err);
+        Err(err)
     }
 
-    /// Gracefully shut down (or kill) the child proofreading process and free all RAM/VRAM.
+    /// Shut down the child, free all RAM/VRAM, and forget earlier failures. Turning AI Proofread
+    /// off and on again therefore always starts fresh.
     pub fn shutdown(&mut self) {
+        self.stop_session();
+        self.reset_failures();
+    }
+
+    /// Gracefully shut down (or kill) the child process.
+    fn stop_session(&mut self) {
         if let Some(mut sess) = self.session.take() {
             let _ = proofread_protocol::write_request(&mut sess.stdin, &ProofreadRequest::Shutdown);
             let deadline = Instant::now() + Duration::from_millis(600);
@@ -405,5 +606,140 @@ impl ProofreadHost {
         }
         self.current_model = None;
         self.info = None;
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used)]
+mod tests {
+    use super::*;
+    use std::sync::OnceLock;
+
+    /// Logs one line per spawn, then behaves according to the scenario argument.
+    const MOCK_CHILD_RS: &str = r#"
+use std::io::{self, BufRead, Write};
+
+fn crash() -> ! {
+    eprintln!("ggml: fatal mock failure");
+    std::process::exit(101);
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    let scenario = args[1].as_str();
+    let mut log = std::fs::OpenOptions::new().create(true).append(true).open(&args[2]).unwrap();
+    writeln!(log, "spawn").unwrap();
+    for line in io::stdin().lock().lines() {
+        let line = line.unwrap();
+        if line.contains("\"shutdown\"") {
+            return;
+        }
+        let gpu = line.contains("\"use_gpu\":true");
+        if line.contains("\"type\":\"load\"") {
+            if scenario == "crash_on_load" || (scenario == "crash_on_gpu" && gpu) {
+                crash();
+            }
+            println!("{{\"type\":\"ready\",\"model\":\"normalized\",\"device\":\"cpu\",\"llama_version\":\"b1\"}}");
+        } else if scenario == "crash_on_proofread" {
+            crash();
+        } else {
+            println!("{{\"type\":\"result\",\"text\":\"Fixed.\"}}");
+        }
+        io::stdout().flush().unwrap();
+    }
+}
+"#;
+
+    fn mock_child_exe() -> &'static PathBuf {
+        static BIN: OnceLock<PathBuf> = OnceLock::new();
+        BIN.get_or_init(|| {
+            let dir = std::env::temp_dir().join(format!("eqho_proofread_mock_{}", std::process::id()));
+            std::fs::create_dir_all(&dir).unwrap();
+            let src = dir.join("mock_child.rs");
+            let exe = dir.join(format!("mock_child{}", std::env::consts::EXE_SUFFIX));
+            std::fs::write(&src, MOCK_CHILD_RS).unwrap();
+            let rustc = std::env::var("RUSTC").unwrap_or_else(|_| "rustc".into());
+            let status = Command::new(rustc)
+                .args(["--edition", "2024"])
+                .arg(&src)
+                .arg("-o")
+                .arg(&exe)
+                .status()
+                .expect("failed to invoke rustc for mock child");
+            assert!(status.success(), "rustc failed building mock child");
+            exe
+        })
+    }
+
+    /// Host running `scenario`, plus a model dir and spawn counter private to `test`.
+    fn host_for(test: &str, scenario: &str) -> (ProofreadHost, PathBuf, impl Fn() -> usize + use<>) {
+        let exe = mock_child_exe().clone();
+        let dir = exe.parent().unwrap().join(test);
+        std::fs::create_dir_all(&dir).unwrap();
+        let log = dir.join("spawns.log");
+        let _ = std::fs::remove_file(&log);
+        let mut cfg = ProofreadHostConfig::new(exe, dir.clone());
+        cfg.child_args = vec![scenario.to_owned(), log.to_string_lossy().into_owned()];
+        let spawns = move || std::fs::read_to_string(&log).unwrap_or_default().lines().count();
+        (ProofreadHost::new(cfg), dir, spawns)
+    }
+
+    #[test]
+    fn failed_load_is_reported_once_and_never_retried_per_phrase() {
+        let (mut host, dir, spawns) = host_for("failed_load", "crash_on_load");
+        let err = host.ensure_loaded("qwen3-1.7b", &dir, true, 4).unwrap_err();
+        let msg = err.to_string();
+        assert!(msg.contains("exit code 101"), "{msg}");
+        assert!(msg.contains("ggml: fatal mock failure"), "{msg}");
+        assert_eq!(spawns(), 2, "one GPU attempt plus one CPU fallback");
+
+        for _ in 0..20 {
+            assert_eq!(host.ensure_loaded("qwen3-1.7b", &dir, true, 4), Err(err.clone()));
+        }
+        assert_eq!(spawns(), 2, "later phrases must not spawn anything");
+
+        // Changing the GPU setting, or an explicit reset, allows another attempt.
+        assert!(host.ensure_loaded("qwen3-1.7b", &dir, false, 4).is_err());
+        assert_eq!(spawns(), 3);
+        host.reset_failures();
+        assert!(host.ensure_loaded("qwen3-1.7b", &dir, false, 4).is_err());
+        assert_eq!(spawns(), 4);
+    }
+
+    #[test]
+    fn finished_download_clears_an_earlier_failure() {
+        let (mut host, dir, spawns) = host_for("download", "crash_on_load");
+        let file = eqho_core::proofread::proofread_model_path(&dir, "qwen3-1.7b");
+        assert!(host.ensure_loaded("qwen3-1.7b", &dir, false, 4).is_err());
+        assert!(host.ensure_loaded("qwen3-1.7b", &dir, false, 4).is_err());
+        assert_eq!(spawns(), 1);
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(&file, b"weights").unwrap();
+        assert!(host.ensure_loaded("qwen3-1.7b", &dir, false, 4).is_err());
+        assert_eq!(spawns(), 2);
+    }
+
+    #[test]
+    fn cpu_fallback_stays_loaded_while_gpu_is_still_requested() {
+        let (mut host, dir, spawns) = host_for("cpu_fallback", "crash_on_gpu");
+        for _ in 0..5 {
+            host.ensure_loaded("qwen3-1.7b", &dir, true, 4).unwrap();
+            assert_eq!(host.proofread("fixed", "light", "en", "").unwrap(), "Fixed.");
+        }
+        assert_eq!(spawns(), 2, "GPU attempt, then one CPU child reused for every phrase");
+        assert!(host.is_loaded("qwen3-1.7b"));
+    }
+
+    #[test]
+    fn repeated_crashes_while_proofreading_pause_the_model() {
+        let (mut host, dir, spawns) = host_for("runtime_crash", "crash_on_proofread");
+        for _ in 0..MAX_RUNTIME_FAILURES {
+            host.ensure_loaded("qwen3-1.7b", &dir, false, 4).unwrap();
+            assert!(host.proofread("text", "light", "en", "").is_err());
+        }
+        for _ in 0..5 {
+            assert!(host.ensure_loaded("qwen3-1.7b", &dir, false, 4).is_err());
+        }
+        assert_eq!(spawns(), MAX_RUNTIME_FAILURES as usize);
     }
 }

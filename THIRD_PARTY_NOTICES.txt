@@ -21,6 +21,9 @@ following third-party components:
    - Bundled runtime libraries (isolated in llm/): llama, ggml, ggml-base,
      ggml-cpu, ggml-vulkan (and Metal on macOS)
    - Vendored C header: rust/vendor/llama-b12894/llama.h
+   - Windows builds also bundle the Microsoft Visual C++ Runtime in llm/
+     (msvcp140, vcruntime140, vcruntime140_1), redistributed under the
+     Microsoft Visual Studio license terms. Copyright (c) Microsoft Corporation
 
 3. sherpa-onnx (post-v2.0.4, commit bf08db5e63) & ONNX Runtime (fast CPU speech runtime)
    - sherpa-onnx License: Apache License, Version 2.0

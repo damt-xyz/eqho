@@ -56,6 +56,12 @@ Things that silently break or waste time. Update the moment a new trap is discov
 - CI (`release.yml`) builds portable zip + installer on `v*` tags; `workflow_dispatch` for dry runs. The smoke gate runs first — a red smoke fails the release.
 - **Simulated Alt+<key> never reaches the hotkey (Windows, `keyboard` backend).** The `keyboard` library drops INJECTED key events that carry the Alt-down flag (`_winkeyboard.py`, `fake_alt`). A physical Alt+Q works; Alt+Q sent by SendInput (tests, AutoHotkey remaps, some remote-desktop tools) does not. `tools/test_e2e.py` therefore uses Ctrl+Shift+F9 as its test hotkey.
 
+- **Never build `llama.cpp` DLLs with the static C runtime (`/MT`).** Each DLL then has its own runtime, and `llama.dll` crashes with `0xC0000409` when it uses a `FILE*` opened by `ggml-base.dll`. Build with `MultiThreadedDLL` and ship the CRT DLLs next to them. CI checks this with `dumpbin` and loads a real GGUF.
+
+## Slint UI
+- **`animation-tick()` in a binding redraws on every display frame.** With the software renderer that keeps a CPU core busy. Use a `Timer` at 25 steps a second for demos, and stop it when the page is hidden or reduced motion is on.
+- **Render tests need two frames.** The first frame starts transitions, so colors and sizes are only right after about 200 ms and a second render.
+
 ## Native Rust Linux (Wayland / XWayland / PipeWire)
 - **NEVER `dlclose()` X11 extension libraries before `XCloseDisplay()`.** Calling `XRRGetMonitors` (`libXrandr.so.2`) or `XTestFakeKeyEvent` (`libXtst.so.6`) registers Xlib close-display hooks on the `Display`. Dropping a `libloading::Library` before `XCloseDisplay()` unmaps the hook and triggers an instant `SIGSEGV`. Always keep `libX11`, `libXrandr`, `libXtst`, `libXext`, `libvulkan`, and `libpulse` handles in process-lifetime `OnceLock`s.
 - **Stock Ubuntu PipeWire lacks `pactl`, `wl-copy`/`wl-paste`, `xclip`/`xsel`, `xdotool`, `wtype`, and `ydotool`.** Enumerate microphones via `libpulse.so.0` (`pactl` fallback only), probe WirePlumber with `wpctl --help` (NOT `wpctl --version`, which exits 1), and keep the built-in `libX11.so.6` `CLIPBOARD` selection owner fallback (Mutter bridges XWayland `CLIPBOARD` directly into native Wayland apps).

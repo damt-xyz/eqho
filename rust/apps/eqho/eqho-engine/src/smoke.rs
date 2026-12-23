@@ -15,7 +15,7 @@ use eqho_core::vad::{
     BlockAssembler, CHUNK_SAMPLES, PhraseSegmenter, SAMPLE_RATE, Segment, VadEvent,
     WAVE_BLOCK_SAMPLES, filter_segments, level_meter, voice_features,
 };
-use eqho_host::{ModelHost, ModelHostConfig};
+use eqho_host::{ModelHost, ModelHostConfig, ProofreadHost, ProofreadHostConfig};
 use serde::Serialize;
 
 use crate::traits::EqhoPlatform;
@@ -219,7 +219,8 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
     let model_path = whispercpp_model_path(&model_dir, "small-q5");
     if !model_path.exists() {
         return match eqho_host::whisper_ffi::WhisperEngine::probe_library(&cfg.dll_dir) {
-            Ok((ver, sys)) => {
+            Ok((ver, sys, gpu)) => {
+                let gpu = gpu.unwrap_or_else(|| "none".to_owned());
                 let sys_trimmed = sys.trim();
                 let upper = sys_trimmed.to_ascii_uppercase();
                 let has_backend = upper.contains("CPU")
@@ -230,7 +231,7 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
                     name: "live_model_host".into(),
                     ok: has_backend,
                     detail: if has_backend {
-                        format!("library ok: whisper.cpp {ver} ({sys_trimmed})")
+                        format!("library ok: whisper.cpp {ver}, selected GPU: {gpu} ({sys_trimmed})")
                     } else {
                         format!(
                             "library loaded whisper.cpp {ver} but zero GGML backends registered ({sys_trimmed})"
@@ -253,7 +254,7 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
             .map_err(|e| e.to_string())?;
         let silence = vec![0.0_f32; SAMPLE_RATE / 2];
         let segs = host
-            .transcribe(&silence, "en", 1, "")
+            .transcribe(&silence, "en", 1, "", false)
             .map_err(|e| e.to_string())?;
         Ok(format!(
             "backend={}, device={}, segments={}",
@@ -278,10 +279,36 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
     }
 }
 
+/// Load the llama.cpp runtime in a child process and open a header-only model file, so a runtime
+/// that crashes on model load fails the build instead of the user's dictation.
+fn check_proofread_runtime(cfg: &ProofreadHostConfig) -> SmokeCheck {
+    const NAMES: &[&str] = &["llama.dll", "libllama.so", "libllama.so.0", "libllama.dylib"];
+    let (ok, detail) = if NAMES.iter().any(|n| cfg.llm_dll_dir.join(n).is_file()) {
+        match ProofreadHost::new(cfg.clone()).probe() {
+            Ok(info) => (
+                true,
+                format!(
+                    "library ok: llama.cpp {}, selected device: {}",
+                    info.llama_version, info.device_name
+                ),
+            ),
+            Err(err) => (false, err.to_string()),
+        }
+    } else {
+        (true, "skipped (llama shared library absent)".to_owned())
+    };
+    SmokeCheck {
+        name: "proofread_runtime".into(),
+        ok,
+        detail,
+    }
+}
+
 /// Run the headless `--smoke` self-check suite.
 pub fn run_smoke(
     platform: &dyn EqhoPlatform,
     model_host_cfg: Option<&ModelHostConfig>,
+    proofread_cfg: Option<&ProofreadHostConfig>,
 ) -> SmokeReport {
     let mut checks = vec![
         check_settings_roundtrip(),
@@ -292,6 +319,9 @@ pub fn run_smoke(
     ];
     if let Some(cfg) = model_host_cfg {
         checks.push(check_live_model_host(cfg));
+    }
+    if let Some(cfg) = proofread_cfg {
+        checks.push(check_proofread_runtime(cfg));
     }
     let ok = checks.iter().all(|c| c.ok);
     SmokeReport { ok, checks }

@@ -9,7 +9,7 @@ use std::path::Path;
 use eqho_core::modelstore::looks_like_memory_error;
 use eqho_core::proofread::{
     PROOFREAD_STOP_SEQUENCES, ProofreadOptions, build_proofread_prompt_with_options,
-    normalize_proofread_model, proofread_model_path, sanitize_proofread_output,
+    fixed_prompt_prefix_len, normalize_proofread_model, proofread_model_path, sanitize_proofread_output,
 };
 
 use crate::llama_ffi::LlamaEngine;
@@ -46,6 +46,25 @@ pub fn run_proofread_child_stdio_loop() -> i32 {
 
         match req {
             ProofreadRequest::Shutdown => return 0,
+            ProofreadRequest::Probe { llm_dll_dir } => {
+                let scratch =
+                    std::env::temp_dir().join(format!("eqho-probe-{}.gguf", std::process::id()));
+                let resp = match LlamaEngine::probe(Path::new(&llm_dll_dir), &scratch) {
+                    Ok((llama_version, device_name)) => ProofreadResponse::Ready {
+                        model: String::new(),
+                        device: if device_name == "CPU" { "cpu" } else { "gpu" }.into(),
+                        llama_version,
+                        device_name,
+                    },
+                    Err(err) => ProofreadResponse::Error {
+                        message: err.to_string(),
+                        is_oom: false,
+                    },
+                };
+                if proofread_protocol::write_response(&mut writer, &resp).is_err() {
+                    return 1;
+                }
+            }
             ProofreadRequest::Load {
                 model_key,
                 model_dir,
@@ -97,8 +116,9 @@ pub fn run_proofread_child_stdio_loop() -> i32 {
                     Ok(eng) => {
                         let resp = ProofreadResponse::Ready {
                             model: norm_key.clone(),
-                            device: if use_gpu { "gpu" } else { "cpu" }.into(),
+                            device: if eng.on_gpu() { "gpu" } else { "cpu" }.into(),
                             llama_version: eng.version().to_owned(),
+                            device_name: eng.device_name().to_owned(),
                         };
                         loaded_model_key = norm_key;
                         engine = Some(eng);
@@ -179,7 +199,8 @@ pub fn run_proofread_child_stdio_loop() -> i32 {
                 // Token budget scales smoothly with input length so long dictations never clip
                 // while short sentences cannot run away.
                 let est_tokens = ((trimmed.len() / 2).max(48) + 64).min(768) as u32;
-                match eng.complete(&prompt, est_tokens, PROOFREAD_STOP_SEQUENCES) {
+                let fixed_len = fixed_prompt_prefix_len(&prompt);
+                match eng.complete(&prompt, fixed_len, est_tokens, PROOFREAD_STOP_SEQUENCES) {
                     Ok(raw_out) => {
                         let final_text = sanitize_proofread_output(trimmed, &raw_out)
                             .unwrap_or_else(|| trimmed.to_owned());

@@ -4,6 +4,7 @@
 pub mod client;
 pub mod downloader;
 pub mod error;
+mod ggml_devices;
 pub mod llama_ffi;
 pub mod proofread_client;
 pub mod proofread_protocol;

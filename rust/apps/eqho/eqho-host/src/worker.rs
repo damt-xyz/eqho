@@ -202,6 +202,7 @@ pub fn run_child_stdio_loop() -> i32 {
                 language,
                 beam_size,
                 initial_prompt,
+                detect_language,
             } => {
                 let Some(eng) = engine.as_mut() else {
                     if protocol::write_response(
@@ -226,6 +227,7 @@ pub fn run_child_stdio_loop() -> i32 {
                             beam_size,
                             &initial_prompt,
                             loaded_threads,
+                            detect_language,
                         );
                         let det = w.last_detected_language().map(|(c, p)| (c.to_owned(), p));
                         (r, det)

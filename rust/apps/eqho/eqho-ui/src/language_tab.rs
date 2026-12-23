@@ -1157,6 +1157,7 @@ pub fn resolve_proofread_language_tab(
         let is_loading = input.loading_key == Some(key) && is_cached && !is_downloading;
         let is_active = key == input.active_model_key && is_cached && !is_downloading;
         let is_failed = input.error_key == Some(key) && !is_cached && !is_downloading;
+        let load_failed = input.error_key == Some(key) && is_cached && !is_loading;
         let constraint = proofread_hardware_constraint(key, eff_specs, use_gpu);
         let storage_short = !is_cached
             && !is_downloading
@@ -1183,6 +1184,8 @@ pub fn resolve_proofread_language_tab(
             } else {
                 ("idle", "", size_label.clone(), 0.0, false)
             }
+        } else if load_failed {
+            ("error", "load", "Couldn't start".to_owned(), 0.0, false)
         } else if is_cached {
             let bottom = if is_loading {
                 "Loading…".to_owned()
@@ -1320,6 +1323,21 @@ pub fn resolve_proofread_language_tab(
                             body2: "Quick works well here.".into(),
                             action_label: "Download anyway".into(),
                             action_kind: "download".into(),
+                            progress: 0.0,
+                        },
+                    )),
+                    "load" => Some((
+                        "load",
+                        LanguageNoticeState {
+                            visible: true,
+                            kind: "load".into(),
+                            card_name: title.into(),
+                            title_prefix: "".into(),
+                            title_suffix: " couldn't start".into(),
+                            body1: "Dictation still works, without proofreading.".into(),
+                            body2: "".into(),
+                            action_label: "Try again".into(),
+                            action_kind: "reload".into(),
                             progress: 0.0,
                         },
                     )),

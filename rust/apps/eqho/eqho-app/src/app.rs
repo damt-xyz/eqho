@@ -41,6 +41,7 @@ use eqho_platform::{
     MicPrivacyProbe,
 };
 use eqho_ui::{
+    ONBOARDING_DEMO_STILL_MS,
     DashboardWindow, DictationQuality, EqhoTray, HeaderStatusInput, ModelCardItem,
     ProofreadLanguageTabInput, SpeechLanguageTabInput, SpeechModelFilter, Theme,
     apply_settings_to_window_with_specs, blur_snapshot, blur_snapshot_strong,
@@ -55,7 +56,7 @@ use eqho_ui::{
     filter_speech_model_cards, format_active_driver_display, group_speech_model_cards,
     history_trash_days_value, language_code_for_index_with_favorites,
     language_index_for_code_with_favorites, language_warning_text_for_specs, model_short_name,
-    onboarding_model_copy_for_key, overlay_font_family_key, overlay_font_style_key,
+    onboarding_model_url, onboarding_pill_frames, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text, proofread_mode_index, proofread_mode_key, proofread_status_text,
     quality_options_for_language_and_hardware, resolve_header_status,
@@ -684,7 +685,7 @@ impl AppUiSink {
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(dash) = dash_weak.upgrade()
                     && dash.get_onboarding_active()
-                    && dash.get_onboarding_step() == 5
+                    && dash.get_onboarding_step() == ONBOARDING_TRY_PAGE
                 {
                     dash.set_onboarding_try_hint(owned.into());
                 }
@@ -707,7 +708,7 @@ impl AppUiSink {
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(dash) = dash_weak.upgrade()
                     && dash.get_onboarding_active()
-                    && dash.get_onboarding_step() == 5
+                    && dash.get_onboarding_step() == ONBOARDING_TRY_PAGE
                 {
                     if !(skip_if_box_focused && dash.get_onboarding_try_focused()) {
                         let cur = dash.get_onboarding_try_text().to_string();
@@ -791,7 +792,7 @@ impl UiEventSink for AppUiSink {
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(dash) = dash_weak.upgrade()
                     && dash.get_onboarding_active()
-                    && dash.get_onboarding_step() == 5
+                    && dash.get_onboarding_step() == ONBOARDING_TRY_PAGE
                 {
                     let cur = dash.get_onboarding_try_hint().to_string();
                     if matches!(
@@ -972,7 +973,7 @@ impl UiEventSink for AppUiSink {
                 let target_for_ui = target_owned.unwrap_or_default();
                 let _ = slint::invoke_from_event_loop(move || {
                     if let Some(dash) = dash_weak.upgrade() {
-                        if dash.get_onboarding_active() && dash.get_onboarding_step() == 5 {
+                        if dash.get_onboarding_active() && dash.get_onboarding_step() == ONBOARDING_TRY_PAGE {
                             let cur = dash.get_onboarding_try_text().to_string();
                             if let Some(next) = merge_step6_text(&cur, &txt_for_ui) {
                                 dash.set_onboarding_try_text(next.into());
@@ -1574,13 +1575,38 @@ impl AppController {
             .map(|o| o.key.to_string())
             .unwrap_or(desired);
         let is_cached = cached.contains(&active_key.as_str());
-        let (summary, url) = onboarding_model_copy_for_key(&active_key);
+        let url = onboarding_model_url(&active_key);
         dash.set_onboarding_model_options(ModelRc::new(VecModel::from(options)));
         dash.set_onboarding_selected_model(active_key.clone().into());
-        dash.set_onboarding_selected_model_name(model_short_name(&active_key).into());
-        dash.set_onboarding_model_summary(summary.into());
         dash.set_onboarding_model_url(url.into());
         dash.set_onboarding_model_cached(is_cached);
+    }
+
+    /// Render the floating pill for the animated first onboarding page, off the UI thread.
+    fn prepare_onboarding_demo(&self) {
+        let Some(dash) = &self.dashboard else {
+            return;
+        };
+        let dash_weak = dash.as_weak();
+        let light_mix = if self.resolved_is_dark() { 0.0 } else { 1.0 };
+        let platform = Arc::clone(&self.damt_platform);
+        let _ = thread::Builder::new()
+            .name("eqho-onboarding-demo".into())
+            .spawn(move || {
+                let still = platform.motion().prefers_reduced_motion();
+                let frames = onboarding_pill_frames(light_mix);
+                let _ = slint::invoke_from_event_loop(move || {
+                    let Some(d) = dash_weak.upgrade().filter(|d| d.get_onboarding_active()) else {
+                        return;
+                    };
+                    let images: Vec<_> = frames
+                        .into_iter()
+                        .map(slint::Image::from_rgba8_premultiplied)
+                        .collect();
+                    d.set_onboarding_demo_still_ms(if still { ONBOARDING_DEMO_STILL_MS } else { -1.0 });
+                    d.set_onboarding_pill_frames(ModelRc::new(VecModel::from(images)));
+                });
+            });
     }
 
     fn ensure_hotkey_registered(&mut self) {
@@ -1710,7 +1736,7 @@ impl AppController {
 
     fn refresh_mics(&mut self, user_triggered: bool) {
         self.mic_devices = self.platform.list_input_devices();
-        let mut mic_names: Vec<SharedString> = vec!["System Default".into()];
+        let mut mic_names: Vec<SharedString> = vec!["System default".into()];
         let mut mic_idx = 0_i32;
         let cur_dev = self
             .settings
@@ -1744,15 +1770,15 @@ impl AppController {
                 }
             } else if count > 0 {
                 format!(
-                    "{count} microphone{} detected. Plugged in a new one? Click Refresh devices.",
+                    "{count} microphone{} detected. Plugged in a new one? Click Refresh.",
                     if count == 1 { "" } else { "s" }
                 )
             } else {
-                "No microphones detected. Plug one in and click Refresh devices.".to_owned()
+                "No microphones detected. Plug one in and click Refresh.".to_owned()
             };
             dash.set_onboarding_mic_status(status.into());
             restart_test =
-                user_triggered && dash.get_onboarding_active() && dash.get_onboarding_step() == 2;
+                user_triggered && dash.get_onboarding_active() && dash.get_onboarding_step() == ONBOARDING_MIC_PAGE;
         }
         if restart_test {
             self.start_mic_test();
@@ -1988,9 +2014,10 @@ impl AppController {
                                 "Loading proofread model…",
                                 Some(1.0),
                             );
-                            let _ = coordinator.preload_proofread_model();
+                            warm_up_proofread(&coordinator, &ui, &model_key);
+                        } else {
+                            ui.on_proofread_progress(&model_key, "Ready", None);
                         }
-                        ui.on_proofread_progress(&model_key, "Ready", None);
                     }
                     Err(HostError::DownloadCancelled) => {
                         ui.clear_cancelled_proofread_download(&model_key);
@@ -2023,6 +2050,67 @@ impl AppController {
         }
         self.refresh_models();
     }
+}
+
+// Pages of `onboarding.slint` that need work from the controller.
+const ONBOARDING_MIC_PAGE: i32 = 1;
+const ONBOARDING_MODEL_PAGE: i32 = 2;
+const ONBOARDING_TRY_PAGE: i32 = 3;
+
+/// Load the proofreading model and show the real outcome. Blocks, so call it off the UI thread.
+fn warm_up_proofread(coordinator: &DictationCoordinator, ui: &AppUiSink, model_key: &str) {
+    match coordinator.preload_proofread_model() {
+        Ok(()) => ui.on_proofread_progress(model_key, "Ready", None),
+        Err(err) => {
+            ui.error_log.log(Some("proofread_load"), &err);
+            ui.on_proofread_progress(model_key, "Loading failed", None);
+        }
+    }
+}
+
+fn is_wayland_window(window: &slint::Window) -> bool {
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        use raw_window_handle::{HasWindowHandle, RawWindowHandle};
+        use slint::winit_030::WinitWindowAccessor;
+        window
+            .with_winit_window(|winit_win| {
+                winit_win
+                    .window_handle()
+                    .ok()
+                    .is_some_and(|h| matches!(h.as_raw(), RawWindowHandle::Wayland(..)))
+            })
+            .unwrap_or(false)
+    }
+    #[cfg(not(all(unix, not(target_os = "macos"))))]
+    {
+        let _ = window;
+        false
+    }
+}
+
+/// Show the dashboard window and reliably bring it to the front across Windows, macOS, X11,
+/// and Wayland.
+///
+/// On Wayland, `winit`'s `set_visible(true)`, `set_minimized(false)`, and `focus_window()` are
+/// no-ops, so an already-mapped window that is minimized, occluded, or on another workspace
+/// ignores `dash.show()`. Toggling `hide()` -> `show()` suspends the old `xdg_toplevel` and
+/// maps a fresh one on the active workspace while preserving all Slint UI state.
+///
+/// On Windows, macOS, and X11, calling `show()` alone does not unminimize or focus an already
+/// visible window, so we explicitly unminimize and focus the underlying `winit` window.
+fn present_dashboard(dash: &DashboardWindow) {
+    use slint::winit_030::WinitWindowAccessor;
+
+    if is_wayland_window(dash.window()) {
+        let _ = dash.hide();
+    }
+    let _ = dash.show();
+    dash.window().set_minimized(false);
+    dash.window().with_winit_window(|winit_win| {
+        winit_win.set_minimized(false);
+        winit_win.focus_window();
+    });
 }
 
 fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
@@ -2121,6 +2209,9 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
             }
             c.refresh_models();
             c.refresh_onboarding_models(Some(&initial_model_key));
+            if !s.onboarding_done {
+                c.prepare_onboarding_demo();
+            }
             c.refresh_history();
             c.refresh_active_engine_display();
             #[cfg(feature = "store")]
@@ -2142,7 +2233,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
                 dash.set_active_tab(t.into());
             }
         }
-        let _ = dash.show();
+        present_dashboard(dash);
         c.mark_dashboard_shown();
     }
 }
@@ -2189,7 +2280,6 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             }
             if let Some(d) = dash_w.upgrade() {
                 d.set_hotkey_capturing(false);
-                let _ = d.hide();
             }
             slint::CloseRequestResponse::HideWindow
         });
@@ -2908,8 +2998,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     let _ = thread::Builder::new()
                         .name("eqho-proofread-preload".into())
                         .spawn(move || {
-                            let _ = coord.preload_proofread_model();
-                            ui.on_proofread_progress(&model_key, "Ready", None);
+                            warm_up_proofread(&coord, &ui, &model_key);
                         });
                 } else {
                     ctrl_w.borrow_mut().start_proofread_download(model_key);
@@ -3410,8 +3499,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let _ = thread::Builder::new()
                     .name("eqho-proofread-reload".into())
                     .spawn(move || {
-                        let _ = coord.preload_proofread_model();
-                        ui.on_proofread_progress(&key_s, "Ready", None);
+                        warm_up_proofread(&coord, &ui, &key_s);
                     });
             }
         });
@@ -3454,6 +3542,21 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             }
             "cancel" => {
                 ctrl_w.borrow_mut().cancel_proofread_download("");
+            }
+            "reload" => {
+                let (key, coord, ui) = {
+                    let c = ctrl_w.borrow();
+                    let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    (
+                        s.proofread_model.clone(),
+                        c.coordinator.clone(),
+                        Arc::clone(&c.ui_sink),
+                    )
+                };
+                ui.on_proofread_progress(&key, "Loading proofread model…", Some(1.0));
+                let _ = thread::Builder::new()
+                    .name("eqho-proofread-reload".into())
+                    .spawn(move || warm_up_proofread(&coord, &ui, &key));
             }
             "open_folder" => {
                 let model_dir = ctrl_w
@@ -3624,8 +3727,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let _ = thread::Builder::new()
                     .name("eqho-proofread-reload".into())
                     .spawn(move || {
-                        let _ = coord.preload_proofread_model();
-                        ui.on_proofread_progress(&key_s, "Ready", None);
+                        warm_up_proofread(&coord, &ui, &key_s);
                     });
             }
         });
@@ -4860,6 +4962,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 d.set_onboarding_step(0);
                 d.set_onboarding_active(true);
             }
+            c.prepare_onboarding_demo();
         });
     }
 
@@ -4911,14 +5014,6 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         });
     }
     {
-        let dash_w = dash.as_weak();
-        dash.on_onboarding_later_model(move || {
-            if let Some(d) = dash_w.upgrade() {
-                d.set_onboarding_step(4);
-            }
-        });
-    }
-    {
         let coord = ctrl.borrow().coordinator.clone();
         dash.on_onboarding_toggle_test(move || {
             let c = coord.clone();
@@ -4950,37 +5045,8 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         });
     }
     {
-        let ctrl_w = Rc::clone(ctrl);
-        let dash_w = dash.as_weak();
-        dash.on_onboarding_go_to_step(move |target_step| {
-            if let Some(d) = dash_w.upgrade() {
-                d.set_onboarding_step(target_step);
-            }
-            let mut c = ctrl_w.borrow_mut();
-            if target_step == 2 {
-                c.refresh_mics(false);
-                c.start_mic_test();
-            } else {
-                c.stop_mic_test();
-                if target_step == 3 {
-                    c.refresh_onboarding_models(None);
-                } else if target_step == 5 {
-                    c.ensure_hotkey_registered();
-                    c.refresh_onboarding_models(None);
-                    c.preload_for_onboarding_try();
-                }
-            }
-        });
-    }
-    {
         dash.on_open_url(move |url| {
             open_https_url(&url);
-        });
-    }
-    {
-        let ctrl_w = Rc::clone(ctrl);
-        dash.on_copy_text(move |txt| {
-            let _ = ctrl_w.borrow().platform.set_text(&txt, false);
         });
     }
     {
@@ -5007,18 +5073,18 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         dash.on_onboarding_step_changed(move |step| {
             let mut c = ctrl_w.borrow_mut();
-            if step == 2 {
+            if step == ONBOARDING_MIC_PAGE {
                 c.refresh_mics(false);
                 c.start_mic_test();
-            } else {
-                c.stop_mic_test();
-                if step == 3 {
-                    c.refresh_onboarding_models(None);
-                } else if step == 5 {
-                    c.ensure_hotkey_registered();
-                    c.refresh_onboarding_models(None);
-                    c.preload_for_onboarding_try();
-                }
+                return;
+            }
+            c.stop_mic_test();
+            if step == ONBOARDING_MODEL_PAGE {
+                c.refresh_onboarding_models(None);
+            } else if step == ONBOARDING_TRY_PAGE {
+                c.ensure_hotkey_registered();
+                c.refresh_onboarding_models(None);
+                c.preload_for_onboarding_try();
             }
         });
     }
@@ -5040,10 +5106,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             c.save_settings(false);
             if let Some(d) = dash_w.upgrade() {
                 d.set_onboarding_active(false);
+                d.set_onboarding_pill_frames(ModelRc::default());
                 if show_tour {
                     d.set_active_tab("general".into());
                     d.set_tour_step(0);
                     d.set_tour_active(true);
+                    capture_tour_backdrop(&d);
                 }
             }
             if is_speech_model_cached(&model_dir, &model_size) {
@@ -6334,7 +6402,7 @@ pub fn run_desktop_app(
                                     open_hist.store(false, Ordering::Release);
                                     dash.set_showing_trash(false);
                                     dash.set_active_tab("history".into());
-                                    let _ = dash.show();
+                                    present_dashboard(&dash);
                                     return;
                                 }
                                 if let Some(tw) = tray_w
@@ -6489,7 +6557,7 @@ pub fn run_desktop_app(
                     if let Some(weak) = dash_w.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
                         && let Some(d) = weak.upgrade()
                     {
-                        let _ = d.show();
+                        present_dashboard(&d);
                         return;
                     }
                     if let Some(t) = tray_w.upgrade() {
@@ -6656,7 +6724,7 @@ pub fn run_desktop_app(
                 if let Some(weak) = dash_w.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
                     && let Some(d) = weak.upgrade()
                 {
-                    let _ = d.show();
+                    present_dashboard(&d);
                     return;
                 }
                 if let Some(t) = tray_w.upgrade() {
@@ -6742,6 +6810,17 @@ pub fn run_desktop_app(
                 .spawn(move || {
                     let _ = coord.preload_model();
                 });
+        }
+        if settings.proofread_enabled
+            && cached_proofread_model_keys(&model_dir)
+                .contains(&settings.proofread_model.as_str())
+        {
+            let coord = coordinator.clone();
+            let ui = Arc::clone(&ctrl.borrow().ui_sink);
+            let key = settings.proofread_model.clone();
+            let _ = thread::Builder::new()
+                .name("eqho-proofread-preload".into())
+                .spawn(move || warm_up_proofread(&coord, &ui, &key));
         }
     }
 

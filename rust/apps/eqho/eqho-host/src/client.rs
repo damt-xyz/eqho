@@ -317,6 +317,9 @@ impl ModelHost {
 
     /// Transcribe mono 16 kHz `f32` PCM audio in the active child process.
     ///
+    /// `detect_language` requests acoustic language ID for a fixed `language`, which costs a
+    /// second Whisper encoder pass. `"auto"` always reports its detection.
+    ///
     /// On timeout, EOF, or child error, the child is immediately killed and
     /// reaped so no stale reply can ever be read by a subsequent request.
     pub fn transcribe(
@@ -325,6 +328,7 @@ impl ModelHost {
         language: &str,
         beam_size: u32,
         initial_prompt: &str,
+        detect_language: bool,
     ) -> Result<Vec<HostSegment>, ModelHostError> {
         let Some(sess) = self.session.as_mut() else {
             return Err(ModelHostError::NotReady);
@@ -339,6 +343,7 @@ impl ModelHost {
             language: language.to_owned(),
             beam_size,
             initial_prompt: initial_prompt.to_owned(),
+            detect_language,
         };
 
         if let Err(err) = protocol::write_request(&mut sess.stdin, &req, Some(audio)) {
@@ -543,7 +548,7 @@ fn main() {
         assert!(host.is_ready("tiny", false));
 
         let err = host
-            .transcribe(&[0.0f32; 800], "en", 1, "")
+            .transcribe(&[0.0f32; 800], "en", 1, "", false)
             .unwrap_err();
         assert!(matches!(err, ModelHostError::Timeout(_)));
         assert!(!host.is_ready("tiny", false));
@@ -552,7 +557,7 @@ fn main() {
         host.config = cfg_for("healthy", Duration::from_secs(2), Duration::from_secs(2));
         host.load_model("tiny", Path::new("."), false, 4, &mut |_, _| {})
             .unwrap();
-        let segs = host.transcribe(&[0.0f32; 800], "en", 1, "").unwrap();
+        let segs = host.transcribe(&[0.0f32; 800], "en", 1, "", false).unwrap();
         assert_eq!(segs.len(), 1);
         assert_eq!(segs[0].text, "fresh reply");
     }
@@ -602,7 +607,7 @@ fn main() {
             .load_model("tiny", Path::new("."), false, 4, &mut |_, _| {})
             .unwrap();
         let tr_err = err_host
-            .transcribe(&[0.0f32; 800], "en", 1, "")
+            .transcribe(&[0.0f32; 800], "en", 1, "", false)
             .unwrap_err();
         assert!(matches!(tr_err, ModelHostError::TranscribeFailed(_)));
         assert!(!err_host.is_ready("tiny", false));

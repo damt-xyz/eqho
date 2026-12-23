@@ -1,6 +1,6 @@
-//! Dynamic `whisper.cpp 1.8.4` C ABI bindings via `libloading`.
+//! Dynamic `whisper.cpp 1.9.6` C ABI bindings via `libloading`.
 //!
-//! Struct layouts and function signatures match `rust/vendor/whisper-1.8.4/whisper.h`
+//! Struct layouts and function signatures match `rust/vendor/whisper-1.9.6/whisper.h`
 //! verbatim.
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
@@ -10,9 +10,12 @@ use std::path::Path;
 use libloading::{Library, Symbol};
 
 use crate::error::HostError;
+use crate::ggml_devices::select_best_gpu;
 use crate::protocol::HostSegment;
 
 const TARGET_SAMPLE_RATE: usize = 16_000;
+/// Shortest audio (1.3 s) with enough speech for reliable acoustic language ID.
+const MIN_LANGUAGE_DETECT_SAMPLES: usize = 20_800;
 
 type WhisperToken = i32;
 
@@ -261,8 +264,17 @@ struct WhisperApi {
     ) -> WhisperTokenData,
     whisper_token_eot: unsafe extern "C" fn(ctx: *mut WhisperContext) -> WhisperToken,
     whisper_is_multilingual: Option<unsafe extern "C" fn(ctx: *mut WhisperContext) -> c_int>,
+    whisper_model_n_audio_layer: Option<unsafe extern "C" fn(ctx: *mut WhisperContext) -> c_int>,
     whisper_lang_max_id: Option<unsafe extern "C" fn() -> c_int>,
     whisper_lang_str: Option<unsafe extern "C" fn(id: c_int) -> *const c_char>,
+    whisper_pcm_to_mel: Option<
+        unsafe extern "C" fn(
+            ctx: *mut WhisperContext,
+            samples: *const f32,
+            n_samples: c_int,
+            n_threads: c_int,
+        ) -> c_int,
+    >,
     whisper_lang_auto_detect: Option<
         unsafe extern "C" fn(
             ctx: *mut WhisperContext,
@@ -271,6 +283,42 @@ struct WhisperApi {
             lang_probs: *mut f32,
         ) -> c_int,
     >,
+    whisper_decode: Option<
+        unsafe extern "C" fn(
+            ctx: *mut WhisperContext,
+            tokens: *const WhisperToken,
+            n_tokens: c_int,
+            n_past: c_int,
+            n_threads: c_int,
+        ) -> c_int,
+    >,
+    whisper_get_logits: Option<unsafe extern "C" fn(ctx: *mut WhisperContext) -> *mut f32>,
+    whisper_n_vocab: Option<unsafe extern "C" fn(ctx: *mut WhisperContext) -> c_int>,
+    whisper_token_sot: Option<unsafe extern "C" fn(ctx: *mut WhisperContext) -> WhisperToken>,
+    whisper_token_lang:
+        Option<unsafe extern "C" fn(ctx: *mut WhisperContext, lang_id: c_int) -> WhisperToken>,
+}
+
+/// `whisper_encoder_begin_callback` that counts encoder passes in the `u32` behind `user_data`.
+unsafe extern "C" fn count_encoder_pass(
+    _ctx: *mut WhisperContext,
+    _state: *mut WhisperState,
+    user_data: *mut c_void,
+) -> bool {
+    // SAFETY: `transcribe` passes a pointer to a live `u32` that nothing else uses meanwhile.
+    unsafe { *user_data.cast::<u32>() += 1 };
+    true
+}
+
+/// Index and softmax probability of the highest logit.
+fn top_probability(logits: &[f32]) -> Option<(usize, f32)> {
+    let (top, &max) = logits
+        .iter()
+        .enumerate()
+        .max_by(|(_, a), (_, b)| a.total_cmp(b))?;
+    let sum: f64 = logits.iter().map(|&l| f64::from(l - max).exp()).sum();
+    let prob = (1.0 / sum) as f32;
+    prob.is_finite().then_some((top, prob))
 }
 
 unsafe fn load_sym<T: Copy>(lib: &Library, name: &'static str) -> Result<T, HostError> {
@@ -291,7 +339,7 @@ impl WhisperApi {
         let ggml_base_lib = preload_ggml_base(dll_dir);
         let ggml_lib = load_ggml_dynamic_backends(dll_dir);
         let lib = load_whisper_library(dll_dir)?;
-        // SAFETY: Every symbol name and signature matches `rust/vendor/whisper-1.8.4/whisper.h`.
+        // SAFETY: Every symbol name and signature matches `rust/vendor/whisper-1.9.6/whisper.h`.
         unsafe {
             Ok(Self {
                 whisper_version: load_sym(&lib, "whisper_version")?,
@@ -322,9 +370,16 @@ impl WhisperApi {
                 whisper_full_get_token_data: load_sym(&lib, "whisper_full_get_token_data")?,
                 whisper_token_eot: load_sym(&lib, "whisper_token_eot")?,
                 whisper_is_multilingual: load_sym(&lib, "whisper_is_multilingual").ok(),
+                whisper_model_n_audio_layer: load_sym(&lib, "whisper_model_n_audio_layer").ok(),
                 whisper_lang_max_id: load_sym(&lib, "whisper_lang_max_id").ok(),
                 whisper_lang_str: load_sym(&lib, "whisper_lang_str").ok(),
+                whisper_pcm_to_mel: load_sym(&lib, "whisper_pcm_to_mel").ok(),
                 whisper_lang_auto_detect: load_sym(&lib, "whisper_lang_auto_detect").ok(),
+                whisper_decode: load_sym(&lib, "whisper_decode").ok(),
+                whisper_get_logits: load_sym(&lib, "whisper_get_logits").ok(),
+                whisper_n_vocab: load_sym(&lib, "whisper_n_vocab").ok(),
+                whisper_token_sot: load_sym(&lib, "whisper_token_sot").ok(),
+                whisper_token_lang: load_sym(&lib, "whisper_token_lang").ok(),
                 _lib: lib,
                 _ggml_lib: ggml_lib,
                 _ggml_base_lib: ggml_base_lib,
@@ -372,8 +427,11 @@ fn find_first_existing(dir: &Path, candidates: &[&str]) -> Option<std::path::Pat
 fn preload_ggml_base(dll_dir: &Path) -> Option<Library> {
     #[cfg(windows)]
     {
-        let _ = dll_dir;
-        None
+        // Holding `ggml-base.dll` lets `select_best_gpu` query device type and memory, which it
+        // exports instead of `ggml.dll`.
+        let abs_dir = std::fs::canonicalize(dll_dir).unwrap_or_else(|_| dll_dir.to_path_buf());
+        // SAFETY: Loading the co-located `ggml-base.dll` matching `whisper.dll` in `dll_dir`.
+        unsafe { Library::new(abs_dir.join("ggml-base.dll")) }.ok()
     }
     #[cfg(unix)]
     {
@@ -502,7 +560,45 @@ fn cstr_to_string(ptr: *const c_char) -> String {
     unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
 }
 
-/// Loaded `whisper.cpp 1.8.4` model context and dynamic library handle.
+/// Encoder window (`audio_ctx`) for a clip of `num_samples` 16 kHz samples.
+///
+/// Whisper always encodes 30 seconds, padding short clips with silence. Dictated phrases last a
+/// few seconds, so most of that work is wasted. Returns 0 (the full 1500 frames) for empty clips
+/// and clips of 22 s or more, otherwise the clip length (50 frames per second) plus 128 frames
+/// of margin, rounded up to a multiple of 64 and never below 448.
+///
+/// The numbers match Eqho for Android, where a floor of 320 still caused repetition loops.
+fn short_clip_audio_ctx(num_samples: usize) -> c_int {
+    if num_samples == 0 || num_samples >= 22 * TARGET_SAMPLE_RATE {
+        return 0;
+    }
+    let frames = num_samples.div_ceil(320) + 128;
+    (frames.div_ceil(64) * 64).clamp(448, 1500) as c_int
+}
+
+/// Whether the decoder repeated itself: eight or more tokens that already appeared earlier (it
+/// started the sentence again), four or more tokens twice in a row, or a shorter run at least
+/// four times in a row. People do repeat themselves, so treat this as a hint to decode again.
+fn has_repetition(tokens: &[c_int]) -> bool {
+    const RESTART: usize = 8;
+    let restarted = tokens.windows(RESTART).enumerate().any(|(i, run)| {
+        tokens[i + RESTART..].windows(RESTART).any(|later| later == run)
+    });
+    restarted || (1..RESTART).any(|n| {
+        if tokens.len() < 2 * n {
+            return false;
+        }
+        let needed = if n >= 4 { n } else { n * 3 };
+        // `matching` counts consecutive positions equal to the one `n` tokens later.
+        let mut matching = 0;
+        tokens.iter().zip(&tokens[n..]).any(|(a, b)| {
+            matching = if a == b { matching + 1 } else { 0 };
+            matching >= needed
+        })
+    })
+}
+
+/// Loaded `whisper.cpp 1.9.6` model context and dynamic library handle.
 pub struct WhisperEngine {
     // Field order matters: `ctx` is freed in `Drop` before `api` (`Library`) is dropped.
     ctx: *mut WhisperContext,
@@ -510,6 +606,10 @@ pub struct WhisperEngine {
     version: String,
     system_info: String,
     use_gpu: bool,
+    /// Only tiny, base and small models (up to 12 encoder layers) stay accurate with a shortened
+    /// window. `medium.en` went from 2.8% to 10.6% word errors in our test, and large models are
+    /// unstable on Eqho for Android.
+    needs_full_window: bool,
     last_detected_language: Option<(String, f32)>,
 }
 
@@ -534,14 +634,18 @@ impl Drop for WhisperEngine {
 
 impl WhisperEngine {
     /// Probe the co-located `whisper.cpp` shared library and GGML dynamic backends without
-    /// loading a `.bin` model file, returning `(whisper_version, system_info)`.
-    pub fn probe_library(dll_dir: &Path) -> Result<(String, String), HostError> {
+    /// loading a `.bin` model file, returning `(whisper_version, system_info, selected_gpu)`.
+    pub fn probe_library(
+        dll_dir: &Path,
+    ) -> Result<(String, String, Option<String>), HostError> {
         let api = WhisperApi::load(dll_dir)?;
         // SAFETY: `whisper_version` and `whisper_print_system_info` take no arguments and return static C strings.
         let version = unsafe { cstr_to_string((api.whisper_version)()) };
         // SAFETY: See above.
         let system_info = unsafe { cstr_to_string((api.whisper_print_system_info)()) };
-        Ok((version, system_info))
+        let gpu = select_best_gpu(api._ggml_lib.as_ref(), api._ggml_base_lib.as_ref())
+            .map(|g| g.description);
+        Ok((version, system_info, gpu))
     }
 
     /// Load `whisper.dll` / `libwhisper.so`, initialize the model from `model_path`,
@@ -566,6 +670,18 @@ impl WhisperEngine {
         };
         ctx_params.use_gpu = use_gpu;
         ctx_params.flash_attn = use_gpu;
+        if use_gpu {
+            // `gpu_device` defaults to 0, which is the slow integrated GPU on hybrid laptops.
+            if let Some(gpu) =
+                select_best_gpu(api._ggml_lib.as_ref(), api._ggml_base_lib.as_ref())
+            {
+                eprintln!(
+                    "eqho-host: whisper GPU {} = {}",
+                    gpu.gpu_ordinal, gpu.description
+                );
+                ctx_params.gpu_device = gpu.gpu_ordinal;
+            }
+        }
 
         let model_cstr = CString::new(model_path.to_string_lossy().as_bytes())?;
         // SAFETY: `model_cstr` is a valid null-terminated path and `ctx_params` is initialized from defaults.
@@ -575,19 +691,25 @@ impl WhisperEngine {
             return Err(HostError::InitModelFailed(model_path.display().to_string()));
         }
 
+        let needs_full_window = api
+            .whisper_model_n_audio_layer
+            // SAFETY: `ctx_ptr` is the valid context created above.
+            .is_none_or(|n_audio_layer| unsafe { n_audio_layer(ctx_ptr) } > 12);
+
         let mut engine = Self {
             ctx: ctx_ptr,
             api,
             version,
             system_info,
             use_gpu,
+            needs_full_window,
             last_detected_language: None,
         };
 
         // 0.5 s silence warm-up (verifies GPU/CPU backend and warms shaders/buffers).
         let silence = vec![0.0f32; TARGET_SAMPLE_RATE / 2];
         let warmup_threads = engine.effective_threads(4);
-        let _ = engine.transcribe(&silence, "en", 1, "", warmup_threads)?;
+        let _ = engine.transcribe(&silence, "en", 1, "", warmup_threads, false)?;
 
         Ok(engine)
     }
@@ -626,14 +748,16 @@ impl WhisperEngine {
             .map(|(c, p)| (c.as_str(), *p))
     }
 
-    /// Run Whisper's built-in acoustic language ID on the mel spectrogram already populated by
-    /// `whisper_full`. Returns `Some((lang_code, probability))` on multilingual models.
+    /// Run Whisper's built-in acoustic language ID on the mel spectrogram already stored in `ctx`.
+    /// Returns `Some((lang_code, probability))` on multilingual models.
+    ///
+    /// Costs one extra encoder pass, so only call it when the result is actually used.
     fn detect_mel_language(&self, n_threads: c_int) -> Option<(String, f32)> {
         let is_multi_fn = self.api.whisper_is_multilingual?;
         let max_id_fn = self.api.whisper_lang_max_id?;
         let lang_str_fn = self.api.whisper_lang_str?;
         let detect_fn = self.api.whisper_lang_auto_detect?;
-        // SAFETY: `self.ctx` is valid after a successful `whisper_full` call.
+        // SAFETY: `self.ctx` is a valid context for the lifetime of `self`.
         if unsafe { is_multi_fn(self.ctx) } == 0 {
             return None;
         }
@@ -643,7 +767,7 @@ impl WhisperEngine {
             return None;
         }
         let mut probs = vec![0.0_f32; (max_id as usize) + 1];
-        // SAFETY: `self.ctx` holds the mel spectrogram from `whisper_full` and `probs` has
+        // SAFETY: `self.ctx` holds a mel spectrogram and `probs` has
         // length `whisper_lang_max_id() + 1` as required by `whisper.h`.
         let top_id = unsafe { detect_fn(self.ctx, 0, n_threads.max(1), probs.as_mut_ptr()) };
         if top_id < 0 {
@@ -662,8 +786,108 @@ impl WhisperEngine {
         }
     }
 
+    /// Same result as `detect_mel_language`, but reads the encoder output `whisper_full` left
+    /// behind, so it costs one decoder step instead of an encoder pass. Only valid when
+    /// `whisper_full` encoded once: later passes overwrite the start of the audio.
+    fn detect_encoded_language(&self, n_threads: c_int) -> Option<(String, f32)> {
+        let api = &self.api;
+        let lang_str_fn = api.whisper_lang_str?;
+        let token_lang_fn = api.whisper_token_lang?;
+        // SAFETY: `self.ctx` is valid and holds the encoder output of the last `whisper_full`.
+        // `whisper_decode` leaves one row of `n_vocab` logits, valid until the next decode, and
+        // the segments of the last result are stored separately.
+        let logits = unsafe {
+            if api.whisper_is_multilingual?(self.ctx) == 0 {
+                return None;
+            }
+            let sot = api.whisper_token_sot?(self.ctx);
+            if api.whisper_decode?(self.ctx, &sot, 1, 0, n_threads.max(1)) != 0 {
+                return None;
+            }
+            let row = api.whisper_get_logits?(self.ctx);
+            let n_vocab = usize::try_from(api.whisper_n_vocab?(self.ctx)).ok()?;
+            if row.is_null() {
+                return None;
+            }
+            std::slice::from_raw_parts(row, n_vocab)
+        };
+        // SAFETY: Pure query returning the maximum language index in whisper.cpp.
+        let max_id = unsafe { api.whisper_lang_max_id?() };
+        let lang_logits = (0..=max_id)
+            .map(|id| {
+                // SAFETY: `id` is a valid language index.
+                let token = unsafe { token_lang_fn(self.ctx, id) };
+                logits.get(usize::try_from(token).ok()?).copied()
+            })
+            .collect::<Option<Vec<f32>>>()?;
+        let (top_id, prob) = top_probability(&lang_logits)?;
+        // SAFETY: `top_id` is a valid language index.
+        let code = unsafe { cstr_to_string(lang_str_fn(top_id as c_int)) };
+        (!code.is_empty()).then_some((code, prob))
+    }
+
+    /// Detect the spoken language before decoding, for `language == "auto"`.
+    ///
+    /// `whisper_full` runs this same detection internally but discards the probability, so doing
+    /// it here and passing the result on keeps the confidence without a third encoder pass.
+    fn detect_language_up_front(
+        &self,
+        audio: &[f32],
+        n_samples: c_int,
+        n_threads: c_int,
+    ) -> Option<(String, f32)> {
+        let is_multi_fn = self.api.whisper_is_multilingual?;
+        let pcm_to_mel_fn = self.api.whisper_pcm_to_mel?;
+        // SAFETY: `self.ctx` is a valid context for the lifetime of `self`.
+        if unsafe { is_multi_fn(self.ctx) } == 0 {
+            return None;
+        }
+        // SAFETY: `audio` holds `n_samples` contiguous `f32` samples.
+        if unsafe { pcm_to_mel_fn(self.ctx, audio.as_ptr(), n_samples, n_threads.max(1)) } != 0 {
+            return None;
+        }
+        self.detect_mel_language(n_threads)
+    }
+
+    /// Run `whisper_full` on `audio`, replacing the results held in the context.
+    ///
+    /// # Safety
+    /// Every pointer in `params` must stay valid for the duration of the call.
+    unsafe fn run_full(
+        &mut self,
+        params: WhisperFullParams,
+        audio: &[f32],
+        n_samples: c_int,
+    ) -> Result<(), HostError> {
+        // SAFETY: `self.ctx` is valid and `audio` has `n_samples` contiguous `f32` elements; the
+        // caller guarantees the pointers in `params`.
+        match unsafe { (self.api.whisper_full)(self.ctx, params, audio.as_ptr(), n_samples) } {
+            0 => Ok(()),
+            rc => Err(HostError::InferenceFailed(rc)),
+        }
+    }
+
+    /// Text token ids of the last `whisper_full` result, without timestamps and special tokens.
+    fn decoded_tokens(&self) -> Vec<c_int> {
+        // SAFETY: `self.ctx` is valid, and segment and token indices stay within the reported counts.
+        unsafe {
+            let eot = (self.api.whisper_token_eot)(self.ctx);
+            (0..(self.api.whisper_full_n_segments)(self.ctx))
+                .flat_map(|seg| {
+                    (0..(self.api.whisper_full_n_tokens)(self.ctx, seg))
+                        .map(move |tok| (self.api.whisper_full_get_token_data)(self.ctx, seg, tok).id)
+                })
+                .filter(|&id| id < eot)
+                .collect()
+        }
+    }
+
     /// Transcribe mono 16 kHz `f32` PCM samples and return segments with real
     /// `no_speech_prob` and mean non-special-token `avg_logprob`.
+    ///
+    /// `detect_language` requests acoustic language ID for a fixed `language` (wrong-language
+    /// alert). It is almost free for phrases that fit one encoder pass and costs an extra pass
+    /// otherwise. `"auto"` always reports its detection.
     pub fn transcribe(
         &mut self,
         audio: &[f32],
@@ -671,7 +895,9 @@ impl WhisperEngine {
         beam_size: u32,
         initial_prompt: &str,
         threads: u32,
+        detect_language: bool,
     ) -> Result<Vec<HostSegment>, HostError> {
+        self.last_detected_language = None;
         if audio.is_empty() {
             return Ok(Vec::new());
         }
@@ -695,7 +921,18 @@ impl WhisperEngine {
             val
         };
 
-        let lang_arg = if language.is_empty() { "auto" } else { language };
+        let n_threads = self.effective_threads(threads).min(i32::MAX as u32) as c_int;
+        let long_enough = audio.len() >= MIN_LANGUAGE_DETECT_SAMPLES;
+        let auto_language = language.is_empty() || language == "auto";
+        if auto_language && long_enough {
+            self.last_detected_language =
+                self.detect_language_up_front(audio, n_samples, n_threads);
+        }
+        let lang_arg = match &self.last_detected_language {
+            Some((code, _)) => code.as_str(),
+            None if auto_language => "auto",
+            None => language,
+        };
         let lang_cstr = CString::new(lang_arg.as_bytes())?;
         let prompt_cstr = if initial_prompt.is_empty() {
             None
@@ -703,7 +940,7 @@ impl WhisperEngine {
             Some(CString::new(initial_prompt.as_bytes())?)
         };
 
-        full_params.n_threads = self.effective_threads(threads).min(i32::MAX as u32) as c_int;
+        full_params.n_threads = n_threads;
         full_params.language = lang_cstr.as_ptr();
         full_params.initial_prompt = prompt_cstr
             .as_ref()
@@ -734,20 +971,31 @@ impl WhisperEngine {
             full_params.greedy.best_of = 1;
         }
 
-        // SAFETY: `self.ctx` is valid, `lang_cstr` and `prompt_cstr` outlive this call,
-        // and `audio` has `n_samples` contiguous `f32` elements.
-        let rc = unsafe { (self.api.whisper_full)(self.ctx, full_params, audio.as_ptr(), n_samples) };
-        if rc != 0 {
-            return Err(HostError::InferenceFailed(rc));
+        if !self.needs_full_window {
+            full_params.audio_ctx = short_clip_audio_ctx(audio.len());
         }
 
-        // Reuse the mel spectrogram computed by `whisper_full` to detect the spoken language
-        // acoustically on 1.3s+ phrases when running a multilingual Whisper model.
-        self.last_detected_language = if audio.len() >= 20_800 {
-            self.detect_mel_language(full_params.n_threads)
-        } else {
-            None
-        };
+        let mut encoder_passes = 0_u32;
+        full_params.encoder_begin_callback = Some(count_encoder_pass);
+        full_params.encoder_begin_callback_user_data = (&raw mut encoder_passes).cast();
+
+        // SAFETY: `lang_cstr`, `prompt_cstr` and `encoder_passes`, which `full_params` points to,
+        // outlive these calls.
+        unsafe { self.run_full(full_params, audio, n_samples) }?;
+        if full_params.audio_ctx != 0 && has_repetition(&self.decoded_tokens()) {
+            // Rare. With temperature fallback off, the full window is the only second chance.
+            full_params.audio_ctx = 0;
+            encoder_passes = 0;
+            // SAFETY: See above.
+            unsafe { self.run_full(full_params, audio, n_samples) }?;
+        }
+
+        if detect_language && !auto_language && long_enough {
+            self.last_detected_language = (encoder_passes == 1)
+                .then(|| self.detect_encoded_language(n_threads))
+                .flatten()
+                .or_else(|| self.detect_mel_language(n_threads));
+        }
 
         // SAFETY: `self.ctx` is valid after a successful `whisper_full` call.
         let n_segments = unsafe { (self.api.whisper_full_n_segments)(self.ctx) };
@@ -806,6 +1054,42 @@ mod tests {
             r"\\server\share\dlls"
         );
         assert_eq!(strip_verbatim_prefix("/usr/lib/eqho"), "/usr/lib/eqho");
+    }
+
+    #[test]
+    fn encoder_window_follows_clip_length() {
+        let secs = |s: usize| short_clip_audio_ctx(s * TARGET_SAMPLE_RATE);
+        assert_eq!(short_clip_audio_ctx(0), 0);
+        assert_eq!([secs(1), secs(5), secs(11)], [448, 448, 704]);
+        assert_eq!([secs(22), secs(30), secs(90)], [0, 0, 0]);
+        for s in 1..22 {
+            let ctx = secs(s) as usize;
+            assert!(ctx >= s * 50 + 128 && ctx <= 1500, "{s} s got {ctx} frames");
+        }
+    }
+
+    #[test]
+    fn top_probability_is_a_softmax() {
+        let (top, prob) = top_probability(&[1.0, 3.0, 2.0]).unwrap();
+        assert_eq!(top, 1);
+        assert!((prob - 0.665_24).abs() < 1e-4, "{prob}");
+        assert_eq!(top_probability(&[]), None);
+        assert_eq!(top_probability(&[f32::NEG_INFINITY]), None);
+    }
+
+    #[test]
+    fn repetition_is_detected() {
+        let sentence: Vec<c_int> = (1..=12).collect();
+        let restarted = [&sentence[..], &[50, 51, 52], &sentence[..9]].concat();
+        assert!(has_repetition(&restarted));
+        assert!(!has_repetition(&sentence));
+        assert!(has_repetition(&[9, 1, 2, 3, 4, 5, 1, 2, 3, 4, 5]));
+        assert!(has_repetition(&[7, 7, 7, 7]));
+        assert!(has_repetition(&[1, 2, 1, 2, 1, 2, 1, 2]));
+        assert!(!has_repetition(&[]));
+        assert!(!has_repetition(&[7, 7, 7]));
+        assert!(!has_repetition(&[1, 2, 3, 1, 2, 3, 4]));
+        assert!(!has_repetition(&[1, 2, 3, 4, 5, 1, 2, 3, 9, 5]));
     }
 
     #[test]

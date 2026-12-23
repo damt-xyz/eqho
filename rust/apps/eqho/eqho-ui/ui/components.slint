@@ -382,7 +382,7 @@ export component StoreTrialFooter inherits Rectangle {
 }
 
 // Recovery banner shown when an automatic paste failed.
-// Subtle neutral-warm surface distinct from regular cards, yellow strictly on the status dot,
+// Neutral card surface, yellow strictly on the status dot,
 // 3-line clamped scrollable preview, and fixed-height bottom actions.
 export component RecoveryBanner inherits Rectangle {
     in property <string> text;
@@ -392,10 +392,10 @@ export component RecoveryBanner inherits Rectangle {
     callback view-history-clicked();
     callback dismiss-clicked();
 
-    background: Theme.dark ? #1B1A16 : #FAF8F2;
-    border-radius: Theme.radius-md;
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
     border-width: 1px;
-    border-color: Theme.dark ? #363329 : #DDD7C5;
+    border-color: Theme.border;
     clip: true;
     min-height: lay.preferred-height;
 
@@ -460,7 +460,7 @@ export component RecoveryBanner inherits Rectangle {
                 y: parent.height - 16px;
                 width: 26px;
                 height: 16px;
-                background: Theme.dark ? #1B1A16 : #FAF8F2;
+                background: Theme.surface;
                 Text {
                     text: "…";
                     font-size: Theme.font-size-sm;
@@ -1124,16 +1124,16 @@ export component TourCard inherits Rectangle {
     property <color> fg-body: root.light-card ? #4B4F58 : #C4C8D1;
     property <color> fg-muted: root.light-card ? #74747E : #989DA8;
     property <string> card-title: root.step == 0 ? "Dictation controls"
-        : root.step == 1 ? "Language & Quality"
-        : root.step == 2 ? "History & Recovery"
-        : "Focused Settings";
+        : root.step == 1 ? "Language and quality"
+        : root.step == 2 ? "History and recovery"
+        : "Settings";
     property <string> card-body: root.step == 0
-        ? "Pick your mic, hotkey, local AI Proofread, and switch between Batch or Live Stream dictation."
+        ? "Choose your microphone and hotkey, and whether text appears at the end or while you speak."
         : root.step == 1
-            ? "Pick from 32 offline languages, choose Light or High quality, set your writing script, and manage downloads."
+            ? "Pick one of 32 offline languages, then choose Light or High quality."
             : root.step == 2
-                ? "Search local transcripts, compare AI Proofread edits side by side, or recover unpasted dictations."
-                : "Click the gear icon anytime to tune the floating pill, inference engine, replacements, startup, and storage.";
+                ? "Search past dictations, compare proofread edits, and get back text that was never pasted."
+                : "The gear holds everything else: the floating pill, replacements, startup, and storage.";
 
     width: 308px;
     height: lay.preferred-height;
@@ -1168,8 +1168,8 @@ export component TourCard inherits Rectangle {
             height: parent.height;
             border-radius: 14px;
             background: root.light-card
-                ? (root.backdrop-image.width > 0 ? #FFFFFF5C : #FFFFFFE6)
-                : (root.backdrop-image.width > 0 ? #12121562 : #121215E8);
+                ? (root.backdrop-image.width > 0 ? #FFFFFF5C : #FFFFFF)
+                : (root.backdrop-image.width > 0 ? #12121562 : #121215);
             border-width: 1.5px;
             border-color: root.light-card ? #2C2C35 : #383844;
         }

@@ -32,6 +32,9 @@ pub enum HostRequest {
         language: String,
         beam_size: u32,
         initial_prompt: String,
+        /// Run acoustic language ID even when `language` is fixed (nearly free when the audio fits one encoder pass).
+        #[serde(default)]
+        detect_language: bool,
     },
     Shutdown,
 }
@@ -235,6 +238,7 @@ mod tests {
             language: "en".into(),
             beam_size: 1,
             initial_prompt: "Eqho".into(),
+            detect_language: true,
         };
         write_request(&mut wire, &transcribe, Some(&audio)).unwrap();
 
@@ -315,6 +319,7 @@ mod tests {
             language: "en".into(),
             beam_size: 1,
             initial_prompt: String::new(),
+            detect_language: false,
         };
 
         let mut wire = Vec::new();

@@ -9,10 +9,12 @@ use eqho_core::history::TranscriptEntry;
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs};
 use eqho_core::settings::{ExportTarget, Settings};
 use eqho_ui::{
-    DashboardWindow, HeaderStatusInput, HoverTooltip, ProofreadLanguageTabInput,
+    DashboardWindow, HeaderStatusInput, HoverTooltip, ONBOARDING_DEMO_STILL_MS,
+    ProofreadLanguageTabInput,
     SpeechLanguageTabInput, Theme, apply_settings_to_window, blur_snapshot, blur_snapshot_strong,
-    build_history_rows, build_language_sheet_rows, build_model_cards, build_transcribe_rows,
-    format_active_driver_display, resolve_header_status, resolve_proofread_language_tab,
+    build_history_rows, build_language_sheet_rows, build_model_cards,
+    build_onboarding_model_options_for_specs, build_transcribe_rows,
+    format_active_driver_display, onboarding_pill_frames, resolve_header_status, resolve_proofread_language_tab,
     resolve_speech_language_tab, split_model_cards, sync_export_targets_with_icons,
     ui_window_size_for_scale, ui_zoom_factor, wordmark_image,
 };
@@ -111,7 +113,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             .into(),
     );
     win.set_mic_names(ModelRc::new(VecModel::from(vec![
-        "System Default".into(),
+        "System default".into(),
         "Microphone Array (Realtek(R) High Definition Audio)".into(),
     ])));
     eqho_ui::sync_quality_picker_to_window(
@@ -785,82 +787,6 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     win.set_settings_backdrop(slint::Image::default());
     win.set_settings_open(false);
 
-    // 5. Onboarding steps
-    win.set_onboarding_active(true);
-
-    win.set_onboarding_step(1);
-    let onboarding_lang = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_lang, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "07_onboarding_step2_lang_flags",
-        &onboarding_lang,
-        940,
-        560,
-    );
-
-    win.set_onboarding_step(2);
-    win.set_onboarding_mic_level(0.55);
-    win.set_onboarding_mic_status(
-        "2 microphones detected. Plugged in a new one? Click Refresh devices.".into(),
-    );
-    let onboarding_mic = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_mic, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "08_onboarding_step3_mic_refresh",
-        &onboarding_mic,
-        940,
-        560,
-    );
-
-    win.set_onboarding_step(3);
-    let onboarding_model = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_model, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "09_onboarding_step4_models_link",
-        &onboarding_model,
-        940,
-        560,
-    );
-
-    win.set_onboarding_step(4);
-    win.set_onboarding_duck_mute(true);
-    win.set_bg_download_active(true);
-    win.set_bg_download_model("Distil Large v3".into());
-    win.set_bg_download_progress(0.42);
-    win.set_bg_download_pct(42);
-    win.set_bg_download_detail(
-        "Downloading 42% · 640 MB / 1.51 GB · 12.4 MB/s · ~1m 08s left".into(),
-    );
-    let onboarding_sound = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_sound, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "10_onboarding_step5_checked_sound",
-        &onboarding_sound,
-        940,
-        560,
-    );
-
-    win.set_onboarding_step(5);
-    win.set_bg_download_active(false);
-    win.set_bg_download_done(true);
-    win.set_bg_download_detail("Ready".into());
-    win.set_onboarding_model_ready(true);
-    win.set_onboarding_model_cached(true);
-    win.set_onboarding_hotkey_ok(true);
-    let onboarding_try = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_try, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "11_onboarding_step6_checklist",
-        &onboarding_try,
-        940,
-        560,
-    );
-
     // 6. Microsoft Store trial states
     win.set_onboarding_active(false);
     win.set_active_tab("general".into());
@@ -935,6 +861,21 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             wu,
             hu,
         );
+        if tag == "150" || tag == "200" {
+            for (tab_key, tab_name) in [("models", "language"), ("proofread", "proofread")] {
+                win.set_active_tab(tab_key.into());
+                let tab_frame = render_dashboard_rgba(&window_adapter, &win, wu, hu, true);
+                assert_non_uniform_and_valid_png(&tab_frame, wu, hu);
+                maybe_save_png(
+                    dump_dir.as_ref(),
+                    &format!("17_zoom_{tag}_{tab_name}_dark_{wu}x{hu}"),
+                    &tab_frame,
+                    wu,
+                    hu,
+                );
+            }
+            win.set_active_tab("general".into());
+        }
         if tag == "175" || tag == "200" {
             win.set_settings_open(true);
             win.set_settings_section("overlay".into());
@@ -1142,4 +1083,95 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             scale_factor: 1.0,
         });
     }
+}
+
+#[test]
+fn onboarding_pages_render_centered_in_both_themes_and_sizes() {
+    let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    let settings = Settings::default();
+    apply_settings_to_window(&win, &settings, HardwareClass::Gpu, true);
+    win.show().unwrap();
+    win.set_onboarding_active(true);
+    win.set_telemetry_available(true);
+    win.set_logo_image(wordmark_image(true));
+
+    let shot = |name: &str, width: u32, height: u32, dark: bool| {
+        // First frame starts the 180 ms transitions, the second one shows where they end.
+        let _ = render_dashboard_rgba(&window_adapter, &win, width, height, dark);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        slint::platform::update_timers_and_animations();
+        let rgba = render_dashboard_rgba(&window_adapter, &win, width, height, dark);
+        assert_non_uniform_and_valid_png(&rgba, width, height);
+        maybe_save_png(dump_dir.as_ref(), name, &rgba, width, height);
+    };
+
+    win.set_onboarding_pill_frames(ModelRc::new(VecModel::from(
+        onboarding_pill_frames(0.0)
+            .into_iter()
+            .map(slint::Image::from_rgba8_premultiplied)
+            .collect::<Vec<_>>(),
+    )));
+    for (still_ms, name) in [
+        (1_000.0, "ob0_how_1_press_dark"),
+        (ONBOARDING_DEMO_STILL_MS, "ob0_how_2_speak_dark"),
+        (7_000.0, "ob0_how_3_done_dark"),
+    ] {
+        win.set_onboarding_demo_still_ms(still_ms);
+        shot(name, 940, 560, true);
+    }
+    win.set_onboarding_demo_still_ms(ONBOARDING_DEMO_STILL_MS);
+    shot("ob0_how_light", 940, 560, false);
+    shot("ob0_how_small_window_dark", 600, 420, true);
+
+    win.set_onboarding_step(1);
+    win.set_onboarding_mic_level(0.7);
+    win.set_onboarding_mic_status("2 microphones detected. Plugged in a new one? Click Refresh.".into());
+    shot("ob1_mic_dark", 940, 560, true);
+    win.set_onboarding_mic_error("Windows is blocking the microphone. Turn on microphone access for desktop apps.".into());
+    shot("ob1_mic_blocked_light", 940, 560, false);
+    win.set_onboarding_mic_error("".into());
+
+    win.set_onboarding_step(2);
+    shot("ob2_model_dark", 940, 560, true);
+    win.set_bg_download_active(true);
+    win.set_bg_download_progress(0.42);
+    win.set_bg_download_pct(42);
+    shot("ob2_model_downloading_light", 940, 560, false);
+
+    // Polish has a single model on computers without a graphics card.
+    let options = |lang: &str| {
+        ModelRc::new(VecModel::from(build_onboarding_model_options_for_specs(
+            HardwareSpecs::from_class(HardwareClass::Cpu),
+            lang,
+            "",
+            &[],
+        )))
+    };
+    win.set_onboarding_model_options(options("pl"));
+    shot("ob2_model_single_choice_dark", 940, 560, true);
+    win.set_onboarding_model_options(options("en"));
+
+    win.set_onboarding_step(3);
+    shot("ob3_try_downloading_dark", 940, 560, true);
+    win.set_bg_download_active(false);
+    win.set_onboarding_model_cached(true);
+    win.set_onboarding_model_ready(true);
+    shot("ob3_try_ready_dark", 940, 560, true);
+    win.set_onboarding_try_text("Running ten minutes late, start without me.".into());
+    shot("ob3_try_done_light", 940, 560, false);
+
+    win.set_onboarding_step(4);
+    shot("ob4_stats_dark", 940, 560, true);
+
+    win.global::<Theme>().set_scale(ui_zoom_factor(1.5));
+    win.set_onboarding_step(0);
+    shot("ob0_how_zoom150_dark", 940, 560, true);
+    win.set_onboarding_step(2);
+    shot("ob2_model_zoom150_dark", 940, 560, true);
 }

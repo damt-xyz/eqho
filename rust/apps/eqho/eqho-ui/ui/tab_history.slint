@@ -304,7 +304,7 @@ export component ExportTargetsPickerCard inherits Rectangle {
             VerticalLayout {
                 spacing: 2px;
                 Text {
-                    text: "Export Apps & Formats";
+                    text: "Export apps & formats";
                     font-size: Theme.font-size-base;
                     font-weight: 600;
                     color: Theme.text;
@@ -366,7 +366,7 @@ export component ExportTargetsPickerCard inherits Rectangle {
                 accessible-name: "Document format for custom app";
             }
             Button {
-                text: "Choose App…";
+                text: "Choose app…";
                 kind: ButtonKind.accent;
                 clicked => {
                     root.pick-custom-export-app(
@@ -869,7 +869,7 @@ export component HistoryTab inherits Rectangle {
             vertical-stretch: 0;
             padding-left: Theme.space-16;
             padding-right: Theme.space-16;
-            padding-top: Theme.space-16;
+            padding-top: Theme.space-12;
             padding-bottom: Theme.space-10;
             spacing: Theme.space-10;
 
@@ -1175,7 +1175,8 @@ export component HistoryTab inherits Rectangle {
 
             VerticalLayout {
                 padding-left: Theme.space-16;
-                padding-right: Theme.space-16;
+                // ScrollArea already reserves 10px for its scrollbar.
+                padding-right: Theme.space-16 - 10px;
                 padding-top: Theme.space-12;
                 padding-bottom: Theme.space-16;
                 spacing: Theme.space-12;
@@ -1229,34 +1230,38 @@ export component HistoryTab inherits Rectangle {
                                     vertical-alignment: center;
                                 }
 
-                                if row.source_file != "" : Rectangle {
-                                    min-width: src-chip-lay.preferred-width;
-                                    height: 20px * Theme.scale;
-                                    border-radius: 6px * Theme.scale;
-                                    background: Theme.dark ? #FFFFFF0E : #0F11150A;
-                                    border-width: 1px;
-                                    border-color: Theme.border-subtle;
+                                if row.source_file != "" : VerticalLayout {
                                     horizontal-stretch: 0;
+                                    alignment: center;
+                                    Rectangle {
+                                        min-width: src-chip-lay.preferred-width;
+                                        height: 20px * Theme.scale;
+                                        border-radius: 6px * Theme.scale;
+                                        background: Theme.dark ? #FFFFFF0E : #0F11150A;
+                                        border-width: 1px;
+                                        border-color: Theme.border-subtle;
+                                        horizontal-stretch: 0;
 
-                                    src-chip-lay := HorizontalLayout {
-                                        padding-left: 6px * Theme.scale;
-                                        padding-right: 7px * Theme.scale;
-                                        spacing: 4px * Theme.scale;
-                                        alignment: center;
-
-                                        VerticalLayout {
+                                        src-chip-lay := HorizontalLayout {
+                                            padding-left: 6px * Theme.scale;
+                                            padding-right: 7px * Theme.scale;
+                                            spacing: 4px * Theme.scale;
                                             alignment: center;
-                                            PhIcon {
-                                                glyph: Icons.file-audio;
-                                                size: 11px;
-                                                icon-color: Theme.text-muted;
+
+                                            VerticalLayout {
+                                                alignment: center;
+                                                PhIcon {
+                                                    glyph: Icons.file-audio;
+                                                    size: 11px;
+                                                    icon-color: Theme.text-muted;
+                                                }
                                             }
-                                        }
-                                        Text {
-                                            text: row.source_file;
-                                            font-size: Theme.font-size-xs;
-                                            color: Theme.text-muted;
-                                            vertical-alignment: center;
+                                            Text {
+                                                text: row.source_file;
+                                                font-size: Theme.font-size-xs;
+                                                color: Theme.text-muted;
+                                                vertical-alignment: center;
+                                            }
                                         }
                                     }
                                 }
@@ -1291,7 +1296,6 @@ export component HistoryTab inherits Rectangle {
                                     alignment: start;
                                     Rectangle {
                                         width: 6px * Theme.scale;
-                                        height: not-pasted-lbl.preferred-height;
                                         Rectangle {
                                             width: 6px * Theme.scale;
                                             height: 6px * Theme.scale;
@@ -1300,7 +1304,7 @@ export component HistoryTab inherits Rectangle {
                                             background: Theme.warning;
                                         }
                                     }
-                                    not-pasted-lbl := Text {
+                                    Text {
                                         text: "Not pasted";
                                         font-size: Theme.font-size-xs;
                                         font-weight: 600;
@@ -1402,20 +1406,9 @@ export component HistoryTab inherits Rectangle {
                                     );
                                 }
                             }
-                            del-btn := CloseButton {
-                                accessible-name: "Move to Recently Deleted";
-                                hover-changed(h) => {
-                                    if (h) {
-                                        HoverTooltip.text = "Move to Recently Deleted";
-                                        HoverTooltip.anchor-x = self.absolute-position.x;
-                                        HoverTooltip.anchor-y = self.absolute-position.y;
-                                        HoverTooltip.anchor-w = self.width;
-                                        HoverTooltip.anchor-h = self.height;
-                                        HoverTooltip.visible = true;
-                                    } else if (HoverTooltip.text == "Move to Recently Deleted") {
-                                        HoverTooltip.visible = false;
-                                    }
-                                }
+                            ToolbarIconButton {
+                                glyph: Icons.trash;
+                                tooltip: "Move to Recently Deleted";
                                 clicked => {
                                     root.confirm-clear-all = false;
                                     root.confirm-delete-ts = row.ts_key;
@@ -1465,20 +1458,9 @@ export component HistoryTab inherits Rectangle {
                                 kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.text;
                                 clicked => { root.copy-history-entry(row.ts_key, row.text); }
                             }
-                            perm-del-btn := CloseButton {
-                                accessible-name: "Delete forever";
-                                hover-changed(h) => {
-                                    if (h) {
-                                        HoverTooltip.text = "Delete forever";
-                                        HoverTooltip.anchor-x = self.absolute-position.x;
-                                        HoverTooltip.anchor-y = self.absolute-position.y;
-                                        HoverTooltip.anchor-w = self.width;
-                                        HoverTooltip.anchor-h = self.height;
-                                        HoverTooltip.visible = true;
-                                    } else if (HoverTooltip.text == "Delete forever") {
-                                        HoverTooltip.visible = false;
-                                    }
-                                }
+                            ToolbarIconButton {
+                                glyph: Icons.trash;
+                                tooltip: "Delete forever";
                                 clicked => {
                                     root.confirm-empty-trash = false;
                                     root.confirm-delete-ts = row.ts_key;

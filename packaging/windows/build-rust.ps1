@@ -1,6 +1,6 @@
 # Build Eqho 0.9.x (Rust) for Windows x64:
 #   - Compiles Eqho.exe (--release, static CRT + embedded icon/manifest/VERSIONINFO)
-#   - Stages whisper.cpp 1.8.4 DLLs + LICENSE + THIRD_PARTY_NOTICES.txt
+#   - Stages whisper.cpp 1.9.6 DLLs + LICENSE + THIRD_PARTY_NOTICES.txt
 #   - Runs Eqho.exe --smoke gate
 #   - Produces portable zip, Inno Setup 6 installer (if ISCC installed), and SHA256SUMS.txt
 #
@@ -63,7 +63,8 @@ if ($LlmDllDir -ne "") {
     $LlmBundleDir = Join-Path $BundleDir "llm"
     New-Item -ItemType Directory -Force -Path $LlmBundleDir | Out-Null
     Copy-Item -Force (Join-Path $LlmDllDir "*.dll") $LlmBundleDir
-    foreach ($requiredLlm in @("llama.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll")) {
+    # The CRT DLLs are required: llama.cpp must be built with /MD (see rust-windows.yml).
+    foreach ($requiredLlm in @("llama.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
         if (-not (Test-Path (Join-Path $LlmBundleDir $requiredLlm))) {
             throw "Required llama.cpp runtime library missing from ${LlmBundleDir}: $requiredLlm"
         }

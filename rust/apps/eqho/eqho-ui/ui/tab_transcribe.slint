@@ -1,7 +1,7 @@
 // Transcribe Tab: Featured offline audio-file transcription studio + ordered list of
 // previously transcribed audio files and saved voice recordings.
 import { Theme } from "@app-theme/theme.slint";
-import { Button, ButtonKind, CloseButton, Dropdown } from "@damt-ui/kit.slint";
+import { Button, ButtonKind, Dropdown } from "@damt-ui/kit.slint";
 import { HistoryRowItem, ExportTargetItem } from "types.slint";
 import { ScrollArea, SectionCard, ThemedLineEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
@@ -168,7 +168,7 @@ export component TranscribeTab inherits Rectangle {
                                 alignment: center;
 
                                 Text {
-                                    text: "Audio File Transcription";
+                                    text: "Audio file transcription";
                                     font-size: 16px * Theme.scale;
                                     font-weight: 700;
                                     color: Theme.text;
@@ -225,7 +225,7 @@ export component TranscribeTab inherits Rectangle {
                                     }
 
                                     Text {
-                                        text: root.transcribing-file ? "Transcribing…" : "Select Audio";
+                                        text: root.transcribing-file ? "Transcribing…" : "Select audio";
                                         font-size: Theme.font-size-base;
                                         font-weight: 600;
                                         color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
@@ -373,19 +373,23 @@ export component TranscribeTab inherits Rectangle {
                         vertical-alignment: center;
                     }
 
-                    if root.transcribe-rows.length > 0 : Rectangle {
-                        min-width: cnt-txt.preferred-width + 12px * Theme.scale;
-                        height: 20px * Theme.scale;
-                        border-radius: 10px * Theme.scale;
-                        background: Theme.dark ? #FFFFFF10 : #0F11150C;
+                    if root.transcribe-rows.length > 0 : VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Rectangle {
+                            min-width: cnt-txt.preferred-width + 12px * Theme.scale;
+                            height: 20px * Theme.scale;
+                            border-radius: 10px * Theme.scale;
+                            background: Theme.dark ? #FFFFFF10 : #0F11150C;
 
-                        cnt-txt := Text {
-                            text: root.transcribe-rows.length;
-                            font-size: Theme.font-size-xs;
-                            font-weight: 600;
-                            color: Theme.text-muted;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
+                            cnt-txt := Text {
+                                text: root.transcribe-rows.length;
+                                font-size: Theme.font-size-xs;
+                                font-weight: 600;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
                         }
                     }
                 }
@@ -426,7 +430,8 @@ export component TranscribeTab inherits Rectangle {
 
             VerticalLayout {
                 padding-left: Theme.space-16;
-                padding-right: Theme.space-16;
+                // ScrollArea already reserves 10px for its scrollbar.
+                padding-right: Theme.space-16 - 10px;
                 padding-top: Theme.space-12;
                 padding-bottom: Theme.space-16;
                 spacing: Theme.space-12;
@@ -450,7 +455,7 @@ export component TranscribeTab inherits Rectangle {
                     Text {
                         text: root.transcribe-query != ""
                             ? "Try clearing your filter above."
-                            : "Click Select Audio above to transcribe a recording offline, or enable Save Voice Recordings in General.";
+                            : "Click Select audio above to transcribe a recording offline, or turn on Save voice recordings in the Dictation tab.";
                         font-size: Theme.font-size-sm;
                         color: Theme.text-muted;
                         horizontal-alignment: center;
@@ -463,7 +468,7 @@ export component TranscribeTab inherits Rectangle {
             for row[idx] in root.transcribe-rows : tr-card := Rectangle {
                 property <bool> viewing-compare: row.original_text != "" && root.compare-ts-key == row.ts_key;
                 property <bool> viewing-original: row.original_text != "" && !self.viewing-compare && root.expanded-original-ts == row.ts_key;
-                property <string> display-title: row.source_file != "" ? row.source_file : "Saved Voice Recording";
+                property <string> display-title: row.source_file != "" ? row.source_file : "Saved voice recording";
                 property <int> order-num: root.transcribe-oldest-first ? (idx + 1) : (root.transcribe-rows.length - idx);
 
                 background: Theme.surface;
@@ -487,22 +492,26 @@ export component TranscribeTab inherits Rectangle {
                             alignment: start;
 
                             // Calm neutral order badge
-                            Rectangle {
-                                min-width: num-lbl.preferred-width + 12px * Theme.scale;
-                                height: 22px * Theme.scale;
-                                border-radius: 6px * Theme.scale;
-                                background: Theme.surface-tertiary;
-                                border-width: 1px;
-                                border-color: Theme.border-subtle;
+                            VerticalLayout {
                                 horizontal-stretch: 0;
+                                alignment: center;
+                                Rectangle {
+                                    min-width: num-lbl.preferred-width + 12px * Theme.scale;
+                                    height: 22px * Theme.scale;
+                                    border-radius: 6px * Theme.scale;
+                                    background: Theme.surface-tertiary;
+                                    border-width: 1px;
+                                    border-color: Theme.border-subtle;
+                                    horizontal-stretch: 0;
 
-                                num-lbl := Text {
-                                    text: "#" + tr-card.order-num;
-                                    font-size: Theme.font-size-xs;
-                                    font-weight: 700;
-                                    color: Theme.text-muted;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
+                                    num-lbl := Text {
+                                        text: "#" + tr-card.order-num;
+                                        font-size: Theme.font-size-xs;
+                                        font-weight: 700;
+                                        color: Theme.text-muted;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
                                 }
                             }
 
@@ -536,27 +545,31 @@ export component TranscribeTab inherits Rectangle {
                                 }
                             }
 
-                            TranscriptProofreadControl {
-                                has-original: row.original_text != "";
-                                viewing-original: tr-card.viewing-original;
-                                viewing-compare: tr-card.viewing-compare;
-                                is-proofreading: root.proofreading-ts-key == row.ts_key;
-                                busy: root.proofreading-ts-key != "";
-                                proofread-clicked => { root.proofread-history-entry(row.ts_key); }
-                                show-proofread => {
-                                    if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
-                                    if (root.expanded-original-ts == row.ts_key) { root.expanded-original-ts = ""; }
-                                }
-                                show-original => {
-                                    if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
-                                    root.expanded-original-ts = row.ts_key;
-                                }
-                                show-compare => {
-                                    if (root.compare-ts-key == row.ts_key) {
-                                        root.compare-ts-key = "";
-                                    } else {
-                                        root.expanded-original-ts = "";
-                                        root.compare-ts-key = row.ts_key;
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                TranscriptProofreadControl {
+                                    has-original: row.original_text != "";
+                                    viewing-original: tr-card.viewing-original;
+                                    viewing-compare: tr-card.viewing-compare;
+                                    is-proofreading: root.proofreading-ts-key == row.ts_key;
+                                    busy: root.proofreading-ts-key != "";
+                                    proofread-clicked => { root.proofread-history-entry(row.ts_key); }
+                                    show-proofread => {
+                                        if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
+                                        if (root.expanded-original-ts == row.ts_key) { root.expanded-original-ts = ""; }
+                                    }
+                                    show-original => {
+                                        if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
+                                        root.expanded-original-ts = row.ts_key;
+                                    }
+                                    show-compare => {
+                                        if (root.compare-ts-key == row.ts_key) {
+                                            root.compare-ts-key = "";
+                                        } else {
+                                            root.expanded-original-ts = "";
+                                            root.compare-ts-key = row.ts_key;
+                                        }
                                     }
                                 }
                             }
@@ -615,8 +628,9 @@ export component TranscribeTab inherits Rectangle {
                                     );
                                 }
                             }
-                            CloseButton {
-                                accessible-name: "Move to Recently Deleted";
+                            SmallIconAction {
+                                glyph: Icons.trash;
+                                tooltip: "Move to Recently Deleted";
                                 clicked => { root.confirm-delete-ts = row.ts_key; }
                             }
                         }

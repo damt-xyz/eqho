@@ -49,7 +49,7 @@ export component DashboardWindow inherits Window {
     min-height: 420px;
     preferred-width: 940px;
     preferred-height: 560px;
-    title: root.onboarding-active ? "Eqho Onboarding" : root.window-title;
+    title: root.onboarding-active ? "Eqho setup" : root.window-title;
     icon: root.window-icon;
     background: Theme.bg;
 
@@ -118,7 +118,7 @@ export component DashboardWindow inherits Window {
     callback dismiss-tour();
 
     // General tab properties & callbacks
-    in property <[string]> mic-names: ["System Default"];
+    in property <[string]> mic-names: ["System default"];
     in-out property <int> mic-index: 0;
     in-out property <int> vad-sensitivity-pct: 100;
     in-out property <string> hotkey-display: "Alt + Q";
@@ -363,13 +363,14 @@ export component DashboardWindow inherits Window {
     callback start-onboarding();
 
     // Onboarding properties & callbacks
+    // Pre-rendered frames of the floating pill for the first page, and a still for reduced motion.
+    in property <[image]> onboarding-pill-frames;
+    in property <float> onboarding-demo-still-ms: -1;
     in-out property <float> onboarding-mic-level: 0.0;
     in-out property <string> onboarding-mic-error: "";
     in-out property <string> onboarding-mic-status: "";
     in property <[OnboardingModelOption]> onboarding-model-options: [];
     in-out property <string> onboarding-selected-model: "large-v3-turbo-q5";
-    in-out property <string> onboarding-selected-model-name: "Large v3 Turbo Q5";
-    in-out property <string> onboarding-model-summary: "";
     in-out property <string> onboarding-model-url: "";
     in-out property <bool> onboarding-model-cached: false;
     in-out property <bool> onboarding-model-ready: false;
@@ -395,13 +396,10 @@ export component DashboardWindow inherits Window {
     callback onboarding-retry-mic();
     callback onboarding-select-model(string);
     callback onboarding-download-model();
-    callback onboarding-later-model();
     callback open-url(string);
-    callback copy-text(string);
     callback onboarding-sound-chosen(bool);
     callback onboarding-toggle-test();
     callback onboarding-try-hotkey(bool, bool, bool, bool, string) -> bool;
-    callback onboarding-go-to-step(int);
     callback onboarding-step-changed(int);
     callback onboarding-skip();
     callback onboarding-finish();
@@ -411,6 +409,8 @@ export component DashboardWindow inherits Window {
         height: root.height;
         window-height: root.height;
         step <=> root.onboarding-step;
+        pill-frames: root.onboarding-pill-frames;
+        demo-still-ms: root.onboarding-demo-still-ms;
         language-options: root.language-options;
         language-index <=> root.language-index;
         mic-names: root.mic-names;
@@ -419,9 +419,6 @@ export component DashboardWindow inherits Window {
         mic-level <=> root.onboarding-mic-level;
         mic-error <=> root.onboarding-mic-error;
         model-options: root.onboarding-model-options;
-        selected-model-key <=> root.onboarding-selected-model;
-        selected-model-name <=> root.onboarding-selected-model-name;
-        model-summary <=> root.onboarding-model-summary;
         model-url <=> root.onboarding-model-url;
         model-cached <=> root.onboarding-model-cached;
         model-ready <=> root.onboarding-model-ready;
@@ -453,14 +450,11 @@ export component DashboardWindow inherits Window {
         retry-mic => { root.onboarding-retry-mic(); }
         select-model(k) => { root.onboarding-select-model(k); }
         download-model => { root.onboarding-download-model(); }
-        later-model => { root.onboarding-later-model(); }
         open-url(u) => { root.open-url(u); }
-        copy-text(t) => { root.copy-text(t); }
         sound-chosen(m) => { root.onboarding-sound-chosen(m); }
         analytics-enabled-toggled(v) => { root.analytics-enabled-toggled(v); }
         toggle-test-dictation => { root.onboarding-toggle-test(); }
         try-box-hotkey-pressed(c, a, s, m, t) => { root.onboarding-try-hotkey(c, a, s, m, t) }
-        go-to-step(s) => { root.onboarding-go-to-step(s); }
         step-changed(s) => { root.onboarding-step-changed(s); }
         skip-clicked => { root.onboarding-skip(); }
         finish-clicked => { root.onboarding-finish(); }

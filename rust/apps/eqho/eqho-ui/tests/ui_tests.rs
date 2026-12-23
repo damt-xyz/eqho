@@ -81,7 +81,7 @@ fn onboarding_steps_and_callbacks_work() {
         *finished_c.borrow_mut() = true;
     });
 
-    for step in 0..=5 {
+    for step in 0..=4 {
         win.set_onboarding_step(step);
         assert_eq!(win.get_onboarding_step(), step);
     }

@@ -46,7 +46,7 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 
 - **Section Cards (`SectionCard`):** Card-integrated uppercase muted section header (`11px`, `font-weight: 700`, `letter-spacing: 0.6px`, `Theme.text-muted`) separated from card content by a crisp `1px` full-width `Theme.border-subtle` divider.
 - **Spacing:** Consistent `16px` outer tab padding, `12px–16px` between cards, `12px` inside cards.
-- **No nested cards-inside-cards** unless representing distinct interactive selection options (e.g. Onboarding audio ducking cards).
+- **No nested cards-inside-cards** unless representing distinct interactive selection options (e.g. the Onboarding model cards).
 
 ---
 

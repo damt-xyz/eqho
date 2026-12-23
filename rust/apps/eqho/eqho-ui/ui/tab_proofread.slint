@@ -59,14 +59,11 @@ export component ProofreadTab inherits Rectangle {
         padding-right: 6px;
         spacing: Theme.space-10;
 
-        // Left column: AI Proofread toggle, Style & Fine-tune rules
+        // Left column: same 1/3 rail sizing as Language tab so Quick / Smart model cards
+        // on the right always match Light / High quality width and stay spacious at 150%+ zoom.
         ScrollArea {
             show-scrollbar: false;
-            width: Math.clamp(
-                (parent.width - 42px) * 0.45,
-                Math.min(340px * Theme.scale, (parent.width - 42px) * 0.48),
-                480px * Theme.scale
-            );
+            width: root.width < 720px ? 210px : Math.min(296px * Theme.scale, root.width * 0.33);
             horizontal-stretch: 0;
             height: parent.height;
 
@@ -98,14 +95,14 @@ export component ProofreadTab inherits Rectangle {
                     }
 
                     StackedSettingRow {
-                        label: "Proofread Style";
+                        label: "Proofread style";
                         help: root.proofread-mode-index == 1
-                            ? "Clear & Concise: trims rambling while keeping your natural voice"
-                            : "Light Fix: resolves typos & self-corrections while preserving your exact wording";
+                            ? "Clear & concise: trims rambling while keeping your natural voice"
+                            : "Light fix: resolves typos & self-corrections while preserving your exact wording";
                         TabList {
-                            items: ["Light Fix", "Clear & Concise"];
+                            items: ["Light fix", "Clear & concise"];
                             selected <=> root.proofread-mode-index;
-                            accessible-name: "Proofread Style";
+                            accessible-name: "Proofread style";
                             picked(i) => { root.proofread-mode-changed(i); }
                         }
                     }
@@ -151,7 +148,7 @@ export component ProofreadTab inherits Rectangle {
                     }
 
                     StackedSettingRow {
-                        label: "Custom Instructions";
+                        label: "Custom instructions";
                         help: "Optional rules applied to every AI Proofread pass";
                         ThemedTextEdit {
                             height: 68px;
@@ -173,7 +170,7 @@ export component ProofreadTab inherits Rectangle {
             VerticalLayout {
                 padding-top: Theme.space-12;
                 padding-bottom: Theme.space-16;
-                padding-right: 4px;
+                padding-right: 0px;
                 spacing: Theme.space-10;
                 alignment: start;
 
@@ -192,10 +189,15 @@ export component ProofreadTab inherits Rectangle {
                         wrap: word-wrap;
                     }
 
-                    if root.proofread-quality-cards.length > 0 : HorizontalLayout {
+                    if root.proofread-quality-cards.length > 0 : proofread-cards-row := HorizontalLayout {
                         spacing: 8px * Theme.scale;
 
                         for card in root.proofread-quality-cards : DesktopQualityTile {
+                            width: root.proofread-quality-cards.length > 1
+                                ? (proofread-cards-row.width
+                                    - 8px * Theme.scale * (root.proofread-quality-cards.length - 1))
+                                    / root.proofread-quality-cards.length
+                                : proofread-cards-row.width;
                             card: card;
                             choose-clicked(qid) => { root.choose-proofread-quality(qid); }
                             download-clicked(mk) => { root.download-proofread-model(mk); }
@@ -290,14 +292,14 @@ export component ProofreadTab inherits Rectangle {
                 }
 
                 StackedSettingRow {
-                    label: "Proofread Style";
+                    label: "Proofread style";
                     help: root.proofread-mode-index == 1
-                        ? "Clear & Concise: trims rambling while keeping your natural voice"
-                        : "Light Fix: resolves typos & self-corrections while preserving your exact wording";
+                        ? "Clear & concise: trims rambling while keeping your natural voice"
+                        : "Light fix: resolves typos & self-corrections while preserving your exact wording";
                     TabList {
-                        items: ["Light Fix", "Clear & Concise"];
+                        items: ["Light fix", "Clear & concise"];
                         selected <=> root.proofread-mode-index;
-                        accessible-name: "Proofread Style";
+                        accessible-name: "Proofread style";
                         picked(i) => { root.proofread-mode-changed(i); }
                     }
                 }
@@ -368,7 +370,7 @@ export component ProofreadTab inherits Rectangle {
                 }
 
                 StackedSettingRow {
-                    label: "Custom Instructions";
+                    label: "Custom instructions";
                     help: "Optional rules applied to every AI Proofread pass";
                     ThemedTextEdit {
                         height: 68px;

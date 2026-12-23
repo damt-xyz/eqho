@@ -273,6 +273,12 @@ pub fn proofread_status_text(
         return format!("{dl_name} · {download_detail}");
     }
     if let Some(ek) = error_key {
+        if cached_keys.contains(&ek) {
+            return format!(
+                "{} couldn't start. Dictation still works, without proofreading.",
+                proofread_tier_label(ek)
+            );
+        }
         return format!(
             "Couldn't download {}. Click Download below to retry.",
             proofread_tier_label(ek)
@@ -1964,24 +1970,35 @@ pub fn build_language_options() -> Vec<LanguageOption> {
     build_language_options_with_favorites(&[])
 }
 
-/// Build onboarding Step 4 recommended model copy: `(summary, browser_viewable_url)`.
-pub fn onboarding_model_copy(hw: HardwareClass, lang: &str) -> (String, String) {
-    let rec_key = recommend_model_for_specs(HardwareSpecs::from_class(hw), lang);
-    onboarding_model_copy_for_key(rec_key)
+/// Moment of the onboarding demo shown as a still picture: speaking, with every word visible.
+pub const ONBOARDING_DEMO_STILL_MS: f32 = 5400.0;
+
+/// 64 frames (4.2 s at the demo's 66 ms per frame) of the real pill at twice its shown size.
+pub fn onboarding_pill_frames(light_mix: f32) -> Vec<slint::SharedPixelBuffer<slint::Rgba8Pixel>> {
+    const WIDTH: u32 = 232;
+    const HEIGHT: u32 = 56;
+    (0..64)
+        .map(|frame| {
+            let t = frame as f32 * 0.066;
+            // Rises and falls like speech instead of holding one level.
+            let loud = 0.55 + 0.25 * (t * 5.1).sin() * (t * 1.7).cos();
+            let voice = Some((loud, 0.5, t * 2.2));
+            let mut pixels = eqho_core::pillfx::render_premul_bgra(
+                WIDTH, HEIGHT, t, loud, light_mix, 1.0, voice,
+            );
+            for px in pixels.chunks_exact_mut(4) {
+                px.swap(0, 2);
+            }
+            slint::SharedPixelBuffer::clone_from_slice(&pixels, WIDTH, HEIGHT)
+        })
+        .collect()
 }
 
-/// Build onboarding Step 4 summary + Hugging Face `blob/main/...` URL for a specific model key.
-pub fn onboarding_model_copy_for_key(model_key: &str) -> (String, String) {
-    let info = model_info(model_key);
-    let size = info
-        .map(|m| model_size_label(m.size_mb))
-        .unwrap_or_default();
-    let url = info.map(eqho_core::modelstore::ModelInfo::browse_url).unwrap_or_default();
-    let summary = format!(
-        "Selected: {} (~{size}). Downloads once and stays offline on this computer.",
-        model_short_name(model_key)
-    );
-    (summary, url)
+/// Hugging Face `blob/main/...` page for a model, shown as "About this model" in onboarding.
+pub fn onboarding_model_url(model_key: &str) -> String {
+    model_info(model_key)
+        .map(eqho_core::modelstore::ModelInfo::browse_url)
+        .unwrap_or_default()
 }
 
 /// Build curated `Light` / `High quality` model choices for Onboarding Step 4 tailored to
@@ -2012,7 +2029,20 @@ pub fn build_onboarding_model_options_for_specs(
                 key: info.key.into(),
                 name: opt.quality.title().into(),
                 size_label: model_size_label(info.size_mb).into(),
-                tagline: format!("{} · {}", opt.description, model_tagline(info.key)).into(),
+                tagline: match (opt.quality, opt.description) {
+                    (crate::language_tab::DictationQuality::High, _) if use_gpu => {
+                        "Most accurate. Uses your graphics card."
+                    }
+                    (crate::language_tab::DictationQuality::High, _) => {
+                        "Most accurate, but a little slower."
+                    }
+                    (_, "Fast and small" | "Small download") => {
+                        "Fast and small. Runs well on any computer."
+                    }
+                    (_, "Fast and accurate") => "Fast and accurate.",
+                    _ => "Fast for everyday use.",
+                }
+                .into(),
                 browse_url: info.browse_url().into(),
                 is_recommended: info.key == recommended,
                 is_selected: info.key == active_key,
@@ -2582,23 +2612,11 @@ pub fn apply_settings_to_window_with_specs(
     } else {
         rec_key
     };
-    let (model_summary, model_url) = onboarding_model_copy_for_key(selected_key);
     window.set_onboarding_selected_model(selected_key.into());
-    window.set_onboarding_selected_model_name(model_short_name(selected_key).into());
-    window.set_onboarding_model_summary(model_summary.into());
-    window.set_onboarding_model_url(model_url.into());
+    window.set_onboarding_model_url(onboarding_model_url(selected_key).into());
     window.set_onboarding_model_options(ModelRc::new(VecModel::from(
         build_onboarding_model_options_for_specs(specs, &settings.language, selected_key, &[]),
     )));
-    let hk = format_hotkey_display(&settings.hotkey);
-    let how = if settings.hotkey_mode == "hold" {
-        format!("Hold {hk} down, say a sentence, then let go.")
-    } else {
-        format!("Press {hk}, say a sentence, press {hk} again.")
-    };
-    window.set_onboarding_try_hint(
-        format!("{how} Your words appear where your cursor is. Try it here:").into(),
-    );
 }
 
 /// Push `Settings` and hardware metadata onto a live `DashboardWindow`.

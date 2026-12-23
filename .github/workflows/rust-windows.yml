@@ -89,7 +89,10 @@ jobs:
           if not exist "%RUNNER_TEMP%\whisper-dlls\whisper.dll" exit /b 1
           dir "%RUNNER_TEMP%\whisper-dlls"
 
-      - name: Build clean-PC llama.cpp b12894 DLLs (Vulkan + OpenMP OFF + All CPU ISA + static CRT)
+      # llama.dll opens models through ggml_fopen in ggml-base.dll, then uses that FILE* itself.
+      # With a static CRT (/MT) each DLL has its own file table, so Windows kills the process with
+      # 0xC0000409 on every model load. These DLLs must share one CRT (/MD), bundled in llm\.
+      - name: Build clean-PC llama.cpp b12894 DLLs (Vulkan + OpenMP OFF + All CPU ISA + shared CRT)
         shell: cmd
         run: |
           call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
@@ -103,7 +106,7 @@ jobs:
             -DGGML_OPENMP=OFF ^
             -DGGML_CPU_ALL_VARIANTS=ON ^
             -DGGML_BACKEND_DL=ON ^
-            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreadedDLL ^
             -DLLAMA_BUILD_COMMON=OFF ^
             -DLLAMA_BUILD_TESTS=OFF ^
             -DLLAMA_BUILD_TOOLS=OFF ^
@@ -114,6 +117,10 @@ jobs:
           mkdir "%RUNNER_TEMP%\llama-dlls"
           copy /Y "%RUNNER_TEMP%\llama-build\bin\*.dll" "%RUNNER_TEMP%\llama-dlls\" || exit /b 1
           if not exist "%RUNNER_TEMP%\llama-dlls\llama.dll" exit /b 1
+          for %%F in (msvcp140.dll vcruntime140.dll vcruntime140_1.dll) do (
+            copy /Y "%VCToolsRedistDir%x64\Microsoft.VC143.CRT\%%F" "%RUNNER_TEMP%\llama-dlls\" || exit /b 1
+          )
+          dumpbin /nologo /dependents "%RUNNER_TEMP%\llama-dlls\llama.dll" | findstr /I "VCRUNTIME140.dll" || exit /b 1
           dir "%RUNNER_TEMP%\llama-dlls"
 
       - name: Build sherpa-onnx post-v2.0.4 Windows x64 shared DLLs (static CRT /MT, Cohere 2.0 Nano support)
@@ -155,6 +162,28 @@ jobs:
             $argsList += "-DevIsolated"
           }
           powershell -ExecutionPolicy Bypass -File packaging\windows\build-rust.ps1 @argsList
+
+      - name: Proofread host loads and runs a real GGUF model
+        timeout-minutes: 5
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $exe = (Get-ChildItem dist\Eqho-*\Eqho.exe | Select-Object -First 1).FullName
+          $models = "$env:RUNNER_TEMP\proofread-models"
+          New-Item -ItemType Directory -Force "$models\proofread" | Out-Null
+          # 1 MB test model, stored under the name the app expects for qwen3-0.6b.
+          $url = "https://huggingface.co/ggml-org/models/resolve/main/tinyllamas/stories260K.gguf"
+          & curl.exe -fsSL --retry 3 --max-time 120 -o "$models\proofread\Qwen3-0.6B-Q4_K_M.gguf" $url
+          if ($LASTEXITCODE -ne 0) { throw "test model download failed" }
+          $load = @{ type = "load"; model_key = "qwen3-0.6b"; model_dir = $models; llm_dll_dir = "$(Split-Path $exe)\llm"; use_gpu = $false; threads = 2 }
+          $text = @{ type = "proofread"; text = "once upon a time"; mode = "light"; language = "en"; custom_vocab = "" }
+          $in = "$env:RUNNER_TEMP\proofread-in.jsonl"; $out = "$env:RUNNER_TEMP\proofread-out.jsonl"
+          $lines = ($load, $text, @{ type = "shutdown" } | ForEach-Object { ConvertTo-Json $_ -Compress }) -join "`n"
+          [IO.File]::WriteAllText($in, "$lines`n")
+          $p = Start-Process $exe "--proofread-host" -RedirectStandardInput $in -RedirectStandardOutput $out -NoNewWindow -Wait -PassThru
+          Get-Content $out
+          if ($p.ExitCode -ne 0) { throw ("proofread host exited with 0x{0:X8}" -f $p.ExitCode) }
+          if (-not (Select-String -Path $out -SimpleMatch '"type":"result"' -Quiet)) { throw "proofread host returned no result" }
 
       - name: Upload Windows Rust artifacts
         uses: actions/upload-artifact@v4

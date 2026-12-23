@@ -8,12 +8,12 @@ use eqho_core::settings::Settings;
 use eqho_core::textproc::clean_text;
 use eqho_core::vad::{SAMPLE_RATE, SILENCE_THRESHOLD, Segment, filter_segments};
 use eqho_engine::{load_wav_16k_mono, run_smoke};
-use eqho_host::{HostSegment, ModelHost, ModelHostConfig};
+use eqho_host::{HostSegment, ModelHost, ModelHostConfig, ProofreadHostConfig};
 use eqho_overlay::{OverlayConfig, OverlayHandle};
 use eqho_platform::GpuProbe;
 use serde::Serialize;
 
-use crate::paths::{resolve_dll_dir, resolve_onnx_dll_dir};
+use crate::paths::{resolve_dll_dir, resolve_llm_dll_dir, resolve_onnx_dll_dir};
 
 #[cfg(windows)]
 type PlatformBundle = eqho_platform_win::WinEqhoPlatform;
@@ -46,8 +46,10 @@ pub fn run_smoke_cli(dll_dir_override: Option<PathBuf>) -> ExitCode {
     let dll_dir = resolve_dll_dir(dll_dir_override.as_deref(), &exe);
     let onnx_dll_dir = resolve_onnx_dll_dir(&dll_dir, &exe);
     let platform = create_platform();
+    let llm_dll_dir = resolve_llm_dll_dir(&dll_dir, &exe);
+    let proofread_cfg = ProofreadHostConfig::new(exe.clone(), llm_dll_dir);
     let cfg = ModelHostConfig::new(exe, dll_dir).with_onnx_dll_dir(onnx_dll_dir);
-    let report = run_smoke(&platform, Some(&cfg));
+    let report = run_smoke(&platform, Some(&cfg), Some(&proofread_cfg));
     match serde_json::to_string_pretty(&report) {
         Ok(json) => println!("{json}"),
         Err(err) => eprintln!("failed to serialize smoke report: {err}"),
@@ -148,7 +150,7 @@ pub fn run_e2e_wav_cli(
     let load_ms = load_start.elapsed().as_millis() as u64;
 
     let infer_start = Instant::now();
-    let segments = match host.transcribe(&samples, "en", 1, "") {
+    let segments = match host.transcribe(&samples, "en", 1, "", false) {
         Ok(segs) => segs,
         Err(err) => {
             host.shutdown();

@@ -6,7 +6,21 @@ Date format: `YYYY-MM-DD`.
 
 ## [Unreleased]
 
+### Added
+- **New first-run setup:** Five short pages: how Eqho works (an animated demo with the real floating pill), microphone check, language and model, a place to try dictation, and the optional anonymous stats choice. Setup can continue while the model downloads.
+- **Clear proofread errors:** When a downloaded proofread model cannot start, the Proofread tab says so and offers **Try again**. Before, it always showed "Ready".
+
+### Changed
+- **Faster dictation with small Whisper models:** `base`, `small` and `small.en` now process only as much audio as you spoke instead of a fixed 30 seconds. On an Intel UHD 620 laptop, English phrases with `small-q5` went from 6.9 s to 2.5 s (60 clips, word errors 6.7% to 7.1%), and `small.en` on the CPU from 14.0 s to 7.4 s (word errors unchanged). `medium.en`, `large` and `turbo` keep the full window because they lose accuracy without it.
+- **Faster AI Proofread:** The fixed instructions are processed once and reused, so later phrases on the CPU went from about 3.9 s to 0.9 s. The model also loads and warms up before the first phrase.
+- **Interface polish:** Consistent sentence case, spacing and alignment on every tab, shorter help texts, and a trash icon for deleting history entries.
+
 ### Fixed
+- **Every phrase was encoded twice:** The wrong-language alert, on by default since 0.9.6.6, ran Whisper's most expensive step a second time just to identify the language. Eqho now reads the language from the first pass, with the same result. Together with the shorter audio window, a 6 second phrase with `small-q5` on an Intel UHD 620 laptop went from 13.4 s to 1.9 s, and the average of five phrases from 13.3 s to 2.9 s. `large-v3-turbo-q5` takes less than half the time.
+- **AI Proofread crash on Windows:** `llama.cpp` is now built with the shared C runtime. Separate static runtimes in each DLL most likely caused the `0xC0000409` crash when loading a model.
+- **Slow phrases after a proofread failure:** Eqho no longer restarts a failing proofread model on every phrase.
+- **See-through tour card:** The guide that opens after setup no longer shows the page text behind it.
+- **Wrong graphics card:** On computers with two GPUs, Eqho now picks the dedicated one.
 - **Legacy Python (`src/`):** First-time model downloads no longer fail with `TqdmKeyError` when Hugging Face passes a named progress bar (#2, thanks `@cha0t1cnu3tral`).
 
 ## [0.10.0] - 2026-12-21

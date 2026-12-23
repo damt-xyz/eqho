@@ -107,12 +107,15 @@ pub trait SpeechBackend: Send {
         threads: u32,
         on_progress: &mut dyn FnMut(&str, Option<f32>),
     ) -> Result<ModelInfo, ModelHostError>;
+    /// Transcribe one phrase. `detect_language` asks for acoustic language ID when `language` is
+    /// fixed; it costs a second Whisper encoder pass, so request it only when the result is used.
     fn transcribe(
         &mut self,
         audio: &[f32],
         language: &str,
         beam_size: u32,
         initial_prompt: &str,
+        detect_language: bool,
     ) -> Result<Vec<HostSegment>, ModelHostError>;
     /// Optional acoustic `(language_code, probability)` detected during the most recent
     /// [`Self::transcribe`] call (supported by multilingual Whisper models).
@@ -145,8 +148,16 @@ impl SpeechBackend for ModelHost {
         language: &str,
         beam_size: u32,
         initial_prompt: &str,
+        detect_language: bool,
     ) -> Result<Vec<HostSegment>, ModelHostError> {
-        ModelHost::transcribe(self, audio, language, beam_size, initial_prompt)
+        ModelHost::transcribe(
+            self,
+            audio,
+            language,
+            beam_size,
+            initial_prompt,
+            detect_language,
+        )
     }
 
     fn last_detected_language(&self) -> Option<(String, f32)> {
@@ -191,6 +202,10 @@ pub trait ProofreadBackend: Send {
     ) -> Result<String, ModelHostError> {
         self.proofread(raw_text, mode, language, custom_vocab)
     }
+
+    /// Forget earlier load failures so the next [`Self::ensure_loaded`] tries again. Called for
+    /// explicit user actions; automatic per-phrase proofreading must never retry on its own.
+    fn reset_failures(&mut self) {}
 
     fn shutdown(&mut self);
 }
@@ -253,6 +268,10 @@ impl ProofreadBackend for ProofreadHost {
         options: &eqho_core::proofread::ProofreadOptions,
     ) -> Result<String, ModelHostError> {
         ProofreadHost::proofread_with_options(self, raw_text, mode, language, custom_vocab, options)
+    }
+
+    fn reset_failures(&mut self) {
+        ProofreadHost::reset_failures(self);
     }
 
     fn shutdown(&mut self) {

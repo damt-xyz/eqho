@@ -304,6 +304,7 @@ impl SpeechBackend for StressSpeech {
         language: &str,
         _beam_size: u32,
         _initial_prompt: &str,
+        _detect_language: bool,
     ) -> Result<Vec<HostSegment>, ModelHostError> {
         let n = self.calls.fetch_add(1, Ordering::AcqRel) + 1;
         let text = if let Some(fixed) = self.fixed_reply.lock().unwrap().clone() {

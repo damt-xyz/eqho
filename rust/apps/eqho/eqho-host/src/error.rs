@@ -45,6 +45,9 @@ pub enum HostError {
     #[error("whisper_init_from_file_with_params returned null for model {0}")]
     InitModelFailed(String),
 
+    #[error("llama.cpp: {0}")]
+    LlamaFailed(String),
+
     #[error("whisper_full failed with error code {0}")]
     InferenceFailed(i32),
 

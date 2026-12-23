@@ -158,7 +158,7 @@ component MicRefreshButton inherits Rectangle {
 export component GeneralTab inherits Rectangle {
     in property <length> window-height: 560px;
 
-    in property <[string]> mic-names: ["System Default"];
+    in property <[string]> mic-names: ["System default"];
     in-out property <int> mic-index: 0;
     in-out property <int> vad-sensitivity-pct: 100;
 
@@ -267,7 +267,7 @@ export component GeneralTab inherits Rectangle {
             height: parent.height;
 
             VerticalLayout {
-                padding-top: Theme.space-16;
+                padding-top: Theme.space-12;
                 padding-bottom: Theme.space-16;
                 padding-right: 0px;
                 spacing: Theme.space-10;
@@ -277,8 +277,7 @@ export component GeneralTab inherits Rectangle {
                     title: "MICROPHONE";
                     icon: Icons.mic;
                     StackedSettingRow {
-                        label: "Microphone";
-                        help: "Select your input device";
+                        label: "Input device";
                         HorizontalLayout {
                             spacing: Theme.space-8;
                             Dropdown {
@@ -297,7 +296,7 @@ export component GeneralTab inherits Rectangle {
                         }
                     }
                     Slider {
-                        label: "Mic Sensitivity";
+                        label: "Mic sensitivity";
                         value-text: root.sensitivity-label;
                         value <=> root.vad-sensitivity-pct;
                         minimum: 50;
@@ -311,8 +310,8 @@ export component GeneralTab inherits Rectangle {
                     title: "HOTKEY";
                     icon: Icons.keyboard;
                     StackedSettingRow {
-                        label: "Global Hotkey";
-                        help: "Press to activate/deactivate dictation";
+                        label: "Global hotkey";
+                        help: "Starts and stops dictation from any app";
                         Rectangle {
                             height: 36px * Theme.scale;
                             border-radius: 9px * Theme.scale;
@@ -321,7 +320,7 @@ export component GeneralTab inherits Rectangle {
                             border-color: root.hotkey-capturing ? Theme.accent-line : Theme.border;
 
                             accessible-role: button;
-                            accessible-label: "Global Hotkey";
+                            accessible-label: "Global hotkey";
                             accessible-action-default => {
                                 if (root.hotkey-capturing) {
                                     root.cancel-hotkey-capture();
@@ -359,12 +358,12 @@ export component GeneralTab inherits Rectangle {
                     }
 
                     StackedSettingRow {
-                        label: "Hotkey Mode";
-                        help: "Toggle on/off or hold to talk";
+                        label: "Hotkey mode";
+                        help: "Press to start and stop, or hold to talk";
                         TabList {
                             items: ["Toggle", "Hold"];
                             selected <=> root.hotkey-mode-index;
-                            accessible-name: "Hotkey Mode";
+                            accessible-name: "Hotkey mode";
                             picked(i) => { root.hotkey-mode-changed(i); }
                         }
                     }
@@ -378,9 +377,9 @@ export component GeneralTab inherits Rectangle {
             height: parent.height;
 
             VerticalLayout {
-                padding-top: Theme.space-16;
+                padding-top: Theme.space-12;
                 padding-bottom: Theme.space-16;
-                padding-right: 4px;
+                padding-right: 0px;
                 spacing: Theme.space-10;
                 alignment: start;
 
@@ -388,7 +387,7 @@ export component GeneralTab inherits Rectangle {
                     title: "SPEECH";
                     icon: Icons.translate;
                     StackedSettingRow {
-                        label: "Dictation Language";
+                        label: "Dictation language";
                         help: root.general-quality-summary;
                         HorizontalLayout {
                             spacing: Theme.space-8;
@@ -399,7 +398,7 @@ export component GeneralTab inherits Rectangle {
                                 model: root.language-options;
                                 current-index <=> root.language-index;
                                 window-height: root.window-height;
-                                accessible-name: "Dictation Language";
+                                accessible-name: "Dictation language";
                                 selected(i) => { root.language-selected(i); }
                                 favorite-toggled(c) => { root.language-favorite-toggled(c); }
                             }
@@ -420,7 +419,7 @@ export component GeneralTab inherits Rectangle {
                             spacing: 5px;
                             alignment: start;
                             Text {
-                                text: "Custom Vocabulary";
+                                text: "Custom vocabulary";
                                 font-size: Theme.font-size-base;
                                 font-weight: 500;
                                 color: Theme.text;
@@ -518,47 +517,47 @@ export component GeneralTab inherits Rectangle {
                         }
                     }
                     CompactRow {
-                        label: "Sound Feedback";
-                        help: "Play a subtle chime when recording starts/stops";
+                        label: "Sound feedback";
+                        help: "Soft chime when recording starts and stops";
                         Toggle {
                             checked <=> root.sound-feedback;
-                            accessible-name: "Sound Feedback";
+                            accessible-name: "Sound feedback";
                             toggled(v) => { root.sound-feedback-toggled(v); }
                         }
                     }
                     CompactRow {
-                        label: "Wrong-Language Alert";
-                        help: "Play a soft sonar alert every ~2s if your speech doesn't match the selected language";
+                        label: "Wrong-language alert";
+                        help: "Soft alert when you speak a different language than the selected one";
                         Toggle {
                             checked <=> root.wrong-language-alert;
-                            accessible-name: "Wrong-Language Alert";
+                            accessible-name: "Wrong-language alert";
                             toggled(v) => { root.wrong-language-alert-toggled(v); }
                         }
                     }
                     CompactRow {
-                        label: "Save History";
+                        label: "Save history";
                         help: "Keep local transcripts in the History tab";
                         Toggle {
                             checked <=> root.history-enabled;
-                            accessible-name: "Save History";
+                            accessible-name: "Save history";
                             toggled(v) => { root.history-enabled-toggled(v); }
                         }
                     }
                     CompactRow {
-                        label: "Save Voice Recordings";
-                        help: "Keep a local WAV recording per dictation to replay or re-transcribe later";
+                        label: "Save voice recordings";
+                        help: "Keep a WAV of each dictation to replay or transcribe again";
                         Toggle {
                             checked <=> root.save-voice-recordings;
-                            accessible-name: "Save Voice Recordings";
+                            accessible-name: "Save voice recordings";
                             toggled(v) => { root.save-voice-recordings-toggled(v); }
                         }
                     }
                     CompactRow {
-                        label: "Live Stream";
+                        label: "Live stream";
                         help: "Words appear as you speak";
                         Toggle {
                             checked: root.delivery-mode-index == 1;
-                            accessible-name: "Live Stream";
+                            accessible-name: "Live stream";
                             toggled(v) => {
                                 root.delivery-mode-index = v ? 1 : 0;
                                 root.delivery-mode-changed(v ? 1 : 0);
@@ -583,8 +582,7 @@ export component GeneralTab inherits Rectangle {
                 title: "MICROPHONE";
                 icon: Icons.mic;
                 StackedSettingRow {
-                    label: "Microphone";
-                    help: "Select your input device";
+                    label: "Input device";
                     HorizontalLayout {
                         spacing: Theme.space-8;
                         Dropdown {
@@ -603,7 +601,7 @@ export component GeneralTab inherits Rectangle {
                     }
                 }
                 Slider {
-                    label: "Mic Sensitivity";
+                    label: "Mic sensitivity";
                     value-text: root.sensitivity-label;
                     value <=> root.vad-sensitivity-pct;
                     minimum: 50;
@@ -617,8 +615,8 @@ export component GeneralTab inherits Rectangle {
                 title: "HOTKEY";
                 icon: Icons.keyboard;
                 StackedSettingRow {
-                    label: "Global Hotkey";
-                    help: "Press to activate/deactivate dictation";
+                    label: "Global hotkey";
+                    help: "Starts and stops dictation from any app";
                     Rectangle {
                         height: 36px * Theme.scale;
                         border-radius: 9px * Theme.scale;
@@ -652,12 +650,12 @@ export component GeneralTab inherits Rectangle {
                     }
                 }
                 StackedSettingRow {
-                    label: "Hotkey Mode";
-                    help: "Toggle on/off or hold to talk";
+                    label: "Hotkey mode";
+                    help: "Press to start and stop, or hold to talk";
                     TabList {
                         items: ["Toggle", "Hold"];
                         selected <=> root.hotkey-mode-index;
-                        accessible-name: "Hotkey Mode";
+                        accessible-name: "Hotkey mode";
                         picked(i) => { root.hotkey-mode-changed(i); }
                     }
                 }
@@ -667,7 +665,7 @@ export component GeneralTab inherits Rectangle {
                 title: "SPEECH";
                 icon: Icons.translate;
                 StackedSettingRow {
-                    label: "Dictation Language";
+                    label: "Dictation language";
                     help: root.general-quality-summary;
                     HorizontalLayout {
                         spacing: Theme.space-8;
@@ -678,7 +676,7 @@ export component GeneralTab inherits Rectangle {
                             model: root.language-options;
                             current-index <=> root.language-index;
                             window-height: root.window-height;
-                            accessible-name: "Dictation Language";
+                            accessible-name: "Dictation language";
                             selected(i) => { root.language-selected(i); }
                             favorite-toggled(c) => { root.language-favorite-toggled(c); }
                         }
@@ -699,7 +697,7 @@ export component GeneralTab inherits Rectangle {
                         spacing: 5px;
                         alignment: start;
                         Text {
-                            text: "Custom Vocabulary";
+                            text: "Custom vocabulary";
                             font-size: Theme.font-size-base;
                             font-weight: 500;
                             color: Theme.text;
@@ -755,47 +753,47 @@ export component GeneralTab inherits Rectangle {
                     }
                 }
                 CompactRow {
-                    label: "Sound Feedback";
-                    help: "Play a subtle chime when recording starts/stops";
+                    label: "Sound feedback";
+                    help: "Soft chime when recording starts and stops";
                     Toggle {
                         checked <=> root.sound-feedback;
-                        accessible-name: "Sound Feedback";
+                        accessible-name: "Sound feedback";
                         toggled(v) => { root.sound-feedback-toggled(v); }
                     }
                 }
                 CompactRow {
-                    label: "Wrong-Language Alert";
-                    help: "Play a soft sonar alert every ~2s if your speech doesn't match the selected language";
+                    label: "Wrong-language alert";
+                    help: "Soft alert when you speak a different language than the selected one";
                     Toggle {
                         checked <=> root.wrong-language-alert;
-                        accessible-name: "Wrong-Language Alert";
+                        accessible-name: "Wrong-language alert";
                         toggled(v) => { root.wrong-language-alert-toggled(v); }
                     }
                 }
                 CompactRow {
-                    label: "Save History";
+                    label: "Save history";
                     help: "Keep local transcripts in the History tab";
                     Toggle {
                         checked <=> root.history-enabled;
-                        accessible-name: "Save History";
+                        accessible-name: "Save history";
                         toggled(v) => { root.history-enabled-toggled(v); }
                     }
                 }
                 CompactRow {
-                    label: "Save Voice Recordings";
-                    help: "Keep a local WAV recording per dictation to replay or re-transcribe later";
+                    label: "Save voice recordings";
+                    help: "Keep a WAV of each dictation to replay or transcribe again";
                     Toggle {
                         checked <=> root.save-voice-recordings;
-                        accessible-name: "Save Voice Recordings";
+                        accessible-name: "Save voice recordings";
                         toggled(v) => { root.save-voice-recordings-toggled(v); }
                     }
                 }
                 CompactRow {
-                    label: "Live Stream";
+                    label: "Live stream";
                     help: "Words appear as you speak";
                     Toggle {
                         checked: root.delivery-mode-index == 1;
-                        accessible-name: "Live Stream";
+                        accessible-name: "Live stream";
                         toggled(v) => {
                             root.delivery-mode-index = v ? 1 : 0;
                             root.delivery-mode-changed(v ? 1 : 0);

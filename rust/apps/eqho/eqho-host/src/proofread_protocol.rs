@@ -21,6 +21,10 @@ pub enum ProofreadRequest {
         use_gpu: bool,
         threads: u32,
     },
+    /// Check that the llama.cpp runtime loads and opens files, without real model weights.
+    Probe {
+        llm_dll_dir: String,
+    },
     Proofread {
         text: String,
         mode: String,
@@ -50,6 +54,9 @@ pub enum ProofreadResponse {
         model: String,
         device: String,
         llama_version: String,
+        /// Adapter name such as `NVIDIA GeForce RTX 3060 Laptop GPU`, or `CPU`.
+        #[serde(default)]
+        device_name: String,
     },
     Result {
         text: String,

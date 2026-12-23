@@ -93,9 +93,11 @@ export component DesktopQualityTile inherits Rectangle {
         : root.card.icon_key == "brain" ? Icons.brain
         : Icons.sparkle;
 
+    min-width: 0px;
     preferred-width: 0px;
     height: 82px * Theme.scale;
     horizontal-stretch: 1;
+    clip: true;
     border-radius: 10px * Theme.scale;
     border-width: root.card.chosen ? 1.5px : 1px;
     border-color: root.card.chosen
@@ -124,15 +126,14 @@ export component DesktopQualityTile inherits Rectangle {
         spacing: 8px * Theme.scale;
         alignment: space-between;
 
-        // Top row: Tier icon badge (Feather / Diamond / Lightning / Brain) + title on left,
-        // active check / download ring / size status on right.
+        // Top row: Tier icon badge (Feather / Diamond / Lightning / Brain) + card title on left
+        // (always fully visible; never crushed by right-side status text), status indicator on right.
         HorizontalLayout {
             height: 26px * Theme.scale;
             spacing: 8px * Theme.scale;
-            alignment: space-between;
 
             HorizontalLayout {
-                horizontal-stretch: 1;
+                horizontal-stretch: 0;
                 spacing: 8px * Theme.scale;
                 alignment: start;
 
@@ -155,23 +156,31 @@ export component DesktopQualityTile inherits Rectangle {
                 }
 
                 Text {
+                    horizontal-stretch: 0;
                     text: root.card.title;
                     font-size: Theme.font-size-base;
                     font-weight: 600;
                     color: root.card.chosen ? Theme.accent-text : Theme.text;
                     vertical-alignment: center;
-                    overflow: elide;
                 }
             }
 
-            // Compact right-aligned status / progress indicator
+            // Compact right-aligned status / progress indicator; yields space before the title clips
             HorizontalLayout {
-                horizontal-stretch: 0;
+                horizontal-stretch: 1;
+                min-width: 0px;
                 spacing: 5px * Theme.scale;
                 alignment: end;
 
+                Rectangle {
+                    horizontal-stretch: 1;
+                    min-width: 0px;
+                    background: transparent;
+                }
+
                 if root.is-active-ready : VerticalLayout {
                     alignment: center;
+                    horizontal-stretch: 0;
                     PhIcon {
                         glyph: Icons.check-circle;
                         size: 14px;
@@ -181,6 +190,7 @@ export component DesktopQualityTile inherits Rectangle {
 
                 if root.is-downloading : VerticalLayout {
                     alignment: center;
+                    horizontal-stretch: 0;
                     DownloadRing {
                         progress: root.card.progress;
                         indeterminate: root.card.indeterminate;
@@ -189,6 +199,7 @@ export component DesktopQualityTile inherits Rectangle {
 
                 if root.card.kind == "idle" || root.is-dimmed : VerticalLayout {
                     alignment: center;
+                    horizontal-stretch: 0;
                     PhIcon {
                         glyph: root.card.error_kind == "ram" ? Icons.memory
                             : root.card.error_kind == "slow" ? Icons.gauge
@@ -199,6 +210,8 @@ export component DesktopQualityTile inherits Rectangle {
                 }
 
                 Text {
+                    horizontal-stretch: 0;
+                    min-width: 0px;
                     text: root.card.bottom_text;
                     font-size: Theme.font-size-xs;
                     font-weight: (root.is-active-ready || root.is-chosen-need-dl) ? 600 : 500;
@@ -206,6 +219,7 @@ export component DesktopQualityTile inherits Rectangle {
                         ? Theme.accent-text
                         : Theme.text-muted;
                     vertical-alignment: center;
+                    overflow: elide;
                 }
             }
         }
@@ -218,6 +232,7 @@ export component DesktopQualityTile inherits Rectangle {
 
             Text {
                 horizontal-stretch: 1;
+                min-width: 0px;
                 text: root.card.description;
                 font-size: Theme.font-size-xs;
                 color: Theme.text-muted;
@@ -284,6 +299,7 @@ export component DesktopInlineNotice inherits Rectangle {
         : root.notice.kind == "ram" ? Icons.memory
         : root.notice.kind == "slow" ? Icons.gauge
         : root.notice.kind == "ready" ? Icons.check-circle
+        : root.notice.kind == "load" ? Icons.warning-circle
         : Icons.wifi-slash;
 
     border-radius: 9px * Theme.scale;
@@ -305,6 +321,7 @@ export component DesktopInlineNotice inherits Rectangle {
 
             HorizontalLayout {
                 horizontal-stretch: 1;
+                min-width: 0px;
                 spacing: 8px * Theme.scale;
                 alignment: start;
 
@@ -1012,7 +1029,7 @@ export component ModelsTab inherits Rectangle {
             vertical-stretch: 1;
 
             VerticalLayout {
-                padding-right: 4px;
+                padding-right: 0px;
                 spacing: 10px * Theme.scale;
                 alignment: start;
 
@@ -1092,7 +1109,7 @@ export component ModelsTab inherits Rectangle {
                             HorizontalLayout {
                                 alignment: space-between;
                                 Text {
-                                    text: "Writing Script";
+                                    text: "Writing script";
                                     font-size: Theme.font-size-base;
                                     font-weight: 500;
                                     color: Theme.text;
@@ -1162,16 +1179,21 @@ export component ModelsTab inherits Rectangle {
                         spacing: 6px * Theme.scale;
 
                         Text {
-                            text: "Model Quality";
+                            text: "Model quality";
                             font-size: Theme.font-size-base;
                             font-weight: 500;
                             color: Theme.text;
                         }
 
-                        if root.width >= 760px : HorizontalLayout {
+                        if root.width >= 760px : speech-cards-row := HorizontalLayout {
                             spacing: 8px * Theme.scale;
 
                             for card in root.speech-quality-cards : DesktopQualityTile {
+                                width: root.speech-quality-cards.length > 1
+                                    ? (speech-cards-row.width
+                                        - 8px * Theme.scale * (root.speech-quality-cards.length - 1))
+                                        / root.speech-quality-cards.length
+                                    : speech-cards-row.width;
                                 card: card;
                                 choose-clicked(qid) => { root.choose-speech-quality(qid); }
                                 download-clicked(mk) => { root.download-model(mk); }

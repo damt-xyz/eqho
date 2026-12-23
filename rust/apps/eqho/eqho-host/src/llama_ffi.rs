@@ -6,12 +6,15 @@
 
 use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::fmt;
-use std::path::Path;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::ptr::{null, null_mut};
+use std::sync::Mutex;
 
 use libloading::{Library, Symbol};
 
 use crate::error::HostError;
+use crate::ggml_devices::{GgmlDevice, select_best_gpu};
 
 type LlamaToken = i32;
 type LlamaPos = i32;
@@ -126,7 +129,62 @@ struct LlamaSamplerChainParams {
     no_perf: bool,
 }
 
-unsafe extern "C" fn silent_llama_log(_level: c_int, _text: *const c_char, _user_data: *mut c_void) {}
+const GGML_LOG_LEVEL_ERROR: c_int = 4;
+const GGML_LOG_LEVEL_CONT: c_int = 5;
+const LLAMA_SPLIT_MODE_NONE: c_int = 0;
+const MAX_LOGGED_ERROR_BYTES: usize = 600;
+/// Trailing prefix tokens decoded with each phrase instead of being cached.
+const PREFIX_BOUNDARY_TOKENS: usize = 4;
+
+/// Errors logged by llama.cpp / ggml since the last [`take_llama_errors`] call.
+struct LlamaErrorLog {
+    text: String,
+    /// Whether the previous message was an error, so its `CONT` continuations are kept too.
+    in_error: bool,
+}
+
+static LLAMA_ERRORS: Mutex<LlamaErrorLog> = Mutex::new(LlamaErrorLog {
+    text: String::new(),
+    in_error: false,
+});
+
+/// Keep errors (stderr + [`LLAMA_ERRORS`]) and drop info chatter. Never writes to stdout, which is
+/// reserved for IPC JSON, and never panics, since unwinding out of a C callback aborts.
+unsafe extern "C" fn llama_error_log(level: c_int, text: *const c_char, _user_data: *mut c_void) {
+    if text.is_null() {
+        return;
+    }
+    let mut log = LLAMA_ERRORS.lock().unwrap_or_else(|e| e.into_inner());
+    if level != GGML_LOG_LEVEL_CONT {
+        log.in_error = level == GGML_LOG_LEVEL_ERROR;
+    }
+    if !log.in_error {
+        return;
+    }
+    // SAFETY: llama.cpp passes a NUL-terminated string valid for the duration of the callback.
+    let msg = unsafe { CStr::from_ptr(text) }.to_string_lossy();
+    let _ = std::io::stderr().write_all(msg.as_bytes());
+    if log.text.len() < MAX_LOGGED_ERROR_BYTES {
+        log.text.push_str(&msg);
+    }
+}
+
+/// Drain captured llama.cpp errors as one line, or `fallback` when nothing was logged.
+fn take_llama_errors(fallback: &str) -> String {
+    let mut log = LLAMA_ERRORS.lock().unwrap_or_else(|e| e.into_inner());
+    let text = std::mem::take(&mut log.text);
+    let joined = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect::<Vec<_>>()
+        .join("; ");
+    if joined.is_empty() {
+        fallback.to_owned()
+    } else {
+        format!("{fallback}: {joined}")
+    }
+}
 
 struct LlamaSymbols {
     _lib: Library,
@@ -159,6 +217,8 @@ struct LlamaSymbols {
         unsafe extern "C" fn(*const LlamaVocab, LlamaToken, *mut c_char, i32, i32, bool) -> i32,
     llama_get_memory: unsafe extern "C" fn(*const LlamaContext) -> *mut LlamaMemory,
     llama_memory_clear: unsafe extern "C" fn(*mut LlamaMemory, bool),
+    llama_memory_seq_rm:
+        unsafe extern "C" fn(*mut LlamaMemory, LlamaSeqId, LlamaPos, LlamaPos) -> bool,
     llama_batch_ext_init: unsafe extern "C" fn(*mut LlamaContext) -> *mut LlamaBatchExt,
     llama_batch_ext_free: unsafe extern "C" fn(*mut LlamaBatchExt),
     llama_batch_ext_clear: unsafe extern "C" fn(*mut LlamaBatchExt),
@@ -278,7 +338,68 @@ fn preload_ggml_base(dll_dir: &Path) -> Option<Library> {
     }
 }
 
-fn load_ggml_dynamic_backends(dll_dir: &Path) -> Option<Library> {
+fn open_backend_library(path: &Path) -> Option<Library> {
+    #[cfg(windows)]
+    {
+        load_windows_dll_from_dir(path).ok()
+    }
+    #[cfg(not(windows))]
+    {
+        // SAFETY: Loading a co-located ggml backend module from `llm_dll_dir`.
+        unsafe { Library::new(path) }.ok()
+    }
+}
+
+/// Find the `ggml-cpu*` variant with the highest `ggml_backend_score` for this CPU, exactly like
+/// `ggml_backend_load_best("cpu")`, falling back to a single unscored `ggml-cpu` module.
+fn find_best_cpu_backend(dll_dir: &Path) -> Option<PathBuf> {
+    let mut best: Option<(c_int, PathBuf)> = None;
+    let mut unscored: Option<PathBuf> = None;
+    for path in std::fs::read_dir(dll_dir).ok()?.flatten().map(|e| e.path()) {
+        let name = path.file_name()?.to_string_lossy().into_owned();
+        let stem = name.strip_prefix("lib").unwrap_or(&name);
+        if !stem.starts_with("ggml-cpu") || !(name.ends_with(".dll") || name.ends_with(".so")) {
+            continue;
+        }
+        let Some(lib) = open_backend_library(&path) else {
+            continue;
+        };
+        // SAFETY: `ggml_backend_score(void)` is exported by every CPU variant.
+        match unsafe { lib.get::<unsafe extern "C" fn() -> c_int>(b"ggml_backend_score\0") } {
+            Ok(score_fn) => {
+                // SAFETY: Pure CPUID query without arguments.
+                let score = unsafe { score_fn() };
+                if score > 0 && best.as_ref().is_none_or(|(b, _)| score > *b) {
+                    best = Some((score, path));
+                }
+            }
+            Err(_) => unscored = Some(path),
+        }
+    }
+    best.map(|(_, p)| p).or(unscored)
+}
+
+/// Register only the CPU backend, so CPU mode never loads or initializes a GPU driver.
+/// Returns `false` when the caller must fall back to loading every backend.
+fn load_cpu_backend_only(ggml_lib: &Library, dll_dir: &Path) -> bool {
+    let Some(path) = find_best_cpu_backend(dll_dir) else {
+        return false;
+    };
+    let path = strip_verbatim_prefix(&path.to_string_lossy());
+    let Ok(c_path) = CString::new(path) else {
+        return false;
+    };
+    // SAFETY: `ggml_backend_reg_t ggml_backend_load(const char *)` matches `ggml-backend.h`.
+    let Ok(load) = (unsafe {
+        ggml_lib.get::<unsafe extern "C" fn(*const c_char) -> *mut c_void>(b"ggml_backend_load\0")
+    }) else {
+        return false;
+    };
+    // SAFETY: `c_path` is a valid NUL-terminated path to a backend module.
+    !unsafe { load(c_path.as_ptr()) }.is_null()
+}
+
+fn load_ggml_dynamic_backends(dll_dir: &Path, use_gpu: bool) -> Option<Library> {
     let abs_dir = std::fs::canonicalize(dll_dir).unwrap_or_else(|_| dll_dir.to_path_buf());
     #[cfg(windows)]
     let ggml_lib = {
@@ -297,6 +418,10 @@ fn load_ggml_dynamic_backends(dll_dir: &Path) -> Option<Library> {
         let ggml_path = find_first_existing(&abs_dir, candidates)?;
         open_unix_global(&ggml_path)?
     };
+
+    if !use_gpu && load_cpu_backend_only(&ggml_lib, &abs_dir) {
+        return Some(ggml_lib);
+    }
 
     let dir_str = normalize_dir(dll_dir);
     if let Ok(dir_cstr) = CString::new(dir_str.as_bytes()) {
@@ -345,13 +470,13 @@ fn add_windows_dll_dir(dll_dir: &Path) {
 }
 
 impl LlamaSymbols {
-    fn load(dll_dir: &Path) -> Result<Self, HostError> {
+    fn load(dll_dir: &Path, use_gpu: bool) -> Result<Self, HostError> {
         #[cfg(windows)]
         add_windows_dll_dir(dll_dir);
 
         let omp_lib = preload_omp_runtime(dll_dir);
         let ggml_base_lib = preload_ggml_base(dll_dir);
-        let ggml_lib = load_ggml_dynamic_backends(dll_dir);
+        let ggml_lib = load_ggml_dynamic_backends(dll_dir, use_gpu);
 
         #[cfg(windows)]
         let lib_path = dll_dir.join("llama.dll");
@@ -367,8 +492,8 @@ impl LlamaSymbols {
         };
 
         if !lib_path.is_file() {
-            return Err(HostError::InitModelFailed(format!(
-                "llama runtime library not found at {}",
+            return Err(HostError::LlamaFailed(format!(
+                "runtime library not found at {}",
                 lib_path.display()
             )));
         }
@@ -403,6 +528,7 @@ impl LlamaSymbols {
                 llama_token_to_piece: load_sym(&lib, "llama_token_to_piece")?,
                 llama_get_memory: load_sym(&lib, "llama_get_memory")?,
                 llama_memory_clear: load_sym(&lib, "llama_memory_clear")?,
+                llama_memory_seq_rm: load_sym(&lib, "llama_memory_seq_rm")?,
                 llama_batch_ext_init: load_sym(&lib, "llama_batch_ext_init")?,
                 llama_batch_ext_free: load_sym(&lib, "llama_batch_ext_free")?,
                 llama_batch_ext_clear: load_sym(&lib, "llama_batch_ext_clear")?,
@@ -435,6 +561,29 @@ impl LlamaSymbols {
     }
 }
 
+impl LlamaSymbols {
+    /// Install the error logger and initialize llama.cpp once per process.
+    fn init_runtime(&self) {
+        // SAFETY: Valid C callback with null user_data.
+        unsafe {
+            (self.llama_log_set)(Some(llama_error_log), null_mut());
+            (self.llama_backend_init)();
+        }
+    }
+
+    fn version(&self) -> String {
+        // SAFETY: `llama_version` returns null or a static NUL-terminated string.
+        unsafe {
+            let ptr = (self.llama_version)();
+            if ptr.is_null() {
+                "llama.cpp".to_owned()
+            } else {
+                CStr::from_ptr(ptr).to_string_lossy().into_owned()
+            }
+        }
+    }
+}
+
 /// Owned `llama.cpp` model + context + reusable batch & deterministic proofreading sampler.
 pub struct LlamaEngine {
     syms: LlamaSymbols,
@@ -444,7 +593,41 @@ pub struct LlamaEngine {
     batch: *mut LlamaBatchExt,
     sampler: *mut LlamaSampler,
     version: String,
+    device_name: String,
+    on_gpu: bool,
     n_ctx: u32,
+    /// Fixed instruction tokens held at the start of KV memory, at positions `0..len`.
+    cached_prefix: Vec<LlamaToken>,
+}
+
+/// Number of leading tokens `prefix` and `prompt` share. Always leaves at least one prompt token
+/// to decode, since sampling needs fresh logits for the last one.
+fn shared_prefix_len(prefix: &[LlamaToken], prompt: &[LlamaToken]) -> usize {
+    prefix
+        .iter()
+        .zip(prompt)
+        .take_while(|(a, b)| a == b)
+        .count()
+        .min(prompt.len().saturating_sub(1))
+}
+
+/// Smallest valid GGUF v3: no tensors, only `general.architecture = "llama"`.
+fn header_only_gguf() -> Vec<u8> {
+    const GGUF_TYPE_STRING: u32 = 8;
+    let mut out = Vec::with_capacity(4096);
+    out.extend_from_slice(b"GGUF");
+    out.extend_from_slice(&3u32.to_le_bytes());
+    out.extend_from_slice(&0u64.to_le_bytes()); // tensor count
+    out.extend_from_slice(&1u64.to_le_bytes()); // metadata count
+    for (i, text) in ["general.architecture", "llama"].into_iter().enumerate() {
+        if i == 1 {
+            out.extend_from_slice(&GGUF_TYPE_STRING.to_le_bytes());
+        }
+        out.extend_from_slice(&(text.len() as u64).to_le_bytes());
+        out.extend_from_slice(text.as_bytes());
+    }
+    out.resize(4096, 0);
+    out
 }
 
 impl fmt::Debug for LlamaEngine {
@@ -489,25 +672,27 @@ impl LlamaEngine {
         threads: u32,
         n_ctx: u32,
     ) -> Result<Self, HostError> {
-        let syms = LlamaSymbols::load(llm_dll_dir)?;
+        let syms = LlamaSymbols::load(llm_dll_dir, use_gpu)?;
+        syms.init_runtime();
+        let version = syms.version();
 
-        // Silence all llama.cpp stdout/stderr logging so IPC stdout stays 100% pure JSON.
-        // SAFETY: Valid C callback with null user_data.
-        unsafe {
-            (syms.llama_log_set)(Some(silent_llama_log), null_mut());
-            (syms.llama_backend_init)();
-        }
-
-        let version = {
-            // SAFETY: `llama_version` returns a static null-terminated UTF-8 string.
-            let ptr = unsafe { (syms.llama_version)() };
-            if ptr.is_null() {
-                "llama.cpp".to_owned()
-            } else {
-                // SAFETY: Valid static C string.
-                unsafe { CStr::from_ptr(ptr) }.to_string_lossy().into_owned()
-            }
+        // Pin one device: the best GPU, or none. Leaving `devices` null lets llama.cpp spread
+        // layers over every GPU it finds.
+        let gpu = if use_gpu {
+            select_best_gpu(syms._ggml_lib.as_ref(), syms._ggml_base_lib.as_ref())
+        } else {
+            None
         };
+        let device_name = gpu
+            .as_ref()
+            .map_or_else(|| "CPU".to_owned(), |g| g.description.clone());
+        eprintln!("eqho-proofread: device = {device_name}");
+        let on_gpu = gpu.is_some();
+        // NULL-terminated `ggml_backend_dev_t` list; an empty list disables offload.
+        let mut devices: [GgmlDevice; 2] = [
+            gpu.as_ref().map_or(null_mut(), |g| g.device),
+            null_mut(),
+        ];
 
         let model_str = strip_verbatim_prefix(&model_path.to_string_lossy());
         let c_model = CString::new(model_str.as_bytes())?;
@@ -515,13 +700,16 @@ impl LlamaEngine {
         // SAFETY: Obtaining default params from `libllama`, setting GPU offload layers, loading GGUF.
         let model = unsafe {
             let mut mparams = (syms.llama_model_default_params)();
-            mparams.n_gpu_layers = if use_gpu { -1 } else { 0 };
+            mparams.n_gpu_layers = if on_gpu { -1 } else { 0 };
+            mparams.split_mode = LLAMA_SPLIT_MODE_NONE;
+            mparams.main_gpu = 0;
+            // `devices` outlives this call; llama.cpp copies the handles while loading.
+            mparams.devices = devices.as_mut_ptr();
             (syms.llama_model_load_from_file)(c_model.as_ptr(), mparams)
         };
         if model.is_null() {
-            return Err(HostError::InitModelFailed(format!(
-                "llama_model_load_from_file failed for {}",
-                model_path.display()
+            return Err(HostError::LlamaFailed(take_llama_errors(
+                "could not load the model file",
             )));
         }
 
@@ -536,15 +724,16 @@ impl LlamaEngine {
             cparams.n_threads = n_threads;
             cparams.n_threads_batch = n_threads;
             cparams.no_perf = true;
-            cparams.offload_kqv = use_gpu;
+            cparams.offload_kqv = on_gpu;
+            cparams.op_offload = on_gpu;
             (syms.llama_init_from_model)(model, cparams)
         };
         if ctx.is_null() {
             // SAFETY: Cleaning up `model` on context allocation failure.
             unsafe { (syms.llama_model_free)(model) };
-            return Err(HostError::InitModelFailed(
-                "llama_init_from_model failed (out of memory)".into(),
-            ));
+            return Err(HostError::LlamaFailed(take_llama_errors(
+                "could not create a context (out of memory)",
+            )));
         }
 
         // SAFETY: Querying vocab, allocating reusable extended batch, and building deterministic
@@ -575,9 +764,9 @@ impl LlamaEngine {
                 (syms.llama_free)(ctx);
                 (syms.llama_model_free)(model);
             }
-            return Err(HostError::InitModelFailed(
-                "failed to initialize llama.cpp vocab/batch/sampler".into(),
-            ));
+            return Err(HostError::LlamaFailed(take_llama_errors(
+                "could not initialize vocab, batch or sampler",
+            )));
         }
 
         Ok(Self {
@@ -588,8 +777,58 @@ impl LlamaEngine {
             batch,
             sampler,
             version,
+            device_name,
+            on_gpu,
             n_ctx: ctx_size,
+            cached_prefix: Vec::new(),
         })
+    }
+
+    /// Check that the llama.cpp runtime loads and can open a model file, without real weights.
+    /// Returns `(version, device_name)`.
+    ///
+    /// Opening even a header-only GGUF exercises `ggml_fopen` in `ggml-base` followed by file
+    /// access in `llama`. When those DLLs carry separate static C runtimes, Windows kills the
+    /// process there (`0xC0000409`), so run this in the isolated child process.
+    pub fn probe(llm_dll_dir: &Path, scratch_file: &Path) -> Result<(String, String), HostError> {
+        let syms = LlamaSymbols::load(llm_dll_dir, true)?;
+        syms.init_runtime();
+        let device = select_best_gpu(syms._ggml_lib.as_ref(), syms._ggml_base_lib.as_ref())
+            .map_or_else(|| "CPU".to_owned(), |g| g.description);
+
+        std::fs::write(scratch_file, header_only_gguf())?;
+        let c_path = CString::new(strip_verbatim_prefix(&scratch_file.to_string_lossy()))?;
+        // SAFETY: Default params with a valid path. Loading fails cleanly on missing metadata.
+        let model = unsafe {
+            let mut mparams = (syms.llama_model_default_params)();
+            mparams.n_gpu_layers = 0;
+            (syms.llama_model_load_from_file)(c_path.as_ptr(), mparams)
+        };
+        let _ = std::fs::remove_file(scratch_file);
+        if !model.is_null() {
+            // SAFETY: Freeing the model returned above.
+            unsafe { (syms.llama_model_free)(model) };
+        }
+        let outcome = take_llama_errors("");
+        // The file was opened and parsed once llama.cpp complains about hyperparameters.
+        if model.is_null() && !outcome.contains("hyperparameters") {
+            return Err(HostError::LlamaFailed(format!(
+                "runtime could not open a model file{outcome}"
+            )));
+        }
+        Ok((syms.version(), device))
+    }
+
+    /// Adapter running the model, or `"CPU"`.
+    #[must_use]
+    pub fn device_name(&self) -> &str {
+        &self.device_name
+    }
+
+    /// `false` when GPU was requested but no usable GPU backend was found.
+    #[must_use]
+    pub fn on_gpu(&self) -> bool {
+        self.on_gpu
     }
 
     #[must_use]
@@ -597,74 +836,52 @@ impl LlamaEngine {
         &self.version
     }
 
-    /// Generate a deterministic completion for `prompt`, stopping early on EOG tokens or any
-    /// string in `stop_sequences`.
-    pub fn complete(
-        &mut self,
-        prompt: &str,
-        max_tokens: u32,
-        stop_sequences: &[&str],
-    ) -> Result<String, HostError> {
-        let prompt_bytes = prompt.as_bytes();
-        let prompt_len_i32 = i32::try_from(prompt_bytes.len())
+    /// Tokenize `text`, parsing special tokens.
+    fn tokenize(&self, text: &str) -> Result<Vec<LlamaToken>, HostError> {
+        let bytes = text.as_bytes();
+        let len = i32::try_from(bytes.len())
             .map_err(|_| HostError::InvalidFrame("prompt exceeds i32 length".into()))?;
-
-        // 1. Tokenize prompt (two-pass sizing via negative return value).
-        // SAFETY: Passing valid `vocab` and `prompt_bytes`.
-        let needed = unsafe {
-            (self.syms.llama_tokenize)(
-                self.vocab,
-                prompt_bytes.as_ptr().cast::<c_char>(),
-                prompt_len_i32,
-                null_mut(),
-                0,
-                true,
-                true,
-            )
+        let call = |out: *mut LlamaToken, capacity: i32| {
+            // SAFETY: Valid `vocab` and `bytes`; `out` holds `capacity` tokens (or is null for 0).
+            unsafe {
+                (self.syms.llama_tokenize)(
+                    self.vocab,
+                    bytes.as_ptr().cast::<c_char>(),
+                    len,
+                    out,
+                    capacity,
+                    true,
+                    true,
+                )
+            }
         };
-        let n_prompt = if needed < 0 {
-            (-needed) as usize
-        } else {
-            needed as usize
-        };
-        if n_prompt == 0 || n_prompt + 16 >= self.n_ctx as usize {
+        // The first call reports the needed size as a negative count.
+        let needed = call(null_mut(), 0).unsigned_abs() as usize;
+        if needed == 0 || needed + 16 >= self.n_ctx as usize {
             return Err(HostError::InvalidFrame(format!(
-                "prompt token count ({n_prompt}) exceeds context limit ({})",
+                "prompt token count ({needed}) exceeds context limit ({})",
                 self.n_ctx
             )));
         }
-
-        let mut tokens = vec![0 as LlamaToken; n_prompt];
-        // SAFETY: `tokens` has exact capacity `n_prompt`.
-        let written = unsafe {
-            (self.syms.llama_tokenize)(
-                self.vocab,
-                prompt_bytes.as_ptr().cast::<c_char>(),
-                prompt_len_i32,
-                tokens.as_mut_ptr(),
-                n_prompt as i32,
-                true,
-                true,
-            )
-        };
+        let mut tokens = vec![0 as LlamaToken; needed];
+        let written = call(tokens.as_mut_ptr(), needed as i32);
         if written <= 0 {
             return Err(HostError::InferenceFailed(written));
         }
         tokens.truncate(written as usize);
+        Ok(tokens)
+    }
 
-        // 2. Clear KV memory & reset sampler for a fresh stateless dictation cleanup.
-        // SAFETY: Valid `ctx` and `sampler`.
-        unsafe {
-            let mem = (self.syms.llama_get_memory)(self.ctx);
-            if !mem.is_null() {
-                (self.syms.llama_memory_clear)(mem, true);
-            }
-            (self.syms.llama_sampler_reset)(self.sampler);
-        }
-
-        // 3. Prefill prompt tokens in chunks <= 512.
-        let mut cur_pos: LlamaPos = 0;
-        let total_prompt = tokens.len();
+    /// Decode `tokens` starting at KV position `start`, computing logits for the last one only
+    /// when `want_logits` is set.
+    fn decode(
+        &mut self,
+        tokens: &[LlamaToken],
+        start: usize,
+        want_logits: bool,
+    ) -> Result<(), HostError> {
+        let end = start + tokens.len();
+        let mut next = start;
         for chunk in tokens.chunks(512) {
             // SAFETY: Valid `batch` and `ctx`.
             unsafe {
@@ -674,11 +891,11 @@ impl LlamaEngine {
                     if idx < 0 {
                         return Err(HostError::InferenceFailed(idx));
                     }
-                    let pos = cur_pos;
+                    let pos = next as LlamaPos;
                     (self.syms.llama_batch_ext_set_pos)(self.batch, idx, &pos);
-                    let is_last = (cur_pos as usize + 1) == total_prompt;
-                    (self.syms.llama_batch_ext_set_output_logits)(self.batch, idx, is_last);
-                    cur_pos += 1;
+                    next += 1;
+                    let output = want_logits && next == end;
+                    (self.syms.llama_batch_ext_set_output_logits)(self.batch, idx, output);
                 }
                 let rc = (self.syms.llama_process)(self.ctx, LLAMA_PROCESS_TYPE_DECODE, self.batch);
                 if rc != 0 {
@@ -686,15 +903,76 @@ impl LlamaEngine {
                 }
             }
         }
+        Ok(())
+    }
 
-        // 4. Autoregressive decode loop until EOG, stop sequence, or `max_tokens`.
+    /// Bring KV memory to exactly `prefix`, reusing it when it is already there.
+    fn load_prefix(&mut self, prefix: &[LlamaToken]) -> Result<(), HostError> {
+        // Trust the cache again only once everything below has succeeded.
+        let cached = std::mem::take(&mut self.cached_prefix);
+        // SAFETY: Valid `ctx`; removes positions `prefix.len()..` of sequence 0, or everything.
+        let kept = unsafe {
+            let mem = (self.syms.llama_get_memory)(self.ctx);
+            if mem.is_null() {
+                false
+            } else if cached == prefix
+                && !prefix.is_empty()
+                && (self.syms.llama_memory_seq_rm)(mem, 0, prefix.len() as LlamaPos, -1)
+            {
+                true
+            } else {
+                (self.syms.llama_memory_clear)(mem, true);
+                false
+            }
+        };
+        if !kept {
+            self.decode(prefix, 0, false)?;
+        }
+        self.cached_prefix = prefix.to_vec();
+        Ok(())
+    }
+
+    /// Generate a deterministic completion for `prompt`, stopping early on EOG tokens or any
+    /// string in `stop_sequences`.
+    ///
+    /// The first `fixed_prefix_bytes` bytes of `prompt` (instructions and examples) stay in KV
+    /// memory between calls, because re-reading them is most of the work for a short phrase. The
+    /// prompt is always decoded in the same two parts, so the output depends only on `prompt` and
+    /// never on earlier calls.
+    pub fn complete(
+        &mut self,
+        prompt: &str,
+        fixed_prefix_bytes: usize,
+        max_tokens: u32,
+        stop_sequences: &[&str],
+    ) -> Result<String, HostError> {
+        let tokens = self.tokenize(prompt)?;
+        let n_prefix = match prompt.get(..fixed_prefix_bytes) {
+            Some(prefix) if !prefix.is_empty() => {
+                // The last prefix token can merge with the text after it (`>` + `i` = `>i`), which
+                // would move the boundary from phrase to phrase, so stop a few tokens earlier.
+                let mut fixed = self.tokenize(prefix)?;
+                fixed.truncate(fixed.len().saturating_sub(PREFIX_BOUNDARY_TOKENS));
+                shared_prefix_len(&fixed, &tokens)
+            }
+            _ => 0,
+        };
+        let (prefix, rest) = tokens.split_at(n_prefix);
+
+        // SAFETY: Valid `sampler`.
+        unsafe { (self.syms.llama_sampler_reset)(self.sampler) };
+        self.load_prefix(prefix)?;
+        self.decode(rest, n_prefix, true)?;
+        let first_pos = tokens.len() as LlamaPos;
+
+        // Autoregressive decode loop until EOG, stop sequence, or `max_tokens`.
         let budget = max_tokens
-            .min(self.n_ctx.saturating_sub(cur_pos as u32 + 4))
+            .min(self.n_ctx.saturating_sub(first_pos as u32 + 4))
             .max(1);
         let mut out_bytes: Vec<u8> = Vec::with_capacity((budget as usize) * 5);
         let mut piece_buf = [0u8; 256];
 
-        for _ in 0..budget {
+        for cur_pos in (first_pos..).take(budget as usize) {
             // SAFETY: Sampling from last computed logits in `ctx`.
             let next_tok = unsafe { (self.syms.llama_sampler_sample)(self.sampler, self.ctx, -1) };
             // SAFETY: Checking end-of-generation marker (`EOS`, `EOT`, `<|im_end|>`).
@@ -735,7 +1013,6 @@ impl LlamaEngine {
                 let pos = cur_pos;
                 (self.syms.llama_batch_ext_set_pos)(self.batch, idx, &pos);
                 (self.syms.llama_batch_ext_set_output_logits)(self.batch, idx, true);
-                cur_pos += 1;
                 let rc = (self.syms.llama_process)(self.ctx, LLAMA_PROCESS_TYPE_DECODE, self.batch);
                 if rc != 0 {
                     return Err(HostError::InferenceFailed(rc));
@@ -756,15 +1033,38 @@ mod tests {
     use std::mem::{align_of, size_of};
 
     #[test]
-    fn abi_struct_layouts_are_non_zero_and_aligned() {
-        assert!(size_of::<LlamaModelParams>() >= 64);
-        assert!(size_of::<LlamaContextParams>() >= 128);
+    fn abi_struct_layouts_match_llama_h() {
+        assert_eq!(size_of::<LlamaModelParams>(), 80);
+        assert_eq!(size_of::<LlamaContextParams>(), 176);
         assert_eq!(size_of::<LlamaSamplerChainParams>(), 1);
         assert_eq!(align_of::<LlamaModelParams>(), align_of::<*const c_void>());
         assert_eq!(
             align_of::<LlamaContextParams>(),
             align_of::<*const c_void>()
         );
+    }
+
+    #[test]
+    fn error_log_keeps_errors_and_their_continuations_only() {
+        let send = |level: c_int, text: &str| {
+            let c = CString::new(text).unwrap();
+            // SAFETY: Valid NUL-terminated string.
+            unsafe { llama_error_log(level, c.as_ptr(), null_mut()) };
+        };
+        send(2, "info chatter\n");
+        send(GGML_LOG_LEVEL_CONT, "more chatter\n");
+        send(GGML_LOG_LEVEL_ERROR, "bad ");
+        send(GGML_LOG_LEVEL_CONT, "tensor\n");
+        assert_eq!(take_llama_errors("load failed"), "load failed: bad tensor");
+        assert_eq!(take_llama_errors("load failed"), "load failed");
+    }
+
+    #[test]
+    fn shared_prefix_always_leaves_a_token_to_decode() {
+        assert_eq!(shared_prefix_len(&[], &[1, 2, 3]), 0);
+        assert_eq!(shared_prefix_len(&[1, 2, 9], &[1, 2, 3]), 2);
+        assert_eq!(shared_prefix_len(&[1, 2, 3], &[1, 2, 3]), 2);
+        assert_eq!(shared_prefix_len(&[7], &[1]), 0);
     }
 
     /// Optional live real-weight smoke test using local `libllama.so` + Qwen3 GGUF models
@@ -830,7 +1130,12 @@ mod tests {
                 );
                 let ts = std::time::Instant::now();
                 let out = eng
-                    .complete(&prompt, 192, eqho_core::proofread::PROOFREAD_STOP_SEQUENCES)
+                    .complete(
+                        &prompt,
+                        eqho_core::proofread::fixed_prompt_prefix_len(&prompt),
+                        192,
+                        eqho_core::proofread::PROOFREAD_STOP_SEQUENCES,
+                    )
                     .expect("complete");
                 let ms = ts.elapsed().as_millis();
                 let sanitized = eqho_core::proofread::sanitize_proofread_output(raw, &out);

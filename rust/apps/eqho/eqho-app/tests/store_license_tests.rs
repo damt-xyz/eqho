@@ -667,6 +667,7 @@ impl SpeechBackend for NoopSpeech {
         _language: &str,
         _beam_size: u32,
         _initial_prompt: &str,
+        _detect_language: bool,
     ) -> Result<Vec<HostSegment>, ModelHostError> {
         Ok(Vec::new())
     }

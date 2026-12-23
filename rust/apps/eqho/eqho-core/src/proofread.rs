@@ -165,6 +165,14 @@ pub fn build_proofread_prompt(
     )
 }
 
+/// Byte length of the part of a proofread prompt that is identical for every phrase: everything
+/// up to and including the last `<transcript>` tag.
+#[must_use]
+pub fn fixed_prompt_prefix_len(prompt: &str) -> usize {
+    const TAG: &str = "<transcript>";
+    prompt.rfind(TAG).map_or(0, |at| at + TAG.len())
+}
+
 /// Deterministically collapse accidental immediate word stutters like `"Let's Let's"`,
 /// `"the the"`, or `"I I"` while preserving intentional repeated words (`"had had"`, `"that that"`,
 /// `"very very"`, `"bye bye"`, `"ha ha"`) and preserving punctuation on the second token.
@@ -692,5 +700,16 @@ mod tests {
         assert!(uchunks.len() >= 9);
         assert!(uchunks.iter().all(|c| c.chars().count() <= 200));
         assert_eq!(uchunks.join(" "), unpunctuated.trim());
+    }
+
+    #[test]
+    fn fixed_prompt_prefix_is_shared_by_every_phrase() {
+        let build = |text| build_proofread_prompt(text, "light", "en", "Eqho", "qwen3-1.7b");
+        let (a, b) = (build("first phrase"), build("something else entirely"));
+        let len = fixed_prompt_prefix_len(&a);
+        assert!(len > 500, "instructions and examples belong to the prefix, got {len}");
+        assert_eq!(a[..len], b[..len]);
+        assert!(a[len..].starts_with("first phrase"));
+        assert_eq!(fixed_prompt_prefix_len("no tag"), 0);
     }
 }
