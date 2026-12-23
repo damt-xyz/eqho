@@ -135,9 +135,11 @@ class UniFfiEqhoEngine(
         voiceCommands: Boolean,
         replacements: Map<String, String>
     ): String = ffiFormatTranscript(
-        rawText = rawText,
+        // SpokenCleanup knows every language; the shared core only knows English fillers, and it
+        // takes "mm" out of "5 mm".
+        rawText = if (removeFillers) SpokenCleanup.clean(rawText, language) else rawText,
         language = language,
-        removeFillers = removeFillers,
+        removeFillers = false,
         voiceCommands = voiceCommands,
         replacements = replacements
     )
@@ -287,12 +289,12 @@ class UniFfiEqhoEngine(
                 samples = samples.asList(),
                 language = language,
                 initialPrompt = initialPrompt,
-                removeFillers = removeFillers,
+                removeFillers = false,
                 voiceCommands = voiceCommands
             )
             Result.success(
                 TranscriptResult(
-                    text = out.formattedText,
+                    text = if (removeFillers) SpokenCleanup.clean(out.formattedText, language) else out.formattedText,
                     durationMs = out.durationMs.toLong(),
                     language = language
                 )
@@ -313,12 +315,12 @@ class UniFfiEqhoEngine(
                 pcm16LeBytes = pcm16Le,
                 language = language,
                 initialPrompt = initialPrompt,
-                removeFillers = removeFillers,
+                removeFillers = false,
                 voiceCommands = voiceCommands
             )
             Result.success(
                 TranscriptResult(
-                    text = out.formattedText,
+                    text = if (removeFillers) SpokenCleanup.clean(out.formattedText, language) else out.formattedText,
                     durationMs = out.durationMs.toLong(),
                     language = language
                 )

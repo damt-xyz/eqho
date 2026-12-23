@@ -893,7 +893,7 @@ private fun DictationSection(
     SettingsCard {
         SettingsRow(
             title = "Remove filler words",
-            helper = "Drops \"um\" and \"uh\"",
+            helper = "Drops \"um\", \"uh\" and doubled words",
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.removeFillers,

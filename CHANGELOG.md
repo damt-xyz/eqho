@@ -1,5 +1,10 @@
 # Changelog
 
+## Android 0.2.0 (45) — 2026-12-23
+
+- "Remove filler words" now works in all 16 languages. It takes out hesitation sounds such as "um", "ähm", "euh" or "эм", and small words said twice by accident, such as "the the". It was English only before.
+- With the switch on, "5 mm", "the ER" and "uh-huh" are no longer damaged.
+
 ## Android 0.2.0 (44) — 2026-12-23
 
 - The voice note step in the setup guide now shows how it works from another app: hold a voice note in a chat, tap Share, choose Eqho and read the text.
