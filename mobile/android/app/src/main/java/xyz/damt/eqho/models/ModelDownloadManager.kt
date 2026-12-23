@@ -140,6 +140,26 @@ class ModelDownloadManager(
         return models.filter { isModelInstalled(it) }
     }
 
+    /** The installed models by key, straight from disk: known before [observeDownloads] answers. */
+    fun installedStates(models: List<MobileModelInfo>): Map<String, ModelDownloadProgress> =
+        installedModels(models).associate { it.key to installedState(it) }
+
+    private fun installedState(model: MobileModelInfo): ModelDownloadProgress {
+        // Never resolve onnx models through the empty ggmlFilename.
+        val size = if (model.isOnnxModel) {
+            SherpaModelFiles.installedBytes(onnxModelDir(context, model.key))
+        } else {
+            resolvedModelFile(context, model.ggmlFilename).length()
+        }
+        return ModelDownloadProgress(
+            modelKey = model.key,
+            status = ModelDownloadStatus.INSTALLED,
+            progressPercent = 100,
+            downloadedBytes = size,
+            totalBytes = size
+        )
+    }
+
     fun totalOfflineStorageBytes(): Long {
         val dir = modelsDir(context)
         val whisperBytes = if (!dir.exists() || !dir.isDirectory) 0L
@@ -192,21 +212,7 @@ class ModelDownloadManager(
                             status = ModelDownloadStatus.QUEUED
                         )
                     }
-                    installed -> {
-                        // Never resolve onnx models through the empty ggmlFilename.
-                        val size = if (model.isOnnxModel) {
-                            SherpaModelFiles.installedBytes(onnxModelDir(context, model.key))
-                        } else {
-                            resolvedModelFile(context, model.ggmlFilename).length()
-                        }
-                        ModelDownloadProgress(
-                            modelKey = model.key,
-                            status = ModelDownloadStatus.INSTALLED,
-                            progressPercent = 100,
-                            downloadedBytes = size,
-                            totalBytes = size
-                        )
-                    }
+                    installed -> installedState(model)
                     matching != null && matching.state == WorkInfo.State.FAILED -> {
                         val err = matching.outputData.getString(ModelDownloadWorker.OUTPUT_ERROR)
                         ModelDownloadProgress(

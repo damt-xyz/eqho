@@ -272,8 +272,7 @@ private fun FloatingEqhoTile(
                 onDragEnd = onDragEnd
             ),
         shape = tileShape,
-        color = tileBg,
-        shadowElevation = 8.dp
+        color = tileBg
     ) {
         Box(
             modifier = Modifier.fillMaxSize(),
@@ -302,8 +301,7 @@ private fun FloatingBubbleMenu(
             .width(178.dp)
             .border(1.dp, colors.border, RoundedCornerShape(10.dp)),
         shape = RoundedCornerShape(10.dp),
-        color = colors.surface,
-        shadowElevation = 8.dp
+        color = colors.surface
     ) {
         Column(modifier = Modifier.padding(6.dp)) {
             Row(
@@ -508,7 +506,7 @@ private fun CompactFloatingDictationPill(
                 SetupRequirement.WEEKLY_QUOTA_REACHED -> "60m limit · Unlock" to onOpenUpgrade
             }
             CompactStatusActionPill(
-                dotColor = colors.warning,
+                dotColor = colors.accentLine,
                 label = label,
                 hapticsEnabled = hapticsEnabled,
                 onDragBy = onDragBy,
@@ -574,8 +572,7 @@ internal fun PillSideActionCircle(
                 .size(visualSize)
                 .border(1.dp, borderColor, CircleShape),
             shape = CircleShape,
-            color = background,
-            shadowElevation = 4.dp
+            color = background
         ) {
             Box(
                 modifier = Modifier.fillMaxSize(),
@@ -714,8 +711,7 @@ private fun CompactStatusActionPill(
                 .widthIn(min = 120.dp, max = 210.dp)
                 .border(1.dp, colors.border, capsuleShape),
             shape = capsuleShape,
-            color = colors.surface,
-            shadowElevation = 6.dp
+            color = colors.surface
         ) {
             Row(
                 modifier = Modifier.padding(start = 10.dp, end = 6.dp),

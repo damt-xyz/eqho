@@ -296,6 +296,10 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        // WorkManager answers a moment later; without this the first frames ask to download a
+        // model that is already there.
+        downloadStatesFlow.value = modelDownloadManager.installedStates(models)
+
         // Observe WorkManager model download transitions & storage usage
         lifecycleScope.launch {
             val previousStatuses = mutableMapOf<String, ModelDownloadStatus>()
