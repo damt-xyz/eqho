@@ -13,6 +13,7 @@ Date format: `YYYY-MM-DD`.
 ### Changed
 - **Faster dictation with small Whisper models:** `base`, `small` and `small.en` now process only as much audio as you spoke instead of a fixed 30 seconds. On an Intel UHD 620 laptop, English phrases with `small-q5` went from 6.9 s to 2.5 s (60 clips, word errors 6.7% to 7.1%), and `small.en` on the CPU from 14.0 s to 7.4 s (word errors unchanged). `medium.en`, `large` and `turbo` keep the full window because they lose accuracy without it.
 - **Faster AI Proofread:** The fixed instructions are processed once and reused, so later phrases on the CPU went from about 3.9 s to 0.9 s. The model also loads and warms up before the first phrase.
+- **Live delivery shows text sooner:** A phrase is delivered after a 0.75 s pause (was 1 s), or 0.5 s once you have spoken for 6 seconds. A short breath still does not split a sentence. When someone speaks without pausing, Eqho cuts at the quietest moment instead of mid-word.
 - **Interface polish:** Consistent sentence case, spacing and alignment on every tab, shorter help texts, and a trash icon for deleting history entries.
 
 ### Fixed

@@ -17,13 +17,21 @@ pub const SILENCE_THRESHOLD: f32 = 0.003;
 pub const VAD_THRESHOLD_MIN: f32 = 0.0009;
 pub const VAD_NOISE_MULTIPLIER: f32 = 3.5;
 pub const SILENCE_TIMEOUT_S: f64 = 1.2;
-/// Pause commit threshold used when Live delivery mode is active (~0.85 s) so short natural
-/// breaths stay within one sentence while clause endings still commit promptly.
-pub const LIVE_SILENCE_TIMEOUT_S: f64 = 0.85;
+/// Live delivery: pause that ends a short phrase. Fragments need context, so a brief breath must
+/// not end them.
+pub const LIVE_SILENCE_TIMEOUT_S: f64 = 0.75;
+/// Live delivery: pause that ends a phrase with at least `LIVE_LONG_PHRASE_S` of speech. Waiting
+/// longer mostly runs into `LIVE_MAX_PHRASE_S`, because fluent speakers rarely pause for longer.
+pub const LIVE_LONG_PHRASE_SILENCE_TIMEOUT_S: f64 = 0.5;
+pub const LIVE_LONG_PHRASE_S: f64 = 6.0;
 /// Soft pause commit threshold in Live mode after continuous speech exceeds this duration.
 pub const LIVE_SOFT_FLUSH_S: f64 = 7.5;
 /// Maximum continuous speech duration before forcing a Live delivery flush.
 pub const LIVE_MAX_PHRASE_S: f64 = 12.0;
+/// How far back a forced Live flush looks for a quiet moment to cut at, instead of mid-word.
+const LIVE_CUT_SEARCH_S: f64 = 3.0;
+/// Length of the quiet moment (50 ms).
+const LIVE_CUT_WINDOW_SAMPLES: usize = 800;
 pub const MIN_PHRASE_DURATION_S: f64 = 0.4;
 /// Shorter minimum duration accepted when flushing an active utterance on stop so a quick final
 /// 1-2 word ending spoken right before pressing the hotkey is not discarded.
@@ -361,9 +369,15 @@ impl PhraseSegmenter {
                 && buf_duration >= LIVE_SOFT_FLUSH_S
                 && rms < threshold * 1.15;
             if self.total_samples >= effective_max_samples || live_soft_dip {
+                let rest = if self.live_mode && !live_soft_dip {
+                    self.split_off_at_quietest()
+                } else {
+                    Vec::new()
+                };
                 if let Some(ev) = self.emit_phrase(threshold) {
                     events.push(ev);
                 }
+                self.resume_with(&rest);
                 return events;
             }
 
@@ -385,7 +399,10 @@ impl PhraseSegmenter {
             self.utterance_peak = self.utterance_peak.max(rms);
             self.silence_s += chunk_dur;
 
-            let silence_timeout = if self.live_mode {
+            let spoken_s = self.total_samples as f64 / SAMPLE_RATE as f64 - self.silence_s;
+            let silence_timeout = if self.live_mode && spoken_s >= LIVE_LONG_PHRASE_S {
+                LIVE_LONG_PHRASE_SILENCE_TIMEOUT_S
+            } else if self.live_mode {
                 LIVE_SILENCE_TIMEOUT_S
             } else {
                 SILENCE_TIMEOUT_S
@@ -484,6 +501,38 @@ impl PhraseSegmenter {
             peak_rms,
             threshold,
         })
+    }
+
+    /// Remove and return the audio after the quietest moment of the last few seconds.
+    fn split_off_at_quietest(&mut self) -> Vec<f32> {
+        let mut audio = concat_chunks(&self.chunks);
+        let search = (LIVE_CUT_SEARCH_S * SAMPLE_RATE as f64) as usize;
+        let start = audio.len().saturating_sub(search);
+        let Some((window, _)) = audio[start..]
+            .chunks_exact(LIVE_CUT_WINDOW_SAMPLES)
+            .map(chunk_rms)
+            .enumerate()
+            .min_by(|(_, a), (_, b)| a.total_cmp(b))
+        else {
+            return Vec::new();
+        };
+        let cut = start + window * LIVE_CUT_WINDOW_SAMPLES + LIVE_CUT_WINDOW_SAMPLES / 2;
+        let rest = audio.split_off(cut);
+        self.chunks = audio.chunks(FINE_CHUNK_SAMPLES).map(<[f32]>::to_vec).collect();
+        self.total_samples = audio.len();
+        rest
+    }
+
+    /// Start the next phrase with speech left over from a forced cut.
+    fn resume_with(&mut self, rest: &[f32]) {
+        if rest.is_empty() {
+            return;
+        }
+        self.chunks = rest.chunks(FINE_CHUNK_SAMPLES).map(<[f32]>::to_vec).collect();
+        self.total_samples = rest.len();
+        self.utterance_peak = self.chunks.iter().map(|c| chunk_rms(c)).fold(0.0, f32::max);
+        self.is_speaking = true;
+        self.speech_s = rest.len() as f64 / SAMPLE_RATE as f64;
     }
 
     fn reset_phrase(&mut self) {
@@ -1014,8 +1063,7 @@ mod tests {
             assert!(batch.push_chunk(&silence).is_empty());
         }
 
-        // Live mode: brief 0.5 s breath (2 x 250 ms) must stay inside the sentence,
-        // while a 1.0 s pause (4 x 250 ms >= 0.85 s) commits promptly.
+        // Live mode: a short fragment survives a 0.5 s breath and commits after 0.75 s.
         let mut live = PhraseSegmenter::new(1.0, 2, 30.0);
         live.set_live_mode(true);
         for _ in 0..3 {
@@ -1023,13 +1071,15 @@ mod tests {
         }
         assert!(live.push_chunk(&silence).is_empty());
         assert!(live.push_chunk(&silence).is_empty());
+        let is_phrase = |e: &VadEvent| matches!(e, VadEvent::PhraseReady { .. });
+        assert!(live.push_chunk(&silence).iter().any(is_phrase));
+
+        // After 6 s of speech a 0.5 s pause is enough, but a single quiet chunk is not.
+        for _ in 0..25 {
+            live.push_chunk(&speech);
+        }
         assert!(live.push_chunk(&silence).is_empty());
-        let evs = live.push_chunk(&silence);
-        assert!(
-            evs.iter()
-                .any(|e| matches!(e, VadEvent::PhraseReady { .. })),
-            "Live mode should commit phrase after ~1.0s pause (>= 0.85s)"
-        );
+        assert!(live.push_chunk(&silence).iter().any(is_phrase));
 
         // Live mode continuous speech flushes by LIVE_MAX_PHRASE_S (12.0 s = 48 x 250 ms)
         let mut live_cont = PhraseSegmenter::new(1.0, 0, 30.0);
@@ -1046,6 +1096,32 @@ mod tests {
             }
         }
         assert!(committed, "Live mode should cap continuous phrase at 12s");
+    }
+
+    #[test]
+    fn live_cap_cuts_at_the_quietest_moment_without_losing_audio() {
+        let speech = sine_wave(300.0, 0.05, FINE_CHUNK_SAMPLES);
+        let mut with_gap = speech.clone();
+        with_gap[1600..2400].fill(0.0); // 50 ms between two words
+        let mut seg = PhraseSegmenter::new(1.0, 0, 30.0);
+        seg.set_live_mode(true);
+        let mut phrases = Vec::new();
+        for i in 0..48 {
+            let chunk = if i == 42 { &with_gap } else { &speech };
+            for ev in seg.push_chunk(chunk) {
+                if let VadEvent::PhraseReady { audio, .. } = ev {
+                    phrases.push(audio);
+                }
+            }
+        }
+        assert_eq!(phrases.len(), 1);
+        // Cut inside the gap, and everything after it opens the next phrase.
+        assert_eq!(phrases[0].len(), 42 * FINE_CHUNK_SAMPLES + 2000);
+        assert!(seg.is_speaking());
+        assert_eq!(
+            phrases[0].len() + seg.buffered_samples(),
+            48 * FINE_CHUNK_SAMPLES
+        );
     }
 
     proptest! {
