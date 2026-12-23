@@ -90,6 +90,8 @@ import xyz.damt.eqho.theme.EqhoSegmentedControl
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.status.SetupChecklistCard
+import xyz.damt.eqho.ui.status.SetupStep
+import xyz.damt.eqho.ui.status.setupReminder
 import java.util.Locale
 
 @Composable
@@ -216,6 +218,12 @@ fun DictateTab(
         (settings.floatingPillEnabled && readiness.canDrawOverlays && readiness.isAccessibilityEnabled)
     var showPillHint by remember { mutableStateOf(!settings.dictatePillHintDismissed) }
     val setupIncomplete = !readiness.hasMicPermission || !setup.installed
+    val finishedSteps = buildSet {
+        if (readiness.hasMicPermission) add(SetupStep.MICROPHONE)
+        if (setup.installed) add(SetupStep.MODEL)
+        if (readiness.canDrawOverlays) add(SetupStep.FLOATING_BUTTON)
+        if (readiness.isAccessibilityEnabled) add(SetupStep.AUTO_INSERT)
+    }
 
     BindInAppScratchpad(
         token = scratchpadBridgeToken,
@@ -231,17 +239,23 @@ fun DictateTab(
             .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        // 1. FINISH SETUP (replaces the old notice banners; gone once both steps are done)
-        if (setupIncomplete) {
+        // 1. FINISH SETUP (gone once every step is done, or closed when only recommended ones are left)
+        setupReminder(finishedSteps, settings.setupReminderClosed)?.let { reminder ->
             SetupChecklistCard(
-                micAllowed = readiness.hasMicPermission,
-                modelInstalled = setup.installed,
+                reminder = reminder,
+                finished = finishedSteps,
                 downloadingPercent = setup.percent,
                 modelSizeMb = setup.sizeMb,
                 minimumGb = setup.minimumGb,
                 onAllowMic = { micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO) },
                 onDownloadModel = { activeModel?.let(onDownloadModel) },
-                onChooseAnotherModel = { onNavigateToTab(DashboardTab.MODELS) }
+                onChooseAnotherModel = { onNavigateToTab(DashboardTab.MODELS) },
+                onEnableFloatingButton = {
+                    onUpdateSettings { it.copy(floatingPillEnabled = true) }
+                    openOverlayPermissionSettings(context)
+                },
+                onEnableAutoInsert = { showAccessibilityDisclosure = true },
+                onClose = { onUpdateSettings { it.copy(setupReminderClosed = true) } }
             )
         }
 

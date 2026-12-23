@@ -213,7 +213,6 @@ fun UpgradeUnlockDialog(
                 // Two check lines
                 Column(
                     modifier = Modifier.padding(top = 14.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     UnlockCheckLine(text = "Unlimited dictation, paid once")

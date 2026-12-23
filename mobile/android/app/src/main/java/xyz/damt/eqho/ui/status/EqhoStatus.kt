@@ -31,7 +31,7 @@ sealed class EqhoStatus {
     ) : EqhoStatus()
 }
 
-/** The two first-run setup steps tracked by the header and the Finish setup card. */
+/** The two steps Eqho cannot work without. The setup card also lists the recommended ones, see [setupReminder]. */
 const val EQHO_SETUP_STEP_COUNT = 2
 
 /**

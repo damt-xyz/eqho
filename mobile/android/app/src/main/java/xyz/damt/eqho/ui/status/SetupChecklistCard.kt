@@ -23,33 +23,38 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.EqhoCheckIcon
+import xyz.damt.eqho.ui.EqhoCloseIcon
 import xyz.damt.eqho.ui.EqhoLinearProgressBar
 import xyz.damt.eqho.ui.EqhoPrimaryButton
+import xyz.damt.eqho.ui.EqhoSecondaryButton
 
 /**
- * "Finish setup" card (android redesign spec, section 3.1).
- * Replaces the two old yellow notice banners: neutral surface, no warning colors.
- * Shows only while setup is incomplete and disappears once both steps are done.
+ * "Finish setup" card (android redesign spec, section 3.1) on top of the Dictate tab.
+ * Neutral surface, no warning colors. [setupReminder] decides when it shows and with which steps.
  */
 @Composable
 fun SetupChecklistCard(
-    micAllowed: Boolean,
-    modelInstalled: Boolean,
+    reminder: SetupReminder,
+    finished: Set<SetupStep>,
     downloadingPercent: Int?,
     modelSizeMb: Long?,
     minimumGb: Int?,
     onAllowMic: () -> Unit,
     onDownloadModel: () -> Unit,
-    onChooseAnotherModel: () -> Unit
+    onChooseAnotherModel: () -> Unit,
+    onEnableFloatingButton: () -> Unit,
+    onEnableAutoInsert: () -> Unit,
+    onClose: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    val stepsDone = (if (micAllowed) 1 else 0) + (if (modelInstalled) 1 else 0)
     val cardShape = RoundedCornerShape(12.dp)
 
     Surface(
@@ -63,87 +68,145 @@ fun SetupChecklistCard(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 14.dp, end = 14.dp, top = 13.dp, bottom = 11.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
+                    .heightIn(min = 48.dp)
+                    .padding(start = 14.dp, end = if (reminder.canClose) 0.dp else 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
                     text = "Finish setup",
                     color = colors.text,
                     fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "$stepsDone of $EQHO_SETUP_STEP_COUNT",
+                    text = "${reminder.done} of ${SetupStep.entries.size}",
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )
+                if (reminder.canClose) {
+                    Box(
+                        modifier = Modifier
+                            .size(48.dp)
+                            .clip(CircleShape)
+                            .clickable(
+                                role = Role.Button,
+                                onClickLabel = "Close",
+                                onClick = onClose
+                            )
+                            .semantics { contentDescription = "Close setup reminder" },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        EqhoCloseIcon(tint = colors.textMuted, size = 14.dp)
+                    }
+                }
             }
 
-            RowDivider()
+            for (step in reminder.steps) {
+                val done = step in finished
+                RowDivider()
+                when (step) {
+                    SetupStep.MICROPHONE -> SetupStepRow(
+                        done = done,
+                        title = "Microphone",
+                        subtitle = if (done) "Allowed" else "To hear you dictate"
+                    ) {
+                        if (!done) EqhoPrimaryButton(text = "Allow", onClick = onAllowMic, compact = true)
+                    }
 
-            SetupStepRow(
-                done = micAllowed,
-                title = "Microphone",
-                subtitle = if (micAllowed) "Allowed" else "To hear you dictate"
-            ) {
-                if (!micAllowed) {
-                    EqhoPrimaryButton(
-                        text = "Allow",
-                        onClick = onAllowMic,
-                        compact = true
+                    SetupStep.MODEL -> ModelStep(
+                        done = done,
+                        downloadingPercent = downloadingPercent,
+                        modelSizeMb = modelSizeMb,
+                        minimumGb = minimumGb,
+                        onDownloadModel = onDownloadModel,
+                        onChooseAnotherModel = onChooseAnotherModel
                     )
+
+                    SetupStep.FLOATING_BUTTON -> SetupStepRow(
+                        done = done,
+                        title = "Floating button",
+                        subtitle = if (done) "Allowed" else "Dictate in any app"
+                    ) {
+                        if (!done) RecommendedButton("Allow", reminder.canClose, onEnableFloatingButton)
+                    }
+
+                    SetupStep.AUTO_INSERT -> SetupStepRow(
+                        done = done,
+                        title = "Auto-Insert",
+                        subtitle = if (done) "On" else "Types straight into the text box"
+                    ) {
+                        if (!done) RecommendedButton("Enable", reminder.canClose, onEnableAutoInsert)
+                    }
                 }
             }
-
-            RowDivider()
-
-            SetupStepRow(
-                done = modelInstalled,
-                title = "Offline model",
-                subtitle = when {
-                    modelSizeMb == null -> minimumGb?.let { "This language needs $it GB of RAM." }
-                        ?: "Choose a supported language."
-                    modelInstalled -> "Installed"
-                    downloadingPercent != null -> "$downloadingPercent% of $modelSizeMb MB"
-                    else -> "$modelSizeMb MB · stays on your phone"
-                }
-            ) {
-                if (!modelInstalled && downloadingPercent == null) {
-                    EqhoPrimaryButton(
-                        text = if (modelSizeMb == null) "Choose language" else "Download",
-                        onClick = if (modelSizeMb == null) onChooseAnotherModel else onDownloadModel,
-                        compact = true
-                    )
-                }
-            }
-
-            when {
-                !modelInstalled && downloadingPercent != null -> Column(
-                    modifier = Modifier.padding(start = 46.dp, end = 14.dp, bottom = 12.dp)
-                ) {
-                    EqhoLinearProgressBar(
-                        progressFraction = (downloadingPercent / 100f).coerceIn(0.02f, 1f)
-                    )
-                }
-
-                !modelInstalled && modelSizeMb != null -> Text(
-                    text = "Choose another model",
-                    color = colors.accentLine,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .padding(start = 40.dp, end = 14.dp, bottom = 2.dp)
-                        .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(8.dp))
-                        .clickable(role = Role.Button, onClick = onChooseAnotherModel)
-                        .wrapContentHeight(Alignment.CenterVertically)
-                        .padding(horizontal = 6.dp)
-                )
-
-                else -> Spacer(modifier = Modifier.height(12.dp))
-            }
+            Spacer(modifier = Modifier.height(4.dp))
         }
+    }
+}
+
+/** Stays in the background while a required step is still open. */
+@Composable
+private fun RecommendedButton(text: String, isNext: Boolean, onClick: () -> Unit) {
+    if (isNext) {
+        EqhoPrimaryButton(text = text, onClick = onClick, compact = true)
+    } else {
+        EqhoSecondaryButton(text = text, onClick = onClick, compact = true)
+    }
+}
+
+@Composable
+private fun ModelStep(
+    done: Boolean,
+    downloadingPercent: Int?,
+    modelSizeMb: Long?,
+    minimumGb: Int?,
+    onDownloadModel: () -> Unit,
+    onChooseAnotherModel: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    SetupStepRow(
+        done = done,
+        title = "Offline model",
+        subtitle = when {
+            modelSizeMb == null -> minimumGb?.let { "This language needs $it GB of RAM." }
+                ?: "Choose a supported language."
+            done -> "Installed"
+            downloadingPercent != null -> "$downloadingPercent% of $modelSizeMb MB"
+            else -> "$modelSizeMb MB · stays on your phone"
+        }
+    ) {
+        if (!done && downloadingPercent == null) {
+            EqhoPrimaryButton(
+                text = if (modelSizeMb == null) "Choose language" else "Download",
+                onClick = if (modelSizeMb == null) onChooseAnotherModel else onDownloadModel,
+                compact = true
+            )
+        }
+    }
+
+    when {
+        !done && downloadingPercent != null -> Column(
+            modifier = Modifier.padding(start = 46.dp, end = 14.dp, bottom = 12.dp)
+        ) {
+            EqhoLinearProgressBar(
+                progressFraction = (downloadingPercent / 100f).coerceIn(0.02f, 1f)
+            )
+        }
+
+        !done && modelSizeMb != null -> Text(
+            text = "Choose another model",
+            color = colors.accentLine,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier
+                .padding(start = 40.dp, end = 14.dp, bottom = 2.dp)
+                .heightIn(min = 48.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .clickable(role = Role.Button, onClick = onChooseAnotherModel)
+                .wrapContentHeight(Alignment.CenterVertically)
+                .padding(horizontal = 6.dp)
+        )
     }
 }
 
