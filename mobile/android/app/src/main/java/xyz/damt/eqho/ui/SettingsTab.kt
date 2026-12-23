@@ -58,6 +58,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -67,12 +68,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -95,6 +94,7 @@ import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.theme.EqhoSegmentedControl
 import xyz.damt.eqho.theme.EqhoSliderRow
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.theme.formatSliderPercent
 import xyz.damt.eqho.theme.formatSliderSeconds
@@ -207,6 +207,7 @@ fun SettingsTab(
         // Only the content below the pinned header scrolls. key(openSection) recreates
         // the scroll state, so switching sections always returns to the top.
         key(openSection) {
+            val scrollState = rememberScrollState()
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -215,7 +216,7 @@ fun SettingsTab(
                 Column(
                     modifier = Modifier
                         .fillMaxSize()
-                        .verticalScroll(rememberScrollState())
+                        .verticalScroll(scrollState)
                         .padding(start = 16.dp, end = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -274,11 +275,15 @@ fun SettingsTab(
                 }
 
                 // Soft 12 dp fade from the canvas below the pinned header: scrolling
-                // content disappears gently instead of being cut by the header edge.
+                // content disappears gently instead of being cut by the header edge. It
+                // appears with the scroll, so at rest the first card keeps its top edge.
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(12.dp)
+                        .graphicsLayer {
+                            alpha = (scrollState.value / 12.dp.toPx()).coerceIn(0f, 1f)
+                        }
                         .background(Brush.verticalGradient(listOf(colors.canvas, Color.Transparent)))
                 )
             }
@@ -352,7 +357,7 @@ private fun SettingsListCard(onOpen: (SettingsSection) -> Unit) {
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
-                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                        style = EqhoTextStyles.Paragraph
                     )
                 }
                 PhIcon(
@@ -1160,7 +1165,7 @@ private fun AnonymousIdBlock(anonymousId: String) {
             color = colors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
-            style = TextStyle(lineBreak = LineBreak.Paragraph)
+            style = EqhoTextStyles.Paragraph
         )
     }
 }
@@ -1365,7 +1370,7 @@ private fun HelpSection(
                             text = helperText,
                             fontSize = 12.5.sp,
                             lineHeight = 17.sp,
-                            style = TextStyle(fontFeatureSettings = "tnum", lineBreak = LineBreak.Paragraph)
+                            style = EqhoTextStyles.TabularParagraph
                         )
                     }
                     FreeVersionUnlockButton(
@@ -1694,7 +1699,7 @@ private fun SettingsRow(
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
-                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                        style = EqhoTextStyles.Paragraph
                     )
                 }
             }

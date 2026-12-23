@@ -65,10 +65,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +80,7 @@ import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.theme.languageTabColors
 
@@ -485,7 +484,7 @@ fun LanguageTab(
                         color = c.muted,
                         fontSize = 12.5.sp,
                         lineHeight = 18.sp,
-                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                        style = EqhoTextStyles.Paragraph
                     )
                 }
             },
@@ -610,7 +609,7 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
             fontSize = 24.sp,
             lineHeight = 30.sp,
             fontWeight = FontWeight.SemiBold,
-            style = TextStyle(lineBreak = LineBreak.Paragraph),
+            style = EqhoTextStyles.Paragraph,
             modifier = Modifier.weight(1f)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -809,7 +808,7 @@ private fun LanguageSearchField(query: String, onQueryChange: (String) -> Unit) 
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = TextStyle(color = c.text, fontSize = 15.sp),
+                textStyle = EqhoTextStyles.Base.copy(color = c.text, fontSize = 15.sp),
                 cursorBrush = SolidColor(c.blue),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -886,7 +885,7 @@ private fun LanguageSheetRow(
                 fontSize = 16.sp,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.Medium,
-                style = TextStyle(lineBreak = LineBreak.Paragraph)
+                style = EqhoTextStyles.Paragraph
             )
             if (!row.canRun) {
                 Text(

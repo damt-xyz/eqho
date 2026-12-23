@@ -45,9 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -62,6 +60,7 @@ import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import java.util.Locale
 
@@ -515,7 +514,7 @@ fun TranscribeTab(
                             color = colors.textMuted,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
-                            style = TextStyle(lineBreak = LineBreak.Paragraph)
+                            style = EqhoTextStyles.Paragraph
                         )
                     }
 
@@ -610,7 +609,7 @@ fun TranscribeTab(
                             color = colors.error,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
-                            style = TextStyle(lineBreak = LineBreak.Paragraph)
+                            style = EqhoTextStyles.Paragraph
                         )
                     } else if (!state.isTranscribing && state.statusText.isNotBlank()) {
                         Text(
@@ -664,7 +663,7 @@ fun TranscribeTab(
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
                             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                            style = TextStyle(lineBreak = LineBreak.Paragraph)
+                            style = EqhoTextStyles.Paragraph
                         )
                     }
                 }

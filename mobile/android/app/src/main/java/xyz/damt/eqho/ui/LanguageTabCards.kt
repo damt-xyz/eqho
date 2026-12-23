@@ -46,16 +46,15 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LanguageTabColors
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.theme.languageTabColors
@@ -65,7 +64,7 @@ import kotlin.math.hypot
 private val CardIconColumn = 20.dp
 private val CardColumnGap = 8.dp
 
-private val BodyTextStyle = TextStyle(lineBreak = LineBreak.Paragraph)
+private val BodyTextStyle = EqhoTextStyles.Paragraph
 
 @Composable
 internal fun QualityTitle(label: String, quality: DictationQuality?, color: Color, bold: Boolean = false) {

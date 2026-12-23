@@ -162,6 +162,8 @@ class AudioFileTranscriber(
         val displayName = AudioFileDecoder.queryDisplayName(appContext, uri)
         activeJob?.cancel()
         activeJob = scope.launch {
+            // Keeps idle and low-memory unloads away until the whole file is done.
+            EngineRuntimeManager.beginUse()
             try {
                 _state.value = AudioFileTranscriptionState(
                     isTranscribing = true,
@@ -353,6 +355,8 @@ class AudioFileTranscriber(
                     errorMessage = t.message?.takeIf { it.isNotBlank() }
                         ?: "Could not transcribe this audio file."
                 )
+            } finally {
+                EngineRuntimeManager.endUse()
             }
         }
         return true

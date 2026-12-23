@@ -61,7 +61,6 @@ import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -83,6 +82,7 @@ import xyz.damt.eqho.ime.keyboard.KeyboardLayerId
 import xyz.damt.eqho.ime.keyboard.KeyboardLayouts
 import xyz.damt.eqho.ime.keyboard.ShiftMode
 import xyz.damt.eqho.ime.keyboard.formatSpaceBarLabel
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.EqhoBrandMark
 import xyz.damt.eqho.ui.PhIcon
@@ -927,7 +927,7 @@ private fun RowScope.KeySlot(
                             fontWeight = FontWeight.Normal,
                             maxLines = 1,
                             softWrap = false,
-                            style = TextStyle(
+                            style = EqhoTextStyles.Base.copy(
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
                             )
                         )
@@ -942,7 +942,7 @@ private fun RowScope.KeySlot(
                             lineHeight = with(density) { 10.dp.toSp() },
                             maxLines = 1,
                             softWrap = false,
-                            style = TextStyle(
+                            style = EqhoTextStyles.Base.copy(
                                 platformStyle = PlatformTextStyle(includeFontPadding = false)
                             ),
                             modifier = Modifier

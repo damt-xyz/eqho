@@ -345,4 +345,24 @@ class OverlayLogicTest {
             lower.contains("gms.ads") || lower.contains("ad_id")
         )
     }
+
+    @Test
+    fun shouldRenderPillFrame_capsFastScreensAndNeverSkipsOn60Hz() {
+        fun framesPerSecond(screenHz: Int): Int {
+            var last = 0L
+            var rendered = 0
+            for (i in 1..screenHz) {
+                val now = i * 1_000_000_000L / screenHz
+                if (OverlaySnapMath.shouldRenderPillFrame(last, now)) {
+                    rendered++
+                    last = now
+                }
+            }
+            return rendered
+        }
+        assertEquals(60, framesPerSecond(screenHz = 60))
+        assertEquals(60, framesPerSecond(screenHz = 120))
+        assertTrue(framesPerSecond(screenHz = 90) in 45..60)
+        assertTrue(framesPerSecond(screenHz = 144) in 45..60)
+    }
 }

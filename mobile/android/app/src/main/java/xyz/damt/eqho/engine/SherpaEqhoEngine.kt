@@ -50,6 +50,9 @@ class SherpaEqhoEngine(
     }
 
     private val nativeLock = Any()
+
+    /** Written only while holding [nativeLock]; volatile so [isLoaded] can read it lock-free. */
+    @Volatile
     private var recognizer: OfflineRecognizer? = null
     private var loadedModelKey: String = ""
     private var numThreads: Int = DEFAULT_NUM_THREADS
@@ -61,7 +64,11 @@ class SherpaEqhoEngine(
      */
     internal fun <T> withNativeLock(block: () -> T): T = synchronized(nativeLock, block)
 
-    fun isLoaded(): Boolean = synchronized(nativeLock) { recognizer != null }
+    /**
+     * Never takes [nativeLock]: the mic tap asks this on the main thread, and the lock is held
+     * for a whole model load (over a second) or decode.
+     */
+    fun isLoaded(): Boolean = recognizer != null
 
     fun loadedKey(): String = synchronized(nativeLock) { loadedModelKey }
 

@@ -83,10 +83,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -102,6 +100,7 @@ import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.EqhoOverlayService
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.onboarding.FloatingButtonDemo
 import xyz.damt.eqho.ui.onboarding.KeyboardDemo
@@ -307,7 +306,7 @@ fun OnboardingFlow(
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center,
-                        style = TextStyle(fontFeatureSettings = "tnum"),
+                        style = EqhoTextStyles.Tabular,
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(horizontal = 20.dp, vertical = 6.dp)
@@ -604,7 +603,7 @@ private fun OnboardingPageHeader(
                     lineHeight = OnboardingHeadingType.titleLineHeight,
                     fontWeight = FontWeight.SemiBold,
                     textAlign = TextAlign.Center,
-                    style = TextStyle(lineBreak = LineBreak.Heading)
+                    style = EqhoTextStyles.Heading
                 )
             }
         }
@@ -620,7 +619,7 @@ private fun OnboardingPageHeader(
                         fontSize = OnboardingHeadingType.subtitleFontSize,
                         lineHeight = OnboardingHeadingType.subtitleLineHeight,
                         textAlign = TextAlign.Center,
-                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                        style = EqhoTextStyles.Paragraph
                     )
                 }
             }
@@ -813,7 +812,7 @@ private fun PermissionRow(
                 color = colors.textMuted,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph)
+                style = EqhoTextStyles.Paragraph
             )
         }
         if (granted) {
@@ -1313,7 +1312,7 @@ private fun OnboardingModelRow(
                 color = colors.textMuted,
                 fontSize = 11.sp,
                 lineHeight = 15.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph)
+                style = EqhoTextStyles.Paragraph
             )
         }
 
@@ -1322,7 +1321,7 @@ private fun OnboardingModelRow(
             val totalBytes = if (progress.totalBytes > 0L) progress.totalBytes else nominalBytes
             val totalMb = ((totalBytes + 524_288L) / 1_048_576L).coerceAtLeast(1L)
             val downloadedMb = (progress.downloadedBytes / 1_048_576L).coerceIn(0L, totalMb)
-            val tabularStyle = TextStyle(fontFeatureSettings = "tnum")
+            val tabularStyle = EqhoTextStyles.Tabular
             EqhoLinearProgressBar(
                 progressFraction = if (progress.status == ModelDownloadStatus.QUEUED) {
                     0.06f
@@ -1508,7 +1507,7 @@ private fun PageTryLiveSandbox(
                 BasicTextField(
                     value = testTextState.value,
                     onValueChange = { testTextState.value = it },
-                    textStyle = TextStyle(
+                    textStyle = EqhoTextStyles.Base.copy(
                         color = colors.text,
                         fontSize = 14.sp,
                         lineHeight = 20.sp
@@ -1538,7 +1537,7 @@ private fun PageTryLiveSandbox(
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
-                    style = TextStyle(lineBreak = LineBreak.Paragraph),
+                    style = EqhoTextStyles.Paragraph,
                     modifier = Modifier
                         .heightIn(min = 48.dp)
                         .clip(RoundedCornerShape(8.dp))
@@ -1551,7 +1550,7 @@ private fun PageTryLiveSandbox(
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
-                    style = TextStyle(lineBreak = LineBreak.Paragraph),
+                    style = EqhoTextStyles.Paragraph,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp)
                 )
             }
@@ -1690,7 +1689,7 @@ private fun StatsRow(glyph: String, title: String, body: String) {
                 color = colors.textMuted,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph)
+                style = EqhoTextStyles.Paragraph
             )
         }
     }
@@ -1900,7 +1899,7 @@ private fun OnboardingLanguagePickerDialog(
                                     value = query,
                                     onValueChange = { query = it },
                                     singleLine = true,
-                                    textStyle = TextStyle(color = colors.text, fontSize = 14.sp),
+                                    textStyle = EqhoTextStyles.Base.copy(color = colors.text, fontSize = 14.sp),
                                     cursorBrush = SolidColor(colors.accentLine),
                                     modifier = Modifier.fillMaxWidth()
                                 )

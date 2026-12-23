@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import xyz.damt.eqho.data.NativeInitCrashGuard
@@ -30,6 +31,8 @@ import xyz.damt.eqho.models.UsableModelPath
 import xyz.damt.eqho.ui.recommendedModelKeyForLanguage
 import xyz.damt.eqho.ui.resolveDictationModelKeyForLanguage
 import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 data class DictationPerfMetrics(
     val modelKey: String,
@@ -68,6 +71,7 @@ data class EngineLoadOutcome(
 object EngineRuntimeManager {
 
     private const val MIN_PREWARM_AVAIL_MEM_BYTES = 300L * 1024L * 1024L
+    private const val DEFAULT_IDLE_UNLOAD_MINUTES = 5
 
     private val mutex = Mutex()
     private val backgroundErrorHandler = CoroutineExceptionHandler { _, throwable ->
@@ -87,17 +91,34 @@ object EngineRuntimeManager {
     private var autoPrewarmSuppressed: Boolean = false
     private var initializedNativeLibDir: String? = null
 
+    @Volatile
     var engine: EqhoNativeEngine = EqhoEngineFactory.create()
+    @Volatile
     var loadedModelPath: String? = null
         private set
+    @Volatile
     var loadedUseGpu: Boolean? = null
         private set
 
     private val _telemetry = MutableStateFlow(EngineRuntimeTelemetry())
     val telemetry: StateFlow<EngineRuntimeTelemetry> = _telemetry.asStateFlow()
 
+    private data class PrewarmTarget(val modelPath: String, val useGpu: Boolean)
+
+    /** Guards the timer and prewarm fields below; never held during native work. */
+    private val jobLock = Any()
     private var idleUnloadJob: Job? = null
     private var prewarmJob: Job? = null
+    private var prewarmTarget: PrewarmTarget? = null
+    private val prewarmRequests = AtomicLong(0L)
+    private val activeUses = AtomicInteger(0)
+
+    @Volatile
+    private var idleUnloadMinutes: Int = DEFAULT_IDLE_UNLOAD_MINUTES
+
+    /** Runs the idle-unload timer; tests replace it with a virtual-time dispatcher. */
+    @Volatile
+    internal var idleTimerDispatcher: CoroutineDispatcher = Dispatchers.Default
 
     fun bindAppContext(context: Context) {
         appContext = context.applicationContext
@@ -209,6 +230,7 @@ object EngineRuntimeManager {
      * Ensure the specified model is loaded in the native Whisper engine.
      * Reuses the current loaded model if path + GPU mode match and engine reports loaded.
      * Mutex serialized to prevent concurrent double-loads.
+     * Every load starts the idle-unload countdown, so a model nobody uses is always freed.
      */
     suspend fun ensureLoaded(
         modelPath: String,
@@ -229,9 +251,26 @@ object EngineRuntimeManager {
         modelKey: String = "",
         threads: Int = 0,
         useGpu: Boolean = true
-    ): Result<EngineLoadOutcome> = mutex.withLock {
+    ): Result<EngineLoadOutcome> {
         cancelIdleUnload()
+        return try {
+            mutex.withLock {
+                // A countdown started while this call waited must not free the model it returns.
+                cancelIdleUnload()
+                loadLocked(modelPath = modelPath, modelKey = modelKey, threads = threads, useGpu = useGpu)
+            }
+        } finally {
+            scheduleIdleUnload()
+        }
+    }
 
+    /** Caller must hold [mutex]. */
+    private fun loadLocked(
+        modelPath: String,
+        modelKey: String,
+        threads: Int,
+        useGpu: Boolean
+    ): Result<EngineLoadOutcome> {
         if (loadedModelPath == modelPath && loadedUseGpu == useGpu && engine.isEngineLoaded()) {
             val info = runCatching { engine.getEngineInfo() }.getOrNull()
             val mem = runCatching { engine.getProcessMemoryMb() }
@@ -365,73 +404,93 @@ object EngineRuntimeManager {
     }
 
     /**
-     * Proactively warm up the installed model in the background when system memory is healthy.
-     * Skips cleanly when the resolved model path is not usable (missing file, or an
-     * unverified/partial sherpa model directory) or when Android reports low memory / < 300 MB free.
-     */
-    fun prewarmAsync(
-        context: Context,
-        modelPath: String,
-        modelKey: String,
-        useGpu: Boolean,
-        userInitiated: Boolean = false
-    ) {
-        bindAppContext(context)
-        if (!userInitiated && autoPrewarmSuppressed) return
-        if (!UsableModelPath.isUsable(modelPath)) return
-
-        val actManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
-        if (actManager != null) {
-            val memInfo = ActivityManager.MemoryInfo()
-            actManager.getMemoryInfo(memInfo)
-            if (memInfo.lowMemory || memInfo.availMem < MIN_PREWARM_AVAIL_MEM_BYTES) {
-                return
-            }
-        }
-
-        cancelIdleUnload()
-        if (loadedModelPath == modelPath && loadedUseGpu == useGpu && engine.isEngineLoaded()) {
-            return
-        }
-
-        if (prewarmJob?.isActive == true && _telemetry.value.isWarming) {
-            // Avoid stacking duplicate launches when an equivalent load is already coalesced by mutex
-            return
-        }
-
-        prewarmJob = scope.launch(Dispatchers.Default) {
-            ensureLoadedMeasured(
-                modelPath = modelPath,
-                modelKey = modelKey,
-                threads = 0,
-                useGpu = useGpu
-            )
-        }
-    }
-
-    /**
-     * Convenience wrapper resolving the active model path from settings and device RAM before pre-warming.
+     * Warms the model that dictation will really use for [languageCode] (not simply the saved
+     * [activeModelKey], which can be English-only), in the background, when system memory is
+     * healthy. Safe on the main thread: model lookup and loading both happen off it.
+     *
+     * Skips cleanly when no compatible model is installed, when Android reports low memory or
+     * < 300 MB free, and while the engine is in use. When called again before the lookup is
+     * done, only the latest request counts.
      */
     fun prewarmActiveModelAsync(
         context: Context,
         activeModelKey: String,
+        languageCode: String,
         deviceRamMb: Long,
         useGpu: Boolean,
+        idleUnloadMinutes: Int,
         userInitiated: Boolean = false
     ) {
-        val (resolvedKey, modelPath) = resolveActiveModelPath(
-            context = context,
-            activeModelKey = activeModelKey,
-            deviceRamMb = deviceRamMb
-        )
-        prewarmAsync(
-            context = context,
-            modelPath = modelPath,
-            modelKey = resolvedKey,
-            useGpu = useGpu,
-            userInitiated = userInitiated
-        )
+        bindAppContext(context)
+        scheduleIdleUnload(idleUnloadMinutes)
+        if (!userInitiated && autoPrewarmSuppressed) return
+
+        val lookupContext = context.applicationContext
+        val request = prewarmRequests.incrementAndGet()
+        scope.launch {
+            val (modelKey, modelPath) = resolveDictationModelForLanguage(
+                context = lookupContext,
+                activeModelKey = activeModelKey,
+                languageCode = languageCode,
+                deviceRamMb = deviceRamMb
+            )
+            if (modelPath == null || !UsableModelPath.isUsable(modelPath)) return@launch
+            if (!hasMemoryForPrewarm(lookupContext)) return@launch
+            if (prewarmRequests.get() != request) return@launch
+            launchPrewarm(modelPath = modelPath, modelKey = modelKey, useGpu = useGpu)
+        }
     }
+
+    private fun hasMemoryForPrewarm(context: Context): Boolean {
+        val activityManager = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager
+            ?: return true
+        val memInfo = ActivityManager.MemoryInfo()
+        activityManager.getMemoryInfo(memInfo)
+        return !memInfo.lowMemory && memInfo.availMem >= MIN_PREWARM_AVAIL_MEM_BYTES
+    }
+
+    /**
+     * Starts loading one model in the background. A repeated request for the same model joins
+     * the running one; a request for another model replaces one that has not started loading.
+     */
+    internal fun launchPrewarm(
+        modelPath: String,
+        modelKey: String,
+        useGpu: Boolean,
+        dispatcher: CoroutineDispatcher = Dispatchers.Default
+    ) {
+        val target = PrewarmTarget(modelPath, useGpu)
+        synchronized(jobLock) {
+            if (prewarmJob?.isActive == true && prewarmTarget == target) return
+            prewarmJob?.cancel()
+            prewarmTarget = target
+            prewarmJob = scope.launch(dispatcher) {
+                mutex.withLock {
+                    // Never swap the model under a running dictation or audio file.
+                    if (isEngineInUse()) return@withLock
+                    loadLocked(modelPath = modelPath, modelKey = modelKey, threads = 0, useGpu = useGpu)
+                }
+                scheduleIdleUnload()
+            }
+        }
+    }
+
+    /**
+     * Marks the engine as busy for work that does not hold the [DictationSessionGate], such as
+     * transcribing an audio file. Always pair with [endUse].
+     */
+    fun beginUse() {
+        activeUses.incrementAndGet()
+    }
+
+    fun endUse() {
+        activeUses.decrementAndGet()
+        scheduleIdleUnload()
+    }
+
+    /** True while a dictation or an audio file still needs the loaded model. */
+    internal fun isEngineInUse(): Boolean =
+        activeUses.get() > 0 || !DictationSessionGate.isFree()
 
     /**
      * Record end-to-end dictation timing & RAM metrics and refresh live RSS telemetry.
@@ -451,38 +510,73 @@ object EngineRuntimeManager {
     }
 
     /**
-     * Schedule an idle unload timer (e.g. when keyboard hides).
-     * If the keyboard is shown or dictation begins before the timer expires,
-     * [cancelIdleUnload] will cancel it.
+     * Restart the countdown that frees the model when nobody dictates. The countdown runs from
+     * the last load, prewarm or dictation, and waits another round while the engine is in use,
+     * so it can never free the model in the middle of a dictation.
      */
     fun scheduleIdleUnload(
-        idleMinutes: Int,
-        dispatcher: CoroutineDispatcher = Dispatchers.Default
+        idleMinutes: Int = idleUnloadMinutes,
+        dispatcher: CoroutineDispatcher = idleTimerDispatcher
     ) {
-        cancelIdleUnload()
         val clampedMinutes = idleMinutes.coerceIn(1, 30)
+        idleUnloadMinutes = clampedMinutes
+        synchronized(jobLock) {
+            idleUnloadJob?.cancel()
+            idleUnloadJob = scope.launch(dispatcher) {
+                var unloaded = false
+                while (!unloaded) {
+                    delay(clampedMinutes * 60_000L)
+                    unloaded = unloadIfIdle()
+                }
+            }
+        }
+    }
 
-        idleUnloadJob = scope.launch(dispatcher) {
-            delay(clampedMinutes * 60_000L)
-            unloadNow()
+    private fun cancelIdleUnload() {
+        synchronized(jobLock) {
+            idleUnloadJob?.cancel()
+            idleUnloadJob = null
+        }
+    }
+
+    private suspend fun unloadIfIdle(): Boolean = mutex.withLock {
+        if (isEngineInUse()) {
+            false
+        } else {
+            unloadLocked()
+            true
         }
     }
 
     /**
-     * Cancel any scheduled idle unload timer.
-     */
-    fun cancelIdleUnload() {
-        idleUnloadJob?.cancel()
-        idleUnloadJob = null
-    }
-
-    /**
-     * Immediately unload the Whisper engine context.
+     * Unload the engine and wait for it, also when it is in use (e.g. its model is being
+     * deleted). Can wait for a running load or decode, so never call it on the main thread;
+     * use [requestUnload] there.
      */
     fun unloadNow() {
         cancelIdleUnload()
-        prewarmJob?.cancel()
-        prewarmJob = null
+        cancelPrewarm()
+        runBlocking { mutex.withLock { unloadLocked() } }
+    }
+
+    /** Unload the engine in the background, unless a dictation or an audio file needs it. */
+    fun requestUnload(dispatcher: CoroutineDispatcher = Dispatchers.Default) {
+        if (isEngineInUse()) return
+        cancelPrewarm()
+        scope.launch(dispatcher) { unloadIfIdle() }
+    }
+
+    private fun cancelPrewarm() {
+        prewarmRequests.incrementAndGet()
+        synchronized(jobLock) {
+            prewarmJob?.cancel()
+            prewarmJob = null
+            prewarmTarget = null
+        }
+    }
+
+    /** Caller must hold [mutex]. */
+    private fun unloadLocked() {
         if (engine.isEngineLoaded()) {
             engine.unloadEngine()
         }
@@ -508,9 +602,11 @@ object EngineRuntimeManager {
      * Responds to system trim memory callbacks.
      * Unloads Whisper context ONLY on genuine memory pressure so backgrounding MainActivity
      * (TRIM_MEMORY_UI_HIDDEN = 20) keeps the model warm for Gboard + Floating Pill / IME.
+     * Android calls this on the main thread, so the unload itself runs in the background and
+     * never interrupts a dictation.
      */
     @Suppress("DEPRECATION")
-    fun onTrimMemory(level: Int) {
+    fun onTrimMemory(level: Int, dispatcher: CoroutineDispatcher = Dispatchers.Default) {
         val shouldUnload = when (level) {
             ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW,       // 10
             ComponentCallbacks2.TRIM_MEMORY_RUNNING_CRITICAL,  // 15
@@ -523,7 +619,7 @@ object EngineRuntimeManager {
         }
 
         if (shouldUnload) {
-            unloadNow()
+            requestUnload(dispatcher)
         }
     }
 }

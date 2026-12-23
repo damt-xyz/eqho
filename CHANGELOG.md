@@ -1,5 +1,13 @@
 # Changelog
 
+## Android 0.2.0 (36) — 2026-12-23
+
+- Start recording right away when the mic is tapped while the speech model is still loading, instead of freezing for about a second and missing the first words.
+- Free the speech model after the chosen idle time even when the keyboard was opened without dictating, and never free it in the middle of a dictation or an audio file.
+- Prepare the model that matches the selected language, so dictation no longer loads two models in a row.
+- Let the floating button preview on the Dictate tab play for a few seconds and then rest, and cap the listening pill at 60 frames per second to save battery.
+- Use the app font everywhere, keep the first Settings card's top edge visible, and remove the double outline around the floating button preview.
+
 ## Android 0.2.0 (35) — 2026-12-22
 
 - Guard live keyboard and floating-button dictation against running an English-only speech model when a non-English language is selected: auto-select an installed compatible model when available, or prompt to download the required language model instead.

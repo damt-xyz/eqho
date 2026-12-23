@@ -20,9 +20,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -30,6 +28,7 @@ import java.util.Locale
 import xyz.damt.eqho.R
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.languageTabColors
 
 /** Real model name + the page it comes from, shown in the model details (the NVIDIA credit lives here). */
@@ -80,7 +79,7 @@ internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modi
             color = colors.muted,
             fontSize = 12.sp,
             lineHeight = 16.sp,
-            style = TextStyle(lineBreak = LineBreak.Paragraph),
+            style = EqhoTextStyles.Paragraph,
             modifier = Modifier.weight(1f)
         )
         ModelMoreDetailsLink(

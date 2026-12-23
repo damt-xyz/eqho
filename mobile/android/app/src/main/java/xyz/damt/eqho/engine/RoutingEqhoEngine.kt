@@ -23,6 +23,13 @@ class RoutingEqhoEngine(
 
     @Volatile
     private var active = ActiveBackend.NONE
+
+    /**
+     * Mirrors the Whisper engine's loaded state while [active] is WHISPER. Asking the native
+     * engine directly takes its global lock, which is held for a whole load or decode.
+     */
+    @Volatile
+    private var whisperLoaded = false
     private val sherpaEngine = SherpaEqhoEngine(whisperEngine)
     private var sherpaLoadMs: Long = 0L
 
@@ -60,8 +67,19 @@ class RoutingEqhoEngine(
                 }
             }
         }
+        return loadWhisper {
+            whisperEngine.initEngine(modelPath = modelPath, threads = threads, useGpu = useGpu)
+        }
+    }
+
+    private fun <T> loadWhisper(load: () -> T): T {
+        whisperLoaded = false
         active = ActiveBackend.WHISPER
-        return whisperEngine.initEngine(modelPath = modelPath, threads = threads, useGpu = useGpu)
+        try {
+            return load()
+        } finally {
+            whisperLoaded = whisperEngine.isEngineLoaded()
+        }
     }
 
     override fun initEngineEx(
@@ -100,17 +118,20 @@ class RoutingEqhoEngine(
                 }
             }
         }
-        active = ActiveBackend.WHISPER
-        return whisperEngine.initEngineEx(
-            modelPath = modelPath,
-            threads = threads,
-            useGpu = useGpu
-        )
+        return loadWhisper {
+            whisperEngine.initEngineEx(
+                modelPath = modelPath,
+                threads = threads,
+                useGpu = useGpu
+            )
+        }
     }
 
+    /** Safe on the main thread: never waits for a running load or decode. */
     override fun isEngineLoaded(): Boolean = when (active) {
         ActiveBackend.SHERPA -> sherpaEngine.isLoaded()
-        else -> whisperEngine.isEngineLoaded()
+        ActiveBackend.WHISPER -> whisperLoaded
+        ActiveBackend.NONE -> whisperEngine.isEngineLoaded()
     }
 
     override fun unloadEngine() {
@@ -120,6 +141,7 @@ class RoutingEqhoEngine(
                 active = ActiveBackend.NONE
             }
             else -> {
+                whisperLoaded = false
                 if (whisperEngine.isEngineLoaded()) {
                     whisperEngine.unloadEngine()
                 }

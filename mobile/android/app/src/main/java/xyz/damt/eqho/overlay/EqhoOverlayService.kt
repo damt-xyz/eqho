@@ -278,8 +278,10 @@ class EqhoOverlayService : Service(),
         EngineRuntimeManager.prewarmActiveModelAsync(
             context = this,
             activeModelKey = initialSettings.activeModelKey,
+            languageCode = initialSettings.selectedLanguageCode,
             deviceRamMb = ramMb,
-            useGpu = initialSettings.useGpuAcceleration
+            useGpu = initialSettings.useGpuAcceleration,
+            idleUnloadMinutes = initialSettings.effectiveIdleUnloadMinutes
         )
 
         analyticsClient = EqhoAnalyticsClient(
@@ -396,8 +398,10 @@ class EqhoOverlayService : Service(),
                     EngineRuntimeManager.prewarmActiveModelAsync(
                         context = this@EqhoOverlayService,
                         activeModelKey = settings.activeModelKey,
+                        languageCode = settings.selectedLanguageCode,
                         deviceRamMb = readSoldRamMb(this@EqhoOverlayService),
-                        useGpu = settings.useGpuAcceleration
+                        useGpu = settings.useGpuAcceleration,
+                        idleUnloadMinutes = settings.effectiveIdleUnloadMinutes
                     )
                 } else if (!typingActive && wasTyping) {
                     bubbleAnchoredForCurrentTypingSession = false
@@ -489,8 +493,10 @@ class EqhoOverlayService : Service(),
                 EngineRuntimeManager.prewarmActiveModelAsync(
                     context = this,
                     activeModelKey = latestSettings.activeModelKey,
+                    languageCode = latestSettings.selectedLanguageCode,
                     deviceRamMb = readSoldRamMb(this),
-                    useGpu = latestSettings.useGpuAcceleration
+                    useGpu = latestSettings.useGpuAcceleration,
+                    idleUnloadMinutes = latestSettings.effectiveIdleUnloadMinutes
                 )
             }
         }
@@ -726,7 +732,6 @@ class EqhoOverlayService : Service(),
         resultToastJob = null
         lastInsertWasDirectFlow.value = false
         pillUserMovedInSession = false
-        EngineRuntimeManager.cancelIdleUnload()
 
         switchDisplayMode(OverlayDisplayMode.EXPANDED_PILL)
 
@@ -1153,13 +1158,7 @@ class EqhoOverlayService : Service(),
 
     override fun onTrimMemory(level: Int) {
         super.onTrimMemory(level)
-        val currentUi = dictationController.uiState.value
-        if (currentUi !is DictationUiState.Listening &&
-            currentUi !is DictationUiState.Transcribing &&
-            currentUi !is DictationUiState.LoadingModel
-        ) {
-            EngineRuntimeManager.onTrimMemory(level)
-        }
+        EngineRuntimeManager.onTrimMemory(level)
     }
 
     private fun launchMainActivity(

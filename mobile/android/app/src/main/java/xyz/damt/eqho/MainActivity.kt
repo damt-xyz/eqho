@@ -243,8 +243,10 @@ class MainActivity : ComponentActivity() {
                 EngineRuntimeManager.prewarmActiveModelAsync(
                     context = this@MainActivity,
                     activeModelKey = latest.activeModelKey,
+                    languageCode = latest.selectedLanguageCode,
                     deviceRamMb = deviceRamMb,
-                    useGpu = latest.useGpuAcceleration
+                    useGpu = latest.useGpuAcceleration,
+                    idleUnloadMinutes = latest.effectiveIdleUnloadMinutes
                 )
             }
         }
@@ -315,8 +317,10 @@ class MainActivity : ComponentActivity() {
                             EngineRuntimeManager.prewarmActiveModelAsync(
                                 context = this@MainActivity,
                                 activeModelKey = effectiveKey,
+                                languageCode = latestSettings.selectedLanguageCode,
                                 deviceRamMb = deviceRamMb,
-                                useGpu = latestSettings.useGpuAcceleration
+                                useGpu = latestSettings.useGpuAcceleration,
+                                idleUnloadMinutes = latestSettings.effectiveIdleUnloadMinutes
                             )
                         }
                         analyticsClient.capture(
@@ -332,8 +336,10 @@ class MainActivity : ComponentActivity() {
                         EngineRuntimeManager.prewarmActiveModelAsync(
                             context = this@MainActivity,
                             activeModelKey = modelKey,
+                            languageCode = latestSettings.selectedLanguageCode,
                             deviceRamMb = deviceRamMb,
-                            useGpu = latestSettings.useGpuAcceleration
+                            useGpu = latestSettings.useGpuAcceleration,
+                            idleUnloadMinutes = latestSettings.effectiveIdleUnloadMinutes
                         )
                     }
                     previousStatuses[modelKey] = progress.status
@@ -626,15 +632,20 @@ class MainActivity : ComponentActivity() {
         preferencesStore.updateSettings(transform)
         val next = preferencesStore.settings.value
         if (next.activeModelKey != prev.activeModelKey ||
+            next.selectedLanguageCode != prev.selectedLanguageCode ||
             next.useGpuAcceleration != prev.useGpuAcceleration
         ) {
             EngineRuntimeManager.prewarmActiveModelAsync(
                 context = this,
                 activeModelKey = next.activeModelKey,
+                languageCode = next.selectedLanguageCode,
                 deviceRamMb = deviceRamMb,
                 useGpu = next.useGpuAcceleration,
+                idleUnloadMinutes = next.effectiveIdleUnloadMinutes,
                 userInitiated = true
             )
+        } else if (next.effectiveIdleUnloadMinutes != prev.effectiveIdleUnloadMinutes) {
+            EngineRuntimeManager.scheduleIdleUnload(next.effectiveIdleUnloadMinutes)
         }
     }
 
@@ -674,11 +685,13 @@ class MainActivity : ComponentActivity() {
                     EngineRuntimeManager.prewarmActiveModelAsync(
                         context = this@MainActivity,
                         activeModelKey = fallbackInstalled,
+                        languageCode = latest.selectedLanguageCode,
                         deviceRamMb = readSoldRamMb(this@MainActivity),
-                        useGpu = latest.useGpuAcceleration
+                        useGpu = latest.useGpuAcceleration,
+                        idleUnloadMinutes = latest.effectiveIdleUnloadMinutes
                     )
                 } else {
-                    EngineRuntimeManager.unloadNow()
+                    EngineRuntimeManager.requestUnload()
                 }
             }
             offlineStorageBytesFlow.value = withContext(Dispatchers.IO) {

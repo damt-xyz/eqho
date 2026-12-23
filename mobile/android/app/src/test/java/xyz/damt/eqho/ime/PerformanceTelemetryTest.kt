@@ -2,6 +2,7 @@ package xyz.damt.eqho.ime
 
 import android.content.ComponentCallbacks2
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
@@ -460,7 +461,7 @@ class PerformanceTelemetryTest {
         assertEquals(1, engine.initCount)
 
         // 3. TRIM_MEMORY_UI_HIDDEN (20) MUST preserve warm engine cache across app switches
-        EngineRuntimeManager.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN)
+        EngineRuntimeManager.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_UI_HIDDEN, Dispatchers.Unconfined)
         assertTrue("Engine must stay warm on TRIM_MEMORY_UI_HIDDEN", engine.loaded)
         assertTrue(EngineRuntimeManager.telemetry.value.isWarm)
         assertEquals("/models/ggml-base-q5_1.bin", EngineRuntimeManager.loadedModelPath)
@@ -478,7 +479,7 @@ class PerformanceTelemetryTest {
         assertFalse(EngineRuntimeManager.telemetry.value.gpuActive)
 
         // 5. Genuine memory pressure (TRIM_MEMORY_RUNNING_LOW) unloads cleanly
-        EngineRuntimeManager.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+        EngineRuntimeManager.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, Dispatchers.Unconfined)
         assertFalse("Engine must unload on TRIM_MEMORY_RUNNING_LOW", engine.loaded)
         assertNull(EngineRuntimeManager.loadedModelPath)
         assertFalse(EngineRuntimeManager.telemetry.value.isWarm)

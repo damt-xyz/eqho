@@ -1,6 +1,7 @@
 package xyz.damt.eqho.ime
 
 import android.content.ComponentCallbacks2
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -515,7 +516,7 @@ class DictationSessionControllerTest {
         assertEquals("/test/model.bin", EngineRuntimeManager.loadedModelPath)
 
         // 2. onTrimMemory(TRIM_MEMORY_RUNNING_LOW) unloads engine immediately
-        EngineRuntimeManager.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW)
+        EngineRuntimeManager.onTrimMemory(ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW, Dispatchers.Unconfined)
         assertFalse(engine.isLoaded)
         assertNull(EngineRuntimeManager.loadedModelPath)
 

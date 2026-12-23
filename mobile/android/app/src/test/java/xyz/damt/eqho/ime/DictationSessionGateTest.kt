@@ -11,6 +11,10 @@ class DictationSessionGateTest {
         DictationSessionGate.release(DictationSessionGate.Owner.IME)
         assertTrue(DictationSessionGate.tryAcquire(DictationSessionGate.Owner.IME))
         assertTrue(DictationSessionGate.isHeldBy(DictationSessionGate.Owner.IME))
+        assertFalse(DictationSessionGate.isFree())
+
+        DictationSessionGate.release(DictationSessionGate.Owner.IME)
+        assertTrue(DictationSessionGate.isFree())
     }
 
     @Test

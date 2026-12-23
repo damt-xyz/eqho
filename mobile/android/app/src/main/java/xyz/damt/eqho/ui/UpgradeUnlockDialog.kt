@@ -37,9 +37,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -47,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import kotlin.math.ceil
 
@@ -166,7 +165,7 @@ fun UpgradeUnlockDialog(
                 fontSize = 13.5.sp,
                 lineHeight = 19.5.sp,
                 textAlign = TextAlign.Center,
-                style = TextStyle(lineBreak = LineBreak.Paragraph)
+                style = EqhoTextStyles.Paragraph
             )
 
             if (!isPro) {
@@ -315,7 +314,7 @@ fun UpgradeUnlockDialog(
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     textAlign = TextAlign.Center,
-                    style = TextStyle(lineBreak = LineBreak.Paragraph)
+                    style = EqhoTextStyles.Paragraph
                 )
             }
         }

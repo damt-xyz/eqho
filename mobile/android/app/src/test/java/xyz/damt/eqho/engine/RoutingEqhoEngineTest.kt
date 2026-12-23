@@ -6,6 +6,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 
 class RoutingEqhoEngineTest {
 
@@ -181,6 +184,61 @@ class RoutingEqhoEngineTest {
         assertTrue(router.isEngineLoaded())
         assertEquals(1, whisper.initEngineCalls)
         assertTrue(router.transcribePcm16Le(ByteArray(0), "de").isSuccess)
+    }
+
+    /** Like the native Whisper engine: one lock is held for the whole load, and by the loaded check. */
+    private class LockingWhisperEngine(
+        private val base: FallbackEqhoEngine = FallbackEqhoEngine()
+    ) : EqhoNativeEngine by base {
+        val loadStarted = CountDownLatch(1)
+        val finishLoad = CountDownLatch(1)
+
+        @Synchronized
+        override fun initEngine(modelPath: String, threads: Int, useGpu: Boolean): Boolean {
+            loadStarted.countDown()
+            finishLoad.await(10, TimeUnit.SECONDS)
+            return base.initEngine(modelPath, threads, useGpu)
+        }
+
+        @Synchronized
+        override fun isEngineLoaded(): Boolean = base.isEngineLoaded()
+    }
+
+    /** The mic tap asks this on the main thread, so waiting for a load freezes the app. */
+    @Test(timeout = 5_000)
+    fun loadedCheckNeverWaitsForAWhisperLoad() {
+        val whisper = LockingWhisperEngine()
+        val router = RoutingEqhoEngine(whisper)
+        val modelPath = tempFile("ggml-small-q5_1.bin").absolutePath
+        val loader = thread { router.initEngine(modelPath, 0, false) }
+        assertTrue(whisper.loadStarted.await(2, TimeUnit.SECONDS))
+
+        assertFalse(router.isEngineLoaded())
+
+        whisper.finishLoad.countDown()
+        loader.join()
+        assertTrue(router.isEngineLoaded())
+        router.unloadEngine()
+        assertFalse(router.isEngineLoaded())
+    }
+
+    @Test(timeout = 5_000)
+    fun loadedCheckNeverWaitsForTheSherpaLock() {
+        val sherpa = SherpaEqhoEngine(FallbackEqhoEngine())
+        val lockHeld = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val holder = thread {
+            sherpa.withNativeLock {
+                lockHeld.countDown()
+                release.await(10, TimeUnit.SECONDS)
+            }
+        }
+        assertTrue(lockHeld.await(2, TimeUnit.SECONDS))
+
+        assertFalse(sherpa.isLoaded())
+
+        release.countDown()
+        holder.join()
     }
 
     @Test

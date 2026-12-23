@@ -11,6 +11,25 @@ enum class OverlayDisplayMode {
 
 object OverlaySnapMath {
 
+    /** Frame rate of the pill shader: smooth, and half the work on a 120 Hz screen. */
+    const val PILL_MAX_FPS = 60
+
+    private const val FRAME_JITTER_NANOS = 2_000_000L
+
+    /**
+     * True when the pill shader should draw this display frame. Screens faster than [maxFps]
+     * skip frames; the small tolerance keeps a 60 Hz screen from skipping on vsync jitter.
+     */
+    fun shouldRenderPillFrame(
+        lastRenderNanos: Long,
+        frameNanos: Long,
+        maxFps: Int = PILL_MAX_FPS
+    ): Boolean {
+        if (lastRenderNanos == 0L) return true
+        val minIntervalNanos = 1_000_000_000L / maxFps.coerceAtLeast(1)
+        return frameNanos - lastRenderNanos >= minIntervalNanos - FRAME_JITTER_NANOS
+    }
+
     /**
      * Snaps the floating bubble X coordinate cleanly to either the left edge ([edgeMarginPx])
      * or the right edge (`(screenWidthPx - viewWidthPx - edgeMarginPx).coerceAtLeast(edgeMarginPx)`),

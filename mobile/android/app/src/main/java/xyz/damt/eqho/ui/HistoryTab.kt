@@ -62,9 +62,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -82,6 +80,7 @@ import xyz.damt.eqho.data.HistoryEntry
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.data.TranscribedFileStore
 import xyz.damt.eqho.theme.EqhoSegmentedControl
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import java.io.File
 import java.text.SimpleDateFormat
@@ -634,7 +633,7 @@ private fun HistorySearchField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     singleLine = true,
-                    textStyle = TextStyle(color = colors.text, fontSize = 13.5.sp),
+                    textStyle = EqhoTextStyles.Base.copy(color = colors.text, fontSize = 13.5.sp),
                     cursorBrush = SolidColor(colors.accentLine),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1412,7 +1411,7 @@ private fun TrashHistoryCard(
                 color = colors.text,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph)
+                style = EqhoTextStyles.Paragraph
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

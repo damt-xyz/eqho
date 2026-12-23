@@ -23,11 +23,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.EqhoCheckIcon
 import xyz.damt.eqho.ui.EqhoLinearProgressBar
@@ -211,7 +210,7 @@ private fun SetupStepRow(
                 color = colors.textMuted,
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
-                style = TextStyle(lineBreak = LineBreak.Paragraph)
+                style = EqhoTextStyles.Paragraph
             )
         }
 

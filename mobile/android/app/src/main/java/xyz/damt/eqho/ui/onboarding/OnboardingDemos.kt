@@ -48,10 +48,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -60,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.isActive
 import xyz.damt.eqho.overlay.DesktopIridescentWavePill
 import xyz.damt.eqho.theme.EqhoColors
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.EqhoBrandMark
 import xyz.damt.eqho.ui.EqhoCancelIcon
@@ -298,7 +297,7 @@ private fun DemoText(phrase: String, revealed: Int, committed: Float, alpha: Flo
         fontSize = 26.sp,
         lineHeight = 32.sp,
         fontWeight = FontWeight.Medium,
-        style = TextStyle(lineBreak = LineBreak.Paragraph),
+        style = EqhoTextStyles.Paragraph,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 14.dp)
@@ -444,7 +443,7 @@ private fun DemoSteps(items: List<DemoStepItem>, captions: List<List<String>>, s
                         lineHeight = 20.sp,
                         fontWeight = FontWeight.Medium,
                         textAlign = TextAlign.Center,
-                        style = TextStyle(lineBreak = LineBreak.Paragraph),
+                        style = EqhoTextStyles.Paragraph,
                         modifier = Modifier
                             .fillMaxWidth()
                             .heightIn(min = 20.dp)

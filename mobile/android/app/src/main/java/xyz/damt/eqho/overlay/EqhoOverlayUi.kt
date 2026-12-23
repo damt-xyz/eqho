@@ -754,11 +754,14 @@ private fun CompactStatusActionPill(
 /**
  * Exact, zero-drift Desktop Eqho iridescent pill rendered directly by Rust `eqho_core::pillfx`
  * (`MobilePillRenderer` -> `render_premul_rgba` + `VoiceFollower`) into a double-buffered
- * premultiplied `Bitmap.Config.ARGB_8888` at 60 FPS.
+ * premultiplied `Bitmap.Config.ARGB_8888`, capped at [OverlaySnapMath.PILL_MAX_FPS].
  *
  * Uses Desktop's exact pixel geometry (`280 x 51` native SDF buffer -> `5.49:1` aspect ratio),
  * real 3-channel RGB chromatic dispersion Gaussians, 3D normal specular sheen, lower internal
  * Fresnel rim, and filmic tone mapping.
+ *
+ * Every frame is drawn on the CPU, so a pill that is only an illustration must pass
+ * [restAfterMs]: it plays that long, then holds its last frame and costs nothing.
  */
 @Composable
 internal fun DesktopIridescentWavePill(
@@ -771,6 +774,7 @@ internal fun DesktopIridescentWavePill(
     morph: Float = 0.0f,
     pillWidth: Dp = 130.dp,
     pillHeight: Dp = 38.dp,
+    restAfterMs: Long? = null,
     modifier: Modifier = Modifier
 ) {
     // Aspect-matched native SDF pixel buffer down to 1:1 (true iridescent 3D glass circle orb!).
@@ -821,18 +825,22 @@ internal fun DesktopIridescentWavePill(
         }
     }
 
-    LaunchedEffect(renderer, bufW, bufH) {
+    // A resting pill replays when the theme changes, or it would keep the old theme's colors.
+    LaunchedEffect(renderer, bufW, bufH, if (restAfterMs != null) isDark else null) {
         val nativeRenderer = renderer ?: return@LaunchedEffect
         var bufferIdx = 0
         var startNanos = 0L
         var lastNanos = 0L
+        var resting = false
 
-        while (isActive) {
+        while (isActive && !resting) {
             withFrameNanos { frameNanos ->
+                if (!OverlaySnapMath.shouldRenderPillFrame(lastNanos, frameNanos)) return@withFrameNanos
                 if (startNanos == 0L) {
                     startNanos = frameNanos
                     lastNanos = frameNanos
                 }
+                resting = restAfterMs != null && frameNanos - startNanos >= restAfterMs * 1_000_000L
                 val elapsedS = ((frameNanos - startNanos) / 1_000_000_000.0).toFloat()
                 val dtS = (((frameNanos - lastNanos) / 1_000_000_000.0).toFloat()).coerceIn(0.001f, 0.05f)
                 lastNanos = frameNanos

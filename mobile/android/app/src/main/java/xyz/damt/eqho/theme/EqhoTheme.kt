@@ -63,6 +63,18 @@ val EqhoFontFamily = FontFamily(
     Font(R.font.inter_bold, FontWeight.Bold)
 )
 
+/**
+ * Text styles for `style =` and `textStyle =`. A bare `TextStyle(...)` there replaces the theme's
+ * style and silently falls back to the phone's own font, so always start from one of these.
+ */
+object EqhoTextStyles {
+    val Base = TextStyle(fontFamily = EqhoFontFamily)
+    val Paragraph = Base.copy(lineBreak = LineBreak.Paragraph)
+    val Heading = Base.copy(lineBreak = LineBreak.Heading)
+    val Tabular = Base.copy(fontFeatureSettings = "tnum")
+    val TabularParagraph = Paragraph.copy(fontFeatureSettings = "tnum")
+}
+
 private val BaseTypography = Typography()
 
 // Design (04-settings.png): no extra tracking on body text — Material's default
@@ -553,7 +565,7 @@ fun EqhoSliderRow(
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
-                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                        style = EqhoTextStyles.Paragraph
                     )
                 }
             }

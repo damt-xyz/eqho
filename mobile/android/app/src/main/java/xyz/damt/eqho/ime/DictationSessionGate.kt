@@ -16,6 +16,9 @@ object DictationSessionGate {
 
     private val activeOwner = AtomicReference(Owner.NONE)
 
+    /** True when no surface is dictating. */
+    fun isFree(): Boolean = activeOwner.get() == Owner.NONE
+
     /** True when [owner] currently holds the gate. */
     fun isHeldBy(owner: Owner): Boolean = activeOwner.get() == owner
 

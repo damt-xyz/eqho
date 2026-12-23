@@ -177,8 +177,10 @@ class EqhoInputMethodService : InputMethodService(),
         EngineRuntimeManager.prewarmActiveModelAsync(
             context = this,
             activeModelKey = initialSettings.activeModelKey,
+            languageCode = initialSettings.selectedLanguageCode,
             deviceRamMb = ramMb,
-            useGpu = initialSettings.useGpuAcceleration
+            useGpu = initialSettings.useGpuAcceleration,
+            idleUnloadMinutes = initialSettings.effectiveIdleUnloadMinutes
         )
 
         analyticsClient = EqhoAnalyticsClient(
@@ -484,13 +486,14 @@ class EqhoInputMethodService : InputMethodService(),
         super.onWindowShown()
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_START)
         lifecycleRegistry.handleLifecycleEvent(Lifecycle.Event.ON_RESUME)
-        EngineRuntimeManager.cancelIdleUnload()
         val currentSettings = preferencesStore.settings.value
         EngineRuntimeManager.prewarmActiveModelAsync(
             context = this,
             activeModelKey = currentSettings.activeModelKey,
+            languageCode = currentSettings.selectedLanguageCode,
             deviceRamMb = readSoldRamMb(this),
-            useGpu = currentSettings.useGpuAcceleration
+            useGpu = currentSettings.useGpuAcceleration,
+            idleUnloadMinutes = currentSettings.effectiveIdleUnloadMinutes
         )
     }
 

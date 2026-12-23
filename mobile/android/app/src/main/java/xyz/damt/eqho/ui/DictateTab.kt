@@ -64,11 +64,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
@@ -89,6 +87,7 @@ import xyz.damt.eqho.overlay.DesktopIridescentWavePill
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.overlay.PillSideActionCircle
 import xyz.damt.eqho.theme.EqhoSegmentedControl
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.status.SetupChecklistCard
 import java.util.Locale
@@ -282,7 +281,7 @@ fun DictateTab(
                         value = scratchpadState.value,
                         onValueChange = { scratchpadState.value = it },
                         enabled = !setupIncomplete,
-                        textStyle = TextStyle(
+                        textStyle = EqhoTextStyles.Base.copy(
                             color = colors.text,
                             fontSize = 14.sp,
                             lineHeight = 20.sp
@@ -617,7 +616,7 @@ fun DictateTab(
                                         },
                                         fontSize = 13.5.sp,
                                         lineHeight = 18.sp,
-                                        style = TextStyle(fontFeatureSettings = "tnum", lineBreak = LineBreak.Paragraph)
+                                        style = EqhoTextStyles.TabularParagraph
                                     )
                                     Text(
                                         text = weeklyQuota.formatResetLabel(System.currentTimeMillis()),
@@ -638,7 +637,7 @@ fun DictateTab(
                                     ),
                                     fontSize = 13.5.sp,
                                     lineHeight = 18.sp,
-                                    style = TextStyle(fontFeatureSettings = "tnum", lineBreak = LineBreak.Paragraph)
+                                    style = EqhoTextStyles.TabularParagraph
                                 )
                             }
                         }
@@ -829,7 +828,7 @@ internal fun LanguageDropdownMenu(
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        style = TextStyle(lineBreak = LineBreak.Paragraph)
+                        style = EqhoTextStyles.Paragraph
                     )
                     if (!row.canRun) {
                         Text(
@@ -930,7 +929,7 @@ internal fun QualityDropdownMenu(
                         text = item.subtitle,
                         color = subtitleColor,
                         fontSize = 12.sp,
-                        style = TextStyle(fontFeatureSettings = "tnum")
+                        style = EqhoTextStyles.Tabular
                     )
                 }
                 if (item.isActive) {
@@ -1056,7 +1055,7 @@ private fun DictateRow(
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,
-                    style = TextStyle(lineBreak = LineBreak.Paragraph)
+                    style = EqhoTextStyles.Paragraph
                 )
             }
         }
@@ -1064,10 +1063,14 @@ private fun DictateRow(
     }
 }
 
+/** How long the pill preview moves before it rests, so an open Dictate tab stays idle. */
+private const val PILL_PREVIEW_PLAY_MS = 4_000L
+
 /**
  * Dismissible explanation box for the floating button: the real pill preview
  * (tile > pill with cross and check, same colors as the overlay), a caption,
- * and a close control at its top right.
+ * and a close control at its top right. It is a flat band inside the card: the
+ * card's own outline and row dividers already frame it.
  */
 @Composable
 private fun FloatingButtonHintBox(
@@ -1075,16 +1078,13 @@ private fun FloatingButtonHintBox(
     onPreviewTap: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    val stageShape = RoundedCornerShape(8.dp)
     val previewBars = remember {
         listOf(0.28f, 0.56f, 0.80f, 0.62f, 0.88f, 0.64f, 0.42f, 0.74f, 0.50f, 0.34f)
     }
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(stageShape)
             .background(if (colors.isDark) colors.canvas else colors.surfaceTertiary)
-            .border(1.dp, colors.borderSubtle, stageShape)
     ) {
         Column(
             modifier = Modifier
@@ -1153,7 +1153,8 @@ private fun FloatingButtonHintBox(
                     isDark = colors.isDark,
                     level = 0.55f,
                     pillWidth = 92.dp,
-                    pillHeight = 46.dp
+                    pillHeight = 46.dp,
+                    restAfterMs = PILL_PREVIEW_PLAY_MS
                 )
 
                 PillSideActionCircle(
@@ -1185,7 +1186,7 @@ private fun FloatingButtonHintBox(
                 fontSize = 12.sp,
                 lineHeight = 16.sp,
                 textAlign = TextAlign.Center,
-                style = TextStyle(lineBreak = LineBreak.Paragraph),
+                style = EqhoTextStyles.Paragraph,
                 modifier = Modifier.padding(horizontal = 8.dp)
             )
         }
