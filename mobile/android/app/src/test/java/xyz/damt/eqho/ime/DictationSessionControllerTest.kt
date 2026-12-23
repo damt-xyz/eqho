@@ -381,6 +381,45 @@ class DictationSessionControllerTest {
         assertEquals(textSink.committedText, history)
     }
 
+    /** The engine reports 150 ms of computing for these 3 s; only the 3 s may use up free minutes. */
+    private fun assertRecordingLengthIsReported(insertWorks: Boolean) = runTest {
+        val controller = DictationSessionController(
+            audioCapture = audioCapture,
+            engine = engine,
+            textSink = textSink,
+            coroutineScope = this,
+            dispatcher = StandardTestDispatcher(testScheduler),
+            ensureModelLoaded = { path ->
+                engine.initEngine(path)
+                Result.success(Unit)
+            },
+            modelFileExists = { true }
+        )
+        textSink.shouldCommitSucceed = insertWorks
+        val reportedMs = mutableListOf<Long>()
+        controller.onTranscriptCommitted = { _, durationMs, _, _, _ -> reportedMs += durationMs }
+        controller.startListening(
+            modelPath = "/path/to/model.bin",
+            modelKey = "base-q5",
+            languageCode = "en",
+            streamingClausesEnabled = false,
+            hasMicPermission = true
+        )
+        advanceUntilIdle()
+        repeat(60) { audioCapture.onChunkCallback?.invoke(ShortArray(800) { 4000 }) }
+
+        controller.stopAndTranscribe()
+        advanceUntilIdle()
+
+        assertEquals(listOf(3_000L), reportedMs)
+    }
+
+    @Test
+    fun aDictationReportsHowLongItWasRecorded() = assertRecordingLengthIsReported(insertWorks = true)
+
+    @Test
+    fun aDictationThatWasOnlyCopiedReportsItsLengthToo() = assertRecordingLengthIsReported(insertWorks = false)
+
     @Test
     fun test4_undoLastInsertDeletesExactCountAndDisables() = runTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)

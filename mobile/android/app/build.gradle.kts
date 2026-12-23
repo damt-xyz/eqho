@@ -4,11 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val eqhoVersionCode = 38
+val eqhoVersionCode = 39
 val eqhoVersionName = "0.2.0"
 
-// Raise together with the version code. Only debug builds show it, as 0.2.0.16.
-val eqhoInternalBuild = 16
+// Raise together with the version code. Only debug builds show it, as 0.2.0.17.
+val eqhoInternalBuild = 17
 
 base {
     archivesName.set("eqho-android-v$eqhoVersionName")
@@ -66,7 +66,7 @@ android {
         }
     }
 
-    // eqho-android-v0.2.0.16-play-debug.apk, so test builds can be told apart.
+    // eqho-android-v0.2.0.17-play-debug.apk, so test builds can be told apart.
     applicationVariants.all {
         if (buildType.name == "debug") {
             outputs.all {

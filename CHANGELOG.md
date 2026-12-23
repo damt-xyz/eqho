@@ -1,5 +1,10 @@
 # Changelog
 
+## Android 0.2.0 (39) — 2026-12-23
+
+- Count the 60 free minutes per week by how long you speak, for dictation as well as audio files. Dictation used to count only the time the phone needed to write the text, so the limit was almost never reached.
+- Show the real length of a dictation in History; it had the same mistake.
+
 ## Android 0.2.0 (38) — 2026-12-23
 
 - Keep "Finish setup" on top of the Dictate tab until the floating button and Auto-Insert are on too. Once dictation works, the card can be closed for good.

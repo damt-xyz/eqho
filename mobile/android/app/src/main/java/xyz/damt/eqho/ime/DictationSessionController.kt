@@ -192,6 +192,7 @@ class DictationSessionController(
     var lastCommittedLength: Int = 0
         private set
 
+    /** `durationMs` is the length of the recording. It counts against the free minutes. */
     var onTranscriptCommitted: ((text: String, durationMs: Long, modelKey: String, languageCode: String, pasteFailed: Boolean) -> Unit)? = null
 
     private val sessionControlLock = Any()
@@ -990,7 +991,7 @@ class DictationSessionController(
                 }
                 onTranscriptCommitted?.invoke(
                     historyTextToRecord,
-                    inferMs,
+                    audioDurationMs,
                     activeModelKey,
                     activeLanguageCode,
                     true
@@ -1005,7 +1006,7 @@ class DictationSessionController(
                 }
                 onTranscriptCommitted?.invoke(
                     historyTextToRecord,
-                    inferMs,
+                    audioDurationMs,
                     activeModelKey,
                     activeLanguageCode,
                     false
