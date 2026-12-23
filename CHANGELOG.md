@@ -1,5 +1,12 @@
 # Changelog
 
+## Android 0.2.0 (41) — 2026-12-23
+
+- Keep multilingual dictation (High quality model) to the letters of the chosen language. Croatian can no longer turn into Cyrillic, or into words with Polish or Spanish letters.
+- Show words while you speak with the High quality model too, from about 4 seconds on, in the Eqho keyboard.
+- Write down long multilingual dictations in parts while you speak, instead of all at once after Stop. The model hears a few seconds before and after each part, which keeps it in one language about as well as hearing everything.
+- Audio files use the same letters when a language is chosen.
+
 ## Android 0.2.0 (40) — 2026-12-23
 
 - Remove the small box with a "," above the Pause length and Mic sensitivity sliders. It should have shown the value but was too narrow; the value stays visible at the right.

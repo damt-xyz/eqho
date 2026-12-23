@@ -191,6 +191,7 @@ class AudioFileTranscriber(
                     progressFraction = null
                 )
 
+                EngineRuntimeManager.engine.chooseLanguage(selectedLanguageCode)
                 val loadOutcome = EngineRuntimeManager.ensureLoadedMeasured(
                     modelPath = modelPath,
                     modelKey = resolvedKey,

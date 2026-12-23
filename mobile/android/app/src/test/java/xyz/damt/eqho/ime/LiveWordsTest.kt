@@ -9,6 +9,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import xyz.damt.eqho.engine.SpeechPart
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class LiveWordsTest {
@@ -20,16 +21,21 @@ class LiveWordsTest {
     private var readTakesMs = 50L
     private var clockMs = 0L
     private var duringRead: () -> Unit = {}
+    private lateinit var lastPart: SpeechPart
 
-    private val live = LiveWords(
-        read = {
+    private val live = liveWords(LiveWords.Pace.ENGLISH)
+
+    private fun liveWords(pace: LiveWords.Pace) = LiveWords(
+        read = { part ->
             reads++
+            lastPart = part
             clockMs += readTakesMs
             duringRead()
             words
         },
         show = { shown += it },
         nowMs = { clockMs },
+        pace = pace,
         onTooSlow = { tooSlow += it }
     )
 
@@ -37,7 +43,7 @@ class LiveWordsTest {
     private fun endPhrase() = live.onAudio(ByteArray(3_200), isSpeech = false, phraseEnded = true)
 
     /** Runs [block] with the reader going, and always closes it so virtual time can end. */
-    private fun reading(block: TestScope.() -> Unit) = runTest {
+    private fun reading(live: LiveWords = this.live, block: TestScope.() -> Unit) = runTest {
         val job = launch { live.run() }
         runCurrent()
         try {
@@ -111,19 +117,19 @@ class LiveWordsTest {
 
     @Test
     fun aSlowPhoneGivesUpInsteadOfHoldingUpTheFinalText() = reading {
-        readTakesMs = LiveWords.MAX_READ_MS + 1
+        readTakesMs = LiveWords.Pace.ENGLISH.maxReadMs + 1
         repeat(20) {
             speak(100)
             pass(3_000)
         }
         assertEquals(2, reads)
         assertEquals("", shown.last())
-        assertEquals(listOf(LiveWords.MAX_READ_MS + 1), tooSlow)
+        assertEquals(listOf(LiveWords.Pace.ENGLISH.maxReadMs + 1), tooSlow)
     }
 
     @Test
     fun oneSlowReadingAtTheStartIsForgiven() = reading {
-        readTakesMs = LiveWords.MAX_READ_MS + 1
+        readTakesMs = LiveWords.Pace.ENGLISH.maxReadMs + 1
         speak(600)
         pass(500)
         readTakesMs = 50L
@@ -136,7 +142,7 @@ class LiveWordsTest {
 
     @Test
     fun aLongPhraseThatGetsSlowKeepsItsWordsAndTheNextPhraseIsReadAgain() = reading {
-        readTakesMs = LiveWords.MAX_READ_MS + 1
+        readTakesMs = LiveWords.Pace.ENGLISH.maxReadMs + 1
         speak(5_000)
         pass(500)
         speak(600)
@@ -161,5 +167,61 @@ class LiveWordsTest {
             pass(100)
         }
         assertTrue("reads=$reads", reads <= 5)
+    }
+
+    @Test
+    fun theMultilingualModelIsAskedFromFourSecondsOnAndKeepsTheSoundBefore() {
+        val live = liveWords(LiveWords.Pace.MULTILINGUAL)
+        readTakesMs = 1_300L
+        reading(live) {
+            live.onAudio(ByteArray(3_900 * 32), isSpeech = true, phraseEnded = false)
+            pass(2_000)
+            assertEquals(0, reads)
+            live.onAudio(ByteArray(100 * 32), isSpeech = true, phraseEnded = false)
+            pass(2_000)
+            assertEquals(listOf("hello"), shown)
+            assertEquals(0, lastPart.fromMs)
+
+            // The part is done, and 1.5 s after it are known already, together with 4 s before.
+            val next = SpeechPart(ByteArray(5_500 * 32), fromMs = 4_000)
+            live.onAudio(ByteArray(3_200), isSpeech = true, phraseEnded = true, unfinished = next)
+            live.onFinalText(next = "there you")
+            assertEquals("there you", shown.last())
+            words = "there you are"
+            live.onAudio(ByteArray(3_200), isSpeech = true, phraseEnded = false)
+            pass(3_000)
+            assertEquals("there you are", shown.last())
+            assertEquals(4_000, lastPart.fromMs)
+            assertEquals(5_600 * 32, lastPart.pcm16Le.size)
+        }
+        assertEquals(emptyList<Long>(), tooSlow)
+    }
+
+    @Test
+    fun wordsAfterAPartStayHiddenWhileAnotherPartWaitsOrAfterStop() = reading {
+        speak(600)
+        endPhrase()
+        speak(600)
+        endPhrase()
+        live.onFinalText(next = "too early")
+        assertEquals("", shown.last())
+        live.onFinalText(next = "now")
+        assertEquals("now", shown.last())
+        live.close()
+        live.onFinalText(next = "too late")
+        assertEquals("", shown.last())
+    }
+
+    @Test
+    fun newWordsDoNotWaitALongPauseAgainWhenThereWasNothingToRead() = reading {
+        readTakesMs = 600L
+        speak(600)
+        pass(500)
+        pass(1_800)
+        assertEquals("nothing new to read", 1, reads)
+        words = "hello there"
+        speak(600)
+        pass(500)
+        assertEquals(listOf("hello", "hello there"), shown)
     }
 }

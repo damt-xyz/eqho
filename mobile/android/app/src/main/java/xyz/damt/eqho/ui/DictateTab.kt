@@ -77,7 +77,6 @@ import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
-import xyz.damt.eqho.ime.supportsLiveClauseStreaming
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.DesktopIridescentWavePill
@@ -434,10 +433,6 @@ fun DictateTab(
                 DictateRow(
                     title = "Live streaming",
                     helper = when {
-                        settings.streamingClausesEnabled &&
-                            activeModel != null &&
-                            !supportsLiveClauseStreaming(activeModel.key) ->
-                            "Uses full recording on stop for multilingual speech"
                         settings.streamingClausesEnabled -> "Words appear as you speak"
                         else -> "Insert full text after tapping the check"
                     },

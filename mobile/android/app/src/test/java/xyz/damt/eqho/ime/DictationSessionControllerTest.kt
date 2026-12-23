@@ -828,21 +828,21 @@ class DictationSessionControllerTest {
     }
 
     @Test
-    fun test13_supportsLiveClauseStreamingDisablesOnlyMultilingualParakeetV3() {
-        assertFalse(supportsLiveClauseStreaming("parakeet-tdt-v3"))
-        assertFalse(supportsLiveClauseStreaming("PARAKEET-TDT-V3"))
-        assertFalse(supportsLiveClauseStreaming("  Parakeet-Tdt-V3  "))
-        assertTrue(supportsLiveClauseStreaming("parakeet-110m-en"))
-        assertTrue(supportsLiveClauseStreaming("parakeet-tdt-v2"))
-        assertTrue(supportsLiveClauseStreaming("small-q5"))
-        assertTrue(supportsLiveClauseStreaming(""))
+    fun test13_onlyMultilingualParakeetV3GuessesTheLanguage() {
+        assertTrue(guessesLanguage("parakeet-tdt-v3"))
+        assertTrue(guessesLanguage("PARAKEET-TDT-V3"))
+        assertTrue(guessesLanguage("  Parakeet-Tdt-V3  "))
+        assertFalse(guessesLanguage("parakeet-110m-en"))
+        assertFalse(guessesLanguage("parakeet-tdt-v2"))
+        assertFalse(guessesLanguage("small-q5"))
+        assertFalse(guessesLanguage(""))
     }
 
     @Test
-    fun test14_multilingualParakeetV3DisablesLiveClausesInSegmenterAndLiveInsert() = runTest {
+    fun test14_multilingualParakeetV3NeverGetsShortClausesFromTheSegmenter() = runTest {
         val testDispatcher = StandardTestDispatcher(testScheduler)
         var capturedLiveClauses: Boolean? = null
-        var liveClauseCommitted = false
+        var liveClause: String? = null
         var finalCommittedText: String? = null
 
         val streamingSink = object : DictationTextSink {
@@ -856,7 +856,7 @@ class DictationSessionControllerTest {
             override fun textBeforeCursor(): String = ""
             override fun supportsLiveStreamingInsert(): Boolean = true
             override fun commitLiveClause(text: String, prependSpace: Boolean): Boolean {
-                liveClauseCommitted = true
+                liveClause = text
                 return true
             }
         }
@@ -932,12 +932,12 @@ class DictationSessionControllerTest {
         assertEquals(false, capturedLiveClauses)
         audioCapture.onChunkCallback?.invoke(ShortArray(800) { 3000 })
         advanceUntilIdle()
-        assertFalse("Multilingual Parakeet v3 must not insert live clauses mid-session", liveClauseCommitted)
+        assertEquals("Too little speech for a final text", null, liveClause)
 
         controller.stopAndTranscribe()
         advanceUntilIdle()
 
-        assertFalse("Multilingual Parakeet v3 must commit once on stop", liveClauseCommitted)
-        assertEquals("Dobrý den světe.", finalCommittedText)
+        assertEquals("Dobrý den světe.", liveClause)
+        assertEquals("inserted once, not again as a whole", null, finalCommittedText)
     }
 }

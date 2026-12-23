@@ -103,7 +103,7 @@ object EngineRuntimeManager {
     private val _telemetry = MutableStateFlow(EngineRuntimeTelemetry())
     val telemetry: StateFlow<EngineRuntimeTelemetry> = _telemetry.asStateFlow()
 
-    private data class PrewarmTarget(val modelPath: String, val useGpu: Boolean)
+    private data class PrewarmTarget(val modelPath: String, val useGpu: Boolean, val languageCode: String)
 
     /** Guards the timer and prewarm fields below; never held during native work. */
     private val jobLock = Any()
@@ -437,7 +437,12 @@ object EngineRuntimeManager {
             if (modelPath == null || !UsableModelPath.isUsable(modelPath)) return@launch
             if (!hasMemoryForPrewarm(lookupContext)) return@launch
             if (prewarmRequests.get() != request) return@launch
-            launchPrewarm(modelPath = modelPath, modelKey = modelKey, useGpu = useGpu)
+            launchPrewarm(
+                modelPath = modelPath,
+                modelKey = modelKey,
+                useGpu = useGpu,
+                languageCode = languageCode
+            )
         }
     }
 
@@ -457,9 +462,10 @@ object EngineRuntimeManager {
         modelPath: String,
         modelKey: String,
         useGpu: Boolean,
+        languageCode: String = "",
         dispatcher: CoroutineDispatcher = Dispatchers.Default
     ) {
-        val target = PrewarmTarget(modelPath, useGpu)
+        val target = PrewarmTarget(modelPath, useGpu, languageCode)
         synchronized(jobLock) {
             if (prewarmJob?.isActive == true && prewarmTarget == target) return
             prewarmJob?.cancel()
@@ -468,6 +474,7 @@ object EngineRuntimeManager {
                 mutex.withLock {
                     // Never swap the model under a running dictation or audio file.
                     if (isEngineInUse()) return@withLock
+                    engine.chooseLanguage(languageCode)
                     loadLocked(modelPath = modelPath, modelKey = modelKey, threads = 0, useGpu = useGpu)
                 }
                 scheduleIdleUnload()

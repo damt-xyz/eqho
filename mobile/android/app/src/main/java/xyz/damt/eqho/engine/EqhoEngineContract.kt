@@ -237,6 +237,12 @@ interface EqhoNativeEngine {
         voiceCommands = voiceCommands
     )
 
+    /**
+     * Prepares for speech in [language]. A model that has to be loaded differently for it is
+     * unloaded, so call this before making sure that the model is loaded.
+     */
+    fun chooseLanguage(language: String) {}
+
     fun computeRmsLevelsLe(pcm16Le: ByteArray): Float =
         computeRmsLevels(pcm16LeToShortArray(pcm16Le))
 }

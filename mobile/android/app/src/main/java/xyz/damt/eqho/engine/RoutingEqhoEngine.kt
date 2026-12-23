@@ -17,7 +17,7 @@ import java.io.File
  */
 class RoutingEqhoEngine(
     private val whisperEngine: EqhoNativeEngine
-) : EqhoNativeEngine by whisperEngine {
+) : EqhoNativeEngine by whisperEngine, SpeechPartEngine {
 
     private enum class ActiveBackend { NONE, WHISPER, SHERPA }
 
@@ -183,6 +183,25 @@ class RoutingEqhoEngine(
             removeFillers = removeFillers,
             voiceCommands = voiceCommands
         )
+    }
+
+    override fun chooseLanguage(language: String) = sherpaEngine.chooseLanguage(language)
+
+    override fun transcribePart(
+        part: SpeechPart,
+        language: String,
+        initialPrompt: String,
+        removeFillers: Boolean,
+        voiceCommands: Boolean
+    ): Result<PartTranscript>? = when (active) {
+        ActiveBackend.SHERPA ->
+            sherpaEngine.transcribePart(
+                part = part,
+                language = language,
+                removeFillers = removeFillers,
+                voiceCommands = voiceCommands
+            )
+        else -> null
     }
 
     override fun transcribePcm16Le(

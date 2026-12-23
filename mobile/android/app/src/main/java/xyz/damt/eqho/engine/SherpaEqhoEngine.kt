@@ -3,8 +3,11 @@ package xyz.damt.eqho.engine
 import com.k2fsa.sherpa.onnx.OfflineModelConfig
 import com.k2fsa.sherpa.onnx.OfflineRecognizer
 import com.k2fsa.sherpa.onnx.OfflineRecognizerConfig
+import com.k2fsa.sherpa.onnx.OfflineRecognizerResult
 import com.k2fsa.sherpa.onnx.OfflineStream
 import com.k2fsa.sherpa.onnx.OfflineTransducerModelConfig
+import xyz.damt.eqho.diagnostics.DiagnosticLevel
+import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.models.SherpaModelFiles
 import java.io.File
 import kotlin.math.sqrt
@@ -47,6 +50,9 @@ class SherpaEqhoEngine(
 
         /** VAD/hallucination-free CPU backend label surfaced in telemetry and diagnostics. */
         const val BACKEND_LABEL = "Sherpa ONNX (CPU)"
+
+        private const val JOINER = "joiner.int8.onnx"
+        private const val TOKENS = "tokens.txt"
     }
 
     private val nativeLock = Any()
@@ -55,6 +61,11 @@ class SherpaEqhoEngine(
     @Volatile
     private var recognizer: OfflineRecognizer? = null
     private var loadedModelKey: String = ""
+    private var loadedModelDir: String = ""
+
+    /** The language the next load is locked to, and the one the loaded model is locked to, if any. */
+    private var chosenLanguage: String = ""
+    private var lockedLanguage: String? = null
     private var numThreads: Int = DEFAULT_NUM_THREADS
 
     /**
@@ -71,6 +82,12 @@ class SherpaEqhoEngine(
     fun isLoaded(): Boolean = recognizer != null
 
     fun loadedKey(): String = synchronized(nativeLock) { loadedModelKey }
+
+    /** The lock is part of the model, so a model locked to another language has to go. */
+    fun chooseLanguage(language: String) = synchronized(nativeLock) {
+        chosenLanguage = language
+        if (recognizer != null && LanguageLock.languageFor(loadedModelKey, language) != lockedLanguage) unloadLocked()
+    }
 
     /**
      * Load a sherpa-onnx model directory (e.g. `filesDir/models/onnx/<key>/`). The directory
@@ -108,10 +125,23 @@ class SherpaEqhoEngine(
         numThreads = if (threads > 0) threads else DEFAULT_NUM_THREADS
 
         return try {
-            val config = buildRecognizerConfig(modelDir)
+            val language = LanguageLock.languageFor(modelKey, chosenLanguage)
+            val joiner = language?.let {
+                LanguageLock.lockedJoiner(modelDir, File(modelDir, JOINER), File(modelDir, TOKENS), it)
+            }
+            if (language != null && joiner == null) {
+                EqhoDiagnostics.record(
+                    tag = "Engine",
+                    message = "No letter lock for $language: could not prepare the model",
+                    level = DiagnosticLevel.WARN
+                )
+            }
+            val config = buildRecognizerConfig(modelDir, joiner ?: File(modelDir, JOINER))
             val newRecognizer = OfflineRecognizer(assetManager = null, config = config)
             recognizer = newRecognizer
             loadedModelKey = modelKey
+            loadedModelDir = modelDirPath
+            lockedLanguage = language
             Result.success(Unit)
         } catch (t: Throwable) {
             Result.failure(
@@ -124,7 +154,8 @@ class SherpaEqhoEngine(
     }
 
     private fun buildRecognizerConfig(
-        modelDir: File
+        modelDir: File,
+        joiner: File
     ): OfflineRecognizerConfig {
         val path = { name: String -> File(modelDir, name).absolutePath }
         // Parakeet TDT transducers (110M / v2 / v3)
@@ -132,12 +163,12 @@ class SherpaEqhoEngine(
             transducer = OfflineTransducerModelConfig(
                 encoder = path("encoder.int8.onnx"),
                 decoder = path("decoder.int8.onnx"),
-                joiner = path("joiner.int8.onnx")
+                joiner = joiner.absolutePath
             ),
             numThreads = numThreads,
             provider = "cpu",
             modelType = "nemo_transducer",
-            tokens = path("tokens.txt")
+            tokens = path(TOKENS)
         )
         return OfflineRecognizerConfig(
             modelConfig = modelConfig,
@@ -163,8 +194,62 @@ class SherpaEqhoEngine(
         if (peakBlockRms(samples) < NEAR_SILENCE_RMS_GATE) {
             return Result.success(TranscriptResult("", 0L, language))
         }
+        return recognize(samples, language).map { (heard, inferenceMs) ->
+            TranscriptResult(
+                text = postProcessor.formatTranscript(
+                    rawText = heard.text,
+                    language = language,
+                    removeFillers = removeFillers,
+                    voiceCommands = voiceCommands
+                ),
+                durationMs = inferenceMs,
+                language = language
+            )
+        }
+    }
+
+    /** Transcribes all of [part] and picks the wanted words by the time they were said. */
+    fun transcribePart(
+        part: SpeechPart,
+        language: String,
+        removeFillers: Boolean,
+        voiceCommands: Boolean
+    ): Result<PartTranscript> {
+        val samples = pcm16LeToShortArray(part.pcm16Le)
+        if (samples.isEmpty() || peakBlockRms(samples) < NEAR_SILENCE_RMS_GATE) {
+            return Result.success(PartTranscript("", "", 0L))
+        }
+        // The clean-up starts every text with a capital, which is wrong for one that goes on.
+        fun cleanUp(text: String, goesOn: Boolean): String {
+            val clean = postProcessor.formatTranscript(
+                rawText = text,
+                language = language,
+                removeFillers = removeFillers,
+                voiceCommands = voiceCommands
+            )
+            val staysSmall = goesOn && text.firstOrNull()?.isLowerCase() == true
+            return if (staysSmall) clean.replaceFirstChar { it.lowercase() } else clean
+        }
+        return recognize(samples, language).map { (heard, inferenceMs) ->
+            val (wanted, after) = splitByTime(heard.tokens, heard.timestamps, part.fromMs, part.untilMs)
+            PartTranscript(
+                text = cleanUp(wanted, goesOn = part.fromMs > 0),
+                after = cleanUp(after, goesOn = true),
+                durationMs = inferenceMs
+            )
+        }
+    }
+
+    /** The raw result and the time it took. */
+    private fun recognize(samples: ShortArray, language: String): Result<Pair<OfflineRecognizerResult, Long>> {
         val startMs = System.currentTimeMillis()
-        val result: String = synchronized(nativeLock) {
+        val result = synchronized(nativeLock) {
+            // The wrong lock would forbid the letters of the language that is spoken.
+            if (recognizer != null && LanguageLock.languageFor(loadedModelKey, language) != lockedLanguage) {
+                val modelDir = loadedModelDir
+                chosenLanguage = language
+                load(modelDir, numThreads).onFailure { return Result.failure(it) }
+            }
             val activeRecognizer = recognizer
                 ?: return Result.failure(IllegalStateException("Sherpa engine not initialized"))
             var stream: OfflineStream? = null
@@ -172,25 +257,12 @@ class SherpaEqhoEngine(
                 stream = activeRecognizer.createStream()
                 stream.acceptWaveform(samplesToF32(samples), SAMPLE_RATE)
                 activeRecognizer.decode(stream)
-                activeRecognizer.getResult(stream).text
+                activeRecognizer.getResult(stream)
             } finally {
                 runCatching { stream?.release() }
             }
         }
-        val inferenceMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
-        val formatted = postProcessor.formatTranscript(
-            rawText = result,
-            language = language,
-            removeFillers = removeFillers,
-            voiceCommands = voiceCommands
-        )
-        return Result.success(
-            TranscriptResult(
-                text = formatted,
-                durationMs = inferenceMs,
-                language = language
-            )
-        )
+        return Result.success(result to (System.currentTimeMillis() - startMs).coerceAtLeast(0L))
     }
 
     fun transcribePcm16Le(

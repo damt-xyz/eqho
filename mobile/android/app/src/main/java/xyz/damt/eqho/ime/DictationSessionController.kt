@@ -19,6 +19,8 @@ import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.EqhoStreamingSegmenter
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.SpeechPart
+import xyz.damt.eqho.engine.transcribe
 import xyz.damt.eqho.models.UsableModelPath
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -76,13 +78,9 @@ sealed class DictationUiState {
     data class Error(val message: String) : DictationUiState()
 }
 
-/**
- * Returns `false` for `parakeet-tdt-v3`, which is an unconstrained 25-language auto-detect
- * transducer with no language lock — slicing it on short pauses destroys language stability.
- * English-only Parakeet models and Whisper models keep live clause streaming.
- */
-internal fun supportsLiveClauseStreaming(modelKey: String): Boolean =
-    !modelKey.trim().equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
+/** True for the multilingual Parakeet model, which guesses the language and so needs [SpeechParts]. */
+internal fun guessesLanguage(modelKey: String): Boolean =
+    modelKey.trim().equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
 
 class DictationSessionController(
     private val audioCapture: EqhoAudioCapture,
@@ -223,10 +221,11 @@ class DictationSessionController(
     // Real-time streaming segmenter (Rust MobileStreamingSegmenter or JVM FallbackStreamingSegmenter)
     private var segmenter: EqhoStreamingSegmenter? = null
     private var phraseJoiner = PhraseJoiner()
+    private var speechParts: SpeechParts? = null
     private var keepsWholeRecording = false
     private var keptSamples = 0
 
-    private var activeClauseChannel: Channel<ByteArray>? = null
+    private var activeClauseChannel: Channel<SpeechPart>? = null
     private var activeClauseWorkerJob: Job? = null
     @Volatile
     private var activeLiveWords: LiveWords? = null
@@ -350,17 +349,17 @@ class DictationSessionController(
         val initiallyWarm = engine.isEngineLoaded()
         modelReadyFlag = initiallyWarm
 
-        val effectiveLiveClauses = streamingClausesEnabled && supportsLiveClauseStreaming(modelKey)
 
         // Whisper models are too slow to read a phrase again and again.
-        val myLiveWords = if (effectiveLiveClauses &&
+        val myLiveWords = if (streamingClausesEnabled &&
             SherpaOnnxCatalog.isSherpaModelKey(modelKey) &&
             textSink.supportsPendingWords()
         ) {
             LiveWords(
-                read = { audio -> readPendingWords(audio, scriptChoices) },
+                read = { part -> readPendingWords(part, scriptChoices) },
                 show = textSink::showPendingWords,
                 nowMs = timeProvider,
+                pace = if (guessesLanguage(modelKey)) LiveWords.Pace.MULTILINGUAL else LiveWords.Pace.ENGLISH,
                 onTooSlow = { ms ->
                     EqhoDiagnostics.record(
                         tag = "Dictation",
@@ -376,19 +375,21 @@ class DictationSessionController(
         val newSegmenter = engine.createStreamingSegmenter(
             sensitivity = vadSensitivity,
             autoStopSilenceMs = vadSilenceTimeoutMs,
-            liveClauses = effectiveLiveClauses
+            liveClauses = streamingClausesEnabled && !guessesLanguage(modelKey)
         )
         synchronized(segmenterLock) {
             segmenter = newSegmenter
             phraseJoiner = PhraseJoiner()
-            keepsWholeRecording = !effectiveLiveClauses
+            speechParts = if (guessesLanguage(modelKey)) SpeechParts() else null
+            keepsWholeRecording = !streamingClausesEnabled
             keptSamples = 0
         }
 
-        val myClauseChannel = Channel<ByteArray>(Channel.UNLIMITED)
+        val myClauseChannel = Channel<SpeechPart>(Channel.UNLIMITED)
 
         val myLoadDeferred = coroutineScope.async(dispatcher) {
             val loadStart = timeProvider()
+            engine.chooseLanguage(languageCode)
             val wasAlreadyLoaded = engine.isEngineLoaded()
             val loadResult: Result<EngineLoadOutcome> = when {
                 ensureModelLoadedMeasured != null ->
@@ -477,14 +478,14 @@ class DictationSessionController(
 
             // Recognition context must stay in the model's original script.
             val rawClauses = mutableListOf<String>()
-            for (clauseBytes in myClauseChannel) {
+            for (part in myClauseChannel) {
                 if (sessionRunEpoch != myRunEpoch) break
-                if (clauseBytes.isEmpty()) continue
+                if (part.pcm16Le.isEmpty()) continue
 
                 val rollingPrompt = buildRollingPrompt(joinClauses(rawClauses))
 
-                val result = engine.transcribePcm16Le(
-                    pcm16Le = clauseBytes,
+                val result = engine.transcribe(
+                    part = part,
                     language = activeLanguageCode,
                     initialPrompt = rollingPrompt,
                     removeFillers = activeRemoveFillers,
@@ -498,7 +499,7 @@ class DictationSessionController(
                     totalInferMs.addAndGet(transcript.durationMs.coerceAtLeast(0L))
                     val original = transcript.text.trim()
                     if (original.isEmpty()) {
-                        myLiveWords?.onFinalText()
+                        myLiveWords?.onFinalText(asPendingWords(transcript.after, scriptChoices))
                         continue
                     }
                     rawClauses.add(original)
@@ -515,7 +516,7 @@ class DictationSessionController(
                             preview = joinClauses(committedClauses)
                             currentLivePreview = preview
 
-                            if (effectiveLiveClauses &&
+                            if (streamingClausesEnabled &&
                                 !liveInsertAbortedForSession &&
                                 textSink.supportsLiveStreamingInsert()
                             ) {
@@ -572,7 +573,7 @@ class DictationSessionController(
                         .trim()
                     firstTranscriptionError = rawErr.ifEmpty { "Transcription failed" }
                 }
-                myLiveWords?.onFinalText()
+                myLiveWords?.onFinalText(asPendingWords(result.getOrNull()?.after.orEmpty(), scriptChoices))
             }
             liveWordsJob?.cancel()
             // Words too short to become a phrase never get a final text.
@@ -666,8 +667,8 @@ class DictationSessionController(
     }
 
     /**
-     * A recording kept whole until Stop gives the multilingual model the most to go on, but the
-     * segmenter drops everything after 120 s. So a long one leaves in parts, cut at a pause.
+     * Without live words the recording is kept until Stop, but the segmenter drops everything after
+     * 120 s. So a long one leaves in parts, cut at a pause.
      * Caller must hold [segmenterLock].
      */
     private fun partOfLongRecording(newSamples: Int, silenceMs: Long): ByteArray {
@@ -682,7 +683,7 @@ class DictationSessionController(
         chunk: ShortArray,
         listeningEpoch: Long,
         vadAutoStopEnabled: Boolean,
-        clauseChannel: Channel<ByteArray>,
+        clauseChannel: Channel<SpeechPart>,
         liveWords: LiveWords?
     ) {
         if (activeListeningEpoch != listeningEpoch) return
@@ -693,15 +694,24 @@ class DictationSessionController(
         val chunkResult = synchronized(segmenterLock) {
             if (activeListeningEpoch != listeningEpoch) return
             val result = segmenter?.pushPcm16Le(pcm16Le) ?: return
-            val phrase = if (keepsWholeRecording) {
-                partOfLongRecording(chunk.size, result.silenceMs)
+            val parts = speechParts
+            val finished: SpeechPart?
+            if (parts != null) {
+                val added = parts.add(pcm16Le, result.rms, result.isSpeech, result.silenceMs)
+                finished = added.finished
+                liveWords?.onAudio(added.sound, result.isSpeech, finished != null, added.unfinished)
             } else {
-                phraseJoiner.add(result.readyClausePcm16Le, result.silenceMs)
+                val phrase = if (keepsWholeRecording) {
+                    partOfLongRecording(chunk.size, result.silenceMs)
+                } else {
+                    phraseJoiner.add(result.readyClausePcm16Le, result.silenceMs)
+                }
+                finished = if (phrase.isEmpty()) null else SpeechPart(phrase)
+                liveWords?.onAudio(pcm16Le, result.isSpeech, phraseEnded = finished != null)
             }
-            liveWords?.onAudio(pcm16Le, result.isSpeech, phraseEnded = phrase.isNotEmpty())
-            if (phrase.isNotEmpty()) {
+            if (finished != null) {
                 clausesQueuedCount.incrementAndGet()
-                clauseChannel.trySend(phrase)
+                clauseChannel.trySend(finished)
             }
             result
         }
@@ -747,15 +757,20 @@ class DictationSessionController(
         }
     }
 
-    /** The phrase so far as it would land in the field, or "" when it adds nothing yet. */
-    private fun readPendingWords(audio: ByteArray, scriptChoices: Map<String, String>): String {
-        val spoken = engine.transcribePcm16Le(
-            pcm16Le = audio,
+    private fun readPendingWords(part: SpeechPart, scriptChoices: Map<String, String>): String {
+        val spoken = engine.transcribe(
+            part = part,
             language = activeLanguageCode,
             initialPrompt = "",
             removeFillers = activeRemoveFillers,
             voiceCommands = activeVoiceCommands
-        ).getOrNull()?.text?.trim().orEmpty()
+        ).getOrNull()?.text.orEmpty()
+        return asPendingWords(spoken, scriptChoices)
+    }
+
+    /** Words without a final text as they would land in the field, or "" when they add nothing yet. */
+    private fun asPendingWords(words: String, scriptChoices: Map<String, String>): String {
+        val spoken = words.trim()
         if (spoken.isEmpty()) return ""
         val text = xyz.damt.eqho.script.scriptOutput(spoken, activeLanguageCode, scriptChoices)
 
@@ -767,16 +782,16 @@ class DictationSessionController(
         }
         if (!joined.startsWith(inserted)) return ""
         // The model closes every reading with a full stop; mid-phrase it would only flicker.
-        val words = joined.removePrefix(inserted).trim().trimEnd('.', ',')
-        if (words.isEmpty()) return ""
+        val pending = joined.removePrefix(inserted).trim().trimEnd('.', ',')
+        if (pending.isEmpty()) return ""
         val before = inserted.ifEmpty { runCatching { textSink.textBeforeCursor() }.getOrDefault("") }
-        return if (before.isNotEmpty() && !before.last().isWhitespace()) " $words" else words
+        return if (before.isNotEmpty() && !before.last().isWhitespace()) " $pending" else pending
     }
 
     fun stopAndTranscribe() {
         val myRunEpoch: Long
         val stopTs: Long
-        val myChannel: Channel<ByteArray>?
+        val myChannel: Channel<SpeechPart>?
         val myWorkerJob: Job?
         val myLoadDeferred: Deferred<Result<EngineLoadOutcome>>?
 
@@ -797,11 +812,12 @@ class DictationSessionController(
         // Stop audio capture immediately so the green mic indicator shuts off right away!
         val stoppedSamples = audioCapture.stop()
 
-        var tailBytes = synchronized(segmenterLock) {
+        var tail = synchronized(segmenterLock) {
             val flushed = runCatching { segmenter?.flushFinalPcm16Le() }.getOrNull() ?: ByteArray(0)
             runCatching { segmenter?.close() }
             segmenter = null
-            phraseJoiner.flush() + flushed
+            val parts = speechParts
+            if (parts != null) parts.unfinished() else SpeechPart(phraseJoiner.flush() + flushed)
         }
 
         // Compatibility & short-utterance guard:
@@ -811,14 +827,17 @@ class DictationSessionController(
         //    the captured PCM buffer (>= 150 ms / 2400 samples) so short words aren't lost.
         if (totalCapturedSamples.get() == 0L && stoppedSamples.isNotEmpty()) {
             totalCapturedSamples.set(stoppedSamples.size.toLong())
-            tailBytes = shortArrayToPcm16Le(stoppedSamples)
-        } else if (tailBytes.isEmpty() && clausesQueuedCount.get() == 0 && stoppedSamples.size >= 2_400) {
-            tailBytes = shortArrayToPcm16Le(stoppedSamples)
+            tail = SpeechPart(shortArrayToPcm16Le(stoppedSamples))
+        } else if ((tail == null || tail.pcm16Le.isEmpty()) &&
+            clausesQueuedCount.get() == 0 &&
+            stoppedSamples.size >= 2_400
+        ) {
+            tail = SpeechPart(shortArrayToPcm16Le(stoppedSamples))
         }
 
-        if (tailBytes.isNotEmpty()) {
+        if (tail != null && tail.pcm16Le.isNotEmpty()) {
             clausesQueuedCount.incrementAndGet()
-            myChannel?.trySend(tailBytes)
+            myChannel?.trySend(tail)
         }
         myChannel?.close()
 
