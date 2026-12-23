@@ -1,0 +1,329 @@
+// Interactive guide: the step table, the ring around the section a step talks about, and the card.
+// A section takes part by giving itself a `tour-id` and showing a `TourRing`. The main scroll area
+// of a tab sets `follows-tour`, so the section is always scrolled into view.
+import { Theme } from "@app-theme/theme.slint";
+import { Icons, PhIcon, HoverTooltip } from "icons.slint";
+
+export struct TourStep {
+    // Tab to open. Empty keeps the current one.
+    tab: string,
+    // `tour-id` of the section, and of a second one that belongs to it.
+    target: string,
+    also: string,
+    // "left", "right" (bottom corners) or "top-right" (below the gear)
+    place: string,
+    glyph: string,
+    title: string,
+    body: string,
+}
+
+export global Tour {
+    in-out property <bool> active: false;
+    in-out property <int> step: 0;
+    out property <[TourStep]> steps: [
+        {
+            tab: "general", target: "activity", also: "", place: "left", glyph: Icons.chart-bar,
+            title: "Your activity",
+            body: "How much time you saved, how many words you wrote, and how much audio became text. The numbers stay on this computer.",
+        },
+        {
+            tab: "general", target: "microphone", also: "hotkey", place: "right", glyph: Icons.mic,
+            title: "Microphone and hotkey",
+            body: "Pick your microphone, change the hotkey, and choose whether you press it or hold it while you talk.",
+        },
+        {
+            tab: "general", target: "behavior", also: "", place: "left", glyph: Icons.general,
+            title: "How dictation behaves",
+            body: "Auto-format fixes punctuation. Clean up speech drops \"um\" and repeated words. You also choose here what gets saved.",
+        },
+        {
+            tab: "models", target: "languages", also: "model", place: "right", glyph: Icons.translate,
+            title: "Language and quality",
+            body: "Star the languages you use most. Light is small and fast, High quality is more accurate. Each model downloads once.",
+        },
+        {
+            tab: "transcribe", target: "audio", also: "", place: "left", glyph: Icons.waveform,
+            title: "Turn audio files into text",
+            body: "Choose a recording of a meeting, lecture or voice note. Then copy the text, or open it in Word.",
+        },
+        {
+            tab: "history", target: "history", also: "", place: "right", glyph: Icons.history,
+            title: "Find anything you said",
+            body: "Search old dictations, copy them again, and get back what you deleted from the trash.",
+        },
+        {
+            tab: "", target: "settings", also: "status", place: "top-right", glyph: Icons.settings,
+            title: "Settings and status",
+            body: "The gear holds the floating pill, voice commands, text replacements, startup and storage. The dot next to the logo shows if Eqho is ready.",
+        },
+    ];
+    out property <string> target: root.active ? root.steps[root.step].target : "";
+    out property <string> also: root.active ? root.steps[root.step].also : "";
+
+    // Where the highlighted section is in the window. `reported` changes with every new value.
+    in-out property <length> target-y;
+    in-out property <length> target-height;
+    in-out property <int> reported: 0;
+
+    public pure function highlights(id: string) -> bool {
+        id != "" && (id == root.target || id == root.also)
+    }
+    public function report(y: length, height: length) {
+        root.target-y = y;
+        root.target-height = height;
+        root.reported += 1;
+    }
+}
+
+// Ring on top of the highlighted section. Use as the last child: `if Tour.highlights(id) : TourRing {}`.
+export component TourRing inherits Rectangle {
+    // Only the main section of a step is scrolled to, not the one that belongs to it.
+    in property <string> tour-id;
+
+    width: 100%;
+    height: 100%;
+    border-radius: Theme.radius-card;
+    border-width: 2px;
+    border-color: Theme.accent-line;
+    accessible-role: none;
+
+    function report() {
+        if (root.tour-id == Tour.target) {
+            Tour.report(root.absolute-position.y, root.height);
+        }
+    }
+    // The position is only final after the first layout, so report from a timer and not from `init`.
+    Timer {
+        interval: 1ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            root.report();
+        }
+    }
+}
+
+// Floating walkthrough card with deep frosted-glass styling. The window places it on the side
+// that does not cover the highlighted section:
+// - Dark mode: low-opacity deep obsidian glass (#121215) over ultra-high live backdrop blur + solid opaque dark rim
+// - Light mode: low-opacity crystal white glass (#FFFFFF) over ultra-high live backdrop blur + solid opaque white rim
+export component TourCard inherits Rectangle {
+    in property <image> backdrop-image;
+    in property <length> viewport-width: 940px;
+    in property <length> viewport-height: 560px;
+    in property <length> card-x: 16px;
+    in property <length> card-y: 360px;
+    callback next-clicked();
+    callback back-clicked();
+    callback step-picked(int);
+    callback dismiss-clicked();
+
+    property <bool> light-card: !Theme.dark;
+    property <color> fg-primary: root.light-card ? #1A1C1F : #F5F6F8;
+    property <color> fg-body: root.light-card ? #4B4F58 : #C4C8D1;
+    property <color> fg-muted: root.light-card ? #74747E : #989DA8;
+    property <int> step: Tour.step;
+    property <int> total-steps: Tour.steps.length;
+    property <TourStep> current: Tour.steps[Tour.step];
+
+    width: 320px;
+    height: lay.preferred-height;
+    border-radius: 14px;
+    background: transparent;
+    drop-shadow-blur: 28px;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-color: root.light-card ? #00000028 : #00000090;
+
+    // Clipped frosted-glass surface containing the ultra-high-blur backdrop slice + low-opacity glass tint
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        border-radius: 14px;
+        clip: true;
+        background: transparent;
+
+        if root.backdrop-image.width > 0 : Image {
+            x: -root.card-x;
+            y: -root.card-y;
+            width: root.viewport-width;
+            height: root.viewport-height;
+            source: root.backdrop-image;
+            image-fit: fill;
+            image-rendering: smooth;
+            accessible-role: none;
+        }
+
+        // Ultra-translucent frosted glass tint + crisp 1.5px solid opaque dark rim in both themes
+        Rectangle {
+            width: parent.width;
+            height: parent.height;
+            border-radius: 14px;
+            background: root.light-card
+                ? (root.backdrop-image.width > 0 ? #FFFFFF5C : #FFFFFF)
+                : (root.backdrop-image.width > 0 ? #12121562 : #121215);
+            border-width: 1.5px;
+            border-color: root.light-card ? #2C2C35 : #383844;
+        }
+    }
+
+    lay := VerticalLayout {
+        padding: 16px;
+        spacing: 10px;
+
+        // Top row: step counter + rounded-square close X
+        HorizontalLayout {
+            alignment: space-between;
+            // One dot per step. A click jumps straight to it.
+            HorizontalLayout {
+                alignment: start;
+                accessible-role: progress-indicator;
+                accessible-label: "Step " + (root.step + 1) + " of " + root.total-steps;
+                for index in root.total-steps : Rectangle {
+                    width: (index == root.step ? 24px : 12px);
+                    height: 24px;
+                    accessible-role: button;
+                    accessible-label: "Go to " + Tour.steps[index].title;
+                    accessible-action-default => { root.step-picked(index); }
+                    Rectangle {
+                        x: 0px;
+                        width: parent.width - 6px;
+                        height: 6px;
+                        border-radius: 3px;
+                        background: index == root.step ? Theme.accent-text
+                            : dot-touch.has-hover ? root.fg-primary
+                            : root.light-card ? #A9ADB6 : #5A5E69;
+                    }
+                    dot-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.step-picked(index); }
+                    }
+                }
+            }
+            Rectangle {
+                width: 24px;
+                height: 24px;
+                border-radius: 7px;
+                background: x-touch.has-hover
+                    ? (root.light-card ? #12121514 : #FFFFFF1A)
+                    : transparent;
+                accessible-role: button;
+                accessible-label: "Dismiss guide";
+                accessible-action-default => { root.dismiss-clicked(); }
+                Path {
+                    width: 8px;
+                    height: 8px;
+                    x: 8px;
+                    y: 8px;
+                    viewbox-width: 10;
+                    viewbox-height: 10;
+                    commands: "M1 1 L9 9 M9 1 L1 9";
+                    stroke: x-touch.has-hover ? root.fg-primary : root.fg-muted;
+                    stroke-width: 1.4px;
+                    fill: transparent;
+                }
+                x-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    changed has-hover => {
+                        if (self.has-hover) {
+                            HoverTooltip.text = "Dismiss guide";
+                            HoverTooltip.anchor-x = parent.absolute-position.x;
+                            HoverTooltip.anchor-y = parent.absolute-position.y;
+                            HoverTooltip.anchor-w = parent.width;
+                            HoverTooltip.anchor-h = parent.height;
+                            HoverTooltip.visible = true;
+                        } else if (HoverTooltip.text == "Dismiss guide") {
+                            HoverTooltip.visible = false;
+                        }
+                    }
+                    clicked => {
+                        HoverTooltip.visible = false;
+                        root.dismiss-clicked();
+                    }
+                }
+            }
+        }
+
+        // Title row with matching Phosphor section icon
+        HorizontalLayout {
+            spacing: 7px;
+            alignment: start;
+            VerticalLayout {
+                alignment: center;
+                PhIcon {
+                    glyph: root.current.glyph;
+                    size: 16px;
+                    icon-color: root.fg-primary;
+                }
+            }
+            Text {
+                text: root.current.title;
+                font-size: Theme.font-size-base;
+                font-weight: 600;
+                color: root.fg-primary;
+                vertical-alignment: center;
+            }
+        }
+
+        // Concise explanation
+        Text {
+            text: root.current.body;
+            font-size: Theme.font-size-sm;
+            color: root.fg-body;
+            wrap: word-wrap;
+        }
+
+        // Bottom actions: quiet Back link + high-contrast inverted Next/Done button
+        HorizontalLayout {
+            padding-top: 2px;
+            alignment: space-between;
+
+            Rectangle {
+                horizontal-stretch: 0;
+                min-width: root.step > 0 ? 48px : 1px;
+                height: 28px;
+                if root.step > 0 : Text {
+                    x: 0px;
+                    text: "Back";
+                    font-size: Theme.font-size-sm;
+                    font-weight: 500;
+                    color: back-touch.has-hover ? root.fg-primary : root.fg-muted;
+                    vertical-alignment: center;
+                }
+                back-touch := TouchArea {
+                    enabled: root.step > 0;
+                    mouse-cursor: pointer;
+                    clicked => { root.back-clicked(); }
+                }
+            }
+
+            Rectangle {
+                height: 30px;
+                min-width: 72px;
+                border-radius: 15px;
+                background: root.light-card
+                    ? (next-touch.pressed ? #0C0C0E : next-touch.has-hover ? #25252D : #17171B)
+                    : (next-touch.pressed ? #D4D4D8 : next-touch.has-hover ? #ECEEF2 : #FFFFFF);
+                accessible-role: button;
+                accessible-label: root.step + 1 >= root.total-steps ? "Done" : "Next";
+                accessible-action-default => { root.next-clicked(); }
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    Text {
+                        text: root.step + 1 >= root.total-steps ? "Done" : "Next";
+                        font-size: Theme.font-size-sm;
+                        font-weight: 600;
+                        color: root.light-card ? #F4F4F6 : #121215;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+                next-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.next-clicked(); }
+                }
+            }
+        }
+    }
+}

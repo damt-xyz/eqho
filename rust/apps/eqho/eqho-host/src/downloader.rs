@@ -3,7 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use eqho_core::modelstore::{model_info, whispercpp_model_path};
+use eqho_core::modelstore::{
+    is_speech_model_cached, model_info, onnx_model_dir, whispercpp_model_path,
+};
 
 use crate::error::HostError;
 
@@ -157,6 +159,66 @@ pub fn download_ggml_model_cancellable(
     if cancel.load(Ordering::Acquire) {
         return Err(HostError::DownloadCancelled);
     }
+    let info = model_info(model_key)
+        .ok_or_else(|| HostError::DownloadFailed(format!("unknown model key: {model_key}")))?;
+
+    if !info.onnx_files.is_empty() {
+        let target_dir = onnx_model_dir(model_dir, model_key);
+        if is_speech_model_cached(model_dir, model_key) {
+            return Ok(target_dir);
+        }
+        std::fs::create_dir_all(&target_dir)?;
+
+        let total_weight: f32 = info
+            .onnx_files
+            .iter()
+            .map(|f| f.size_mb.max(1) as f32)
+            .sum();
+        let mut completed_weight: f32 = 0.0;
+        let file_count = info.onnx_files.len();
+
+        for (idx, file) in info.onnx_files.iter().enumerate() {
+            if cancel.load(Ordering::Acquire) {
+                return Err(HostError::DownloadCancelled);
+            }
+            let file_weight = file.size_mb.max(1) as f32;
+            let dest = target_dir.join(file.filename);
+            let already_valid = dest
+                .metadata()
+                .map(|m| m.is_file() && m.len() >= file.min_bytes)
+                .unwrap_or(false);
+            if already_valid {
+                completed_weight += file_weight;
+                continue;
+            }
+            let step_num = idx + 1;
+            let base_w = completed_weight;
+            let mut file_progress = |msg: &str, frac: Option<f32>| {
+                let combined_frac = frac.map(|f| {
+                    ((base_w + f.clamp(0.0, 1.0) * file_weight) / total_weight.max(1.0))
+                        .clamp(0.0, 1.0)
+                });
+                let label = if file_count > 1 && msg.starts_with("Downloading") {
+                    format!("{msg} ({step_num}/{file_count})")
+                } else {
+                    msg.to_owned()
+                };
+                on_progress(&label, combined_frac);
+            };
+            download_https_with_fallback(
+                file.download_url,
+                file.fallback_url,
+                file.sha256,
+                &dest,
+                file.min_bytes,
+                cancel,
+                &mut file_progress,
+            )?;
+            completed_weight += file_weight;
+        }
+        return Ok(target_dir);
+    }
+
     let target = whispercpp_model_path(model_dir, model_key);
     if let Ok(meta) = std::fs::metadata(&target)
         && meta.is_file()
@@ -165,17 +227,228 @@ pub fn download_ggml_model_cancellable(
         return Ok(target);
     }
 
-    let info = model_info(model_key)
-        .ok_or_else(|| HostError::DownloadFailed(format!("unknown model key: {model_key}")))?;
-
-    download_https_to_file(info.download_url, &target, cancel, on_progress)?;
+    download_https_with_fallback(
+        info.download_url,
+        info.fallback_url,
+        info.sha256,
+        &target,
+        MIN_CACHED_MODEL_BYTES,
+        cancel,
+        on_progress,
+    )?;
     Ok(target)
+}
+
+/// Download from `primary_url` first, falling back to `fallback_url` on network/HTTP/checksum
+/// failure (never when cancelled), and verify lowercase hex `expected_sha256` when non-empty.
+fn download_https_with_fallback(
+    primary_url: &str,
+    fallback_url: &str,
+    expected_sha256: &str,
+    target: &Path,
+    min_bytes: u64,
+    cancel: &AtomicBool,
+    on_progress: &mut dyn FnMut(&str, Option<f32>),
+) -> Result<(), HostError> {
+    let mut urls = Vec::with_capacity(2);
+    urls.push(primary_url);
+    if !fallback_url.is_empty() && fallback_url != primary_url {
+        urls.push(fallback_url);
+    }
+
+    let mut last_err: Option<HostError> = None;
+    for (idx, url) in urls.iter().enumerate() {
+        if cancel.load(Ordering::Acquire) {
+            return Err(HostError::DownloadCancelled);
+        }
+        if idx > 0 {
+            on_progress("Trying backup mirror…", Some(0.0));
+        }
+        match download_https_to_file(url, target, min_bytes, cancel, on_progress) {
+            Ok(()) => {
+                if !expected_sha256.is_empty() {
+                    let actual = sha256_file_hex(target)?;
+                    if !actual.eq_ignore_ascii_case(expected_sha256) {
+                        let _ = std::fs::remove_file(target);
+                        last_err = Some(HostError::DownloadFailed(format!(
+                            "checksum mismatch for {}: expected {}, got {}",
+                            target
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or("file"),
+                            expected_sha256,
+                            actual
+                        )));
+                        continue;
+                    }
+                }
+                return Ok(());
+            }
+            Err(HostError::DownloadCancelled) => return Err(HostError::DownloadCancelled),
+            Err(err) => {
+                last_err = Some(err);
+            }
+        }
+    }
+    Err(last_err.unwrap_or_else(|| HostError::DownloadFailed("download failed".into())))
+}
+
+/// Pure-Rust FIPS 180-4 SHA-256 streaming hasher (zero extra dependencies) for verifying
+/// downloaded model files against catalog pins.
+struct Sha256 {
+    state: [u32; 8],
+    buf: [u8; 64],
+    buf_len: usize,
+    total_bits: u64,
+}
+
+impl Sha256 {
+    const K: [u32; 64] = [
+        0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
+        0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
+        0x9bdc06a7, 0xc19bf174, 0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f,
+        0x4a7484aa, 0x5cb0a9dc, 0x76f988da, 0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7,
+        0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967, 0x27b70a85, 0x2e1b2138, 0x4d2c6dfc,
+        0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85, 0xa2bfe8a1, 0xa81a664b,
+        0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070, 0x19a4c116,
+        0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+        0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7,
+        0xc67178f2,
+    ];
+
+    fn new() -> Self {
+        Self {
+            state: [
+                0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c,
+                0x1f83d9ab, 0x5be0cd19,
+            ],
+            buf: [0u8; 64],
+            buf_len: 0,
+            total_bits: 0,
+        }
+    }
+
+    fn compress(state: &mut [u32; 8], block: &[u8; 64]) {
+        let mut w = [0u32; 64];
+        for i in 0..16 {
+            w[i] = u32::from_be_bytes([
+                block[i * 4],
+                block[i * 4 + 1],
+                block[i * 4 + 2],
+                block[i * 4 + 3],
+            ]);
+        }
+        for i in 16..64 {
+            let s0 = w[i - 15].rotate_right(7) ^ w[i - 15].rotate_right(18) ^ (w[i - 15] >> 3);
+            let s1 = w[i - 2].rotate_right(17) ^ w[i - 2].rotate_right(19) ^ (w[i - 2] >> 10);
+            w[i] = w[i - 16]
+                .wrapping_add(s0)
+                .wrapping_add(w[i - 7])
+                .wrapping_add(s1);
+        }
+
+        let [mut a, mut b, mut c, mut d, mut e, mut f, mut g, mut h] = *state;
+        for (&ki, &wi) in Self::K.iter().zip(w.iter()) {
+            let s1 = e.rotate_right(6) ^ e.rotate_right(11) ^ e.rotate_right(25);
+            let ch = (e & f) ^ ((!e) & g);
+            let t1 = h
+                .wrapping_add(s1)
+                .wrapping_add(ch)
+                .wrapping_add(ki)
+                .wrapping_add(wi);
+            let s0 = a.rotate_right(2) ^ a.rotate_right(13) ^ a.rotate_right(22);
+            let maj = (a & b) ^ (a & c) ^ (b & c);
+            let t2 = s0.wrapping_add(maj);
+
+            h = g;
+            g = f;
+            f = e;
+            e = d.wrapping_add(t1);
+            d = c;
+            c = b;
+            b = a;
+            a = t1.wrapping_add(t2);
+        }
+
+        state[0] = state[0].wrapping_add(a);
+        state[1] = state[1].wrapping_add(b);
+        state[2] = state[2].wrapping_add(c);
+        state[3] = state[3].wrapping_add(d);
+        state[4] = state[4].wrapping_add(e);
+        state[5] = state[5].wrapping_add(f);
+        state[6] = state[6].wrapping_add(g);
+        state[7] = state[7].wrapping_add(h);
+    }
+
+    fn update(&mut self, mut data: &[u8]) {
+        self.total_bits = self.total_bits.wrapping_add((data.len() as u64) * 8);
+        if self.buf_len > 0 {
+            let take = (64 - self.buf_len).min(data.len());
+            self.buf[self.buf_len..self.buf_len + take].copy_from_slice(&data[..take]);
+            self.buf_len += take;
+            data = &data[take..];
+            if self.buf_len == 64 {
+                let block = self.buf;
+                Self::compress(&mut self.state, &block);
+                self.buf_len = 0;
+            }
+        }
+        while data.len() >= 64 {
+            let mut block = [0u8; 64];
+            block.copy_from_slice(&data[..64]);
+            Self::compress(&mut self.state, &block);
+            data = &data[64..];
+        }
+        if !data.is_empty() {
+            self.buf[..data.len()].copy_from_slice(data);
+            self.buf_len = data.len();
+        }
+    }
+
+    fn finalize_hex(mut self) -> String {
+        self.buf[self.buf_len] = 0x80;
+        self.buf_len += 1;
+        if self.buf_len > 56 {
+            self.buf[self.buf_len..64].fill(0);
+            let block = self.buf;
+            Self::compress(&mut self.state, &block);
+            self.buf_len = 0;
+        }
+        self.buf[self.buf_len..56].fill(0);
+        self.buf[56..64].copy_from_slice(&self.total_bits.to_be_bytes());
+        let block = self.buf;
+        Self::compress(&mut self.state, &block);
+
+        let mut out = String::with_capacity(64);
+        for word in self.state {
+            use std::fmt::Write;
+            let _ = write!(&mut out, "{word:08x}");
+        }
+        out
+    }
+}
+
+/// Compute lowercase hex SHA-256 digest of a file on disk using streaming reads.
+pub fn sha256_file_hex(path: &Path) -> Result<String, HostError> {
+    use std::io::Read;
+    let mut file = std::fs::File::open(path)?;
+    let mut hasher = Sha256::new();
+    let mut chunk = [0u8; 65_536];
+    loop {
+        let n = file.read(&mut chunk)?;
+        if n == 0 {
+            break;
+        }
+        hasher.update(&chunk[..n]);
+    }
+    Ok(hasher.finalize_hex())
 }
 
 #[cfg(windows)]
 fn download_https_to_file(
     url: &str,
     target: &Path,
+    min_bytes: u64,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(&str, Option<f32>),
 ) -> Result<(), HostError> {
@@ -418,6 +691,13 @@ fn download_https_to_file(
         writer.get_ref().sync_all()?;
     }
 
+    let final_size = std::fs::metadata(&tmp_path).map(|m| m.len()).unwrap_or(0);
+    if final_size < min_bytes {
+        return Err(HostError::DownloadFailed(format!(
+            "downloaded file is unexpectedly small ({final_size} bytes, expected at least {min_bytes})"
+        )));
+    }
+
     if target.exists() {
         let _ = std::fs::remove_file(target);
     }
@@ -490,6 +770,7 @@ impl Drop for UnixTempFileGuard {
 fn download_https_to_file(
     url: &str,
     target: &Path,
+    min_bytes: u64,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(&str, Option<f32>),
 ) -> Result<(), HostError> {
@@ -611,9 +892,9 @@ fn download_https_to_file(
     }
 
     let final_size = std::fs::metadata(&tmp_path).map(|m| m.len()).unwrap_or(0);
-    if final_size < MIN_CACHED_MODEL_BYTES {
+    if final_size < min_bytes {
         return Err(HostError::DownloadFailed(format!(
-            "downloaded model is unexpectedly small ({final_size} bytes)"
+            "downloaded file is unexpectedly small ({final_size} bytes, expected at least {min_bytes})"
         )));
     }
 
@@ -679,15 +960,44 @@ mod tests {
     }
 
     #[test]
+    fn sha256_matches_fips_test_vectors() {
+        let mut h_empty = Sha256::new();
+        h_empty.update(b"");
+        assert_eq!(
+            h_empty.finalize_hex(),
+            "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+        );
+
+        let mut h_abc = Sha256::new();
+        h_abc.update(b"abc");
+        assert_eq!(
+            h_abc.finalize_hex(),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
+
+        let tmp = std::env::temp_dir().join(format!("eqho_sha256_test_{}", std::process::id()));
+        std::fs::write(
+            &tmp,
+            b"abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq",
+        )
+        .unwrap();
+        assert_eq!(
+            sha256_file_hex(&tmp).unwrap(),
+            "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+        );
+        let _ = std::fs::remove_file(&tmp);
+    }
+
+    #[test]
     fn cached_model_file_returns_without_network() {
         let tmp = std::env::temp_dir().join(format!("eqho_dl_test_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
-        let model_path = whispercpp_model_path(&tmp, "tiny");
+        let model_path = whispercpp_model_path(&tmp, "small-q5");
         std::fs::create_dir_all(model_path.parent().unwrap()).unwrap();
         std::fs::write(&model_path, vec![0u8; (MIN_CACHED_MODEL_BYTES + 1) as usize]).unwrap();
 
         let mut progress_called = false;
-        let res = download_ggml_model("tiny", &tmp, &mut |_, _| {
+        let res = download_ggml_model("small-q5", &tmp, &mut |_, _| {
             progress_called = true;
         });
         assert_eq!(res.unwrap(), model_path);
@@ -701,7 +1011,7 @@ mod tests {
         let tmp = std::env::temp_dir().join(format!("eqho_dl_cancel_{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&tmp);
         let cancel = AtomicBool::new(true);
-        let err = download_ggml_model_cancellable("tiny", &tmp, &cancel, &mut |_, _| {}).unwrap_err();
+        let err = download_ggml_model_cancellable("small-q5", &tmp, &cancel, &mut |_, _| {}).unwrap_err();
         assert!(matches!(err, HostError::DownloadCancelled));
         let _ = std::fs::remove_dir_all(&tmp);
     }
@@ -714,9 +1024,14 @@ mod tests {
         std::fs::create_dir_all(&tmp).unwrap();
         let target = tmp.join("ggml-tiny.bin");
         let cancel = AtomicBool::new(false);
-        let err =
-            download_https_to_file("http://example.invalid/model.bin", &target, &cancel, &mut |_, _| {})
-                .unwrap_err();
+        let err = download_https_to_file(
+            "http://example.invalid/model.bin",
+            &target,
+            MIN_CACHED_MODEL_BYTES,
+            &cancel,
+            &mut |_, _| {},
+        )
+        .unwrap_err();
         assert!(matches!(err, HostError::InvalidUrl(_)), "unexpected error: {err:?}");
         let _ = std::fs::remove_dir_all(&tmp);
     }
@@ -734,6 +1049,7 @@ mod tests {
         let err = download_https_to_file(
             "https://example.invalid/ggml-tiny.bin",
             &target,
+            MIN_CACHED_MODEL_BYTES,
             &cancel,
             &mut |_, _| {
                 cancel.store(true, Ordering::Release);

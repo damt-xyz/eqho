@@ -7,11 +7,12 @@ use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 
-use eqho_platform::{InputInjector, ModifierKey, PlatformError};
+use eqho_platform::{FocusTracker, InputInjector, ModifierKey, PlatformError};
 
 use crate::clipboard;
+use crate::focus::LinuxFocusTracker;
 use crate::portal_input::{self, PortalOutcome};
-use crate::pure::is_wayland_session;
+use crate::pure::{is_linux_terminal_app, is_wayland_session};
 use crate::x11_ffi::{CURRENT_TIME, X11Api};
 
 /// Persistent X11 display connection used exclusively for `XTestFakeKeyEvent`.
@@ -66,6 +67,20 @@ impl LinuxInputInjector {
         let wl = std::env::var("WAYLAND_DISPLAY").ok();
         let st = std::env::var("XDG_SESSION_TYPE").ok();
         is_wayland_session(wl.as_deref(), st.as_deref())
+    }
+
+    fn focused_app_is_terminal() -> bool {
+        if Self::is_wayland() {
+            return portal_input::active_wayland_app_name()
+                .is_some_and(|name| is_linux_terminal_app(&name));
+        }
+        let fg = LinuxFocusTracker.get_foreground_window();
+        if !fg.is_valid() {
+            return false;
+        }
+        LinuxFocusTracker
+            .get_window_process_name(fg)
+            .is_some_and(|name| is_linux_terminal_app(&name))
     }
 
     fn modifier_keysym(m: ModifierKey) -> c_ulong {
@@ -185,16 +200,27 @@ impl InputInjector for LinuxInputInjector {
     }
 
     fn send_paste_shortcut(&self) -> Result<(), PlatformError> {
+        let use_shift = Self::focused_app_is_terminal();
         if Self::is_wayland() {
             let pending_text = clipboard::take_pending_wayland_paste();
             if pending_text.is_none() {
                 // `wl-copy` already set the native Wayland clipboard; try fast CLI paste tools first.
                 thread::sleep(Duration::from_millis(20));
-                if Self::run_ok("wtype", &["-M", "ctrl", "-k", "v", "-m", "ctrl"]) {
+                let wtype_args: &[&str] = if use_shift {
+                    &["-M", "ctrl", "-M", "shift", "-k", "v", "-m", "shift", "-m", "ctrl"]
+                } else {
+                    &["-M", "ctrl", "-k", "v", "-m", "ctrl"]
+                };
+                if Self::run_ok("wtype", wtype_args) {
                     return Ok(());
                 }
-                // Linux evdev keycodes: KEY_LEFTCTRL=29, KEY_V=47.
-                if Self::run_ok("ydotool", &["key", "29:1", "47:1", "47:0", "29:0"]) {
+                // Linux evdev keycodes: KEY_LEFTCTRL=29, KEY_LEFTSHIFT=42, KEY_V=47.
+                let ydotool_args: &[&str] = if use_shift {
+                    &["key", "29:1", "42:1", "47:1", "47:0", "42:0", "29:0"]
+                } else {
+                    &["key", "29:1", "47:1", "47:0", "29:0"]
+                };
+                if Self::run_ok("ydotool", ydotool_args) {
                     return Ok(());
                 }
             } else if let Some(ref text) = pending_text {
@@ -205,7 +231,7 @@ impl InputInjector for LinuxInputInjector {
                     return Ok(());
                 }
             }
-            match portal_input::send_paste_or_type(pending_text) {
+            match portal_input::send_paste_or_type(pending_text, use_shift) {
                 PortalOutcome::Injected => return Ok(()),
                 PortalOutcome::Denied(msg) => return Err(PlatformError(msg)),
                 PortalOutcome::Unavailable => {}
@@ -214,16 +240,27 @@ impl InputInjector for LinuxInputInjector {
         if let Some(api) = X11Api::load()
             && let Some(fake) = api.xtest_fake_key_event
         {
-            // SAFETY: Synthetic `Ctrl+V` via persistent X11 XTest connection.
+            // SAFETY: Synthetic `Ctrl+V` (or `Ctrl+Shift+V` in terminals) via persistent X11 XTest connection.
             let sent = with_xtest_display(api, |dpy| unsafe {
                 let ctrl_kc = (api.keysym_to_keycode)(dpy, XK_CONTROL_L);
+                let shift_kc = if use_shift {
+                    (api.keysym_to_keycode)(dpy, XK_SHIFT_L)
+                } else {
+                    0
+                };
                 let v_kc = (api.keysym_to_keycode)(dpy, u64::from(b'v') as c_ulong);
                 if ctrl_kc != 0 && v_kc != 0 {
                     fake(dpy, u32::from(ctrl_kc), 1, CURRENT_TIME);
+                    if shift_kc != 0 {
+                        fake(dpy, u32::from(shift_kc), 1, CURRENT_TIME);
+                    }
                     fake(dpy, u32::from(v_kc), 1, CURRENT_TIME);
                     (api.flush)(dpy);
                     thread::sleep(Duration::from_millis(15));
                     fake(dpy, u32::from(v_kc), 0, CURRENT_TIME);
+                    if shift_kc != 0 {
+                        fake(dpy, u32::from(shift_kc), 0, CURRENT_TIME);
+                    }
                     fake(dpy, u32::from(ctrl_kc), 0, CURRENT_TIME);
                     (api.flush)(dpy);
                     true
@@ -235,7 +272,8 @@ impl InputInjector for LinuxInputInjector {
                 return Ok(());
             }
         }
-        if Self::run_ok("xdotool", &["key", "--clearmodifiers", "ctrl+v"]) {
+        let xdotool_combo = if use_shift { "ctrl+shift+v" } else { "ctrl+v" };
+        if Self::run_ok("xdotool", &["key", "--clearmodifiers", xdotool_combo]) {
             return Ok(());
         }
         Err(PlatformError(

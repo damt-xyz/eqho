@@ -10,7 +10,7 @@ Parent Python workspace (`D:\Vibe Coding\_vm\eqho\{repo,coord,wt}`) and live use
 4. **Fix the 7 audited `0.8.11` defects by design** (from `EQHO-RESEARCH-FABLE-20261116/lead-assessment.md`):
    - Surface mid-session/stop `ModelHostError` truthfully; preserve already-completed text.
    - Bounded pre-roll ring buffer (no leading silence accumulation) + bounded phrase cap + bounded audio queue.
-   - Language-aware `clean_text(text, lang, remove_fillers)` (English `i` / fillers only for `"en"`; Unicode sentence capitalization).
+   - Language-aware `clean_text(text, lang, remove_fillers)` (English `i` only for `"en"`; fillers from one checked word list per language in `spoken.rs`; Unicode sentence capitalization).
    - Literal user replacements (safe for backslashes and punctuation terms like `C++`).
    - Verify `SetForegroundWindow` return & active HWND before pasting; keep an in-memory last-dictation recovery buffer independent of History.
    - Do not silently mutate Windows' global `UserDuckingPreference` registry key when `volume_duck == "off"`.

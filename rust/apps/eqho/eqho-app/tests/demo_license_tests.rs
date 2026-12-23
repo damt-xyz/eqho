@@ -34,6 +34,7 @@ fn parses_demo_license_separate_and_equals_forms() {
                 dll_dir: None,
                 demo_dashboard: true,
                 demo_license: Some(expected),
+                demo_crash_card: None,
             }
         );
 
@@ -54,6 +55,7 @@ fn demo_license_alone_does_not_enable_demo_dashboard_isolation() {
             dll_dir: None,
             demo_dashboard: false,
             demo_license: Some(DemoLicense::TrialEnded),
+            demo_crash_card: None,
         }
     );
     assert!(!demo_license_is_honoured(false));

@@ -6,8 +6,8 @@
 use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::process::{Command, Stdio};
 use std::ptr::null;
-use std::sync::{Arc, OnceLock};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, OnceLock};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::thread::{self, JoinHandle};
 
 use eqho_platform::{
@@ -19,6 +19,9 @@ use crate::pure::{is_monitor_source, parse_pactl_sources};
 
 const TARGET_SAMPLE_RATE: u32 = 16_000;
 const BLOCK_SAMPLES: usize = 800; // 50 ms at 16 kHz
+
+static PLAY_GENERATION: AtomicU64 = AtomicU64::new(0);
+static PLAY_LOCK: Mutex<()> = Mutex::new(());
 
 const PA_STREAM_PLAYBACK: c_int = 1;
 const PA_STREAM_RECORD: c_int = 2;
@@ -448,7 +451,17 @@ impl AudioBackend for LinuxAudioBackend {
                 let mut buf = vec![0.0_f32; BLOCK_SAMPLES];
                 let byte_len = buf.len() * std::mem::size_of::<f32>();
                 let mut err: c_int = 0;
-                while !stop_bg.load(Ordering::Acquire) {
+                // Drain 3 trailing 50 ms blocks (150 ms) after stop is signalled so audio already
+                // buffered in PipeWire/PulseAudio when the user presses the hotkey is not clipped.
+                let mut trailing_blocks_left: u8 = 3;
+                loop {
+                    let stopping = stop_bg.load(Ordering::Acquire);
+                    if stopping {
+                        if trailing_blocks_left == 0 {
+                            break;
+                        }
+                        trailing_blocks_left -= 1;
+                    }
                     // SAFETY: `pa` is a live `pa_simple` handle and `buf` has `byte_len` bytes.
                     let rc =
                         unsafe { (api.pa_simple_read)(pa, buf.as_mut_ptr().cast(), byte_len, &mut err) };
@@ -486,7 +499,14 @@ impl AudioBackend for LinuxAudioBackend {
             return Ok(());
         }
         let owned = samples.to_vec();
+        let generation = PLAY_GENERATION.fetch_add(1, Ordering::AcqRel) + 1;
         let play_fn = move || -> Result<(), PlatformError> {
+            let _play_guard = PLAY_LOCK
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if PLAY_GENERATION.load(Ordering::Acquire) != generation {
+                return Ok(());
+            }
             let api = PulseSimpleApi::load()?;
             let ss = PaSampleSpec {
                 format: PA_SAMPLE_FLOAT32LE,

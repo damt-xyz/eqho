@@ -1,6 +1,6 @@
 # Build Eqho 0.9.x (Rust) for Windows x64:
 #   - Compiles Eqho.exe (--release, static CRT + embedded icon/manifest/VERSIONINFO)
-#   - Stages whisper.cpp 1.8.4 DLLs + LICENSE + THIRD_PARTY_NOTICES.txt
+#   - Stages whisper.cpp 1.9.6 DLLs + LICENSE + THIRD_PARTY_NOTICES.txt
 #   - Runs Eqho.exe --smoke gate
 #   - Produces portable zip, Inno Setup 6 installer (if ISCC installed), and SHA256SUMS.txt
 #
@@ -8,6 +8,7 @@
 #   powershell -ExecutionPolicy Bypass -File packaging\windows\build-rust.ps1 [-DllDir <path>] [-DevIsolated]
 param(
     [string]$DllDir = "",
+    [string]$OnnxDllDir = "",
     [switch]$DevIsolated,
     [switch]$SkipBuild
 )
@@ -53,6 +54,18 @@ if ($DllDir -ne "") {
 foreach ($required in @("whisper.dll", "ggml.dll", "ggml-base.dll", "ggml-vulkan.dll")) {
     if (-not (Test-Path (Join-Path $BundleDir $required))) {
         throw "Required whisper.cpp runtime library missing from ${BundleDir}: $required (pass -DllDir <path>)"
+    }
+}
+
+if ($OnnxDllDir -ne "") {
+    if (-not (Test-Path $OnnxDllDir)) { throw "Specified -OnnxDllDir does not exist: $OnnxDllDir" }
+    $OnnxBundleDir = Join-Path $BundleDir "onnx"
+    New-Item -ItemType Directory -Force -Path $OnnxBundleDir | Out-Null
+    Copy-Item -Force (Join-Path $OnnxDllDir "*.dll") $OnnxBundleDir
+    foreach ($requiredOnnx in @("sherpa-onnx-c-api.dll", "onnxruntime.dll")) {
+        if (-not (Test-Path (Join-Path $OnnxBundleDir $requiredOnnx))) {
+            throw "Required sherpa-onnx runtime library missing from ${OnnxBundleDir}: $requiredOnnx"
+        }
     }
 }
 

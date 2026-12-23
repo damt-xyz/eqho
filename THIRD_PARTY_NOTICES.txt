@@ -1,36 +1,91 @@
-Eqho — Third-Party Software Notices
+Eqho: Third-Party Software Notices
 ====================================
 
-Eqho itself is licensed under the Apache License, Version 2.0
-(see LICENSE and NOTICE). The Rust 0.9.x distribution bundles or links the
+Eqho itself is licensed under the GNU Affero General Public License v3.0
+(open-source builds) and commercial terms for Microsoft Store releases
+(see LICENSE and NOTICE). The Rust 0.10.x distribution bundles or links the
 following third-party components:
 
-1. whisper.cpp (v1.8.4) & ggml
+1. whisper.cpp (v1.9.6) & ggml
    - License: MIT License
    - Copyright (c) 2023-2026 The ggml authors / Georgi Gerganov
    - Source: https://github.com/ggml-org/whisper.cpp
-   - Bundled runtime libraries: whisper.dll, ggml.dll, ggml-base.dll,
-     ggml-cpu.dll, ggml-vulkan.dll
-   - Vendored C header: rust/vendor/whisper-1.8.4/whisper.h
+   - Bundled runtime libraries: whisper.dll / libwhisper.so / libwhisper.dylib,
+     ggml, ggml-base, ggml-cpu, ggml-vulkan (and Metal on macOS)
+   - Vendored C header: rust/vendor/whisper-1.9.6/whisper.h
 
-2. Slint (v1.19.0)
+2. sherpa-onnx (post-v2.0.4, commit bf08db5e63) & ONNX Runtime (fast CPU speech runtime)
+   - sherpa-onnx License: Apache License, Version 2.0
+     Copyright (c) 2023-2026 Xiaomi Corporation / Next-gen Kaldi authors
+     Source: https://github.com/k2-fsa/sherpa-onnx
+   - ONNX Runtime License: MIT License
+     Copyright (c) Microsoft Corporation
+     Source: https://github.com/microsoft/onnxruntime
+   - Bundled runtime libraries (isolated in onnx/): sherpa-onnx-c-api,
+     onnxruntime
+   - Vendored C header: rust/vendor/sherpa-onnx-v2.0.5-dev/c-api.h
+
+3. Slint (v1.19.0)
    - License: Slint Royalty-Free Desktop License v2.0 (with "Made with Slint"
      attribution) or GNU General Public License v3.0 or Commercial License
    - Copyright (c) SixtyFPS GmbH
    - Source: https://github.com/slint-ui/slint
 
-3. Phosphor Icons
+4. Phosphor Icons
    - License: MIT License
    - Copyright (c) 2020-2026 Phosphor Icons (Helena Zhang & Tobias Fried)
    - Source: https://phosphoricons.com / https://github.com/phosphor-icons/core
    - Bundled font: assets/fonts/Phosphor.ttf
 
-4. Whisper speech recognition models (downloaded on demand by the user)
-   - OpenAI Whisper / Distil-Whisper weights converted to GGML format by the
-     whisper.cpp community (https://huggingface.co/ggerganov/whisper.cpp)
-   - License: MIT License
+5. OpenCC Simplified/Traditional Chinese character tables (STCharacters / TSCharacters)
+   - License: Apache License, Version 2.0
+   - Copyright (c) Carbo Kuo & OpenCC contributors
+   - Source: https://github.com/BYVoid/OpenCC
+   - Embedded conversion tables: rust/apps/eqho/eqho-core/src/zh_script.rs
 
-5. Direct Rust crate dependencies (compiled statically into Eqho.exe)
+6. Local speech recognition models (downloaded on demand by the user)
+   - OpenAI Whisper weights converted to GGML format by the whisper.cpp community
+     (https://huggingface.co/ggerganov/whisper.cpp)
+     License: MIT License
+   - NVIDIA NeMo Parakeet TDT (110M EN, 0.6B v2, 0.6B v3), NVIDIA Canary-1B-v2,
+     and NVIDIA FastConformer Hybrid Arabic (int8 ONNX exports)
+     Original models by NVIDIA Corporation
+     (https://huggingface.co/nvidia)
+     License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
+     https://creativecommons.org/licenses/by/4.0/
+   - Cohere Transcribe 2.0 Nano (int8 ONNX export)
+     Original model by Cohere Labs
+     (https://huggingface.co/CohereLabs/cohere-transcribe-03-2026)
+     License: Apache License 2.0
+   - KBLab Whisper Large Swedish (Q5 GGML)
+     National Library of Sweden (KBLab)
+     (https://huggingface.co/KBLab/kb-whisper-large)
+     License: Apache License 2.0
+   - NbAiLab Whisper Large Norwegian (Q5 GGML)
+     National Library of Norway (NbAiLab)
+     (https://huggingface.co/NbAiLab/nb-whisper-large)
+     License: Apache License 2.0
+   - BuzzASR Macedonian Whisper Large (Q5 GGML)
+     UC San Diego LeMN Lab & EleutherAI
+     (https://huggingface.co/BuzzASR/macedonian)
+     License: MIT License
+   - Whisper Medium Serbian (cminja, Q5 GGML)
+     (https://huggingface.co/cminja/whisper-ft-medium-sr)
+     License: MIT License
+   - AI4Bharat IndicConformer Hindi (int8 ONNX)
+     AI4Bharat
+     (https://huggingface.co/ai4bharat/indicconformer_stt_hi_hybrid_rnnt_large)
+     License: MIT License
+   - ReazonSpeech Zipformer Japanese (int8 ONNX)
+     Reazon Human Interaction Lab
+     (https://huggingface.co/reazon-research/reazonspeech-k2-v2)
+     License: Apache License 2.0
+   - Useful Sensors / Moonshine AI (Moonshine Base EN int8 ONNX)
+     Copyright (c) Useful Sensors Inc. / Moonshine AI
+     (https://github.com/moonshine-ai/moonshine)
+     License: MIT License
+
+7. Direct Rust crate dependencies (compiled statically into Eqho)
    - windows / windows-core (Microsoft): MIT OR Apache-2.0
    - cpal (RustAudio): Apache-2.0
    - libloading: ISC
@@ -44,23 +99,24 @@ following third-party components:
    - raw-window-handle: MIT OR Apache-2.0 OR Zlib
    - resvg / roxmltree: MPL-2.0 / MIT OR Apache-2.0
    - spin_on: MIT OR Apache-2.0
+   - symphonia: MPL-2.0
 
 Full transitive dependency versions are locked in rust/Cargo.lock.
 
-6. sherpa-onnx (v2.0.4, Android runtime)
+8. sherpa-onnx (v2.0.4, Android runtime)
    - License: Apache License, Version 2.0
    - Copyright (c) 2023-2026 k2-fsa / sherpa-onnx authors
    - Source: https://github.com/k2-fsa/sherpa-onnx
    - Bundled runtime libraries (Android): libsherpa-onnx-jni.so
    - Vendored Kotlin API: mobile/android/app/src/main/java/com/k2fsa/sherpa/onnx/
 
-7. ONNX Runtime (bundled with the sherpa-onnx Android release)
+9. ONNX Runtime (bundled with the sherpa-onnx Android release)
    - License: MIT License
    - Copyright (c) Microsoft Corporation
    - Source: https://github.com/microsoft/onnxruntime
    - Bundled runtime library (Android): libonnxruntime.so
 
-8. NVIDIA Parakeet TDT speech recognition models (downloaded on demand by the user)
+10. NVIDIA Parakeet TDT speech recognition models (downloaded on demand by the user)
    - Models: NVIDIA Parakeet TDT 110M (English Flash), Parakeet TDT 0.6B v2 (English
      Turbo) and Parakeet TDT 0.6B v3 (European Turbo)
    - License: Creative Commons Attribution 4.0 International (CC-BY-4.0)

@@ -1,0 +1,475 @@
+// Animated examples on the first setup page: dictating into an email, transcribing a recording,
+// and cleaned-up speech. One clock drives everything, so all parts stay in step.
+import { Theme } from "@app-theme/theme.slint";
+import { Icons, PhIcon } from "icons.slint";
+
+struct DemoWord { text: string, filler: bool }
+
+// One of the three examples, in the left column of the welcome page.
+export component FeatureRow inherits Rectangle {
+    in property <string> glyph;
+    in property <string> title;
+    in property <string> note;
+    in property <bool> selected;
+    callback clicked();
+
+    height: 52px * Theme.scale;
+    border-radius: 10px * Theme.scale;
+    background: root.selected ? Theme.surface-tertiary
+        : touch.has-hover ? Theme.surface-hover
+        : transparent;
+    accessible-role: tab;
+    accessible-label: root.title + ". " + root.note;
+    accessible-item-selected: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    HorizontalLayout {
+        padding-left: 12px * Theme.scale;
+        padding-right: 10px * Theme.scale;
+        spacing: 12px * Theme.scale;
+
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            PhIcon {
+                glyph: root.glyph;
+                size: 18px;
+                icon-color: root.selected ? Theme.text : Theme.text-muted;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 1px;
+            Text {
+                text: root.title;
+                font-size: Theme.font-size-base;
+                font-weight: root.selected ? 600 : 500;
+                color: Theme.text;
+                overflow: elide;
+                accessible-role: none;
+            }
+            Text {
+                text: root.note;
+                font-size: Theme.font-size-help;
+                color: Theme.text-muted;
+                overflow: elide;
+                accessible-role: none;
+            }
+        }
+    }
+
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// A small stand-in for another app's window. Also frames the scratchpad on the Try it page.
+export component MockWindow inherits Rectangle {
+    in property <string> title;
+
+    border-radius: 9px * Theme.scale;
+    border-width: 1px;
+    border-color: Theme.dark ? #34343D : #D4D6DC;
+    background: Theme.surface;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 5px;
+    drop-shadow-color: Theme.dark ? #00000066 : #0000001A;
+    clip: true;
+
+    Rectangle {
+        x: 1px;
+        y: 1px;
+        width: parent.width - 2px;
+        height: 26px * Theme.scale;
+        border-top-left-radius: 8px * Theme.scale;
+        border-top-right-radius: 8px * Theme.scale;
+        background: Theme.surface-tertiary;
+        Text {
+            x: 12px * Theme.scale;
+            height: parent.height;
+            text: root.title;
+            font-size: Theme.font-size-help;
+            font-weight: 500;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        PhIcon {
+            x: parent.width - 26px * Theme.scale;
+            width: 20px * Theme.scale;
+            height: parent.height;
+            glyph: Icons.x;
+            size: 11px;
+            icon-color: Theme.text-subtle;
+        }
+    }
+
+    @children
+}
+
+component MailField inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    spacing: 8px * Theme.scale;
+    Text {
+        width: 48px * Theme.scale;
+        text: root.name;
+        font-size: Theme.font-size-help;
+        color: Theme.text-subtle;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    Text {
+        text: root.value;
+        font-size: Theme.font-size-help;
+        color: Theme.text-muted;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+}
+
+export component WelcomeDemo inherits Rectangle {
+    in property <string> hotkey;
+    in property <bool> hold-mode;
+    // Frames of the real floating pill, rendered by the app. Empty until they are ready.
+    in property <[image]> pill-frames;
+    // 0 or more shows that moment as a still picture (reduced motion).
+    in property <float> still-ms: -1;
+    in-out property <int> scene: 0;
+
+    // 25 steps a second. animation-tick() would redraw on every display frame and keep a whole
+    // CPU core busy with the software renderer.
+    property <float> elapsed-ms;
+    // After a click the chosen example keeps playing instead of moving on to the next one.
+    in property <bool> picked: false;
+    property <float> scene-ms: root.scene == 0 ? 9000 : 8000;
+    property <float> t: root.still-ms >= 0 ? root.still-ms : root.elapsed-ms;
+    property <float> visible-part: 1 - root.ease(root.scene-ms - 500, root.scene-ms - 50);
+    property <int> phase: root.t < 1500 ? 0 : root.t < 5500 ? 1 : 2;
+    property <float> pill: root.ease(1100, 1450) * (1 - root.ease(5900, 6250));
+    property <float> pressed: root.hold-mode
+        ? root.ease(850, 950) * (1 - root.ease(5700, 5850))
+        : root.ease(850, 950) * (1 - root.ease(1100, 1250))
+            + root.ease(5550, 5650) * (1 - root.ease(5800, 5950));
+
+    pure function ease(from: float, to: float) -> float {
+        let x = Math.clamp((root.t - from) / (to - from), 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+
+    changed scene => { root.elapsed-ms = 0; }
+
+    Timer {
+        interval: 40ms;
+        running: root.still-ms < 0;
+        triggered => {
+            if (root.elapsed-ms + 40 >= root.scene-ms) {
+                root.elapsed-ms = 0;
+                if (!root.picked) { root.scene = Math.mod(root.scene + 1, 3); }
+            } else {
+                root.elapsed-ms += 40;
+            }
+        }
+    }
+
+    stage := Rectangle {
+        width: parent.width;
+        height: parent.height;
+        accessible-role: image;
+        accessible-label: root.scene == 0 ? "Example: press the hotkey, speak, and your words are typed into an email"
+            : root.scene == 1 ? "Example: a recorded call becomes text"
+            : "Example: \"um\", repeated words and a corrected day are left out of the text";
+
+        property <length> strip: 50px * Theme.scale;
+        property <length> win-w: Math.min(self.width, 480px * Theme.scale);
+        property <length> win-h: Math.min(self.height - self.strip, 270px * Theme.scale);
+        // The window and the line below it sit in the middle together.
+        property <length> top: (self.height - self.win-h - self.strip) / 2;
+        property <length> bottom: self.top + self.win-h;
+
+        // Dictate: words appear in an email while the user talks
+        if root.scene == 0 : MockWindow {
+            x: (parent.width - self.width) / 2;
+            y: stage.top;
+            width: stage.win-w;
+            height: stage.win-h;
+            title: "New message";
+
+            VerticalLayout {
+                y: 27px * Theme.scale;
+                height: parent.height - 27px * Theme.scale;
+                padding-left: 14px * Theme.scale;
+                padding-right: 14px * Theme.scale;
+                padding-top: 8px * Theme.scale;
+                spacing: 7px * Theme.scale;
+                alignment: start;
+
+                MailField { name: "To"; value: "Maria"; }
+                MailField { name: "Subject"; value: "Quarterly report"; }
+                Rectangle { height: 1px; background: Theme.border-subtle; }
+
+                for line[row] in [
+                    ["Hi", "Maria,", "the", "report", "looks", "good.", "I'll", "send"],
+                    ["the", "final", "numbers", "right", "after", "lunch."],
+                ] : HorizontalLayout {
+                    alignment: start;
+                    height: 21px * Theme.scale;
+                    opacity: root.visible-part;
+
+                    for word[i] in line : Rectangle {
+                        property <float> at: 1900 + (row * 8 + i) * 240;
+                        width: root.t >= self.at ? word-text.preferred-width + 4px * Theme.scale : 0px;
+                        clip: true;
+                        word-text := Text {
+                            x: 0px;
+                            height: parent.height;
+                            text: word;
+                            font-size: Theme.font-size-lg;
+                            vertical-alignment: center;
+                            color: Theme.accent-text.mix(Theme.text, 1 - root.ease(5900, 6300));
+                            opacity: root.ease(parent.at, parent.at + 200);
+                            accessible-role: none;
+                        }
+                    }
+                    if row == (root.t >= 1900 + 8 * 240 ? 1 : 0) : Rectangle {
+                        width: 1.5px;
+                        background: Theme.accent-text;
+                        opacity: root.phase == 1 || Math.mod(root.t, 1000) < 550 ? 1 : 0;
+                    }
+                }
+            }
+        }
+
+        // The hotkey, pushed down while it is pressed, and what happens right now
+        if root.scene == 0 : HorizontalLayout {
+            x: (stage.width - stage.win-w) / 2;
+            y: stage.bottom;
+            height: stage.strip;
+            spacing: 9px * Theme.scale;
+            VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: key-text.preferred-width + 20px * Theme.scale;
+                    height: 28px * Theme.scale;
+                    border-radius: 7px * Theme.scale;
+                    border-width: 1px;
+                    border-color: Theme.border.mix(Theme.accent-line, 1 - root.pressed);
+                    background: Theme.surface.mix(Theme.accent-muted, 1 - root.pressed);
+                    key-text := Text {
+                        text: root.hotkey;
+                        font-size: Theme.font-size-help;
+                        font-weight: 600;
+                        color: Theme.text.mix(Theme.accent-text, 1 - root.pressed);
+                        accessible-role: none;
+                    }
+                }
+            }
+            Text {
+                text: root.phase == 0 ? (root.hold-mode ? "Hold it" : "Press it")
+                    : root.phase == 1 ? "Talk normally"
+                    : root.hold-mode ? "Let go" : "Press it again";
+                font-size: Theme.font-size-help;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+        }
+        if root.scene == 0 && root.pill-frames.length > 0 : Image {
+            x: (stage.width - self.width) / 2;
+            y: stage.bottom + stage.strip - self.height - (1px + 10px * root.pill) * Theme.scale;
+            width: 116px * Theme.scale;
+            height: 28px * Theme.scale;
+            opacity: root.pill;
+            source: root.pill-frames[Math.mod(Math.floor(root.t / 66), root.pill-frames.length)];
+            image-rendering: smooth;
+            accessible-role: none;
+        }
+
+        // Transcribe: a recording becomes text
+        if root.scene == 1 : MockWindow {
+            property <float> done: root.ease(900, 3300);
+            x: (parent.width - self.width) / 2;
+            y: stage.top;
+            width: stage.win-w;
+            height: stage.win-h;
+            title: "Eqho, Audio";
+
+            VerticalLayout {
+                y: 27px * Theme.scale;
+                height: parent.height - 27px * Theme.scale;
+                padding: 14px * Theme.scale;
+                spacing: 10px * Theme.scale;
+                alignment: start;
+                opacity: root.visible-part * root.ease(100, 500);
+
+                HorizontalLayout {
+                    spacing: 10px * Theme.scale;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 34px * Theme.scale;
+                            height: 34px * Theme.scale;
+                            border-radius: 8px * Theme.scale;
+                            background: Theme.surface-tertiary;
+                            PhIcon { glyph: Icons.waveform; size: 18px; }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text {
+                            text: "Monday team call.mp3";
+                            font-size: Theme.font-size-base;
+                            font-weight: 600;
+                            color: Theme.text;
+                            accessible-role: none;
+                        }
+                        Text {
+                            text: "24 min of audio";
+                            font-size: Theme.font-size-help;
+                            color: Theme.text-muted;
+                            accessible-role: none;
+                        }
+                    }
+                    Text {
+                        text: done >= 1 ? "Done" : "Transcribing " + Math.round(done * 100) + "%";
+                        font-size: Theme.font-size-help;
+                        font-weight: 500;
+                        color: done >= 1 ? Theme.text : Theme.text-muted;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+                Rectangle {
+                    height: 3px * Theme.scale;
+                    border-radius: 1.5px * Theme.scale;
+                    background: Theme.progress-track;
+                    Rectangle {
+                        x: 0px;
+                        width: parent.width * done;
+                        height: parent.height;
+                        border-radius: parent.border-radius;
+                        background: Theme.accent-line;
+                    }
+                }
+                for sentence[i] in [
+                    "Good morning, everyone. Let's start with the launch date.",
+                    "The tests are finished, so we can go live on the 14th.",
+                    "Anna will send the press text by Wednesday.",
+                ] : Text {
+                    text: sentence;
+                    font-size: Theme.font-size-base;
+                    color: Theme.text;
+                    overflow: elide;
+                    opacity: root.ease(1600 + i * 800, 2000 + i * 800);
+                    accessible-role: none;
+                }
+            }
+        }
+
+        // Clean up speech: what was said on the left, what gets written on the right
+        if root.scene == 2 : MockWindow {
+            x: (parent.width - self.width) / 2;
+            y: stage.top;
+            width: stage.win-w;
+            height: stage.win-h;
+            title: "Clean up speech";
+
+            HorizontalLayout {
+                y: 27px * Theme.scale;
+                height: parent.height - 27px * Theme.scale;
+                opacity: root.visible-part;
+
+                VerticalLayout {
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    padding: 14px * Theme.scale;
+                    spacing: 7px * Theme.scale;
+                    alignment: start;
+                    Text {
+                        text: "You say";
+                        font-size: Theme.font-size-help;
+                        font-weight: 500;
+                        color: Theme.text-subtle;
+                        accessible-role: none;
+                    }
+                    for line[row] in [
+                        [{ text: "um", filler: true }, { text: "I" }, { text: "think" }, { text: "we" }],
+                        [{ text: "should" }, { text: "uh", filler: true }, { text: "move" }, { text: "the" }, { text: "the", filler: true }],
+                        [{ text: "meeting" }, { text: "to" }],
+                        [{ text: "Monday", filler: true }, { text: "no", filler: true }, { text: "Friday" }],
+                    ] : HorizontalLayout {
+                        alignment: start;
+                        spacing: 5px * Theme.scale;
+                        opacity: root.ease(200 + row * 450, 600 + row * 450);
+                        for word in line : Rectangle {
+                            width: said.preferred-width;
+                            height: 21px * Theme.scale;
+                            said := Text {
+                                height: parent.height;
+                                text: word.text;
+                                font-size: Theme.font-size-lg;
+                                vertical-alignment: center;
+                                color: word.filler ? Theme.text.mix(Theme.text-subtle, 1 - root.ease(2200, 2600)) : Theme.text;
+                                accessible-role: none;
+                            }
+                            if word.filler : Rectangle {
+                                x: 0px;
+                                y: parent.height * 0.56;
+                                width: parent.width * root.ease(2200, 2700);
+                                height: 1.5px;
+                                background: Theme.text-muted;
+                            }
+                        }
+                    }
+                }
+
+                Rectangle { width: 1px; background: Theme.border-subtle; }
+
+                VerticalLayout {
+                    preferred-width: 0px;
+                    horizontal-stretch: 1;
+                    padding: 14px * Theme.scale;
+                    spacing: 7px * Theme.scale;
+                    alignment: start;
+                    HorizontalLayout {
+                        spacing: 5px * Theme.scale;
+                        alignment: start;
+                        Text {
+                            text: "Eqho writes";
+                            font-size: Theme.font-size-help;
+                            font-weight: 500;
+                            color: Theme.text-subtle;
+                            accessible-role: none;
+                        }
+                    }
+                    Text {
+                        text: "I think we should move the meeting to Friday.";
+                        font-size: Theme.font-size-lg;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        opacity: root.ease(3000, 3500);
+                        accessible-role: none;
+                    }
+                }
+            }
+        }
+
+        if root.scene != 0 : Text {
+            y: stage.bottom;
+            width: stage.width;
+            height: stage.strip;
+            text: root.scene == 1
+                ? "Long recordings turn into text you can search, copy and export."
+                : "Switch it off any time. The original always stays in History.";
+            font-size: Theme.font-size-help;
+            color: Theme.text-muted;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+}

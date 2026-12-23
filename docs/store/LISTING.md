@@ -1,7 +1,7 @@
-# Microsoft Store Listing — Eqho (Ready to Paste)
+# Microsoft Store Listing: Eqho (Ready to Paste)
 
-Field-by-field Partner Center copy for Eqho 0.9.5. Calm, warm, concrete, factual tone.
-**Owner rule:** No GitHub repository URLs and no competitor names anywhere in the listing.
+Field-by-field Partner Center copy for Eqho 0.10.0. Calm, warm, concrete, factual tone.
+**Owner rule:** No repository URLs and no competitor names anywhere in the listing.
 
 ---
 
@@ -12,76 +12,84 @@ Field-by-field Partner Center copy for Eqho 0.9.5. Calm, warm, concrete, factual
 ---
 
 ## Description* (Required)
-Speak anywhere Windows lets you type. Press a hotkey, talk naturally, and your words appear in whatever app is focused — documents, email, chat, browsers, notes, or code editors.
+Speak anywhere Windows lets you type. Press a hotkey, talk naturally, and your words appear in whatever app is focused: documents, email, chat, browsers, notes, or code editors.
 
-Eqho runs 100% locally on your computer. Your voice is never sent to a cloud server, no account is needed, and there are no word limits or subscriptions. Choose a compact speech model once during setup, and dictate completely offline from then on.
+Eqho runs 100% locally on your computer. Your voice and transcripts never leave your PC, no account is needed, and there are no subscriptions. Free to use for 60 minutes every 7 days, or unlock Eqho Unlimited once for $9.99 with no recurring charges.
 
 Built to stay light and out of your way:
-• Quiet in the system tray — uses about 3.4 MB of memory while waiting and starts in a fraction of a second
-• A small floating listening pill that moves with your voice and never steals focus from your active app
-• Hover the pill (or pin the bar open) to cancel silently, switch languages mid-dictation, or flip between Batch and Live delivery
+• Quiet in the system tray, using minimal memory while waiting and starting in a fraction of a second
+• A floating listening pill that moves smoothly with your voice and never steals focus from your active app
+• Hover the pill (or pin the bar open) to cancel silently, switch languages mid-dictation, or flip between Live Stream and Batch delivery
+• Click away and click back into your text box mid-thought: Eqho buffers your words safely and resumes pasting automatically without interrupting your flow
 
-Fast on virtually any Windows PC:
+32 verified dictation-grade languages with smart multi-script output:
+• 32 curated languages tested on local speech benchmarks: English, Spanish, German, Italian, Portuguese, French, Dutch, Polish, Russian, Ukrainian, Bulgarian, Slovak, Czech, Croatian, Romanian, Swedish, Norwegian, Danish, Slovenian, Macedonian, Serbian, Greek, Finnish, Turkish, Arabic, Hindi, Mandarin, Japanese, Korean, Vietnamese, Indonesian, and Malay
+• Automatic Script selector for multi-script languages: choose between Cyrillic, everyday casual Latin (sh, ch / c, s / Greeklish), or official diacritic Latin (š, č / ELOT) for Macedonian, Serbian, Russian, Ukrainian, Bulgarian, and Greek, or Simplified vs Traditional for Mandarin
+• Clean Language tab with simple Light and High quality cards, searchable language picker with native names and starred Favorites, and a live header status indicator
+
+Fast on virtually any Windows PC (GPU or CPU-only laptops):
 • Hardware acceleration via Vulkan on NVIDIA, AMD, and Intel graphics cards
-• Fast multi-core CPU inference with compact Q5 models (starting at 60 MB) for laptops and PCs without a dedicated graphics card
-• Pick the balance of speed and accuracy that fits your PC
+• Fast local ONNX CPU speech models (starting at 127 MB) for laptops and desktops without a dedicated graphics card
+• Specialist national-library and multilingual models tailored to each language, with transparent attribution in the details drawer
 
-99 languages, honestly tiered:
-• 13 hand-tuned dictation-grade languages: English, Spanish, Mandarin, Japanese, Korean, Vietnamese, Arabic, Ukrainian, French, German, Portuguese, Russian, and Italian
-• 20 strong languages including Dutch, Polish, Turkish, Swedish, Czech, Romanian, Greek, Bulgarian, Hindi, and more
-• 66 additional experimental languages supported by Whisper
-• Switch languages in seconds with a searchable menu and quick recent-language chips
+Dedicated Audio tab and clean text from natural speech:
+• Transcribe pre-recorded audio files (.wav, .mp3, .m4a, .ogg, .flac) offline in the dedicated Audio tab with searchable, sortable history
+• One-click export directly to Microsoft Word (.docx), Markdown (.md), plain text (.txt), RTF, or your favorite installed writer app
+• Clean up speech takes out "um", repeated words and spoken corrections ("Monday, no, Friday") instantly and offline, and History keeps the original for a one-click comparison
 
 Thoughtful details for daily use:
-• Batch mode (paste cleanly when you stop) or Live mode (deliver phrase by phrase while speaking)
+• Live Stream mode (words appear as you speak) or Batch mode (paste cleanly when you stop)
 • Private clipboard paste (kept out of Windows Win+V clipboard history) or simulated Unicode typing, with per-app paste rules
-• Custom vocabulary for names and technical terms, literal text replacements, automatic punctuation cleanup, and optional voice commands ("new line", "period", "delete that")
-• Local searchable transcript history with one-click copy and export
-• Calm Deep Navy dark theme, crisp light theme, or follow Windows
+• Custom vocabulary for names and technical terms, literal text replacements, automatic punctuation cleanup, wrong-language alert chime, and optional voice commands ("new line", "period", "delete that")
+• Obsidian dark theme, crisp light theme with frosted Soft Ice Pebble pill, Liquid Glass overlay presets, or follow Windows
 
 Good to know:
-• Powered by local on-device Whisper AI speech recognition (whisper.cpp); Eqho transcribes what you say without rewriting or inventing content
-• No account, no ads, no mandatory tracking — network access is used only when you download a speech model, when Windows checks your Store licence, or if you explicitly opt in to anonymous usage analytics (off by default; voice and text are never sent)
-• Try it free for 15 days, then buy it once — no subscription
+• Speech recognition runs strictly offline on your PC (whisper.cpp and sherpa-onnx). Text cleanup uses fixed rules on your PC.
+• No account, no ads, and no mandatory tracking. Network access is used only when you download a model, when Windows checks your Store add-on licence, or if you explicitly opt in to anonymous usage analytics (off by default; audio and text are never sent).
+• Free for 60 minutes every 7 days (never cuts off mid-sentence). Unlock Eqho Unlimited once for $9.99 with no subscription.
 
 ---
 
 ## Short Description (Optional, ~240 characters)
-Calm, 100% offline voice-to-text dictation for Windows. Press Alt+Q, speak, and your words appear in any app — powered by local Whisper speech recognition on your GPU or CPU. 99 languages, no cloud, no account, 15-day free trial.
+100% offline voice-to-text dictation for Windows. Press Alt+Q and speak into any app across 32 verified languages with multi-script Latin/Cyrillic support, Audio file transcription, and automatic cleanup of "um" and repeated words. Free 60 min/week, or unlock Unlimited once.
 
 ---
 
 ## Product Features (Up to 20 Short Bullets)
 - Speak into any Windows app with a global hotkey (Toggle or Hold-to-Talk)
-- 100% offline speech recognition running locally on your PC (whisper.cpp)
-- Fast Vulkan GPU acceleration on NVIDIA, AMD, and Intel graphics cards
-- Multi-core CPU mode with compact Q5 models (from 60 MB) for laptops
-- 99 supported languages with crisp vector flags and live searchable switching
-- Hover-reveal or pinnable under-pill bar with silent cancel and quick controls
-- Batch mode (paste on stop) or Live mode (deliver phrase by phrase)
-- Never steals keyboard focus from your active app
-- Private clipboard paste (stays out of Windows Win+V history) or Unicode typing
-- Custom vocabulary, text replacements, auto-punctuation, and opt-in voice commands
-- Local searchable transcript history with date filters and one-click export
+- 100% offline speech recognition on your PC (Vulkan GPU + fast ONNX CPU models)
+- 32 verified dictation-grade languages with clean Light and High quality choices
+- Multi-script output selector: Cyrillic, casual Latin (sh, ch / c, s / Greeklish), and official Latin (š, č / ELOT), plus Simplified/Traditional Mandarin
+- Dedicated Audio tab for offline transcription of .wav, .mp3, .m4a, .ogg, and .flac files
+- One-click export to Microsoft Word (.docx), Markdown, plain text, RTF, or custom writer apps
+- Clean up speech: takes out "um", repeated words and spoken corrections, with the original kept in History
+- Live Stream mode (words appear as you speak) or Batch mode (paste on stop)
+- Hover-reveal or pinnable under-pill bar with silent cancel, language grid, and quick controls
+- Never steals keyboard focus and auto-resumes seamlessly if you click away and click back
+- Private clipboard paste (stays out of Windows Win+V history) or Unicode typing with per-app rules
+- Custom vocabulary, literal text replacements, auto-punctuation, and opt-in voice commands
+- Local searchable transcript history with date/model filters, Cleaned up/Original view, and Trash recovery
+- Gentle wrong-language alert chime and amber text-box border when speaking the wrong language
+- Optional local WAV voice recording with Play and Re-transcribe
 - Optional volume ducking to lower or mute other audio while you speak
-- Lightweight native app (~3.4 MB idle RAM in the system tray)
-- Deep Navy dark mode, light mode, and automatic Windows theme following
+- Obsidian dark mode, crisp light mode, Liquid Glass overlay presets, and automatic Windows theme following
 - Guided 6-step first-run setup with live microphone test
 - No account, no cloud uploads, no ads (optional opt-in anonymous analytics, off by default)
-- Try free for 15 days, then buy once (no subscription)
+- Free 60 minutes per 7 days, or one-time $9.99 Unlimited unlock (no subscription)
 
 ---
 
-## What's New in This Version (0.9.5)
-- Smart PC-spec model recommendations: Eqho probes your dedicated GPU VRAM, CPU thread count, SIMD support, and available RAM to recommend the fastest local model for your exact PC (including laptops without a discrete GPU)
-- Smarter first-run defaults: Live Text Preview starts ON for discrete GPU setups (real-time streaming) and OFF for CPU-only laptops (always customizable in Settings → Overlay)
-- Optional opt-in anonymous usage analytics (off by default, hosted on PostHog EU with IP storage disabled — voice audio and dictated text never leave your computer)
-- Live Overlay Preview on Screen, pure-vector Eqho header wordmark, unified monogram icon, interactive 4-step guide, and improved global Alt+Q activation including Setup Step 6
+## What's New in This Version (0.10.0)
+- Expanded from 24 to 32 verified offline languages, adding Swedish, Norwegian, Danish, Slovenian, Macedonian, Serbian, Hindi, and Greek with dedicated high-accuracy commercial models
+- Added automatic multi-script output support: choose between Cyrillic, everyday casual Latin (sh, ch / c, s / Greeklish), or official diacritic Latin (š, č / ELOT) for Macedonian, Serbian, Russian, Ukrainian, Bulgarian, and Greek, plus Simplified and Traditional Mandarin
+- Streamlined the Language tab to calm Light and High quality cards (up to 2 cards per language), searchable native-name language sheet, contextual notices, grouped Downloaded archive with model credits, and a top-bar status dot and progress strip
+- Upgraded speech engines to whisper.cpp 1.9.6 and post-2.0.4 sherpa-onnx, adding Cohere Transcribe 2.0 Nano, NVIDIA Canary-1B-v2, KBLab Swedish, NbAiLab Norwegian, BuzzASR Macedonian, Serbian Whisper Medium, Arabic FastConformer, Hindi IndicConformer, and ReazonSpeech Japanese with SHA-256 download verification
+- Switched to Free with 60 minutes of offline dictation every 7 days plus a one-time $9.99 Unlimited unlock (no subscription); existing paid Microsoft Store owners remain Unlimited automatically
 
 ---
 
 ## Keywords (Up to 7)
-voice to text · offline dictation · speech to text · voice typing · local whisper · hands free typing · talk to type
+voice to text · offline dictation · speech to text · voice typing · local whisper · hands free typing · audio transcription
 
 ---
 
@@ -97,25 +105,27 @@ voice to text · offline dictation · speech to text · voice typing · local wh
 
 ## Privacy Questionnaire Summary
 - Eqho never collects personal data, never creates user accounts, and never uploads microphone audio, transcripts, custom vocabulary, or clipboard contents.
-- All speech recognition runs 100% locally on the user's device.
+- All speech recognition and text cleanup run 100% offline on the user's device.
 - Network requests occur only when:
-  1. The user explicitly downloads an offline Whisper GGML speech model (HTTPS from Hugging Face).
-  2. Windows checks the Store trial/purchase licence via `Windows.Services.Store.StoreContext`.
-  3. The user explicitly opts in (off by default) to **Share Anonymous Usage Analytics** — sending anonymous feature/hardware diagnostics (app version, OS/arch, hardware tier, selected model ID, engine/delivery mode) to PostHog EU Cloud (`eu.i.posthog.com`) with person profiles and IP storage disabled.
+  1. The user explicitly downloads an offline speech model over HTTPS.
+  2. Windows checks the Store Unlimited add-on licence via `Windows.Services.Store.StoreContext`.
+  3. The user explicitly opts in (off by default) to **Share Anonymous Usage Analytics**, sending anonymous feature and hardware diagnostics (app version, OS/arch, hardware tier, selected model ID, engine/delivery mode) to PostHog EU Cloud (`eu.i.posthog.com`) with person profiles and IP storage disabled.
 - Privacy Policy URL: `https://eqho.damt.xyz/privacy/`
 
 ---
 
-## Screenshots Plan (3840×2160 & 1920×1080)
-Generated via `docs/store/screenshots/` (onboarding-style 6-step walkthrough with real `eqho_core::pillfx` pill renders and 0.9.4 UI captures):
-1. **01 — Press Alt+Q Anywhere:** *"Speak anywhere. It just types."* — Eqho tray monogram + live Acrylic preview + real iridescent listening pill + under-pill bar (`100% offline` · `No account needed` · `15-day free trial`).
-2. **02 — Quick Floating Controls:** *"Switch across 99 languages without leaving your app"* — Real listening pill + under-pill bar + searchable 99-language menu with vector SVG flags & recent chips.
-3. **03 — Dictate Your Way:** *"Your pace: Batch or Live"* — 0.9.4 Obsidian Dark General dashboard (`Audio Input`, `Hotkey`, `Speech`, `Delivery Mode`, `Custom Vocabulary`).
-4. **04 — Fast Local Models:** *"Fast on your GPU — or any laptop CPU"* — 0.9.4 Models tab + guided onboarding model picker (`NVIDIA · AMD · Intel Vulkan` and compact `60 MB` Q5 laptop models).
-5. **05 — Private & Never Lost:** *"Private by design. Never lose a word."* — Local History with Trash & failed-paste recovery + blurred Settings modal (`Live Preview on Screen`) + local privacy guarantees.
-6. **06 — Ready in 60 Seconds:** *"Guided setup. Light & dark. Buy once."* — Obsidian Dark with frosted Interactive Guide + Crisp Light dashboard (`15-day free trial` · `One-time purchase`).
+## Screenshots Plan (3840x2160 & 1920x1080)
+1. **01: Press Alt+Q Anywhere:** *"Speak anywhere. It just types."* (Eqho tray monogram, live Liquid Glass preview, iridescent listening pill, under-pill bar, 100% offline, Free 60 min/week).
+2. **02: 32 Languages & Multi-Script:** *"32 offline languages. Write in Cyrillic or Latin."* (Language tab showing Light + High quality cards, searchable native-name picker, and 3-option Script selector).
+3. **03: Offline Audio Tab:** *"Transcribe audio files. Send to Word or Markdown."* (Featured Audio tab with inline Model/Language controls and 1-click export icons).
+4. **04: Clean Up Speech:** *"Speak naturally. Read it clean."* (Clean up speech switch and the History `Cleaned up | Original` comparison).
+5. **05: Private & Never Lost:** *"Private by design. Never lose a word."* (History with Filter popover, Recently Deleted Trash, and auto-resuming focus recovery).
+6. **06: Ready in 60 Seconds:** *"Guided setup. Light & dark. Free 60 min/week or unlock once."* (Obsidian Dark + Crisp Light dashboard with Soft Ice Pebble pill, no account, no subscription).
 
 ---
 
 ## Notes for Certification
-Eqho is a tray app for local offline voice-to-text dictation. On first launch, a 6-step setup wizard walks through language selection, microphone testing, downloading a local GGML speech model (e.g., Base Q5 is ~60 MB), optional audio ducking, and a live dictation test box. Afterward, left-click the Eqho tray icon to open the Dashboard, or focus any text field and press **Alt+Q** to start/stop dictation. No account is required. Includes a 15-day free trial managed by the Microsoft Store licence.
+- Eqho is a native desktop voice dictation utility. Microphone access is used exclusively while the user actively triggers dictation (global hotkey `Alt+Q` or tray/onboarding microphone test).
+- All AI speech recognition and text cleanup execute strictly offline on the user's local device; no audio or transcript text is ever transmitted off-device.
+- Eqho is free to install with 60 minutes of offline dictation per rolling 7-day window. The optional one-time Durable Add-On (`eqho_unlimited_unlock`, Store ID `9PBMDXC339T9`, $9.99 USD) removes the weekly limit via `Windows.Services.Store.StoreContext::RequestPurchaseAsync`.
+- To verify the app without dictating into external apps, launch Eqho and use Onboarding Step 6 ("Try speaking") or open Notepad and press `Alt+Q`.

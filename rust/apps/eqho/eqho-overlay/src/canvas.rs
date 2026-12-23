@@ -134,6 +134,45 @@ impl PremulCanvas {
         }
     }
 
+    /// Stroke an antialiased rounded rectangle outline inside `rect` with the given pixel thickness.
+    pub(crate) fn stroke_rounded_rect(
+        &mut self,
+        rect: LocalRect,
+        radius: f32,
+        thickness: f32,
+        color: Rgba,
+    ) {
+        if rect.width == 0 || rect.height == 0 || color.a == 0 || thickness <= 0.0 {
+            return;
+        }
+        let x0 = rect.x.max(0);
+        let y0 = rect.y.max(0);
+        let x1 = rect.right().min(self.width as i32);
+        let y1 = rect.bottom().min(self.height as i32);
+        let hw = rect.width as f32 * 0.5;
+        let hh = rect.height as f32 * 0.5;
+        let cx = rect.x as f32 + hw;
+        let cy = rect.y as f32 + hh;
+        let r = radius.min(hw).min(hh).max(0.0);
+
+        for py in y0..y1 {
+            let fy = (py as f32) + 0.5 - cy;
+            for px in x0..x1 {
+                let fx = (px as f32) + 0.5 - cx;
+                let dist = sdf_rounded_box(fx, fy, hw, hh, r);
+                let outer_cov = (0.5 - dist).clamp(0.0, 1.0);
+                if outer_cov <= 0.0 {
+                    continue;
+                }
+                let inner_cov = (0.5 - thickness - dist).clamp(0.0, 1.0);
+                let stroke_cov = (outer_cov - inner_cov).clamp(0.0, 1.0);
+                if stroke_cov > 0.0 {
+                    self.blend_pixel(px, py, color, stroke_cov);
+                }
+            }
+        }
+    }
+
     /// Draw a crisp 1px axis-aligned rectangle (e.g. hairline divider).
     pub(crate) fn fill_rect(&mut self, rect: LocalRect, color: Rgba) {
         let x0 = rect.x.max(0);
@@ -266,8 +305,65 @@ impl PremulCanvas {
         self.stroke_segment(cx + 1.6, cy + 1.6, cx + 4.3, cy + 4.3, 1.35, color);
     }
 
+    /// Draw a crisp anti-aliased 5-point star icon centered at `(cx, cy)` (filled for favorite,
+    /// outlined for hover preview).
+    pub(crate) fn draw_icon_star(&mut self, cx: f32, cy: f32, radius: f32, filled: bool, color: Rgba) {
+        let mut pts = [(0.0_f32, 0.0_f32); 10];
+        let inner = radius * 0.44;
+        for (i, slot) in pts.iter_mut().enumerate() {
+            let angle = -std::f32::consts::FRAC_PI_2 + (i as f32) * (std::f32::consts::PI / 5.0);
+            let r = if i % 2 == 0 { radius } else { inner };
+            *slot = (cx + r * angle.cos(), cy + r * angle.sin());
+        }
+
+        if !filled {
+            for i in 0..10 {
+                let (x0, y0) = pts[i];
+                let (x1, y1) = pts[(i + 1) % 10];
+                self.stroke_segment(x0, y0, x1, y1, 0.80, color);
+            }
+            return;
+        }
+
+        let x0 = ((cx - radius - 2.0).floor() as i32).max(0);
+        let x1 = ((cx + radius + 2.0).ceil() as i32).min(self.width as i32 - 1);
+        let y0 = ((cy - radius - 2.0).floor() as i32).max(0);
+        let y1 = ((cy + radius + 2.0).ceil() as i32).min(self.height as i32 - 1);
+
+        for py in y0..=y1 {
+            let fy = (py as f32) + 0.5;
+            for px in x0..=x1 {
+                let fx = (px as f32) + 0.5;
+                let mut inside = false;
+                let mut min_dist = f32::MAX;
+                for i in 0..10 {
+                    let (ax, ay) = pts[i];
+                    let (bx, by) = pts[(i + 1) % 10];
+                    if ((ay > fy) != (by > fy))
+                        && (fx < (bx - ax) * (fy - ay) / (by - ay) + ax)
+                    {
+                        inside = !inside;
+                    }
+                    let vx = bx - ax;
+                    let vy = by - ay;
+                    let len2 = (vx * vx + vy * vy).max(1e-6);
+                    let t = (((fx - ax) * vx + (fy - ay) * vy) / len2).clamp(0.0, 1.0);
+                    let dx = fx - (ax + vx * t);
+                    let dy = fy - (ay + vy * t);
+                    min_dist = min_dist.min((dx * dx + dy * dy).sqrt());
+                }
+                let signed = if inside { -min_dist } else { min_dist };
+                let cov = (0.5 - signed).clamp(0.0, 1.0);
+                if cov > 0.0 {
+                    self.blend_pixel(px, py, color, cov);
+                }
+            }
+        }
+    }
+
     /// Downsample and blit a straight-RGBA8 flag bitmap (`src_w × src_h`) into `dst` with
     /// crisp box-filter averaging, `2px` rounded corners, and a subtle hairline rim.
+    #[allow(dead_code)]
     pub(crate) fn blit_flag_rgba(
         &mut self,
         dst: LocalRect,

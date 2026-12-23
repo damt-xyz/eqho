@@ -11,13 +11,17 @@ pub mod slint_generated {
     slint::include_modules!();
 }
 
+pub mod activity_view;
 pub mod blur;
 pub mod flags;
+pub mod language_tab;
 pub mod logo;
 pub mod viewmodel;
 
+pub use activity_view::*;
 pub use blur::*;
 pub use flags::*;
+pub use language_tab::*;
 pub use logo::*;
 pub use slint_generated::*;
 pub use viewmodel::*;

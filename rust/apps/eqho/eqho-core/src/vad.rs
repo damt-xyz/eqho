@@ -14,16 +14,48 @@ pub const WAVE_BLOCK_SAMPLES: usize = 800;
 pub const WAVE_POINTS: usize = 48;
 
 pub const SILENCE_THRESHOLD: f32 = 0.003;
-pub const VAD_THRESHOLD_MIN: f32 = 0.0009;
+pub const VAD_THRESHOLD_MIN: f32 = 0.0004;
 pub const VAD_NOISE_MULTIPLIER: f32 = 3.5;
+/// The last 4 s (16 chunks of 250 ms) decide whether the sound is steady. Steady means the loudest
+/// chunk is at most this many times the quietest. Measured: a fan or hiss stays near 1.1, and the
+/// evenest 4 s in 416 recordings of real speech (32 languages) reach 1.52. A window of 2 s is too
+/// short, because half of those recordings fall below 1.6 somewhere.
+const VAD_STEADY_CHUNKS: usize = 16;
+const VAD_STEADY_RATIO: f32 = 1.4;
+/// How fast the noise floor rises per chunk. Steady noise is learned within seconds. Sound that
+/// changes is probably speech, so it must hardly raise the floor: otherwise a quiet voice pushes
+/// the gate above itself after a few seconds without a pause and the rest is lost.
+const VAD_RISE_STEADY: f32 = 0.15;
+const VAD_RISE_CHANGING: f32 = 0.002;
+/// While somebody speaks, softer syllables count down to this share of the gate, but never closer
+/// to the noise floor than the second factor, and never as low as a TV (`VAD_VOICE_SHARE`).
+const VAD_HOLD_SHARE: f32 = 0.5;
+const VAD_HOLD_NOISE_MULTIPLIER: f32 = 2.0;
+/// Sound this far below the speaker's own voice (-26 dB) is somebody else or a TV across the room.
+/// It scales with the microphone, so a quiet microphone is not affected.
+const VAD_VOICE_SHARE: f32 = 0.05;
+/// The remembered voice level fades by half in about 11 s.
+const VAD_VOICE_DECAY: f32 = 0.985;
 pub const SILENCE_TIMEOUT_S: f64 = 1.2;
-/// Shorter pause commit threshold used when Live delivery mode is active (~0.45 s).
-pub const LIVE_SILENCE_TIMEOUT_S: f64 = 0.45;
+/// Live delivery: pause that ends a short phrase. Fragments need context, so a brief breath must
+/// not end them.
+pub const LIVE_SILENCE_TIMEOUT_S: f64 = 0.75;
+/// Live delivery: pause that ends a phrase with at least `LIVE_LONG_PHRASE_S` of speech. Waiting
+/// longer mostly runs into `LIVE_MAX_PHRASE_S`, because fluent speakers rarely pause for longer.
+pub const LIVE_LONG_PHRASE_SILENCE_TIMEOUT_S: f64 = 0.5;
+pub const LIVE_LONG_PHRASE_S: f64 = 6.0;
 /// Soft pause commit threshold in Live mode after continuous speech exceeds this duration.
-pub const LIVE_SOFT_FLUSH_S: f64 = 3.5;
+pub const LIVE_SOFT_FLUSH_S: f64 = 7.5;
 /// Maximum continuous speech duration before forcing a Live delivery flush.
-pub const LIVE_MAX_PHRASE_S: f64 = 6.0;
+pub const LIVE_MAX_PHRASE_S: f64 = 12.0;
+/// How far back a forced Live flush looks for a quiet moment to cut at, instead of mid-word.
+const LIVE_CUT_SEARCH_S: f64 = 3.0;
+/// Length of the quiet moment (50 ms).
+const LIVE_CUT_WINDOW_SAMPLES: usize = 800;
 pub const MIN_PHRASE_DURATION_S: f64 = 0.4;
+/// Shorter minimum duration accepted when flushing an active utterance on stop so a quick final
+/// 1-2 word ending spoken right before pressing the hotkey is not discarded.
+pub const STOP_MIN_PHRASE_DURATION_S: f64 = 0.20;
 pub const PARTIAL_INTERVAL_S: f64 = 1.0;
 pub const LIVE_PARTIAL_INTERVAL_S: f64 = 0.75;
 pub const PARTIAL_TAIL_SECONDS: f64 = 10.0;
@@ -173,6 +205,8 @@ pub struct AdaptiveVad {
     noise_floor: Option<f32>,
     sensitivity: f32,
     threshold: f32,
+    recent: VecDeque<f32>,
+    voice_level: f32,
 }
 
 impl Default for AdaptiveVad {
@@ -188,6 +222,8 @@ impl AdaptiveVad {
             noise_floor: None,
             sensitivity: sens,
             threshold: SILENCE_THRESHOLD / sens,
+            recent: VecDeque::with_capacity(VAD_STEADY_CHUNKS + 1),
+            voice_level: 0.0,
         }
     }
 
@@ -209,15 +245,44 @@ impl AdaptiveVad {
 
     pub fn update(&mut self, rms: f32) -> f32 {
         let rms = if rms.is_finite() { rms.max(0.0) } else { 0.0 };
+        // Only a level held for two chunks can be a voice. One bump on the table is over sooner.
+        let held = rms.min(self.recent.back().copied().unwrap_or(0.0));
+        self.voice_level = held.max(self.voice_level * VAD_VOICE_DECAY);
+        self.recent.push_back(rms);
+        if self.recent.len() > VAD_STEADY_CHUNKS {
+            self.recent.pop_front();
+        }
+        let rise = if self.is_steady() {
+            VAD_RISE_STEADY
+        } else {
+            VAD_RISE_CHANGING
+        };
         let nf = match self.noise_floor {
             None => rms,
             Some(prev) if rms < prev => rms,
-            Some(prev) => prev + (rms - prev) * 0.02,
+            Some(prev) => prev + (rms - prev) * rise,
         };
         self.noise_floor = Some(nf);
-        let raw_gate = (nf * VAD_NOISE_MULTIPLIER).clamp(VAD_THRESHOLD_MIN, SILENCE_THRESHOLD);
+        let raw_gate = (nf * VAD_NOISE_MULTIPLIER)
+            .max(self.voice_level * VAD_VOICE_SHARE)
+            .clamp(VAD_THRESHOLD_MIN, SILENCE_THRESHOLD);
         self.threshold = raw_gate / self.sensitivity;
         self.threshold
+    }
+
+    /// Level that keeps a phrase going once it has started.
+    pub fn hold_threshold(&self) -> f32 {
+        let above_noise = self.noise_floor.unwrap_or(0.0) * VAD_HOLD_NOISE_MULTIPLIER;
+        (self.threshold * VAD_HOLD_SHARE)
+            .max(above_noise)
+            .max(self.voice_level * VAD_VOICE_SHARE)
+            .min(self.threshold)
+    }
+
+    fn is_steady(&self) -> bool {
+        let quietest = self.recent.iter().copied().fold(f32::INFINITY, f32::min);
+        let loudest = self.recent.iter().copied().fold(0.0, f32::max);
+        self.recent.len() == VAD_STEADY_CHUNKS && loudest <= quietest * VAD_STEADY_RATIO
     }
 }
 
@@ -325,8 +390,13 @@ impl PhraseSegmenter {
         let rms = chunk_rms(chunk);
         let threshold = self.vad.update(rms);
         let chunk_dur = chunk.len() as f64 / SAMPLE_RATE as f64;
+        let gate = if self.is_speaking {
+            self.vad.hold_threshold()
+        } else {
+            threshold
+        };
 
-        if rms > threshold {
+        if rms > gate {
             self.silence_s = 0.0;
             if !self.is_speaking {
                 self.is_speaking = true;
@@ -355,11 +425,17 @@ impl PhraseSegmenter {
             let buf_duration = self.total_samples as f64 / SAMPLE_RATE as f64;
             let live_soft_dip = self.live_mode
                 && buf_duration >= LIVE_SOFT_FLUSH_S
-                && rms < threshold * 1.45;
+                && rms < threshold * 1.15;
             if self.total_samples >= effective_max_samples || live_soft_dip {
+                let rest = if self.live_mode && !live_soft_dip {
+                    self.split_off_at_quietest()
+                } else {
+                    Vec::new()
+                };
                 if let Some(ev) = self.emit_phrase(threshold) {
                     events.push(ev);
                 }
+                self.resume_with(&rest);
                 return events;
             }
 
@@ -381,7 +457,10 @@ impl PhraseSegmenter {
             self.utterance_peak = self.utterance_peak.max(rms);
             self.silence_s += chunk_dur;
 
-            let silence_timeout = if self.live_mode {
+            let spoken_s = self.total_samples as f64 / SAMPLE_RATE as f64 - self.silence_s;
+            let silence_timeout = if self.live_mode && spoken_s >= LIVE_LONG_PHRASE_S {
+                LIVE_LONG_PHRASE_SILENCE_TIMEOUT_S
+            } else if self.live_mode {
                 LIVE_SILENCE_TIMEOUT_S
             } else {
                 SILENCE_TIMEOUT_S
@@ -418,7 +497,9 @@ impl PhraseSegmenter {
         let threshold = self.vad.threshold();
         if self.is_speaking {
             let buf_duration = self.total_samples as f64 / SAMPLE_RATE as f64;
-            if buf_duration >= MIN_PHRASE_DURATION_S {
+            if buf_duration >= STOP_MIN_PHRASE_DURATION_S
+                && self.utterance_peak >= threshold * NEAR_SILENCE_FACTOR
+            {
                 return self.emit_phrase(threshold);
             }
             self.reset_phrase();
@@ -452,15 +533,20 @@ impl PhraseSegmenter {
             self.reset_phrase();
             return None;
         }
-        // Trim excess leading/trailing dead silence beyond 1 padding chunk (~250–500 ms) so
-        // Whisper never receives 1.2 s of silent runway to hallucinate YouTube outros on.
+        // Trim excess leading/trailing dead silence while keeping generous tail padding (~500 ms)
+        // so soft final consonants and sentence endings are never clipped before ASR decode.
         let active_gate = threshold * 0.85;
         let first_active = self.chunks.iter().position(|c| chunk_rms(c) > active_gate);
         let last_active = self.chunks.iter().rposition(|c| chunk_rms(c) > active_gate);
+        let tail_pad_chunks = if self.chunks.first().is_some_and(|c| c.len() <= FINE_CHUNK_SAMPLES) {
+            2
+        } else {
+            1
+        };
         let slice = match (first_active, last_active) {
             (Some(lo), Some(hi)) => {
                 let start = lo.saturating_sub(1);
-                let end = (hi + 2).min(self.chunks.len());
+                let end = (hi + 1 + tail_pad_chunks).min(self.chunks.len());
                 &self.chunks[start..end]
             }
             _ => &self.chunks[..],
@@ -473,6 +559,38 @@ impl PhraseSegmenter {
             peak_rms,
             threshold,
         })
+    }
+
+    /// Remove and return the audio after the quietest moment of the last few seconds.
+    fn split_off_at_quietest(&mut self) -> Vec<f32> {
+        let mut audio = concat_chunks(&self.chunks);
+        let search = (LIVE_CUT_SEARCH_S * SAMPLE_RATE as f64) as usize;
+        let start = audio.len().saturating_sub(search);
+        let Some((window, _)) = audio[start..]
+            .chunks_exact(LIVE_CUT_WINDOW_SAMPLES)
+            .map(chunk_rms)
+            .enumerate()
+            .min_by(|(_, a), (_, b)| a.total_cmp(b))
+        else {
+            return Vec::new();
+        };
+        let cut = start + window * LIVE_CUT_WINDOW_SAMPLES + LIVE_CUT_WINDOW_SAMPLES / 2;
+        let rest = audio.split_off(cut);
+        self.chunks = audio.chunks(FINE_CHUNK_SAMPLES).map(<[f32]>::to_vec).collect();
+        self.total_samples = audio.len();
+        rest
+    }
+
+    /// Start the next phrase with speech left over from a forced cut.
+    fn resume_with(&mut self, rest: &[f32]) {
+        if rest.is_empty() {
+            return;
+        }
+        self.chunks = rest.chunks(FINE_CHUNK_SAMPLES).map(<[f32]>::to_vec).collect();
+        self.total_samples = rest.len();
+        self.utterance_peak = self.chunks.iter().map(|c| chunk_rms(c)).fold(0.0, f32::max);
+        self.is_speaking = true;
+        self.speech_s = rest.len() as f64 / SAMPLE_RATE as f64;
     }
 
     fn reset_phrase(&mut self) {
@@ -736,6 +854,60 @@ pub fn voice_features(block: &[f32]) -> (f32, f32) {
     (loud, tone)
 }
 
+/// Adaptive noise-floor-relative voice envelope tracker for responsive pill animations across
+/// both quiet studio mics and high-gain laptop mics (PipeWire/PulseAudio/WASAPI AGC).
+///
+/// Subtracts the continuously tracked ambient room noise floor in dB so background fan hum or
+/// mic boost settles cleanly to `0.0` during silence while spoken syllables jump to `0.6..1.0`.
+#[derive(Debug, Clone)]
+pub struct AdaptiveVoiceEnvelope {
+    noise_floor_db: Option<f32>,
+}
+
+impl Default for AdaptiveVoiceEnvelope {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl AdaptiveVoiceEnvelope {
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            noise_floor_db: None,
+        }
+    }
+
+    /// Process one 50 ms mic block and return noise-relative `(loud, tone)` in `0.0..=1.0`.
+    pub fn process(&mut self, block: &[f32]) -> (f32, f32) {
+        if block.is_empty() {
+            return (0.0, 0.5);
+        }
+        let rms = chunk_rms(block);
+        if !rms.is_finite() || rms <= 0.0003 {
+            return (0.0, 0.5);
+        }
+        let db = 20.0 * (rms + 1e-9).log10();
+        let floor = match self.noise_floor_db {
+            None => db,
+            Some(prev) if db < prev => prev + (db - prev) * 0.35,
+            Some(prev) if db < prev + 8.0 => prev + (db - prev) * 0.015,
+            Some(prev) => prev,
+        };
+        self.noise_floor_db = Some(floor);
+
+        let snr_db = (db - floor).max(0.0);
+        // Require at least +3.5 dB above ambient floor before driving the pill, reaching full
+        // amplitude at +24 dB above the room floor.
+        let loud = ((snr_db - 3.5) / 20.5).clamp(0.0, 1.0);
+        if loud <= 0.02 {
+            return (0.0, 0.5);
+        }
+        let (_, tone) = voice_features(block);
+        (loud, tone)
+    }
+}
+
 /// Pure-Rust in-place radix-2 Cooley-Tukey FFT for `FFT_N = 1024`.
 fn fft_1024(re: &mut [f32; FFT_N], im: &mut [f32; FFT_N]) {
     let mut j = 0_usize;
@@ -962,33 +1134,38 @@ mod tests {
         let speech = sine_wave(300.0, 0.05, FINE_CHUNK_SAMPLES);
         let silence = vec![0.0_f32; FINE_CHUNK_SAMPLES];
 
-        // Batch mode: 0.5 s of silence (2 x 250 ms) must NOT commit yet
+        // Batch mode: 1.0 s of silence (4 x 250 ms < 1.2 s) must NOT commit yet
         let mut batch = PhraseSegmenter::new(1.0, 2, 30.0);
         for _ in 0..3 {
             batch.push_chunk(&speech);
         }
-        assert!(batch.push_chunk(&silence).is_empty());
-        assert!(batch.push_chunk(&silence).is_empty());
+        for _ in 0..4 {
+            assert!(batch.push_chunk(&silence).is_empty());
+        }
 
-        // Live mode: same 0.5 s of silence (>= 0.45 s) commits immediately!
+        // Live mode: a short fragment survives a 0.5 s breath and commits after 0.75 s.
         let mut live = PhraseSegmenter::new(1.0, 2, 30.0);
         live.set_live_mode(true);
         for _ in 0..3 {
             live.push_chunk(&speech);
         }
         assert!(live.push_chunk(&silence).is_empty());
-        let evs = live.push_chunk(&silence);
-        assert!(
-            evs.iter()
-                .any(|e| matches!(e, VadEvent::PhraseReady { .. })),
-            "Live mode should commit phrase after 0.5s pause"
-        );
+        assert!(live.push_chunk(&silence).is_empty());
+        let is_phrase = |e: &VadEvent| matches!(e, VadEvent::PhraseReady { .. });
+        assert!(live.push_chunk(&silence).iter().any(is_phrase));
 
-        // Live mode continuous speech flushes by LIVE_MAX_PHRASE_S (6.0 s = 24 x 250 ms)
+        // After 6 s of speech a 0.5 s pause is enough, but a single quiet chunk is not.
+        for _ in 0..25 {
+            live.push_chunk(&speech);
+        }
+        assert!(live.push_chunk(&silence).is_empty());
+        assert!(live.push_chunk(&silence).iter().any(is_phrase));
+
+        // Live mode continuous speech flushes by LIVE_MAX_PHRASE_S (12.0 s = 48 x 250 ms)
         let mut live_cont = PhraseSegmenter::new(1.0, 0, 30.0);
         live_cont.set_live_mode(true);
         let mut committed = false;
-        for _ in 0..24 {
+        for _ in 0..48 {
             if live_cont
                 .push_chunk(&speech)
                 .iter()
@@ -998,7 +1175,101 @@ mod tests {
                 break;
             }
         }
-        assert!(committed, "Live mode should cap continuous phrase at 6s");
+        assert!(committed, "Live mode should cap continuous phrase at 12s");
+    }
+
+    #[test]
+    fn live_cap_cuts_at_the_quietest_moment_without_losing_audio() {
+        let speech = sine_wave(300.0, 0.05, FINE_CHUNK_SAMPLES);
+        let mut with_gap = speech.clone();
+        with_gap[1600..2400].fill(0.0); // 50 ms between two words
+        let mut seg = PhraseSegmenter::new(1.0, 0, 30.0);
+        seg.set_live_mode(true);
+        let mut phrases = Vec::new();
+        for i in 0..48 {
+            let chunk = if i == 42 { &with_gap } else { &speech };
+            for ev in seg.push_chunk(chunk) {
+                if let VadEvent::PhraseReady { audio, .. } = ev {
+                    phrases.push(audio);
+                }
+            }
+        }
+        assert_eq!(phrases.len(), 1);
+        // Cut inside the gap, and everything after it opens the next phrase.
+        assert_eq!(phrases[0].len(), 42 * FINE_CHUNK_SAMPLES + 2000);
+        assert!(seg.is_speaking());
+        assert_eq!(
+            phrases[0].len() + seg.buffered_samples(),
+            48 * FINE_CHUNK_SAMPLES
+        );
+    }
+
+    /// Feed chunks of the given levels and return the seconds of speech and the number of phrases.
+    fn heard(levels: impl IntoIterator<Item = f32>) -> (f64, usize) {
+        let mut seg = PhraseSegmenter::new(1.0, 2, 30.0);
+        let (mut samples, mut phrases) = (0, 0);
+        let mut take = |ev| {
+            if let VadEvent::PhraseReady { audio, peak_rms, threshold } = ev
+                && peak_rms >= threshold * NEAR_SILENCE_FACTOR
+            {
+                samples += audio.len();
+                phrases += 1;
+            }
+        };
+        for level in levels {
+            let chunk = sine_wave(300.0, level * std::f32::consts::SQRT_2, FINE_CHUNK_SAMPLES);
+            seg.push_chunk(&chunk).into_iter().for_each(&mut take);
+        }
+        seg.flush_on_stop().into_iter().for_each(&mut take);
+        (samples as f64 / SAMPLE_RATE as f64, phrases)
+    }
+
+    /// Speech levels go up and down around `level`, as measured with a microphone 1 m away.
+    fn talking(level: f32, chunks: usize) -> impl Iterator<Item = f32> {
+        [1.3, 0.7, 1.6, 0.9, 0.45, 1.2, 0.8].into_iter().cycle().map(move |x| x * level).take(chunks)
+    }
+
+    #[test]
+    fn quiet_microphone_is_heard_to_the_end_without_a_pause() {
+        let room = 0.00004; // -88 dB, a quiet room
+        for level in [0.0016, 0.0009, 0.03] {
+            // 20 s without a pause. The gate used to climb above a quiet voice after a few seconds.
+            let (seconds, phrases) = heard([room; 4].into_iter().chain(talking(level, 80)));
+            assert!(seconds >= 20.0, "level {level}: only {seconds} s heard");
+            assert_eq!(phrases, 1, "level {level}");
+        }
+        // Someone who speaks very evenly, as measured in a real recording that used to be lost.
+        let even = [176, 191, 198, 120, 131, 118, 96, 95, 139, 104, 134, 127, 126, 138, 102, 123, 90, 97, 92, 143];
+        let (seconds, _) = heard([room; 4].into_iter().chain(even.into_iter().cycle().take(80).map(|x| x as f32 * 1e-5)));
+        assert!(seconds >= 20.0, "even voice: only {seconds} s heard");
+    }
+
+    #[test]
+    fn a_fan_is_learned_as_background_and_speech_over_it_is_heard() {
+        // Fan starts after 2 s: at most a short false start, then silence for the rest of a minute.
+        let fan = 0.0014;
+        let (seconds, _) = heard([0.00005; 8].into_iter().chain([fan; 240]));
+        assert!(seconds <= 4.0, "fan counted as {seconds} s of speech");
+        let (seconds, phrases) = heard([fan; 40].into_iter().chain(talking(0.03, 40)).chain([fan; 20]));
+        assert!(seconds >= 10.0, "only {seconds} s heard over the fan");
+        assert_eq!(phrases, 1, "the phrase must end when only the fan is left");
+        // Digital silence and plain hiss never count.
+        for level in [0.0, 0.00003, 0.0002, 0.002] {
+            assert_eq!(heard([level; 120]).1, 0, "steady {level} was taken for speech");
+        }
+    }
+
+    #[test]
+    fn a_tv_between_own_sentences_is_ignored_and_a_bump_does_not_deafen() {
+        let (room, tv) = (0.00005, 0.001);
+        // Own voice, 8 s with only a TV across the room, own voice again.
+        let own = || talking(0.04, 24);
+        let (seconds, phrases) = heard([room; 4].into_iter().chain(own()).chain(talking(tv, 32)).chain(own()));
+        assert_eq!(phrases, 2, "the TV joined the two sentences");
+        assert!((12.0..=14.0).contains(&seconds), "{seconds} s heard, 12 s spoken");
+        // A bump on the table right before a quiet voice.
+        let (seconds, _) = heard([room, room, 0.1, room, room].into_iter().chain(talking(0.0016, 40)));
+        assert!(seconds >= 10.0, "only {seconds} s heard after the bump");
     }
 
     proptest! {
@@ -1037,5 +1308,22 @@ mod tests {
                 prop_assert!(t <= max_t + 1e-7);
             }
         }
+    }
+
+    #[test]
+    fn adaptive_voice_envelope_zeros_loud_room_noise_and_spikes_on_speech() {
+        let mut env = AdaptiveVoiceEnvelope::new();
+        // Simulated noisy laptop mic floor (~-30 dB, rms ~0.03) must settle cleanly to 0.0.
+        let room_noise = sine_wave(120.0, 0.04, WAVE_BLOCK_SAMPLES);
+        for _ in 0..8 {
+            let (loud, _) = env.process(&room_noise);
+            assert!(loud < 0.05, "room noise should stay calm, got {loud}");
+        }
+        // Spoken syllable (+18 dB over room floor) must spike strongly, then settle back to 0.
+        let speech = sine_wave(800.0, 0.35, WAVE_BLOCK_SAMPLES);
+        let (speech_loud, _) = env.process(&speech);
+        assert!(speech_loud > 0.65, "speech should spike pill, got {speech_loud}");
+        let (after_loud, _) = env.process(&room_noise);
+        assert!(after_loud < 0.05, "pause after speech should drop back to 0, got {after_loud}");
     }
 }

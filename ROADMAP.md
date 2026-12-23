@@ -164,12 +164,20 @@ Reusable privacy-first analytics foundation in `damt-app` shared across Eqho (Wi
 - [x] **Hardware-aware default for `Show live text` (global: Windows, macOS, Linux):** Default `overlay_show_text` to **ON** on discrete GPU / Apple Silicon setups and **OFF** on CPU-only PCs on first launch; always respect the user's explicit toggle in `Settings → Overlay` with subtitle (*"Real-time on GPU; updates after pauses on CPU."*).
 - [x] Linux `.deb` package generation (`Eqho-0.9.5-linux-x64.deb`) in `packaging/linux/build-rust.sh` & CI, plus cross-platform `"Start at login"` / `"Open system settings"` labels.
 
-### 0.9.6 — Multilingual UI Localization (33 `Tuned + Strong` Languages)
-Reusable `.po` localization foundation shared across Eqho (Windows, Linux, macOS) and future `damt.xyz` apps:
-- [ ] Wrap Slint UI strings in `@tr(...)` with compile-time bundled `.po` catalogs (`with_bundled_translations` + runtime `select_bundled_translation`), plus shared Rust string lookup for tray menus, OS-native floating overlays, recovery cards, and notifications
-- [ ] Add independent **Interface Language** setting (`Follow System` + selector) in Onboarding & Settings, kept separate from **Dictation Language**
-- [ ] Ship **Option A (33 `Tuned + Strong` UI languages)** matching `eqho-core::settings::LANGUAGE_TIERS` (13 Tuned + 20 Strong: English, Spanish, Mandarin, Japanese, Korean, Vietnamese, Arabic, Ukrainian, French, German, Portuguese, Russian, Italian, Dutch, Polish, Turkish, Swedish, Danish, Norwegian, Finnish, Czech, Romanian, Hungarian, Greek, Bulgarian, Croatian, Slovak, Catalan, Hindi, Indonesian, Malay, Thai, Hebrew), with English fallback and open `.po` files for community expansion (including additional Balkan & Experimental languages)
-- [ ] Layout pass for 30–50% text expansion (German, Russian, Bulgarian, Greek, Finnish) and proper RTL mirroring (`ar`, `he`)
+### 0.9.6: Local AI Proofread, Fast ONNX CPU Models, Curated 21 Languages & UX Polish [done]
+- [x] Isolated `llama.cpp b12894` local proofreading worker with 4 Qwen models and a History switch (removed again before 0.10.0: rules did better, see `docs/ai/DECISIONS.md`)
+- [x] Fast local ONNX CPU speech models (`sherpa-onnx 2.0.3`: `English Ultra`, `European Fast`, `English Light`) alongside Vulkan/Metal GPU Whisper models
+- [x] Curated 21 high-accuracy languages, 3-column mid-dictation language menu, and synced Favorite languages
+- [x] Models tab UX overhaul: friendly model names, 3-way view grouping (`GPU / CPU`, `Language`, `Quality`), top-right inline Model Details drawer with Hugging Face link, and History Model filter
+- [x] Soft Ice Pebble Light pill, organic idle wave breathing + vocal-cord cadence, and non-blocking focus-lost auto-resume
+- [x] Wrong-language detection with gentle periodic ~4s reminder chime (acoustic Whisper detection + pure-Rust script/stopword fallback)
+- [x] Opt-in Save Voice Recordings (16 kHz WAV linked to History with Play & Re-transcribe) plus Transcribe Audio File (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`)
+
+### 0.9.7+: Next Planned Milestones (tracked in GitHub Issues)
+- [ ] **Bring Your Own Model (BYOM):** Option in Models to import/test your own local GGML or ONNX speech model file
+- [ ] **Quick Destinations (`Alt+Q` + app key):** Optional leader-key shortcut to focus/launch a mapped app while starting dictation
+- [ ] **Linux Marketplace Packaging:** Test Linux `0.9.6` builds on desktop hardware and submit to Flathub / Snapcraft
+- [ ] **Multilingual UI Localization (21 Curated Languages):** Reusable `.po` / `@tr(...)` localization foundation with independent Interface Language picker and RTL layout pass (`ar`)
 
 ### Why whisper.cpp for distribution
 - Pure C/C++, no Python runtime, no 200MB+ PyInstaller bundle

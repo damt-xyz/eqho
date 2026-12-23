@@ -12,6 +12,7 @@
 param(
     [string]$ExePath,
     [string]$DllDir,
+    [string]$OnnxDllDir,
     [string]$SignForSideload,
     [string]$CertPassword,
     [switch]$Store,
@@ -159,6 +160,21 @@ try {
         Write-Error "Required CPU backend missing after staging: expected at least one ggml-cpu*.dll in $effectiveDllDir"
     }
     Write-Host "[ok] Staged $($dllFiles.Count) runtime DLL(s) from $effectiveDllDir" -ForegroundColor Green
+
+    # Stage the optional isolated sherpa-onnx (onnx/) runtime
+    $effectiveOnnxDir = $OnnxDllDir
+    if (-not $effectiveOnnxDir -and (Test-Path (Join-Path $effectiveDllDir "onnx\sherpa-onnx-c-api.dll"))) {
+        $effectiveOnnxDir = Join-Path $effectiveDllDir "onnx"
+    }
+    if ($effectiveOnnxDir -and (Test-Path $effectiveOnnxDir)) {
+        $onnxStageDir = Join-Path $stageDir "onnx"
+        New-Item -ItemType Directory -Path $onnxStageDir -Force | Out-Null
+        $onnxDlls = Get-ChildItem -Path $effectiveOnnxDir -Filter "*.dll" -File
+        foreach ($dll in $onnxDlls) {
+            Copy-Item $dll.FullName (Join-Path $onnxStageDir $dll.Name)
+        }
+        Write-Host "[ok] Staged $($onnxDlls.Count) sherpa-onnx DLL(s) into onnx/" -ForegroundColor Green
+    }
 
     $licenseSrc = Join-Path $root "LICENSE"
     if (-not (Test-Path $licenseSrc)) {

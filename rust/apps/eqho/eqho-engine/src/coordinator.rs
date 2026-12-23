@@ -1,15 +1,18 @@
 //! Pure-Rust dictation coordinator with session-ID fencing, volume ducking,
 //! verified focus restoration, `EQ-MODS` / `EQ-CLIP` injection, and recovery.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, TrySendError};
 use std::sync::{Arc, Mutex};
 use std::thread::{self, JoinHandle};
-use std::time::{Duration, Instant};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
-use eqho_core::chime::{CHIME_SAMPLE_RATE, start_chime, stop_chime};
-use eqho_core::history::TranscriptHistory;
+use eqho_core::chime::{
+    CHIME_SAMPLE_RATE, start_chime, stop_chime, with_lead_silence, wrong_language_chime,
+};
+use eqho_core::history::{TranscriptEntry, TranscriptHistory};
+use eqho_core::langdetect::detect_language_mismatch;
 use eqho_core::modelpick::{HardwareClass, recommend_model};
 use eqho_core::modelstore::{
     LOW_MEMORY_LOAD_TEXT, low_memory_warning, model_info, required_memory_mb,
@@ -23,8 +26,8 @@ use eqho_core::textproc::{
     apply_replacements, clean_text, is_delete_command, match_command, smart_join,
 };
 use eqho_core::vad::{
-    BlockAssembler, FINE_CHUNK_SAMPLES, NEAR_SILENCE_FACTOR, PARTIAL_MAX_INFER_S, PhraseSegmenter,
-    SAMPLE_RATE, Segment, VadEvent, filter_segments, level_meter, voice_features,
+    AdaptiveVoiceEnvelope, BlockAssembler, FINE_CHUNK_SAMPLES, NEAR_SILENCE_FACTOR,
+    PARTIAL_MAX_INFER_S, PhraseSegmenter, SAMPLE_RATE, Segment, VadEvent, filter_segments,
 };
 use eqho_host::{ModelHostError, ModelInfo};
 use eqho_platform::{
@@ -38,22 +41,32 @@ use crate::wav_source::TestAudioStream;
 const AUDIO_QUEUE_CAPACITY: usize = 128;
 const CLIPBOARD_RESTORE_DELAY: Duration = Duration::from_millis(200);
 const INJECT_SETTLE_DELAY: Duration = Duration::from_millis(20);
+/// The text is often ready while the hotkey is still held down. Longest wait for the user to let go
+/// of Ctrl, Alt, Shift or Win before the paste, and how often to look.
+const MODIFIER_RELEASE_WAIT: Duration = Duration::from_millis(250);
+const MODIFIER_POLL_DELAY: Duration = Duration::from_millis(5);
 const DISCRETE_GPU_MIN_VRAM_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_BACKSPACE_CHARS: usize = 400;
 const SLOW_MODEL_HINT_SECS: f64 = 6.0;
 
-const STILL_WRITING_TEXT: &str = "Still writing your last dictation — one moment.";
+const STILL_WRITING_TEXT: &str = "Still writing your last dictation - one moment.";
 const WRITING_TEXT: &str = "Writing it down…";
 const FOCUS_RESTORE_FAILED_TEXT: &str = "Couldn't return focus to your target window — your dictation is saved in Eqho (Copy Last Dictation).";
 const MIC_PRIVACY_BLOCKED_TEXT: &str = "Windows is blocking the microphone. Turn on microphone access for desktop apps — the settings page is opening now.";
 const MIC_UNAVAILABLE_TEXT: &str =
-    "No microphone found. Plug one in, or choose another one in Eqho → General → Microphone.";
+    "No microphone found. Plug one in, or choose another one in Eqho → Dictation → Input device.";
 
 #[derive(Debug)]
 enum InjectError {
     FocusRestoreFailed,
     Platform(String),
 }
+
+/// Minimum interval between gentle periodic wrong-language alert chimes during a session
+/// (~2.0s in Batch mode / ~2.25s in Live mode, accounting for VAD partial ticks).
+const WRONG_LANGUAGE_BEEP_INTERVAL: Duration = Duration::from_millis(1900);
+/// Safety cap on per-session saved voice audio (30 minutes at 16 kHz mono).
+const MAX_SAVED_RECORDING_SAMPLES: usize = SAMPLE_RATE * 30 * 60;
 
 #[derive(Debug)]
 struct CoordinatorState {
@@ -68,6 +81,11 @@ struct CoordinatorState {
     last_external_target: Option<(WindowHandle, Option<String>)>,
     pending_text: Vec<String>,
     live_committed: Vec<String>,
+    live_original_committed: Vec<String>,
+    last_wrong_lang_beep: Option<Instant>,
+    wrong_lang_notified: bool,
+    wrong_lang_active: bool,
+    session_audio: Vec<f32>,
     saved_volume: Option<f32>,
     last_injected: String,
     dictation_start: Option<Instant>,
@@ -90,6 +108,11 @@ impl Default for CoordinatorState {
             last_external_target: None,
             pending_text: Vec::new(),
             live_committed: Vec::new(),
+            live_original_committed: Vec::new(),
+            last_wrong_lang_beep: None,
+            wrong_lang_notified: false,
+            wrong_lang_active: false,
+            session_audio: Vec::new(),
             saved_volume: None,
             last_injected: String::new(),
             dictation_start: None,
@@ -119,7 +142,9 @@ pub fn friendly_app_label(process_name: Option<&str>) -> Option<String> {
     }
     let mapped = match stem.to_ascii_lowercase().as_str() {
         "windowsterminal" | "wt" | "alacritty" | "wezterm-gui" | "kitty" | "gnome-terminal-server"
-        | "konsole" | "xterm" | "powershell" | "pwsh" | "cmd" => Some("Terminal"),
+        | "gnome-terminal" | "ptyxis" | "ptyxis-agent" | "kgx" | "tilix" | "xfce4-terminal"
+        | "mate-terminal" | "terminator" | "foot" | "ghostty" | "konsole" | "xterm"
+        | "powershell" | "pwsh" | "cmd" => Some("Terminal"),
         "code" | "code - insiders" | "cursor" | "windsurf" => Some("Editor"),
         "chrome" | "google-chrome" | "chromium" => Some("Chrome"),
         "msedge" => Some("Edge"),
@@ -229,6 +254,205 @@ impl DictationCoordinator {
         lock_unpoisoned(&self.inner.state).finishing
     }
 
+    /// Decode an external audio file (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`) or a saved Eqho
+    /// voice recording, transcribe it offline, append the result to History, and return the saved
+    /// [`TranscriptEntry`].
+    pub fn transcribe_audio_file(
+        &self,
+        path: &Path,
+        existing_recording_rel: Option<&str>,
+        on_progress: impl FnMut(&str),
+    ) -> Result<TranscriptEntry, String> {
+        self.transcribe_audio_file_with_options(
+            path,
+            existing_recording_rel,
+            None,
+            None,
+            on_progress,
+        )
+    }
+
+    /// Same as [`Self::transcribe_audio_file`], with an optional `language_override` such as
+    /// `Some("auto")` (Whisper acoustic auto-detection across chunks) or `Some("es")`.
+    pub fn transcribe_audio_file_with_language(
+        &self,
+        path: &Path,
+        existing_recording_rel: Option<&str>,
+        language_override: Option<&str>,
+        on_progress: impl FnMut(&str),
+    ) -> Result<TranscriptEntry, String> {
+        self.transcribe_audio_file_with_options(
+            path,
+            existing_recording_rel,
+            language_override,
+            None,
+            on_progress,
+        )
+    }
+
+    /// Same as [`Self::transcribe_audio_file`], with optional `language_override` and
+    /// `model_override` so the Audio tab can use the exact Light / High quality model chosen
+    /// for a file's language without overwriting live dictation settings.
+    pub fn transcribe_audio_file_with_options(
+        &self,
+        path: &Path,
+        existing_recording_rel: Option<&str>,
+        language_override: Option<&str>,
+        model_override: Option<&str>,
+        mut on_progress: impl FnMut(&str),
+    ) -> Result<TranscriptEntry, String> {
+        if self.is_running() || self.is_finishing() {
+            return Err("Stop active dictation before transcribing an audio file.".to_owned());
+        }
+        on_progress("Reading audio file…");
+        let samples = crate::wav_source::load_audio_16k_mono(path)?;
+        if samples.is_empty() {
+            return Err("Audio file is empty.".to_owned());
+        }
+        let duration_s = samples.len() as f64 / SAMPLE_RATE as f64;
+        let mut settings = lock_unpoisoned(&self.inner.settings).clone();
+        if let Some(mk) = model_override.map(str::trim).filter(|s| !s.is_empty()) {
+            settings.model_size = mk.to_owned();
+        }
+
+        on_progress("Loading speech model…");
+        self.inner.ensure_model_loaded(&settings)?;
+
+        let chunks = crate::wav_source::split_audio_into_chunks(&samples);
+        if chunks.is_empty() {
+            return Err("Audio file is empty.".to_owned());
+        }
+
+        let english_only = is_english_only_model(&settings.model_size);
+        let requested_lang = language_override
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(settings.language.as_str())
+            .to_ascii_lowercase();
+        let auto_mode = !english_only && requested_lang == "auto";
+        let mut locked_lang: Option<String> = if english_only {
+            Some("en".to_owned())
+        } else if auto_mode {
+            None
+        } else {
+            Some(requested_lang.clone())
+        };
+
+        let beam_size = {
+            let is_fast_arch = settings.model_size.starts_with("distil")
+                || settings.model_size.contains("turbo")
+                || settings.model_size.ends_with("-q5")
+                || settings.model_size.starts_with("parakeet")
+                || settings.model_size.starts_with("moonshine");
+            if is_fast_arch { 1 } else { 2 }
+        };
+
+        let total = chunks.len();
+        let mut parts = Vec::new();
+        for (idx, chunk) in chunks.iter().enumerate() {
+            let chunk_lang = locked_lang.as_deref().unwrap_or("auto").to_owned();
+            if total > 1 {
+                if auto_mode && let Some(ref detected) = locked_lang {
+                    let name = supported_language_name(detected).unwrap_or(detected.as_str());
+                    on_progress(&format!(
+                        "Detected {name} · transcribing ({} / {total})…",
+                        idx + 1
+                    ));
+                } else {
+                    on_progress(&format!("Transcribing audio ({} / {total})…", idx + 1));
+                }
+            } else if auto_mode {
+                on_progress("Detecting language & transcribing…");
+            } else {
+                on_progress("Transcribing audio…");
+            }
+            let (segs, acoustic_lang) = {
+                let mut backend = lock_unpoisoned(&self.inner.speech);
+                let segs = backend
+                    // `"auto"` reports its own detection; a locked language needs none.
+                    .transcribe(
+                        chunk,
+                        &chunk_lang,
+                        beam_size,
+                        &settings.initial_prompt,
+                        false,
+                    )
+                    .map_err(|e| format_transcribe_error(&e))?;
+                let det = backend.last_detected_language();
+                (segs, det)
+            };
+            if auto_mode
+                && locked_lang.is_none()
+                && let Some((code, prob)) = acoustic_lang
+            {
+                let norm = code.trim().to_ascii_lowercase();
+                if !norm.is_empty() && norm != "auto" && prob >= 0.45 {
+                    locked_lang = Some(norm);
+                }
+            }
+            let vad_segs: Vec<Segment> = segs.iter().map(Segment::from).collect();
+            let chunk_dur = chunk.len() as f64 / SAMPLE_RATE as f64;
+            if let Some(text) = filter_segments(&vad_segs, chunk_dur, None, 0.0) {
+                parts.push(text);
+            }
+        }
+
+        let provisional_lang = locked_lang.clone().unwrap_or_else(|| {
+            if auto_mode {
+                settings.language.clone()
+            } else {
+                requested_lang.clone()
+            }
+        });
+        let mut effective_settings = settings.clone();
+        effective_settings.language = provisional_lang.clone();
+
+        let raw_text = format_phrase_parts(&parts, &effective_settings);
+        if raw_text.is_empty() {
+            return Err("No speech detected in audio file.".to_owned());
+        }
+        let effective_lang = if auto_mode && locked_lang.is_none() {
+            if let Some(m) =
+                detect_language_mismatch(&provisional_lang, None, &raw_text, duration_s)
+            {
+                m.detected_code
+            } else {
+                provisional_lang
+            }
+        } else {
+            provisional_lang
+        };
+        effective_settings.language = effective_lang.clone();
+
+        let final_text =
+            apply_output_script(&clean_up(&raw_text, &effective_settings), &effective_settings);
+        let original = apply_output_script(&raw_text, &effective_settings);
+
+        let source_name = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .map(str::trim)
+            .filter(|s| !s.is_empty());
+
+        let entry = self
+            .inner
+            .history
+            .append_with_source(
+                &final_text,
+                duration_s,
+                &effective_settings.model_size,
+                &effective_lang,
+                false,
+                Some(&original),
+                existing_recording_rel,
+                source_name,
+            )
+            .map_err(|e| format!("Failed to save transcript to History: {e}"))?
+            .ok_or_else(|| "No speech detected in audio file.".to_owned())?;
+        self.inner.ui.on_history_changed();
+        Ok(entry)
+    }
+
     pub fn is_dictation_suspended(&self) -> bool {
         self.inner.dictation_suspended.load(Ordering::Acquire)
     }
@@ -280,6 +504,12 @@ impl DictationCoordinator {
     /// UI listeners. Returns `false` for invalid language codes.
     pub fn set_language_live(&self, lang_code: &str) -> bool {
         self.inner.set_language_live(lang_code)
+    }
+
+    /// Toggle whether `lang_code` is starred in `favorite_languages`, persist settings,
+    /// and notify UI listeners. Returns the new favorite state.
+    pub fn toggle_favorite_language(&self, lang_code: &str) -> bool {
+        self.inner.toggle_favorite_language(lang_code)
     }
 
     pub fn register_hotkey(&self) -> Result<(), String> {
@@ -428,6 +658,11 @@ impl CoordinatorInner {
             }
             st.pending_text.clear();
             st.live_committed.clear();
+            st.live_original_committed.clear();
+            st.last_wrong_lang_beep = None;
+            st.wrong_lang_notified = false;
+            st.wrong_lang_active = false;
+            st.session_audio.clear();
             st.finishing_session = 0;
             st.next_session_id += 1;
             let sid = st.next_session_id;
@@ -451,9 +686,11 @@ impl CoordinatorInner {
                              assembler: Arc<Mutex<BlockAssembler>>,
                              ui: Arc<dyn UiEventSink>|
          -> AudioBlockCallback {
+            let voice_env = Mutex::new(AdaptiveVoiceEnvelope::new());
             Box::new(move |block: &[f32]| {
-                let (loud, tone) = voice_features(block);
+                let (loud, tone) = lock_unpoisoned(&voice_env).process(block);
                 ui.set_overlay_waveform(loud, tone);
+                ui.set_overlay_level(loud);
                 let chunks = {
                     let mut asm = lock_unpoisoned(&assembler);
                     asm.push(block)
@@ -543,7 +780,7 @@ impl CoordinatorInner {
     }
 
     fn deactivate(self: &Arc<Self>) {
-        let (sid, sound_feedback) = {
+        let (sid, sound_feedback, was_ducked) = {
             let _guard = lock_unpoisoned(&self.session_lock);
             let sound_feedback = lock_unpoisoned(&self.settings).sound_feedback;
 
@@ -577,17 +814,23 @@ impl CoordinatorInner {
                 flag.store(true, Ordering::Release);
             }
 
-            self.restore_volume();
+            let was_ducked = self.restore_volume();
             self.ui.set_tray_active(false);
             self.ui.update_overlay_text(WRITING_TEXT);
 
-            (sid, sound_feedback)
+            (sid, sound_feedback, was_ducked)
         };
 
         if sound_feedback {
+            // Give unmuted Bluetooth/USB render endpoints ~140 ms to wake before note 1 starts.
+            let samples = if was_ducked {
+                with_lead_silence(stop_chime(), 140)
+            } else {
+                stop_chime()
+            };
             let _ = self
                 .platform
-                .play_pcm(&stop_chime(), CHIME_SAMPLE_RATE, false);
+                .play_pcm(&samples, CHIME_SAMPLE_RATE, false);
         }
 
         let inner = Arc::clone(self);
@@ -617,6 +860,7 @@ impl CoordinatorInner {
             st.finishing = false;
             st.pending_text.clear();
             st.live_committed.clear();
+            st.live_original_committed.clear();
             st.dictation_start = None;
         }
 
@@ -693,6 +937,7 @@ impl CoordinatorInner {
             if st.finishing && st.finishing_session == sid {
                 st.pending_text.clear();
                 st.live_committed.clear();
+                st.live_original_committed.clear();
                 st.finishing = false;
                 st.finishing_session = 0;
                 true
@@ -781,15 +1026,21 @@ impl CoordinatorInner {
         segmenter: &mut PhraseSegmenter,
         skip_partials: bool,
     ) -> bool {
-        let rms = compute_rms(chunk);
-        if self.is_session_current(sid) {
-            self.ui.set_overlay_level(level_meter(rms));
-        }
-
-        let is_live_now = {
+        let (is_live_now, save_voice) = {
             let s = lock_unpoisoned(&self.settings);
-            normalize_delivery_mode(&s.delivery_mode) == "live"
+            (
+                normalize_delivery_mode(&s.delivery_mode) == "live",
+                s.save_voice_recordings,
+            )
         };
+        if save_voice {
+            let mut st = lock_unpoisoned(&self.state);
+            if st.active_session == sid && st.session_audio.len() < MAX_SAVED_RECORDING_SAMPLES {
+                let room = MAX_SAVED_RECORDING_SAMPLES - st.session_audio.len();
+                let take = chunk.len().min(room);
+                st.session_audio.extend_from_slice(&chunk[..take]);
+            }
+        }
         segmenter.set_live_mode(is_live_now);
 
         for ev in segmenter.push_chunk(chunk) {
@@ -823,12 +1074,15 @@ impl CoordinatorInner {
                 }
                 let (allowed, is_gpu) = {
                     let backend = lock_unpoisoned(&self.speech);
-                    let gpu = backend
-                        .info()
-                        .is_some_and(|i| i.device == "cuda" || i.device == "gpu" || i.device == "vulkan");
+                    let fast_backend = backend.info().is_some_and(|i| {
+                        i.device == "cuda"
+                            || i.device == "gpu"
+                            || i.device == "vulkan"
+                            || i.backend == "sherpa-onnx"
+                    });
                     let last = lock_unpoisoned(&self.state).last_infer_s;
-                    let ok = last.map_or(gpu, |s| s <= PARTIAL_MAX_INFER_S);
-                    (ok, gpu)
+                    let ok = last.map_or(fast_backend, |s| s <= PARTIAL_MAX_INFER_S);
+                    (ok, fast_backend)
                 };
                 let _ = is_gpu;
                 if !allowed {
@@ -836,9 +1090,12 @@ impl CoordinatorInner {
                 }
 
                 let t0 = Instant::now();
-                let res = {
+                let (res, acoustic_lang) = {
                     let mut backend = lock_unpoisoned(&self.speech);
-                    backend.transcribe(&audio, lang, 1, &settings.initial_prompt)
+                    // Previews skip acoustic language ID, which would double their latency.
+                    let r = backend.transcribe(&audio, lang, 1, &settings.initial_prompt, false);
+                    let det = backend.last_detected_language();
+                    (r, det)
                 };
                 if !self.is_session_current_for_flush(sid) {
                     return false;
@@ -852,6 +1109,15 @@ impl CoordinatorInner {
                         let vad_segs: Vec<Segment> = segs.iter().map(Segment::from).collect();
                         let duration_s = audio.len() as f64 / SAMPLE_RATE as f64;
                         if let Some(text) = filter_segments(&vad_segs, duration_s, None, 0.0) {
+                            let latest_settings = lock_unpoisoned(&self.settings).clone();
+                            self.maybe_warn_wrong_language(
+                                sid,
+                                &latest_settings,
+                                acoustic_lang.as_ref().map(|(c, p)| (c.as_str(), *p)),
+                                &text,
+                                duration_s,
+                                false,
+                            );
                             let st = lock_unpoisoned(&self.state);
                             if st.active_session == sid && !st.finishing {
                                 drop(st);
@@ -877,27 +1143,44 @@ impl CoordinatorInner {
                     return true;
                 }
 
-                // Distilled and turbo Whisper models (`distil-*`, `*turbo*`) are tuned for greedy
-                // decoding (`beam_size = 1`, ~250 ms on RTX 3060 vs 5–8 s with 5-beam search).
-                // Keep live dictation snappy across all models by capping beam search.
+                // Distilled, turbo, and quantized models are tuned for greedy decoding
+                // (`beam_size = 1`). Keep beam search disabled on CPU and integrated GPUs so
+                // weak laptops never pay 2x decoder latency when forcing GPU mode.
                 let beam_size = {
                     let is_fast_arch = settings.model_size.starts_with("distil")
-                        || settings.model_size.contains("turbo");
+                        || settings.model_size.contains("turbo")
+                        || settings.model_size.ends_with("-q5")
+                        || settings.model_size.starts_with("parakeet")
+                        || settings.model_size.starts_with("moonshine");
                     if is_fast_arch {
                         1
                     } else {
-                        let backend = lock_unpoisoned(&self.speech);
-                        let gpu = backend.info().is_some_and(|i| {
+                        let gpu = lock_unpoisoned(&self.speech).info().is_some_and(|i| {
                             i.device == "cuda" || i.device == "gpu" || i.device == "vulkan"
                         });
-                        if gpu { 2 } else { 1 }
+                        // Asking the driver for its adapters is slow, so only do it when the
+                        // model really runs on a GPU.
+                        let has_real_dgpu = || {
+                            self.platform.list_adapters().iter().any(|a| {
+                                a.dedicated_video_memory_bytes >= DISCRETE_GPU_MIN_VRAM_BYTES
+                            })
+                        };
+                        if gpu && has_real_dgpu() { 2 } else { 1 }
                     }
                 };
 
                 let t0 = Instant::now();
-                let res = {
+                let (res, acoustic_lang) = {
                     let mut backend = lock_unpoisoned(&self.speech);
-                    backend.transcribe(&audio, lang, beam_size, &settings.initial_prompt)
+                    let r = backend.transcribe(
+                        &audio,
+                        lang,
+                        beam_size,
+                        &settings.initial_prompt,
+                        settings.wrong_language_alert,
+                    );
+                    let det = backend.last_detected_language();
+                    (r, det)
                 };
                 if !self.is_session_current_for_flush(sid) {
                     return false;
@@ -916,6 +1199,14 @@ impl CoordinatorInner {
                             // Re-read fresh settings so mid-session Batch <-> Live toggles
                             // made during inference take effect immediately.
                             let latest_settings = lock_unpoisoned(&self.settings).clone();
+                            self.maybe_warn_wrong_language(
+                                sid,
+                                &latest_settings,
+                                acoustic_lang.as_ref().map(|(c, p)| (c.as_str(), *p)),
+                                &text,
+                                duration_s,
+                                true,
+                            );
                             self.deliver_complete(sid, text, &latest_settings);
                         }
                         true
@@ -943,6 +1234,16 @@ impl CoordinatorInner {
         }
 
         let is_live = normalize_delivery_mode(&settings.delivery_mode) == "live";
+        // Check current foreground window outside `self.state` lock so mid-session Live dictation
+        // can auto-resume seamlessly the instant the user clicks back into their text box.
+        let cur_fg = if is_live {
+            self.platform.get_foreground_window()
+        } else {
+            WindowHandle::NONE
+        };
+        let cur_fg_pasteable =
+            is_live && cur_fg.is_valid() && !self.platform.is_non_paste_target(cur_fg);
+        let mut recovered_focus = false;
 
         let live_payload = {
             let mut st = lock_unpoisoned(&self.state);
@@ -950,6 +1251,16 @@ impl CoordinatorInner {
                 return;
             }
             st.pending_text.push(text);
+            if is_live && st.running && !st.finishing {
+                if st.focus_lost_mid_session && cur_fg.is_valid() && cur_fg == st.target_hwnd {
+                    st.focus_lost_mid_session = false;
+                    recovered_focus = true;
+                } else if st.target_was_non_paste && cur_fg_pasteable {
+                    st.target_hwnd = cur_fg;
+                    st.target_was_non_paste = false;
+                    recovered_focus = true;
+                }
+            }
             if is_live
                 && st.running
                 && !st.finishing
@@ -958,29 +1269,44 @@ impl CoordinatorInner {
             {
                 let to_flush = std::mem::take(&mut st.pending_text);
                 let prior = st.live_committed.clone();
+                let prior_original = st.live_original_committed.clone();
                 let target_hwnd = st.target_hwnd;
-                Some((to_flush, prior, target_hwnd))
+                Some((to_flush, prior, prior_original, target_hwnd))
             } else {
                 let display = combine_display_text(&st.live_committed, &st.pending_text);
                 let finishing = st.finishing;
                 drop(st);
                 if !finishing {
-                    self.ui.update_overlay_text(&display);
+                    let converted = apply_output_script(&display, settings);
+                    self.ui.update_overlay_text(&converted);
                 }
                 return;
             }
         };
 
-        let Some((to_flush, prior_committed, target_hwnd)) = live_payload else {
+        if recovered_focus {
+            if cur_fg_pasteable {
+                let proc_name = self.platform.get_window_process_name(cur_fg);
+                let label = friendly_app_label(proc_name.as_deref());
+                lock_unpoisoned(&self.state).last_external_target = Some((cur_fg, label));
+            }
+            self.ui.on_recovery_available(None);
+        }
+
+        let Some((to_flush, prior_committed, prior_original, target_hwnd)) = live_payload else {
             return;
         };
 
-        let cleaned = format_phrase_parts(&to_flush, settings);
-        if cleaned.is_empty() {
+        let raw_cleaned = format_phrase_parts(&to_flush, settings);
+        if raw_cleaned.is_empty() {
             return;
         }
 
+        let cleaned = apply_output_script(&clean_up(&raw_cleaned, settings), settings);
+        let raw_cleaned = apply_output_script(&raw_cleaned, settings);
+
         let chunk_to_inject = prefix_for_continuation(&prior_committed, &cleaned);
+        let original_chunk = prefix_for_continuation(&prior_original, &raw_cleaned);
         let combined_so_far = format!("{}{}", prior_committed.concat(), chunk_to_inject);
 
         // Verify session fence and snapshot full session text into recovery before injecting.
@@ -1000,6 +1326,7 @@ impl CoordinatorInner {
                         return;
                     }
                     st.live_committed.push(chunk_to_inject.clone());
+                    st.live_original_committed.push(original_chunk);
                     st.last_injected = chunk_to_inject.clone();
                     let full = combine_display_text(&st.live_committed, &st.pending_text);
                     st.recovery.store(&full);
@@ -1047,7 +1374,9 @@ impl CoordinatorInner {
                 }
                 match err {
                     InjectError::FocusRestoreFailed => {
-                        self.ui.notify(FOCUS_RESTORE_FAILED_TEXT);
+                        // Do not spam a modal-feeling toast mid-sentence: if the user clicks back
+                        // into their text box, dictation auto-resumes seamlessly; if focus is still
+                        // missing on stop, `inject_pending` surfaces the recovery card + notice.
                     }
                     InjectError::Platform(msg) => {
                         self.ui.notify(&format!(
@@ -1073,6 +1402,7 @@ impl CoordinatorInner {
                 let prev = std::mem::take(&mut st.last_injected);
                 let live_display = if !st.live_committed.is_empty() {
                     st.live_committed.pop();
+                    st.live_original_committed.pop();
                     let joined = st.live_committed.concat();
                     if !joined.is_empty() {
                         st.recovery.store(&joined);
@@ -1146,6 +1476,9 @@ impl CoordinatorInner {
                 st.finishing = false;
             }
             st.live_committed.clear();
+            st.live_original_committed.clear();
+            st.wrong_lang_active = false;
+            st.session_audio.clear();
         }
 
         *lock_unpoisoned(&self.stream) = None;
@@ -1156,6 +1489,7 @@ impl CoordinatorInner {
         }
 
         self.restore_volume();
+        self.ui.set_overlay_warning(false);
         if hide_overlay {
             self.ui.hide_overlay();
         }
@@ -1163,6 +1497,26 @@ impl CoordinatorInner {
         if let Some(err) = error {
             self.ui.notify(err);
         }
+    }
+
+    /// Make sure no modifier key is down before text is sent. Returns whether one was.
+    ///
+    /// Waiting for the user comes first: a real key release in the middle of our own Ctrl+V turns
+    /// the paste into a plain "v". Keys held for longer are released for the user.
+    fn clear_held_modifiers(&self) -> bool {
+        let held = || self.platform.held_modifiers().unwrap_or_default();
+        if held().is_empty() {
+            return false;
+        }
+        let deadline = Instant::now() + MODIFIER_RELEASE_WAIT;
+        while Instant::now() < deadline {
+            thread::sleep(MODIFIER_POLL_DELAY);
+            if held().is_empty() {
+                return true;
+            }
+        }
+        let _ = self.platform.release_modifiers(&held());
+        true
     }
 
     fn inject_text_chunk(
@@ -1191,13 +1545,7 @@ impl CoordinatorInner {
         }
 
         // Modifier hygiene (EQ-MODS).
-        let mut need_settle = false;
-        if let Some(held) = self.platform.held_modifiers()
-            && !held.is_empty()
-        {
-            let _ = self.platform.release_modifiers(&held);
-            need_settle = true;
-        }
+        let mut need_settle = self.clear_held_modifiers();
 
         // Focus check: during normal dictation, if the user explicitly clicked away to a different
         // window mid-session, never forcibly steal focus back — return `FocusRestoreFailed` so the
@@ -1242,16 +1590,20 @@ impl CoordinatorInner {
         let settings = lock_unpoisoned(&self.settings).clone();
         let (
             live_committed,
+            live_original_committed,
             pending_parts,
             target_hwnd,
             target_was_non_paste,
             focus_lost_mid_session,
             prev_target_label,
             duration_s,
+            session_audio,
         ) = {
             let mut st = lock_unpoisoned(&self.state);
             let live = std::mem::take(&mut st.live_committed);
+            let live_orig = std::mem::take(&mut st.live_original_committed);
             let pending = std::mem::take(&mut st.pending_text);
+            let audio = std::mem::take(&mut st.session_audio);
             let dur = st
                 .dictation_start
                 .take()
@@ -1266,21 +1618,27 @@ impl CoordinatorInner {
             st.focus_lost_mid_session = false;
             (
                 live,
+                live_orig,
                 pending,
                 st.target_hwnd,
                 non_paste,
                 focus_lost,
                 prev_label,
                 dur,
+                audio,
             )
         };
 
-        let pending_formatted = format_phrase_parts(&pending_parts, &settings);
+        let raw_pending_formatted = format_phrase_parts(&pending_parts, &settings);
         let live_text = live_committed.concat();
 
-        if live_text.is_empty() && pending_formatted.is_empty() {
+        if live_text.is_empty() && raw_pending_formatted.is_empty() {
             return;
         }
+
+        let pending_formatted =
+            apply_output_script(&clean_up(&raw_pending_formatted, &settings), &settings);
+        let pending_original = apply_output_script(&raw_pending_formatted, &settings);
 
         let pending_chunk = if pending_formatted.is_empty() {
             String::new()
@@ -1288,6 +1646,13 @@ impl CoordinatorInner {
             prefix_for_continuation(&live_committed, &pending_formatted)
         };
         let combined_text = format!("{live_text}{pending_chunk}");
+        // History drops this again when it is the same as the text.
+        let original_chunk = if pending_original.is_empty() {
+            String::new()
+        } else {
+            prefix_for_continuation(&live_original_committed, &pending_original)
+        };
+        let original_for_history = format!("{}{original_chunk}", live_original_committed.concat());
 
         // Store only the unpasted text in recovery when Live mode already pasted earlier phrases,
         // or the full dictation when nothing was pasted yet, so Paste-to-Previous / Copy never
@@ -1308,7 +1673,25 @@ impl CoordinatorInner {
         let mut paste_failed = false;
         let mut committed_text = live_text;
         if !pending_chunk.is_empty() {
-            let skip_auto_paste = target_was_non_paste || focus_lost_mid_session;
+            // Re-check current foreground window right before skipping paste: if the user clicked
+            // back into their original text box (or clicked into a valid editable app after
+            // starting with no text box focused), honor their focus and paste seamlessly.
+            let mut effective_target = target_hwnd;
+            let mut effective_focus_lost = focus_lost_mid_session;
+            let mut effective_non_paste = target_was_non_paste;
+            if effective_focus_lost || effective_non_paste {
+                let cur_fg = self.platform.get_foreground_window();
+                if effective_focus_lost && cur_fg.is_valid() && cur_fg == target_hwnd {
+                    effective_focus_lost = false;
+                } else if effective_non_paste
+                    && cur_fg.is_valid()
+                    && !self.platform.is_non_paste_target(cur_fg)
+                {
+                    effective_target = cur_fg;
+                    effective_non_paste = false;
+                }
+            }
+            let skip_auto_paste = effective_non_paste || effective_focus_lost;
             if skip_auto_paste {
                 paste_failed = true;
                 committed_text = combined_text;
@@ -1318,15 +1701,16 @@ impl CoordinatorInner {
                 );
                 let msg = match prev_target_label.as_deref() {
                     Some(app) => format!(
-                        "Window lost focus — saved in Eqho. Click Paste to {app} or Copy."
+                        "Window lost focus. Saved in Eqho: click Paste to {app} or Copy."
                     ),
-                    None => "No text box focused — saved in Eqho (Copy Last Dictation).".to_owned(),
+                    None => "No text box focused. Saved in Eqho (Copy Last Dictation).".to_owned(),
                 };
                 self.ui.notify(&msg);
             } else {
-                match self.inject_text_chunk(&pending_chunk, target_hwnd, &settings, false) {
+                match self.inject_text_chunk(&pending_chunk, effective_target, &settings, false) {
                     Ok(()) => {
                         lock_unpoisoned(&self.state).last_injected = pending_chunk.clone();
+                        self.ui.on_recovery_available(None);
                         self.ui.on_dictation_committed(&pending_chunk);
                         committed_text = combined_text;
                     }
@@ -1355,14 +1739,119 @@ impl CoordinatorInner {
         }
 
         if (settings.history_enabled || paste_failed) && !committed_text.is_empty() {
-            let _ = self.history.append_with_status(
+            let saved_audio_rel = if settings.save_voice_recordings && !session_audio.is_empty() {
+                let ts_ms = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map(|d| d.as_millis())
+                    .unwrap_or(0);
+                let filename = format!("rec_{ts_ms}.wav");
+                let dest = self.history.recordings_dir().join(&filename);
+                if crate::wav_source::write_wav_16k_mono(&dest, &session_audio).is_ok() {
+                    Some(filename)
+                } else {
+                    None
+                }
+            } else {
+                None
+            };
+            let _ = self.history.append_full(
                 &committed_text,
                 duration_s,
                 &settings.model_size,
                 &settings.language,
                 paste_failed,
+                Some(&original_for_history),
+                saved_audio_rel.as_deref(),
             );
             self.ui.on_history_changed();
+        }
+
+        if !committed_text.is_empty() {
+            self.ui.on_dictation_text(&committed_text, duration_s);
+            let used_gpu = lock_unpoisoned(&self.speech)
+                .info()
+                .is_some_and(|i| matches!(i.device.as_str(), "cuda" | "gpu" | "vulkan" | "metal"));
+            self.ui
+                .on_dictation_finished(&crate::traits::DictationSessionStats {
+                    delivery_mode: settings.delivery_mode.clone(),
+                    used_gpu,
+                    language: settings.language.clone(),
+                    model: settings.model_size.clone(),
+                    paste_failed,
+                    duration_secs: duration_s,
+                });
+        }
+    }
+
+    fn maybe_warn_wrong_language(
+        &self,
+        sid: u64,
+        settings: &Settings,
+        acoustic_lang: Option<(&str, f32)>,
+        text: &str,
+        duration_s: f64,
+        is_final: bool,
+    ) {
+        if !settings.wrong_language_alert {
+            return;
+        }
+        let Some(mismatch) =
+            detect_language_mismatch(&settings.language, acoustic_lang, text, duration_s)
+        else {
+            // Previews carry no acoustic evidence, so only a final phrase may clear the warning.
+            if is_final && duration_s >= 1.2 {
+                let clear_border = {
+                    let mut st = lock_unpoisoned(&self.state);
+                    if st.active_session == sid && st.wrong_lang_active {
+                        st.wrong_lang_active = false;
+                        true
+                    } else {
+                        false
+                    }
+                };
+                if clear_border {
+                    self.ui.set_overlay_warning(false);
+                }
+            }
+            return;
+        };
+
+        let (should_beep, should_notify, activate_border) = {
+            let mut st = lock_unpoisoned(&self.state);
+            if st.active_session != sid || st.finishing {
+                return;
+            }
+            let now = Instant::now();
+            let beep = st
+                .last_wrong_lang_beep
+                .is_none_or(|prev| now.saturating_duration_since(prev) >= WRONG_LANGUAGE_BEEP_INTERVAL);
+            if beep {
+                st.last_wrong_lang_beep = Some(now);
+            }
+            let notify = !st.wrong_lang_notified;
+            if notify {
+                st.wrong_lang_notified = true;
+            }
+            let border = !st.wrong_lang_active;
+            st.wrong_lang_active = true;
+            (beep, notify, border)
+        };
+
+        if activate_border {
+            self.ui.set_overlay_warning(true);
+        }
+        if should_beep {
+            let _ = self
+                .platform
+                .play_pcm(&wrong_language_chime(), CHIME_SAMPLE_RATE, false);
+        }
+        if should_notify {
+            let selected_name =
+                supported_language_name(&settings.language).unwrap_or(&settings.language);
+            self.ui.notify(&format!(
+                "Sounds like {} (language is set to {selected_name}). Switch language in the pill bar.",
+                mismatch.detected_name
+            ));
         }
     }
 
@@ -1502,9 +1991,31 @@ impl CoordinatorInner {
             s.record_recent_language(&normalized);
             s.clone()
         };
+        {
+            let mut st = lock_unpoisoned(&self.state);
+            st.last_wrong_lang_beep = None;
+            st.wrong_lang_notified = false;
+            st.wrong_lang_active = false;
+        }
+        self.ui.set_overlay_warning(false);
         let _ = updated.save_to_path(&self.settings_path);
         self.ui.on_settings_changed(&updated);
         true
+    }
+
+    fn toggle_favorite_language(&self, lang_code: &str) -> bool {
+        let normalized = lang_code.trim().to_ascii_lowercase();
+        if supported_language_name(&normalized).is_none() {
+            return false;
+        }
+        let (is_fav, updated) = {
+            let mut s = lock_unpoisoned(&self.settings);
+            let now_fav = s.toggle_favorite_language(&normalized);
+            (now_fav, s.clone())
+        };
+        let _ = updated.save_to_path(&self.settings_path);
+        self.ui.on_settings_changed(&updated);
+        is_fav
     }
 
     fn apply_settings(self: &Arc<Self>, mut new_settings: Settings, reload_model: bool) {
@@ -1569,15 +2080,16 @@ impl CoordinatorInner {
         }
     }
 
-    fn restore_volume(&self) {
+    fn restore_volume(&self) -> bool {
         let saved = lock_unpoisoned(&self.state).saved_volume;
         let Some(level) = saved else {
-            return;
+            return false;
         };
         let _ = self.platform.set_mute(false);
         if self.platform.set_volume(level) {
             lock_unpoisoned(&self.state).saved_volume = None;
         }
+        true
     }
 
     fn mic_unavailable_message(&self) -> String {
@@ -1615,15 +2127,8 @@ impl CoordinatorInner {
             if faster_key == s.model_size || faster_size >= cur_size {
                 return;
             }
-            let cur_name = model_info(&s.model_size)
-                .map(|m| m.label.split(" (").next().unwrap_or(m.label))
-                .unwrap_or(&s.model_size)
-                .to_owned();
-            let faster_name = model_info(faster_key)
-                .map(|m| m.label.split(" (").next().unwrap_or(m.label))
-                .unwrap_or(faster_key);
             let msg = format!(
-                "{cur_name} took {elapsed_s:.1} s on this PC. For faster replies, try {faster_name} in Eqho → Models."
+                "Your last dictation took {elapsed_s:.1} s to write. The Light model in the Language tab is faster on this PC."
             );
             s.slow_hint_shown_for = s.model_size.clone();
             let _ = s.save_to_path(&self.settings_path);
@@ -1643,6 +2148,23 @@ impl CoordinatorInner {
     }
 }
 
+/// Remove "um", stutters and self-corrections, when the user wants that.
+fn clean_up(text: &str, settings: &Settings) -> String {
+    if settings.clean_up_speech {
+        eqho_core::spoken::tidy_spoken_text(text, &settings.language)
+    } else {
+        text.to_owned()
+    }
+}
+
+fn apply_output_script(text: &str, settings: &Settings) -> String {
+    let script_id = eqho_core::script::resolve_script_for_language(
+        &settings.language,
+        &settings.language_scripts,
+    );
+    eqho_core::script::convert_script(text, &settings.language, script_id)
+}
+
 fn format_phrase_parts(parts: &[String], settings: &Settings) -> String {
     let refs: Vec<&str> = parts.iter().map(String::as_str).collect();
     let joined = smart_join(&refs);
@@ -1660,7 +2182,7 @@ fn format_phrase_parts(parts: &[String], settings: &Settings) -> String {
     }
     let replaced = apply_replacements(&joined, &settings.replacements);
     if settings.format_cleanup {
-        clean_text(&replaced, &settings.language, settings.remove_fillers)
+        clean_text(&replaced, &settings.language, false)
     } else {
         replaced
     }
@@ -1725,27 +2247,17 @@ fn has_discrete_gpu(platform: &dyn EqhoPlatform, engine_backend: &str) -> bool {
 }
 
 fn default_threads() -> u32 {
-    thread::available_parallelism()
-        .map(|n| n.get().min(8) as u32)
-        .unwrap_or(4)
-}
-
-fn compute_rms(samples: &[f32]) -> f32 {
-    if samples.is_empty() {
-        return 0.0;
-    }
-    let sum_sq: f64 = samples.iter().map(|&x| f64::from(x) * f64::from(x)).sum();
-    (sum_sq / samples.len() as f64).sqrt() as f32
+    eqho_core::modelpick::optimal_cpu_inference_threads()
 }
 
 fn format_transcribe_error(err: &ModelHostError) -> String {
     match err {
         ModelHostError::LowMemory(_) => LOW_MEMORY_LOAD_TEXT.to_owned(),
         ModelHostError::Timeout(_) => {
-            "Transcription timed out — your dictation was saved in Eqho if any phrases finished."
+            "Transcription timed out. Your dictation was saved in Eqho if any phrases finished."
                 .to_owned()
         }
-        other => format!("Transcription failed — {other}"),
+        other => format!("Transcription failed: {other}"),
     }
 }
 
@@ -1795,6 +2307,7 @@ mod tests {
         volume: Mutex<f32>,
         muted: Mutex<bool>,
         held_mods: Mutex<Vec<ModifierKey>>,
+        forced_releases: Mutex<usize>,
         audio_cb: Mutex<Option<AudioBlockCallback>>,
         wav_path_override: Mutex<Option<PathBuf>>,
         actions: Mutex<Vec<Action>>,
@@ -1809,6 +2322,7 @@ mod tests {
                 volume: Mutex::new(0.8),
                 muted: Mutex::new(false),
                 held_mods: Mutex::new(vec![ModifierKey::AltLeft]),
+                forced_releases: Mutex::new(0),
                 audio_cb: Mutex::new(None),
                 wav_path_override: Mutex::new(None),
                 actions: Mutex::new(Vec::new()),
@@ -1910,6 +2424,7 @@ mod tests {
         }
         fn release_modifiers(&self, _mods: &[ModifierKey]) -> Result<(), PlatformError> {
             lock_unpoisoned(&self.held_mods).clear();
+            *lock_unpoisoned(&self.forced_releases) += 1;
             Ok(())
         }
         fn send_paste_shortcut(&self) -> Result<(), PlatformError> {
@@ -2073,6 +2588,7 @@ mod tests {
             language: &str,
             _beam_size: u32,
             _initial_prompt: &str,
+            _detect_language: bool,
         ) -> Result<Vec<HostSegment>, ModelHostError> {
             lock_unpoisoned(&self.recorded_languages).push(language.to_owned());
             if !self.delay.is_zero() {
@@ -2131,6 +2647,46 @@ mod tests {
     }
 
     #[test]
+    fn paste_waits_for_the_user_to_let_go_of_the_hotkey() {
+        let dir = temp_dir("held-keys");
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        let coord = DictationCoordinator::new(
+            Settings::default(),
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(FakeSpeech::with_responses(vec![])),
+            Arc::new(RecordingUi::new()),
+        );
+        let forced = || *lock_unpoisoned(&platform.forced_releases);
+
+        // The user lets go after 60 ms: Eqho must not touch the keys.
+        let user = platform.clone();
+        let hand = thread::spawn(move || {
+            thread::sleep(Duration::from_millis(60));
+            lock_unpoisoned(&user.held_mods).clear();
+        });
+        let start = Instant::now();
+        assert!(coord.inner.clear_held_modifiers());
+        assert!(start.elapsed() >= Duration::from_millis(55));
+        hand.join().unwrap();
+        assert_eq!(forced(), 0);
+
+        // Nothing held: no wait at all.
+        let start = Instant::now();
+        assert!(!coord.inner.clear_held_modifiers());
+        assert!(start.elapsed() < Duration::from_millis(50));
+
+        // Held for longer: released for the user, and the text is not kept waiting.
+        *lock_unpoisoned(&platform.held_mods) = vec![ModifierKey::CtrlLeft];
+        let start = Instant::now();
+        assert!(coord.inner.clear_held_modifiers());
+        assert!(start.elapsed() < Duration::from_millis(1500));
+        assert_eq!(forced(), 1);
+        assert!(lock_unpoisoned(&platform.held_mods).is_empty());
+    }
+
+    #[test]
     fn happy_path_dictation_chime_duck_focus_clipboard_and_history() {
         let dir = temp_dir("happy");
         let settings = Settings {
@@ -2143,8 +2699,9 @@ mod tests {
         let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
         let ui = Arc::new(RecordingUi::new());
         let speech = FakeSpeech::with_responses(vec![
-            Ok(vec![seg("hello")]),       // partial
-            Ok(vec![seg("hello world")]), // complete phrase
+            // A busy machine skips the live preview, so the phrase may get either response.
+            Ok(vec![seg("hello world")]),
+            Ok(vec![seg("hello world")]),
         ]);
         let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
         let coord = DictationCoordinator::new(
@@ -2267,6 +2824,8 @@ mod tests {
 
         coord.activate();
         thread::sleep(Duration::from_millis(40));
+        // The hotkey was let go long before the first phrase ends.
+        lock_unpoisoned(&platform.held_mods).clear();
         // Phrase 1 completes while target window 42 is focused -> pasted live.
         feed_speech_then_silence(&platform, 2, 3);
         thread::sleep(Duration::from_millis(120));
@@ -2603,7 +3162,7 @@ mod tests {
         assert!(has_discrete_gpu(platform.as_ref(), "gpu"));
 
         let s = Settings {
-            model_size: "distil-large-v3".to_owned(),
+            model_size: "large-v3-turbo".to_owned(),
             language: "en".to_owned(),
             ..Settings::default()
         };
@@ -2625,8 +3184,8 @@ mod tests {
         {
             let notes = ui.notifications.lock().unwrap();
             assert_eq!(notes.len(), 1);
-            assert!(notes[0].contains("Distil Large v3"));
-            assert!(notes[0].contains("Small EN Q5"));
+            assert!(notes[0].contains("8.2 s"));
+            assert!(notes[0].contains("Light model in the Language tab"));
         }
 
         // Second slow utterance for same model: does NOT spam.
@@ -2634,7 +3193,7 @@ mod tests {
         assert_eq!(ui.notifications.lock().unwrap().len(), 1);
 
         let persisted = Settings::load_from_path(&settings_path);
-        assert_eq!(persisted.slow_hint_shown_for, "distil-large-v3");
+        assert_eq!(persisted.slow_hint_shown_for, "large-v3-turbo");
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -3065,6 +3624,88 @@ mod tests {
     }
 
     #[test]
+    fn live_mode_auto_resumes_when_user_clicks_back_to_target_window() {
+        let dir = temp_dir("live_auto_resume");
+        let settings = Settings {
+            delivery_mode: "live".to_owned(),
+            auto_paste: true,
+            ..Settings::default()
+        };
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![
+            Ok(vec![seg("first live sentence")]),
+            Ok(vec![seg("while focus was away")]),
+            Ok(vec![seg("after clicking back")]),
+        ]);
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            hist,
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+
+        coord.activate();
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            lock_unpoisoned(&platform.audio_cb).is_some()
+        }));
+        // Phrase 1 pastes normally into target window 42.
+        feed_speech_then_silence(&platform, 2, 3);
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            platform.actions().iter().any(|a| {
+                matches!(a, Action::SetClipboard { text, private: true } if text.contains("First live sentence"))
+            })
+        }));
+
+        // User briefly deselects text box (clicks window 999); wait deterministically until
+        // phrase 2 buffers into recovery before clicking back into target window 42.
+        *lock_unpoisoned(&platform.foreground) = WindowHandle(999);
+        feed_speech_then_silence(&platform, 2, 3);
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            coord
+                .last_dictation()
+                .is_some_and(|t| t.contains("While focus was away"))
+        }));
+
+        // User clicks BACK into target window 42 and keeps speaking; phrase 2 + 3 auto-paste!
+        *lock_unpoisoned(&platform.foreground) = WindowHandle(42);
+        feed_speech_then_silence(&platform, 2, 3);
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            platform.actions().iter().any(|a| {
+                matches!(a, Action::SetClipboard { text, private: true } if text.contains("after clicking back"))
+            })
+        }));
+
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        let pasted_texts: Vec<String> = platform
+            .actions()
+            .into_iter()
+            .filter_map(|a| match a {
+                Action::SetClipboard { text, private: true } => Some(text),
+                _ => None,
+            })
+            .collect();
+        assert!(
+            pasted_texts.iter().any(|t| t.contains("First live sentence")),
+            "expected phrase 1 pasted, got {pasted_texts:?}"
+        );
+        assert!(
+            pasted_texts
+                .iter()
+                .any(|t| t.contains("While focus was away") && t.contains("after clicking back")),
+            "expected buffered phrase 2 + phrase 3 auto-resumed on click-back, got {pasted_texts:?}"
+        );
+
+        coord.shutdown();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn mid_session_set_language_live_persists_records_recent_notifies_and_switches_backend_lang() {
         let dir = temp_dir("live_lang");
         let settings_path = dir.join("settings.json");
@@ -3425,6 +4066,195 @@ mod tests {
         let entries2 = coord.inner.history.read_all();
         assert!(entries2.iter().all(|e| !e.paste_failed));
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Dictate `said` once and return the one History entry it leaves.
+    fn dictate_once(name: &str, said: &str, settings: Settings) -> (TranscriptEntry, String) {
+        let dir = temp_dir(name);
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        // Same text twice: a busy machine skips the live preview.
+        let speech = FakeSpeech::with_responses(vec![Ok(vec![seg(said)]), Ok(vec![seg(said)])]);
+        let coord = DictationCoordinator::new(
+            Settings { sound_feedback: false, ..settings },
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(speech),
+            Arc::new(RecordingUi::new()),
+        );
+        coord.activate();
+        thread::sleep(Duration::from_millis(40));
+        feed_speech_then_silence(&platform, 3, 4);
+        thread::sleep(Duration::from_millis(120));
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+        let mut entries = coord.inner.history.read_all();
+        assert_eq!(entries.len(), 1);
+        let last = coord.last_dictation().unwrap_or_default();
+        let _ = fs::remove_dir_all(&dir);
+        (entries.remove(0), last)
+    }
+
+    #[test]
+    fn speech_is_cleaned_up_and_history_keeps_the_original() {
+        for mode in ["batch", "live"] {
+            let settings = Settings { delivery_mode: mode.into(), ..Settings::default() };
+            let (entry, last) =
+                dictate_once("clean_up", "um we meet on monday, no, tuesday at the the office", settings);
+            assert_eq!(entry.text, "We meet on tuesday at the office", "{mode}");
+            assert_eq!(last, entry.text, "{mode}");
+            assert_eq!(
+                entry.original_text.as_deref(),
+                Some("Um we meet on monday, no, tuesday at the the office"),
+                "{mode}"
+            );
+
+            // Nothing to clean up: no second version in History.
+            let settings = Settings { delivery_mode: mode.into(), ..Settings::default() };
+            let (entry, _) = dictate_once("clean_up_same", "what time is the meeting", settings);
+            assert_eq!(entry.text, "What time is the meeting", "{mode}");
+            assert_eq!(entry.original_text, None, "{mode}");
+
+            let settings = Settings {
+                delivery_mode: mode.into(),
+                clean_up_speech: false,
+                ..Settings::default()
+            };
+            let (entry, _) = dictate_once("clean_up_off", "um we meet on monday", settings);
+            assert_eq!(entry.text, "Um we meet on monday", "{mode}");
+            assert_eq!(entry.original_text, None, "{mode}");
+        }
+    }
+
+    #[test]
+    fn favorite_language_is_saved() {
+        let dir = temp_dir("favorite_language");
+        let coord = DictationCoordinator::new(
+            Settings::default(),
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            Arc::new(FakePlatform::new(WindowHandle(42))),
+            Box::new(FakeSpeech::with_responses(Vec::new())),
+            Arc::new(RecordingUi::new()),
+        );
+        assert!(coord.toggle_favorite_language("bg"));
+        assert!(!coord.toggle_favorite_language("zz"));
+        let persisted = Settings::load_from_path(&dir.join("settings.json"));
+        assert_eq!(persisted.favorite_languages, vec!["bg".to_owned()]);
+        assert!(!coord.toggle_favorite_language("bg"));
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn save_voice_recordings_and_transcribe_audio_file_work_end_to_end() {
+        let dir = temp_dir("save_voice_retranscribe");
+        let settings = Settings {
+            delivery_mode: "batch".to_owned(),
+            language: "en".to_owned(),
+            save_voice_recordings: true,
+            history_enabled: true,
+            ..Settings::default()
+        };
+        let platform = Arc::new(FakePlatform::new(WindowHandle(88)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![
+            Ok(vec![seg("initial live dictation")]),
+            Ok(vec![seg("retranscribed from saved recording")]),
+        ]);
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            hist,
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+
+        coord.activate();
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            lock_unpoisoned(&platform.audio_cb).is_some()
+        }));
+        feed_speech_then_silence(&platform, 2, 3);
+        thread::sleep(Duration::from_millis(80));
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        let entries = coord.inner.history.read_all();
+        assert_eq!(entries.len(), 1);
+        let rel = entries[0]
+            .audio_path
+            .clone()
+            .expect("saved voice recording filename should be attached");
+        let wav_path = coord.inner.history.resolve_recording_path(&rel).unwrap();
+        assert!(wav_path.is_file(), "expected saved WAV at {}", wav_path.display());
+
+        // Feed the saved recording back into `transcribe_audio_file`.
+        let mut stages = Vec::new();
+        let entry2 = coord
+            .transcribe_audio_file(&wav_path, Some(&rel), |msg| stages.push(msg.to_owned()))
+            .unwrap();
+        assert_eq!(entry2.text, "Retranscribed from saved recording");
+        assert_eq!(entry2.audio_path.as_deref(), Some(rel.as_str()));
+        assert!(!stages.is_empty());
+
+        // Deleting entry 1 keeps the shared WAV alive while entry 2 still references it.
+        coord.inner.history.delete(entries[0].ts).unwrap();
+        assert!(wav_path.is_file());
+        // Deleting entry 2 removes the unreferenced WAV cleanly.
+        coord.inner.history.delete(entry2.ts).unwrap();
+        assert!(!wav_path.is_file());
+
+        coord.shutdown();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn wrong_language_alert_plays_chime_and_notifies_on_mismatch() {
+        let dir = temp_dir("wrong_lang_alert");
+        let settings = Settings {
+            delivery_mode: "live".to_owned(),
+            language: "es".to_owned(),
+            wrong_language_alert: true,
+            sound_feedback: false,
+            ..Settings::default()
+        };
+        let platform = Arc::new(FakePlatform::new(WindowHandle(89)));
+        let ui = Arc::new(RecordingUi::new());
+        let speech = FakeSpeech::with_responses(vec![Ok(vec![seg(
+            "I think that this is going to work really well for the app",
+        )])]);
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        let coord = DictationCoordinator::new(
+            settings,
+            dir.join("settings.json"),
+            hist,
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+
+        coord.activate();
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            lock_unpoisoned(&platform.audio_cb).is_some()
+        }));
+        // Feed > 1.2s of voiced audio + silence so mismatch heuristic triggers.
+        feed_speech_then_silence(&platform, 6, 4);
+        assert!(wait_for_condition(Duration::from_secs(2), || {
+            platform
+                .actions()
+                .iter()
+                .any(|a| matches!(a, Action::PlayPcm { blocking: false, .. }))
+        }));
+        let notes = lock_unpoisoned(&ui.notifications).clone();
+        assert!(
+            notes.iter().any(|n| n.contains("Sounds like English") && n.contains("Spanish")),
+            "expected wrong-language notice, got {notes:?}"
+        );
+
+        coord.cancel();
+        coord.shutdown();
         let _ = fs::remove_dir_all(&dir);
     }
 }

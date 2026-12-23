@@ -57,7 +57,11 @@ const PERSIST_UNTIL_REVOKED: u32 = 2;
 /// Linux `evdev` keycodes (from `<linux/input-event-codes.h>`).
 pub(crate) const EVDEV_KEY_BACKSPACE: i32 = 14;
 pub(crate) const EVDEV_KEY_LEFTCTRL: i32 = 29;
+pub(crate) const EVDEV_KEY_LEFTSHIFT: i32 = 42;
 pub(crate) const EVDEV_KEY_V: i32 = 47;
+
+const DBUS_TYPE_STRUCT: c_int = b'r' as c_int;
+const ATSPI_STATE_ACTIVE_BIT: u32 = 1 << 1;
 
 const MAX_CLIPBOARD_READ_BYTES: u64 = 1024 * 1024;
 
@@ -95,6 +99,8 @@ struct DbusApi {
     error_free: unsafe extern "C" fn(*mut c_void),
     error_is_set: unsafe extern "C" fn(*const c_void) -> c_uint,
     bus_get_private: unsafe extern "C" fn(c_int, *mut c_void) -> *mut c_void,
+    bus_register: unsafe extern "C" fn(*mut c_void, *mut c_void) -> c_uint,
+    connection_open_private: unsafe extern "C" fn(*const c_char, *mut c_void) -> *mut c_void,
     bus_get_unique_name: unsafe extern "C" fn(*mut c_void) -> *const c_char,
     bus_add_match: unsafe extern "C" fn(*mut c_void, *const c_char, *mut c_void),
     connection_set_exit_on_disconnect: unsafe extern "C" fn(*mut c_void, c_uint),
@@ -145,6 +151,10 @@ impl DbusApi {
                         error_free: *lib.get(b"dbus_error_free\0").ok()?,
                         error_is_set: *lib.get(b"dbus_error_is_set\0").ok()?,
                         bus_get_private: *lib.get(b"dbus_bus_get_private\0").ok()?,
+                        bus_register: *lib.get(b"dbus_bus_register\0").ok()?,
+                        connection_open_private: *lib
+                            .get(b"dbus_connection_open_private\0")
+                            .ok()?,
                         bus_get_unique_name: *lib.get(b"dbus_bus_get_unique_name\0").ok()?,
                         bus_add_match: *lib.get(b"dbus_bus_add_match\0").ok()?,
                         connection_set_exit_on_disconnect: *lib
@@ -212,6 +222,7 @@ enum PortalCmd {
     },
     PasteOrType {
         text: Option<String>,
+        use_shift: bool,
         ack: mpsc::SyncSender<PortalOutcome>,
     },
     TypeUnicode {
@@ -1272,7 +1283,7 @@ unsafe fn open_portal_session(api: &DbusApi) -> OpenSessionResult {
         else {
             close_portal_session(api, make_bare(session_path));
             return OpenSessionResult::Denied(
-                "Remote Interaction permission timed out — allow it once to enable auto-paste."
+                "Remote Interaction permission timed out. Allow it once to enable auto-paste."
                     .to_owned(),
             );
         };
@@ -1284,7 +1295,7 @@ unsafe fn open_portal_session(api: &DbusApi) -> OpenSessionResult {
             }
             close_portal_session(api, make_bare(session_path));
             return OpenSessionResult::Denied(
-                "Remote Interaction permission wasn't granted — click Copy or allow Remote Interaction to auto-paste."
+                "Remote Interaction permission wasn't granted. Click Copy or allow Remote Interaction to auto-paste."
                     .to_owned(),
             );
         }
@@ -1294,7 +1305,7 @@ unsafe fn open_portal_session(api: &DbusApi) -> OpenSessionResult {
         {
             close_portal_session(api, make_bare(session_path));
             return OpenSessionResult::Denied(
-                "Keyboard access wasn't enabled in Remote Interaction — click Copy or allow keyboard sharing."
+                "Keyboard access wasn't enabled in Remote Interaction. Click Copy or allow keyboard sharing."
                     .to_owned(),
             );
         }
@@ -1440,16 +1451,28 @@ unsafe fn do_type_keysyms(api: &DbusApi, session: &ActivePortalSession, text: &s
     }
 }
 
-unsafe fn do_ctrl_v_with_pump(api: &DbusApi, session: &mut ActivePortalSession) -> bool {
-    // SAFETY: Emits evdev Ctrl+V while continuously serving any Wayland Clipboard `SelectionTransfer`.
+unsafe fn do_paste_shortcut_with_pump(
+    api: &DbusApi,
+    session: &mut ActivePortalSession,
+    use_shift: bool,
+) -> bool {
+    // SAFETY: Emits evdev Ctrl+V (or Ctrl+Shift+V for terminals) while serving Wayland Clipboard `SelectionTransfer`.
     unsafe {
-        let ok_down = notify_keycode(api, session, EVDEV_KEY_LEFTCTRL, 1)
-            && notify_keycode(api, session, EVDEV_KEY_V, 1);
+        let mut ok_down = notify_keycode(api, session, EVDEV_KEY_LEFTCTRL, 1);
+        if ok_down && use_shift {
+            ok_down = notify_keycode(api, session, EVDEV_KEY_LEFTSHIFT, 1);
+        }
+        if ok_down {
+            ok_down = notify_keycode(api, session, EVDEV_KEY_V, 1);
+        }
         if ok_down {
             pump_portal_signals(api, session, 15);
         }
-        let ok_up = notify_keycode(api, session, EVDEV_KEY_V, 0)
-            && notify_keycode(api, session, EVDEV_KEY_LEFTCTRL, 0);
+        let mut ok_up = notify_keycode(api, session, EVDEV_KEY_V, 0);
+        if use_shift {
+            ok_up = notify_keycode(api, session, EVDEV_KEY_LEFTSHIFT, 0) && ok_up;
+        }
+        ok_up = notify_keycode(api, session, EVDEV_KEY_LEFTCTRL, 0) && ok_up;
         if ok_down && ok_up && session.clipboard_enabled {
             // Serve the pasting app's clipboard read immediately while focus is on the target app.
             let deadline = Instant::now() + Duration::from_millis(60);
@@ -1498,7 +1521,7 @@ unsafe fn run_with_session(
                 // SAFETY: Closes session that rejected injection.
                 unsafe { close_portal_session(api, session) };
                 PortalOutcome::Denied(
-                    "Wayland desktop rejected synthetic keyboard input — click Copy to paste manually."
+                    "Wayland desktop rejected synthetic keyboard input. Click Copy to paste manually."
                         .to_owned(),
                 )
             }
@@ -1552,22 +1575,26 @@ fn run_portal_worker(api: &'static DbusApi, rx: mpsc::Receiver<PortalCmd>) {
                 };
                 let _ = ack.send(res);
             }
-            PortalCmd::PasteOrType { text, ack } => {
-                // SAFETY: Dispatches native Wayland clipboard+Ctrl+V (when clipboard enabled) or
-                // direct `NotifyKeyboardKeysym` typing (when clipboard switch is off / unavailable).
+            PortalCmd::PasteOrType {
+                text,
+                use_shift,
+                ack,
+            } => {
+                // SAFETY: Dispatches native Wayland clipboard + Ctrl+V (or Ctrl+Shift+V in terminals)
+                // or direct `NotifyKeyboardKeysym` typing when clipboard access is unavailable.
                 let outcome = unsafe {
                     run_with_session(api, &mut session, &mut portal_unavailable, |api, sess| {
                         match text.as_deref() {
                             Some(payload) if sess.clipboard_enabled => {
                                 if portal_set_selection(api, sess, payload.as_bytes().to_vec()) {
                                     pump_portal_signals(api, sess, 20);
-                                    do_ctrl_v_with_pump(api, sess)
+                                    do_paste_shortcut_with_pump(api, sess, use_shift)
                                 } else {
                                     do_type_keysyms(api, sess, payload)
                                 }
                             }
                             Some(payload) => do_type_keysyms(api, sess, payload),
-                            None => do_ctrl_v_with_pump(api, sess),
+                            None => do_paste_shortcut_with_pump(api, sess, use_shift),
                         }
                     })
                 };
@@ -1648,10 +1675,10 @@ pub(crate) fn try_read_clipboard_text() -> Option<String> {
     ack_rx.recv_timeout(Duration::from_secs(2)).ok().flatten()
 }
 
-/// Paste `pending_text` via native Wayland `Clipboard` portal + `Ctrl+V` when clipboard access is
-/// granted, or type `pending_text` directly via `NotifyKeyboardKeysym` when clipboard access is
-/// disabled/unavailable.
-pub(crate) fn send_paste_or_type(pending_text: Option<String>) -> PortalOutcome {
+/// Paste `pending_text` via native Wayland `Clipboard` portal + `Ctrl+V` (or `Ctrl+Shift+V` when
+/// `use_shift` is true for terminal emulators), or type `pending_text` directly via
+/// `NotifyKeyboardKeysym` when clipboard access is disabled/unavailable.
+pub(crate) fn send_paste_or_type(pending_text: Option<String>, use_shift: bool) -> PortalOutcome {
     let Some(client) = ensure_portal_client() else {
         return PortalOutcome::Unavailable;
     };
@@ -1660,6 +1687,7 @@ pub(crate) fn send_paste_or_type(pending_text: Option<String>) -> PortalOutcome 
         .tx
         .send(PortalCmd::PasteOrType {
             text: pending_text,
+            use_shift,
             ack: ack_tx,
         })
         .is_err()
@@ -1669,6 +1697,321 @@ pub(crate) fn send_paste_or_type(pending_text: Option<String>) -> PortalOutcome 
     ack_rx
         .recv_timeout(Duration::from_secs(65))
         .unwrap_or(PortalOutcome::Unavailable)
+}
+
+static ATSPI_BUS_ADDR: OnceLock<Option<String>> = OnceLock::new();
+
+unsafe fn atspi_get_children(
+    api: &DbusApi,
+    conn: *mut c_void,
+    dest: &CStr,
+    path: &CStr,
+    timeout_ms: c_int,
+) -> Vec<(String, String)> {
+    // SAFETY: Standard D-Bus method call to `org.a11y.atspi.Accessible.GetChildren` returning `a(so)`.
+    unsafe {
+        let msg = (api.message_new_method_call)(
+            dest.as_ptr(),
+            path.as_ptr(),
+            c"org.a11y.atspi.Accessible".as_ptr(),
+            c"GetChildren".as_ptr(),
+        );
+        if msg.is_null() {
+            return Vec::new();
+        }
+        let mut err = RawDbusError::new();
+        (api.error_init)(err.as_mut_ptr());
+        let reply =
+            (api.connection_send_with_reply_and_block)(conn, msg, timeout_ms, err.as_mut_ptr());
+        (api.message_unref)(msg);
+        if reply.is_null() || (api.error_is_set)(err.as_mut_ptr()) != 0 {
+            if !reply.is_null() {
+                (api.message_unref)(reply);
+            }
+            (api.error_free)(err.as_mut_ptr());
+            return Vec::new();
+        }
+        (api.error_free)(err.as_mut_ptr());
+
+        let mut out = Vec::new();
+        let mut iter = RawDbusIter::new();
+        if (api.message_iter_init)(reply, iter.as_mut_ptr()) != 0
+            && (api.message_iter_get_arg_type)(iter.as_mut_ptr()) == DBUS_TYPE_ARRAY
+        {
+            let mut arr = RawDbusIter::new();
+            (api.message_iter_recurse)(iter.as_mut_ptr(), arr.as_mut_ptr());
+            while (api.message_iter_get_arg_type)(arr.as_mut_ptr()) == DBUS_TYPE_STRUCT {
+                let mut st = RawDbusIter::new();
+                (api.message_iter_recurse)(arr.as_mut_ptr(), st.as_mut_ptr());
+                if (api.message_iter_get_arg_type)(st.as_mut_ptr()) == DBUS_TYPE_STRING {
+                    let mut bus_ptr: *const c_char = null();
+                    (api.message_iter_get_basic)(st.as_mut_ptr(), (&raw mut bus_ptr).cast());
+                    if (api.message_iter_next)(st.as_mut_ptr()) != 0
+                        && (api.message_iter_get_arg_type)(st.as_mut_ptr()) == DBUS_TYPE_OBJECT_PATH
+                    {
+                        let mut obj_ptr: *const c_char = null();
+                        (api.message_iter_get_basic)(st.as_mut_ptr(), (&raw mut obj_ptr).cast());
+                        if !bus_ptr.is_null() && !obj_ptr.is_null() {
+                            let bus = CStr::from_ptr(bus_ptr).to_string_lossy().into_owned();
+                            let obj = CStr::from_ptr(obj_ptr).to_string_lossy().into_owned();
+                            if !bus.is_empty() && !obj.is_empty() {
+                                out.push((bus, obj));
+                            }
+                        }
+                    }
+                }
+                if (api.message_iter_next)(arr.as_mut_ptr()) == 0 {
+                    break;
+                }
+            }
+        }
+        (api.message_unref)(reply);
+        out
+    }
+}
+
+unsafe fn atspi_window_is_active(
+    api: &DbusApi,
+    conn: *mut c_void,
+    dest: &CStr,
+    path: &CStr,
+) -> bool {
+    // SAFETY: Standard D-Bus method call to `org.a11y.atspi.Accessible.GetState` returning `au`.
+    unsafe {
+        let msg = (api.message_new_method_call)(
+            dest.as_ptr(),
+            path.as_ptr(),
+            c"org.a11y.atspi.Accessible".as_ptr(),
+            c"GetState".as_ptr(),
+        );
+        if msg.is_null() {
+            return false;
+        }
+        let mut err = RawDbusError::new();
+        (api.error_init)(err.as_mut_ptr());
+        let reply = (api.connection_send_with_reply_and_block)(conn, msg, 150, err.as_mut_ptr());
+        (api.message_unref)(msg);
+        if reply.is_null() || (api.error_is_set)(err.as_mut_ptr()) != 0 {
+            if !reply.is_null() {
+                (api.message_unref)(reply);
+            }
+            (api.error_free)(err.as_mut_ptr());
+            return false;
+        }
+        (api.error_free)(err.as_mut_ptr());
+
+        let mut active = false;
+        let mut iter = RawDbusIter::new();
+        if (api.message_iter_init)(reply, iter.as_mut_ptr()) != 0
+            && (api.message_iter_get_arg_type)(iter.as_mut_ptr()) == DBUS_TYPE_ARRAY
+        {
+            let mut arr = RawDbusIter::new();
+            (api.message_iter_recurse)(iter.as_mut_ptr(), arr.as_mut_ptr());
+            if (api.message_iter_get_arg_type)(arr.as_mut_ptr()) == DBUS_TYPE_UINT32 {
+                let mut word0: u32 = 0;
+                (api.message_iter_get_basic)(arr.as_mut_ptr(), (&raw mut word0).cast());
+                active = (word0 & ATSPI_STATE_ACTIVE_BIT) != 0;
+            }
+        }
+        (api.message_unref)(reply);
+        active
+    }
+}
+
+unsafe fn atspi_get_accessible_name(
+    api: &DbusApi,
+    conn: *mut c_void,
+    dest: &CStr,
+    path: &CStr,
+) -> Option<String> {
+    // SAFETY: Standard D-Bus `Properties.Get("org.a11y.atspi.Accessible", "Name")` returning `v(s)`.
+    unsafe {
+        let msg = (api.message_new_method_call)(
+            dest.as_ptr(),
+            path.as_ptr(),
+            c"org.freedesktop.DBus.Properties".as_ptr(),
+            c"Get".as_ptr(),
+        );
+        if msg.is_null() {
+            return None;
+        }
+        let mut append = RawDbusIter::new();
+        (api.message_iter_init_append)(msg, append.as_mut_ptr());
+        let iface = c"org.a11y.atspi.Accessible".as_ptr();
+        let prop = c"Name".as_ptr();
+        let _ = (api.message_iter_append_basic)(
+            append.as_mut_ptr(),
+            DBUS_TYPE_STRING,
+            (&raw const iface).cast(),
+        );
+        let _ = (api.message_iter_append_basic)(
+            append.as_mut_ptr(),
+            DBUS_TYPE_STRING,
+            (&raw const prop).cast(),
+        );
+
+        let mut err = RawDbusError::new();
+        (api.error_init)(err.as_mut_ptr());
+        let reply = (api.connection_send_with_reply_and_block)(conn, msg, 150, err.as_mut_ptr());
+        (api.message_unref)(msg);
+        if reply.is_null() || (api.error_is_set)(err.as_mut_ptr()) != 0 {
+            if !reply.is_null() {
+                (api.message_unref)(reply);
+            }
+            (api.error_free)(err.as_mut_ptr());
+            return None;
+        }
+        (api.error_free)(err.as_mut_ptr());
+
+        let mut name = None;
+        let mut iter = RawDbusIter::new();
+        if (api.message_iter_init)(reply, iter.as_mut_ptr()) != 0
+            && (api.message_iter_get_arg_type)(iter.as_mut_ptr()) == DBUS_TYPE_VARIANT
+        {
+            let mut var = RawDbusIter::new();
+            (api.message_iter_recurse)(iter.as_mut_ptr(), var.as_mut_ptr());
+            if (api.message_iter_get_arg_type)(var.as_mut_ptr()) == DBUS_TYPE_STRING {
+                let mut ptr: *const c_char = null();
+                (api.message_iter_get_basic)(var.as_mut_ptr(), (&raw mut ptr).cast());
+                if !ptr.is_null() {
+                    let s = CStr::from_ptr(ptr).to_string_lossy().trim().to_owned();
+                    if !s.is_empty() {
+                        name = Some(s);
+                    }
+                }
+            }
+        }
+        (api.message_unref)(reply);
+        name
+    }
+}
+
+fn resolve_atspi_bus_address(api: &DbusApi) -> Option<&'static str> {
+    ATSPI_BUS_ADDR
+        .get_or_init(|| {
+            // SAFETY: Short-lived private session bus query to `org.a11y.Bus.GetAddress`.
+            unsafe {
+                let mut err = RawDbusError::new();
+                (api.error_init)(err.as_mut_ptr());
+                let conn = (api.bus_get_private)(DBUS_BUS_SESSION, err.as_mut_ptr());
+                if conn.is_null() || (api.error_is_set)(err.as_mut_ptr()) != 0 {
+                    if !conn.is_null() {
+                        (api.connection_close)(conn);
+                        (api.connection_unref)(conn);
+                    }
+                    (api.error_free)(err.as_mut_ptr());
+                    return None;
+                }
+                (api.error_free)(err.as_mut_ptr());
+                (api.connection_set_exit_on_disconnect)(conn, 0);
+
+                let msg = (api.message_new_method_call)(
+                    c"org.a11y.Bus".as_ptr(),
+                    c"/org/a11y/bus".as_ptr(),
+                    c"org.a11y.Bus".as_ptr(),
+                    c"GetAddress".as_ptr(),
+                );
+                let mut addr = None;
+                if !msg.is_null() {
+                    let mut call_err = RawDbusError::new();
+                    (api.error_init)(call_err.as_mut_ptr());
+                    let reply = (api.connection_send_with_reply_and_block)(
+                        conn,
+                        msg,
+                        400,
+                        call_err.as_mut_ptr(),
+                    );
+                    (api.message_unref)(msg);
+                    if !reply.is_null() && (api.error_is_set)(call_err.as_mut_ptr()) == 0 {
+                        let mut iter = RawDbusIter::new();
+                        if (api.message_iter_init)(reply, iter.as_mut_ptr()) != 0
+                            && (api.message_iter_get_arg_type)(iter.as_mut_ptr()) == DBUS_TYPE_STRING
+                        {
+                            let mut ptr: *const c_char = null();
+                            (api.message_iter_get_basic)(iter.as_mut_ptr(), (&raw mut ptr).cast());
+                            if !ptr.is_null() {
+                                let s = CStr::from_ptr(ptr).to_string_lossy().trim().to_owned();
+                                if !s.is_empty() {
+                                    addr = Some(s);
+                                }
+                            }
+                        }
+                    }
+                    if !reply.is_null() {
+                        (api.message_unref)(reply);
+                    }
+                    (api.error_free)(call_err.as_mut_ptr());
+                }
+                (api.connection_close)(conn);
+                (api.connection_unref)(conn);
+                addr
+            }
+        })
+        .as_deref()
+}
+
+/// Query the desktop AT-SPI accessibility registry to find the name of the currently active
+/// Wayland application (e.g. `"ptyxis"`, `"gnome-terminal-server"`, `"firefox"`).
+///
+/// Works on stock Ubuntu/GNOME Wayland with zero extensions or permissions, enabling accurate
+/// terminal detection (`Ctrl+Shift+V`) without disturbing non-terminal apps.
+pub(crate) fn active_wayland_app_name() -> Option<String> {
+    let api = DbusApi::load()?;
+    let addr = resolve_atspi_bus_address(api)?;
+    let addr_c = CString::new(addr).ok()?;
+
+    // SAFETY: Private connection to the local AT-SPI D-Bus socket, cleaned up before returning.
+    unsafe {
+        let mut err = RawDbusError::new();
+        (api.error_init)(err.as_mut_ptr());
+        let conn = (api.connection_open_private)(addr_c.as_ptr(), err.as_mut_ptr());
+        if conn.is_null() || (api.error_is_set)(err.as_mut_ptr()) != 0 {
+            if !conn.is_null() {
+                (api.connection_close)(conn);
+                (api.connection_unref)(conn);
+            }
+            (api.error_free)(err.as_mut_ptr());
+            return None;
+        }
+        (api.connection_set_exit_on_disconnect)(conn, 0);
+        let reg_ok = (api.bus_register)(conn, err.as_mut_ptr()) != 0
+            && (api.error_is_set)(err.as_mut_ptr()) == 0;
+        (api.error_free)(err.as_mut_ptr());
+        if !reg_ok {
+            (api.connection_close)(conn);
+            (api.connection_unref)(conn);
+            return None;
+        }
+
+        let apps = atspi_get_children(
+            api,
+            conn,
+            c"org.a11y.atspi.Registry",
+            c"/org/a11y/atspi/accessible/root",
+            300,
+        );
+        let mut found = None;
+        'outer: for (app_bus, app_path) in apps {
+            let (Ok(bus_c), Ok(path_c)) = (CString::new(app_bus), CString::new(app_path)) else {
+                continue;
+            };
+            let windows = atspi_get_children(api, conn, &bus_c, &path_c, 150);
+            for (win_bus, win_path) in windows {
+                let (Ok(wbus_c), Ok(wpath_c)) = (CString::new(win_bus), CString::new(win_path))
+                else {
+                    continue;
+                };
+                if atspi_window_is_active(api, conn, &wbus_c, &wpath_c) {
+                    found = atspi_get_accessible_name(api, conn, &bus_c, &path_c);
+                    break 'outer;
+                }
+            }
+        }
+
+        (api.connection_close)(conn);
+        (api.connection_unref)(conn);
+        found
+    }
 }
 
 /// Send `count` Backspace presses through the persistent Wayland `RemoteDesktop` portal.

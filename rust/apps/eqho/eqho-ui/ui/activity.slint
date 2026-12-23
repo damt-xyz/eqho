@@ -1,0 +1,288 @@
+// "Your activity" section on top of the Dictation tab: time saved, words, audio, and the last
+// seven days. All numbers are counted on this PC (see eqho-core/src/activity.rs).
+import { Theme } from "@app-theme/theme.slint";
+import { Icons, PhIcon, HoverTooltip } from "icons.slint";
+import { Tour, TourRing } from "tour.slint";
+import { ActivityDayItem, ActivityFigures } from "types.slint";
+
+component Figure inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    in property <string> note;
+    in property <string> tooltip: "";
+
+    horizontal-stretch: 1;
+    min-width: 0px;
+    preferred-width: 0px;
+    accessible-role: text;
+    accessible-label: root.label + ": " + root.value + ", " + root.note;
+
+    VerticalLayout {
+        spacing: 1px * Theme.scale;
+        alignment: start;
+
+        HorizontalLayout {
+            spacing: 4px * Theme.scale;
+            alignment: start;
+            Text {
+                text: root.label;
+                font-size: Theme.font-size-sm;
+                color: Theme.text-muted;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            if root.tooltip != "" : VerticalLayout {
+                alignment: center;
+                PhIcon {
+                    glyph: Icons.info;
+                    size: 12px;
+                    icon-color: touch.has-hover ? Theme.text : Theme.text-subtle;
+                }
+            }
+        }
+        Text {
+            text: root.value;
+            font-size: Theme.font-size-title;
+            font-weight: 600;
+            color: Theme.text;
+            overflow: elide;
+            accessible-role: none;
+        }
+        Text {
+            text: root.note;
+            font-size: Theme.font-size-xs;
+            color: Theme.text-muted;
+            overflow: elide;
+            accessible-role: none;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.tooltip != "";
+        changed has-hover => {
+            if (self.has-hover) {
+                HoverTooltip.text = root.tooltip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = Math.min(root.width, 150px);
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tooltip) {
+                HoverTooltip.visible = false;
+            }
+        }
+    }
+}
+
+// Words per day, oldest first and today last. Hovering a day shows its numbers.
+component WeekBars inherits Rectangle {
+    in property <[ActivityDayItem]> days: [];
+
+    HorizontalLayout {
+        spacing: 2px * Theme.scale;
+
+        for day in root.days : slot := Rectangle {
+            width: 20px * Theme.scale;
+            border-radius: 5px * Theme.scale;
+            background: day-touch.has-hover ? Theme.surface-hover : transparent;
+            accessible-role: text;
+            accessible-label: day.tooltip;
+
+            VerticalLayout {
+                padding-top: 4px * Theme.scale;
+                padding-bottom: 1px * Theme.scale;
+                spacing: 3px * Theme.scale;
+
+                plot := Rectangle {
+                    vertical-stretch: 1;
+                    bar := Rectangle {
+                        x: (parent.width - self.width) / 2;
+                        y: parent.height - self.height;
+                        width: 10px * Theme.scale;
+                        height: day.fraction > 0
+                            ? Math.max(4px * Theme.scale, parent.height * day.fraction)
+                            : 2px * Theme.scale;
+                        border-top-left-radius: day.fraction > 0 ? 3px * Theme.scale : 1px;
+                        border-top-right-radius: self.border-top-left-radius;
+                        background: day.fraction <= 0 ? Theme.border
+                            : day.is_today ? Theme.accent-line
+                            : Theme.text-subtle;
+                    }
+                }
+                Text {
+                    text: day.label;
+                    font-size: Theme.font-size-xs;
+                    font-weight: day.is_today ? 700 : 400;
+                    color: day.is_today ? Theme.text : Theme.text-muted;
+                    horizontal-alignment: center;
+                    accessible-role: none;
+                }
+            }
+
+            day-touch := TouchArea {
+                changed has-hover => {
+                    if (self.has-hover) {
+                        HoverTooltip.text = day.tooltip;
+                        HoverTooltip.anchor-x = slot.absolute-position.x;
+                        HoverTooltip.anchor-y = slot.absolute-position.y;
+                        HoverTooltip.anchor-w = slot.width;
+                        HoverTooltip.anchor-h = slot.height;
+                        HoverTooltip.visible = true;
+                    } else if (HoverTooltip.text == day.tooltip) {
+                        HoverTooltip.visible = false;
+                    }
+                }
+            }
+        }
+    }
+}
+
+component PeriodButton inherits Rectangle {
+    in property <string> text;
+    in property <bool> selected;
+    callback clicked();
+
+    min-width: label.preferred-width + 16px * Theme.scale;
+    height: 22px * Theme.scale;
+    border-radius: 6px * Theme.scale;
+    background: root.selected ? (Theme.dark ? #2E2E37 : #E2E4E9)
+        : touch.has-hover ? Theme.surface-hover
+        : transparent;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-checkable: true;
+    accessible-checked: root.selected;
+    accessible-action-default => { root.clicked(); }
+
+    label := Text {
+        text: root.text;
+        font-size: Theme.font-size-xs;
+        font-weight: root.selected ? 600 : 500;
+        color: root.selected ? Theme.text : Theme.text-muted;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        accessible-role: none;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ActivitySection inherits Rectangle {
+    in property <ActivityFigures> week;
+    in property <ActivityFigures> total;
+    in property <[ActivityDayItem]> days: [];
+    in property <string> hotkey-display: "";
+    in-out property <int> period-index: 0;
+
+    property <ActivityFigures> shown: root.period-index == 0 ? root.week : root.total;
+    property <bool> wide: root.width >= 720px;
+
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    vertical-stretch: 0;
+    min-height: lay.preferred-height;
+
+    lay := VerticalLayout {
+        HorizontalLayout {
+            padding-left: Theme.space-12;
+            padding-right: 6px * Theme.scale;
+            padding-top: 5px * Theme.scale;
+            padding-bottom: 5px * Theme.scale;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 6px * Theme.scale;
+                VerticalLayout {
+                    alignment: center;
+                    PhIcon {
+                        glyph: Icons.chart-bar;
+                        size: 13px;
+                        icon-color: Theme.text-muted;
+                    }
+                }
+                Text {
+                    text: "YOUR ACTIVITY";
+                    font-size: Theme.font-size-sm;
+                    font-weight: 700;
+                    letter-spacing: 0.6px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+
+            HorizontalLayout {
+                spacing: 2px * Theme.scale;
+                if root.total.has_data : PeriodButton {
+                    text: "7 days";
+                    selected: root.period-index == 0;
+                    clicked => { root.period-index = 0; }
+                }
+                if root.total.has_data : PeriodButton {
+                    text: "All time";
+                    selected: root.period-index == 1;
+                    clicked => { root.period-index = 1; }
+                }
+                if !root.total.has_data : Rectangle {
+                    width: 1px;
+                    height: 22px * Theme.scale;
+                }
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            background: Theme.border-subtle;
+        }
+
+        if root.total.has_data : HorizontalLayout {
+            padding-left: Theme.space-12;
+            padding-right: Theme.space-12;
+            padding-top: 9px * Theme.scale;
+            padding-bottom: 9px * Theme.scale;
+            spacing: 16px * Theme.scale;
+
+            Figure {
+                label: "Time saved";
+                value: root.shown.saved;
+                note: "compared with typing";
+                tooltip: "An estimate: typing the same words at 40 words per minute, minus the time you spent speaking";
+            }
+            Rectangle { width: 1px; background: Theme.border-subtle; }
+            Figure {
+                label: "Words written";
+                value: root.shown.words;
+                note: root.shown.words_note;
+            }
+            Rectangle { width: 1px; background: Theme.border-subtle; }
+            Figure {
+                label: "Audio transcribed";
+                value: root.shown.audio;
+                note: root.shown.audio_note;
+            }
+            if root.wide : Rectangle { width: 1px; background: Theme.border-subtle; }
+            if root.wide : WeekBars {
+                horizontal-stretch: 0;
+                days: root.days;
+            }
+        }
+
+        if !root.total.has_data : HorizontalLayout {
+            padding: Theme.space-12;
+            Text {
+                horizontal-stretch: 1;
+                text: root.hotkey-display != ""
+                    ? "Press " + root.hotkey-display + " in any app and start talking. Your words, audio and time saved then show up here. They are counted on this PC only."
+                    : "Your words, audio and time saved show up here after the first dictation. They are counted on this PC only.";
+                font-size: Theme.font-size-sm;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    if Tour.highlights("activity") : TourRing { tour-id: "activity"; }
+}

@@ -328,6 +328,25 @@ pub fn parse_proc_meminfo_available_mb(contents: &str) -> Option<u64> {
     Some(kb / 1024)
 }
 
+/// Parse total installed physical RAM (`MemTotal`) in MiB from Linux `/proc/meminfo`.
+#[must_use]
+pub fn parse_proc_meminfo_total_mb(contents: &str) -> Option<u64> {
+    for line in contents.lines() {
+        let Some((key, rest)) = line.split_once(':') else {
+            continue;
+        };
+        if key.trim() == "MemTotal"
+            && let Some(kb) = rest
+                .split_whitespace()
+                .next()
+                .and_then(|n| n.parse::<u64>().ok())
+        {
+            return Some(kb / 1024);
+        }
+    }
+    None
+}
+
 /// Parse `wpctl get-volume @DEFAULT_AUDIO_SINK@` output (e.g. `"Volume: 0.65"` or `"Volume: 0.40 [MUTED]"`).
 #[must_use]
 pub fn parse_wpctl_volume(output: &str) -> Option<f32> {
@@ -454,6 +473,53 @@ pub const fn char_to_xkb_keysym(ch: char) -> Option<i32> {
         c if (c as u32) >= 0x0100 => Some((0x0100_0000_u32 | (c as u32)) as i32),
         _ => None,
     }
+}
+
+/// Return `true` when `app_name` identifies a Linux terminal emulator where clipboard paste uses
+/// `Ctrl+Shift+V` rather than `Ctrl+V` (which terminals treat as literal quoted-insert `^V`).
+#[must_use]
+pub fn is_linux_terminal_app(app_name: &str) -> bool {
+    let norm = app_name.trim().to_ascii_lowercase();
+    let stem = norm.rsplit('/').next().unwrap_or(norm.as_str());
+    matches!(
+        stem,
+        "ptyxis"
+            | "ptyxis-agent"
+            | "gnome-terminal"
+            | "gnome-terminal-server"
+            | "kgx"
+            | "gnome-console"
+            | "console"
+            | "konsole"
+            | "alacritty"
+            | "kitty"
+            | "wezterm"
+            | "wezterm-gui"
+            | "tilix"
+            | "xfce4-terminal"
+            | "mate-terminal"
+            | "terminator"
+            | "foot"
+            | "footclient"
+            | "ghostty"
+            | "xterm"
+            | "uxterm"
+            | "urxvt"
+            | "rxvt"
+            | "st"
+            | "sakura"
+            | "lxterminal"
+            | "qterminal"
+            | "guake"
+            | "yakuake"
+            | "rio"
+            | "warp"
+            | "warp-terminal"
+            | "tabby"
+            | "hyper"
+            | "blackbox"
+            | "cosmic-term"
+    )
 }
 
 #[cfg(test)]
@@ -584,5 +650,11 @@ Source #1
         assert_eq!(char_to_xkb_keysym('\n'), Some(0xFF0D));
         assert_eq!(char_to_xkb_keysym('€'), Some(0x0100_20AC));
         assert_eq!(char_to_xkb_keysym('\x07'), None);
+        assert!(is_linux_terminal_app("ptyxis"));
+        assert!(is_linux_terminal_app("gnome-terminal-server"));
+        assert!(is_linux_terminal_app("WezTerm-GUI"));
+        assert!(is_linux_terminal_app("kitty"));
+        assert!(!is_linux_terminal_app("firefox"));
+        assert!(!is_linux_terminal_app("code"));
     }
 }

@@ -19,21 +19,45 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use damt_platform::Clock;
-use damt_platform_win::{RawStoreLicense, StoreLicenseKind, StoreLicenseMapper};
+use damt_platform_win::{
+    RawStoreAddonLicense, RawStoreLicense, StoreLicenseKind, StoreLicenseMapper,
+};
+use eqho_core::quota::WeeklyQuotaSnapshot;
 use jiff::Timestamp;
 use serde::{Deserialize, Serialize};
 
 /// Compile-time flag indicating whether the `store` Cargo feature is enabled.
 pub const STORE_FEATURE_ENABLED: bool = cfg!(feature = "store");
 
-/// Microsoft Store product ID for `StoreContext::RequestPurchaseAsync`.
-///
-/// Override at compile time via `EQHO_STORE_ID` when building a Microsoft Store `.msix` release;
-/// defaults to the safe placeholder `"9NBLGGH4XXXX"` when unset or empty.
+/// Microsoft Store product ID for the base app (`EQHO_STORE_ID` at build time).
+/// Defaults to the safe placeholder `"9NBLGGH4XXXX"` when unset or empty.
 pub const STORE_ID: &str = match option_env!("EQHO_STORE_ID") {
     Some(id) if !id.is_empty() => id,
     _ => "9NBLGGH4XXXX",
 };
+
+/// Microsoft Store Durable Add-On ID for `eqho_unlimited_unlock` (`EQHO_UNLIMITED_ADDON_ID`
+/// at build time, defaulting to the published Partner Center Store ID `"9PBMDXC339T9"`).
+pub const UNLIMITED_ADDON_ID: &str = match option_env!("EQHO_UNLIMITED_ADDON_ID") {
+    Some(id) if !id.is_empty() => id,
+    _ => "9PBMDXC339T9",
+};
+
+/// Microsoft Partner Center product ID / `InAppOfferToken` for the one-time Unlimited unlock.
+pub const UNLIMITED_OFFER_TOKEN: &str = "eqho_unlimited_unlock";
+
+/// Sample price for `--demo-license` runs. Real builds show no amount until the Store has returned
+/// the add-on's price in the buyer's currency.
+pub const DEMO_PRICE_LABEL: &str = "$9.99";
+
+/// Text of the unlock button. `price` is empty until the Store has answered.
+#[must_use]
+pub fn unlock_label(price: &str) -> String {
+    match price.trim() {
+        "" => "Unlock Unlimited".to_owned(),
+        price => format!("Unlock Unlimited ({price})"),
+    }
+}
 
 /// Periodic Store license re-check cadence (4 hours).
 pub const LICENSE_RECHECK_INTERVAL: Duration = Duration::from_secs(4 * 60 * 60);
@@ -166,6 +190,33 @@ impl StoreLicenseTexts {
             made_with_slint_label: "Made with Slint".to_owned(),
         }
     }
+
+    /// Build calm Store weekly free-quota and one-time Unlimited unlock copy.
+    #[must_use]
+    pub fn for_weekly_quota(snap: WeeklyQuotaSnapshot, now_ms: u64, price_label: &str) -> Self {
+        let price = match price_label.trim() {
+            "" => String::new(),
+            price => format!(" for {price}"),
+        };
+        let reset = snap.format_reset_label(now_ms);
+        let status_line = if !snap.cycle_active {
+            snap.format_remaining_label()
+        } else if snap.is_limit_reached() {
+            format!("Weekly limit reached · {reset}")
+        } else {
+            format!("{} · {reset}", snap.format_remaining_label())
+        };
+        Self {
+            trial_ended_title: "Weekly free limit reached".to_owned(),
+            trial_ended_body: format!(
+                "You used your {} free minutes this week. {reset}, or unlock Eqho Unlimited once{price} (no subscription).",
+                snap.limit_minutes()
+            ),
+            buy_label: unlock_label(price_label),
+            trial_days_left_text: status_line,
+            made_with_slint_label: "Made with Slint".to_owned(),
+        }
+    }
 }
 
 /// Format `"{days} day(s) left in your trial"` with English singular/plural grammar.
@@ -292,6 +343,7 @@ pub struct LicenseManager {
     clock: Arc<dyn Clock>,
     state: LicenseState,
     last_known: Option<LicenseState>,
+    grandfathered_full: bool,
     last_check_attempt: Option<Timestamp>,
     last_error: Option<String>,
 }
@@ -315,12 +367,14 @@ impl LicenseManager {
         let cache = cache_path.map(LicenseCache::new);
         let cached = cache.as_ref().and_then(LicenseCache::load);
         let last_known = cached.as_ref().map(|c| c.state);
+        let grandfathered_full = matches!(last_known, Some(LicenseState::Full));
         let state = last_known.map_or(LicenseState::Unknown, |s| s.resolve_at(now));
         Self {
             cache,
             clock,
             state,
             last_known,
+            grandfathered_full,
             last_check_attempt: None,
             last_error: None,
         }
@@ -386,11 +440,47 @@ impl LicenseManager {
         self.state
     }
 
+    /// Applies the outcome of the `0.10.0+` Free + Durable Add-On (`eqho_unlimited_unlock`) query.
+    ///
+    /// - If the Durable Add-On is active OR this PC already had a cached `Full` license from an
+    ///   earlier paid `0.9.x` Store install (`grandfathered_full`), grants [`LicenseState::Full`].
+    /// - Otherwise returns [`LicenseState::Unknown`] (Free tier, governed locally by the rolling
+    ///   60 min / 7-day [`eqho_core::quota::WeeklyQuotaStore`]).
+    pub fn on_addon_query_result(
+        &mut self,
+        result: Result<RawStoreAddonLicense, String>,
+    ) -> LicenseState {
+        let now = self.clock.now().timestamp();
+        self.last_check_attempt = Some(now);
+        match result {
+            Ok(raw) => {
+                self.last_error = None;
+                if raw.unlimited_addon_active || self.grandfathered_full {
+                    self.state = LicenseState::Full;
+                    self.last_known = Some(LicenseState::Full);
+                    self.persist_state(LicenseState::Full, now);
+                } else {
+                    self.state = LicenseState::Unknown;
+                }
+            }
+            Err(err) => {
+                self.last_error = Some(err);
+                if self.grandfathered_full || matches!(self.last_known, Some(LicenseState::Full)) {
+                    self.state = LicenseState::Full;
+                } else {
+                    self.state = LicenseState::Unknown;
+                }
+            }
+        }
+        self.state
+    }
+
     /// Records an immediate transition to [`LicenseState::Full`] after `RequestPurchaseAsync`
     /// reports `Succeeded` or `AlreadyPurchased`, persisting the state before the follow-up query.
     pub fn on_purchase_succeeded(&mut self) -> LicenseState {
         let now = self.clock.now().timestamp();
         self.last_error = None;
+        self.grandfathered_full = true;
         self.state = LicenseState::Full;
         self.last_known = Some(LicenseState::Full);
         self.persist_state(LicenseState::Full, now);

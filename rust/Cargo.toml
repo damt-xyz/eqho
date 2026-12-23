@@ -1,4 +1,4 @@
-# Eqho 0.9.x Rust workspace (see docs/rust/PLAN.md).
+# Eqho 0.10.x Rust workspace (see docs/rust/PLAN.md).
 [workspace]
 resolver = "3"
 members = [
@@ -27,7 +27,7 @@ exclude = [
 ]
 
 [workspace.package]
-version = "0.9.5"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.95"
 license = "AGPL-3.0-only"
@@ -68,6 +68,7 @@ slint = { version = "=1.19.0", default-features = false, features = ["std", "com
 slint-build = "=1.19.0"
 slint-interpreter = { version = "=1.19.0", default-features = false, features = ["std", "compat-1-18"] }
 spin_on = "=0.1.1"
+symphonia = { version = "=0.5.5", default-features = false, features = ["mp3", "wav", "flac", "ogg", "vorbis", "isomp4", "aac", "pcm", "adpcm", "opt-simd"] }
 thiserror = "=2.0.21"
 toml = "=1.2.1"
 windows-core = "=0.62.2"
@@ -81,8 +82,10 @@ windows = { version = "=0.62.2", features = [
     "UI_Composition",
     "UI_Composition_Desktop",
     "UI_Notifications",
+    "Wdk_System_SystemServices",
     "Win32_Devices_FunctionDiscovery",
     "Win32_Foundation",
+    "Win32_Globalization",
     "Win32_Graphics_Direct2D",
     "Win32_Graphics_Direct2D_Common",
     "Win32_Graphics_DirectWrite",
@@ -94,10 +97,15 @@ windows = { version = "=0.62.2", features = [
     "Win32_Media_KernelStreaming",
     "Win32_Networking_WinHttp",
     "Win32_Security",
+    "Win32_Security_Cryptography",
+    "Win32_Storage_FileSystem",
     "Win32_System_Com",
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Console",
     "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_IO",
+    "Win32_System_Kernel",
     "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Power",
@@ -112,6 +120,7 @@ windows = { version = "=0.62.2", features = [
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",
     "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
     "Win32_UI_Shell_PropertiesSystem",
     "Win32_UI_WindowsAndMessaging",
 ] }
@@ -134,5 +143,7 @@ debug = false
 lto = "fat"
 codegen-units = 1
 opt-level = 3
+debug = "limited"
+split-debuginfo = "packed"
 strip = true
 panic = "abort"

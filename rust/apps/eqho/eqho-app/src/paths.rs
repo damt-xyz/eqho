@@ -89,6 +89,98 @@ pub(crate) fn resolve_dll_dir_with_env(
     exe_dir.to_path_buf()
 }
 
+fn dir_has_onnx_lib(dir: &Path) -> bool {
+    #[cfg(windows)]
+    const NAMES: &[&str] = &["sherpa-onnx-c-api.dll"];
+    #[cfg(target_os = "macos")]
+    const NAMES: &[&str] = &["libsherpa-onnx-c-api.dylib", "libsherpa-onnx-c-api.1.dylib"];
+    #[cfg(all(unix, not(target_os = "macos")))]
+    const NAMES: &[&str] = &["libsherpa-onnx-c-api.so", "libsherpa-onnx-c-api.1.so"];
+    NAMES.iter().any(|n| dir.join(n).is_file())
+}
+
+/// Resolve the isolated `sherpa-onnx` shared-library directory (`<dll_dir>/onnx`, `<exe_dir>/onnx`,
+/// or `EQHO_ONNX_DLL_DIR`) for fast CPU Parakeet TDT and Moonshine models.
+#[must_use]
+pub fn resolve_onnx_dll_dir(whisper_dll_dir: &Path, exe_path: &Path) -> PathBuf {
+    let env_override = std::env::var("EQHO_ONNX_DLL_DIR").ok();
+    resolve_onnx_dll_dir_with_env(whisper_dll_dir, env_override.as_deref(), exe_path)
+}
+
+#[must_use]
+pub(crate) fn resolve_onnx_dll_dir_with_env(
+    whisper_dll_dir: &Path,
+    env_override: Option<&str>,
+    exe_path: &Path,
+) -> PathBuf {
+    if let Some(env_dir) = env_override
+        && !env_dir.trim().is_empty()
+    {
+        return PathBuf::from(env_dir.trim());
+    }
+
+    let exe_dir = exe_path
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+
+    let candidates = [
+        whisper_dll_dir.join("onnx"),
+        exe_dir.join("onnx"),
+        exe_dir.join("dlls").join("onnx"),
+        exe_dir.join("lib").join("onnx"),
+        exe_dir.join("..").join("Frameworks").join("onnx"),
+        exe_dir.join("..").join("lib").join("onnx"),
+        whisper_dll_dir.to_path_buf(),
+    ];
+    for cand in candidates {
+        if dir_has_onnx_lib(&cand) {
+            return cand;
+        }
+    }
+
+    whisper_dll_dir.join("onnx")
+}
+
+/// Return available free storage bytes on the volume hosting `path` (`None` if unavailable).
+#[must_use]
+pub fn available_disk_bytes(path: &Path) -> Option<u64> {
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows::Win32::Storage::FileSystem::GetDiskFreeSpaceExW;
+        use windows::core::PCWSTR;
+
+        let mut target = path.to_path_buf();
+        while !target.exists() {
+            if !target.pop() {
+                return None;
+            }
+        }
+        let wide: Vec<u16> = target
+            .as_os_str()
+            .encode_wide()
+            .chain(std::iter::once(0))
+            .collect();
+        let mut free_avail: u64 = 0;
+        // SAFETY: `wide` is a valid NUL-terminated UTF-16 path and `free_avail` is a valid out-pointer.
+        let ok = unsafe {
+            GetDiskFreeSpaceExW(
+                PCWSTR(wide.as_ptr()),
+                Some(&mut free_avail),
+                None,
+                None,
+            )
+        };
+        if ok.is_ok() { Some(free_avail) } else { None }
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        None
+    }
+}
+
 /// Resolve whether the UI and overlay should use dark mode.
 ///
 /// - `"light"` => `false`

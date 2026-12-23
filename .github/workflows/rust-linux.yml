@@ -13,7 +13,8 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
-      WHISPER_CPP_TAG: v1.8.4
+      WHISPER_CPP_TAG: v1.9.6
+      SHERPA_ONNX_COMMIT: bf08db5e635a17e2b16fb44fddc115a0c7b87dff
       EQHO_POSTHOG_KEY: ${{ secrets.EQHO_POSTHOG_KEY }}
 
     steps:
@@ -35,7 +36,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             cmake ninja-build pkg-config \
-            libvulkan-dev glslc \
+            libvulkan-dev glslc spirv-headers \
             libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-dev libx11-dev \
             libpulse0 xclip wl-clipboard libfuse2
           curl -fsSL -o /tmp/appimagetool \
@@ -47,7 +48,7 @@ jobs:
           cargo test --manifest-path rust/Cargo.toml --workspace --locked
           cargo clippy --manifest-path rust/Cargo.toml --workspace --all-targets --locked -- -D warnings
 
-      - name: Build whisper.cpp v1.8.4 shared libraries (Vulkan + OpenMP OFF + All CPU ISA)
+      - name: Build whisper.cpp v1.9.6 shared libraries (Vulkan + OpenMP OFF + All CPU ISA)
         run: |
           git clone --depth 1 --branch "$WHISPER_CPP_TAG" https://github.com/ggml-org/whisper.cpp.git "$RUNNER_TEMP/whisper.cpp"
           cmake -S "$RUNNER_TEMP/whisper.cpp" -B "$RUNNER_TEMP/whisper-build" -G Ninja \
@@ -66,8 +67,32 @@ jobs:
           find "$RUNNER_TEMP/whisper-build" \( -name 'libwhisper.so*' -o -name 'libggml*.so*' \) -exec cp -a {} "$RUNNER_TEMP/whisper-libs/" \;
           ls -lh "$RUNNER_TEMP/whisper-libs"
 
-      - name: Build & package Eqho Linux x64 (tar.gz + AppImage)
-        run: bash packaging/linux/build-rust.sh --lib-dir "$RUNNER_TEMP/whisper-libs"
+      - name: Build sherpa-onnx post-v2.0.4 Linux x64 shared libraries (Cohere 2.0 Nano support)
+        timeout-minutes: 25
+        run: |
+          git clone https://github.com/k2-fsa/sherpa-onnx.git "$RUNNER_TEMP/sherpa-onnx"
+          git -C "$RUNNER_TEMP/sherpa-onnx" checkout "$SHERPA_ONNX_COMMIT"
+          cmake -S "$RUNNER_TEMP/sherpa-onnx" -B "$RUNNER_TEMP/sherpa-build" -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DBUILD_SHARED_LIBS=ON \
+            -DSHERPA_ONNX_ENABLE_C_API=ON \
+            -DSHERPA_ONNX_ENABLE_BINARY=OFF \
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF \
+            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF \
+            -DSHERPA_ONNX_ENABLE_TTS=OFF \
+            -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF \
+            -DSHERPA_ONNX_ENABLE_TESTS=OFF \
+            -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF \
+            -DCMAKE_INSTALL_RPATH='$ORIGIN' \
+            -DCMAKE_BUILD_WITH_INSTALL_RPATH=ON \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/sherpa-install"
+          cmake --build "$RUNNER_TEMP/sherpa-build" --config Release --target install
+          mkdir -p "$RUNNER_TEMP/onnx-libs"
+          find "$RUNNER_TEMP/sherpa-install" -name '*.so*' -exec cp -a {} "$RUNNER_TEMP/onnx-libs/" \;
+          ls -lh "$RUNNER_TEMP/onnx-libs"
+
+      - name: Build & package Eqho Linux x64 (tar.gz + AppImage + deb)
+        run: bash packaging/linux/build-rust.sh --lib-dir "$RUNNER_TEMP/whisper-libs" --onnx-lib-dir "$RUNNER_TEMP/onnx-libs"
 
       - name: Upload Linux Rust artifacts
         uses: actions/upload-artifact@v4

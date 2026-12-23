@@ -1,0 +1,300 @@
+// Searchable language list with favorite stars. Used by the Language tab and by the first setup.
+import { Theme } from "@app-theme/theme.slint";
+import { LanguageSheetRow } from "types.slint";
+import { ScrollArea } from "components.slint";
+import { Icons, PhIcon, HoverTooltip, StarIcon } from "icons.slint";
+import { Tour, TourRing } from "tour.slint";
+
+export component LanguageListPanel inherits Rectangle {
+    in property <[LanguageSheetRow]> language-sheet-rows: [];
+    in-out property <string> language-sheet-query: "";
+    callback language-sheet-query-changed(string);
+    callback select-language-code(string);
+    callback language-favorite-toggled(string);
+
+    background: Theme.surface;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border-subtle;
+    clip: true;
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        spacing: 0px;
+
+        // Integrated SectionCard header bar
+        HorizontalLayout {
+            vertical-stretch: 0;
+            padding-left: Theme.space-12;
+            padding-right: Theme.space-12;
+            padding-top: Theme.space-10;
+            padding-bottom: Theme.space-8;
+            alignment: space-between;
+
+            HorizontalLayout {
+                spacing: 6px * Theme.scale;
+                alignment: start;
+
+                VerticalLayout {
+                    alignment: center;
+                    PhIcon {
+                        glyph: Icons.globe;
+                        size: 13px;
+                        icon-color: Theme.text-muted;
+                    }
+                }
+
+                Text {
+                    text: "LANGUAGES";
+                    font-size: Theme.font-size-sm;
+                    font-weight: 700;
+                    letter-spacing: 0.6px;
+                    color: Theme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+
+            Text {
+                text: root.language-sheet-rows.length;
+                font-size: Theme.font-size-xs;
+                font-weight: 600;
+                color: Theme.text-subtle;
+                vertical-alignment: center;
+            }
+        }
+
+        Rectangle {
+            height: 1px;
+            vertical-stretch: 0;
+            background: Theme.border-subtle;
+        }
+
+        // Inline search input
+        VerticalLayout {
+            vertical-stretch: 0;
+            padding-left: 10px * Theme.scale;
+            padding-right: 10px * Theme.scale;
+            padding-top: 8px * Theme.scale;
+            padding-bottom: 6px * Theme.scale;
+
+            Rectangle {
+                height: 30px * Theme.scale;
+                border-radius: 8px * Theme.scale;
+                background: Theme.dark ? Theme.surface-tertiary : Theme.bg;
+                border-width: 1px;
+                border-color: lang-search.has-focus ? Theme.accent-line : Theme.border;
+
+                HorizontalLayout {
+                    padding-left: 9px * Theme.scale;
+                    padding-right: 5px * Theme.scale;
+                    spacing: 6px * Theme.scale;
+
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 0;
+                        PhIcon {
+                            glyph: Icons.search;
+                            size: 13px;
+                            icon-color: Theme.text-muted;
+                        }
+                    }
+
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        clip: true;
+                        if root.language-sheet-query == "" : Text {
+                            x: 0px;
+                            width: parent.width;
+                            height: parent.height;
+                            text: "Search languages…";
+                            font-size: Theme.font-size-sm;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                        lang-search := TextInput {
+                            width: parent.width;
+                            height: parent.height;
+                            text <=> root.language-sheet-query;
+                            font-size: Theme.font-size-sm;
+                            color: Theme.text;
+                            vertical-alignment: center;
+                            single-line: true;
+                            edited => { root.language-sheet-query-changed(self.text); }
+                        }
+                    }
+
+                    if root.language-sheet-query != "" : Rectangle {
+                        width: 20px * Theme.scale;
+                        height: 20px * Theme.scale;
+                        border-radius: 10px * Theme.scale;
+                        background: clr-q-touch.has-hover ? Theme.surface-hover : transparent;
+                        horizontal-stretch: 0;
+                        PhIcon {
+                            glyph: Icons.x;
+                            size: 11px;
+                            icon-color: Theme.text-muted;
+                        }
+                        clr-q-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.language-sheet-query = "";
+                                root.language-sheet-query-changed("");
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Scrollable language list (clean wheel scroll, hidden scrollbar)
+        ScrollArea {
+            vertical-stretch: 1;
+            show-scrollbar: false;
+
+            VerticalLayout {
+                padding-left: 8px * Theme.scale;
+                padding-right: 8px * Theme.scale;
+                padding-top: 2px * Theme.scale;
+                padding-bottom: 8px * Theme.scale;
+                spacing: 2px * Theme.scale;
+
+                for row in root.language-sheet-rows : Rectangle {
+                    height: 34px * Theme.scale;
+                    border-radius: 8px * Theme.scale;
+                    // Neutral like the selected section in Settings. Blue is only for stars.
+                    background: row.is_current
+                        ? (Theme.dark ? #2A2A32 : #E6E8EE)
+                        : row-touch.has-hover ? Theme.surface-hover
+                        : transparent;
+
+                    row-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.select-language-code(row.code); }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 9px * Theme.scale;
+                        padding-right: 5px * Theme.scale;
+                        spacing: 6px * Theme.scale;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px * Theme.scale;
+                            alignment: start;
+
+                            Text {
+                                text: row.own_name;
+                                font-size: Theme.font-size-base;
+                                font-weight: row.is_current ? 600 : 500;
+                                color: Theme.text;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                            if row.english_name != "" : Text {
+                                text: row.english_name;
+                                font-size: Theme.font-size-xs;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                                overflow: elide;
+                            }
+                        }
+
+                        // Optional hardware spec indicator + vertically-centered favorite star
+                        HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 2px * Theme.scale;
+                            alignment: end;
+
+                            if row.spec_warning != "" : VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 0;
+
+                                spec-badge := Rectangle {
+                                    width: 22px * Theme.scale;
+                                    height: 22px * Theme.scale;
+                                    border-radius: 6px * Theme.scale;
+                                    background: spec-touch.has-hover ? Theme.surface-hover : transparent;
+
+                                    PhIcon {
+                                        width: parent.width;
+                                        height: parent.height;
+                                        glyph: Icons.warning;
+                                        size: 12px;
+                                        icon-color: Theme.warning;
+                                    }
+
+                                    spec-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        changed has-hover => {
+                                            let tip = "This PC doesn't meet the recommended specs for this language (" + row.spec_warning + ")";
+                                            if (self.has-hover) {
+                                                HoverTooltip.text = tip;
+                                                HoverTooltip.anchor-x = spec-badge.absolute-position.x;
+                                                HoverTooltip.anchor-y = spec-badge.absolute-position.y;
+                                                HoverTooltip.anchor-w = spec-badge.width;
+                                                HoverTooltip.anchor-h = spec-badge.height;
+                                                HoverTooltip.visible = true;
+                                            } else if (HoverTooltip.text == tip) {
+                                                HoverTooltip.visible = false;
+                                            }
+                                        }
+                                        clicked => {
+                                            HoverTooltip.visible = false;
+                                            root.select-language-code(row.code);
+                                        }
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 0;
+
+                                star-btn := Rectangle {
+                                    width: 24px * Theme.scale;
+                                    height: 24px * Theme.scale;
+                                    border-radius: 6px * Theme.scale;
+                                    background: star-touch.has-hover ? Theme.surface-hover : transparent;
+                                    accessible-role: button;
+                                    accessible-label: row.is_favorite ? "Unpin favorite language" : "Pin favorite language";
+
+                                    StarIcon {
+                                        x: (parent.width - self.width) / 2;
+                                        y: (parent.height - self.height) / 2;
+                                        selected: row.is_favorite;
+                                        hovered: star-touch.has-hover;
+                                    }
+
+                                    star-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.language-favorite-toggled(row.code); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if root.language-sheet-rows.length == 0 : VerticalLayout {
+                    padding: 16px * Theme.scale;
+                    Text {
+                        text: "No matching languages";
+                        font-size: Theme.font-size-sm;
+                        color: Theme.text-muted;
+                        horizontal-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    if Tour.highlights("languages") : TourRing {
+        tour-id: "languages";
+        // The panel clips its children inside its own 1px border.
+        border-width: 3px;
+        border-radius: root.border-radius;
+    }
+}

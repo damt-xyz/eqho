@@ -24,5 +24,8 @@ pub use platform::WinPlatform;
 pub use screen::WinActiveScreen;
 pub use session::WinSessionEvents;
 #[cfg(feature = "store")]
-pub use store::{query_app_license, query_app_license_async, request_purchase_async};
+pub use store::{
+    query_app_license, query_app_license_async, query_unlimited_addon_license_async,
+    request_purchase_async,
+};
 pub use taskbar::{WinAppTheme, WinTaskbarTheme};

@@ -101,12 +101,6 @@ pub fn smart_join(parts: &[&str]) -> String {
     out
 }
 
-static FILLER_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
-    RegexBuilder::new(r"\b(?:um|umm|uh|uhh|er|erm|hmm|mm|mmm)\b[ \t]*,?")
-        .case_insensitive(true)
-        .build()
-        .ok()
-});
 static SPACES_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[ \t]+").ok());
 static SPACE_BEFORE_NL_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[ \t]+\n").ok());
 static SPACE_AFTER_NL_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"\n[ \t]+").ok());
@@ -160,8 +154,8 @@ fn capitalize_sentences_unicode(text: &str) -> String {
 
 /// Language-aware light-touch deterministic formatting cleanup.
 ///
-/// English filler stripping and lone `i` / `i'm` / `i'll` / `i've` / `i'd`
-/// capitalization run ONLY when `language.eq_ignore_ascii_case("en")`.
+/// Fillers go in every language, each with its own list. Lone `i` / `i'm` / `i'll` / `i've` /
+/// `i'd` capitalization runs ONLY when `language.eq_ignore_ascii_case("en")`.
 /// Strictly idempotent.
 pub fn clean_text(text: &str, language: &str, remove_fillers: bool) -> String {
     if text.is_empty() {
@@ -171,8 +165,8 @@ pub fn clean_text(text: &str, language: &str, remove_fillers: bool) -> String {
     let is_en = language.eq_ignore_ascii_case("en");
     let mut out = text.to_owned();
 
-    if remove_fillers && is_en && let Some(re) = &*FILLER_RE {
-        out = re.replace_all(&out, "").into_owned();
+    if remove_fillers {
+        out = crate::spoken::without_fillers(&out, language);
     }
     if let Some(re) = &*SPACES_RE {
         out = re.replace_all(&out, " ").into_owned();
@@ -233,6 +227,14 @@ mod tests {
         assert_eq!(clean_text("hello  ,  world", "en", false), "Hello, world");
         assert_eq!(clean_text("um so uh hi", "en", true), "So hi");
         assert_eq!(clean_text("um so uh hi", "en", false), "Um so uh hi");
+        // Words that only look like hesitation.
+        for kept in [
+            "The screw is 5 mm long.",
+            "She works in the ER, not in the office.",
+            "Uh-huh, that works.",
+        ] {
+            assert_eq!(clean_text(kept, "en", true), kept);
+        }
         assert_eq!(clean_text("one\ntwo", "en", false), "One\nTwo");
         assert_eq!(
             clean_text(&clean_text("i said hi", "en", false), "en", false),

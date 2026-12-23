@@ -1,0 +1,693 @@
+// Transcribe Tab: Featured offline audio-file transcription studio + ordered list of
+// previously transcribed audio files and saved voice recordings.
+import { Theme } from "@app-theme/theme.slint";
+import { Button, ButtonKind, Dropdown } from "@damt-ui/kit.slint";
+import { HistoryRowItem, ExportTargetItem } from "types.slint";
+import { ScrollArea, SectionCard, ThemedLineEdit } from "components.slint";
+import { Icons, PhIcon, HoverTooltip } from "icons.slint";
+import { Tour, TourRing } from "tour.slint";
+import {
+    PlusTargetButton,
+    WordExportButton,
+    CustomExportTargetButton,
+    ExportTargetsPickerCard,
+    TranscriptVersionControl,
+    TranscriptCompareView,
+} from "tab_history.slint";
+
+component SmallIconAction inherits Rectangle {
+    in property <string> glyph;
+    in property <string> tooltip;
+    in property <bool> enabled: true;
+    callback clicked();
+
+    width: 31px * Theme.scale;
+    height: 31px * Theme.scale;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    border-radius: 9px * Theme.scale;
+    border-width: 1px;
+    border-color: touch.has-hover && root.enabled ? Theme.border : Theme.border-subtle;
+    background: !root.enabled
+        ? (Theme.dark ? #FFFFFF04 : #00000004)
+        : touch.pressed ? Theme.button-outline-pressed
+        : touch.has-hover ? Theme.surface-hover
+        : Theme.dark ? #FFFFFF08 : Theme.surface;
+    opacity: root.enabled ? 1.0 : 0.45;
+
+    accessible-role: button;
+    accessible-enabled: root.enabled;
+    accessible-label: root.tooltip;
+    accessible-action-default => {
+        if (root.enabled) {
+            root.clicked();
+        }
+    }
+
+    PhIcon {
+        glyph: root.glyph;
+        size: 15px;
+        icon-color: touch.has-hover && root.enabled ? Theme.text : Theme.text-muted;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: root.enabled ? pointer : default;
+        changed has-hover => {
+            if (self.has-hover && root.tooltip != "") {
+                HoverTooltip.text = root.tooltip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tooltip) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            if (root.enabled) {
+                HoverTooltip.visible = false;
+                root.clicked();
+            }
+        }
+    }
+}
+
+export component TranscribeTab inherits Rectangle {
+    in property <length> window-height: 560px;
+
+    in property <[string]> model-options: ["Light", "High quality"];
+    in-out property <int> model-index: 1;
+    in property <[string]> language-options: ["Auto-detect", "English"];
+    in-out property <int> language-index: 1;
+    in property <string> language-hint: "";
+    in-out property <bool> transcribing-file: false;
+    in-out property <string> transcribe-status: "";
+    in-out property <string> transcribe-query: "";
+    in-out property <bool> transcribe-oldest-first: false;
+    in property <[HistoryRowItem]> transcribe-rows: [];
+    in-out property <string> copied-ts-key: "";
+    in-out property <string> expanded-original-ts: "";
+    in-out property <string> compare-ts-key: "";
+    in property <image> word-export-icon;
+    in property <[ExportTargetItem]> export-targets: [];
+
+    callback transcribe-audio-file();
+    callback transcribe-filter-changed();
+    callback model-selected(int);
+    callback language-selected(int);
+    callback retranscribe-history-audio(string);
+    callback open-history-audio(string);
+    callback open-history-in-target(string, string, string, string);
+    callback add-export-format(string);
+    callback pick-custom-export-app(string);
+    callback remove-export-target(string);
+    callback copy-history-entry(string, string);
+    callback delete-history-entry(string);
+
+    property <string> confirm-delete-ts: "";
+    property <bool> show-export-picker: false;
+    property <int> custom-app-format-index: 0;
+
+    VerticalLayout {
+        width: parent.width;
+        height: parent.height;
+        spacing: 0px;
+
+        // Sticky top region: calm neutral hero card, Export Apps panel (when open), and archive filter bar
+        VerticalLayout {
+            vertical-stretch: 0;
+            padding-left: Theme.space-16;
+            padding-right: Theme.space-16;
+            padding-top: Theme.space-12;
+            padding-bottom: Theme.space-10;
+            spacing: Theme.space-12;
+
+            // Calm neutral desktop Audio Transcription card (no blue background wash)
+            Rectangle {
+                background: Theme.surface;
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: root.transcribing-file ? Theme.accent-line : Theme.border-subtle;
+                min-height: hero-lay.preferred-height;
+
+                hero-lay := VerticalLayout {
+                    padding: 16px * Theme.scale;
+                    spacing: 14px * Theme.scale;
+
+                    HorizontalLayout {
+                        spacing: 16px * Theme.scale;
+                        alignment: space-between;
+
+                        // Left: Neutral emblem + Headline + Description
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 12px * Theme.scale;
+                            alignment: start;
+
+                            Rectangle {
+                                width: 46px * Theme.scale;
+                                height: 46px * Theme.scale;
+                                border-radius: 12px * Theme.scale;
+                                background: Theme.surface-tertiary;
+                                border-width: 1px;
+                                border-color: Theme.border-subtle;
+                                horizontal-stretch: 0;
+
+                                PhIcon {
+                                    glyph: Icons.waveform;
+                                    size: 22px;
+                                    icon-color: Theme.text;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 3px * Theme.scale;
+                                alignment: center;
+
+                                Text {
+                                    text: "Audio file transcription";
+                                    font-size: 16px * Theme.scale;
+                                    font-weight: 700;
+                                    color: Theme.text;
+                                }
+
+                                Text {
+                                    text: "Turn pre-recorded audio files into text offline, then copy it, or open it in Word.";
+                                    font-size: Theme.font-size-sm;
+                                    color: Theme.text-muted;
+                                    wrap: word-wrap;
+                                }
+                            }
+                        }
+
+                        // Right: Prominent primary CTA button
+                        VerticalLayout {
+                            horizontal-stretch: 0;
+                            alignment: center;
+
+                            cta-btn := Rectangle {
+                                min-width: cta-lay.preferred-width;
+                                height: 40px * Theme.scale;
+                                border-radius: 10px * Theme.scale;
+                                background: root.transcribing-file
+                                    ? Theme.accent-muted
+                                    : cta-touch.pressed ? Theme.accent.darker(0.10)
+                                    : cta-touch.has-hover ? Theme.accent.brighter(0.08)
+                                    : Theme.accent;
+                                border-width: root.transcribing-file ? 1px : 0px;
+                                border-color: Theme.accent;
+
+                                accessible-role: button;
+                                accessible-enabled: !root.transcribing-file;
+                                accessible-label: root.transcribing-file ? "Transcribing audio" : "Select audio file";
+                                accessible-action-default => {
+                                    if (!root.transcribing-file) {
+                                        root.transcribe-audio-file();
+                                    }
+                                }
+
+                                cta-lay := HorizontalLayout {
+                                    padding-left: 16px * Theme.scale;
+                                    padding-right: 16px * Theme.scale;
+                                    spacing: 7px * Theme.scale;
+                                    alignment: center;
+
+                                    VerticalLayout {
+                                        alignment: center;
+                                        PhIcon {
+                                            glyph: Icons.file-audio;
+                                            size: 16px;
+                                            icon-color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
+                                        }
+                                    }
+
+                                    Text {
+                                        text: root.transcribing-file ? "Transcribing…" : "Select audio";
+                                        font-size: Theme.font-size-base;
+                                        font-weight: 600;
+                                        color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
+                                        vertical-alignment: center;
+                                        accessible-role: none;
+                                    }
+                                }
+
+                                cta-touch := TouchArea {
+                                    mouse-cursor: root.transcribing-file ? default : pointer;
+                                    clicked => {
+                                        if (!root.transcribing-file) {
+                                            root.transcribe-audio-file();
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Clean Language (Auto-detect / 32 langs) + Quality (Light / High quality) controls
+                    HorizontalLayout {
+                        spacing: 10px * Theme.scale;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            spacing: 8px * Theme.scale;
+                            alignment: start;
+
+                            Dropdown {
+                                model: root.language-options;
+                                current-index <=> root.language-index;
+                                window-height: root.window-height;
+                                accessible-name: "Audio language or Auto-detect";
+                                selected(i) => { root.language-selected(i); }
+                            }
+
+                            Dropdown {
+                                model: root.model-options;
+                                current-index <=> root.model-index;
+                                window-height: root.window-height;
+                                accessible-name: "Model quality (Light or High quality)";
+                                selected(i) => { root.model-selected(i); }
+                            }
+                        }
+
+                        Text {
+                            text: "WAV · MP3 · M4A · OGG · FLAC";
+                            font-size: Theme.font-size-xs;
+                            font-weight: 500;
+                            color: Theme.text-muted;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Gentle inline hint when Auto-detect or a non-English language is paired with an English-only model
+                    if root.language-hint != "" : HorizontalLayout {
+                        spacing: 6px * Theme.scale;
+                        alignment: start;
+                        VerticalLayout {
+                            alignment: center;
+                            PhIcon {
+                                glyph: Icons.warning;
+                                size: 13px;
+                                icon-color: Theme.warning;
+                            }
+                        }
+                        Text {
+                            text: root.language-hint;
+                            font-size: Theme.font-size-xs;
+                            color: Theme.warning;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Live transcription progress or completion status
+                    if root.transcribing-file || root.transcribe-status != "" : VerticalLayout {
+                        spacing: 6px * Theme.scale;
+
+                        if root.transcribing-file : Rectangle {
+                            height: 4px * Theme.scale;
+                            border-radius: 2px * Theme.scale;
+                            background: Theme.dark ? #FFFFFF18 : #2563EB20;
+                            clip: true;
+
+                            property <float> t: Math.mod(animation-tick() / 1ms, 1400) / 1400.0;
+
+                            Rectangle {
+                                width: parent.width * 0.34;
+                                height: parent.height;
+                                x: (parent.width + self.width) * parent.t - self.width;
+                                border-radius: parent.border-radius;
+                                background: Theme.accent;
+                            }
+                        }
+
+                        if root.transcribe-status != "" : Text {
+                            text: root.transcribe-status;
+                            font-size: Theme.font-size-xs;
+                            font-weight: 600;
+                            color: Theme.accent-text;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+
+                if Tour.highlights("audio") : TourRing { tour-id: "audio"; }
+            }
+
+            // Inline export targets picker (shared with History)
+            if root.show-export-picker : ExportTargetsPickerCard {
+                window-height: root.window-height;
+                export-targets: root.export-targets;
+                custom-app-format-index <=> root.custom-app-format-index;
+                add-export-format(f) => { root.add-export-format(f); }
+                pick-custom-export-app(f) => { root.pick-custom-export-app(f); }
+                remove-export-target(id) => { root.remove-export-target(id); }
+                close-requested => { root.show-export-picker = false; }
+            }
+
+            // Section header + search + order toggle for previously transcribed audio
+            HorizontalLayout {
+                spacing: Theme.space-8;
+                alignment: space-between;
+
+                HorizontalLayout {
+                    spacing: 6px * Theme.scale;
+                    alignment: start;
+
+                    VerticalLayout {
+                        alignment: center;
+                        PhIcon {
+                            glyph: Icons.file-audio;
+                            size: 13px;
+                            icon-color: Theme.text-muted;
+                        }
+                    }
+
+                    Text {
+                        text: "TRANSCRIBED AUDIO";
+                        font-size: Theme.font-size-xs;
+                        font-weight: 700;
+                        letter-spacing: 0.6px;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
+
+                    if root.transcribe-rows.length > 0 : VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        Rectangle {
+                            min-width: cnt-txt.preferred-width + 12px * Theme.scale;
+                            height: 20px * Theme.scale;
+                            border-radius: 10px * Theme.scale;
+                            background: Theme.dark ? #FFFFFF10 : #0F11150C;
+
+                            cnt-txt := Text {
+                                text: root.transcribe-rows.length;
+                                font-size: Theme.font-size-xs;
+                                font-weight: 600;
+                                color: Theme.text-muted;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    spacing: Theme.space-8;
+                    alignment: end;
+
+                    ThemedLineEdit {
+                        width: 240px * Theme.scale;
+                        text <=> root.transcribe-query;
+                        placeholder-text: "Filter by filename or text…";
+                        edited => { root.transcribe-filter-changed(); }
+                    }
+
+                    Button {
+                        text: root.transcribe-oldest-first ? "Oldest first" : "Newest first";
+                        kind: ButtonKind.outline;
+                        clicked => {
+                            root.transcribe-oldest-first = !root.transcribe-oldest-first;
+                            root.transcribe-filter-changed();
+                        }
+                    }
+                }
+            }
+        }
+
+        // Hairline divider separating sticky controls from scrollable transcribed recordings
+        Rectangle {
+            height: 1px;
+            vertical-stretch: 0;
+            background: Theme.border-subtle;
+        }
+
+        // Scrollable transcribed recordings archive
+        ScrollArea {
+            vertical-stretch: 1;
+
+            VerticalLayout {
+                padding-left: Theme.space-16;
+                // ScrollArea already reserves 10px for its scrollbar.
+                padding-right: Theme.space-16 - 10px;
+                padding-top: Theme.space-12;
+                padding-bottom: Theme.space-16;
+                spacing: Theme.space-12;
+
+            // Empty state
+            if root.transcribe-rows.length == 0 : SectionCard {
+                VerticalLayout {
+                    spacing: 6px * Theme.scale;
+                    alignment: center;
+
+                    Text {
+                        text: root.transcribe-query != ""
+                            ? "No matching audio transcripts."
+                            : "No audio files transcribed yet.";
+                        font-size: Theme.font-size-base;
+                        font-weight: 600;
+                        color: Theme.text;
+                        horizontal-alignment: center;
+                    }
+
+                    Text {
+                        text: root.transcribe-query != ""
+                            ? "Try clearing your filter above."
+                            : "Click Select audio above to transcribe a recording offline, or turn on Save voice recordings in the Dictation tab.";
+                        font-size: Theme.font-size-sm;
+                        color: Theme.text-muted;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Ordered transcribed audio rows
+            for row[idx] in root.transcribe-rows : tr-card := Rectangle {
+                property <bool> viewing-compare: row.original_text != "" && root.compare-ts-key == row.ts_key;
+                property <bool> viewing-original: row.original_text != "" && !self.viewing-compare && root.expanded-original-ts == row.ts_key;
+                property <string> display-title: row.source_file != "" ? row.source_file : "Saved voice recording";
+                property <int> order-num: root.transcribe-oldest-first ? (idx + 1) : (root.transcribe-rows.length - idx);
+
+                background: Theme.surface;
+                border-radius: Theme.radius-card;
+                border-width: 1px;
+                border-color: Theme.border-subtle;
+                min-height: tr-lay.preferred-height;
+
+                tr-lay := VerticalLayout {
+                    padding: Theme.space-14;
+                    spacing: 10px * Theme.scale;
+
+                    // Top row: Neutral order badge + Source file title + Version toggle + Actions
+                    HorizontalLayout {
+                        spacing: Theme.space-10;
+                        alignment: space-between;
+
+                        HorizontalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 8px * Theme.scale;
+                            alignment: start;
+
+                            // Calm neutral order badge
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                Rectangle {
+                                    min-width: num-lbl.preferred-width + 12px * Theme.scale;
+                                    height: 22px * Theme.scale;
+                                    border-radius: 6px * Theme.scale;
+                                    background: Theme.surface-tertiary;
+                                    border-width: 1px;
+                                    border-color: Theme.border-subtle;
+                                    horizontal-stretch: 0;
+
+                                    num-lbl := Text {
+                                        text: "#" + tr-card.order-num;
+                                        font-size: Theme.font-size-xs;
+                                        font-weight: 700;
+                                        color: Theme.text-muted;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                PhIcon {
+                                    glyph: Icons.file-audio;
+                                    size: 15px;
+                                    icon-color: Theme.text-muted;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                spacing: 1px;
+                                alignment: center;
+
+                                Text {
+                                    text: tr-card.display-title;
+                                    font-size: Theme.font-size-base;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                    overflow: elide;
+                                }
+
+                                Text {
+                                    text: row.meta_text != "" ? row.timestamp_text + "  ·  " + row.meta_text : row.timestamp_text;
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-muted;
+                                    overflow: elide;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                TranscriptVersionControl {
+                                    has-original: row.original_text != "";
+                                    viewing-original: tr-card.viewing-original;
+                                    viewing-compare: tr-card.viewing-compare;
+                                    show-cleaned => {
+                                        if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
+                                        if (root.expanded-original-ts == row.ts_key) { root.expanded-original-ts = ""; }
+                                    }
+                                    show-original => {
+                                        if (root.compare-ts-key == row.ts_key) { root.compare-ts-key = ""; }
+                                        root.expanded-original-ts = row.ts_key;
+                                    }
+                                    show-compare => {
+                                        if (root.compare-ts-key == row.ts_key) {
+                                            root.compare-ts-key = "";
+                                        } else {
+                                            root.expanded-original-ts = "";
+                                            root.compare-ts-key = row.ts_key;
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // Action bar (matches History row export icons)
+                        if root.confirm-delete-ts != row.ts_key : HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 6px;
+                            alignment: center;
+
+                            if row.audio_path != "" : SmallIconAction {
+                                glyph: Icons.play;
+                                tooltip: "Play saved recording";
+                                clicked => { root.open-history-audio(row.audio_path); }
+                            }
+                            if row.audio_path != "" : SmallIconAction {
+                                glyph: Icons.retry;
+                                tooltip: "Re-transcribe with current speech model";
+                                enabled: !root.transcribing-file;
+                                clicked => { root.retranscribe-history-audio(row.audio_path); }
+                            }
+                            PlusTargetButton {
+                                active: root.show-export-picker;
+                                clicked => { root.show-export-picker = !root.show-export-picker; }
+                            }
+                            WordExportButton {
+                                icon: root.word-export-icon;
+                                clicked => {
+                                    root.open-history-in-target(
+                                        "word",
+                                        row.ts_key,
+                                        row.meta_text != "" ? tr-card.display-title + " · " + row.timestamp_text + " · " + row.meta_text : tr-card.display-title + " · " + row.timestamp_text,
+                                        tr-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            for target in root.export-targets : CustomExportTargetButton {
+                                target: target;
+                                clicked => {
+                                    root.open-history-in-target(
+                                        target.id,
+                                        row.ts_key,
+                                        row.meta_text != "" ? tr-card.display-title + " · " + row.timestamp_text + " · " + row.meta_text : tr-card.display-title + " · " + row.timestamp_text,
+                                        tr-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            Button {
+                                text: root.copied-ts-key == row.ts_key ? "Copied" : "Copy";
+                                kind: root.copied-ts-key == row.ts_key ? ButtonKind.accent : ButtonKind.outline;
+                                clicked => {
+                                    root.copy-history-entry(
+                                        row.ts_key,
+                                        tr-card.viewing-original ? row.original_text : row.text
+                                    );
+                                }
+                            }
+                            SmallIconAction {
+                                glyph: Icons.trash;
+                                tooltip: "Move to Recently Deleted";
+                                clicked => { root.confirm-delete-ts = row.ts_key; }
+                            }
+                        }
+
+                        if root.confirm-delete-ts == row.ts_key : HorizontalLayout {
+                            horizontal-stretch: 0;
+                            spacing: 6px;
+                            alignment: center;
+                            Text {
+                                text: "Delete?";
+                                font-size: Theme.font-size-xs;
+                                font-weight: 600;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+                            Button {
+                                text: "Confirm";
+                                kind: ButtonKind.accent;
+                                clicked => {
+                                    root.confirm-delete-ts = "";
+                                    root.delete-history-entry(row.ts_key);
+                                }
+                            }
+                            Button {
+                                text: "Cancel";
+                                kind: ButtonKind.outline;
+                                clicked => { root.confirm-delete-ts = ""; }
+                            }
+                        }
+                    }
+
+                    // Hairline divider
+                    Rectangle {
+                        height: 1px;
+                        background: Theme.border-subtle;
+                    }
+
+                    // Single-pane selectable transcript text OR side-by-side comparison with the original
+                    if !tr-card.viewing-compare : TextInput {
+                        text: tr-card.viewing-original ? row.original_text : row.text;
+                        read-only: true;
+                        font-size: Theme.font-size-base;
+                        color: tr-card.viewing-original ? Theme.text-muted : Theme.text;
+                        selection-background-color: Theme.accent-selected;
+                        selection-foreground-color: Theme.text;
+                        single-line: false;
+                        wrap: word-wrap;
+                        accessible-label: tr-card.viewing-original ? "Original transcript text" : "Audio transcript text";
+                    }
+
+                    if tr-card.viewing-compare : TranscriptCompareView {
+                        original-text: row.original_text;
+                        cleaned-text: row.text;
+                        diff-count-label: row.diff_count_label;
+                        diff-summary: row.diff_summary;
+                    }
+                }
+            }
+            }
+        }
+    }
+}

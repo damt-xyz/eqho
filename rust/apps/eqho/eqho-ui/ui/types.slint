@@ -4,10 +4,18 @@ export struct ModelCardItem {
     key: string,
     name: string,
     detail: string,
+    size_label: string,
+    scope_label: string,
+    lang_label: string,
+    lang_tooltip: string,
+    tagline: string,
     recommendation: string,
     quality_tier: string,
     is_gpu_model: bool,
     hardware_tooltip: string,
+    hardware_warning: string,
+    source_model: string,
+    source_url: string,
     is_english_only: bool,
     is_selected: bool,
     is_cached: bool,
@@ -25,6 +33,7 @@ export struct QualityOption {
     is_recommended: bool,
     is_cached: bool,
     is_downloading: bool,
+    hardware_warning: string,
 }
 
 export struct HistoryRowItem {
@@ -32,14 +41,31 @@ export struct HistoryRowItem {
     timestamp_text: string,
     meta_text: string,
     text: string,
+    original_text: string,
+    diff_count_label: string,
+    diff_summary: string,
+    audio_path: string,
+    source_file: string,
     paste_failed: bool,
     trash_expiry_text: string,
+}
+
+export struct ExportTargetItem {
+    id: string,
+    name: string,
+    short_label: string,
+    format_label: string,
+    tooltip: string,
+    detail: string,
+    icon: image,
+    has_icon: bool,
 }
 
 export struct LanguageOption {
     code: string,
     label: string,
     flag: image,
+    is_favorite: bool,
 }
 
 export struct OnboardingModelOption {
@@ -51,4 +77,90 @@ export struct OnboardingModelOption {
     is_recommended: bool,
     is_selected: bool,
     is_cached: bool,
+    hardware_warning: string,
+}
+
+export struct LanguageSheetRow {
+    code: string,
+    own_name: string,
+    english_name: string,
+    is_current: bool,
+    is_favorite: bool,
+    spec_warning: string,
+}
+
+export struct ScriptOptionItem {
+    id: string,
+    label: string,
+    selected: bool,
+}
+
+export struct QualityCardItem {
+    quality_id: string,
+    model_key: string,
+    icon_key: string,
+    title: string,
+    description: string,
+    size_label: string,
+    kind: string,
+    error_kind: string,
+    chosen: bool,
+    bottom_text: string,
+    progress: float,
+    indeterminate: bool,
+}
+
+export struct LanguageNoticeState {
+    visible: bool,
+    // Position of the model card this notice is about, so its pointer can aim at it.
+    card_index: int,
+    kind: string,
+    card_name: string,
+    title_prefix: string,
+    title_suffix: string,
+    body1: string,
+    body2: string,
+    action_label: string,
+    action_kind: string,
+    progress: float,
+}
+
+export struct DownloadedModelItem {
+    row_id: string,
+    model_key: string,
+    label: string,
+    shared_note: string,
+    size_label: string,
+    is_in_use: bool,
+    source_credit: string,
+    source_url: string,
+    remove_note: string,
+}
+
+export struct HeaderStatusState {
+    kind: string,
+    progress: float,
+    indeterminate: bool,
+    title: string,
+    detail: string,
+    action_label: string,
+    action_kind: string,
+    spoken_label: string,
+}
+
+// Ready-to-show numbers for one period of the "Your activity" section.
+export struct ActivityFigures {
+    has_data: bool,
+    saved: string,
+    words: string,
+    words_note: string,
+    audio: string,
+    audio_note: string,
+}
+
+export struct ActivityDayItem {
+    label: string,
+    fraction: float,
+    is_today: bool,
+    tooltip: string,
 }

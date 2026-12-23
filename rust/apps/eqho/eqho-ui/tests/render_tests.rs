@@ -1,22 +1,27 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 
 use eqho_core::history::TranscriptEntry;
-use eqho_core::modelpick::HardwareClass;
-use eqho_core::settings::Settings;
+use eqho_core::modelpick::{HardwareClass, HardwareSpecs};
+use eqho_core::settings::{ExportTarget, Settings};
 use eqho_ui::{
-    DashboardWindow, HoverTooltip, Theme, apply_settings_to_window, blur_snapshot,
-    blur_snapshot_strong, build_history_rows, build_model_cards, format_active_driver_display,
-    split_model_cards, ui_window_size_for_scale, ui_zoom_factor, wordmark_image,
+    DashboardWindow, HeaderStatusInput, HoverTooltip, ONBOARDING_DEMO_STILL_MS,
+    SpeechLanguageTabInput, Theme, Tour, apply_settings_to_window, blur_snapshot, blur_snapshot_strong,
+    build_history_rows, build_language_sheet_rows, build_model_cards,
+    build_onboarding_model_options_for_specs, build_transcribe_rows,
+    format_active_driver_display, onboarding_pill_frames, resolve_header_status,
+    resolve_speech_language_tab, split_model_cards, sync_export_targets_with_icons,
+    ui_window_size_for_scale, ui_zoom_factor, wordmark_image,
 };
 use slint::platform::software_renderer::{
     MinimalSoftwareWindow, PremultipliedRgbaColor, RepaintBufferType,
 };
 use slint::platform::{Platform, WindowAdapter};
-use slint::{ComponentHandle, ModelRc, PhysicalSize, Rgba8Pixel, SharedPixelBuffer, VecModel};
+use slint::{ComponentHandle, Model, ModelRc, PhysicalSize, Rgba8Pixel, SharedPixelBuffer, VecModel};
 
 fn maybe_save_png(dump_dir: Option<&PathBuf>, name: &str, rgba: &[u8], width: u32, height: u32) {
     if let Some(dir) = dump_dir {
@@ -101,20 +106,20 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         ..Settings::default()
     };
     apply_settings_to_window(&win, &settings, HardwareClass::Gpu, true);
-    win.set_active_engine_display("whisper.cpp 1.8.4".into());
+    win.set_active_engine_display("whisper.cpp 1.9.6".into());
     win.set_active_driver_display(
         format_active_driver_display("auto", HardwareClass::Gpu, Some("NVIDIA GeForce RTX 3060"), 12)
             .into(),
     );
     win.set_mic_names(ModelRc::new(VecModel::from(vec![
-        "System Default".into(),
+        "System default".into(),
         "Microphone Array (Realtek(R) High Definition Audio)".into(),
     ])));
     eqho_ui::sync_quality_picker_to_window(
         &win,
         "en",
-        "distil-large-v3",
-        &["distil-large-v3", "distil-medium.en", "large-v3-turbo", "tiny"],
+        "large-v3-turbo-q5",
+        &["large-v3-turbo-q5", "parakeet-tdt-v2", "large-v3-turbo", "small-q5"],
         None,
         None,
         0.0,
@@ -122,12 +127,12 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         None,
         eqho_core::modelpick::HardwareSpecs::from_class(HardwareClass::Gpu),
     );
-    // Exercise all model card states simultaneously in the visible 2x2 English grid:
-    // Active (distil-large-v3), Cached/Ready (distil-medium.en), Not downloaded (distil-small.en),
+    // Exercise all model card states simultaneously across the pruned 7-model grid:
+    // Active (large-v3-turbo-q5), Cached/Ready (parakeet-tdt-v2), Not downloaded (moonshine-base.en),
     // and Downloading (small.en-q5).
-    let (en_cards, ml_cards) = split_model_cards(build_model_cards(
-        "distil-large-v3",
-        &["distil-large-v3", "distil-medium.en", "large-v3-turbo", "tiny"],
+    let (gpu_cards, cpu_cards) = split_model_cards(build_model_cards(
+        "large-v3-turbo-q5",
+        &["large-v3-turbo-q5", "parakeet-tdt-v2", "large-v3-turbo", "small-q5"],
         Some("small.en-q5"),
         None,
         0.42,
@@ -136,36 +141,83 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         HardwareClass::Gpu,
         "en",
     ));
-    win.set_english_models(ModelRc::new(VecModel::from(en_cards)));
-    win.set_multilingual_models(ModelRc::new(VecModel::from(ml_cards)));
+    win.set_prefer_cpu_models(false);
+    win.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
+    win.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
+    // Populate the Language tab (Speech 2 cards: Light + High quality, plus grouped Downloaded list)
+    // for Dark & Light visual verification.
+    let gpu_specs = HardwareSpecs::from_class(HardwareClass::Gpu);
+    let no_scripts = BTreeMap::new();
+    let speech_ready = resolve_speech_language_tab(&SpeechLanguageTabInput {
+        language_code: "en",
+        language_scripts: &no_scripts,
+        stored_quality: "high",
+        active_model_key: "medium.en",
+        cached_keys: &["parakeet-110m-en", "medium.en"],
+        downloading_key: None,
+        loading_key: None,
+        download_progress: 0.0,
+        download_detail: "",
+        error_key: None,
+        ready_key: None,
+        free_storage_bytes: Some(50 * 1024 * 1024 * 1024),
+        specs: gpu_specs,
+        engine_backend: "auto",
+        owned_cards: &["en|light".to_owned(), "en|high".to_owned()],
+        recent_languages: &[],
+        dismissed_notice_key: None,
+    });
+    win.set_lang_own_name(speech_ready.own_name.into());
+    win.set_lang_english_name(speech_ready.english_name.into());
+    win.set_language_script_options(ModelRc::new(VecModel::from(speech_ready.script_options)));
+    win.set_general_quality_summary(speech_ready.general_summary_quality.into());
+    win.set_speech_quality_cards(ModelRc::new(VecModel::from(speech_ready.cards)));
+    win.set_speech_notice(speech_ready.notice);
+    win.set_downloaded_speech_items(ModelRc::new(VecModel::from(speech_ready.downloaded)));
+    win.set_language_sheet_rows(ModelRc::new(VecModel::from(build_language_sheet_rows(
+        "en",
+        &["de".to_owned()],
+        "",
+    ))));
 
     let sample_entries = vec![
         TranscriptEntry {
             ts: 1_763_816_500.0,
             text: "Dictation couldn't find an active text box so Eqho kept the full transcript right here in History for one-click copy.".into(),
+            original_text: None,
             lang: "en".into(),
             model: "distil-large-v3".into(),
             duration: 5.2,
             paste_failed: true,
             deleted_at: None,
+            audio_path: None,
+            source_file: None,
         },
         TranscriptEntry {
             ts: 1_763_816_400.0,
-            text: "Hello from Eqho in Rust running offline on Vulkan in under 300 milliseconds.".into(),
+            text: "I'm trying to figure out if the blur works in the text box.".into(),
+            original_text: Some(
+                "Um, I'm trying to, I'm trying to figure out if the blur works in the the text box.".into(),
+            ),
             lang: "en".into(),
-            model: "large-v3-turbo".into(),
-            duration: 3.4,
+            model: "distil-large-v3".into(),
+            duration: 4.6,
             paste_failed: false,
             deleted_at: None,
+            audio_path: Some("rec_demo.wav".into()),
+            source_file: Some("voice_note.m4a".into()),
         },
         TranscriptEntry {
             ts: 1_763_816_100.0,
             text: "Remember to double check disk space on drive E before the final release packaging.".into(),
+            original_text: None,
             lang: "en".into(),
             model: "large-v3-turbo".into(),
             duration: 4.1,
             paste_failed: false,
             deleted_at: None,
+            audio_path: None,
+            source_file: None,
         },
     ];
     win.set_history_rows(ModelRc::new(VecModel::from(build_history_rows(
@@ -230,34 +282,215 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     win.set_tour_active(false);
     win.set_tour_backdrop(slint::Image::default());
 
-    // 2. Models tab (wide dark with smart upward hover tooltip, wide light, narrow dark & narrow light)
+    // 2. Language tab (ready dark & light, downloading ring + gradient notice, narrow)
     win.set_active_tab("models".into());
     win.set_logo_image(dark_logo.clone());
-    let tip_models = win.global::<HoverTooltip>();
-    tip_models.set_text("Recommended for this PC".into());
-    tip_models.set_anchor_x(164.0);
-    tip_models.set_anchor_y(132.0);
-    tip_models.set_anchor_w(20.0);
-    tip_models.set_anchor_h(20.0);
-    tip_models.set_visible(true);
     let models_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
     assert_non_uniform_and_valid_png(&models_dark, 940, 560);
-    maybe_save_png(dump_dir.as_ref(), "03_models_dark_940x560", &models_dark, 940, 560);
-    tip_models.set_visible(false);
-    let models_full_dark = render_dashboard_rgba(&window_adapter, &win, 940, 1280, true);
-    assert_non_uniform_and_valid_png(&models_full_dark, 940, 1280);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "03c_models_full_dark_940x1280",
-        &models_full_dark,
-        940,
-        1280,
-    );
+    maybe_save_png(dump_dir.as_ref(), "03_language_ready_dark_940x560", &models_dark, 940, 560);
 
     win.set_logo_image(light_logo.clone());
     let models_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
     assert_non_uniform_and_valid_png(&models_light, 940, 560);
-    maybe_save_png(dump_dir.as_ref(), "03b_models_light_940x560", &models_light, 940, 560);
+    maybe_save_png(dump_dir.as_ref(), "03b_language_ready_light_940x560", &models_light, 940, 560);
+
+    // Downloading state (German High quality downloading 42% with DownloadRing + 5px gradient NoticeBox)
+    let speech_dl = resolve_speech_language_tab(&SpeechLanguageTabInput {
+        language_code: "de",
+        language_scripts: &no_scripts,
+        stored_quality: "high",
+        active_model_key: "parakeet-110m-en",
+        cached_keys: &["parakeet-110m-en"],
+        downloading_key: Some("large-v3"),
+        loading_key: None,
+        download_progress: 0.42,
+        download_detail: "1.24 GB of 2.9 GB · 24.5 MB/s · ~1m 08s left",
+        error_key: None,
+        ready_key: None,
+        free_storage_bytes: Some(50 * 1024 * 1024 * 1024),
+        specs: gpu_specs,
+        engine_backend: "auto",
+        owned_cards: &["en|light".to_owned()],
+        recent_languages: &[],
+        dismissed_notice_key: None,
+    });
+    win.set_lang_own_name(speech_dl.own_name.into());
+    win.set_lang_english_name(speech_dl.english_name.into());
+    win.set_language_sheet_rows(ModelRc::new(VecModel::from(build_language_sheet_rows(
+        "de",
+        &["de".to_owned()],
+        "",
+    ))));
+    win.set_language_script_options(ModelRc::new(VecModel::from(speech_dl.script_options)));
+    win.set_speech_quality_cards(ModelRc::new(VecModel::from(speech_dl.cards)));
+    win.set_speech_notice(speech_dl.notice);
+    win.set_downloaded_speech_items(ModelRc::new(VecModel::from(speech_dl.downloaded)));
+    win.set_header_status(resolve_header_status(&HeaderStatusInput {
+        has_mic: true,
+        any_model_installed: true,
+        is_dictating: false,
+        transcribing_file: false,
+        downloading_key: Some("large-v3"),
+        download_progress: 0.42,
+        loading_key: None,
+        active_model_key: "parakeet-110m-en",
+        chosen_model_key: "large-v3",
+        download_error_key: None,
+    }));
+    win.set_logo_image(dark_logo.clone());
+    let lang_dl_dark = render_dashboard_rgba(&window_adapter, &win, 940, 620, true);
+    assert_non_uniform_and_valid_png(&lang_dl_dark, 940, 620);
+    maybe_save_png(dump_dir.as_ref(), "03c_language_downloading_dark_940x620", &lang_dl_dark, 940, 620);
+
+    // Header status popup renders: Setup needed (1 of 2) dark + Problem light
+    win.set_header_status(resolve_header_status(&HeaderStatusInput {
+        has_mic: true,
+        any_model_installed: false,
+        is_dictating: false,
+        transcribing_file: false,
+        downloading_key: None,
+        download_progress: 0.0,
+        loading_key: None,
+        active_model_key: "parakeet-tdt-v2",
+        chosen_model_key: "parakeet-tdt-v2",
+        download_error_key: None,
+    }));
+    win.set_status_popup_open(true);
+    win.set_logo_image(dark_logo.clone());
+    let header_setup_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
+    assert_non_uniform_and_valid_png(&header_setup_dark, 940, 560);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "03f_header_setup_popup_dark_940x560",
+        &header_setup_dark,
+        940,
+        560,
+    );
+
+    win.set_header_status(resolve_header_status(&HeaderStatusInput {
+        has_mic: true,
+        any_model_installed: true,
+        is_dictating: false,
+        transcribing_file: false,
+        downloading_key: None,
+        download_progress: 0.0,
+        loading_key: None,
+        active_model_key: "parakeet-tdt-v2",
+        chosen_model_key: "parakeet-tdt-v2",
+        download_error_key: Some("parakeet-tdt-v2"),
+    }));
+    win.set_logo_image(light_logo.clone());
+    let header_problem_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
+    assert_non_uniform_and_valid_png(&header_problem_light, 940, 560);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "03g_header_problem_popup_light_940x560",
+        &header_problem_light,
+        940,
+        560,
+    );
+
+    // Restore Ready header status before clean Macedonian 3-option Script toggle preview
+    win.set_status_popup_open(false);
+    win.set_header_status(resolve_header_status(&HeaderStatusInput {
+        has_mic: true,
+        any_model_installed: true,
+        is_dictating: false,
+        transcribing_file: false,
+        downloading_key: None,
+        download_progress: 0.0,
+        loading_key: None,
+        active_model_key: "buzzasr-macedonian-q5",
+        chosen_model_key: "buzzasr-macedonian-q5",
+        download_error_key: None,
+    }));
+
+    // Multi-script language preview: Macedonian with 3-option Script toggle (`Cyrillic | Latin (sh, ch) | Latin (š, č)`)
+    let mut mk_scripts = BTreeMap::new();
+    mk_scripts.insert("mk".to_owned(), "latin-casual".to_owned());
+    let speech_mk = resolve_speech_language_tab(&SpeechLanguageTabInput {
+        language_code: "mk",
+        language_scripts: &mk_scripts,
+        stored_quality: "high",
+        active_model_key: "buzzasr-macedonian-q5",
+        cached_keys: &["buzzasr-macedonian-q5", "cminja-serbian-q5"],
+        downloading_key: None,
+        loading_key: None,
+        download_progress: 0.0,
+        download_detail: "",
+        error_key: None,
+        ready_key: None,
+        free_storage_bytes: Some(50 * 1024 * 1024 * 1024),
+        specs: gpu_specs,
+        engine_backend: "auto",
+        owned_cards: &["mk|high".to_owned(), "sr|high".to_owned()],
+        recent_languages: &[],
+        dismissed_notice_key: None,
+    });
+    win.set_lang_own_name(speech_mk.own_name.into());
+    win.set_lang_english_name(speech_mk.english_name.into());
+    win.set_language_sheet_rows(ModelRc::new(VecModel::from(build_language_sheet_rows(
+        "mk",
+        &["mk".to_owned(), "en".to_owned()],
+        "",
+    ))));
+    win.set_language_script_options(ModelRc::new(VecModel::from(speech_mk.script_options)));
+    win.set_speech_quality_cards(ModelRc::new(VecModel::from(speech_mk.cards)));
+    win.set_speech_notice(speech_mk.notice);
+    win.set_downloaded_speech_items(ModelRc::new(VecModel::from(speech_mk.downloaded)));
+    win.set_logo_image(dark_logo.clone());
+    let lang_mk_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
+    assert_non_uniform_and_valid_png(&lang_mk_dark, 940, 560);
+    maybe_save_png(dump_dir.as_ref(), "03h_language_mk_script_dark_940x560", &lang_mk_dark, 940, 560);
+    win.set_logo_image(light_logo.clone());
+    let lang_mk_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
+    assert_non_uniform_and_valid_png(&lang_mk_light, 940, 560);
+    maybe_save_png(dump_dir.as_ref(), "03i_language_mk_script_light_940x560", &lang_mk_light, 940, 560);
+
+    // Restore clean English ready state + Ready header status
+    win.set_status_popup_open(false);
+    win.set_language_sheet_rows(ModelRc::new(VecModel::from(build_language_sheet_rows(
+        "en",
+        &["en".to_owned(), "es".to_owned()],
+        "",
+    ))));
+    win.set_header_status(resolve_header_status(&HeaderStatusInput {
+        has_mic: true,
+        any_model_installed: true,
+        is_dictating: false,
+        transcribing_file: false,
+        downloading_key: None,
+        download_progress: 0.0,
+        loading_key: None,
+        active_model_key: "medium.en",
+        chosen_model_key: "medium.en",
+        download_error_key: None,
+    }));
+    let speech_ready_restore = resolve_speech_language_tab(&SpeechLanguageTabInput {
+        language_code: "en",
+        language_scripts: &no_scripts,
+        stored_quality: "high",
+        active_model_key: "medium.en",
+        cached_keys: &["parakeet-110m-en", "medium.en"],
+        downloading_key: None,
+        loading_key: None,
+        download_progress: 0.0,
+        download_detail: "",
+        error_key: None,
+        ready_key: None,
+        free_storage_bytes: Some(50 * 1024 * 1024 * 1024),
+        specs: gpu_specs,
+        engine_backend: "auto",
+        owned_cards: &["en|light".to_owned(), "en|high".to_owned()],
+        recent_languages: &[],
+        dismissed_notice_key: None,
+    });
+    win.set_lang_own_name(speech_ready_restore.own_name.into());
+    win.set_lang_english_name(speech_ready_restore.english_name.into());
+    win.set_language_script_options(ModelRc::new(VecModel::from(speech_ready_restore.script_options)));
+    win.set_speech_quality_cards(ModelRc::new(VecModel::from(speech_ready_restore.cards)));
+    win.set_speech_notice(speech_ready_restore.notice);
+    win.set_downloaded_speech_items(ModelRc::new(VecModel::from(speech_ready_restore.downloaded)));
 
     win.set_logo_image(dark_logo.clone());
     let dark_narrow = render_dashboard_rgba(&window_adapter, &win, 620, 460, true);
@@ -296,17 +529,45 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     );
     win.set_recovery_text("".into());
 
+    // History with side-by-side Original vs cleaned-up Compare view open (dark & light)
+    win.set_compare_ts_key("1763816400.000000".into());
+    win.set_logo_image(dark_logo.clone());
+    let history_pr_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
+    assert_non_uniform_and_valid_png(&history_pr_dark, 940, 560);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "05d_history_compare_dark_940x560",
+        &history_pr_dark,
+        940,
+        560,
+    );
+    win.set_logo_image(light_logo.clone());
+    let history_pr_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
+    assert_non_uniform_and_valid_png(&history_pr_light, 940, 560);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "05e_history_compare_light_940x560",
+        &history_pr_light,
+        940,
+        560,
+    );
+    win.set_compare_ts_key("".into());
+    win.set_expanded_original_ts("".into());
+
     // Trash view dark
     win.set_showing_trash(true);
     win.set_logo_image(dark_logo.clone());
     let trash_entries = vec![TranscriptEntry {
         ts: 1_763_816_000.0,
         text: "Soft-deleted transcript kept safely in Trash until auto-clear.".into(),
+        original_text: None,
         lang: "en".into(),
         model: "distil-large-v3".into(),
         duration: 2.8,
         paste_failed: false,
         deleted_at: Some(1_763_816_100.0),
+        audio_path: None,
+        source_file: None,
     }];
     win.set_history_rows(ModelRc::new(VecModel::from(
         eqho_ui::build_history_rows_with_trash_meta(&trash_entries, 30, 1_763_816_100.0 + 3.0 * 86_400.0),
@@ -343,6 +604,19 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     ));
 
     win.set_settings_open(true);
+    win.set_settings_section("dictation".into());
+    win.set_settings_backdrop(bg_dark_blur.clone());
+    win.set_logo_image(dark_logo.clone());
+    let settings_dictation_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
+    assert_non_uniform_and_valid_png(&settings_dictation_dark, 940, 560);
+    maybe_save_png(
+        dump_dir.as_ref(),
+        "06a_settings_modal_dictation_dark",
+        &settings_dictation_dark,
+        940,
+        560,
+    );
+
     win.set_settings_section("appearance".into());
     win.set_settings_backdrop(bg_dark_blur.clone());
     win.set_logo_image(dark_logo.clone());
@@ -416,8 +690,8 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
 
     win.set_store_build(true);
     win.set_license_state("trial".into());
-    win.set_trial_days_left(14);
-    win.set_trial_days_left_text("14 days left".into());
+    win.set_trial_days_left(1);
+    win.set_trial_days_left_text("38 min left · Resets in 5d".into());
     win.set_settings_section("license".into());
     win.set_settings_backdrop(bg_light_blur);
     win.set_logo_image(light_logo.clone());
@@ -447,90 +721,14 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     win.set_settings_backdrop(slint::Image::default());
     win.set_settings_open(false);
 
-    // 5. Onboarding steps
-    win.set_onboarding_active(true);
-
-    win.set_onboarding_step(1);
-    let onboarding_lang = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_lang, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "07_onboarding_step2_lang_flags",
-        &onboarding_lang,
-        940,
-        560,
-    );
-
-    win.set_onboarding_step(2);
-    win.set_onboarding_mic_level(0.55);
-    win.set_onboarding_mic_status(
-        "2 microphones detected. Plugged in a new one? Click Refresh devices.".into(),
-    );
-    let onboarding_mic = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_mic, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "08_onboarding_step3_mic_refresh",
-        &onboarding_mic,
-        940,
-        560,
-    );
-
-    win.set_onboarding_step(3);
-    let onboarding_model = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_model, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "09_onboarding_step4_models_link",
-        &onboarding_model,
-        940,
-        560,
-    );
-
-    win.set_onboarding_step(4);
-    win.set_onboarding_duck_mute(true);
-    win.set_bg_download_active(true);
-    win.set_bg_download_model("Distil Large v3".into());
-    win.set_bg_download_progress(0.42);
-    win.set_bg_download_pct(42);
-    win.set_bg_download_detail(
-        "Downloading 42% · 640 MB / 1.51 GB · 12.4 MB/s · ~1m 08s left".into(),
-    );
-    let onboarding_sound = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_sound, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "10_onboarding_step5_checked_sound",
-        &onboarding_sound,
-        940,
-        560,
-    );
-
-    win.set_onboarding_step(5);
-    win.set_bg_download_active(false);
-    win.set_bg_download_done(true);
-    win.set_bg_download_detail("Ready".into());
-    win.set_onboarding_model_ready(true);
-    win.set_onboarding_model_cached(true);
-    win.set_onboarding_hotkey_ok(true);
-    let onboarding_try = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
-    assert_non_uniform_and_valid_png(&onboarding_try, 940, 560);
-    maybe_save_png(
-        dump_dir.as_ref(),
-        "11_onboarding_step6_checklist",
-        &onboarding_try,
-        940,
-        560,
-    );
-
     // 6. Microsoft Store trial states
     win.set_onboarding_active(false);
     win.set_active_tab("general".into());
     win.set_logo_image(dark_logo.clone());
     win.set_store_build(true);
     win.set_license_state("trial".into());
-    win.set_trial_days_left(12);
-    win.set_trial_days_left_text("12 days left in your trial".into());
+    win.set_trial_days_left(1);
+    win.set_trial_days_left_text("38 min left · Resets in 5d".into());
     let store_trial_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
     assert_non_uniform_and_valid_png(&store_trial_dark, 940, 560);
     maybe_save_png(
@@ -543,7 +741,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
 
     win.set_logo_image(light_logo);
     win.set_trial_days_left(1);
-    win.set_trial_days_left_text("1 day left in your trial".into());
+    win.set_trial_days_left_text("5 min left · Resets in 2d".into());
     let store_trial_last_light = render_dashboard_rgba(&window_adapter, &win, 940, 560, false);
     assert_non_uniform_and_valid_png(&store_trial_last_light, 940, 560);
     maybe_save_png(
@@ -597,6 +795,19 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             wu,
             hu,
         );
+        if tag == "150" || tag == "200" {
+            win.set_active_tab("models".into());
+            let tab_frame = render_dashboard_rgba(&window_adapter, &win, wu, hu, true);
+            assert_non_uniform_and_valid_png(&tab_frame, wu, hu);
+            maybe_save_png(
+                dump_dir.as_ref(),
+                &format!("17_zoom_{tag}_language_dark_{wu}x{hu}"),
+                &tab_frame,
+                wu,
+                hu,
+            );
+            win.set_active_tab("general".into());
+        }
         if tag == "175" || tag == "200" {
             win.set_settings_open(true);
             win.set_settings_section("overlay".into());
@@ -647,5 +858,310 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         }
         assert_non_uniform_and_valid_png(&rgba, pill_w, pill_h);
         maybe_save_png(dump_dir.as_ref(), name, &rgba, pill_w, pill_h);
+    }
+
+    // 8. Dedicated Audio tab check + 2x HiDPI Store presentation captures (when EQHO_DUMP_SCREENSHOTS is set).
+    let store_entries = vec![
+        TranscriptEntry {
+            ts: 1_765_780_400.0,
+            text: "Action items from today's product review: finalize the 32 offline languages, test the quiet microphones, and ship the new Audio tab.".into(),
+            original_text: Some(
+                "Action items from today's product review: uh, finalize the the 32 offline languages, test the quiet microphones, and ship the new Audio tab.".into(),
+            ),
+            lang: "en".into(),
+            model: "large-v3".into(),
+            duration: 868.0,
+            paste_failed: false,
+            deleted_at: None,
+            audio_path: Some("rec_meeting.wav".into()),
+            source_file: Some("team_meeting.m4a".into()),
+        },
+        TranscriptEntry {
+            ts: 1_765_778_200.0,
+            text: "Having speech recognition run locally on the laptop makes a huge difference when drafting confidential client notes.".into(),
+            original_text: None,
+            lang: "en".into(),
+            model: "parakeet-tdt-v2".into(),
+            duration: 372.0,
+            paste_failed: false,
+            deleted_at: None,
+            audio_path: Some("rec_interview.wav".into()),
+            source_file: Some("client_interview.mp3".into()),
+        },
+        TranscriptEntry {
+            ts: 1_765_775_900.0,
+            text: "Please send the updated quarterly roadmap before 4 PM and include the offline benchmark summary.".into(),
+            original_text: Some(
+                "Please send the updated quarterly roadmap before 3 PM, no, 4 PM and um include the offline benchmark summary.".into(),
+            ),
+            lang: "en".into(),
+            model: "large-v3-turbo-q5".into(),
+            duration: 6.4,
+            paste_failed: false,
+            deleted_at: None,
+            audio_path: None,
+            source_file: None,
+        },
+    ];
+    win.set_transcribe_language_options(ModelRc::new(VecModel::from(vec![
+        "Auto-detect".into(),
+        "English".into(),
+        "Spanish".into(),
+    ])));
+    win.set_transcribe_language_index(1);
+    win.set_transcribe_model_options(ModelRc::new(VecModel::from(vec![
+        "Light".into(),
+        "High quality".into(),
+    ])));
+    win.set_transcribe_model_index(1);
+    win.set_transcribe_language_hint("".into());
+    win.set_transcribe_rows(ModelRc::new(VecModel::from(build_transcribe_rows(
+        &store_entries,
+        "",
+        false,
+    ))));
+    // Open side-by-side Compare on the cleaned-up Audio transcript so we visually verify both texts + changes strip
+    win.set_compare_ts_key("1765780400.000000".into());
+    let mut store_settings = settings.clone();
+    store_settings.export_targets = vec![
+        ExportTarget {
+            id: "fmt-md".into(),
+            name: "Markdown".into(),
+            format: "md".into(),
+            app_path: String::new(),
+        },
+        ExportTarget {
+            id: "fmt-txt".into(),
+            name: "Text".into(),
+            format: "txt".into(),
+            app_path: String::new(),
+        },
+    ];
+    sync_export_targets_with_icons(&win, &store_settings, None, |_| None);
+    win.set_active_tab("transcribe".into());
+    win.set_logo_image(wordmark_image(true));
+    let audio_dark = render_dashboard_rgba(&window_adapter, &win, 940, 620, true);
+    assert_non_uniform_and_valid_png(&audio_dark, 940, 620);
+    maybe_save_png(dump_dir.as_ref(), "06_audio_dark_940x620", &audio_dark, 940, 620);
+
+    win.set_logo_image(wordmark_image(false));
+    let audio_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
+    assert_non_uniform_and_valid_png(&audio_light, 940, 620);
+    maybe_save_png(dump_dir.as_ref(), "06b_audio_light_940x620", &audio_light, 940, 620);
+
+    if dump_dir.is_some() {
+        window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
+            scale_factor: 2.0,
+        });
+        win.set_logo_image(wordmark_image(true));
+        win.set_tour_active(false);
+        win.set_settings_open(false);
+        win.set_recovery_text("".into());
+        win.set_showing_trash(false);
+        win.set_expanded_original_ts("".into());
+        win.set_compare_ts_key("".into());
+        win.global::<HoverTooltip>().set_visible(false);
+
+        // 2x HiDPI Audio tab
+        win.set_active_tab("transcribe".into());
+        let audio_2x = render_dashboard_rgba(&window_adapter, &win, 1880, 1120, true);
+        maybe_save_png(dump_dir.as_ref(), "store_audio_dark_2x", &audio_2x, 1880, 1120);
+
+        // 2x HiDPI Clean Language tab (English, Light + High quality cards, clean grouped Downloaded list)
+        let store_lang = resolve_speech_language_tab(&SpeechLanguageTabInput {
+            language_code: "en",
+            language_scripts: &no_scripts,
+            stored_quality: "high",
+            active_model_key: "medium.en",
+            cached_keys: &["parakeet-110m-en", "medium.en"],
+            downloading_key: None,
+            loading_key: None,
+            download_progress: 0.0,
+            download_detail: "",
+            error_key: None,
+            ready_key: None,
+            free_storage_bytes: Some(50 * 1024 * 1024 * 1024),
+            specs: gpu_specs,
+            engine_backend: "auto",
+            owned_cards: &["en|light".to_owned(), "en|high".to_owned()],
+            recent_languages: &[],
+            dismissed_notice_key: None,
+        });
+        win.set_lang_own_name(store_lang.own_name.into());
+        win.set_lang_english_name(store_lang.english_name.into());
+        win.set_language_script_options(ModelRc::new(VecModel::from(store_lang.script_options)));
+        win.set_general_quality_summary(store_lang.general_summary_quality.into());
+        win.set_speech_quality_cards(ModelRc::new(VecModel::from(store_lang.cards)));
+        win.set_speech_notice(store_lang.notice);
+        win.set_downloaded_speech_items(ModelRc::new(VecModel::from(store_lang.downloaded)));
+        win.set_model_category_index(0);
+        win.set_active_tab("models".into());
+        let models_2x = render_dashboard_rgba(&window_adapter, &win, 1880, 1120, true);
+        maybe_save_png(dump_dir.as_ref(), "store_models_dark_2x", &models_2x, 1880, 1120);
+
+        // 2x HiDPI Clean History tab (with Cleaned up | Original toggle & clean export cluster)
+        win.set_history_rows(ModelRc::new(VecModel::from(build_history_rows(
+            &store_entries,
+        ))));
+        win.set_active_tab("history".into());
+        let history_2x = render_dashboard_rgba(&window_adapter, &win, 1880, 1120, true);
+        maybe_save_png(dump_dir.as_ref(), "store_history_dark_2x", &history_2x, 1880, 1120);
+
+        // 2x HiDPI Clean General tab
+        win.set_active_tab("general".into());
+        let general_2x = render_dashboard_rgba(&window_adapter, &win, 1880, 1120, true);
+        maybe_save_png(dump_dir.as_ref(), "store_general_dark_2x", &general_2x, 1880, 1120);
+
+        window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
+            scale_factor: 1.0,
+        });
+    }
+}
+
+#[test]
+fn onboarding_pages_render_in_both_themes_and_sizes() {
+    let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    let settings = Settings::default();
+    apply_settings_to_window(&win, &settings, HardwareClass::Gpu, true);
+    win.show().unwrap();
+    win.set_onboarding_active(true);
+    win.set_telemetry_available(true);
+    win.set_logo_image(wordmark_image(true));
+
+    let shot = |name: &str, width: u32, height: u32, dark: bool| {
+        // First frame starts the 180 ms transitions, the second one shows where they end.
+        let _ = render_dashboard_rgba(&window_adapter, &win, width, height, dark);
+        std::thread::sleep(std::time::Duration::from_millis(200));
+        slint::platform::update_timers_and_animations();
+        let rgba = render_dashboard_rgba(&window_adapter, &win, width, height, dark);
+        assert_non_uniform_and_valid_png(&rgba, width, height);
+        maybe_save_png(dump_dir.as_ref(), name, &rgba, width, height);
+    };
+
+    win.set_onboarding_pill_frames(ModelRc::new(VecModel::from(
+        onboarding_pill_frames(0.0)
+            .into_iter()
+            .map(slint::Image::from_rgba8_premultiplied)
+            .collect::<Vec<_>>(),
+    )));
+    for (scene, still_ms, name) in [
+        (0, 1_000.0, "ob0_dictate_1_press_dark"),
+        (0, ONBOARDING_DEMO_STILL_MS, "ob0_dictate_2_speak_dark"),
+        (0, 7_000.0, "ob0_dictate_3_done_dark"),
+        (1, 2_000.0, "ob0_audio_1_running_dark"),
+        (1, 6_000.0, "ob0_audio_2_done_dark"),
+        (2, 1_800.0, "ob0_clean_1_said_dark"),
+        (2, 6_000.0, "ob0_clean_2_fixed_dark"),
+    ] {
+        win.set_onboarding_demo_scene(scene);
+        win.set_onboarding_demo_still_ms(still_ms);
+        shot(name, 940, 600, true);
+    }
+    win.set_onboarding_demo_scene(0);
+    win.set_onboarding_demo_still_ms(ONBOARDING_DEMO_STILL_MS);
+    shot("ob0_how_light", 940, 600, false);
+    shot("ob0_how_small_window_dark", 600, 420, true);
+
+    win.set_onboarding_step(1);
+    win.set_onboarding_mic_level(0.7);
+    win.set_onboarding_mic_status("2 microphones found".into());
+    shot("ob1_mic_dark", 940, 600, true);
+    win.set_onboarding_mic_error("Windows is blocking the microphone. Turn on microphone access for desktop apps.".into());
+    shot("ob1_mic_blocked_light", 940, 600, false);
+    win.set_onboarding_mic_error("".into());
+
+    win.set_onboarding_step(2);
+    win.set_language_sheet_rows(ModelRc::new(VecModel::from(build_language_sheet_rows(
+        "en",
+        &["en".to_owned(), "de".to_owned()],
+        "",
+    ))));
+    shot("ob2_model_dark", 940, 600, true);
+    win.set_bg_download_active(true);
+    win.set_onboarding_model_downloading(true);
+    win.set_bg_download_progress(0.42);
+    win.set_bg_download_pct(42);
+    shot("ob2_model_downloading_light", 940, 600, false);
+
+    // Polish has a single model on computers without a graphics card.
+    let options = |lang: &str| {
+        ModelRc::new(VecModel::from(build_onboarding_model_options_for_specs(
+            HardwareSpecs::from_class(HardwareClass::Cpu),
+            lang,
+            "",
+            &[],
+        )))
+    };
+    win.set_onboarding_model_options(options("pl"));
+    shot("ob2_model_single_choice_dark", 940, 600, true);
+    win.set_onboarding_model_options(options("en"));
+
+    shot("ob2_model_small_window_dark", 600, 420, true);
+
+    win.set_onboarding_step(3);
+    shot("ob3_try_downloading_dark", 940, 600, true);
+    win.set_bg_download_active(false);
+    win.set_onboarding_model_downloading(false);
+    win.set_onboarding_model_cached(true);
+    shot("ob3_try_ready_dark", 940, 600, true);
+    win.set_onboarding_try_text("Thanks, the report looks good. I'll send the final numbers by three.".into());
+    shot("ob3_try_done_light", 940, 600, false);
+
+    win.set_onboarding_step(4);
+    shot("ob4_stats_dark", 940, 600, true);
+    shot("ob4_stats_small_window_light", 600, 420, false);
+
+    win.global::<Theme>().set_scale(ui_zoom_factor(1.5));
+    win.set_onboarding_step(0);
+    shot("ob0_how_zoom150_dark", 940, 600, true);
+    win.set_onboarding_step(2);
+    shot("ob2_model_zoom150_dark", 940, 600, true);
+}
+
+#[test]
+fn interactive_guide_highlights_every_step() {
+    let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    apply_settings_to_window(&win, &Settings::default(), HardwareClass::Gpu, true);
+    win.set_onboarding_active(false);
+    win.set_logo_image(wordmark_image(true));
+    win.show().unwrap();
+
+    let steps: Vec<_> = win.global::<Tour>().get_steps().iter().collect();
+    for (width, height) in [(940, 600), (640, 480)] {
+        for (index, step) in steps.iter().enumerate() {
+            let tag = format!("guide_{width}_{index}_{}", step.target);
+            win.set_tour_active(false);
+            win.set_tour_step(index as i32);
+            if !step.tab.is_empty() {
+                win.set_active_tab(step.tab.clone());
+            }
+            let _ = render_dashboard_rgba(&window_adapter, &win, width, height, true);
+            let reported = win.global::<Tour>().get_reported();
+            win.set_tour_active(true);
+            // The ring reports its place shortly after the first layout, then the tab scrolls.
+            for _ in 0..4 {
+                let _ = render_dashboard_rgba(&window_adapter, &win, width, height, true);
+                std::thread::sleep(std::time::Duration::from_millis(5));
+                slint::platform::update_timers_and_animations();
+            }
+            let tour = win.global::<Tour>();
+            assert!(tour.get_reported() > reported, "{tag}: no section shows the ring");
+            assert!(tour.get_target_height() > 0.0, "{tag}: the section is empty");
+            let rgba = render_dashboard_rgba(&window_adapter, &win, width, height, true);
+            assert_non_uniform_and_valid_png(&rgba, width, height);
+            maybe_save_png(dump_dir.as_ref(), &tag, &rgba, width, height);
+        }
     }
 }

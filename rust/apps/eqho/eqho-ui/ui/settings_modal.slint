@@ -1,6 +1,7 @@
 // Centered Settings Modal Popup with Left Phosphor Icon-Tab Sidebar (modeled on GatherOS 04-settings.png).
 import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, CloseButton, CompactRow, Dropdown, LinkButton, Slider, TabList, Toggle } from "@damt-ui/kit.slint";
+import { ActivityFigures } from "types.slint";
 import { ScrollArea, StackedSettingRow, ThemedTextEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
@@ -263,10 +264,10 @@ export component SettingsModal inherits Rectangle {
     in-out property <int> theme-mode-index: 1;
     in-out property <int> ui-scale-index: 1;
 
-    in-out property <bool> remove-fillers: false;
     in-out property <bool> voice-commands: false;
     in-out property <string> replacements-text: "";
     in-out property <string> replacements-status: "";
+    in-out property <int> paste-mode-index: 0;
     in-out property <string> paste-rules-text: "";
     in-out property <string> paste-rules-status: "";
 
@@ -274,9 +275,14 @@ export component SettingsModal inherits Rectangle {
     in-out property <int> engine-backend-index: 0;
     in-out property <int> volume-duck-index: 0;
     in-out property <int> history-trash-days-index: 2;
+    in property <ActivityFigures> activity-total;
+    property <bool> confirm-activity-reset: false;
+    callback reset-activity();
     in-out property <bool> start-with-windows: false;
     in property <string> autostart-label: "Start at login";
+    in property <bool> telemetry-available: false;
     in-out property <bool> analytics-enabled: false;
+    in-out property <int> crash-reports-index: 0;
     in property <string> model-dir-display: "";
 
     in-out property <bool> overlay-preview-active: true;
@@ -299,13 +305,13 @@ export component SettingsModal inherits Rectangle {
     in-out property <string> overlay-active-preset: "default";
     in-out property <string> overlay-preset-status: "";
 
-    in property <string> app-version: "0.9.5";
-    in property <string> active-engine-display: "whisper.cpp 1.8.4";
+    in property <string> app-version: "0.10.0";
+    in property <string> active-engine-display: "whisper.cpp 1.9.6";
     in property <string> active-driver-display: "Vulkan";
     in property <bool> store-build: false;
     in property <string> license-state: "unknown";
     in property <string> trial-days-left-text: "";
-    in property <string> buy-label: "Buy Eqho";
+    in property <string> buy-label: "Unlock Unlimited";
     in property <string> made-with-slint-label: "Made with Slint";
 
     callback close-requested();
@@ -313,9 +319,9 @@ export component SettingsModal inherits Rectangle {
     callback overlay-preview-toggled(bool);
     callback theme-mode-changed(int);
     callback ui-scale-changed(int);
-    callback remove-fillers-toggled(bool);
     callback voice-commands-toggled(bool);
     callback save-replacements(string);
+    callback paste-mode-changed(int);
     callback save-paste-rules(string);
     callback engine-backend-changed(int);
     callback volume-duck-selected(int);
@@ -324,6 +330,7 @@ export component SettingsModal inherits Rectangle {
     callback open-model-folder();
     callback start-with-windows-toggled(bool);
     callback analytics-enabled-toggled(bool);
+    callback crash-reports-changed(int);
     callback overlay-enabled-toggled(bool);
     callback overlay-show-text-toggled(bool);
     callback overlay-show-level-toggled(bool);
@@ -351,7 +358,7 @@ export component SettingsModal inherits Rectangle {
         : root.active-section == "dictation" ? "Dictation"
         : root.active-section == "overlay" ? "Overlay"
         : root.active-section == "system" ? "System"
-        : root.active-section == "data" ? "Data & Storage"
+        : root.active-section == "data" ? "Data and storage"
         : root.active-section == "license" ? "License"
         : "About";
 
@@ -477,7 +484,7 @@ export component SettingsModal inherits Rectangle {
                     }
                     ModalSidebarItem {
                         glyph: Icons.database;
-                        label: "Data & Storage";
+                        label: "Data and storage";
                         selected: root.active-section == "data";
                         clicked => {
                             root.active-section = "data";
@@ -581,12 +588,12 @@ export component SettingsModal inherits Rectangle {
                             }
                             Rectangle { height: 1px; background: Theme.border-subtle; }
                             StackedSettingRow {
-                                label: "UI Zoom";
+                                label: "UI zoom";
                                 help: "Scale the dashboard interface";
                                 TabList {
                                     items: ["100%", "125%", "150%", "175%", "200%"];
                                     selected <=> root.ui-scale-index;
-                                    accessible-name: "UI Zoom";
+                                    accessible-name: "UI zoom";
                                     picked(i) => { root.ui-scale-changed(i); }
                                 }
                             }
@@ -598,21 +605,11 @@ export component SettingsModal inherits Rectangle {
 
                             SettingsGroup {
                                 CompactRow {
-                                    label: "Remove Filler Words";
-                                    help: "\"um\", \"uh\", \"er\" (needs auto-format)";
-                                    Toggle {
-                                        checked <=> root.remove-fillers;
-                                        accessible-name: "Remove Filler Words";
-                                        toggled(v) => { root.remove-fillers-toggled(v); }
-                                    }
-                                }
-                                Rectangle { height: 1px; background: Theme.border-subtle; }
-                                CompactRow {
-                                    label: "Voice Commands";
+                                    label: "Voice commands";
                                     help: "\"new line\", \"period\", \"delete that\"";
                                     Toggle {
                                         checked <=> root.voice-commands;
-                                        accessible-name: "Voice Commands";
+                                        accessible-name: "Voice commands";
                                         toggled(v) => { root.voice-commands-toggled(v); }
                                     }
                                 }
@@ -620,7 +617,7 @@ export component SettingsModal inherits Rectangle {
 
                             SettingsGroup {
                                 StackedSettingRow {
-                                    label: "Text Replacements";
+                                    label: "Text replacements";
                                     help: "One rule per line: spoken => written";
                                     ThemedTextEdit {
                                         height: 76px;
@@ -647,7 +644,18 @@ export component SettingsModal inherits Rectangle {
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
                                 StackedSettingRow {
-                                    label: "Per-App Paste Rules";
+                                    label: "Paste mode";
+                                    help: "Clipboard (Ctrl+V) is fastest. Use Simulate typing only for apps that block Ctrl+V.";
+                                    TabList {
+                                        items: ["Clipboard (Ctrl+V)", "Simulate typing"];
+                                        selected <=> root.paste-mode-index;
+                                        accessible-name: "Paste mode";
+                                        picked(i) => { root.paste-mode-changed(i); }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                StackedSettingRow {
+                                    label: "Per-app paste rules";
                                     help: "One rule per line: app_name = typing (or = clipboard)";
                                     ThemedTextEdit {
                                         height: 76px;
@@ -683,34 +691,34 @@ export component SettingsModal inherits Rectangle {
                             SettingsGroup {
                                 title: "PLACEMENT";
                                 CompactRow {
-                                    label: "Show Overlay";
+                                    label: "Show overlay";
                                     help: "Show floating pill while dictating";
                                     Toggle {
                                         checked <=> root.overlay-enabled;
-                                        accessible-name: "Show Overlay";
+                                        accessible-name: "Show overlay";
                                         toggled(v) => { root.overlay-enabled-toggled(v); }
                                     }
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
                                 StackedSettingRow {
-                                    label: "Display Monitor";
+                                    label: "Display monitor";
                                     help: "Which screen shows the dictation overlay";
                                     Dropdown {
                                         model: ["Follow active window", "Follow mouse cursor", "Primary monitor"];
                                         current-index <=> root.overlay-monitor-index;
                                         window-height: root.window-height;
-                                        accessible-name: "Display Monitor";
+                                        accessible-name: "Display monitor";
                                         selected(i) => { root.overlay-monitor-selected(i); }
                                     }
                                 }
                                 StackedSettingRow {
-                                    label: "Screen Position";
+                                    label: "Screen position";
                                     help: "Where the overlay appears";
                                     Dropdown {
-                                        model: ["Bottom Center", "Top Center", "Top Left", "Top Right", "Bottom Left", "Bottom Right"];
+                                        model: ["Bottom center", "Top center", "Top left", "Top right", "Bottom left", "Bottom right"];
                                         current-index <=> root.overlay-position-index;
                                         window-height: root.window-height;
-                                        accessible-name: "Screen Position";
+                                        accessible-name: "Screen position";
                                         selected(i) => { root.overlay-position-selected(i); }
                                     }
                                 }
@@ -722,11 +730,11 @@ export component SettingsModal inherits Rectangle {
                                 status-text: root.overlay-preset-status;
 
                                 CompactRow {
-                                    label: "Live Preview on Screen";
+                                    label: "Live preview on screen";
                                     help: "Show the real floating pill and text box live while tuning the controls below";
                                     Toggle {
                                         checked <=> root.overlay-preview-active;
-                                        accessible-name: "Live Preview on Screen";
+                                        accessible-name: "Live preview on screen";
                                         toggled(v) => { root.overlay-preview-toggled(v); }
                                     }
                                 }
@@ -783,13 +791,13 @@ export component SettingsModal inherits Rectangle {
                                     alignment: space-between;
                                     PresetActionButton {
                                         glyph: Icons.floppy-disk;
-                                        text: "Save as My Preset";
+                                        text: "Save as my preset";
                                         accented: true;
                                         clicked => { root.overlay-save-custom-preset(); }
                                     }
                                     PresetActionButton {
                                         glyph: Icons.reset;
-                                        text: "Reset to Default";
+                                        text: "Reset to default";
                                         accented: false;
                                         clicked => { root.overlay-reset-defaults(); }
                                     }
@@ -798,12 +806,12 @@ export component SettingsModal inherits Rectangle {
                                     spacing: Theme.space-8;
                                     Rectangle { height: 1px; background: Theme.border-subtle; }
                                     StackedSettingRow {
-                                        label: "Subtitle Style";
+                                        label: "Subtitle style";
                                         help: "Choose how live subtitles stand out over any app or video";
                                         TabList {
                                             items: ["Outline", "Caption Box", "Drop Shadow"];
                                             selected <=> root.overlay-subtitle-style-index;
-                                            accessible-name: "Subtitle Style";
+                                            accessible-name: "Subtitle style";
                                             picked(i) => { root.overlay-subtitle-style-changed(i); }
                                         }
                                     }
@@ -813,17 +821,17 @@ export component SettingsModal inherits Rectangle {
                             SettingsGroup {
                                 title: "TEXT BOX";
                                 CompactRow {
-                                    label: "Live Text Preview";
+                                    label: "Live text preview";
                                     help: "Show the live transcript box next to the pill (real-time on GPU)";
                                     Toggle {
                                         checked <=> root.overlay-show-text;
-                                        accessible-name: "Live Text Preview";
+                                        accessible-name: "Live text preview";
                                         toggled(v) => { root.overlay-show-text-toggled(v); }
                                     }
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
                                 Slider {
-                                    label: "Text Box See-Through";
+                                    label: "Text box see-through";
                                     value-text: root.overlay-panel-see-through-pct + "%";
                                     value <=> root.overlay-panel-see-through-pct;
                                     minimum: 0;
@@ -832,7 +840,7 @@ export component SettingsModal inherits Rectangle {
                                     edited(v) => { root.overlay-panel-see-through-changed(v); }
                                 }
                                 Slider {
-                                    label: "Text Box Blur";
+                                    label: "Text box blur";
                                     value-text: root.overlay-panel-blur-pct == 0 ? "Off" : (root.overlay-panel-blur-pct + "%");
                                     value <=> root.overlay-panel-blur-pct;
                                     minimum: 0;
@@ -842,7 +850,7 @@ export component SettingsModal inherits Rectangle {
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
                                 Slider {
-                                    label: "Text Size";
+                                    label: "Text size";
                                     value-text: root.overlay-font-size + "px";
                                     value <=> root.overlay-font-size;
                                     minimum: 10;
@@ -851,23 +859,23 @@ export component SettingsModal inherits Rectangle {
                                     edited(v) => { root.overlay-font-size-changed(v); }
                                 }
                                 StackedSettingRow {
-                                    label: "Text Font";
+                                    label: "Text font";
                                     help: "Font family used in the floating text box";
                                     Dropdown {
                                         model: ["Segoe UI", "Bahnschrift", "Arial", "Verdana", "Georgia", "Consolas"];
                                         current-index <=> root.overlay-font-family-index;
                                         window-height: root.window-height;
-                                        accessible-name: "Text Font";
+                                        accessible-name: "Text font";
                                         selected(i) => { root.overlay-font-family-selected(i); }
                                     }
                                 }
                                 StackedSettingRow {
-                                    label: "Text Style";
+                                    label: "Text style";
                                     help: "Weight and slant of the overlay text";
                                     TabList {
                                         items: ["Regular", "Bold", "Italic", "Bold Italic"];
                                         selected <=> root.overlay-font-style-index;
-                                        accessible-name: "Text Style";
+                                        accessible-name: "Text style";
                                         picked(i) => { root.overlay-font-style-changed(i); }
                                     }
                                 }
@@ -876,37 +884,37 @@ export component SettingsModal inherits Rectangle {
                             SettingsGroup {
                                 title: "PILL";
                                 CompactRow {
-                                    label: "Audio Level Indicator";
+                                    label: "Audio level indicator";
                                     help: "Voice-reactive motion inside the pill";
                                     Toggle {
                                         checked <=> root.overlay-show-level;
-                                        accessible-name: "Audio Level Indicator";
+                                        accessible-name: "Audio level indicator";
                                         toggled(v) => { root.overlay-show-level-toggled(v); }
                                     }
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
                                 CompactRow {
-                                    label: "Show Pill Controls";
+                                    label: "Show pill controls";
                                     help: "Hover the pill for cancel, language, and Batch/Live controls";
                                     Toggle {
                                         checked <=> root.overlay-controls-enabled;
-                                        accessible-name: "Show Pill Controls";
+                                        accessible-name: "Show pill controls";
                                         toggled(v) => { root.overlay-controls-enabled-toggled(v); }
                                     }
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
                                 CompactRow {
-                                    label: "Pin Pill Controls Open";
+                                    label: "Pin pill controls open";
                                     help: "Keep the control bar visible below the pill without hovering";
                                     Toggle {
                                         checked <=> root.overlay-controls-pinned;
-                                        accessible-name: "Pin Pill Controls Open";
+                                        accessible-name: "Pin pill controls open";
                                         toggled(v) => { root.overlay-controls-pinned-toggled(v); }
                                     }
                                 }
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
                                 Slider {
-                                    label: "Pill Size";
+                                    label: "Pill size";
                                     value-text: root.overlay-pill-scale-pct + "%";
                                     value <=> root.overlay-pill-scale-pct;
                                     minimum: 60;
@@ -915,7 +923,7 @@ export component SettingsModal inherits Rectangle {
                                     edited(v) => { root.overlay-pill-scale-changed(v); }
                                 }
                                 Slider {
-                                    label: "Pill See-Through";
+                                    label: "Pill see-through";
                                     value-text: root.overlay-see-through-pct + "%";
                                     value <=> root.overlay-see-through-pct;
                                     minimum: 0;
@@ -932,12 +940,12 @@ export component SettingsModal inherits Rectangle {
 
                             SettingsGroup {
                                 StackedSettingRow {
-                                    label: "Inference Engine";
+                                    label: "Inference engine";
                                     help: root.hardware-summary;
                                     TabList {
                                         items: ["Auto", "GPU", "CPU"];
                                         selected <=> root.engine-backend-index;
-                                        accessible-name: "Inference Engine";
+                                        accessible-name: "Inference engine";
                                         picked(i) => { root.engine-backend-changed(i); }
                                     }
                                 }
@@ -945,13 +953,13 @@ export component SettingsModal inherits Rectangle {
 
                             SettingsGroup {
                                 StackedSettingRow {
-                                    label: "Volume While Speaking";
+                                    label: "Volume while speaking";
                                     help: "Lower system audio automatically during dictation";
                                     Dropdown {
                                         model: ["Off", "50%", "25%", "10%", "Mute"];
                                         current-index <=> root.volume-duck-index;
                                         window-height: root.window-height;
-                                        accessible-name: "Volume While Speaking";
+                                        accessible-name: "Volume while speaking";
                                         selected(i) => { root.volume-duck-selected(i); }
                                     }
                                 }
@@ -974,13 +982,13 @@ export component SettingsModal inherits Rectangle {
 
                             SettingsGroup {
                                 StackedSettingRow {
-                                    label: "Keep Deleted History For";
+                                    label: "Keep deleted history for";
                                     help: "How long deleted transcripts stay in Recently Deleted before permanent removal";
                                     Dropdown {
                                         model: ["7 days", "14 days", "30 days", "90 days", "Never"];
                                         current-index <=> root.history-trash-days-index;
                                         window-height: root.window-height;
-                                        accessible-name: "Keep Deleted History For";
+                                        accessible-name: "Keep deleted history for";
                                         selected(i) => { root.history-trash-days-selected(i); }
                                     }
                                     HorizontalLayout {
@@ -990,6 +998,30 @@ export component SettingsModal inherits Rectangle {
                                             font-size: Theme.font-size-sm;
                                             padding-y: 2px;
                                             clicked => { root.open-trash(); }
+                                        }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                CompactRow {
+                                    label: "Your activity";
+                                    help: "Words, audio and time saved, counted on this PC only";
+                                    HorizontalLayout {
+                                        spacing: 6px * Theme.scale;
+                                        if root.confirm-activity-reset : Button {
+                                            text: "Cancel";
+                                            kind: ButtonKind.text;
+                                            clicked => { root.confirm-activity-reset = false; }
+                                        }
+                                        Button {
+                                            text: root.confirm-activity-reset ? "Set to zero" : "Reset";
+                                            kind: ButtonKind.outline;
+                                            enabled: root.activity-total.has_data;
+                                            clicked => {
+                                                if (root.confirm-activity-reset) {
+                                                    root.reset-activity();
+                                                }
+                                                root.confirm-activity-reset = !root.confirm-activity-reset;
+                                            }
                                         }
                                     }
                                 }
@@ -1003,7 +1035,7 @@ export component SettingsModal inherits Rectangle {
                                         horizontal-stretch: 1;
                                         spacing: 2px;
                                         Text {
-                                            text: "Offline Model Storage";
+                                            text: "Offline model storage";
                                             font-size: Theme.font-size-base;
                                             font-weight: 500;
                                             color: Theme.text;
@@ -1019,28 +1051,58 @@ export component SettingsModal inherits Rectangle {
                                         horizontal-stretch: 0;
                                         alignment: center;
                                         Button {
-                                            text: "Open Folder";
+                                            text: "Open folder";
                                             kind: ButtonKind.outline;
                                             clicked => { root.open-model-folder(); }
                                         }
                                     }
                                 }
                                 Text {
-                                    text: "Models download once over HTTPS from huggingface.co/ggerganov/whisper.cpp and stay 100% offline.";
+                                    text: "Speech models download once over HTTPS from Hugging Face and stay 100% offline.";
                                     font-size: Theme.font-size-xs;
                                     color: Theme.text-subtle;
                                     wrap: word-wrap;
                                 }
                             }
 
-                            SettingsGroup {
+                            if root.telemetry-available : SettingsGroup {
+                                title: "PRIVACY & DIAGNOSTICS";
                                 CompactRow {
-                                    label: "Share Anonymous Usage Analytics";
-                                    help: "Optional anonymous stats (PostHog EU) to help improve Eqho. Voice audio and dictated text are never sent.";
+                                    label: "Share anonymous usage analytics";
+                                    help: "Off by default. Sends one anonymous daily summary (counts and settings) to PostHog EU. Voice audio and dictated text are never sent.";
                                     Toggle {
                                         checked <=> root.analytics-enabled;
-                                        accessible-name: "Share Anonymous Usage Analytics";
+                                        accessible-name: "Share anonymous usage analytics";
                                         toggled(v) => { root.analytics-enabled-toggled(v); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    LinkButton {
+                                        text: "What's sent";
+                                        font-size: Theme.font-size-sm;
+                                        padding-y: 2px;
+                                        clicked => { root.open-url("https://eqho.damt.xyz/privacy/#usage-stats"); }
+                                    }
+                                }
+                                Rectangle { height: 1px; background: Theme.border-subtle; }
+                                StackedSettingRow {
+                                    label: "Crash reports";
+                                    help: "Separate from usage analytics. Sends only error details and versions, scrubbed of paths and personal terms.";
+                                    TabList {
+                                        items: ["Ask each time", "Always send", "Never send"];
+                                        selected <=> root.crash-reports-index;
+                                        accessible-name: "Crash reports";
+                                        picked(i) => { root.crash-reports-changed(i); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    alignment: start;
+                                    LinkButton {
+                                        text: "What's sent";
+                                        font-size: Theme.font-size-sm;
+                                        padding-y: 2px;
+                                        clicked => { root.open-url("https://eqho.damt.xyz/privacy/#crash-reports"); }
                                     }
                                 }
                             }
@@ -1059,9 +1121,9 @@ export component SettingsModal inherits Rectangle {
                                         color: Theme.text-muted;
                                     }
                                     Text {
-                                        text: root.license-state == "full" ? "Full license"
-                                            : root.license-state == "trial-expired" ? "Trial ended"
-                                            : "Free trial";
+                                        text: root.license-state == "full" ? "Unlimited (one-time)"
+                                            : root.license-state == "trial-expired" ? "Free (weekly limit reached)"
+                                            : "Free (60 min / 7 days)";
                                         font-size: Theme.font-size-sm;
                                         font-weight: 600;
                                         color: Theme.text;
@@ -1071,14 +1133,14 @@ export component SettingsModal inherits Rectangle {
                                 if root.license-state != "full" : HorizontalLayout {
                                     alignment: space-between;
                                     Text {
-                                        text: "Trial status";
+                                        text: "Weekly allowance";
                                         font-size: Theme.font-size-sm;
                                         color: Theme.text-muted;
                                     }
                                     Text {
-                                        text: root.license-state == "trial-expired" ? "Expired"
-                                            : root.trial-days-left-text != "" ? root.trial-days-left-text
-                                            : "15-day free trial";
+                                        text: root.trial-days-left-text != "" ? root.trial-days-left-text
+                                            : root.license-state == "trial-expired" ? "Weekly limit reached"
+                                            : "60 min free per 7 days";
                                         font-size: Theme.font-size-sm;
                                         font-weight: 600;
                                         color: Theme.text;
@@ -1307,6 +1369,16 @@ export component SettingsModal inherits Rectangle {
                                             ? "https://ggml.ai"
                                             : "https://github.com/ggml-org/whisper.cpp");
                                     }
+                                }
+                                Text {
+                                    text: "·";
+                                    font-size: Theme.font-size-xs;
+                                    color: Theme.text-subtle;
+                                    vertical-alignment: center;
+                                }
+                                SubtleLink {
+                                    text: "sherpa-onnx";
+                                    clicked => { root.open-url("https://k2-fsa.github.io/sherpa/onnx/"); }
                                 }
                                 if !root.store-build : Text {
                                     text: "·";

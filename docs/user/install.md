@@ -43,8 +43,8 @@ Microphone and Accessibility permissions in System Settings → Privacy & Securi
 
 ## First run
 
-A 6-step setup picks your language, tests your microphone, recommends a voice model for your hardware and downloads
-it, sets audio ducking and checks that dictation is ready. After the model download, Eqho works fully offline.
+A short setup tests your microphone, picks your language, recommends a speech model for your hardware and downloads
+it, and lets you try a first sentence. After the model download, Eqho works fully offline.
 
 ## Where your data lives
 

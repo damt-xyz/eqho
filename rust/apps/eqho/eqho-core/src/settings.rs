@@ -158,7 +158,7 @@ impl Default for OverlayPreset {
             overlay_position: "bottom-center".to_owned(),
             overlay_pill_scale: 0.8,
             overlay_opacity: 0.95,
-            overlay_panel_opacity: 0.65,
+            overlay_panel_opacity: 0.80,
             overlay_panel_blur: DEFAULT_OVERLAY_PANEL_BLUR,
             overlay_font_size: 14,
             overlay_font_family: "segoe".to_owned(),
@@ -197,7 +197,7 @@ impl OverlayPreset {
         self.overlay_panel_opacity = if self.overlay_panel_opacity.is_finite() {
             self.overlay_panel_opacity.clamp(0.0, 1.0)
         } else {
-            0.65
+            0.80
         };
         self.overlay_panel_blur = self.overlay_panel_blur.clamp(0, 100);
         self.overlay_font_size = self.overlay_font_size.clamp(10, 28);
@@ -217,8 +217,8 @@ impl OverlayPreset {
             "default" => Some(Self::default()),
             "glass" => Some(Self {
                 overlay_pill_scale: 0.8,
-                overlay_opacity: 0.90,
-                overlay_panel_opacity: 0.30,
+                overlay_opacity: 0.95,
+                overlay_panel_opacity: 0.45,
                 overlay_panel_blur: 80,
                 overlay_font_size: 15,
                 overlay_font_family: "segoe".to_owned(),
@@ -283,111 +283,44 @@ pub struct LanguageEntry {
     pub tier: LanguageTier,
 }
 
-/// All 99 supported Whisper languages across three honesty tiers
-/// (13 Tuned, 20 Strong, 66 Experimental), matching Eqho 0.8.11 verbatim.
+/// All 32 empirically verified languages (`<= 14%` clean WER/CER) across two hardware tiers:
+/// - Tuned: GPU + CPU ready (27)
+/// - Strong: GPU recommended (5)
 pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
-    // Tuned (13)
+    // Tuned: GPU + CPU ready (27)
     LanguageEntry { code: "en", name: "English", tier: LanguageTier::Tuned },
     LanguageEntry { code: "es", name: "Spanish", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "de", name: "German", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "it", name: "Italian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "pt", name: "Portuguese", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "fr", name: "French", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "nl", name: "Dutch", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "pl", name: "Polish", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "ru", name: "Russian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "uk", name: "Ukrainian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "bg", name: "Bulgarian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "sk", name: "Slovak", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "cs", name: "Czech", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "hr", name: "Croatian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "ro", name: "Romanian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "sv", name: "Swedish", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "da", name: "Danish", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "sl", name: "Slovenian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "el", name: "Greek", tier: LanguageTier::Tuned },
     LanguageEntry { code: "zh", name: "Mandarin", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ja", name: "Japanese", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ko", name: "Korean", tier: LanguageTier::Tuned },
     LanguageEntry { code: "vi", name: "Vietnamese", tier: LanguageTier::Tuned },
     LanguageEntry { code: "ar", name: "Arabic", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "uk", name: "Ukrainian", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "fr", name: "French", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "de", name: "German", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "pt", name: "Portuguese", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "ru", name: "Russian", tier: LanguageTier::Tuned },
-    LanguageEntry { code: "it", name: "Italian", tier: LanguageTier::Tuned },
-    // Strong (20)
-    LanguageEntry { code: "nl", name: "Dutch", tier: LanguageTier::Strong },
-    LanguageEntry { code: "pl", name: "Polish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "tr", name: "Turkish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "sv", name: "Swedish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "da", name: "Danish", tier: LanguageTier::Strong },
+    LanguageEntry { code: "hi", name: "Hindi", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "id", name: "Indonesian", tier: LanguageTier::Tuned },
+    LanguageEntry { code: "fi", name: "Finnish", tier: LanguageTier::Tuned },
+    // Strong: GPU recommended (5)
     LanguageEntry { code: "no", name: "Norwegian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "fi", name: "Finnish", tier: LanguageTier::Strong },
-    LanguageEntry { code: "cs", name: "Czech", tier: LanguageTier::Strong },
-    LanguageEntry { code: "ro", name: "Romanian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "hu", name: "Hungarian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "el", name: "Greek", tier: LanguageTier::Strong },
-    LanguageEntry { code: "bg", name: "Bulgarian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "hr", name: "Croatian", tier: LanguageTier::Strong },
-    LanguageEntry { code: "sk", name: "Slovak", tier: LanguageTier::Strong },
-    LanguageEntry { code: "ca", name: "Catalan", tier: LanguageTier::Strong },
-    LanguageEntry { code: "hi", name: "Hindi", tier: LanguageTier::Strong },
-    LanguageEntry { code: "id", name: "Indonesian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "mk", name: "Macedonian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "sr", name: "Serbian", tier: LanguageTier::Strong },
+    LanguageEntry { code: "tr", name: "Turkish", tier: LanguageTier::Strong },
     LanguageEntry { code: "ms", name: "Malay", tier: LanguageTier::Strong },
-    LanguageEntry { code: "th", name: "Thai", tier: LanguageTier::Strong },
-    LanguageEntry { code: "he", name: "Hebrew", tier: LanguageTier::Strong },
-    // Experimental (66)
-    LanguageEntry { code: "af", name: "Afrikaans", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sq", name: "Albanian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "am", name: "Amharic", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "hy", name: "Armenian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "as", name: "Assamese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "az", name: "Azerbaijani", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ba", name: "Bashkir", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "eu", name: "Basque", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "be", name: "Belarusian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "bn", name: "Bengali", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "bs", name: "Bosnian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "br", name: "Breton", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "my", name: "Burmese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "et", name: "Estonian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "fo", name: "Faroese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "gl", name: "Galician", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ka", name: "Georgian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "gu", name: "Gujarati", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ht", name: "Haitian Creole", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ha", name: "Hausa", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "haw", name: "Hawaiian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "is", name: "Icelandic", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "jw", name: "Javanese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "kn", name: "Kannada", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "kk", name: "Kazakh", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "km", name: "Khmer", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "lo", name: "Lao", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "la", name: "Latin", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "lv", name: "Latvian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ln", name: "Lingala", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "lt", name: "Lithuanian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "lb", name: "Luxembourgish", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mk", name: "Macedonian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mg", name: "Malagasy", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ml", name: "Malayalam", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mt", name: "Maltese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mi", name: "Māori", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mr", name: "Marathi", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "mn", name: "Mongolian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ne", name: "Nepali", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "nn", name: "Norwegian Nynorsk", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "oc", name: "Occitan", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ps", name: "Pashto", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "fa", name: "Persian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "pa", name: "Punjabi", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sa", name: "Sanskrit", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sr", name: "Serbian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sn", name: "Shona", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sd", name: "Sindhi", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "si", name: "Sinhala", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sl", name: "Slovenian", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "so", name: "Somali", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "su", name: "Sundanese", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "sw", name: "Swahili", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "tl", name: "Tagalog", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "tg", name: "Tajik", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ta", name: "Tamil", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "tt", name: "Tatar", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "te", name: "Telugu", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "bo", name: "Tibetan", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "tk", name: "Turkmen", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "ur", name: "Urdu", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "uz", name: "Uzbek", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "cy", name: "Welsh", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "yi", name: "Yiddish", tier: LanguageTier::Experimental },
-    LanguageEntry { code: "yo", name: "Yoruba", tier: LanguageTier::Experimental },
 ];
 
 pub fn supported_language_name(code: &str) -> Option<&'static str> {
@@ -397,8 +330,50 @@ pub fn supported_language_name(code: &str) -> Option<&'static str> {
         .map(|entry| entry.name)
 }
 
+/// Native (own) display name for each supported dictation language, matching Eqho Android.
+#[must_use]
+pub fn language_own_name(code: &str) -> &'static str {
+    match code.trim().to_ascii_lowercase().as_str() {
+        "en" => "English",
+        "es" => "Español",
+        "de" => "Deutsch",
+        "it" => "Italiano",
+        "pt" => "Português",
+        "fr" => "Français",
+        "nl" => "Nederlands",
+        "pl" => "Polski",
+        "ru" => "Русский",
+        "uk" => "Українська",
+        "bg" => "Български",
+        "sk" => "Slovenčina",
+        "cs" => "Čeština",
+        "hr" => "Hrvatski",
+        "ro" => "Română",
+        "sv" => "Svenska",
+        "no" => "Norsk",
+        "da" => "Dansk",
+        "sl" => "Slovenščina",
+        "mk" => "Македонски",
+        "sr" => "Srpski",
+        "el" => "Ελληνικά",
+        "hi" => "हिन्दी",
+        "fi" => "Suomi",
+        "zh" => "中文",
+        "ja" => "日本語",
+        "ko" => "한국어",
+        "vi" => "Tiếng Việt",
+        "id" => "Bahasa Indonesia",
+        "ar" => "العربية",
+        "tr" => "Türkçe",
+        "ms" => "Bahasa Melayu",
+        _ => supported_language_name(code).unwrap_or("English"),
+    }
+}
+
 pub fn is_english_only_model(model_key: &str) -> bool {
     model_key.starts_with("distil")
+        || model_key == "parakeet-110m-en"
+        || model_key == "parakeet-tdt-v2"
         || model_key.ends_with(".en")
         || model_key.contains(".en-")
 }
@@ -410,6 +385,61 @@ pub fn volume_duck_level(option: &str) -> Option<f32> {
         .and_then(|(_, v)| *v)
 }
 
+/// Opt-in consent for crash reports (completely separate from usage analytics).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum CrashReportsConsent {
+    /// Ask once via a calm corner card on the next start after a crash (default).
+    #[default]
+    Ask,
+    /// Send scrubbed crash reports automatically (capped at 5/day).
+    Always,
+    /// Never write or send crash reports, and delete any waiting reports.
+    Never,
+}
+
+impl CrashReportsConsent {
+    /// Leniently parse a persisted or UI string (`"ask"`, `"always"`, `"never"`).
+    #[must_use]
+    pub fn parse_lenient(raw: &str) -> Self {
+        match raw.trim().to_ascii_lowercase().as_str() {
+            "always" | "always_send" | "always-send" => Self::Always,
+            "never" | "never_send" | "never-send" | "off" | "disabled" => Self::Never,
+            _ => Self::Ask,
+        }
+    }
+
+    /// Stable lowercase tag stored in `settings.json`.
+    #[must_use]
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Ask => "ask",
+            Self::Always => "always",
+            Self::Never => "never",
+        }
+    }
+
+    /// Settings selector index (`0` = Ask each time, `1` = Always send, `2` = Never send).
+    #[must_use]
+    pub const fn ui_index(self) -> i32 {
+        match self {
+            Self::Ask => 0,
+            Self::Always => 1,
+            Self::Never => 2,
+        }
+    }
+
+    /// Convert from Settings selector index (`0` = Ask, `1` = Always, `2` = Never).
+    #[must_use]
+    pub const fn from_ui_index(index: i32) -> Self {
+        match index {
+            1 => Self::Always,
+            2 => Self::Never,
+            _ => Self::Ask,
+        }
+    }
+}
+
 /// Normalize a dictation delivery mode string (`"live"` -> `"live"`,
 /// anything else -> `"batch"`), case-insensitively.
 pub fn normalize_delivery_mode(raw: &str) -> &'static str {
@@ -418,6 +448,21 @@ pub fn normalize_delivery_mode(raw: &str) -> &'static str {
     } else {
         "batch"
     }
+}
+
+pub const MAX_EXPORT_TARGETS: usize = 6;
+
+/// A user-added document format or writer/reader app destination shown alongside the built-in
+/// 1-click Word (`.docx`) button on History rows.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct ExportTarget {
+    pub id: String,
+    pub name: String,
+    /// Document format: `"docx"`, `"md"`, `"txt"`, or `"rtf"`.
+    pub format: String,
+    /// Optional path to a writer/reader executable (empty = OS default app for `format`).
+    #[serde(default)]
+    pub app_path: String,
 }
 
 #[derive(Debug, Error)]
@@ -465,8 +510,17 @@ pub struct Settings {
     pub replacements: BTreeMap<String, String>,
     pub voice_commands: bool,
     pub sound_feedback: bool,
+    /// Play a gentle periodic beep (~4s) when spoken audio strongly mismatches the selected language.
+    pub wrong_language_alert: bool,
+    /// Opt-in: save a local 16 kHz mono WAV recording for each dictation (for replay/re-transcribe).
+    pub save_voice_recordings: bool,
+    /// User-added document formats or writer/reader apps shown next to the built-in Word button in History.
+    #[serde(default)]
+    pub export_targets: Vec<ExportTarget>,
     pub format_cleanup: bool,
-    pub remove_fillers: bool,
+    /// Remove "um", stutters and simple self-corrections ("Monday, no, Tuesday") with the rules in
+    /// [`crate::spoken`]. History keeps the original whenever something was removed.
+    pub clean_up_speech: bool,
     pub engine_backend: String,
     pub vad_sensitivity: f64,
     pub paste_rules: BTreeMap<String, String>,
@@ -477,12 +531,26 @@ pub struct Settings {
     pub overlay_controls_enabled: bool,
     pub overlay_controls_pinned: bool,
     pub recent_languages: Vec<String>,
-    /// Strictly opt-in anonymous product analytics (PostHog EU). Defaults to `false`.
+    /// User-starred favorite languages pinned to the top of both the floating pill picker and
+    /// Dashboard General -> Language dropdown.
+    #[serde(default)]
+    pub favorite_languages: Vec<String>,
+    /// Strictly opt-in anonymous daily summary usage analytics (PostHog EU). Defaults to `false`.
     #[serde(default)]
     pub analytics_enabled: bool,
-    /// Random local UUID v4 used only when `analytics_enabled` is `true` (cleared when disabled).
+    /// Opt-in crash-report consent (`ask` | `always` | `never`). Separate from usage analytics.
     #[serde(default)]
-    pub analytics_distinct_id: String,
+    pub crash_reports: CrashReportsConsent,
+    /// Chosen dictation quality tier on the Language tab (`""` = auto default, `"light"`, `"high"`).
+    #[serde(default)]
+    pub dictation_quality: String,
+    /// Per-language writing-system preference for multi-script languages (e.g. `"mk" -> "latin-casual"`,
+    /// `"sr" -> "cyrillic"`, `"zh" -> "traditional"`).
+    #[serde(default)]
+    pub language_scripts: BTreeMap<String, String>,
+    /// Owned `language|quality` entries shown in the grouped Downloaded list (e.g. `"en|high"`).
+    #[serde(default)]
+    pub downloaded_cards: Vec<String>,
 }
 
 impl Default for Settings {
@@ -492,7 +560,7 @@ impl Default for Settings {
             hotkey: "alt+q".to_owned(),
             hotkey_mode: "toggle".to_owned(),
             hotkey_backend: "auto".to_owned(),
-            model_size: "distil-large-v3".to_owned(),
+            model_size: "large-v3-turbo-q5".to_owned(),
             model_dir: String::new(),
             audio_device: None,
             auto_paste: true,
@@ -507,7 +575,7 @@ impl Default for Settings {
             overlay_position: "bottom-center".to_owned(),
             overlay_show_level: true,
             overlay_pill_scale: 0.8,
-            overlay_panel_opacity: 0.65,
+            overlay_panel_opacity: 0.80,
             overlay_panel_blur: DEFAULT_OVERLAY_PANEL_BLUR,
             overlay_custom_preset: None,
             volume_duck: "off".to_owned(),
@@ -520,8 +588,11 @@ impl Default for Settings {
             replacements: BTreeMap::new(),
             voice_commands: false,
             sound_feedback: true,
+            wrong_language_alert: true,
+            save_voice_recordings: false,
+            export_targets: Vec::new(),
             format_cleanup: true,
-            remove_fillers: false,
+            clean_up_speech: true,
             engine_backend: "auto".to_owned(),
             vad_sensitivity: 1.0,
             paste_rules: BTreeMap::new(),
@@ -532,8 +603,12 @@ impl Default for Settings {
             overlay_controls_enabled: true,
             overlay_controls_pinned: false,
             recent_languages: Vec::new(),
+            favorite_languages: Vec::new(),
             analytics_enabled: false,
-            analytics_distinct_id: String::new(),
+            crash_reports: CrashReportsConsent::Ask,
+            dictation_quality: String::new(),
+            language_scripts: BTreeMap::new(),
+            downloaded_cards: Vec::new(),
         }
     }
 }
@@ -696,11 +771,23 @@ impl Settings {
         if let Some(v) = obj.get("sound_feedback") {
             s.sound_feedback = coerce_bool(v, s.sound_feedback);
         }
+        if let Some(v) = obj.get("wrong_language_alert") {
+            s.wrong_language_alert = coerce_bool(v, s.wrong_language_alert);
+        }
+        if let Some(v) = obj.get("save_voice_recordings") {
+            s.save_voice_recordings = coerce_bool(v, s.save_voice_recordings);
+        }
+        if let Some(v) = obj.get("export_targets") {
+            s.export_targets = coerce_export_targets(v);
+        }
         if let Some(v) = obj.get("format_cleanup") {
             s.format_cleanup = coerce_bool(v, s.format_cleanup);
         }
-        if let Some(v) = obj.get("remove_fillers") {
-            s.remove_fillers = coerce_bool(v, s.remove_fillers);
+        if let Some(v) = obj.get("clean_up_speech") {
+            s.clean_up_speech = coerce_bool(v, s.clean_up_speech);
+        } else if let Some(v) = obj.get("remove_fillers") {
+            // The switch up to 0.9.5, which only removed filler words.
+            s.clean_up_speech = coerce_bool(v, s.clean_up_speech);
         }
         if let Some(v) = obj.get("engine_backend") {
             s.engine_backend = coerce_string(v, &s.engine_backend);
@@ -737,14 +824,60 @@ impl Settings {
         if let Some(v) = obj.get("recent_languages") {
             s.recent_languages = coerce_recent_languages(v);
         }
+        if let Some(v) = obj.get("favorite_languages") {
+            s.favorite_languages = coerce_favorite_languages(v);
+        }
         if let Some(v) = obj.get("history_trash_days") {
             s.history_trash_days = coerce_i32(v, s.history_trash_days);
         }
         if let Some(v) = obj.get("analytics_enabled") {
             s.analytics_enabled = coerce_bool(v, s.analytics_enabled);
         }
-        if let Some(v) = obj.get("analytics_distinct_id") {
-            s.analytics_distinct_id = coerce_string(v, &s.analytics_distinct_id);
+        if let Some(v) = obj.get("crash_reports") {
+            let raw = coerce_string(v, s.crash_reports.as_str());
+            s.crash_reports = CrashReportsConsent::parse_lenient(&raw);
+        }
+        if let Some(v) = obj.get("dictation_quality") {
+            let raw = coerce_string(v, &s.dictation_quality)
+                .trim()
+                .to_ascii_lowercase();
+            s.dictation_quality = match raw.as_str() {
+                "light" | "high" => raw,
+                "fast" | "standard" => "light".to_owned(),
+                _ => String::new(),
+            };
+        }
+        if let Some(v) = obj.get("language_scripts")
+            && let Some(map) = v.as_object()
+        {
+            let mut out = BTreeMap::new();
+            for (k, val) in map {
+                let code = k.trim().to_ascii_lowercase();
+                if let Some(script_raw) = val.as_str() {
+                    let script = script_raw.trim().to_ascii_lowercase();
+                    if crate::script::script_options_for_language(&code)
+                        .iter()
+                        .any(|opt| opt.id == script)
+                    {
+                        out.insert(code, script);
+                    }
+                }
+            }
+            s.language_scripts = out;
+        }
+        if let Some(v) = obj.get("downloaded_cards")
+            && let Some(arr) = v.as_array()
+        {
+            let mut out = Vec::new();
+            for item in arr {
+                if let Some(raw) = item.as_str() {
+                    let trimmed = raw.trim().to_ascii_lowercase();
+                    if trimmed.contains('|') && !out.contains(&trimmed) {
+                        out.push(trimmed);
+                    }
+                }
+            }
+            s.downloaded_cards = out;
         }
 
         s.clamp_ranges();
@@ -781,6 +914,29 @@ impl Settings {
         self.recent_languages.truncate(MAX_RECENT_LANGUAGES);
     }
 
+    /// Toggle whether a supported language code is starred in `favorite_languages`.
+    /// Returns the new favorite state (`true` if added, `false` if removed or unsupported).
+    pub fn toggle_favorite_language(&mut self, code: &str) -> bool {
+        let normalized = code.trim().to_ascii_lowercase();
+        if supported_language_name(&normalized).is_none() {
+            return false;
+        }
+        if let Some(pos) = self.favorite_languages.iter().position(|c| c == &normalized) {
+            self.favorite_languages.remove(pos);
+            false
+        } else {
+            self.favorite_languages.push(normalized);
+            true
+        }
+    }
+
+    /// Return `true` when `code` is currently starred in `favorite_languages`.
+    #[must_use]
+    pub fn is_favorite_language(&self, code: &str) -> bool {
+        let normalized = code.trim().to_ascii_lowercase();
+        self.favorite_languages.iter().any(|c| c == &normalized)
+    }
+
     pub fn clamp_ranges(&mut self) {
         self.overlay_pill_scale = self.overlay_pill_scale.clamp(0.6, 1.4);
         self.overlay_opacity = self.overlay_opacity.clamp(0.3, 1.0);
@@ -799,6 +955,49 @@ impl Settings {
         self.vad_sensitivity = self.vad_sensitivity.clamp(0.5, 2.0);
         self.ui_scale = self.ui_scale.clamp(1.0, 2.0);
         self.history_trash_days = self.history_trash_days.clamp(0, 365);
+        self.model_size =
+            crate::modelstore::normalize_speech_model_key(&self.model_size).to_owned();
+        let norm_lang = self.language.trim().to_ascii_lowercase();
+        if supported_language_name(&norm_lang).is_some() {
+            self.language = norm_lang;
+        } else {
+            self.language = "en".to_owned();
+        }
+        self.recent_languages
+            .retain(|c| supported_language_name(c).is_some());
+        let mut clean_favs = Vec::with_capacity(self.favorite_languages.len());
+        for raw in &self.favorite_languages {
+            let code = raw.trim().to_ascii_lowercase();
+            if supported_language_name(&code).is_some() && !clean_favs.contains(&code) {
+                clean_favs.push(code);
+            }
+        }
+        self.favorite_languages = clean_favs;
+        let mut clean_targets = Vec::with_capacity(self.export_targets.len().min(MAX_EXPORT_TARGETS));
+        for target in &self.export_targets {
+            let id = target.id.trim().to_owned();
+            let name = target.name.trim().to_owned();
+            if id.is_empty() || name.is_empty() || clean_targets.iter().any(|t: &ExportTarget| t.id == id) {
+                continue;
+            }
+            let app_path = target.app_path.trim().to_owned();
+            let format = if app_path.is_empty() {
+                crate::docx::normalize_export_format(&target.format).to_owned()
+            } else {
+                crate::docx::recommended_format_for_app(Path::new(&app_path), &target.format)
+                    .to_owned()
+            };
+            clean_targets.push(ExportTarget {
+                id,
+                name,
+                format,
+                app_path,
+            });
+            if clean_targets.len() >= MAX_EXPORT_TARGETS {
+                break;
+            }
+        }
+        self.export_targets = clean_targets;
     }
 
     /// Capture the current overlay settings into a sanitized [`OverlayPreset`].
@@ -1089,6 +1288,67 @@ fn coerce_recent_languages(val: &Value) -> Vec<String> {
     out
 }
 
+fn coerce_favorite_languages(val: &Value) -> Vec<String> {
+    let mut out = Vec::new();
+    if let Value::Array(items) = val {
+        for item in items {
+            if let Value::String(raw) = item {
+                let code = raw.trim().to_ascii_lowercase();
+                if supported_language_name(&code).is_some() && !out.contains(&code) {
+                    out.push(code);
+                }
+            }
+        }
+    }
+    out
+}
+
+fn coerce_export_targets(val: &Value) -> Vec<ExportTarget> {
+    let mut out = Vec::new();
+    if let Value::Array(items) = val {
+        for item in items {
+            let Value::Object(map) = item else {
+                continue;
+            };
+            let id = map
+                .get("id")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("");
+            let name = map
+                .get("name")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("");
+            if id.is_empty() || name.is_empty() || out.iter().any(|t: &ExportTarget| t.id == id) {
+                continue;
+            }
+            let format = map
+                .get("format")
+                .and_then(Value::as_str)
+                .map(crate::docx::normalize_export_format)
+                .unwrap_or("docx")
+                .to_owned();
+            let app_path = map
+                .get("app_path")
+                .and_then(Value::as_str)
+                .map(str::trim)
+                .unwrap_or("")
+                .to_owned();
+            out.push(ExportTarget {
+                id: id.to_owned(),
+                name: name.to_owned(),
+                format,
+                app_path,
+            });
+            if out.len() >= MAX_EXPORT_TARGETS {
+                break;
+            }
+        }
+    }
+    out
+}
+
 /// Resolve the per-user config directory (`Eqho`), respecting `EQHO_CONFIG_DIR`.
 pub fn resolve_config_dir() -> PathBuf {
     if let Ok(env_dir) = std::env::var("EQHO_CONFIG_DIR")
@@ -1207,7 +1467,7 @@ mod tests {
 
     #[test]
     fn language_tiers_have_exact_counts_and_unique_codes() {
-        assert_eq!(LANGUAGE_TIERS.len(), 99);
+        assert_eq!(LANGUAGE_TIERS.len(), 32);
         let tuned = LANGUAGE_TIERS
             .iter()
             .filter(|e| e.tier == LanguageTier::Tuned)
@@ -1220,15 +1480,72 @@ mod tests {
             .iter()
             .filter(|e| e.tier == LanguageTier::Experimental)
             .count();
-        assert_eq!(tuned, 13);
-        assert_eq!(strong, 20);
-        assert_eq!(exp, 66);
+        assert_eq!(tuned, 27);
+        assert_eq!(strong, 5);
+        assert_eq!(exp, 0);
 
         let codes: HashSet<&str> = LANGUAGE_TIERS.iter().map(|e| e.code).collect();
-        assert_eq!(codes.len(), 99);
+        assert_eq!(codes.len(), 32);
         assert_eq!(supported_language_name("en"), Some("English"));
-        assert_eq!(supported_language_name("mi"), Some("Māori"));
+        assert_eq!(supported_language_name("cs"), Some("Czech"));
+        assert_eq!(supported_language_name("hr"), Some("Croatian"));
+        assert_eq!(supported_language_name("ro"), Some("Romanian"));
+        assert_eq!(supported_language_name("sv"), Some("Swedish"));
+        assert_eq!(supported_language_name("no"), Some("Norwegian"));
+        assert_eq!(supported_language_name("da"), Some("Danish"));
+        assert_eq!(supported_language_name("sl"), Some("Slovenian"));
+        assert_eq!(supported_language_name("mk"), Some("Macedonian"));
+        assert_eq!(supported_language_name("sr"), Some("Serbian"));
+        assert_eq!(supported_language_name("hi"), Some("Hindi"));
+        assert_eq!(supported_language_name("el"), Some("Greek"));
+        assert_eq!(language_own_name("de"), "Deutsch");
+        assert_eq!(language_own_name("mk"), "Македонски");
+        assert_eq!(language_own_name("sr"), "Srpski");
+        assert_eq!(language_own_name("el"), "Ελληνικά");
+        assert_eq!(language_own_name("hi"), "हिन्दी");
+        assert_eq!(supported_language_name("ar"), Some("Arabic"));
+        assert_eq!(supported_language_name("fo"), None);
         assert_eq!(supported_language_name("xx"), None);
+        assert!(is_english_only_model("parakeet-110m-en"));
+    }
+
+    #[test]
+    fn legacy_removed_language_and_models_migrate_cleanly_on_load() {
+        let dir = temp_dir("legacy_lang");
+        let path = dir.join("settings.json");
+        fs::write(
+            &path,
+            r#"{"language": "fo", "model_size": "distil-large-v3", "recent_languages": ["de", "fo", "ar", "mt"]}"#,
+        )
+        .unwrap();
+        let s = Settings::load_from_path(&path);
+        assert_eq!(s.language, "en");
+        assert_eq!(s.model_size, "large-v3-turbo");
+        assert_eq!(s.recent_languages, vec!["de".to_owned(), "ar".to_owned()]);
+
+        let cases = [
+            ("distil-large-v3", "large-v3-turbo"),
+            ("distil-medium.en", "medium.en"),
+            ("distil-small.en", "small.en-q5"),
+            ("moonshine-tiny.en", "moonshine-base.en"),
+            ("medium", "large-v3-turbo-q5"),
+            ("large-v3", "large-v3"),
+            ("small", "small-q5"),
+            ("base", "small-q5"),
+            ("base-q5", "small-q5"),
+            ("tiny", "small-q5"),
+            ("nonexistent-model", "large-v3-turbo-q5"),
+        ];
+        for (old_key, expected_key) in cases {
+            let raw: Value =
+                serde_json::from_str(&format!(r#"{{"model_size": "{old_key}"}}"#)).unwrap();
+            let loaded = Settings::from_json_object(raw.as_object().unwrap());
+            assert_eq!(
+                loaded.model_size, expected_key,
+                "legacy model {old_key} should migrate to {expected_key}"
+            );
+        }
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]
@@ -1308,7 +1625,7 @@ mod tests {
         assert_eq!(s.audio_device, Some(3));
         assert!((s.overlay_pill_scale - 1.4).abs() < 1e-9);
         assert!((s.overlay_opacity - 0.3).abs() < 1e-9);
-        assert!((s.overlay_panel_opacity - 0.65).abs() < 1e-9);
+        assert!((s.overlay_panel_opacity - 0.80).abs() < 1e-9);
         assert!((s.vad_sensitivity - 1.0).abs() < 1e-9);
         assert!((s.ui_scale - 2.0).abs() < 1e-9);
         assert!(!s.onboarding_done);
@@ -1368,6 +1685,7 @@ mod tests {
         assert_eq!(loaded.slow_hint_shown_for, "medium");
         assert_eq!(loaded.volume_duck, "25%");
         assert!(loaded.onboarding_done);
+        assert!(loaded.clean_up_speech, "\"remove_fillers\" carries over");
         assert_eq!(loaded.delivery_mode, "batch");
         assert!(loaded.overlay_controls_enabled);
         assert!(!loaded.overlay_controls_pinned);
@@ -1484,13 +1802,14 @@ mod tests {
     fn first_run_hardware_defaults_toggle_live_text_by_gpu_vs_cpu_and_analytics_defaults_off() {
         let mut gpu_settings = Settings::default();
         assert!(!gpu_settings.analytics_enabled);
-        assert!(gpu_settings.analytics_distinct_id.is_empty());
+        assert_eq!(gpu_settings.crash_reports, CrashReportsConsent::Ask);
 
         gpu_settings.apply_first_run_hardware_defaults(crate::modelpick::HardwareSpecs {
             gpu_vram_mb: 8 * 1024,
             cpu_threads: 12,
             cpu_fast_simd: true,
             available_ram_mb: Some(16 * 1024),
+            total_ram_mb: Some(32 * 1024),
         });
         assert!(gpu_settings.overlay_show_text);
 
@@ -1500,24 +1819,32 @@ mod tests {
             cpu_threads: 8,
             cpu_fast_simd: true,
             available_ram_mb: Some(16 * 1024),
+            total_ram_mb: Some(16 * 1024),
         });
         assert!(!cpu_settings.overlay_show_text);
 
-        // Existing persisted settings with explicit opt-in or live-text preference round-trip intact.
-        let dir = temp_dir("v095_defaults");
+        // Existing persisted settings with explicit opt-in or crash consent round-trip intact.
+        let dir = temp_dir("v096_defaults");
         let path = dir.join("settings.json");
         cpu_settings.overlay_show_text = true;
         cpu_settings.analytics_enabled = true;
-        cpu_settings.analytics_distinct_id = "550e8400-e29b-41d4-a716-446655440000".to_owned();
+        cpu_settings.crash_reports = CrashReportsConsent::Always;
         cpu_settings.save_to_path(&path).unwrap();
 
         let reloaded = Settings::load_from_path(&path);
         assert!(reloaded.overlay_show_text);
         assert!(reloaded.analytics_enabled);
-        assert_eq!(
-            reloaded.analytics_distinct_id,
-            "550e8400-e29b-41d4-a716-446655440000"
-        );
+        assert_eq!(reloaded.crash_reports, CrashReportsConsent::Always);
+        // Legacy analytics_distinct_id from 0.9.5 is ignored cleanly and never persisted back.
+        let legacy: Value = serde_json::from_str(
+            r#"{"analytics_enabled": true, "analytics_distinct_id": "550e8400-e29b-41d4-a716-446655440000", "crash_reports": "NEVER"}"#,
+        )
+        .unwrap();
+        let parsed = Settings::from_json_object(legacy.as_object().unwrap());
+        assert!(parsed.analytics_enabled);
+        assert_eq!(parsed.crash_reports, CrashReportsConsent::Never);
+        let serialized = serde_json::to_string(&parsed).unwrap();
+        assert!(!serialized.contains("analytics_distinct_id"));
         let _ = fs::remove_dir_all(&dir);
     }
 
@@ -1547,7 +1874,7 @@ mod tests {
         assert_eq!(s.overlay_position, "top-right");
         assert_eq!(s.overlay_monitor, "cursor");
         assert_eq!(s.overlay_panel_blur, 80);
-        assert!((s.overlay_panel_opacity - 0.30).abs() < 1e-9);
+        assert!((s.overlay_panel_opacity - 0.45).abs() < 1e-9);
         assert_eq!(s.overlay_font_size, 15);
 
         // Reset to defaults resets everything (including position & monitor) while keeping saved custom preset.
@@ -1614,5 +1941,27 @@ mod tests {
             prop_assert!((0.5..=2.0).contains(&s.vad_sensitivity));
             prop_assert!((1.0..=2.0).contains(&s.ui_scale));
         }
+    }
+
+    #[test]
+    fn favorite_languages_toggle_coercion_and_roundtrip() {
+        let mut s = Settings::default();
+        assert!(s.favorite_languages.is_empty());
+        assert!(s.toggle_favorite_language("BG"));
+        assert!(s.toggle_favorite_language("nl"));
+        assert!(!s.toggle_favorite_language("zz"));
+        assert!(s.is_favorite_language("bg"));
+        assert_eq!(s.favorite_languages, vec!["bg".to_owned(), "nl".to_owned()]);
+        assert!(!s.toggle_favorite_language("bg"));
+        assert_eq!(s.favorite_languages, vec!["nl".to_owned()]);
+
+        let raw: serde_json::Value = serde_json::json!({
+            "favorite_languages": ["BG", "xx", "en", "bg", 42, "nl"]
+        });
+        let loaded = Settings::from_json_object(raw.as_object().unwrap());
+        assert_eq!(
+            loaded.favorite_languages,
+            vec!["bg".to_owned(), "en".to_owned(), "nl".to_owned()]
+        );
     }
 }

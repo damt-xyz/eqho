@@ -19,7 +19,8 @@ jobs:
     env:
       CARGO_INCREMENTAL: "0"
       CARGO_TERM_COLOR: always
-      WHISPER_CPP_TAG: v1.8.4
+      WHISPER_CPP_TAG: v1.9.6
+      SHERPA_ONNX_COMMIT: bf08db5e635a17e2b16fb44fddc115a0c7b87dff
       VULKAN_SDK_VERSION: 1.4.304.0
       EQHO_POSTHOG_KEY: ${{ secrets.EQHO_POSTHOG_KEY }}
 
@@ -55,14 +56,24 @@ jobs:
           echo "VULKAN_SDK=$sdkDir" | Out-File -FilePath $env:GITHUB_ENV -Append
           echo "$sdkDir\Bin" | Out-File -FilePath $env:GITHUB_PATH -Append
 
-      - name: Build clean-PC whisper.cpp v1.8.4 DLLs (Vulkan + OpenMP OFF + All CPU ISA + static CRT)
+      - name: Install SPIRV-Headers (for ggml-vulkan)
         shell: cmd
         run: |
-          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat"
-          git clone --depth 1 --branch %WHISPER_CPP_TAG% https://github.com/ggml-org/whisper.cpp.git "%RUNNER_TEMP%\whisper.cpp"
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          git clone --depth 1 https://github.com/KhronosGroup/SPIRV-Headers.git "%RUNNER_TEMP%\spirv-headers-src" || exit /b 1
+          cmake -S "%RUNNER_TEMP%\spirv-headers-src" -B "%RUNNER_TEMP%\spirv-headers-build" -G Ninja ^
+            -DCMAKE_INSTALL_PREFIX="%RUNNER_TEMP%\spirv-headers" || exit /b 1
+          cmake --install "%RUNNER_TEMP%\spirv-headers-build" || exit /b 1
+
+      - name: Build clean-PC whisper.cpp v1.9.6 DLLs (Vulkan + OpenMP OFF + All CPU ISA + static CRT)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          git clone --depth 1 --branch %WHISPER_CPP_TAG% https://github.com/ggml-org/whisper.cpp.git "%RUNNER_TEMP%\whisper.cpp" || exit /b 1
           cmake -S "%RUNNER_TEMP%\whisper.cpp" -B "%RUNNER_TEMP%\whisper-build" -G Ninja ^
             -DCMAKE_BUILD_TYPE=Release ^
             -DCMAKE_POLICY_DEFAULT_CMP0091=NEW ^
+            -DCMAKE_PREFIX_PATH="%RUNNER_TEMP%\spirv-headers" ^
             -DBUILD_SHARED_LIBS=ON ^
             -DGGML_VULKAN=ON ^
             -DGGML_OPENMP=OFF ^
@@ -70,16 +81,48 @@ jobs:
             -DGGML_BACKEND_DL=ON ^
             -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
             -DWHISPER_BUILD_EXAMPLES=OFF ^
-            -DWHISPER_BUILD_TESTS=OFF
-          cmake --build "%RUNNER_TEMP%\whisper-build" --config Release
+            -DWHISPER_BUILD_TESTS=OFF || exit /b 1
+          cmake --build "%RUNNER_TEMP%\whisper-build" --config Release || exit /b 1
           mkdir "%RUNNER_TEMP%\whisper-dlls"
-          copy /Y "%RUNNER_TEMP%\whisper-build\bin\*.dll" "%RUNNER_TEMP%\whisper-dlls\"
+          copy /Y "%RUNNER_TEMP%\whisper-build\bin\*.dll" "%RUNNER_TEMP%\whisper-dlls\" || exit /b 1
+          if not exist "%RUNNER_TEMP%\whisper-dlls\whisper.dll" exit /b 1
           dir "%RUNNER_TEMP%\whisper-dlls"
+
+      - name: Build sherpa-onnx post-v2.0.4 Windows x64 shared DLLs (static CRT /MT, Cohere 2.0 Nano support)
+        timeout-minutes: 25
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          git clone https://github.com/k2-fsa/sherpa-onnx.git "%RUNNER_TEMP%\sherpa-onnx" || exit /b 1
+          git -C "%RUNNER_TEMP%\sherpa-onnx" checkout %SHERPA_ONNX_COMMIT% || exit /b 1
+          cmake -S "%RUNNER_TEMP%\sherpa-onnx" -B "%RUNNER_TEMP%\sherpa-build" -G "Visual Studio 17 2022" -A x64 ^
+            -DCMAKE_BUILD_TYPE=Release ^
+            -DCMAKE_POLICY_DEFAULT_CMP0091=NEW ^
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded ^
+            -DSHERPA_ONNX_USE_STATIC_CRT=ON ^
+            -DBUILD_SHARED_LIBS=ON ^
+            -DSHERPA_ONNX_ENABLE_C_API=ON ^
+            -DSHERPA_ONNX_ENABLE_BINARY=OFF ^
+            -DSHERPA_ONNX_ENABLE_PORTAUDIO=OFF ^
+            -DSHERPA_ONNX_ENABLE_WEBSOCKET=OFF ^
+            -DSHERPA_ONNX_ENABLE_TTS=OFF ^
+            -DSHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF ^
+            -DSHERPA_ONNX_ENABLE_TESTS=OFF ^
+            -DSHERPA_ONNX_BUILD_C_API_EXAMPLES=OFF ^
+            -DCMAKE_INSTALL_PREFIX="%RUNNER_TEMP%\sherpa-install" || exit /b 1
+          cmake --build "%RUNNER_TEMP%\sherpa-build" --config Release --target install -- /m:2 || exit /b 1
+          mkdir "%RUNNER_TEMP%\onnx-dlls"
+          for /R "%RUNNER_TEMP%\sherpa-install" %%F in (*.dll) do (
+            copy /Y "%%F" "%RUNNER_TEMP%\onnx-dlls\" || exit /b 1
+          )
+          if not exist "%RUNNER_TEMP%\onnx-dlls\sherpa-onnx-c-api.dll" exit /b 1
+          if not exist "%RUNNER_TEMP%\onnx-dlls\onnxruntime.dll" exit /b 1
+          dir "%RUNNER_TEMP%\onnx-dlls"
 
       - name: Build Eqho.exe + portable zip + Inno Setup installer
         shell: pwsh
         run: |
-          $argsList = @("-DllDir", "$env:RUNNER_TEMP\whisper-dlls")
+          $argsList = @("-DllDir", "$env:RUNNER_TEMP\whisper-dlls", "-OnnxDllDir", "$env:RUNNER_TEMP\onnx-dlls")
           if ("${{ inputs.dev_isolated }}" -eq "true") {
             $argsList += "-DevIsolated"
           }

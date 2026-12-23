@@ -32,7 +32,14 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 3. **Inline Field Hints** (e.g. English-only model warning, mic blocked message):
    - Plain `Theme.warning` / `Theme.error` text directly below the control—no colored background box around it.
 4. **Primary Brand Accent (`Theme.accent` blue):**
-   - Reserved for active navigation pills, primary action buttons (`ButtonKind.accent`), toggles, slider tracks, selected checkmarks, and interactive links.
+   - Reserved for active navigation pills, primary action buttons (`ButtonKind.accent`), toggles, slider tracks, selected checkmarks, selected favorite stars, the ring of the interactive guide, and interactive links.
+5. **Model cards (Language):**
+   - Neutral in every state: gray border, a brighter neutral border when selected, and a small blue check only on the model in use. No blue fills or blue titles.
+   - **Download** is a neutral button: white on dark, light gray on light.
+   - The language is the title of the card. No extra icon, label or divider above the model cards.
+   - Notices about a card are a speech bubble (`ModelNoticeBubble`) whose tip points at that card.
+6. **Selected rows in lists (languages, settings sections):** neutral gray background and bold text. No blue text, border or fill.
+7. **Favorite stars (`StarIcon`):** outline with rounded corners, muted when off and blue when on. Never filled and never yellow.
 
 ### Forbidden Anti-Patterns
 - Full-width yellow/amber-filled banners or tabs (`background: Theme.warning-muted`).
@@ -46,7 +53,9 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 
 - **Section Cards (`SectionCard`):** Card-integrated uppercase muted section header (`11px`, `font-weight: 700`, `letter-spacing: 0.6px`, `Theme.text-muted`) separated from card content by a crisp `1px` full-width `Theme.border-subtle` divider.
 - **Spacing:** Consistent `16px` outer tab padding, `12px–16px` between cards, `12px` inside cards.
-- **No nested cards-inside-cards** unless representing distinct interactive selection options (e.g. Onboarding audio ducking cards).
+- **No nested cards-inside-cards** unless representing distinct interactive selection options.
+- **First setup:** Two halves per page, no cards on the left, and at most two choices. Title, text and the first choice keep the same position on every page. Steps are neutral dots at the bottom.
+- **Wording:** Never write as if Eqho listens to or watches the user ("Eqho can hear you"). Talk about the device: "Your microphone works".
 
 ---
 

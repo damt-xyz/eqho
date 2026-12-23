@@ -1,14 +1,18 @@
-// 6-Step First-Time Onboarding View:
-//   Step 1: Welcome
-//   Step 2: Language picker with 21x14 full-color country flags
-//   Step 3: Microphone picker + Refresh devices + live level bar
-//   Step 4: Curated light-to-heavy model picker + clickable blob/main Hugging Face link (↗)
-//   Step 5: Exclusive checkmarked audio ducking choice (always one checked)
-//   Step 6: Live readiness checklist ("Everything is set — let's try it") + test dictation box
+// First-run setup. Every page has the same two halves: on the left the title, one sentence and at
+// most two choices, always in the same place. On the right the thing itself.
+//   0. Welcome: animated examples (dictation, audio files, cleaned-up speech)
+//   1. Microphone: device, and bars that move with the voice
+//   2. Language: speech model, next to the searchable list
+//   3. Try it: press or hold, next to a scratchpad
+//   4. Anonymous stats, always last: only in builds with analytics, off until accepted
+// Everything else the app can do is covered by the interactive guide that follows.
 import { Theme } from "@app-theme/theme.slint";
-import { Button, ButtonKind, Dropdown, ProgressLine } from "@damt-ui/kit.slint";
-import { LanguageOption, OnboardingModelOption } from "types.slint";
-import { FlagDropdown, ScrollArea, SectionCard, ThemedTextEdit } from "components.slint";
+import { Button, ButtonKind, Dropdown, LinkButton, ProgressLine, TabList, Toggle } from "@damt-ui/kit.slint";
+import { LanguageSheetRow, OnboardingModelOption } from "types.slint";
+import { EqhoWordmark, ScrollArea, ThemedTextEdit } from "components.slint";
+import { LanguageListPanel } from "language_list.slint";
+import { FeatureRow, MockWindow, WelcomeDemo } from "onboarding_demo.slint";
+import { Icons, PhIcon } from "icons.slint";
 
 component CheckBadge inherits Rectangle {
     in property <bool> checked: false;
@@ -40,150 +44,49 @@ component CheckBadge inherits Rectangle {
     }
 }
 
-component SoundOptionCard inherits Rectangle {
-    in property <string> title;
-    in property <string> subtitle;
-    in property <bool> checked: false;
-    callback clicked();
-
-    border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: root.checked ? Theme.accent-line
-        : touch.has-hover ? Theme.border
-        : Theme.border-subtle;
-    background: root.checked
-        ? (Theme.dark ? #1D1D24 : Theme.surface)
-        : (touch.has-hover ? Theme.surface-hover : Theme.surface);
-    min-height: lay.preferred-height;
-    horizontal-stretch: 1;
-
-    accessible-role: checkbox;
-    accessible-label: root.title;
-    accessible-checked: root.checked;
-    accessible-action-default => { root.clicked(); }
-
-    lay := HorizontalLayout {
-        padding: Theme.space-14;
-        spacing: Theme.space-12;
-        alignment: start;
-
-        VerticalLayout {
-            alignment: center;
-            horizontal-stretch: 0;
-            CheckBadge { checked: root.checked; }
-        }
-
-        VerticalLayout {
-            horizontal-stretch: 1;
-            spacing: 3px;
-            Text {
-                text: root.title;
-                font-size: Theme.font-size-base;
-                font-weight: 600;
-                color: Theme.text;
-            }
-            Text {
-                text: root.subtitle;
-                font-size: Theme.font-size-sm;
-                color: Theme.text-muted;
-                wrap: word-wrap;
-            }
-        }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
-    }
-}
-
-component OnboardingModelCard inherits Rectangle {
+// One speech model: a single quiet line.
+component ModelRow inherits Rectangle {
     in property <OnboardingModelOption> item;
     callback clicked(string);
 
-    border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: root.item.is_selected ? Theme.accent-line
-        : touch.has-hover ? Theme.border
-        : Theme.border-subtle;
-    background: root.item.is_selected
-        ? (Theme.dark ? #1D1D24 : Theme.surface)
-        : (touch.has-hover ? Theme.surface-hover : Theme.surface);
-    min-height: lay.preferred-height;
+    height: 40px * Theme.scale;
+    border-radius: 10px * Theme.scale;
+    background: root.item.is_selected ? Theme.surface-tertiary
+        : touch.has-hover ? Theme.surface-hover
+        : transparent;
 
-    accessible-role: checkbox;
-    accessible-label: root.item.name + " " + root.item.size_label;
+    accessible-role: radio-button;
+    accessible-label: root.item.name + ", " + root.item.size_label
+        + (root.item.is_recommended ? ", recommended for this computer" : "");
     accessible-checked: root.item.is_selected;
     accessible-action-default => { root.clicked(root.item.key); }
 
-    lay := VerticalLayout {
-        padding: Theme.space-12;
-        spacing: 5px;
-
-        HorizontalLayout {
-            spacing: Theme.space-8;
-            alignment: space-between;
-
-            HorizontalLayout {
-                spacing: Theme.space-8;
-                horizontal-stretch: 1;
-                alignment: start;
-
-                VerticalLayout {
-                    alignment: center;
-                    horizontal-stretch: 0;
-                    CheckBadge { checked: root.item.is_selected; }
-                }
-
-                Text {
-                    text: root.item.name;
-                    font-size: Theme.font-size-base;
-                    font-weight: 600;
-                    color: Theme.text;
-                    vertical-alignment: center;
-                    overflow: elide;
-                }
-            }
-
-            Rectangle {
-                horizontal-stretch: 0;
-                height: 20px;
-                min-width: sz-lbl.preferred-width + 12px;
-                border-radius: 10px;
-                background: Theme.surface-tertiary;
-                sz-lbl := Text {
-                    text: root.item.size_label;
-                    font-size: Theme.font-size-xs;
-                    font-weight: 600;
-                    color: Theme.text-muted;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                }
-            }
+    HorizontalLayout {
+        padding-left: 12px * Theme.scale;
+        padding-right: 12px * Theme.scale;
+        spacing: 12px * Theme.scale;
+        VerticalLayout {
+            alignment: center;
+            horizontal-stretch: 0;
+            CheckBadge { checked: root.item.is_selected; }
         }
-
         Text {
-            text: root.item.tagline;
-            font-size: Theme.font-size-sm;
-            color: Theme.text-muted;
-            wrap: word-wrap;
+            horizontal-stretch: 1;
+            text: root.item.name;
+            font-size: Theme.font-size-base;
+            font-weight: root.item.is_selected ? 600 : 500;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
         }
-
-        if root.item.is_recommended || root.item.is_cached : HorizontalLayout {
-            spacing: Theme.space-8;
-            alignment: start;
-            if root.item.is_recommended : Text {
-                text: "Recommended for this PC";
-                font-size: Theme.font-size-xs;
-                font-weight: 600;
-                color: Theme.accent-text;
-            }
-            if root.item.is_cached : Text {
-                text: "Downloaded";
-                font-size: Theme.font-size-xs;
-                font-weight: 500;
-                color: Theme.text-muted;
-            }
+        Text {
+            horizontal-stretch: 0;
+            text: root.item.is_cached ? "Downloaded" : root.item.size_label;
+            font-size: Theme.font-size-help;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            accessible-role: none;
         }
     }
 
@@ -193,778 +96,736 @@ component OnboardingModelCard inherits Rectangle {
     }
 }
 
+component Hairline inherits Rectangle {
+    height: 1px;
+    vertical-stretch: 0;
+    background: Theme.border-subtle;
+}
+
+component HelpText inherits Text {
+    font-size: Theme.font-size-help;
+    color: Theme.text-muted;
+    wrap: word-wrap;
+}
+
+component DownloadLine inherits VerticalLayout {
+    in property <string> label;
+    in property <float> progress;
+    spacing: 5px * Theme.scale;
+    HorizontalLayout {
+        spacing: Theme.space-8;
+        Text {
+            horizontal-stretch: 1;
+            text: root.label;
+            font-size: Theme.font-size-help;
+            color: Theme.text-muted;
+            overflow: elide;
+        }
+        Text {
+            horizontal-stretch: 0;
+            text: Math.round(root.progress * 100) + "%";
+            font-size: Theme.font-size-help;
+            font-weight: 600;
+            color: Theme.text;
+        }
+    }
+    ProgressLine {
+        height: 3px * Theme.scale;
+        progress: root.progress;
+        accessible-name: root.label;
+    }
+}
+
+// Bars that follow the voice, and one line that says whether it works.
+component MicStage inherits Rectangle {
+    in property <float> level;
+    in property <bool> heard;
+    in property <bool> problem;
+
+    VerticalLayout {
+        alignment: center;
+        spacing: Theme.space-24;
+
+        HorizontalLayout {
+            height: 132px * Theme.scale;
+            alignment: center;
+            spacing: 6px * Theme.scale;
+            accessible-role: progress-indicator;
+            accessible-label: "Microphone input level";
+            accessible-value-minimum: 0;
+            accessible-value-maximum: 1;
+            accessible-value: root.level;
+
+            for share in [0.14, 0.24, 0.18, 0.36, 0.28, 0.52, 0.42, 0.74, 0.58, 0.92, 0.7, 1.0, 0.76, 0.86, 0.54, 0.66, 0.4, 0.48, 0.26, 0.34, 0.16, 0.22, 0.12] : Rectangle {
+                width: 6px * Theme.scale;
+                Rectangle {
+                    height: (6px + 126px * share * Math.clamp(root.level, 0, 1)) * Theme.scale;
+                    y: (parent.height - self.height) / 2;
+                    border-radius: self.width / 2;
+                    background: root.problem ? Theme.border : root.heard ? Theme.accent-line : Theme.text-subtle;
+                    animate height { duration: 90ms; easing: ease-out; }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: center;
+            spacing: Theme.space-8;
+            if root.heard && !root.problem : VerticalLayout {
+                alignment: center;
+                PhIcon { glyph: Icons.check; size: 15px; icon-color: Theme.success; }
+            }
+            Text {
+                text: root.problem ? "No sound yet"
+                    : root.heard ? "Your microphone works"
+                    : "Waiting for sound";
+                font-size: Theme.font-size-base;
+                font-weight: 500;
+                color: root.heard && !root.problem ? Theme.text : Theme.text-muted;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+component FactGroup inherits VerticalLayout {
+    in property <string> title;
+    in property <[string]> facts;
+    in property <string> glyph;
+
+    spacing: Theme.space-10;
+    Text {
+        text: root.title;
+        font-size: Theme.font-size-base;
+        font-weight: 600;
+        color: Theme.text;
+    }
+    for fact in root.facts : HorizontalLayout {
+        spacing: Theme.space-10;
+        VerticalLayout {
+            alignment: start;
+            padding-top: 2px;
+            horizontal-stretch: 0;
+            PhIcon {
+                glyph: root.glyph;
+                size: 13px;
+                icon-color: Theme.text-muted;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: fact;
+            font-size: Theme.font-size-base;
+            color: Theme.text-muted;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Where you are. Pages you have already seen can be clicked.
+component StepDot inherits Rectangle {
+    in property <string> label;
+    in property <bool> current;
+    in property <bool> seen;
+    callback clicked();
+
+    width: (root.current ? 32px : 18px) * Theme.scale;
+    height: 24px * Theme.scale;
+    accessible-role: button;
+    accessible-label: root.label + (root.current ? ", current step" : root.seen ? ", done" : "");
+    accessible-action-default => { if (root.seen) { root.clicked(); } }
+    animate width { duration: 180ms; easing: ease-out; }
+
+    Rectangle {
+        width: parent.width - 11px * Theme.scale;
+        height: 7px * Theme.scale;
+        border-radius: self.height / 2;
+        background: root.current ? Theme.text
+            : touch.has-hover && root.seen ? Theme.text
+            : root.seen ? Theme.text-muted
+            : Theme.border;
+    }
+    touch := TouchArea {
+        enabled: root.seen && !root.current;
+        mouse-cursor: self.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
 export component OnboardingView inherits Rectangle {
     in property <length> window-height: 560px;
 
     in-out property <int> step: 0;
-    in property <[LanguageOption]> language-options: [];
-    in-out property <int> language-index: 0;
-    in property <[string]> mic-names: ["System Default"];
+
+    // Page 0
+    in property <[image]> pill-frames;
+    in property <float> demo-still-ms: -1;
+    in-out property <int> demo-scene: 0;
+    property <bool> demo-picked: false;
+
+    // Page 1
+    in property <[string]> mic-names: ["System default"];
     in-out property <int> mic-index: 0;
     in-out property <string> mic-status: "";
-
     in-out property <float> mic-level: 0.0;
     in-out property <string> mic-error: "";
+    property <bool> mic-heard: false;
 
-    // Step 4: multi-model choice & browseable Hugging Face source URL
+    // Page 2
+    in property <[LanguageSheetRow]> language-sheet-rows: [];
+    in-out property <string> language-sheet-query: "";
+    in property <string> lang-own-name: "English";
     in property <[OnboardingModelOption]> model-options: [];
-    in-out property <string> selected-model-key: "distil-large-v3";
-    in-out property <string> selected-model-name: "Distil Large v3";
-    in-out property <string> model-summary: "";
-    in-out property <string> model-url: "";
     in-out property <bool> model-cached: false;
+    // The selected model is the one being downloaded right now.
+    in property <bool> model-downloading: false;
 
-    // Persistent background download state (visible across all steps once started)
+    // Background download, visible on every page once started
     in-out property <bool> bg-download-active: false;
-    in-out property <bool> bg-download-done: false;
     in-out property <bool> bg-download-error: false;
-    in-out property <string> bg-download-model: "";
     in-out property <float> bg-download-progress: 0.0;
     in-out property <int> bg-download-pct: 0;
     in-out property <string> bg-download-detail: "";
 
-    // Step 1: Strictly opt-in anonymous product analytics (PostHog EU)
-    in-out property <bool> analytics-enabled: false;
-    callback analytics-enabled-toggled(bool);
-
-    // Step 5: Audio ducking choice (exclusive — one always checked)
-    in-out property <bool> duck-mute: false;
-
-    // Step 6: Readiness checklist & live dictation test
+    // Page 3
     in-out property <string> hotkey-display: "Alt + Q";
-    in property <int> hotkey-mode-index: 0;
+    in-out property <int> hotkey-mode-index: 0;
     in-out property <bool> hotkey-ok: true;
     in property <bool> trial-ended: false;
-    in-out property <bool> model-ready: false;
     in-out property <bool> model-loading: false;
     in-out property <bool> is-dictating: false;
     in-out property <string> try-hint: "";
     in-out property <string> try-text: "";
+    in-out property <bool> try-focused: false;
 
-    callback language-selected(int);
+    // Page 4
+    in property <bool> telemetry-available: false;
+    in-out property <bool> analytics-enabled: false;
+
+    callback analytics-enabled-toggled(bool);
+    callback language-sheet-query-changed(string);
+    callback select-language-code(string);
+    callback hotkey-mode-changed(int);
+    callback language-favorite-toggled(string);
     callback mic-selected(int);
     callback refresh-mics();
     callback open-mic-settings();
     callback retry-mic();
     callback select-model(string);
     callback download-model();
-    callback later-model();
     callback open-url(string);
-    callback copy-text(string);
-    callback sound-chosen(bool);
     callback toggle-test-dictation();
     callback try-box-hotkey-pressed(bool, bool, bool, bool, string) -> bool;
-    callback go-to-step(int);
     callback step-changed(int);
     callback skip-clicked();
     callback finish-clicked();
 
-    property <bool> two-col-models: root.width >= 680px;
-    property <bool> all-checks-ready: root.hotkey-ok && (root.model-ready || root.model-cached || root.bg-download-done) && !root.bg-download-active;
-    property <float> dl-t: root.bg-download-active
-        ? Math.mod(Math.mod(animation-tick() / 1ms, 1200) / 1200.0 + 0.45, 1.0)
-        : 0.45;
-    property <length> dl-arrow-dy: (-5.0 + root.dl-t * 9.5) * 1px;
-    property <float> dl-arrow-alpha: root.dl-t < 0.18
-        ? (root.dl-t / 0.18)
-        : root.dl-t > 0.78
-            ? ((1.0 - root.dl-t) / 0.22)
-            : 1.0;
+    property <int> page-count: root.telemetry-available ? 5 : 4;
+    property <[string]> page-names: ["Welcome", "Microphone", "Language", "Try it", "Anonymous stats"];
+    property <int> furthest: 0;
+    property <bool> hold-mode: root.hotkey-mode-index == 1;
+    property <bool> has-model: root.model-cached;
+    property <bool> needs-download: root.step == 2 && !root.has-model && !root.model-downloading;
+    property <string> primary-label: root.step == 0 ? "Get started"
+        : root.needs-download ? "Download and continue"
+        : root.step == 4 ? "Share anonymously"
+        : root.step == root.page-count - 1 ? "Start using Eqho"
+        : "Continue";
+    property <string> page-title: root.step == 0 ? "Talk instead of typing"
+        : root.step == 1 ? "Check your microphone"
+        : root.step == 2 ? "Choose your language"
+        : root.step == 3 ? "Try it"
+        : "Help improve Eqho?";
+    property <string> page-text: root.step == 0 ? "Eqho writes what you say, in any app. It works offline, and your voice stays on this computer."
+        : root.step == 1 ? "Say a few words. The bars should move with your voice."
+        : root.step == 2 ? "Pick the one you speak most. The model downloads once and then works offline."
+        : root.step == 3 ? (root.hold-mode
+            ? "Click the box and hold " + root.hotkey-display + " while you say a sentence. Let go to finish."
+            : "Click the box, press " + root.hotkey-display + " and say a sentence. Press it again to finish.")
+        : "Optional and anonymous. Nothing is sent unless you say yes.";
+    // What keeps the first dictation from working, if anything.
+    property <string> try-problem: root.mic-error != "" ? root.mic-error
+        : !root.hotkey-ok ? root.hotkey-display + " is used by another app. Use the button for now, and pick another hotkey in the Dictation tab."
+        : "";
+
+    // Wide: two halves. Small windows and large zoom levels put them below each other.
+    property <bool> wide: root.width >= 760px * Theme.scale;
+    property <length> left-w: root.wide ? Math.clamp(root.width * 0.4, 344px * Theme.scale, 430px * Theme.scale) : page-area.width - 10px;
+    // The language matters more than the model, so it stays above the fold.
+    property <bool> list-first: !root.wide && root.step == 2;
+    // Title and text. The same on every page, so nothing below them moves.
+    property <length> header-h: root.wide ? 142px : 96px;
+    property <length> stage-h: root.step == 2 ? 230px * Theme.scale
+        : root.step == 3 ? 190px * Theme.scale
+        : root.step == 0 ? 290px * Theme.scale
+        : 230px * Theme.scale;
+
+    function go(target: int) {
+        root.furthest = Math.max(root.furthest, target);
+        root.step = target;
+        root.step-changed(target);
+    }
+
+    function show-example(index: int) {
+        root.demo-picked = true;
+        root.demo-scene = index;
+    }
+
+    function finish(share: bool) {
+        if (root.telemetry-available && root.step == 4 && root.analytics-enabled != share) {
+            root.analytics-enabled = share;
+            root.analytics-enabled-toggled(share);
+        }
+        root.finish-clicked();
+    }
+
+    changed step => { root.furthest = Math.max(root.furthest, root.step); }
+    changed mic-level => {
+        if (root.mic-level > 0.6) { root.mic-heard = true; }
+    }
 
     background: Theme.bg;
 
     VerticalLayout {
-        // Scrollable step body
-        ScrollArea {
+        page-area := ScrollArea {
             vertical-stretch: 1;
+            show-scrollbar: !root.wide;
 
-            VerticalLayout {
-                padding: Theme.space-32;
-                spacing: Theme.space-16;
-                alignment: start;
+            Rectangle {
+                height: root.wide
+                    ? Math.max(page-area.height, left.preferred-height)
+                    : left.preferred-height + (root.list-first ? 0px : root.stage-h + Theme.space-24);
 
-                // Step 1 (index 0): Welcome
-                if root.step == 0 : VerticalLayout {
-                    spacing: Theme.space-12;
-                    Text {
-                        text: "Welcome to Eqho";
-                        font-size: Theme.font-size-title;
-                        font-weight: 700;
-                        color: Theme.text;
+                left := VerticalLayout {
+                    x: 0px;
+                    y: 0px;
+                    width: root.left-w;
+                    height: root.wide ? parent.height : self.preferred-height;
+                    padding-left: root.wide ? 36px * Theme.scale : Theme.space-24;
+                    padding-right: root.wide ? 32px * Theme.scale : Theme.space-14;
+                    padding-top: root.wide ? 28px * Theme.scale : Theme.space-16;
+                    padding-bottom: Theme.space-16;
+
+                    HorizontalLayout {
+                        vertical-stretch: 0;
+                        height: 24px * Theme.scale;
+                        alignment: start;
+                        EqhoWordmark { }
                     }
-                    Text {
-                        text: "Eqho types what you say, in any app. Everything stays on this computer — nothing you say is sent anywhere.";
-                        font-size: Theme.font-size-lg;
-                        color: Theme.text;
-                        wrap: word-wrap;
-                    }
-                    Text {
-                        text: "This short setup takes about a minute.";
-                        font-size: Theme.font-size-base;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                    }
-                    SoundOptionCard {
-                        title: "Share anonymous usage analytics (optional)";
-                        subtitle: "Off by default. Sends anonymous feature and hardware stats to PostHog EU to help improve Eqho — voice audio and dictated text are never sent.";
-                        checked: root.analytics-enabled;
-                        clicked => {
-                            root.analytics-enabled = !root.analytics-enabled;
-                            root.analytics-enabled-toggled(root.analytics-enabled);
+
+                    // Same height on every page, so the title and the choices never move.
+                    Rectangle {
+                        vertical-stretch: 0;
+                        height: root.header-h * Theme.scale;
+                        VerticalLayout {
+                            padding-top: (root.wide ? 32px : 14px) * Theme.scale;
+                            alignment: start;
+                            spacing: 6px * Theme.scale;
+                            Text {
+                                text: root.page-title;
+                                font-size: Theme.font-size-title;
+                                font-weight: 600;
+                                color: Theme.text;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.page-text;
+                                font-size: Theme.font-size-base;
+                                color: Theme.text-muted;
+                                wrap: word-wrap;
+                            }
                         }
                     }
-                }
 
-                // Step 2 (index 1): Language with country flags
-                if root.step == 1 : VerticalLayout {
-                    spacing: Theme.space-12;
-                    Text {
-                        text: "Which language will you speak?";
-                        font-size: Theme.font-size-title;
-                        font-weight: 700;
-                        color: Theme.text;
+                    // In small windows the language list goes here, above the model.
+                    if root.list-first : Rectangle {
+                        vertical-stretch: 0;
+                        height: root.stage-h + Theme.space-16;
                     }
-                    Text {
-                        text: "You can switch languages anytime from the General tab.";
-                        font-size: Theme.font-size-base;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                    }
-                    FlagDropdown {
-                        model: root.language-options;
-                        current-index <=> root.language-index;
-                        window-height: root.window-height;
-                        accessible-name: "Language";
-                        selected(i) => { root.language-selected(i); }
-                    }
-                }
 
-                // Step 3 (index 2): Microphone + Refresh devices button
-                if root.step == 2 : VerticalLayout {
-                    spacing: Theme.space-12;
-                    Text {
-                        text: "Which microphone should Eqho use?";
-                        font-size: Theme.font-size-title;
-                        font-weight: 700;
-                        color: Theme.text;
+                    // 0. Welcome
+                    if root.step == 0 : VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: 4px * Theme.scale;
+                        FeatureRow {
+                            glyph: Icons.mic;
+                            title: "Dictate in any app";
+                            note: "Press a key, talk, done";
+                            selected: root.demo-scene == 0;
+                            clicked => { root.show-example(0); }
+                        }
+                        FeatureRow {
+                            glyph: Icons.waveform;
+                            title: "Transcribe audio files";
+                            note: "Calls, lectures, voice notes";
+                            selected: root.demo-scene == 1;
+                            clicked => { root.show-example(1); }
+                        }
+                        FeatureRow {
+                            glyph: Icons.pencil-line;
+                            title: "Speak naturally";
+                            note: "No \"um\", no repeated words";
+                            selected: root.demo-scene == 2;
+                            clicked => { root.show-example(2); }
+                        }
                     }
-                    HorizontalLayout {
-                        spacing: Theme.space-8;
+
+                    // 1. Microphone
+                    if root.step == 1 : VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: Theme.space-12;
                         Dropdown {
-                            horizontal-stretch: 1;
                             model: root.mic-names;
                             current-index <=> root.mic-index;
                             window-height: root.window-height;
-                            accessible-name: "Microphone";
-                            selected(i) => { root.mic-selected(i); }
+                            accessible-name: "Input device";
+                            selected(i) => { root.mic-heard = false; root.mic-selected(i); }
                         }
-                        Button {
-                            horizontal-stretch: 0;
-                            text: "Refresh devices";
-                            kind: ButtonKind.outline;
-                            clicked => { root.refresh-mics(); }
-                        }
-                    }
-                    Text {
-                        text: root.mic-status != ""
-                            ? root.mic-status
-                            : "Just plugged in a microphone? Click Refresh devices to detect it.";
-                        font-size: Theme.font-size-sm;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                    }
-                    Text {
-                        text: "Say something — the bar should move.";
-                        font-size: Theme.font-size-base;
-                        color: Theme.text-muted;
-                    }
-                    ProgressLine {
-                        height: 8px;
-                        border-radius: 4px;
-                        progress: root.mic-level;
-                        accessible-name: "Microphone input level";
-                    }
-                    if root.mic-error != "" : VerticalLayout {
-                        spacing: Theme.space-8;
-                        Text {
+                        if root.mic-error != "" : Text {
                             text: root.mic-error;
                             font-size: Theme.font-size-base;
                             color: Theme.warning;
                             wrap: word-wrap;
                         }
-                        HorizontalLayout {
-                            spacing: Theme.space-8;
+                        if root.mic-error != "" : HorizontalLayout {
                             alignment: start;
+                            spacing: Theme.space-8;
                             Button {
                                 text: "Open system settings";
-                                kind: ButtonKind.outline;
                                 clicked => { root.open-mic-settings(); }
                             }
                             Button {
                                 text: "Try again";
-                                kind: ButtonKind.outline;
                                 clicked => { root.retry-mic(); }
                             }
                         }
-                    }
-                }
-
-                // Step 4 (index 3): Curated lighter-to-heavier model picker + clickable blob/main source link
-                if root.step == 3 : VerticalLayout {
-                    spacing: Theme.space-12;
-                    Text {
-                        text: "Choose a speech model";
-                        font-size: Theme.font-size-title;
-                        font-weight: 700;
-                        color: Theme.text;
-                    }
-                    Text {
-                        text: "Lighter models download quickly and run fast on CPU; heavier models are more accurate. Downloaded once and kept offline on this PC.";
-                        font-size: Theme.font-size-sm;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                    }
-
-                    // 2x2 grid of 4 light-to-heavy models
-                    if root.two-col-models : VerticalLayout {
-                        spacing: Theme.space-8;
-                        for row-idx in Math.ceil(root.model-options.length / 2) : HorizontalLayout {
+                        if root.mic-error == "" : HorizontalLayout {
+                            alignment: start;
                             spacing: Theme.space-8;
-                            OnboardingModelCard {
-                                width: (parent.width - Theme.space-8) / 2;
-                                item: root.model-options[row-idx * 2];
-                                clicked(k) => { root.select-model(k); }
+                            HelpText {
+                                text: root.mic-status;
+                                vertical-alignment: center;
                             }
-                            if row-idx * 2 + 1 < root.model-options.length : OnboardingModelCard {
-                                width: (parent.width - Theme.space-8) / 2;
-                                item: root.model-options[row-idx * 2 + 1];
-                                clicked(k) => { root.select-model(k); }
-                            }
-                        }
-                    }
-                    if !root.two-col-models : VerticalLayout {
-                        spacing: Theme.space-8;
-                        for m in root.model-options : OnboardingModelCard {
-                            item: m;
-                            clicked(k) => { root.select-model(k); }
-                        }
-                    }
-
-                    // Clean, understated clickable source URL row (opens Hugging Face blob/main page) + diagonal ↗ icon + Copy
-                    if root.model-url != "" : HorizontalLayout {
-                        spacing: Theme.space-8;
-
-                        link-box := Rectangle {
-                            horizontal-stretch: 1;
-                            min-height: 30px;
-                            border-radius: Theme.radius-sm;
-                            background: link-touch.has-hover ? Theme.surface-hover : Theme.surface;
-                            border-width: 1px;
-                            border-color: link-touch.has-hover ? Theme.accent-line : Theme.border-subtle;
-
-                            accessible-role: button;
-                            accessible-label: "Open model source page on Hugging Face";
-                            accessible-action-default => { root.open-url(root.model-url); }
-
-                            HorizontalLayout {
-                                padding-left: Theme.space-10;
-                                padding-right: Theme.space-10;
-                                padding-top: 5px;
-                                padding-bottom: 5px;
-                                spacing: Theme.space-8;
-
-                                Text {
-                                    horizontal-stretch: 0;
-                                    text: "Source:";
-                                    font-size: Theme.font-size-xs;
-                                    color: Theme.text-muted;
-                                    vertical-alignment: center;
-                                }
-                                Text {
-                                    horizontal-stretch: 1;
-                                    text: root.model-url;
-                                    font-size: Theme.font-size-xs;
-                                    color: link-touch.has-hover ? Theme.accent-text-pressed : Theme.accent-text;
-                                    vertical-alignment: center;
-                                    overflow: elide;
-                                }
-
-                                // Crisp 45-degree diagonal top-right external-link arrow (↗)
-                                VerticalLayout {
-                                    alignment: center;
-                                    horizontal-stretch: 0;
-                                    Path {
-                                        width: 12px;
-                                        height: 12px;
-                                        viewbox-width: 24;
-                                        viewbox-height: 24;
-                                        commands: "M6 18 L18 6 M9 6 L18 6 L18 15";
-                                        stroke: link-touch.has-hover ? Theme.accent-text-pressed : Theme.accent-text;
-                                        stroke-width: 1.6px;
-                                        fill: transparent;
-                                    }
-                                }
-                            }
-
-                            link-touch := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.open-url(root.model-url); }
+                            LinkButton {
+                                text: "Refresh";
+                                font-size: Theme.font-size-help;
+                                padding-y: 2px;
+                                accessible-name: "Refresh microphones";
+                                clicked => { root.refresh-mics(); }
                             }
                         }
+                    }
 
-                        Button {
-                            horizontal-stretch: 0;
-                            text: "Copy link";
-                            kind: ButtonKind.outline;
-                            clicked => { root.copy-text(root.model-url); }
+                    // 2. Speech model. The language itself is on the right.
+                    if root.step == 2 : VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: Theme.space-16;
+                        VerticalLayout {
+                            spacing: 4px * Theme.scale;
+                            for option in root.model-options : ModelRow {
+                                item: option;
+                                clicked(key) => { root.select-model(key); }
+                            }
+                            for m in root.model-options : HelpText {
+                                visible: m.is_selected;
+                                height: self.visible ? self.preferred-height + 6px : 0px;
+                                vertical-alignment: bottom;
+                                text: m.hardware_warning != "" ? m.hardware_warning
+                                    : (m.is_recommended ? "Recommended. " : "") + m.tagline;
+                                color: m.hardware_warning != "" ? Theme.warning : Theme.text-muted;
+                            }
                         }
                     }
 
-                    HorizontalLayout {
-                        spacing: Theme.space-8;
-                        alignment: start;
-                        Button {
-                            text: root.bg-download-active
-                                ? "Downloading (" + root.bg-download-pct + "%)…"
-                                : root.model-cached
-                                    ? "✓ " + root.selected-model-name + " ready"
-                                    : "Download " + root.selected-model-name;
-                            kind: ButtonKind.accent;
-                            enabled: !root.bg-download-active && !root.model-cached;
-                            clicked => { root.download-model(); }
-                        }
-                        Button {
-                            text: root.bg-download-active ? "Continue in background" : "Later";
-                            kind: ButtonKind.outline;
-                            clicked => { root.later-model(); }
-                        }
-                    }
-                }
-
-                // Step 5 (index 4): Exclusive checkmarked audio ducking choice (always one checked)
-                if root.step == 4 : VerticalLayout {
-                    spacing: Theme.space-12;
-                    Text {
-                        text: "Other sounds";
-                        font-size: Theme.font-size-title;
-                        font-weight: 700;
-                        color: Theme.text;
-                    }
-                    Text {
-                        text: "Turn other sounds off while you dictate? It helps Eqho hear you.";
-                        font-size: Theme.font-size-base;
-                        color: Theme.text-muted;
-                        wrap: word-wrap;
-                    }
-                    HorizontalLayout {
+                    // 3. Press or hold, and only what still needs attention
+                    if root.step == 3 : VerticalLayout {
+                        vertical-stretch: 0;
                         spacing: Theme.space-12;
-                        SoundOptionCard {
-                            title: "Yes, turn them off";
-                            subtitle: "Mutes music and notifications while you speak, then restores them automatically.";
-                            checked: root.duck-mute;
-                            clicked => {
-                                root.duck-mute = true;
-                                root.sound-chosen(true);
-                            }
+                        TabList {
+                            items: ["Press to talk", "Hold to talk"];
+                            selected <=> root.hotkey-mode-index;
+                            accessible-name: "Hotkey mode";
+                            picked(i) => { root.hotkey-mode-changed(i); }
                         }
-                        SoundOptionCard {
-                            title: "No, leave them";
-                            subtitle: "Keeps system audio playing at its current volume during dictation.";
-                            checked: !root.duck-mute;
-                            clicked => {
-                                root.duck-mute = false;
-                                root.sound-chosen(false);
-                            }
+                        if root.try-problem != "" : HelpText {
+                            text: root.try-problem;
+                            color: Theme.warning;
                         }
                     }
-                }
 
-                // Step 6 (index 5): Readiness checklist + live Try It sandbox
-                if root.step == 5 : VerticalLayout {
-                    spacing: Theme.space-12;
-                    Text {
-                        text: root.all-checks-ready
-                            ? "Everything is set — let's try it"
-                            : "Setup checklist";
-                        font-size: Theme.font-size-title;
-                        font-weight: 700;
-                        color: Theme.text;
-                    }
-
-                    // 4-item readiness checklist
-                    SectionCard {
-                        title: "READINESS CHECKLIST";
-                        // 1. Language
-                        HorizontalLayout {
-                            spacing: Theme.space-10;
-                            alignment: space-between;
-                            HorizontalLayout {
-                                spacing: Theme.space-8;
-                                horizontal-stretch: 1;
-                                VerticalLayout { alignment: center; CheckBadge { checked: true; } }
-                                Text {
-                                    text: "Language: " + (root.language-index >= 0 && root.language-index < root.language-options.length
-                                        ? root.language-options[root.language-index].label : "English");
-                                    font-size: Theme.font-size-sm;
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                }
-                            }
+                    // 4. Anonymous stats
+                    if root.step == 4 : VerticalLayout {
+                        vertical-stretch: 0;
+                        spacing: Theme.space-12;
+                        HelpText {
+                            text: "One summary a day under a random ID, stored in the EU by PostHog, without a profile or IP address. You can change this any time in Settings.";
                         }
-
-                        // 2. Microphone
                         HorizontalLayout {
-                            spacing: Theme.space-10;
-                            alignment: space-between;
-                            HorizontalLayout {
-                                spacing: Theme.space-8;
-                                horizontal-stretch: 1;
-                                VerticalLayout { alignment: center; CheckBadge { checked: root.mic-error == ""; pending: root.mic-error != ""; } }
-                                Text {
-                                    text: "Microphone: " + (root.mic-index >= 0 && root.mic-index < root.mic-names.length
-                                        ? root.mic-names[root.mic-index] : "System Default");
-                                    font-size: Theme.font-size-sm;
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                }
-                            }
-                        }
-
-                        // 3. Speech model
-                        HorizontalLayout {
-                            spacing: Theme.space-10;
-                            alignment: space-between;
-                            HorizontalLayout {
-                                spacing: Theme.space-8;
-                                horizontal-stretch: 1;
-                                VerticalLayout {
-                                    alignment: center;
-                                    CheckBadge {
-                                        checked: root.model-ready || (root.model-cached && !root.model-loading && !root.bg-download-active);
-                                        pending: root.bg-download-active || root.model-loading;
-                                    }
-                                }
-                                Text {
-                                    text: root.bg-download-active
-                                        ? "Speech model: Downloading " + root.bg-download-model + " (" + root.bg-download-pct + "%)…"
-                                        : root.model-loading
-                                            ? "Speech model: Warming up " + root.selected-model-name + "…"
-                                            : root.model-ready || root.model-cached || root.bg-download-done
-                                                ? "Speech model: " + root.selected-model-name + " ready"
-                                                : "Speech model: Not downloaded yet";
-                                    font-size: Theme.font-size-sm;
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                    wrap: word-wrap;
-                                }
-                            }
-                            if !root.model-cached && !root.bg-download-active && !root.bg-download-done : Button {
-                                text: "Choose model";
-                                kind: ButtonKind.outline;
-                                clicked => { root.go-to-step(3); }
-                            }
-                        }
-
-                        // 4. Global hotkey
-                        HorizontalLayout {
-                            spacing: Theme.space-10;
-                            alignment: space-between;
-                            HorizontalLayout {
-                                spacing: Theme.space-8;
-                                horizontal-stretch: 1;
-                                VerticalLayout { alignment: center; CheckBadge { checked: root.hotkey-ok; pending: !root.hotkey-ok; } }
-                                Text {
-                                    text: root.hotkey-ok
-                                        ? "Shortcut: " + root.hotkey-display + (root.hotkey-mode-index == 1
-                                            ? " active globally (Hold mode — hold down while speaking)"
-                                            : " active globally (Toggle mode — press to start/stop)")
-                                        : "Shortcut: Could not register " + root.hotkey-display + " (use button below or change in General)";
-                                    font-size: Theme.font-size-sm;
-                                    color: Theme.text;
-                                    vertical-alignment: center;
-                                    wrap: word-wrap;
-                                }
+                            alignment: start;
+                            LinkButton {
+                                text: "See exactly what is sent";
+                                font-size: Theme.font-size-help;
+                                padding-y: 2px;
+                                clicked => { root.open-url("https://eqho.damt.xyz/privacy/#usage-stats"); }
                             }
                         }
                     }
 
-                    // Action row: hotkey hint + direct Start/Stop test button
-                    HorizontalLayout {
+                    Rectangle { vertical-stretch: 1; min-height: Theme.space-16; }
+
+                    // Downloads keep going on every page
+                    VerticalLayout {
+                        vertical-stretch: 0;
                         spacing: Theme.space-10;
-                        alignment: space-between;
+                        if root.bg-download-active : DownloadLine {
+                            label: "Downloading the speech model";
+                            progress: root.bg-download-progress;
+                        }
+                        if root.bg-download-error && !root.has-model : HorizontalLayout {
+                            spacing: Theme.space-8;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: "The download stopped. Check your internet connection.";
+                                font-size: Theme.font-size-help;
+                                color: Theme.error;
+                                wrap: word-wrap;
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                LinkButton {
+                                    text: "Try again";
+                                    font-size: Theme.font-size-help;
+                                    padding-y: 2px;
+                                    clicked => { root.download-model(); }
+                                }
+                            }
+                        }
+                    }
+                }
 
-                        Text {
-                            text: root.is-dictating
-                                ? "Listening… speak a sentence, then press " + root.hotkey-display + " or click Stop."
-                                : root.try-hint != ""
-                                    ? root.try-hint
-                                    : "Click inside the box below and press " + root.hotkey-display + " — or click Start test.";
-                            font-size: Theme.font-size-sm;
-                            color: root.is-dictating ? Theme.accent-text : Theme.text-muted;
-                            vertical-alignment: center;
-                            horizontal-stretch: 1;
-                            wrap: word-wrap;
+                stage := Rectangle {
+                    x: root.wide ? root.left-w : Theme.space-24;
+                    y: root.wide ? 0px
+                        : root.list-first ? Theme.space-16 + (24px + root.header-h) * Theme.scale
+                        : left.preferred-height;
+                    width: root.wide ? parent.width - root.left-w : parent.width - Theme.space-24 - Theme.space-14;
+                    height: root.wide ? parent.height : root.stage-h;
+                    border-radius: root.wide ? 0px : Theme.radius-xl;
+                    background: Theme.dark ? #0D0D10 : #E9EBEF;
+                    clip: true;
+
+                    property <length> margin: (root.wide ? 36px : 14px) * Theme.scale;
+
+                    if root.step == 0 : WelcomeDemo {
+                        x: stage.margin;
+                        y: stage.margin;
+                        width: stage.width - 2 * stage.margin;
+                        height: stage.height - 2 * stage.margin;
+                        hotkey: root.hotkey-display;
+                        hold-mode: root.hold-mode;
+                        pill-frames: root.pill-frames;
+                        still-ms: root.demo-still-ms;
+                        picked: root.demo-picked;
+                        scene <=> root.demo-scene;
+                    }
+
+                    if root.step == 1 : MicStage {
+                        level: root.mic-level;
+                        heard: root.mic-heard;
+                        problem: root.mic-error != "";
+                    }
+
+                    if root.step == 2 : LanguageListPanel {
+                        x: stage.margin;
+                        y: stage.margin;
+                        width: stage.width - 2 * stage.margin;
+                        height: stage.height - 2 * stage.margin;
+                        language-sheet-rows: root.language-sheet-rows;
+                        language-sheet-query <=> root.language-sheet-query;
+                        language-sheet-query-changed(q) => { root.language-sheet-query-changed(q); }
+                        select-language-code(c) => { root.select-language-code(c); }
+                        language-favorite-toggled(c) => { root.language-favorite-toggled(c); }
+                    }
+
+                    // Same window, same place as on the welcome page, now with your own words.
+                    if root.step == 3 : VerticalLayout {
+                        width: Math.min(stage.width - 2 * stage.margin, 480px * Theme.scale);
+                        height: Math.min(stage.height - 2 * stage.margin, 320px * Theme.scale);
+                        x: (stage.width - self.width) / 2;
+                        y: (stage.height - self.height) / 2;
+                        spacing: Theme.space-12;
+
+                        MockWindow {
+                            vertical-stretch: 1;
+                            title: "New message";
+
+                            // Intercept the hotkey before the text box so Alt+Q never types a "q".
+                            FocusScope {
+                                x: 6px;
+                                y: 27px * Theme.scale + 6px;
+                                width: parent.width - 12px;
+                                height: parent.height - self.y - 6px;
+                                capture-key-pressed(event) => {
+                                    if (root.try-box-hotkey-pressed(
+                                        event.modifiers.control,
+                                        event.modifiers.alt,
+                                        event.modifiers.shift,
+                                        event.modifiers.meta,
+                                        event.text
+                                    )) {
+                                        return accept;
+                                    }
+                                    reject
+                                }
+                                ThemedTextEdit {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text <=> root.try-text;
+                                    placeholder-text: "Click here and say something";
+                                    plain: true;
+                                    font-size: Theme.font-size-lg;
+                                    focus-changed(f) => { root.try-focused = f; }
+                                }
+                            }
                         }
 
-                        Button {
-                            horizontal-stretch: 0;
-                            text: root.is-dictating ? "Stop listening" : "Start test";
-                            kind: root.is-dictating ? ButtonKind.outline : ButtonKind.accent;
-                            enabled: !root.trial-ended && (root.model-cached || root.model-ready || root.bg-download-done);
-                            clicked => { root.toggle-test-dictation(); }
+                        HorizontalLayout {
+                            vertical-stretch: 0;
+                            spacing: Theme.space-12;
+                            Text {
+                                horizontal-stretch: 1;
+                                text: root.is-dictating ? "Go ahead, say a sentence."
+                                    : root.bg-download-active ? "You can try it once the speech model is ready."
+                                    : !root.has-model ? "The speech model is missing."
+                                    : root.model-loading ? "Getting the speech model ready..."
+                                    : root.try-hint;
+                                font-size: Theme.font-size-help;
+                                color: root.is-dictating ? Theme.accent-text : Theme.text-muted;
+                                vertical-alignment: center;
+                                wrap: word-wrap;
+                            }
+                            VerticalLayout {
+                                horizontal-stretch: 0;
+                                alignment: center;
+                                if root.has-model || root.bg-download-active : Button {
+                                    text: root.is-dictating ? "Stop" : "Start without hotkey";
+                                    enabled: !root.trial-ended && root.has-model && !root.bg-download-active;
+                                    clicked => { root.toggle-test-dictation(); }
+                                }
+                                if !root.has-model && !root.bg-download-active : Button {
+                                    text: "Choose a model";
+                                    clicked => { root.go(2); }
+                                }
+                            }
                         }
                     }
 
-                    // Intercept the user's configured hotkey before TextInput so Alt+Q
-                    // activates dictation cleanly and never types 'q' into the test box.
-                    FocusScope {
-                        height: 112px;
-                        capture-key-pressed(event) => {
-                            if (root.try-box-hotkey-pressed(
-                                event.modifiers.control,
-                                event.modifiers.alt,
-                                event.modifiers.shift,
-                                event.modifiers.meta,
-                                event.text
-                            )) {
-                                return accept;
-                            }
-                            reject
+                    if root.step == 4 : VerticalLayout {
+                        padding: stage.margin;
+                        alignment: center;
+                        spacing: Theme.space-24;
+                        FactGroup {
+                            title: "What would be shared";
+                            glyph: Icons.check;
+                            facts: [
+                                "Daily totals, such as how many dictations",
+                                "Languages, models and settings in use",
+                                "App version, system version and language, and how fast this computer is",
+                            ];
                         }
-
-                        ThemedTextEdit {
-                            width: parent.width;
-                            height: parent.height;
-                            text <=> root.try-text;
-                            placeholder-text: "Click here, press " + root.hotkey-display + " (or Start test), speak a sentence, then stop…";
-                            font-size: Theme.font-size-base;
+                        Hairline { }
+                        FactGroup {
+                            title: "Never sent";
+                            glyph: Icons.x;
+                            facts: [
+                                "Your voice or any recording",
+                                "Anything you dictate or transcribe",
+                                "File names, window titles or your clipboard",
+                            ];
                         }
                     }
                 }
             }
         }
 
-        // 6-part segmented blue step progress strip directly above the bottom navigation bar
-        // (smooth Deep Navy Blend -> bright accent-line gradient across the active segments).
+        Hairline { }
+
+        // Back on the left, where you are in the middle, skip and one primary button on the right.
+        // Nothing changes its place from page to page.
         Rectangle {
             vertical-stretch: 0;
-            height: 4px;
-            background: Theme.border-subtle;
-
-            Rectangle {
-                x: 0px;
-                y: 0px;
-                width: parent.width * Math.clamp((root.step + 1) / 6, 0, 1);
-                height: parent.height;
-                background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-line 100%);
-            }
-
-            // 5 crisp 2 px dividers carving the strip into 6 equal step segments.
-            for sep in [1, 2, 3, 4, 5] : Rectangle {
-                x: parent.width * sep / 6 - 1px;
-                y: 0px;
-                width: 2px;
-                height: parent.height;
-                background: Theme.bg;
-            }
-        }
-
-        // Bottom nav bar
-        Rectangle {
-            vertical-stretch: 0;
-            height: 58px;
-            background: Theme.bg;
+            height: 60px * Theme.scale;
 
             HorizontalLayout {
-                padding-left: Theme.space-24;
-                padding-right: Theme.space-24;
-                alignment: space-between;
-
+                // Lines up with the text above. The button adds its own 8px.
+                x: (root.wide ? 28px : 16px) * Theme.scale;
+                width: self.preferred-width;
                 VerticalLayout {
                     alignment: center;
-                    Button {
+                    if root.step > 0 : Button {
+                        text: "Back";
+                        kind: ButtonKind.text;
+                        clicked => { root.go(root.step - 1); }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                // Centred in wide windows, next to the back button in narrow ones.
+                x: root.wide ? (parent.width - self.width) / 2 : 84px * Theme.scale;
+                width: self.preferred-width;
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        for index in root.page-count : StepDot {
+                            label: "Step " + (index + 1) + " of " + root.page-count + ": " + root.page-names[index];
+                            current: index == root.step;
+                            seen: index <= root.furthest;
+                            clicked => { root.go(index); }
+                        }
+                    }
+                }
+            }
+
+            HorizontalLayout {
+                x: parent.width - self.width - Theme.space-24;
+                width: self.preferred-width;
+                spacing: Theme.space-8;
+                VerticalLayout {
+                    alignment: center;
+                    if root.step < 4 && !root.needs-download : Button {
                         text: "Skip setup";
                         kind: ButtonKind.text;
                         clicked => { root.skip-clicked(); }
                     }
+                    if root.needs-download : Button {
+                        text: "Download later";
+                        kind: ButtonKind.text;
+                        clicked => { root.go(3); }
+                    }
+                    // A real choice, so it is as easy to see as the button next to it.
+                    if root.step == 4 : Button {
+                        padding-x: 20px * Theme.scale;
+                        text: "No thanks";
+                        clicked => { root.finish(false); }
+                    }
                 }
-
-                HorizontalLayout {
-                    spacing: Theme.space-12;
-                    alignment: end;
-
-                    Text {
-                        text: "Step " + (root.step + 1) + " of 6";
-                        font-size: Theme.font-size-sm;
-                        color: Theme.text-muted;
-                        vertical-alignment: center;
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Button {
-                            text: "Back";
-                            kind: ButtonKind.outline;
-                            enabled: root.step > 0;
-                            clicked => {
-                                if (root.step > 0) {
-                                    root.step -= 1;
-                                    root.step-changed(root.step);
-                                }
-                            }
-                        }
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Button {
-                            text: root.step >= 5 ? "Finish" : "Next";
-                            kind: ButtonKind.accent;
-                            clicked => {
-                                if (root.step < 5) {
-                                    root.step += 1;
-                                    root.step-changed(root.step);
-                                } else {
-                                    root.finish-clicked();
-                                }
+                VerticalLayout {
+                    alignment: center;
+                    Button {
+                        padding-x: 20px * Theme.scale;
+                        text: root.primary-label;
+                        kind: ButtonKind.accent;
+                        clicked => {
+                            if (root.needs-download) { root.download-model(); }
+                            if (root.step < root.page-count - 1) {
+                                root.go(root.step + 1);
+                            } else {
+                                root.finish(true);
                             }
                         }
                     }
                 }
-            }
-        }
-    }
-
-    // Subtle floating top-right background-download status pill (cleanly clear of the bottom step bar)
-    if root.bg-download-active || root.bg-download-done || root.bg-download-error : Rectangle {
-        x: parent.width - self.width - 28px;
-        y: 22px;
-        width: Math.min(310px, Math.max(196px, pill-lay.preferred-width));
-        height: pill-lay.preferred-height;
-        border-radius: 10px;
-        background: Theme.dark ? #202026F2 : #FFFFFFF5;
-        border-width: 1px;
-        border-color: Theme.border-subtle;
-        drop-shadow-blur: 14px;
-        drop-shadow-offset-y: 4px;
-        drop-shadow-color: Theme.dark ? #00000044 : #00000014;
-
-        pill-lay := VerticalLayout {
-            padding-left: 12px;
-            padding-right: 12px;
-            padding-top: 8px;
-            padding-bottom: 8px;
-            spacing: 6px;
-
-            HorizontalLayout {
-                spacing: 8px;
-                alignment: space-between;
-
-                HorizontalLayout {
-                    spacing: 7px;
-                    horizontal-stretch: 1;
-                    alignment: start;
-
-                    // Animated blue sliding arrow while downloading; calm subtle dot for done/error
-                    if root.bg-download-active : VerticalLayout {
-                        alignment: center;
-                        horizontal-stretch: 0;
-                        Rectangle {
-                            width: 14px;
-                            height: 14px;
-                            Rectangle {
-                                x: 0px;
-                                y: 0px;
-                                width: 14px;
-                                height: 11px;
-                                clip: true;
-                                Path {
-                                    x: 0px;
-                                    y: root.dl-arrow-dy;
-                                    width: 14px;
-                                    height: 14px;
-                                    viewbox-width: 16;
-                                    viewbox-height: 16;
-                                    commands: "M 8 2.5 L 8 10.5 M 4.7 7.3 L 8 10.6 L 11.3 7.3";
-                                    stroke: Theme.accent-text;
-                                    stroke-width: 1.5px;
-                                    stroke-line-cap: round;
-                                    stroke-line-join: round;
-                                    fill: transparent;
-                                    opacity: root.dl-arrow-alpha;
-                                }
-                            }
-                            Path {
-                                x: 0px;
-                                y: 0px;
-                                width: 14px;
-                                height: 14px;
-                                viewbox-width: 16;
-                                viewbox-height: 16;
-                                commands: "M 2.5 10.8 L 2.5 13 C 2.5 13.7 3.1 14.3 3.8 14.3 L 12.2 14.3 C 12.9 14.3 13.5 13.7 13.5 13 L 13.5 10.8";
-                                stroke: Theme.accent-text;
-                                stroke-width: 1.5px;
-                                stroke-line-cap: round;
-                                stroke-line-join: round;
-                                fill: transparent;
-                            }
-                        }
-                    }
-
-                    if !root.bg-download-active : VerticalLayout {
-                        alignment: center;
-                        horizontal-stretch: 0;
-                        Rectangle {
-                            width: 6px;
-                            height: 6px;
-                            border-radius: 3px;
-                            background: root.bg-download-error ? Theme.error : Theme.accent;
-                        }
-                    }
-
-                    Text {
-                        text: root.bg-download-error
-                            ? "Download failed"
-                            : root.bg-download-done
-                                ? (root.bg-download-model != "" ? root.bg-download-model : "Speech model") + " ready"
-                                : (root.bg-download-model != "" ? root.bg-download-model : "Speech model");
-                        font-size: Theme.font-size-xs;
-                        font-weight: 400;
-                        color: root.bg-download-error ? Theme.error : Theme.text;
-                        vertical-alignment: center;
-                        overflow: elide;
-                    }
-                }
-
-                if root.bg-download-active : Text {
-                    horizontal-stretch: 0;
-                    text: root.bg-download-pct + "%";
-                    font-size: Theme.font-size-xs;
-                    font-weight: 500;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
-                }
-
-                if root.bg-download-error : Button {
-                    horizontal-stretch: 0;
-                    text: "Retry";
-                    kind: ButtonKind.text;
-                    padding-y: 1px;
-                    clicked => { root.download-model(); }
-                }
-            }
-
-            if root.bg-download-active : ProgressLine {
-                height: 3px;
-                border-radius: 1.5px;
-                progress: root.bg-download-progress;
-                accessible-name: "Background model download progress";
-            }
-
-            if root.bg-download-active && root.bg-download-detail != "" : Text {
-                text: root.bg-download-detail;
-                font-size: 10.5px;
-                font-weight: 400;
-                color: Theme.text-subtle;
-                overflow: elide;
             }
         }
     }

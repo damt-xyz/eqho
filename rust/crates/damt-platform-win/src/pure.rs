@@ -416,6 +416,18 @@ pub struct RawStoreLicense {
     pub trial_time_remaining_100ns: i64,
 }
 
+/// Snapshot of the Microsoft Store Free + Durable Add-On (`eqho_unlimited_unlock`) entitlement.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RawStoreAddonLicense {
+    /// Underlying base app license fields.
+    pub app_license: RawStoreLicense,
+    /// `true` when `StoreAppLicense::AddOnLicenses()` contains an active durable unlock matching
+    /// our add-on Store ID or `InAppOfferToken == "eqho_unlimited_unlock"`.
+    pub unlimited_addon_active: bool,
+    /// Optional localized price formatted by Microsoft Store (e.g. `"$9.99"`, `"€9.99"`).
+    pub localized_price: Option<String>,
+}
+
 /// Pure target-agnostic license classification mapped from [`RawStoreLicense`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum StoreLicenseKind {

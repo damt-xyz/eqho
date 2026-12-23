@@ -32,6 +32,38 @@ export global Icons {
     out property <string> graphics-card: "\u{e612}";    // graphics-card (GPU-accelerated speech model)
     out property <string> floppy-disk: "\u{e248}";      // floppy-disk (save custom overlay preset)
     out property <string> reset: "\u{e038}";            // arrow-counter-clockwise (reset overlay defaults)
+    out property <string> sparkle: "\u{e6a2}";          // sparkle (model without an icon of its own)
+    out property <string> copy: "\u{e1ca}";             // copy (copy original dictation)
+    out property <string> caret-down: "\u{e136}";       // caret-down (expand original)
+    out property <string> caret-up: "\u{e13c}";         // caret-up (collapse original)
+    out property <string> warning: "\u{e4e0}";          // warning (triangle ! for hardware suitability notice)
+    out property <string> warning-circle: "\u{e4e2}";   // warning-circle (circle !)
+    out property <string> funnel: "\u{e266}";           // funnel (Models filter popover trigger)
+    out property <string> globe: "\u{e288}";            // globe (multi-language model indicator)
+    out property <string> plus: "\u{e3d4}";             // plus (add writer/reader app or format)
+    out property <string> file-doc: "\u{e236}";         // file-doc (Word .docx export)
+    out property <string> file-text: "\u{e23e}";        // file-text (text/markdown/rtf export)
+    out property <string> broom: "\u{ec54}";            // broom (clear all history)
+    out property <string> export: "\u{e61e}";           // file-arrow-up (export history .txt)
+    out property <string> file-audio: "\u{ea20}";       // file-audio (Select Audio button & audio file badge)
+    out property <string> play: "\u{e3d0}";             // play (play saved recording)
+    out property <string> upload-simple: "\u{e4c6}";    // upload-simple (choose audio file)
+    out property <string> translate: "\u{e4a2}";        // translate (Language tab icon)
+    out property <string> circle: "\u{e18a}";           // circle (unchosen quality card indicator)
+    out property <string> cloud-arrow-down: "\u{e1ac}"; // cloud-arrow-down (needs download notice)
+    out property <string> hard-drives: "\u{e2a0}";      // hard-drives (storage notice)
+    out property <string> memory: "\u{e9c4}";           // memory (RAM/VRAM notice)
+    out property <string> gauge: "\u{e628}";            // gauge (slow on this PC notice)
+    out property <string> wifi-slash: "\u{e4f2}";       // wifi-slash (download stopped notice)
+    out property <string> arrow-up-right: "\u{e092}";   // arrow-up-right (More details link)
+    out property <string> x: "\u{e4f6}";                // x (close notice / clear search)
+    out property <string> caret-right: "\u{e13a}";      // caret-right (General -> Language link)
+    out property <string> chart-bar: "\u{e150}";        // chart-bar (Your activity section header)
+    out property <string> feather: "\u{e9c0}";          // feather (Speech Light quality)
+    out property <string> diamond: "\u{e42c}";          // sketch-logo (Speech High quality faceted diamond)
+    out property <string> keyboard: "\u{e2d8}";         // keyboard (Hotkey section header)
+    out property <string> sliders: "\u{e432}";          // sliders (Style & rules section header)
+    out property <string> pencil-line: "\u{e3b2}";      // pencil-line (cleaned-up speech in the setup)
 }
 
 export component PhIcon inherits Text {
@@ -48,6 +80,25 @@ export component PhIcon inherits Text {
     accessible-role: none;
 }
 
+// Favorite star: always an outline with rounded corners, blue when selected.
+export component StarIcon inherits Path {
+    in property <bool> selected: false;
+    in property <bool> hovered: false;
+    in property <length> size: 16px;
+
+    width: root.size * Theme.scale;
+    height: root.size * Theme.scale;
+    viewbox-width: 24;
+    viewbox-height: 24;
+    commands: "M10.88 4.32 Q12.00 1.90 13.12 4.32 L14.49 7.27 Q15.12 8.61 16.58 8.79 L19.82 9.18 Q22.46 9.50 20.51 11.31 L18.12 13.53 Q17.04 14.54 17.33 15.99 L17.95 19.19 Q18.47 21.80 16.14 20.50 L13.29 18.92 Q12.00 18.20 10.71 18.92 L7.86 20.50 Q5.53 21.80 6.05 19.19 L6.67 15.99 Q6.96 14.54 5.88 13.53 L3.49 11.31 Q1.54 9.50 4.18 9.18 L7.42 8.79 Q8.88 8.61 9.51 7.27 Z";
+    fill: transparent;
+    stroke: root.selected ? Theme.accent-text
+        : root.hovered ? Theme.text
+        : (Theme.dark ? #4D4D5C : #B6BCC8);
+    stroke-width: (root.selected ? 1.6px : 1.2px) * Theme.scale;
+    accessible-role: none;
+}
+
 // Shared hover-tooltip state updated by graphical/icon-only controls across the dashboard.
 export global HoverTooltip {
     in-out property <bool> visible: false;
@@ -58,14 +109,17 @@ export global HoverTooltip {
     in-out property <length> anchor-h: 0px;
 }
 
-// Compact floating hover tooltip pill rendered on the top window layer (modeled on GatherOS "Dark mode" pill).
+// Compact floating hover tooltip pill rendered on the top window layer (wraps cleanly for long lists).
 export component TooltipOverlay inherits Rectangle {
     in property <length> viewport-width: 940px;
     in property <length> viewport-height: 560px;
 
+    property <length> pad-x: 10px * Theme.scale;
+    property <length> pad-y: 6px * Theme.scale;
     property <length> gap: 7px * Theme.scale;
-    property <length> tip-w: tip-txt.preferred-width + 18px * Theme.scale;
-    property <length> tip-h: tip-txt.preferred-height + 9px * Theme.scale;
+    property <length> max-tip-w: Math.min(340px * Theme.scale, Math.max(180px, root.viewport-width - 20px));
+    property <length> tip-w: Math.min(self.max-tip-w, tip-measure.preferred-width + self.pad-x * 2);
+    property <length> tip-h: tip-txt.preferred-height + self.pad-y * 2;
     property <length> raw-x: HoverTooltip.anchor-x + (HoverTooltip.anchor-w - self.tip-w) / 2;
     // Smart placement: TopBar icons open below the header; content-area icons open above so
     // tooltips never cover card subtitles or body text underneath, flipping down near the top edge.
@@ -89,12 +143,25 @@ export component TooltipOverlay inherits Rectangle {
     drop-shadow-offset-y: 4px;
     drop-shadow-color: #00000044;
 
+    // Hidden unwrapped probe so short tooltips stay snug while multi-language tooltips wrap cleanly.
+    tip-measure := Text {
+        visible: false;
+        text: HoverTooltip.text;
+        font-size: Theme.font-size-sm;
+        font-weight: 500;
+        accessible-role: none;
+    }
+
     tip-txt := Text {
+        x: root.pad-x;
+        y: root.pad-y;
+        width: Math.max(1px, root.tip-w - root.pad-x * 2);
         text: HoverTooltip.text;
         font-size: Theme.font-size-sm;
         font-weight: 500;
         color: #F5F6F8;
-        horizontal-alignment: center;
+        wrap: word-wrap;
+        horizontal-alignment: tip-measure.preferred-width > (root.max-tip-w - root.pad-x * 2) ? left : center;
         vertical-alignment: center;
         accessible-role: none;
     }

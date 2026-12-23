@@ -15,6 +15,14 @@ pub const MAX_ENTRIES: usize = 1000;
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
+/// Tolerance for matching Unix-epoch `f64` timestamps across JSON serialization round-trips
+/// (where default `serde_json` float parsing can drift by 1 ULP, ~0.24 us at current epoch).
+const TS_MATCH_EPSILON_S: f64 = 1e-6;
+
+fn ts_matches(a: f64, b: f64) -> bool {
+    (a - b).abs() < TS_MATCH_EPSILON_S
+}
+
 fn is_false(v: &bool) -> bool {
     !*v
 }
@@ -34,6 +42,17 @@ pub struct TranscriptEntry {
     /// `None` means it is an active history entry.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deleted_at: Option<f64>,
+    /// What was said, when "Clean up speech" removed something from it. `None` otherwise.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub original_text: Option<String>,
+    /// Optional filename of a saved local WAV recording inside `<history_dir>/recordings/`
+    /// (written only when `save_voice_recordings` is enabled).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub audio_path: Option<String>,
+    /// Optional source audio filename (e.g. `"meeting_notes.m4a"`) when created from the
+    /// Transcribe audio-file workflow so the Transcribe tab can list and order file transcripts.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source_file: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -68,6 +87,29 @@ impl TranscriptHistory {
         &self.path
     }
 
+    /// Directory where opt-in saved voice recordings live (`<history_dir>/recordings`).
+    pub fn recordings_dir(&self) -> PathBuf {
+        self.path
+            .parent()
+            .unwrap_or_else(|| Path::new("."))
+            .join("recordings")
+    }
+
+    /// Resolve a safe recording filename (no path traversal) to its full path inside
+    /// [`Self::recordings_dir`].
+    pub fn resolve_recording_path(&self, filename: &str) -> Option<PathBuf> {
+        let name = filename.trim();
+        if name.is_empty()
+            || name.contains('/')
+            || name.contains('\\')
+            || name.contains("..")
+            || Path::new(name).is_absolute()
+        {
+            return None;
+        }
+        Some(self.recordings_dir().join(name))
+    }
+
     pub fn append(
         &self,
         text: &str,
@@ -96,9 +138,75 @@ impl TranscriptHistory {
         lang: &str,
         paste_failed: bool,
     ) -> Result<(), HistoryError> {
+        self.append_with_status_and_original(text, duration, model, lang, paste_failed, None)
+    }
+
+    /// Append a transcript entry with the optional `original_text` from before the clean-up.
+    pub fn append_with_status_and_original(
+        &self,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+    ) -> Result<(), HistoryError> {
+        self.append_full(text, duration, model, lang, paste_failed, original_text, None)
+            .map(|_| ())
+    }
+
+    /// Append a transcript entry with optional `original_text`, `audio_path`, and `source_file`.
+    /// Returns the persisted [`TranscriptEntry`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_with_source(
+        &self,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+        audio_path: Option<&str>,
+        source_file: Option<&str>,
+    ) -> Result<Option<TranscriptEntry>, HistoryError> {
         let now = Timestamp::now();
         let ts = now.as_second() as f64 + f64::from(now.subsec_nanosecond()) / 1_000_000_000.0;
-        self.append_with_ts_and_status(ts, text, duration, model, lang, paste_failed)
+        self.append_with_ts_source(
+            ts,
+            text,
+            duration,
+            model,
+            lang,
+            paste_failed,
+            original_text,
+            audio_path,
+            source_file,
+        )
+    }
+
+    /// Append a transcript entry with optional `original_text` and saved `audio_path` filename.
+    /// Returns the persisted [`TranscriptEntry`].
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_full(
+        &self,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+        audio_path: Option<&str>,
+    ) -> Result<Option<TranscriptEntry>, HistoryError> {
+        self.append_with_source(
+            text,
+            duration,
+            model,
+            lang,
+            paste_failed,
+            original_text,
+            audio_path,
+            None,
+        )
     }
 
     pub fn append_with_ts(
@@ -121,9 +229,86 @@ impl TranscriptHistory {
         lang: &str,
         paste_failed: bool,
     ) -> Result<(), HistoryError> {
+        self.append_with_ts_status_and_original(ts, text, duration, model, lang, paste_failed, None)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_with_ts_status_and_original(
+        &self,
+        ts: f64,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+    ) -> Result<(), HistoryError> {
+        self.append_with_ts_full(
+            ts,
+            text,
+            duration,
+            model,
+            lang,
+            paste_failed,
+            original_text,
+            None,
+        )
+        .map(|_| ())
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_with_ts_full(
+        &self,
+        ts: f64,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+        audio_path: Option<&str>,
+    ) -> Result<Option<TranscriptEntry>, HistoryError> {
+        self.append_with_ts_source(
+            ts,
+            text,
+            duration,
+            model,
+            lang,
+            paste_failed,
+            original_text,
+            audio_path,
+            None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn append_with_ts_source(
+        &self,
+        ts: f64,
+        text: &str,
+        duration: f64,
+        model: &str,
+        lang: &str,
+        paste_failed: bool,
+        original_text: Option<&str>,
+        audio_path: Option<&str>,
+        source_file: Option<&str>,
+    ) -> Result<Option<TranscriptEntry>, HistoryError> {
         if text.is_empty() {
-            return Ok(());
+            return Ok(None);
         }
+        let stored_original = original_text
+            .map(str::trim)
+            .filter(|orig| !orig.is_empty() && *orig != text.trim())
+            .map(ToOwned::to_owned);
+        let stored_audio = audio_path
+            .map(str::trim)
+            .filter(|p| !p.is_empty())
+            .map(ToOwned::to_owned);
+        let stored_source = source_file
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .map(ToOwned::to_owned);
         let entry = TranscriptEntry {
             ts,
             text: text.to_owned(),
@@ -132,6 +317,9 @@ impl TranscriptHistory {
             lang: lang.to_owned(),
             paste_failed,
             deleted_at: None,
+            original_text: stored_original,
+            audio_path: stored_audio,
+            source_file: stored_source,
         };
 
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -146,7 +334,8 @@ impl TranscriptHistory {
             .open(&self.path)?;
         file.write_all(line.as_bytes())?;
         file.flush()?;
-        self.prune_locked()
+        self.prune_locked()?;
+        Ok(Some(entry))
     }
 
     /// Return all active (non-trashed) entries, newest first.
@@ -189,7 +378,7 @@ impl TranscriptHistory {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut entries = self.read_locked();
         for e in &mut entries {
-            if e.ts == ts && e.deleted_at.is_none() {
+            if ts_matches(e.ts, ts) && e.deleted_at.is_none() {
                 e.deleted_at = Some(deleted_at);
             }
         }
@@ -215,7 +404,7 @@ impl TranscriptHistory {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut entries = self.read_locked();
         for e in &mut entries {
-            if e.ts == ts {
+            if ts_matches(e.ts, ts) {
                 e.deleted_at = None;
             }
         }
@@ -278,12 +467,12 @@ impl TranscriptHistory {
     /// Permanently remove all trashed entries while leaving active History untouched.
     pub fn empty_trash(&self) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let entries: Vec<TranscriptEntry> = self
-            .read_locked()
-            .into_iter()
-            .filter(|e| e.deleted_at.is_none())
-            .collect();
-        self.write_locked(&entries)
+        let all = self.read_locked();
+        let (kept, removed): (Vec<_>, Vec<_>) =
+            all.into_iter().partition(|e| e.deleted_at.is_none());
+        self.write_locked(&kept)?;
+        self.cleanup_unreferenced_recordings(&removed, &kept);
+        Ok(())
     }
 
     /// Permanently purge trashed entries older than `retention_days` (`<= 0` disables auto-purge).
@@ -294,19 +483,16 @@ impl TranscriptHistory {
         let cutoff = now_epoch_s - f64::from(retention_days) * 86_400.0;
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let entries = self.read_locked();
-        let before = entries.len();
-        let kept: Vec<TranscriptEntry> = entries
-            .into_iter()
-            .filter(|e| match e.deleted_at {
-                Some(del_ts) => del_ts > cutoff,
-                None => true,
-            })
-            .collect();
-        let removed = before.saturating_sub(kept.len());
-        if removed > 0 {
+        let (kept, removed): (Vec<_>, Vec<_>) = entries.into_iter().partition(|e| match e.deleted_at {
+            Some(del_ts) => del_ts > cutoff,
+            None => true,
+        });
+        let removed_count = removed.len();
+        if removed_count > 0 {
             self.write_locked(&kept)?;
+            self.cleanup_unreferenced_recordings(&removed, &kept);
         }
-        Ok(removed)
+        Ok(removed_count)
     }
 
     /// Case-insensitive substring search, newest first.
@@ -324,20 +510,48 @@ impl TranscriptHistory {
 
     pub fn delete(&self, ts: f64) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let entries: Vec<TranscriptEntry> = self
+        let (kept, removed): (Vec<_>, Vec<_>) = self
             .read_locked()
             .into_iter()
-            .filter(|e| e.ts != ts)
-            .collect();
-        self.write_locked(&entries)
+            .partition(|e| !ts_matches(e.ts, ts));
+        self.write_locked(&kept)?;
+        self.cleanup_unreferenced_recordings(&removed, &kept);
+        Ok(())
     }
 
     pub fn clear(&self) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        match fs::remove_file(&self.path) {
+        let prev = self.read_locked();
+        let res = match fs::remove_file(&self.path) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(e) => Err(HistoryError::Io(e)),
+        };
+        if res.is_ok() {
+            self.cleanup_unreferenced_recordings(&prev, &[]);
+        }
+        res
+    }
+
+    /// Remove any local recording file in `recordings/` that belonged to `removed` entries and is
+    /// no longer referenced by any entry in `kept`.
+    fn cleanup_unreferenced_recordings(
+        &self,
+        removed: &[TranscriptEntry],
+        kept: &[TranscriptEntry],
+    ) {
+        for entry in removed {
+            let Some(ref filename) = entry.audio_path else {
+                continue;
+            };
+            let still_used = kept
+                .iter()
+                .any(|k| k.audio_path.as_deref() == Some(filename.as_str()));
+            if !still_used
+                && let Some(full_path) = self.resolve_recording_path(filename)
+            {
+                let _ = fs::remove_file(full_path);
+            }
         }
     }
 
@@ -391,7 +605,10 @@ impl TranscriptHistory {
         let entries = self.read_locked();
         if entries.len() > self.max_entries {
             let start = entries.len() - self.max_entries;
-            self.write_locked(&entries[start..])?;
+            let removed = &entries[..start];
+            let kept = &entries[start..];
+            self.write_locked(kept)?;
+            self.cleanup_unreferenced_recordings(removed, kept);
         }
         Ok(())
     }
@@ -647,6 +864,29 @@ mod tests {
         let final_entries = hist.read_all();
         assert!(final_entries.iter().all(|e| !e.paste_failed));
 
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn delete_and_trash_tolerate_json_f64_roundtrip_drift() {
+        let dir = temp_dir("ts_roundtrip");
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        for i in 0..64u32 {
+            // Epoch timestamps with varied fractional nanoseconds that exercise serde_json's
+            // default 1-ULP float parsing edge cases.
+            let ts = 1_797_189_538.0 + f64::from(i) * 0.001_357_913;
+            let entry = hist
+                .append_with_ts_full(ts, &format!("item {i}"), 1.0, "base", "en", false, None, None)
+                .unwrap()
+                .unwrap();
+            hist.move_to_trash_at(entry.ts, entry.ts + 1.0).unwrap();
+            assert_eq!(hist.read_all().len(), 0);
+            assert_eq!(hist.read_trash().len(), 1);
+            hist.restore_from_trash(entry.ts).unwrap();
+            assert_eq!(hist.read_all().len(), 1);
+            hist.delete(entry.ts).unwrap();
+            assert_eq!(hist.read_all().len(), 0);
+        }
         let _ = fs::remove_dir_all(&dir);
     }
 }

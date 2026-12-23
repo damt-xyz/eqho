@@ -56,6 +56,11 @@ Things that silently break or waste time. Update the moment a new trap is discov
 - CI (`release.yml`) builds portable zip + installer on `v*` tags; `workflow_dispatch` for dry runs. The smoke gate runs first — a red smoke fails the release.
 - **Simulated Alt+<key> never reaches the hotkey (Windows, `keyboard` backend).** The `keyboard` library drops INJECTED key events that carry the Alt-down flag (`_winkeyboard.py`, `fake_alt`). A physical Alt+Q works; Alt+Q sent by SendInput (tests, AutoHotkey remaps, some remote-desktop tools) does not. `tools/test_e2e.py` therefore uses Ctrl+Shift+F9 as its test hotkey.
 
+
+## Slint UI
+- **`animation-tick()` in a binding redraws on every display frame.** With the software renderer that keeps a CPU core busy. Use a `Timer` at 25 steps a second for demos, and stop it when the page is hidden or reduced motion is on.
+- **Render tests need two frames.** The first frame starts transitions, so colors and sizes are only right after about 200 ms and a second render.
+
 ## Native Rust Linux (Wayland / XWayland / PipeWire)
 - **NEVER `dlclose()` X11 extension libraries before `XCloseDisplay()`.** Calling `XRRGetMonitors` (`libXrandr.so.2`) or `XTestFakeKeyEvent` (`libXtst.so.6`) registers Xlib close-display hooks on the `Display`. Dropping a `libloading::Library` before `XCloseDisplay()` unmaps the hook and triggers an instant `SIGSEGV`. Always keep `libX11`, `libXrandr`, `libXtst`, `libXext`, `libvulkan`, and `libpulse` handles in process-lifetime `OnceLock`s.
 - **Stock Ubuntu PipeWire lacks `pactl`, `wl-copy`/`wl-paste`, `xclip`/`xsel`, `xdotool`, `wtype`, and `ydotool`.** Enumerate microphones via `libpulse.so.0` (`pactl` fallback only), probe WirePlumber with `wpctl --help` (NOT `wpctl --version`, which exits 1), and keep the built-in `libX11.so.6` `CLIPBOARD` selection owner fallback (Mutter bridges XWayland `CLIPBOARD` directly into native Wayland apps).
@@ -66,3 +71,5 @@ Things that silently break or waste time. Update the moment a new trap is discov
   - Vulkan `DEVICE_LOCAL` heaps on integrated UMA GPUs (`VK_PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU == 1`, e.g. Intel UHD 620) report ~75% of system RAM (e.g. 23 GiB). `gpu.rs` must report `dedicated_video_memory_bytes = 0` unless `device_type == 2` (`DISCRETE_GPU`) so laptop iGPUs recommend `small.en-q5`/`small-q5` instead of `distil-large-v3`.
   - On GNOME Wayland, `XQueryPointer` only updates over XWayland windows accepting pointer input; `pill_win` keeps pointer enter/leave masks when `controls_enabled` is true so hovering the pill reliably reveals the under-pill bar (`panel_win` remains empty-`ShapeInput` click-through).
 - **Unix model downloader (`eqho-host/src/downloader.rs`)** must call `create_dir_all(target.parent())` before spawning `curl`/`wget`, otherwise first-run downloads fail immediately with `curl: (23) client returned ERROR on write`.
+- **Windows lists GPUs in a different order per session.** On a laptop with AMD graphics and an RTX 3060, Vulkan device 0 is the AMD chip in the desktop session and the RTX in an SSH session. Test GPU selection inside the desktop session (for example a scheduled task with `LogonType Interactive`), or a build that always takes device 0 looks fine. Measured there with `large-v3-turbo-q5`: 12.3 s per phrase on the AMD chip, 0.23 s on the RTX.
+- **The first GPU run after an install or driver update is slow once.** The driver compiles shaders and caches them. A first run took 13.5 s on that laptop, then 0.3 s after every restart. Loading the model at start hides it.

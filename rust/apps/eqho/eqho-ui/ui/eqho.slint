@@ -1,22 +1,61 @@
 // Eqho Slint 1.19 Root UI: DashboardWindow & EqhoTray.
 import { Theme } from "@app-theme/theme.slint";
-import { ModelCardItem, HistoryRowItem, LanguageOption, QualityOption, OnboardingModelOption } from "types.slint";
-import { TopBar, TourCard, RecoveryBanner, StoreTrialBanner, StoreTrialFooter } from "components.slint";
+import {
+    ActivityDayItem,
+    ActivityFigures,
+    DownloadedModelItem,
+    ExportTargetItem,
+    HeaderStatusState,
+    HistoryRowItem,
+    LanguageNoticeState,
+    LanguageOption,
+    LanguageSheetRow,
+    ModelCardItem,
+    OnboardingModelOption,
+    QualityCardItem,
+    QualityOption,
+    ScriptOptionItem,
+} from "types.slint";
+import { TopBar, HeaderStatusPopup, RecoveryBanner, StoreTrialBanner, StoreTrialFooter } from "components.slint";
 import { HoverTooltip, TooltipOverlay } from "icons.slint";
+import { Tour, TourCard, TourStep } from "tour.slint";
 import { GeneralTab } from "tab_general.slint";
 import { ModelsTab } from "tab_models.slint";
+import { TranscribeTab } from "tab_transcribe.slint";
 import { HistoryTab } from "tab_history.slint";
 import { SettingsModal } from "settings_modal.slint";
 import { OnboardingView } from "onboarding.slint";
+import { CrashPreviewItem, CrashReportCard } from "crash_card.slint";
 
-export { Theme, HoverTooltip, ModelCardItem, HistoryRowItem, LanguageOption, QualityOption, OnboardingModelOption }
+export {
+    Theme,
+    Tour,
+    TourStep,
+    ActivityDayItem,
+    ActivityFigures,
+    HoverTooltip,
+    ModelCardItem,
+    HistoryRowItem,
+    ExportTargetItem,
+    LanguageOption,
+    LanguageSheetRow,
+    ScriptOptionItem,
+    QualityOption,
+    QualityCardItem,
+    LanguageNoticeState,
+    DownloadedModelItem,
+    HeaderStatusState,
+    OnboardingModelOption,
+    CrashPreviewItem,
+    CrashReportCard,
+}
 
 export component DashboardWindow inherits Window {
     min-width: 600px;
     min-height: 420px;
     preferred-width: 940px;
-    preferred-height: 560px;
-    title: root.onboarding-active ? "Eqho Onboarding" : root.window-title;
+    preferred-height: 600px;
+    title: root.onboarding-active ? "Eqho setup" : root.window-title;
     icon: root.window-icon;
     background: Theme.bg;
 
@@ -28,11 +67,25 @@ export component DashboardWindow inherits Window {
     in-out property <image> settings-backdrop;
     in-out property <image> tour-backdrop;
     in-out property <bool> overlay-preview-active: true;
-    in-out property <bool> tour-active: false;
-    in-out property <int> tour-step: 0;
+    in-out property <bool> tour-active <=> Tour.active;
+    in-out property <int> tour-step <=> Tour.step;
     in-out property <bool> onboarding-active: false;
     in-out property <int> onboarding-step: 0;
     in property <image> logo-image;
+
+    // Top-bar status dot, 2px bottom status gradient strip, and click popup
+    in property <HeaderStatusState> header-status: {
+        kind: "ready",
+        progress: 1.0,
+        indeterminate: false,
+        title: "Ready",
+        detail: "Dictation works offline on this PC.",
+        action_label: "",
+        action_kind: "",
+        spoken_label: "Eqho status: ready",
+    };
+    in-out property <bool> status-popup-open: false;
+    callback header-status-action-clicked(string);
 
     // Recovery banner
     in-out property <string> recovery-text: "";
@@ -42,19 +95,21 @@ export component DashboardWindow inherits Window {
     callback view-recovery-in-history();
     callback dismiss-recovery();
 
-    // Microsoft Store trial & purchase state (all hidden when store-build is false)
+    // Microsoft Store weekly free quota & Unlimited Durable Add-On state (hidden when store-build is false)
     in-out property <bool> store-build: false;
     in-out property <string> license-state: "unknown";
     in-out property <int> trial-days-left: -1;
-    in-out property <string> trial-ended-title: "Your trial has ended.";
-    in-out property <string> trial-ended-body: "If you'd like to keep using Eqho, please buy it.";
-    in-out property <string> buy-label: "Buy Eqho";
+    in-out property <string> trial-ended-title: "Weekly free limit reached";
+    in-out property <string> trial-ended-body: "Unlock Eqho Unlimited once (no subscription), or wait for your weekly reset.";
+    in-out property <string> buy-label: "Unlock Unlimited";
     in-out property <string> trial-days-left-text: "";
     in-out property <string> made-with-slint-label: "Made with Slint";
     callback buy-clicked();
 
     property <bool> trial-ended: root.store-build && root.license-state == "trial-expired";
-    property <bool> trial-running: root.store-build && root.license-state == "trial" && root.trial-days-left > 0;
+    property <bool> trial-running: root.store-build
+        && root.license-state == "trial"
+        && (root.trial-days-left > 0 || root.trial-days-left-text != "");
 
     // TopBar, Settings modal & Interactive Guide callbacks
     callback tab-selected(string);
@@ -66,10 +121,11 @@ export component DashboardWindow inherits Window {
     callback start-tour();
     callback tour-next();
     callback tour-back();
+    callback tour-go(int);
     callback dismiss-tour();
 
     // General tab properties & callbacks
-    in property <[string]> mic-names: ["System Default"];
+    in property <[string]> mic-names: ["System default"];
     in-out property <int> mic-index: 0;
     in-out property <int> vad-sensitivity-pct: 100;
     in-out property <string> hotkey-display: "Alt + Q";
@@ -79,15 +135,19 @@ export component DashboardWindow inherits Window {
     in-out property <int> language-index: 0;
     in-out property <string> language-warning: "";
     in property <[QualityOption]> quality-options: [];
-    in-out property <int> quality-index: 3;
+    in-out property <int> quality-index: 1;
     in-out property <string> quality-detail: "";
+    in-out property <string> quality-warning: "";
     in-out property <bool> quality-downloading: false;
     in-out property <float> quality-download-progress: 0.0;
     in-out property <bool> quality-has-error: false;
     in-out property <string> initial-prompt: "";
     in-out property <bool> format-cleanup: true;
+    in-out property <bool> clean-up-speech: true;
     in-out property <bool> sound-feedback: true;
+    in-out property <bool> wrong-language-alert: true;
     in-out property <bool> history-enabled: true;
+    in-out property <bool> save-voice-recordings: false;
     in-out property <int> delivery-mode-index: 0;
     in-out property <int> paste-mode-index: 0;
 
@@ -99,23 +159,64 @@ export component DashboardWindow inherits Window {
     callback hotkey-capture-key(bool, bool, bool, bool, string) -> bool;
     callback hotkey-mode-changed(int);
     callback language-selected(int);
+    callback language-favorite-toggled(string);
     callback quality-selected(int);
     callback cancel-quality-download();
     callback initial-prompt-changed(string);
     callback format-cleanup-toggled(bool);
+    callback clean-up-speech-toggled(bool);
     callback sound-feedback-toggled(bool);
+    callback wrong-language-alert-toggled(bool);
     callback history-enabled-toggled(bool);
+    callback save-voice-recordings-toggled(bool);
     callback delivery-mode-changed(int);
     callback paste-mode-changed(int);
 
-    // Models tab properties & callbacks
+    // Language tab properties & callbacks
     in-out property <string> hardware-summary: "On this PC, speech models run on your graphics card.";
     in-out property <int> engine-backend-index: 0;
-    in property <[ModelCardItem]> english-models: [];
-    in property <[ModelCardItem]> multilingual-models: [];
+    in-out property <int> model-category-index: 0;
+    in-out property <int> speech-group-mode: 0;
+    in property <[ModelCardItem]> gpu-models: [];
+    in property <[ModelCardItem]> cpu-models: [];
+    in property <string> speech-g1-title: "";
+    in property <[ModelCardItem]> speech-g1-models: [];
+    in property <string> speech-g2-title: "";
+    in property <[ModelCardItem]> speech-g2-models: [];
+    in property <string> speech-g3-title: "";
+    in property <[ModelCardItem]> speech-g3-models: [];
+    in property <string> speech-g4-title: "";
+    in property <[ModelCardItem]> speech-g4-models: [];
+    in property <bool> prefer-cpu-models: false;
+    in property <string> current-language-name: "English";
+    in property <string> lang-own-name: "English";
+    in property <string> lang-english-name: "";
+    in property <string> general-quality-summary: "High quality · Ready";
+    in property <[LanguageSheetRow]> language-sheet-rows: [];
+    in-out property <string> language-sheet-query: "";
+    in property <[ScriptOptionItem]> language-script-options: [];
+    in property <[QualityCardItem]> speech-quality-cards: [];
+    in property <LanguageNoticeState> speech-notice;
+    in property <[DownloadedModelItem]> downloaded-speech-items: [];
+    in property <int> total-speech-count: 10;
+    in-out property <int> filter-lang-mode: 0;
+    in-out property <bool> filter-q-compact: false;
+    in-out property <bool> filter-q-fast: false;
+    in-out property <bool> filter-q-balanced: false;
+    in-out property <bool> filter-q-best: false;
+    in-out property <bool> filter-downloaded-only: false;
+    in-out property <bool> filter-compatible-only: false;
     in-out property <string> model-dir-display: "";
 
     callback engine-backend-changed(int);
+    callback speech-filter-changed();
+    callback language-sheet-query-changed(string);
+    callback select-language-code(string);
+    callback select-language-script(string);
+    callback choose-speech-quality(string);
+    callback speech-notice-action(string);
+    callback dismiss-speech-notice();
+    callback remove-downloaded-speech(string, string);
     callback select-model(string);
     callback download-model(string);
     callback cancel-download-model(string);
@@ -125,14 +226,40 @@ export component DashboardWindow inherits Window {
     // History tab properties & callbacks
     in-out property <string> history-query: "";
     in-out property <int> history-period-index: 0;
+    in property <[string]> history-model-options: ["All models"];
+    in-out property <int> history-model-index: 0;
     in property <[HistoryRowItem]> history-rows: [];
     in-out property <string> history-status: "";
     in-out property <bool> showing-trash: false;
     in-out property <int> trash-count: 0;
     in-out property <string> trash-retention-label: "Recently Deleted auto-clears after 30 days";
     in-out property <string> copied-ts-key: "";
+    in-out property <string> expanded-original-ts: "";
+    in-out property <string> compare-ts-key: "";
+    in-out property <bool> transcribing-file: false;
+    in-out property <string> transcribe-status: "";
+    in-out property <string> transcribe-query: "";
+    in-out property <bool> transcribe-oldest-first: false;
+    in property <[string]> transcribe-model-options: ["Light", "High quality"];
+    in-out property <int> transcribe-model-index: 1;
+    in property <[string]> transcribe-language-options: ["Auto-detect", "English"];
+    in-out property <int> transcribe-language-index: 1;
+    in property <string> transcribe-language-hint: "";
+    in property <[HistoryRowItem]> transcribe-rows: [];
+    in property <image> word-export-icon;
+    in property <[ExportTargetItem]> export-targets: [];
 
     callback history-filter-changed();
+    callback transcribe-filter-changed();
+    callback transcribe-model-selected(int);
+    callback transcribe-language-selected(int);
+    callback transcribe-audio-file();
+    callback retranscribe-history-audio(string);
+    callback open-history-audio(string);
+    callback open-history-in-target(string, string, string, string);
+    callback add-export-format(string);
+    callback pick-custom-export-app(string);
+    callback remove-export-target(string);
     callback export-history();
     callback clear-history();
     callback copy-history-entry(string, string);
@@ -146,17 +273,24 @@ export component DashboardWindow inherits Window {
     // Settings tab properties & callbacks
     in-out property <int> theme-mode-index: 1;
     in-out property <int> ui-scale-index: 1;
-    in-out property <bool> remove-fillers: false;
     in-out property <bool> voice-commands: false;
     in-out property <string> replacements-text: "";
     in-out property <string> replacements-status: "";
     in-out property <string> paste-rules-text: "";
     in-out property <string> paste-rules-status: "";
     in-out property <int> volume-duck-index: 0;
+    // "Your activity" section of the Dictation tab (counted on this PC only)
+    in property <ActivityFigures> activity-week;
+    in property <ActivityFigures> activity-total;
+    in property <[ActivityDayItem]> activity-days: [];
+    callback reset-activity();
+
     in-out property <int> history-trash-days-index: 2;
     in-out property <bool> start-with-windows: false;
     in property <string> autostart-label: "Start at login";
+    in property <bool> telemetry-available: false;
     in-out property <bool> analytics-enabled: false;
+    in-out property <int> crash-reports-index: 0;
     in-out property <bool> overlay-enabled: true;
     in-out property <bool> overlay-show-text: true;
     in-out property <bool> overlay-show-level: true;
@@ -175,13 +309,12 @@ export component DashboardWindow inherits Window {
     in-out property <bool> overlay-has-custom-preset: false;
     in-out property <string> overlay-active-preset: "default";
     in-out property <string> overlay-preset-status: "";
-    in property <string> app-version: "0.9.5";
-    in-out property <string> active-engine-display: "whisper.cpp 1.8.4";
+    in property <string> app-version: "0.10.0";
+    in-out property <string> active-engine-display: "whisper.cpp 1.9.6";
     in-out property <string> active-driver-display: "Vulkan";
 
     callback theme-mode-changed(int);
     callback ui-scale-changed(int);
-    callback remove-fillers-toggled(bool);
     callback voice-commands-toggled(bool);
     callback save-replacements(string);
     callback save-paste-rules(string);
@@ -190,6 +323,7 @@ export component DashboardWindow inherits Window {
     callback open-trash();
     callback start-with-windows-toggled(bool);
     callback analytics-enabled-toggled(bool);
+    callback crash-reports-changed(int);
     callback overlay-enabled-toggled(bool);
     callback overlay-show-text-toggled(bool);
     callback overlay-show-level-toggled(bool);
@@ -211,14 +345,16 @@ export component DashboardWindow inherits Window {
     callback start-onboarding();
 
     // Onboarding properties & callbacks
+    // Pre-rendered frames of the floating pill for the first page, and a still for reduced motion.
+    in property <[image]> onboarding-pill-frames;
+    in property <float> onboarding-demo-still-ms: -1;
     in-out property <float> onboarding-mic-level: 0.0;
+    in-out property <int> onboarding-demo-scene: 0;
+    in property <bool> onboarding-model-downloading: false;
     in-out property <string> onboarding-mic-error: "";
     in-out property <string> onboarding-mic-status: "";
     in property <[OnboardingModelOption]> onboarding-model-options: [];
-    in-out property <string> onboarding-selected-model: "distil-large-v3";
-    in-out property <string> onboarding-selected-model-name: "Distil Large v3";
-    in-out property <string> onboarding-model-summary: "";
-    in-out property <string> onboarding-model-url: "";
+    in-out property <string> onboarding-selected-model: "large-v3-turbo-q5";
     in-out property <bool> onboarding-model-cached: false;
     in-out property <bool> onboarding-model-ready: false;
     in-out property <bool> onboarding-model-loading: false;
@@ -229,26 +365,21 @@ export component DashboardWindow inherits Window {
     in-out property <bool> bg-download-active: false;
     in-out property <bool> bg-download-done: false;
     in-out property <bool> bg-download-error: false;
-    in-out property <string> bg-download-model: "";
     in-out property <float> bg-download-progress: 0.0;
     in-out property <int> bg-download-pct: 0;
     in-out property <string> bg-download-detail: "";
 
-    in-out property <bool> onboarding-duck-mute: false;
     in-out property <string> onboarding-try-hint: "";
     in-out property <string> onboarding-try-text: "";
+    in-out property <bool> onboarding-try-focused: false;
 
     callback onboarding-open-mic-settings();
     callback onboarding-retry-mic();
     callback onboarding-select-model(string);
     callback onboarding-download-model();
-    callback onboarding-later-model();
     callback open-url(string);
-    callback copy-text(string);
-    callback onboarding-sound-chosen(bool);
     callback onboarding-toggle-test();
     callback onboarding-try-hotkey(bool, bool, bool, bool, string) -> bool;
-    callback onboarding-go-to-step(int);
     callback onboarding-step-changed(int);
     callback onboarding-skip();
     callback onboarding-finish();
@@ -258,53 +389,51 @@ export component DashboardWindow inherits Window {
         height: root.height;
         window-height: root.height;
         step <=> root.onboarding-step;
-        language-options: root.language-options;
-        language-index <=> root.language-index;
+        pill-frames: root.onboarding-pill-frames;
+        demo-still-ms: root.onboarding-demo-still-ms;
+        demo-scene <=> root.onboarding-demo-scene;
+        language-sheet-rows: root.language-sheet-rows;
+        language-sheet-query <=> root.language-sheet-query;
+        lang-own-name: root.lang-own-name;
         mic-names: root.mic-names;
         mic-index <=> root.mic-index;
         mic-status <=> root.onboarding-mic-status;
         mic-level <=> root.onboarding-mic-level;
         mic-error <=> root.onboarding-mic-error;
         model-options: root.onboarding-model-options;
-        selected-model-key <=> root.onboarding-selected-model;
-        selected-model-name <=> root.onboarding-selected-model-name;
-        model-summary <=> root.onboarding-model-summary;
-        model-url <=> root.onboarding-model-url;
         model-cached <=> root.onboarding-model-cached;
-        model-ready <=> root.onboarding-model-ready;
+        model-downloading: root.onboarding-model-downloading;
         model-loading <=> root.onboarding-model-loading;
         hotkey-display: root.hotkey-display;
-        hotkey-mode-index: root.hotkey-mode-index;
+        hotkey-mode-index <=> root.hotkey-mode-index;
         hotkey-ok: root.onboarding-hotkey-ok;
         trial-ended: root.trial-ended;
         is-dictating: root.onboarding-is-dictating;
         bg-download-active <=> root.bg-download-active;
-        bg-download-done <=> root.bg-download-done;
         bg-download-error <=> root.bg-download-error;
-        bg-download-model <=> root.bg-download-model;
         bg-download-progress <=> root.bg-download-progress;
         bg-download-pct <=> root.bg-download-pct;
         bg-download-detail <=> root.bg-download-detail;
-        duck-mute <=> root.onboarding-duck-mute;
+        telemetry-available: root.telemetry-available;
         analytics-enabled <=> root.analytics-enabled;
         try-hint <=> root.onboarding-try-hint;
         try-text <=> root.onboarding-try-text;
+        try-focused <=> root.onboarding-try-focused;
 
-        language-selected(i) => { root.language-selected(i); }
+        language-sheet-query-changed(q) => { root.language-sheet-query-changed(q); }
+        select-language-code(c) => { root.select-language-code(c); }
+        language-favorite-toggled(c) => { root.language-favorite-toggled(c); }
+        hotkey-mode-changed(i) => { root.hotkey-mode-changed(i); }
         mic-selected(i) => { root.mic-selected(i); }
         refresh-mics => { root.refresh-mics(); }
         open-mic-settings => { root.onboarding-open-mic-settings(); }
         retry-mic => { root.onboarding-retry-mic(); }
         select-model(k) => { root.onboarding-select-model(k); }
         download-model => { root.onboarding-download-model(); }
-        later-model => { root.onboarding-later-model(); }
         open-url(u) => { root.open-url(u); }
-        copy-text(t) => { root.copy-text(t); }
-        sound-chosen(m) => { root.onboarding-sound-chosen(m); }
         analytics-enabled-toggled(v) => { root.analytics-enabled-toggled(v); }
         toggle-test-dictation => { root.onboarding-toggle-test(); }
         try-box-hotkey-pressed(c, a, s, m, t) => { root.onboarding-try-hotkey(c, a, s, m, t) }
-        go-to-step(s) => { root.onboarding-go-to-step(s); }
         step-changed(s) => { root.onboarding-step-changed(s); }
         skip-clicked => { root.onboarding-skip(); }
         finish-clicked => { root.onboarding-finish(); }
@@ -319,10 +448,18 @@ export component DashboardWindow inherits Window {
             settings-open: root.settings-open;
             tour-active: root.tour-active;
             logo-image: root.logo-image;
+            header-status: root.header-status;
+            status-popup-open <=> root.status-popup-open;
             tab-selected(t) => { root.tab-selected(t); }
             theme-toggled => { root.theme-toggled(); }
-            settings-clicked => { root.open-settings(); }
-            tour-clicked => { root.start-tour(); }
+            settings-clicked => {
+                root.status-popup-open = false;
+                root.open-settings();
+            }
+            tour-clicked => {
+                root.status-popup-open = false;
+                root.start-tour();
+            }
         }
 
         if root.trial-ended : VerticalLayout {
@@ -360,6 +497,9 @@ export component DashboardWindow inherits Window {
                 width: parent.width;
                 height: parent.height;
                 window-height: root.height;
+                activity-week: root.activity-week;
+                activity-total: root.activity-total;
+                activity-days: root.activity-days;
                 mic-names: root.mic-names;
                 mic-index <=> root.mic-index;
                 vad-sensitivity-pct <=> root.vad-sensitivity-pct;
@@ -369,18 +509,24 @@ export component DashboardWindow inherits Window {
                 language-options: root.language-options;
                 language-index <=> root.language-index;
                 language-warning <=> root.language-warning;
+                lang-own-name: root.lang-own-name;
+                lang-english-name: root.lang-english-name;
+                general-quality-summary: root.general-quality-summary;
                 quality-options: root.quality-options;
                 quality-index <=> root.quality-index;
                 quality-detail <=> root.quality-detail;
+                quality-warning <=> root.quality-warning;
                 quality-downloading <=> root.quality-downloading;
                 quality-download-progress <=> root.quality-download-progress;
                 quality-has-error <=> root.quality-has-error;
                 initial-prompt <=> root.initial-prompt;
                 format-cleanup <=> root.format-cleanup;
+                clean-up-speech <=> root.clean-up-speech;
                 sound-feedback <=> root.sound-feedback;
+                wrong-language-alert <=> root.wrong-language-alert;
                 history-enabled <=> root.history-enabled;
+                save-voice-recordings <=> root.save-voice-recordings;
                 delivery-mode-index <=> root.delivery-mode-index;
-                paste-mode-index <=> root.paste-mode-index;
 
                 mic-selected(i) => { root.mic-selected(i); }
                 refresh-mics => { root.refresh-mics(); }
@@ -390,6 +536,7 @@ export component DashboardWindow inherits Window {
                 hotkey-capture-key(c, a, s, m, t) => { root.hotkey-capture-key(c, a, s, m, t) }
                 hotkey-mode-changed(i) => { root.hotkey-mode-changed(i); }
                 language-selected(i) => { root.language-selected(i); }
+                language-favorite-toggled(c) => { root.language-favorite-toggled(c); }
                 quality-selected(i) => { root.quality-selected(i); }
                 cancel-quality-download => { root.cancel-quality-download(); }
                 open-models-tab => {
@@ -398,27 +545,77 @@ export component DashboardWindow inherits Window {
                 }
                 initial-prompt-changed(s) => { root.initial-prompt-changed(s); }
                 format-cleanup-toggled(b) => { root.format-cleanup-toggled(b); }
+                clean-up-speech-toggled(b) => { root.clean-up-speech-toggled(b); }
                 sound-feedback-toggled(b) => { root.sound-feedback-toggled(b); }
+                wrong-language-alert-toggled(b) => { root.wrong-language-alert-toggled(b); }
                 history-enabled-toggled(b) => { root.history-enabled-toggled(b); }
+                save-voice-recordings-toggled(b) => { root.save-voice-recordings-toggled(b); }
                 delivery-mode-changed(i) => { root.delivery-mode-changed(i); }
-                paste-mode-changed(i) => { root.paste-mode-changed(i); }
             }
 
             if root.active-tab == "models" : ModelsTab {
                 width: parent.width;
                 height: parent.height;
                 engine-backend-index: root.engine-backend-index;
-                english-models: root.english-models;
-                multilingual-models: root.multilingual-models;
+                lang-own-name: root.lang-own-name;
+                lang-english-name: root.lang-english-name;
+                language-sheet-rows: root.language-sheet-rows;
+                language-sheet-query <=> root.language-sheet-query;
+                script-options: root.language-script-options;
+                speech-quality-cards: root.speech-quality-cards;
+                speech-notice: root.speech-notice;
+                downloaded-speech-items: root.downloaded-speech-items;
 
                 open-engine-settings => {
                     root.settings-section = "system";
                     root.open-settings();
                 }
-                select-model(k) => { root.select-model(k); }
+                open-model-folder => { root.open-model-folder(); }
+                language-sheet-query-changed(q) => { root.language-sheet-query-changed(q); }
+                select-language-code(c) => { root.select-language-code(c); }
+                select-language-script(id) => { root.select-language-script(id); }
+                language-favorite-toggled(c) => { root.language-favorite-toggled(c); }
+                choose-speech-quality(q) => { root.choose-speech-quality(q); }
                 download-model(k) => { root.download-model(k); }
                 cancel-download-model(k) => { root.cancel-download-model(k); }
-                delete-model(k) => { root.delete-model(k); }
+                speech-notice-action(a) => { root.speech-notice-action(a); }
+                dismiss-speech-notice => { root.dismiss-speech-notice(); }
+                remove-downloaded-speech(rid, mk) => { root.remove-downloaded-speech(rid, mk); }
+                open-url(u) => { root.open-url(u); }
+            }
+
+            if root.active-tab == "transcribe" : TranscribeTab {
+                width: parent.width;
+                height: parent.height;
+                window-height: root.height;
+                model-options: root.transcribe-model-options;
+                model-index <=> root.transcribe-model-index;
+                language-options: root.transcribe-language-options;
+                language-index <=> root.transcribe-language-index;
+                language-hint: root.transcribe-language-hint;
+                transcribing-file: root.transcribing-file;
+                transcribe-status <=> root.transcribe-status;
+                transcribe-query <=> root.transcribe-query;
+                transcribe-oldest-first <=> root.transcribe-oldest-first;
+                transcribe-rows: root.transcribe-rows;
+                copied-ts-key: root.copied-ts-key;
+                expanded-original-ts <=> root.expanded-original-ts;
+                compare-ts-key <=> root.compare-ts-key;
+                word-export-icon: root.word-export-icon;
+                export-targets: root.export-targets;
+
+                transcribe-audio-file => { root.transcribe-audio-file(); }
+                transcribe-filter-changed => { root.transcribe-filter-changed(); }
+                model-selected(i) => { root.transcribe-model-selected(i); }
+                language-selected(i) => { root.transcribe-language-selected(i); }
+                retranscribe-history-audio(p) => { root.retranscribe-history-audio(p); }
+                open-history-audio(p) => { root.open-history-audio(p); }
+                open-history-in-target(id, ts, m, t) => { root.open-history-in-target(id, ts, m, t); }
+                add-export-format(f) => { root.add-export-format(f); }
+                pick-custom-export-app(f) => { root.pick-custom-export-app(f); }
+                remove-export-target(id) => { root.remove-export-target(id); }
+                copy-history-entry(ts, t) => { root.copy-history-entry(ts, t); }
+                delete-history-entry(ts) => { root.delete-history-entry(ts); }
             }
 
             if root.active-tab == "history" : HistoryTab {
@@ -427,14 +624,27 @@ export component DashboardWindow inherits Window {
                 window-height: root.height;
                 history-query <=> root.history-query;
                 history-period-index <=> root.history-period-index;
+                history-model-options: root.history-model-options;
+                history-model-index <=> root.history-model-index;
                 history-rows: root.history-rows;
                 history-status <=> root.history-status;
                 showing-trash <=> root.showing-trash;
                 trash-count: root.trash-count;
                 trash-retention-label: root.trash-retention-label;
                 copied-ts-key: root.copied-ts-key;
+                expanded-original-ts <=> root.expanded-original-ts;
+                compare-ts-key <=> root.compare-ts-key;
+                transcribing-file: root.transcribing-file;
+                word-export-icon: root.word-export-icon;
+                export-targets: root.export-targets;
 
                 history-filter-changed => { root.history-filter-changed(); }
+                retranscribe-history-audio(p) => { root.retranscribe-history-audio(p); }
+                open-history-audio(p) => { root.open-history-audio(p); }
+                open-history-in-target(id, ts, m, t) => { root.open-history-in-target(id, ts, m, t); }
+                add-export-format(f) => { root.add-export-format(f); }
+                pick-custom-export-app(f) => { root.pick-custom-export-app(f); }
+                remove-export-target(id) => { root.remove-export-target(id); }
                 export-history => { root.export-history(); }
                 clear-history => { root.clear-history(); }
                 copy-history-entry(ts, t) => { root.copy-history-entry(ts, t); }
@@ -455,11 +665,13 @@ export component DashboardWindow inherits Window {
         }
     }
 
-    // Floating bottom-left contextual walkthrough card with frosted inverted backdrop blur
+    // Guide card, on the side that does not cover the highlighted section
     if !root.onboarding-active && !root.settings-open && root.tour-active : tour-card := TourCard {
-        x: 16px;
-        y: root.height - self.height - (root.trial-running ? 44px : 16px);
-        step: root.tour-step;
+        property <string> place: Tour.steps[Tour.step].place;
+        x: self.place == "left" ? 16px : root.width - self.width - 16px;
+        y: self.place == "top-right"
+            ? Math.min(72px, 58px * Theme.scale) + 6px
+            : root.height - self.height - (root.trial-running ? 44px : 16px);
         backdrop-image: root.tour-backdrop;
         viewport-width: root.width;
         viewport-height: root.height;
@@ -467,6 +679,7 @@ export component DashboardWindow inherits Window {
         card-y: self.y;
         next-clicked => { root.tour-next(); }
         back-clicked => { root.tour-back(); }
+        step-picked(i) => { root.tour-go(i); }
         dismiss-clicked => { root.dismiss-tour(); }
     }
 
@@ -479,19 +692,23 @@ export component DashboardWindow inherits Window {
         active-section <=> root.settings-section;
         theme-mode-index <=> root.theme-mode-index;
         ui-scale-index <=> root.ui-scale-index;
-        remove-fillers <=> root.remove-fillers;
         voice-commands <=> root.voice-commands;
         replacements-text <=> root.replacements-text;
         replacements-status <=> root.replacements-status;
+        paste-mode-index <=> root.paste-mode-index;
         paste-rules-text <=> root.paste-rules-text;
         paste-rules-status <=> root.paste-rules-status;
         hardware-summary <=> root.hardware-summary;
         engine-backend-index <=> root.engine-backend-index;
         volume-duck-index <=> root.volume-duck-index;
         history-trash-days-index <=> root.history-trash-days-index;
+        activity-total: root.activity-total;
+        reset-activity => { root.reset-activity(); }
         start-with-windows <=> root.start-with-windows;
         autostart-label: root.autostart-label;
+        telemetry-available: root.telemetry-available;
         analytics-enabled <=> root.analytics-enabled;
+        crash-reports-index <=> root.crash-reports-index;
         model-dir-display: root.model-dir-display;
         overlay-preview-active <=> root.overlay-preview-active;
         overlay-enabled <=> root.overlay-enabled;
@@ -526,9 +743,9 @@ export component DashboardWindow inherits Window {
         overlay-preview-toggled(v) => { root.overlay-preview-toggled(v); }
         theme-mode-changed(i) => { root.theme-mode-changed(i); }
         ui-scale-changed(i) => { root.ui-scale-changed(i); }
-        remove-fillers-toggled(b) => { root.remove-fillers-toggled(b); }
         voice-commands-toggled(b) => { root.voice-commands-toggled(b); }
         save-replacements(s) => { root.save-replacements(s); }
+        paste-mode-changed(i) => { root.paste-mode-changed(i); }
         save-paste-rules(s) => { root.save-paste-rules(s); }
         engine-backend-changed(i) => { root.engine-backend-changed(i); }
         volume-duck-selected(i) => { root.volume-duck-selected(i); }
@@ -537,6 +754,7 @@ export component DashboardWindow inherits Window {
         open-model-folder => { root.open-model-folder(); }
         start-with-windows-toggled(b) => { root.start-with-windows-toggled(b); }
         analytics-enabled-toggled(b) => { root.analytics-enabled-toggled(b); }
+        crash-reports-changed(i) => { root.crash-reports-changed(i); }
         overlay-enabled-toggled(b) => { root.overlay-enabled-toggled(b); }
         overlay-show-text-toggled(b) => { root.overlay-show-text-toggled(b); }
         overlay-show-level-toggled(b) => { root.overlay-show-level-toggled(b); }
@@ -559,6 +777,15 @@ export component DashboardWindow inherits Window {
         buy-clicked => { root.buy-clicked(); }
         start-onboarding => { root.start-onboarding(); }
         start-tour => { root.start-tour(); }
+    }
+
+    // Header status dot click popup (rendered above all tab content; clicks outside dismiss)
+    if !root.onboarding-active && !root.settings-open && root.status-popup-open : HeaderStatusPopup {
+        width: root.width;
+        height: root.height;
+        status: root.header-status;
+        action-clicked(kind) => { root.header-status-action-clicked(kind); }
+        dismiss => { root.status-popup-open = false; }
     }
 
     // Topmost hover tooltip pill for all graphical/icon-only controls

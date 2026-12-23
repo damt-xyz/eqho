@@ -41,6 +41,9 @@ site/src/env.d.ts
 _bench/
 _test/
 
+# Rust workspace build artifacts
+rust/target/
+
 # Android signing keystores (keep strictly outside git)
 *.jks
 *.keystore

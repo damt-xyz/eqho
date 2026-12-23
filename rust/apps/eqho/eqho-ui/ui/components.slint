@@ -1,16 +1,33 @@
 // Reusable Toolcraft-inspired layout & chrome components for Eqho.
 import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, Card } from "@damt-ui/kit.slint";
-import { LanguageOption, QualityOption } from "types.slint";
-import { Icons, PhIcon, HoverTooltip } from "icons.slint";
+import { HeaderStatusState, LanguageOption, QualityOption } from "types.slint";
+import { Icons, PhIcon, StarIcon, HoverTooltip } from "icons.slint";
+import { Tour, TourRing } from "tour.slint";
 
 // Scrollable container with a thin themed scrollbar when content overflows.
 export component ScrollArea inherits Rectangle {
     in property <length> content-height: inner.preferred-height;
+    // Scrolls to the section the interactive guide talks about. Only for the main areas of a tab.
+    in property <bool> follows-tour: false;
+    // Part at the bottom that the guide card covers.
+    in property <length> tour-covered: 0px;
+    property <int> tour-reported: Tour.reported;
+    in property <bool> show-scrollbar: true;
     out property <length> scroll-y: -flick.content-y;
     out property <bool> has-scroll: root.content-height > root.height;
 
     clip: true;
+
+    changed tour-reported => {
+        if (root.follows-tour && Tour.active) {
+            let top = Tour.target-y - root.absolute-position.y;
+            let bottom = top + Tour.target-height;
+            if (top < 0px || bottom > root.height - root.tour-covered) {
+                flick.content-y = Math.clamp(flick.content-y - top + 10px, Math.min(0px, root.height - inner.preferred-height), 0px);
+            }
+        }
+    }
 
     flick := Flickable {
         width: parent.width;
@@ -23,13 +40,13 @@ export component ScrollArea inherits Rectangle {
 
         inner := VerticalLayout {
             x: 0px;
-            width: flick.width - 10px;
+            width: root.show-scrollbar ? (flick.width - 10px) : flick.width;
             alignment: start;
             @children
         }
     }
 
-    if root.has-scroll : Rectangle {
+    if root.has-scroll && root.show-scrollbar : Rectangle {
         property <length> track-h: Math.max(1px, root.height - 8px);
         property <length> thumb-h: Math.max(24px, self.track-h * root.height / Math.max(1px, root.content-height));
         property <length> max-scroll: Math.max(1px, root.content-height - root.height);
@@ -104,13 +121,16 @@ export component StackedSettingRow inherits VerticalLayout {
     }
 }
 
-// Clean hairline card with an optional integrated header bar separated by a 1px divider line,
-// plus an optional subtle right-aligned header indicator/action pill.
+// Clean hairline card with an optional integrated header bar (with optional leading icon)
+// separated by a 1px divider line, plus an optional subtle right-aligned header action pill.
 export component SectionCard inherits Card {
     in property <string> title: "";
+    in property <string> icon: "";
     in property <string> action-label: "";
     in property <string> action-glyph: "";
     in property <string> action-tooltip: "";
+    // Name of this section in the interactive guide, see tour.slint.
+    in property <string> tour-id: "";
     callback action-clicked();
     shadow: false;
     border-color: Theme.border-subtle;
@@ -127,13 +147,27 @@ export component SectionCard inherits Card {
                 padding-bottom: root.action-label != "" ? 6px : Theme.space-8;
                 alignment: space-between;
 
-                Text {
-                    text: root.title;
-                    font-size: Theme.font-size-sm;
-                    font-weight: 700;
-                    letter-spacing: 0.6px;
-                    color: Theme.text-muted;
-                    vertical-alignment: center;
+                HorizontalLayout {
+                    spacing: 6px * Theme.scale;
+                    alignment: start;
+
+                    if root.icon != "" : VerticalLayout {
+                        alignment: center;
+                        PhIcon {
+                            glyph: root.icon;
+                            size: 13px;
+                            icon-color: Theme.text-muted;
+                        }
+                    }
+
+                    Text {
+                        text: root.title;
+                        font-size: Theme.font-size-sm;
+                        font-weight: 700;
+                        letter-spacing: 0.6px;
+                        color: Theme.text-muted;
+                        vertical-alignment: center;
+                    }
                 }
 
                 if root.action-label != "" : header-action := Rectangle {
@@ -213,13 +247,15 @@ export component SectionCard inherits Card {
             @children
         }
     }
+
+    if Tour.highlights(root.tour-id) : TourRing { tour-id: root.tour-id; }
 }
 
-// Calm banner shown in Microsoft Store builds when the 15-day trial has ended.
+// Calm banner shown in Microsoft Store builds when the weekly free dictation quota is reached.
 export component StoreTrialBanner inherits Card {
-    in property <string> title: "Your trial has ended.";
-    in property <string> body: "If you'd like to keep using Eqho, please buy it.";
-    in property <string> buy-label: "Buy Eqho";
+    in property <string> title: "Weekly free limit reached";
+    in property <string> body: "Unlock Eqho Unlimited once (no subscription), or wait for your weekly reset.";
+    in property <string> buy-label: "Unlock Unlimited";
     callback buy-clicked();
 
     shadow: false;
@@ -269,11 +305,11 @@ export component StoreTrialBanner inherits Card {
     }
 }
 
-// Quiet one-line footer shown in Microsoft Store builds while a trial is active.
+// Quiet one-line footer shown in Microsoft Store builds on the Free weekly quota tier.
 // ("Made with Slint" attribution lives in Settings -> About per Slint's Royalty-Free License.)
 export component StoreTrialFooter inherits Rectangle {
     in property <string> days-left-text: "";
-    in property <string> buy-label: "Buy Eqho";
+    in property <string> buy-label: "Unlock Unlimited";
     callback buy-clicked();
     callback brand-clicked();
 
@@ -366,7 +402,7 @@ export component StoreTrialFooter inherits Rectangle {
 }
 
 // Recovery banner shown when an automatic paste failed.
-// Subtle neutral-warm surface distinct from regular cards, yellow strictly on the status dot,
+// Neutral card surface, yellow strictly on the status dot,
 // 3-line clamped scrollable preview, and fixed-height bottom actions.
 export component RecoveryBanner inherits Rectangle {
     in property <string> text;
@@ -376,10 +412,10 @@ export component RecoveryBanner inherits Rectangle {
     callback view-history-clicked();
     callback dismiss-clicked();
 
-    background: Theme.dark ? #1B1A16 : #FAF8F2;
-    border-radius: Theme.radius-md;
+    background: Theme.surface;
+    border-radius: Theme.radius-card;
     border-width: 1px;
-    border-color: Theme.dark ? #363329 : #DDD7C5;
+    border-color: Theme.border;
     clip: true;
     min-height: lay.preferred-height;
 
@@ -407,7 +443,7 @@ export component RecoveryBanner inherits Rectangle {
             }
             banner-title := Text {
                 text: root.paste-target-label != ""
-                    ? "Not pasted — no text box was focused"
+                    ? "Not pasted: no text box was focused"
                     : "Dictation couldn't be pasted automatically";
                 font-size: Theme.font-size-sm;
                 font-weight: 600;
@@ -444,7 +480,7 @@ export component RecoveryBanner inherits Rectangle {
                 y: parent.height - 16px;
                 width: 26px;
                 height: 16px;
-                background: Theme.dark ? #1B1A16 : #FAF8F2;
+                background: Theme.surface;
                 Text {
                     text: "…";
                     font-size: Theme.font-size-sm;
@@ -571,12 +607,16 @@ export component ThemedTextEdit inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder-text;
     in property <length> font-size: Theme.font-size-sm;
+    // No frame of its own, for a box that already sits inside a window or card.
+    in property <bool> plain: false;
+    out property <bool> has-focus: input.has-focus;
     callback edited(string);
+    callback focus-changed(bool);
 
     min-height: 64px * Theme.scale;
     border-radius: 9px * Theme.scale;
-    background: Theme.surface-tertiary;
-    border-width: 1px;
+    background: root.plain ? transparent : Theme.surface-tertiary;
+    border-width: root.plain ? 0px : 1px;
     border-color: input.has-focus ? Theme.accent-line : Theme.border;
     clip: true;
 
@@ -598,6 +638,7 @@ export component ThemedTextEdit inherits Rectangle {
         height: parent.height - 16px;
         text <=> root.text;
         font-size: root.font-size;
+        changed has-focus => { root.focus-changed(self.has-focus); }
         color: Theme.text;
         single-line: false;
         wrap: word-wrap;
@@ -605,8 +646,8 @@ export component ThemedTextEdit inherits Rectangle {
     }
 }
 
-// Pure native vector Eqho wordmark (exact Illustrator SVG geometry rendered at native display DPI —
-// zero bitmap downscaling or pixelation at any zoom 100%–200%).
+// Pure native vector Eqho wordmark (exact Illustrator SVG geometry rendered at native display DPI,
+// zero bitmap downscaling or pixelation at any zoom 100% to 200%).
 export component EqhoWordmark inherits Rectangle {
     property <color> primary: Theme.dark ? #029cff : #0062b1;
     property <color> secondary: Theme.dark ? #0062b1 : #029cff;
@@ -640,19 +681,271 @@ export component EqhoWordmark inherits Rectangle {
     }
 }
 
-// 68 px GatherOS-inspired top bar: crisp pure-vector wordmark (left), prominent floating
-// 3-tab capsule pill (center, no search icon), and smaller borderless utility icons (right).
+// 10px top-bar status dot positioned tight beside the wordmark.
+// Never color alone: each state has its own shape (solid blue, pulsing dual-halo blue,
+// rotating open-top blue arc, hollow grey circle, solid red) + hover tooltip + click popup.
+component HeaderStatusDot inherits Rectangle {
+    in property <HeaderStatusState> status;
+    in property <bool> popup-open: false;
+    callback clicked();
+
+    property <string> effective-kind: root.status.kind == "" ? "ready" : root.status.kind;
+    property <bool> is-listening: root.effective-kind == "listening";
+    property <bool> is-working: root.effective-kind == "working";
+    property <bool> is-setup: root.effective-kind == "setup";
+    property <bool> is-problem: root.effective-kind == "problem";
+    property <string> hover-tip: root.status.detail != ""
+        ? ((root.status.title != "" ? root.status.title : "Ready") + " · " + root.status.detail)
+        : (root.status.title != "" ? root.status.title : "Ready");
+
+    property <float> pulse: root.is-listening
+        ? Math.mod(animation-tick() / 1ms, 1300) / 1300
+        : 0.0;
+    property <float> spin-deg: root.is-working
+        ? Math.mod(animation-tick() / 1ms, 1100) / 1100 * 360.0
+        : 0.0;
+
+    property <angle> arc-start: -60deg + root.spin-deg * 1deg;
+    property <angle> arc-end: root.arc-start + 300deg;
+    property <float> arc-r: 4.0;
+    property <float> arc-x1: 5.0 + root.arc-r * Math.cos(root.arc-start);
+    property <float> arc-y1: 5.0 + root.arc-r * Math.sin(root.arc-start);
+    property <float> arc-x2: 5.0 + root.arc-r * Math.cos(root.arc-end);
+    property <float> arc-y2: 5.0 + root.arc-r * Math.sin(root.arc-end);
+
+    width: 18px * Theme.scale;
+    height: 18px * Theme.scale;
+    border-radius: 9px * Theme.scale;
+    background: dot-touch.has-hover || root.popup-open ? Theme.surface-hover : transparent;
+
+    accessible-role: button;
+    accessible-label: root.status.spoken-label != "" ? root.status.spoken-label : "Eqho status: ready";
+    accessible-action-default => { root.clicked(); }
+
+    // Listening dual pulsing halos (drawn behind solid core, unclipped)
+    if root.is-listening : Rectangle {
+        property <length> d-outer: (10px + root.pulse * 14px) * Theme.scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: self.d-outer;
+        height: self.d-outer;
+        border-radius: self.width / 2;
+        background: Theme.accent-line;
+        opacity: 0.14 * (1.0 - root.pulse);
+    }
+    if root.is-listening : Rectangle {
+        property <length> d-inner: (10px + root.pulse * 6px) * Theme.scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: self.d-inner;
+        height: self.d-inner;
+        border-radius: self.width / 2;
+        background: Theme.accent-line;
+        opacity: 0.30 * (1.0 - root.pulse);
+    }
+
+    // Solid dot for Ready, Listening, or Problem
+    if !root.is-working && !root.is-setup : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 9px * Theme.scale;
+        height: 9px * Theme.scale;
+        border-radius: self.width / 2;
+        background: root.is-problem ? Theme.error : Theme.accent-line;
+    }
+
+    // Hollow grey dot for Setup needed
+    if root.is-setup : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 9px * Theme.scale;
+        height: 9px * Theme.scale;
+        border-radius: self.width / 2;
+        background: transparent;
+        border-width: 1.5px * Theme.scale;
+        border-color: Theme.text-subtle;
+    }
+
+    // Open-top 300 deg rotating arc for Working (downloading / transcribing / loading)
+    if root.is-working : Path {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: 10px * Theme.scale;
+        height: 10px * Theme.scale;
+        viewbox-width: 10;
+        viewbox-height: 10;
+        stroke: Theme.accent-line;
+        stroke-width: 1.9px * Theme.scale;
+        fill: transparent;
+
+        MoveTo {
+            x: root.arc-x1;
+            y: root.arc-y1;
+        }
+        ArcTo {
+            radius-x: root.arc-r;
+            radius-y: root.arc-r;
+            x-rotation: 0;
+            large-arc: true;
+            sweep: true;
+            x: root.arc-x2;
+            y: root.arc-y2;
+        }
+    }
+
+    dot-touch := TouchArea {
+        mouse-cursor: pointer;
+        changed has-hover => {
+            if (self.has-hover && !root.popup-open) {
+                HoverTooltip.text = root.hover-tip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.hover-tip) {
+                HoverTooltip.visible = false;
+            }
+        }
+        clicked => {
+            HoverTooltip.visible = false;
+            root.clicked();
+        }
+    }
+}
+
+// Click popup anchored directly under the header status dot (bold title + muted detail +
+// optional one-tap action link such as "Finish setup >" or "Retry >").
+export component HeaderStatusPopup inherits Rectangle {
+    in property <HeaderStatusState> status;
+    callback action-clicked(string);
+    callback dismiss();
+
+    background: transparent;
+
+    // Click-away transparent scrim covering the full window
+    TouchArea {
+        clicked => { root.dismiss(); }
+    }
+
+    // Anchored bubble below the status dot (wordmark 62px + 2px gap + 9px half-dot = 73px from 16px left edge)
+    bubble := Rectangle {
+        x: Theme.space-16;
+        y: 54px * Theme.scale;
+        width: Math.max(220px * Theme.scale, Math.min(280px * Theme.scale, card-col.preferred-width));
+        height: card-body.height + 6px;
+        background: transparent;
+
+        // Absorb clicks on the card itself so they don't hit the scrim
+        TouchArea {}
+
+        // Card surface
+        card-body := Rectangle {
+            x: 0px;
+            y: 6px;
+            width: parent.width;
+            height: card-col.preferred-height;
+            border-radius: 10px * Theme.scale;
+            background: Theme.surface-tertiary;
+            border-width: 1px;
+            border-color: Theme.border;
+            drop-shadow-blur: Theme.dark ? 16px : 6px;
+            drop-shadow-offset-y: 4px;
+            drop-shadow-color: Theme.dark ? #00000070 : #00000018;
+
+            card-col := VerticalLayout {
+                padding-left: 12px * Theme.scale;
+                padding-right: 12px * Theme.scale;
+                padding-top: 9px * Theme.scale;
+                padding-bottom: 9px * Theme.scale;
+                spacing: 3px * Theme.scale;
+
+                Text {
+                    text: root.status.title != "" ? root.status.title : "Ready";
+                    font-size: 12.5px * Theme.scale;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                }
+
+                Text {
+                    text: root.status.detail != "" ? root.status.detail : "Dictation works offline on this PC.";
+                    font-size: 12px * Theme.scale;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+
+                if root.status.action-label != "" : Rectangle {
+                    height: act-lbl.preferred-height + 8px;
+                    background: transparent;
+                    accessible-role: button;
+                    accessible-label: root.status.action-label;
+                    accessible-action-default => {
+                        root.dismiss();
+                        root.action-clicked(root.status.action-kind);
+                    }
+
+                    act-lbl := Text {
+                        x: 0px;
+                        y: 6px;
+                        text: root.status.action-label;
+                        font-size: 12.5px * Theme.scale;
+                        font-weight: 600;
+                        color: act-touch.pressed ? Theme.accent-text-pressed : Theme.accent-line;
+                        accessible-role: none;
+                    }
+
+                    act-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.dismiss();
+                            root.action-clicked(root.status.action-kind);
+                        }
+                    }
+                }
+            }
+        }
+
+        // Seamless base mask so card border does not cut across the upward pointer base
+        Rectangle {
+            x: 68px * Theme.scale;
+            y: 5.5px;
+            width: 10px;
+            height: 2.5px;
+            background: Theme.surface-tertiary;
+        }
+
+        // Crisp upward pointer triangle aligned directly beneath the status dot center
+        Path {
+            x: 67px * Theme.scale;
+            y: 0px;
+            width: 12px;
+            height: 7px;
+            viewbox-width: 12;
+            viewbox-height: 7;
+            fill: Theme.surface-tertiary;
+            stroke: Theme.border;
+            stroke-width: 1px;
+            commands: "M 0.5 7 L 6 1 L 11.5 7";
+        }
+    }
+}
+
+// Clean floating desktop top bar: pure-vector wordmark + snug status dot (left),
+// centered 4-tab capsule pill (Dictation · Language · Audio · History), and utility icons (right).
 export component TopBar inherits Rectangle {
     in-out property <string> active-tab;
     in property <bool> settings-open: false;
     in property <bool> tour-active: false;
     in property <image> logo-image;
+    in property <HeaderStatusState> header-status;
+    in-out property <bool> status-popup-open: false;
     callback tab-selected(string);
     callback theme-toggled();
     callback settings-clicked();
     callback tour-clicked();
 
-    height: 68px * Theme.scale;
+    height: Math.min(72px, 58px * Theme.scale);
     background: Theme.bg;
 
     HorizontalLayout {
@@ -660,24 +953,45 @@ export component TopBar inherits Rectangle {
         padding-right: Theme.space-16;
         alignment: space-between;
 
-        // Left: crisp pure-vector horizontal wordmark (native Slint Path, zero bitmap aliasing)
+        // Left: crisp pure-vector horizontal wordmark + snug hover/click status dot
         HorizontalLayout {
-            spacing: Theme.space-8;
+            spacing: 2px * Theme.scale;
             alignment: start;
-            width: 120px * Theme.scale;
+            min-width: 82px * Theme.scale;
+            preferred-width: 112px * Theme.scale;
+            horizontal-stretch: 1;
 
             VerticalLayout {
                 alignment: center;
                 EqhoWordmark {}
             }
+
+            VerticalLayout {
+                alignment: center;
+                padding-top: 2px * Theme.scale;
+                HeaderStatusDot {
+                    status: root.header-status;
+                    popup-open: root.status-popup-open;
+                    clicked => { root.status-popup-open = !root.status-popup-open; }
+                    if Tour.highlights("status") : TourRing {
+                        tour-id: "status";
+                        border-radius: self.height / 2;
+                    }
+                }
+            }
         }
 
-        // Center: prominent floating capsule pill nav bar (General · Models · History)
+        // Center: compact floating capsule pill with content-fitted tab widths and zero inter-tab
+        // gap so short tabs ("Audio") never bloat and zoomed UIs (150%) never turn into squares.
         VerticalLayout {
             alignment: center;
-            Rectangle {
-                height: 42px * Theme.scale;
-                border-radius: 21px * Theme.scale;
+            nav-bar := Rectangle {
+                property <bool> compact: root.width < 760px * Math.max(1.0, Theme.scale * 0.85);
+                property <length> pad-outer: 3px * Math.min(1.2, Theme.scale);
+                property <length> pill-h: Math.min(40px, 31px * Theme.scale);
+
+                height: self.pill-h + self.pad-outer * 2;
+                border-radius: self.height / 2;
                 background: Theme.surface;
                 border-width: 1px;
                 border-color: Theme.dark ? Theme.border : Theme.border-subtle;
@@ -686,18 +1000,19 @@ export component TopBar inherits Rectangle {
                 drop-shadow-color: Theme.dark ? #00000050 : #00000014;
 
                 HorizontalLayout {
-                    padding: 4px * Theme.scale;
-                    spacing: 4px * Theme.scale;
+                    padding: nav-bar.pad-outer;
+                    spacing: 0px;
 
                     for nav-item in [
-                        { id: "general", label: "General" },
-                        { id: "models", label: "Models" },
+                        { id: "general", label: "Dictation" },
+                        { id: "models", label: "Language" },
+                        { id: "transcribe", label: "Audio" },
                         { id: "history", label: "History" },
                     ] : pill := Rectangle {
                         property <bool> is-active: root.active-tab == nav-item.id;
-                        min-width: Math.max(94px * Theme.scale, pill-row.preferred-width);
-                        height: 34px * Theme.scale;
-                        border-radius: 17px * Theme.scale;
+                        width: pill-row.preferred-width;
+                        height: nav-bar.pill-h;
+                        border-radius: self.height / 2;
                         background: pill.is-active ? Theme.accent
                             : nav-touch.pressed ? Theme.button-outline-pressed
                             : nav-touch.has-hover ? Theme.surface-hover
@@ -712,27 +1027,28 @@ export component TopBar inherits Rectangle {
                         }
 
                         pill-row := HorizontalLayout {
-                            padding-left: 14px * Theme.scale;
-                            padding-right: 14px * Theme.scale;
-                            spacing: 6px * Theme.scale;
+                            padding-left: (nav-bar.compact ? 8px : 11px) * Math.min(1.15, Theme.scale);
+                            padding-right: (nav-bar.compact ? 8px : 11px) * Math.min(1.15, Theme.scale);
+                            spacing: (nav-bar.compact ? 3px : 4px) * Math.min(1.15, Theme.scale);
                             alignment: center;
 
-                            // Unified Phosphor icon shown ONLY on the active tab (GatherOS style;
-                            // unselected tabs remain clean text-only until clicked).
+                            // Unified Phosphor icon shown ONLY on the active tab (unselected tabs
+                            // stay clean text-only until clicked).
                             if pill.is-active : VerticalLayout {
                                 alignment: center;
                                 PhIcon {
                                     glyph: nav-item.id == "general" ? Icons.mic
-                                        : nav-item.id == "models" ? Icons.models
+                                        : nav-item.id == "models" ? Icons.translate
+                                        : nav-item.id == "transcribe" ? Icons.waveform
                                         : Icons.history;
-                                    size: 15px;
+                                    size: nav-bar.compact ? 12px : 14px;
                                     icon-color: Theme.on-accent;
                                 }
                             }
 
                             Text {
                                 text: nav-item.label;
-                                font-size: Theme.font-size-base;
+                                font-size: nav-bar.compact ? 11px * Math.min(1.3, Theme.scale) : Theme.font-size-base;
                                 font-weight: pill.is-active ? 600 : 500;
                                 color: pill.is-active ? Theme.on-accent : (nav-touch.has-hover ? Theme.text : Theme.text-muted);
                                 horizontal-alignment: center;
@@ -744,6 +1060,7 @@ export component TopBar inherits Rectangle {
                         nav-touch := TouchArea {
                             mouse-cursor: pointer;
                             clicked => {
+                                root.status-popup-open = false;
                                 root.active-tab = nav-item.id;
                                 root.tab-selected(nav-item.id);
                             }
@@ -755,7 +1072,9 @@ export component TopBar inherits Rectangle {
 
         // Right: smaller, calmer utility icons (Guide/Tour, Theme, Settings popup)
         HorizontalLayout {
-            width: 120px * Theme.scale;
+            min-width: 82px * Theme.scale;
+            preferred-width: 112px * Theme.scale;
+            horizontal-stretch: 1;
             alignment: end;
             spacing: 4px * Theme.scale;
 
@@ -798,6 +1117,10 @@ export component TopBar inherits Rectangle {
                     accessible-name: "Settings";
                     tooltip: "Settings";
                     clicked => { root.settings-clicked(); }
+                    if Tour.highlights("settings") : TourRing {
+                        tour-id: "settings";
+                        border-radius: 9px * Theme.scale;
+                    }
                     PhIcon {
                         glyph: Icons.settings;
                         size: 16px;
@@ -807,233 +1130,9 @@ export component TopBar inherits Rectangle {
             }
         }
     }
-
-    // 1 px bottom hairline
-    Rectangle {
-        y: parent.height - 1px;
-        width: parent.width;
-        height: 1px;
-        background: Theme.border-subtle;
-    }
 }
 
-// Floating bottom-left contextual walkthrough card with deep frosted-glass styling:
-// - Dark mode: low-opacity deep obsidian glass (#121215) over ultra-high live backdrop blur + solid opaque dark rim
-// - Light mode: low-opacity crystal white glass (#FFFFFF) over ultra-high live backdrop blur + solid opaque white rim
-export component TourCard inherits Rectangle {
-    in property <int> step: 0;
-    in property <int> total-steps: 4;
-    in property <image> backdrop-image;
-    in property <length> viewport-width: 940px;
-    in property <length> viewport-height: 560px;
-    in property <length> card-x: 16px;
-    in property <length> card-y: 360px;
-    callback next-clicked();
-    callback back-clicked();
-    callback dismiss-clicked();
-
-    property <bool> light-card: !Theme.dark;
-    property <color> fg-primary: root.light-card ? #1A1C1F : #F5F6F8;
-    property <color> fg-body: root.light-card ? #4B4F58 : #C4C8D1;
-    property <color> fg-muted: root.light-card ? #74747E : #989DA8;
-    property <string> card-title: root.step == 0 ? "General controls"
-        : root.step == 1 ? "Offline speech models"
-        : root.step == 2 ? "History & Recovery"
-        : "Focused Settings";
-    property <string> card-body: root.step == 0
-        ? "Pick your mic, tune sensitivity, set your global hotkey, and switch between Batch or Live dictation."
-        : root.step == 1
-            ? "Download and switch between local English and multilingual Whisper models — everything stays 100% offline."
-            : root.step == 2
-                ? "Search local transcripts, recover unpasted dictations with one click, or restore items from Recently Deleted."
-                : "Click the gear icon anytime to tune the floating pill, inference engine, replacements, startup, and storage.";
-
-    width: 308px;
-    height: lay.preferred-height;
-    border-radius: 14px;
-    background: transparent;
-    drop-shadow-blur: 28px;
-    drop-shadow-offset-y: 10px;
-    drop-shadow-color: root.light-card ? #00000028 : #00000090;
-
-    // Clipped frosted-glass surface containing the ultra-high-blur backdrop slice + low-opacity glass tint
-    Rectangle {
-        width: parent.width;
-        height: parent.height;
-        border-radius: 14px;
-        clip: true;
-        background: transparent;
-
-        if root.backdrop-image.width > 0 : Image {
-            x: -root.card-x;
-            y: -root.card-y;
-            width: root.viewport-width;
-            height: root.viewport-height;
-            source: root.backdrop-image;
-            image-fit: fill;
-            image-rendering: smooth;
-            accessible-role: none;
-        }
-
-        // Ultra-translucent frosted glass tint + crisp 1.5px solid opaque dark rim in both themes
-        Rectangle {
-            width: parent.width;
-            height: parent.height;
-            border-radius: 14px;
-            background: root.light-card
-                ? (root.backdrop-image.width > 0 ? #FFFFFF5C : #FFFFFFE6)
-                : (root.backdrop-image.width > 0 ? #12121562 : #121215E8);
-            border-width: 1.5px;
-            border-color: root.light-card ? #2C2C35 : #383844;
-        }
-    }
-
-    lay := VerticalLayout {
-        padding: 16px;
-        spacing: 10px;
-
-        // Top row: step counter + rounded-square close X
-        HorizontalLayout {
-            alignment: space-between;
-            Text {
-                text: (root.step + 1) + "/" + root.total-steps;
-                font-size: Theme.font-size-xs;
-                font-weight: 500;
-                color: root.fg-muted;
-                vertical-alignment: center;
-            }
-            Rectangle {
-                width: 24px;
-                height: 24px;
-                border-radius: 7px;
-                background: x-touch.has-hover
-                    ? (root.light-card ? #12121514 : #FFFFFF1A)
-                    : transparent;
-                accessible-role: button;
-                accessible-label: "Dismiss guide";
-                accessible-action-default => { root.dismiss-clicked(); }
-                Path {
-                    width: 8px;
-                    height: 8px;
-                    x: 8px;
-                    y: 8px;
-                    viewbox-width: 10;
-                    viewbox-height: 10;
-                    commands: "M1 1 L9 9 M9 1 L1 9";
-                    stroke: x-touch.has-hover ? root.fg-primary : root.fg-muted;
-                    stroke-width: 1.4px;
-                    fill: transparent;
-                }
-                x-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    changed has-hover => {
-                        if (self.has-hover) {
-                            HoverTooltip.text = "Dismiss guide";
-                            HoverTooltip.anchor-x = parent.absolute-position.x;
-                            HoverTooltip.anchor-y = parent.absolute-position.y;
-                            HoverTooltip.anchor-w = parent.width;
-                            HoverTooltip.anchor-h = parent.height;
-                            HoverTooltip.visible = true;
-                        } else if (HoverTooltip.text == "Dismiss guide") {
-                            HoverTooltip.visible = false;
-                        }
-                    }
-                    clicked => {
-                        HoverTooltip.visible = false;
-                        root.dismiss-clicked();
-                    }
-                }
-            }
-        }
-
-        // Title row with matching Phosphor section icon
-        HorizontalLayout {
-            spacing: 7px;
-            alignment: start;
-            VerticalLayout {
-                alignment: center;
-                PhIcon {
-                    glyph: root.step == 0 ? Icons.mic
-                        : root.step == 1 ? Icons.models
-                        : root.step == 2 ? Icons.history
-                        : Icons.settings;
-                    size: 16px;
-                    icon-color: root.fg-primary;
-                }
-            }
-            Text {
-                text: root.card-title;
-                font-size: Theme.font-size-base;
-                font-weight: 600;
-                color: root.fg-primary;
-                vertical-alignment: center;
-            }
-        }
-
-        // Concise explanation
-        Text {
-            text: root.card-body;
-            font-size: Theme.font-size-sm;
-            color: root.fg-body;
-            wrap: word-wrap;
-        }
-
-        // Bottom actions: quiet Back link + high-contrast inverted Next/Done button
-        HorizontalLayout {
-            padding-top: 2px;
-            alignment: space-between;
-
-            Rectangle {
-                horizontal-stretch: 0;
-                min-width: root.step > 0 ? 48px : 1px;
-                height: 28px;
-                if root.step > 0 : Text {
-                    text: "Back";
-                    font-size: Theme.font-size-sm;
-                    font-weight: 500;
-                    color: back-touch.has-hover ? root.fg-primary : root.fg-muted;
-                    vertical-alignment: center;
-                }
-                back-touch := TouchArea {
-                    enabled: root.step > 0;
-                    mouse-cursor: pointer;
-                    clicked => { root.back-clicked(); }
-                }
-            }
-
-            Rectangle {
-                height: 30px;
-                min-width: 72px;
-                border-radius: 15px;
-                background: root.light-card
-                    ? (next-touch.pressed ? #0C0C0E : next-touch.has-hover ? #25252D : #17171B)
-                    : (next-touch.pressed ? #D4D4D8 : next-touch.has-hover ? #ECEEF2 : #FFFFFF);
-                accessible-role: button;
-                accessible-label: root.step + 1 >= root.total-steps ? "Done" : "Next";
-                accessible-action-default => { root.next-clicked(); }
-                HorizontalLayout {
-                    padding-left: 16px;
-                    padding-right: 16px;
-                    Text {
-                        text: root.step + 1 >= root.total-steps ? "Done" : "Next";
-                        font-size: Theme.font-size-sm;
-                        font-weight: 600;
-                        color: root.light-card ? #F4F4F6 : #121215;
-                        horizontal-alignment: center;
-                        vertical-alignment: center;
-                        accessible-role: none;
-                    }
-                }
-                next-touch := TouchArea {
-                    mouse-cursor: pointer;
-                    clicked => { root.next-clicked(); }
-                }
-            }
-        }
-    }
-}
-
-// Language dropdown displaying a crisp 21x14 country flag before each language name.
+// Searchable language dropdown displaying clean text-only language names with starred favorites.
 export component FlagDropdown inherits Rectangle {
     in property <[LanguageOption]> model: [];
     in-out property <int> current-index: 0;
@@ -1042,6 +1141,7 @@ export component FlagDropdown inherits Rectangle {
     in property <length> window-height: 0px;
     in property <string> accessible-name: "Language";
     callback selected(int);
+    callback favorite-toggled(string);
 
     property <length> row-h: 28px;
     property <length> pad: 4px;
@@ -1097,6 +1197,34 @@ export component FlagDropdown inherits Rectangle {
         }
     }
 
+    pure function first-match-index(q: string) -> int {
+        let n = root.model.length;
+        if (q == "") { return root.hl; }
+        if (n > 0 && root.matches-query(root.model[0].label, root.model[0].code, q)) { return 0; }
+        if (n > 1 && root.matches-query(root.model[1].label, root.model[1].code, q)) { return 1; }
+        if (n > 2 && root.matches-query(root.model[2].label, root.model[2].code, q)) { return 2; }
+        if (n > 3 && root.matches-query(root.model[3].label, root.model[3].code, q)) { return 3; }
+        if (n > 4 && root.matches-query(root.model[4].label, root.model[4].code, q)) { return 4; }
+        if (n > 5 && root.matches-query(root.model[5].label, root.model[5].code, q)) { return 5; }
+        if (n > 6 && root.matches-query(root.model[6].label, root.model[6].code, q)) { return 6; }
+        if (n > 7 && root.matches-query(root.model[7].label, root.model[7].code, q)) { return 7; }
+        if (n > 8 && root.matches-query(root.model[8].label, root.model[8].code, q)) { return 8; }
+        if (n > 9 && root.matches-query(root.model[9].label, root.model[9].code, q)) { return 9; }
+        if (n > 10 && root.matches-query(root.model[10].label, root.model[10].code, q)) { return 10; }
+        if (n > 11 && root.matches-query(root.model[11].label, root.model[11].code, q)) { return 11; }
+        if (n > 12 && root.matches-query(root.model[12].label, root.model[12].code, q)) { return 12; }
+        if (n > 13 && root.matches-query(root.model[13].label, root.model[13].code, q)) { return 13; }
+        if (n > 14 && root.matches-query(root.model[14].label, root.model[14].code, q)) { return 14; }
+        if (n > 15 && root.matches-query(root.model[15].label, root.model[15].code, q)) { return 15; }
+        if (n > 16 && root.matches-query(root.model[16].label, root.model[16].code, q)) { return 16; }
+        if (n > 17 && root.matches-query(root.model[17].label, root.model[17].code, q)) { return 17; }
+        if (n > 18 && root.matches-query(root.model[18].label, root.model[18].code, q)) { return 18; }
+        if (n > 19 && root.matches-query(root.model[19].label, root.model[19].code, q)) { return 19; }
+        if (n > 20 && root.matches-query(root.model[20].label, root.model[20].code, q)) { return 20; }
+        if (n > 21 && root.matches-query(root.model[21].label, root.model[21].code, q)) { return 21; }
+        return -1;
+    }
+
     function open-popup() {
         if (!root.enabled || root.model.length == 0) { return; }
         root.search-query = "";
@@ -1132,19 +1260,6 @@ export component FlagDropdown inherits Rectangle {
             spacing: 8px;
             horizontal-stretch: 1;
             alignment: start;
-
-            if root.current-index >= 0 && root.current-index < root.model.length
-                && root.model[root.current-index].flag.width > 0 : VerticalLayout {
-                alignment: center;
-                Image {
-                    source: root.model[root.current-index].flag;
-                    width: 21px;
-                    height: 14px;
-                    image-fit: contain;
-                    image-rendering: smooth;
-                    accessible-role: none;
-                }
-            }
 
             Text {
                 text: root.current-index >= 0 && root.current-index < root.model.length
@@ -1242,11 +1357,15 @@ export component FlagDropdown inherits Rectangle {
                         vertical-stretch: 0;
                         background: Theme.surface-tertiary;
 
+                        TouchArea {
+                            mouse-cursor: text;
+                            clicked => { search-input.focus(); }
+                        }
+
                         HorizontalLayout {
                             padding-left: 10px;
                             padding-right: 8px;
                             spacing: 7px;
-                            alignment: start;
 
                             // Phosphor magnifying glass icon
                             VerticalLayout {
@@ -1261,11 +1380,13 @@ export component FlagDropdown inherits Rectangle {
 
                             Rectangle {
                                 horizontal-stretch: 1;
-                                height: parent.height;
+                                min-width: 0px;
+                                height: 36px;
                                 clip: true;
 
                                 if root.search-query == "" : Text {
                                     x: 0px;
+                                    y: 0px;
                                     width: parent.width;
                                     height: parent.height;
                                     text: "Search language…";
@@ -1277,6 +1398,7 @@ export component FlagDropdown inherits Rectangle {
 
                                 search-input := TextInput {
                                     x: 0px;
+                                    y: 0px;
                                     width: parent.width;
                                     height: parent.height;
                                     text <=> root.search-query;
@@ -1289,8 +1411,9 @@ export component FlagDropdown inherits Rectangle {
                                         root.scroll-y = 0px;
                                     }
                                     accepted => {
-                                        if (root.search-query == "") {
-                                            root.pick(root.hl);
+                                        let m = root.first-match-index(root.search-query.to-lowercase());
+                                        if (m >= 0) {
+                                            root.pick(m);
                                             popup.close();
                                             focus.focus();
                                         }
@@ -1376,42 +1499,62 @@ export component FlagDropdown inherits Rectangle {
                                     accessible-item-selected: i == root.current-index;
                                     accessible-action-default => { root.pick(i); popup.close(); }
 
-                                    HorizontalLayout {
-                                        padding-left: 8px;
-                                        padding-right: 8px;
-                                        spacing: 8px;
-                                        alignment: start;
-
-                                        if item.flag.width > 0 : VerticalLayout {
-                                            alignment: center;
-                                            Image {
-                                                source: item.flag;
-                                                width: 21px;
-                                                height: 14px;
-                                                image-fit: contain;
-                                                image-rendering: smooth;
-                                                accessible-role: none;
-                                            }
-                                        }
-
-                                        Text {
-                                            text: item.label;
-                                            font-size: Theme.font-size-label;
-                                            font-weight: i == root.current-index ? 600 : 400;
-                                            color: i == root.current-index ? Theme.accent-text : Theme.text;
-                                            vertical-alignment: center;
-                                            overflow: elide;
-                                            horizontal-stretch: 1;
-                                            accessible-role: none;
-                                        }
-                                    }
-
                                     row := TouchArea {
                                         enabled: parent.matched;
                                         mouse-cursor: pointer;
                                         clicked => {
                                             root.pick(i);
                                             popup.close();
+                                        }
+                                    }
+
+                                    HorizontalLayout {
+                                        padding-left: 10px;
+                                        padding-right: 6px;
+                                        spacing: 8px;
+
+                                        Text {
+                                            text: item.label;
+                                            font-size: Theme.font-size-label;
+                                            font-weight: i == root.current-index ? 700 : 400;
+                                            color: i == root.current-index ? Theme.accent-text : Theme.text;
+                                            vertical-alignment: center;
+                                            overflow: elide;
+                                            horizontal-stretch: 1;
+                                            accessible-role: none;
+                                        }
+
+                                        // Clickable favorite star pinned on the right (keeps dropdown open)
+                                        VerticalLayout {
+                                            alignment: center;
+                                            horizontal-stretch: 0;
+                                            Rectangle {
+                                                width: 22px;
+                                                height: 22px;
+                                                border-radius: 6px;
+                                                background: star-touch.has-hover ? Theme.surface-hover : transparent;
+                                                visible: item.is_favorite || row.has-hover || star-touch.has-hover;
+                                                accessible-role: button;
+                                                accessible-label: item.is_favorite ? "Remove from favorites" : "Add to favorites";
+                                                accessible-action-default => {
+                                                    root.favorite-toggled(item.code);
+                                                }
+
+                                                StarIcon {
+                                                    x: (parent.width - self.width) / 2;
+                                                    y: (parent.height - self.height) / 2;
+                                                    selected: item.is_favorite;
+                                                    hovered: star-touch.has-hover;
+                                                }
+
+                                                star-touch := TouchArea {
+                                                    enabled: parent.visible;
+                                                    mouse-cursor: pointer;
+                                                    clicked => {
+                                                        root.favorite-toggled(item.code);
+                                                    }
+                                                }
+                                            }
                                         }
                                     }
                                 }
@@ -1571,7 +1714,7 @@ export component QualityDropdown inherits Rectangle {
     accessible-label: root.accessible-name;
     accessible-value: root.current-index >= 0 && root.current-index < root.model.length
         ? (root.model[root.current-index].model_name != ""
-            ? root.model[root.current-index].label + " — " + root.model[root.current-index].model_name
+            ? root.model[root.current-index].label + " · " + root.model[root.current-index].model_name
             : root.model[root.current-index].label)
         : "";
     accessible-enabled: root.enabled;
@@ -1623,7 +1766,7 @@ export component QualityDropdown inherits Rectangle {
 
             if root.current-index >= 0 && root.current-index < root.model.length
                 && root.model[root.current-index].model_name != "" : Text {
-                text: "— " + root.model[root.current-index].model_name;
+                text: "· " + root.model[root.current-index].model_name;
                 font-size: Theme.font-size-sm;
                 color: Theme.text-muted;
                 vertical-alignment: center;
@@ -1655,6 +1798,41 @@ export component QualityDropdown inherits Rectangle {
                                 HoverTooltip.anchor-h = trigger-rec.height;
                                 HoverTooltip.visible = true;
                             } else if (HoverTooltip.text == "Recommended for this PC") {
+                                HoverTooltip.visible = false;
+                            }
+                        }
+                        clicked => {
+                            HoverTooltip.visible = false;
+                            focus.focus();
+                            root.open-popup();
+                        }
+                    }
+                }
+            }
+
+            if root.current-index >= 0 && root.current-index < root.model.length
+                && root.model[root.current-index].hardware_warning != "" : VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                trigger-warn := Rectangle {
+                    width: 16px * Theme.scale;
+                    height: 16px * Theme.scale;
+                    PhIcon {
+                        glyph: Icons.warning;
+                        size: 14px;
+                        icon-color: Theme.dark ? #FBBF24 : #B45309;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        changed has-hover => {
+                            if (self.has-hover) {
+                                HoverTooltip.text = root.model[root.current-index].hardware_warning;
+                                HoverTooltip.anchor-x = trigger-warn.absolute-position.x;
+                                HoverTooltip.anchor-y = trigger-warn.absolute-position.y;
+                                HoverTooltip.anchor-w = trigger-warn.width;
+                                HoverTooltip.anchor-h = trigger-warn.height;
+                                HoverTooltip.visible = true;
+                            } else if (HoverTooltip.text == root.model[root.current-index].hardware_warning) {
                                 HoverTooltip.visible = false;
                             }
                         }
@@ -1792,7 +1970,7 @@ export component QualityDropdown inherits Rectangle {
                                 }
 
                                 if item.model_name != "" : Text {
-                                    text: "— " + item.model_name;
+                                    text: "· " + item.model_name;
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     vertical-alignment: center;
@@ -1808,6 +1986,16 @@ export component QualityDropdown inherits Rectangle {
                                         glyph: Icons.seal-check;
                                         size: 14px;
                                         icon-color: Theme.accent-text;
+                                    }
+                                }
+
+                                if item.hardware_warning != "" : VerticalLayout {
+                                    alignment: center;
+                                    horizontal-stretch: 0;
+                                    PhIcon {
+                                        glyph: Icons.warning;
+                                        size: 14px;
+                                        icon-color: Theme.dark ? #FBBF24 : #B45309;
                                     }
                                 }
                             }

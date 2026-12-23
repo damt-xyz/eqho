@@ -41,6 +41,17 @@ impl<T> EqhoPlatform for T where
 {
 }
 
+/// Anonymous session metadata emitted once per completed dictation (never contains audio or text).
+#[derive(Debug, Clone, PartialEq)]
+pub struct DictationSessionStats {
+    pub delivery_mode: String,
+    pub used_gpu: bool,
+    pub language: String,
+    pub model: String,
+    pub paste_failed: bool,
+    pub duration_secs: f64,
+}
+
 /// UI event callbacks emitted by [`crate::DictationCoordinator`] for the overlay,
 /// system tray, notifications, recovery banner, and history list.
 pub trait UiEventSink: Send + Sync + 'static {
@@ -48,6 +59,7 @@ pub trait UiEventSink: Send + Sync + 'static {
     fn update_overlay_text(&self, text: &str);
     fn set_overlay_level(&self, level: f32);
     fn set_overlay_waveform(&self, loud: f32, tone: f32);
+    fn set_overlay_warning(&self, _active: bool) {}
     fn hide_overlay(&self);
     fn set_tray_active(&self, active: bool);
     fn notify(&self, message: &str);
@@ -59,6 +71,11 @@ pub trait UiEventSink: Send + Sync + 'static {
         self.on_recovery_available(text);
     }
     fn on_dictation_committed(&self, _text: &str) {}
+    /// The full text of a completed dictation, for counting words on this PC. Emitted right
+    /// before [`Self::on_dictation_finished`], whose anonymous metadata stays free of text.
+    fn on_dictation_text(&self, _text: &str, _duration_secs: f64) {}
+    /// Emitted once per completed dictation session with anonymous metadata (never audio or text).
+    fn on_dictation_finished(&self, _stats: &DictationSessionStats) {}
     fn on_history_changed(&self);
     fn on_settings_changed(&self, _settings: &eqho_core::settings::Settings) {}
 }
@@ -92,13 +109,21 @@ pub trait SpeechBackend: Send {
         threads: u32,
         on_progress: &mut dyn FnMut(&str, Option<f32>),
     ) -> Result<ModelInfo, ModelHostError>;
+    /// Transcribe one phrase. `detect_language` asks for acoustic language ID when `language` is
+    /// fixed; it costs a second Whisper encoder pass, so request it only when the result is used.
     fn transcribe(
         &mut self,
         audio: &[f32],
         language: &str,
         beam_size: u32,
         initial_prompt: &str,
+        detect_language: bool,
     ) -> Result<Vec<HostSegment>, ModelHostError>;
+    /// Optional acoustic `(language_code, probability)` detected during the most recent
+    /// [`Self::transcribe`] call (supported by multilingual Whisper models).
+    fn last_detected_language(&self) -> Option<(String, f32)> {
+        None
+    }
     fn info(&self) -> Option<&ModelInfo>;
     fn shutdown(&mut self);
 }
@@ -125,8 +150,20 @@ impl SpeechBackend for ModelHost {
         language: &str,
         beam_size: u32,
         initial_prompt: &str,
+        detect_language: bool,
     ) -> Result<Vec<HostSegment>, ModelHostError> {
-        ModelHost::transcribe(self, audio, language, beam_size, initial_prompt)
+        ModelHost::transcribe(
+            self,
+            audio,
+            language,
+            beam_size,
+            initial_prompt,
+            detect_language,
+        )
+    }
+
+    fn last_detected_language(&self) -> Option<(String, f32)> {
+        ModelHost::last_detected_language(self)
     }
 
     fn info(&self) -> Option<&ModelInfo> {

@@ -216,10 +216,11 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
     }
 
     let model_dir = Settings::default().resolve_model_dir();
-    let model_path = whispercpp_model_path(&model_dir, "tiny");
+    let model_path = whispercpp_model_path(&model_dir, "small-q5");
     if !model_path.exists() {
         return match eqho_host::whisper_ffi::WhisperEngine::probe_library(&cfg.dll_dir) {
-            Ok((ver, sys)) => {
+            Ok((ver, sys, gpu)) => {
+                let gpu = gpu.unwrap_or_else(|| "none".to_owned());
                 let sys_trimmed = sys.trim();
                 let upper = sys_trimmed.to_ascii_uppercase();
                 let has_backend = upper.contains("CPU")
@@ -230,7 +231,7 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
                     name: "live_model_host".into(),
                     ok: has_backend,
                     detail: if has_backend {
-                        format!("library ok: whisper.cpp {ver} ({sys_trimmed})")
+                        format!("library ok: whisper.cpp {ver}, selected GPU: {gpu} ({sys_trimmed})")
                     } else {
                         format!(
                             "library loaded whisper.cpp {ver} but zero GGML backends registered ({sys_trimmed})"
@@ -249,11 +250,11 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
     let mut host = ModelHost::new(cfg.clone());
     let res = (|| -> Result<String, String> {
         let info = host
-            .load_model("tiny", &model_dir, false, 4, &mut |_, _| {})
+            .load_model("small-q5", &model_dir, false, 4, &mut |_, _| {})
             .map_err(|e| e.to_string())?;
         let silence = vec![0.0_f32; SAMPLE_RATE / 2];
         let segs = host
-            .transcribe(&silence, "en", 1, "")
+            .transcribe(&silence, "en", 1, "", false)
             .map_err(|e| e.to_string())?;
         Ok(format!(
             "backend={}, device={}, segments={}",
