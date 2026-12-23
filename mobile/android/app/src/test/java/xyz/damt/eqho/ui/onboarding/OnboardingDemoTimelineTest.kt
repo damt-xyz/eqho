@@ -58,18 +58,19 @@ class OnboardingDemoTimelineTest {
     }
 
     @Test
-    fun page3TurnsTheRecordingIntoText() {
-        assertEquals(0, page3Frame(1_000).step)
+    fun page3SharesTheVoiceNoteAndShowsItsText() {
+        assertEquals(0, page3Frame(1_500).step)
         assertEquals(1, page3Frame(3_500).step)
+        assertEquals(1f, page3Frame(3_500).shareSheet, 0.001f)
         assertEquals(2, page3Frame(6_500).step)
         val still = page3Frame(PAGE3_STILL_MS)
         assertEquals(PAGE3_DEMO_PHRASE.length, still.revealed)
-        assertEquals(1f, still.recording, 0.001f)
-        assertEquals(1f, still.progress, 0.001f)
-        assertEquals(1f, still.done, 0.001f)
+        assertEquals(1f, still.eqhoSheet, 0.001f)
+        assertEquals(1f, still.committed, 0.001f)
+        assertEquals(0f, still.shareSheet, 0.001f)
         val end = page3Frame(PAGE3_CYCLE_MS)
-        assertEquals(0f, end.recording, 0.001f)
-        assertEquals(0f, end.status, 0.001f)
+        assertEquals(0f, end.chat, 0.001f)
+        assertEquals(0f, end.eqhoSheet, 0.001f)
     }
 
     @Test

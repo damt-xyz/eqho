@@ -102,9 +102,9 @@ import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
-import xyz.damt.eqho.ui.onboarding.AudioFileDemo
 import xyz.damt.eqho.ui.onboarding.FloatingButtonDemo
 import xyz.damt.eqho.ui.onboarding.KeyboardDemo
+import xyz.damt.eqho.ui.onboarding.VoiceNoteDemo
 import java.util.Locale
 
 /** The onboarding pages in order. STATS exists only in the play flavor. */
@@ -675,7 +675,7 @@ private fun ColumnScope.PageEqhoKeyboard(
     OnboardingKeyboardActions(readiness = readiness)
 }
 
-/** Page 3: voice notes and recordings become text too. Nothing to set up here. */
+/** Page 3: a voice note shared from a chat app becomes text. Nothing to set up here. */
 @Composable
 private fun ColumnScope.PageAudioFiles(isActive: Boolean) {
     OnboardingPageHeader(
@@ -688,7 +688,7 @@ private fun ColumnScope.PageAudioFiles(isActive: Boolean) {
         )
     )
     Spacer(modifier = Modifier.height(4.dp))
-    AudioFileDemo(active = isActive)
+    VoiceNoteDemo(active = isActive)
 }
 
 /** Compact optional keyboard actions that reflect whether the Eqho keyboard is enabled / in use. */

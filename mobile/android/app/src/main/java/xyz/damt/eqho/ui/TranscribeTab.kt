@@ -600,6 +600,13 @@ fun TranscribeTab(
                                 }
                             )
                         }
+                        Text(
+                            text = "Or hold a voice note in another app, tap Share and choose\u00A0Eqho.",
+                            color = colors.textMuted,
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp,
+                            style = EqhoTextStyles.Paragraph
+                        )
                     }
 
                     // Completion / Error feedback
@@ -655,7 +662,7 @@ fun TranscribeTab(
                         )
                         Text(
                             text = if (archive.isEmpty()) {
-                                "Pick an audio file above, or share a voice note to Eqho."
+                                "Their text will show up here."
                             } else {
                                 "Try a different search."
                             },
@@ -700,6 +707,10 @@ fun TranscribeTab(
                                         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                         cm?.setPrimaryClip(ClipData.newPlainText("Eqho transcript", entry.text))
                                         copiedId = entry.id
+                                    },
+                                    onShare = {
+                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                        shareTranscript(context, entry.text)
                                     },
                                     onExportTxt = {
                                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
@@ -869,6 +880,7 @@ private fun TranscribedFileCard(
     isCopied: Boolean,
     onToggleExpand: () -> Unit,
     onCopy: () -> Unit,
+    onShare: () -> Unit,
     onExportTxt: () -> Unit,
     onDelete: () -> Unit
 ) {
@@ -942,14 +954,15 @@ private fun TranscribedFileCard(
             overflow = TextOverflow.Ellipsis
         )
 
-        // Actions at the right: Delete, Export .txt (muted), then Copy nearest the thumb
+        // Actions at the right: Delete, Export (.txt), Share (muted), then Copy nearest the thumb
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
             TranscribeTextAction(text = "Delete", onClick = onDelete)
-            TranscribeTextAction(text = "Export .txt", onClick = onExportTxt)
+            TranscribeTextAction(text = "Export", onClick = onExportTxt)
+            TranscribeTextAction(text = "Share", onClick = onShare)
             Spacer(modifier = Modifier.width(4.dp))
             EqhoSecondaryButton(
                 text = if (isCopied) "Copied" else "Copy",

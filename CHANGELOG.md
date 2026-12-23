@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 0.2.0 (44) — 2026-12-23
+
+- The voice note step in the setup guide now shows how it works from another app: hold a voice note in a chat, tap Share, choose Eqho and read the text.
+- Share a transcript from the Audio and History tabs to any app that takes text, such as a chat, email or notes app.
+- The Audio tab now always says how to send a voice note from another app to Eqho, and Android's share menu says what Eqho does with it: Transcribe.
+
 ## Android 0.2.0 (43) — 2026-12-23
 
 - The setup guide now shows that Eqho also turns voice notes and recordings into text: share one to Eqho, or choose it in the app.

@@ -407,6 +407,7 @@ fun HistoryTab(
                                                 )
                                                 copiedEntryTs = entry.ts
                                             },
+                                            onShare = { shareTranscript(context, entry.text) },
                                             onMoveToTrash = {
                                                 scope.launch {
                                                     withContext(Dispatchers.IO) {
@@ -1233,13 +1234,14 @@ private fun HistoryLanguageOptionRow(
     }
 }
 
-/** History list item (redesign spec section 6): meta line + delivery method, 2-line text, Delete / Copy. */
+/** History list item (redesign spec section 6): meta line + delivery method, 2-line text, Delete / Share / Copy. */
 @Composable
 private fun HistoryListItem(
     entry: HistoryEntry,
     isFromAudioFile: Boolean,
     isCopied: Boolean,
     onCopy: () -> Unit,
+    onShare: () -> Unit,
     onMoveToTrash: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
@@ -1297,13 +1299,14 @@ private fun HistoryListItem(
                 )
         )
 
-        // Actions at the right: Delete (muted) then Copy (rightmost, nearest the thumb)
+        // Actions at the right: Delete, Share (muted), then Copy (rightmost, nearest the thumb)
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
             HistoryTextAction(text = "Delete", onClick = onMoveToTrash)
+            HistoryTextAction(text = "Share", onClick = onShare)
             Spacer(modifier = Modifier.width(4.dp))
             EqhoSecondaryButton(
                 text = if (isCopied) "Copied" else "Copy",

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -95,9 +96,9 @@ internal val PAGE2_CAPTIONS: List<List<String>> = listOf(
 
 /** Page 3 step captions. Each entry is one sentence, shown as its own line. */
 internal val PAGE3_CAPTIONS: List<List<String>> = listOf(
-    listOf("Share it to Eqho, or choose it in the app."),
-    listOf("Eqho turns it into text on your phone."),
-    listOf("Copy the text, share it or save it.")
+    listOf("Hold a voice note in your chat app."),
+    listOf("Tap Share and choose Eqho."),
+    listOf("Read it instead of listening.", "Recordings on your phone work too.")
 )
 
 /** Number of trailing characters still shown as "live" (blue) while speaking. */
@@ -113,10 +114,10 @@ internal const val PAGE2_CYCLE_MS = 9_000L
 /** Reduce-motion still: text inserted, keys back, Eqho key visible. */
 internal const val PAGE2_STILL_MS = 7_000L
 
-internal const val PAGE3_CYCLE_MS = 9_000L
+internal const val PAGE3_CYCLE_MS = 10_500L
 
-/** Reduce-motion still: the whole recording is text, with the copy and share buttons. */
-internal const val PAGE3_STILL_MS = 7_600L
+/** Reduce-motion still: the voice note is text in Eqho, above the chat it came from. */
+internal const val PAGE3_STILL_MS = 9_000L
 
 /** Smoothstep from 0 at [start] to 1 at [end]. */
 internal fun ease(t: Long, start: Long, end: Long): Float {
@@ -204,30 +205,31 @@ internal fun page2Frame(tMs: Long): Page2Frame {
 }
 
 internal data class Page3Frame(
-    val recording: Float,
-    val shareRipple: Float,
-    val status: Float,
-    val progress: Float,
+    val chat: Float,
+    val holdRipple: Float,
+    val held: Float,
+    val shareSheet: Float,
+    val pickRipple: Float,
+    val eqhoSheet: Float,
     val revealed: Int,
-    val done: Float,
-    val copyRipple: Float,
+    val committed: Float,
     val step: Int
 )
 
 internal fun page3Frame(tMs: Long): Page3Frame {
     val t = tMs.coerceIn(0L, PAGE3_CYCLE_MS)
-    val out = 1f - ease(t, 8_250, 8_850)
     return Page3Frame(
-        recording = ease(t, 150, 650) * out,
-        shareRipple = pulse(t, 1_250, 2_000),
-        status = ease(t, 1_700, 2_150) * out,
-        progress = ease(t, 2_000, 5_200),
-        revealed = revealed(t, 2_500, 5_200, PAGE3_DEMO_PHRASE.length),
-        done = ease(t, 5_400, 5_950),
-        copyRipple = pulse(t, 6_450, 7_200),
+        chat = window(t, 150, 650, 9_750, 10_350),
+        holdRipple = pulse(t, 1_200, 2_100),
+        held = window(t, 1_350, 1_750, 4_300, 4_700),
+        shareSheet = window(t, 2_300, 2_800, 4_250, 4_650),
+        pickRipple = pulse(t, 3_500, 4_250),
+        eqhoSheet = window(t, 4_550, 5_050, 9_650, 10_150),
+        revealed = revealed(t, 5_250, 7_400, PAGE3_DEMO_PHRASE.length),
+        committed = ease(t, 7_500, 8_000),
         step = when {
-            t < 1_900L -> 0
-            t < 5_500L -> 1
+            t < 2_300L -> 0
+            t < 4_550L -> 1
             else -> 2
         }
     )
@@ -769,17 +771,18 @@ private fun TalkCapsule(level: Float, timeMs: Long) {
 }
 
 // ---------------------------------------------------------------------------------------------
-// Page 3: a voice note or recording that already exists becomes text
+// Page 3: a voice note from a chat is shared to Eqho and becomes text
 // ---------------------------------------------------------------------------------------------
 
-private val RECORDING_BARS = listOf(
-    0.28f, 0.46f, 0.72f, 0.54f, 0.88f, 0.64f, 0.36f, 0.58f, 0.94f, 0.70f, 0.42f, 0.30f,
-    0.62f, 0.84f, 0.52f, 0.76f, 0.40f, 0.26f, 0.56f, 0.80f, 0.48f, 0.66f, 0.34f, 0.24f
+private const val PAGE3_QUESTION = "Where are the keys?"
+
+private val VOICE_NOTE_BARS = listOf(
+    0.28f, 0.46f, 0.72f, 0.54f, 0.88f, 0.64f, 0.36f, 0.58f, 0.94f,
+    0.70f, 0.42f, 0.62f, 0.84f, 0.52f, 0.76f, 0.40f, 0.56f, 0.30f
 )
 
 @Composable
-fun AudioFileDemo(active: Boolean) {
-    val colors = LocalEqhoColors.current
+fun VoiceNoteDemo(active: Boolean) {
     val t = demoTime(PAGE3_CYCLE_MS, PAGE3_STILL_MS, active)
     val f = page3Frame(t)
 
@@ -789,71 +792,43 @@ fun AudioFileDemo(active: Boolean) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         DemoStage(
-            description = "Animation: you share a voice note to Eqho, it turns into text, and you copy the text."
+            description = "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                RecordingCard(
-                    progress = f.progress,
-                    shareRipple = f.shareRipple,
-                    modifier = Modifier
-                        .padding(start = 12.dp, end = 12.dp, top = 12.dp)
-                        .graphicsLayer { alpha = f.recording }
-                )
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp)
+                    .graphicsLayer { alpha = f.chat },
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                QuestionBubble(modifier = Modifier.align(Alignment.End))
+                VoiceNoteBubble(held = f.held, holdRipple = f.holdRipple)
+            }
+            DemoSheet(shown = f.shareSheet, height = 132.dp) { ShareTargets(pickRipple = f.pickRipple) }
+            DemoSheet(shown = f.eqhoSheet, height = 160.dp) {
                 Row(
-                    modifier = Modifier
-                        .padding(start = 14.dp, end = 14.dp, top = 14.dp)
-                        .graphicsLayer { alpha = f.status },
+                    modifier = Modifier.padding(start = 14.dp, top = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     EqhoTile(size = 26.dp)
-                    Box(contentAlignment = Alignment.CenterStart) {
-                        StatusLabel(text = "Transcribing audio…", alpha = 1f - f.done)
-                        StatusLabel(text = "Done", alpha = f.done)
-                    }
+                    DemoLabel(text = "Eqho")
                 }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f)
-                        .clipToBounds()
-                ) {
-                    if (f.revealed > 0) {
-                        DemoText(
-                            phrase = PAGE3_DEMO_PHRASE,
-                            revealed = f.revealed,
-                            committed = f.done,
-                            alpha = f.status,
-                            timeMs = t
-                        )
-                    }
-                }
-            }
-            Row(
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 12.dp)
-                    .graphicsLayer { alpha = f.done * f.status },
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                RoundAction(size = 32.dp) {
-                    PhIcon(glyph = PhosphorGlyph.SHARE_NETWORK, tint = colors.textMuted, size = 15.dp)
-                }
-                RoundAction(
-                    size = 32.dp,
-                    modifier = Modifier.tapRipple(f.copyRipple, colors.accentLine)
-                ) {
-                    PhIcon(glyph = PhosphorGlyph.COPY, tint = colors.accentLine, size = 15.dp)
-                }
+                DemoText(
+                    phrase = PAGE3_DEMO_PHRASE,
+                    revealed = f.revealed,
+                    committed = f.committed,
+                    alpha = 1f,
+                    timeMs = t
+                )
             }
         }
 
         DemoSteps(
             items = listOf(
-                DemoStepItem(PhosphorGlyph.SHARE_NETWORK, "1. Share"),
-                DemoStepItem(PhosphorGlyph.WAVEFORM, "2. Wait"),
-                DemoStepItem(PhosphorGlyph.COPY, "3. Copy")
+                DemoStepItem(PhosphorGlyph.HAND_TAP, "1. Hold"),
+                DemoStepItem(PhosphorGlyph.SHARE_NETWORK, "2. Share"),
+                DemoStepItem(PhosphorGlyph.CHECK_CIRCLE, "3. Read")
             ),
             captions = PAGE3_CAPTIONS,
             step = f.step
@@ -861,29 +836,105 @@ fun AudioFileDemo(active: Boolean) {
     }
 }
 
+/** A panel that slides up from the bottom of the stage, like the phone's own share menu. */
 @Composable
-private fun StatusLabel(text: String, alpha: Float) {
+private fun BoxScope.DemoSheet(shown: Float, height: Dp, content: @Composable ColumnScope.() -> Unit) {
+    if (shown <= 0.001f) return
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)
+    Column(
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .height(height)
+            .graphicsLayer { translationY = (1f - shown) * size.height }
+            .clip(shape)
+            .background(colors.surfaceTertiary)
+            .border(0.8.dp, colors.border, shape),
+        content = content
+    )
+}
+
+/** The share menu: Eqho first, next to other apps without a name. */
+@Composable
+private fun ShareTargets(pickRipple: Float) {
+    val colors = LocalEqhoColors.current
+    DemoLabel(text = "Share with", modifier = Modifier.padding(start = 14.dp, top = 12.dp))
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            EqhoTile(size = 46.dp, modifier = Modifier.tapRipple(pickRipple, colors.accentLine))
+            Text(text = "Eqho", color = colors.text, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        }
+        repeat(3) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(colors.border)
+                )
+                Box(
+                    modifier = Modifier
+                        .width(30.dp)
+                        .height(6.dp)
+                        .clip(CircleShape)
+                        .background(colors.border)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun DemoLabel(text: String, modifier: Modifier = Modifier) {
     Text(
         text = text,
         color = LocalEqhoColors.current.textMuted,
         fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
         maxLines = 1,
-        modifier = Modifier.graphicsLayer { this.alpha = alpha }
+        modifier = modifier
     )
 }
 
-/** A voice note as chats show it. Its bars turn blue as far as Eqho has written it down. */
 @Composable
-private fun RecordingCard(progress: Float, shareRipple: Float, modifier: Modifier = Modifier) {
+private fun QuestionBubble(modifier: Modifier = Modifier) {
     val colors = LocalEqhoColors.current
-    val shape = RoundedCornerShape(12.dp)
-    Row(
+    Text(
+        text = PAGE3_QUESTION,
+        color = Color.White,
+        fontSize = 14.sp,
         modifier = modifier
-            .fillMaxWidth()
+            .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 14.dp, bottomEnd = 4.dp))
+            .background(colors.accentFill)
+            .padding(horizontal = 12.dp, vertical = 8.dp)
+    )
+}
+
+/** The voice note in the chat; it gets a blue outline while it is held. */
+@Composable
+private fun VoiceNoteBubble(held: Float, holdRipple: Float) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp, bottomStart = 4.dp, bottomEnd = 14.dp)
+    Row(
+        modifier = Modifier
+            .width(214.dp)
+            .tapRipple(holdRipple, colors.accentLine)
             .clip(shape)
             .background(colors.surfaceTertiary)
-            .border(0.8.dp, colors.borderSubtle, shape)
-            .padding(horizontal = 12.dp, vertical = 10.dp),
+            .border(0.8.dp + 0.8.dp * held, lerp(colors.borderSubtle, colors.accentLine, held), shape)
+            .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -899,15 +950,14 @@ private fun RecordingCard(progress: Float, shareRipple: Float, modifier: Modifie
         Canvas(
             modifier = Modifier
                 .weight(1f)
-                .height(30.dp)
+                .height(26.dp)
         ) {
-            val step = size.width / RECORDING_BARS.size
-            val barWidth = step * 0.5f
-            RECORDING_BARS.forEachIndexed { i, level ->
+            val step = size.width / VOICE_NOTE_BARS.size
+            val barWidth = step * 0.45f
+            VOICE_NOTE_BARS.forEachIndexed { i, level ->
                 val h = size.height * level
-                val filled = (progress * RECORDING_BARS.size - i).coerceIn(0f, 1f)
                 drawRoundRect(
-                    color = lerp(colors.textSubtle, colors.accentLine, filled),
+                    color = colors.textSubtle,
                     topLeft = Offset(i * step + (step - barWidth) / 2f, (size.height - h) / 2f),
                     size = Size(barWidth, h),
                     cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
@@ -915,11 +965,5 @@ private fun RecordingCard(progress: Float, shareRipple: Float, modifier: Modifie
             }
         }
         Text(text = "0:08", color = colors.textMuted, fontSize = 12.sp, style = EqhoTextStyles.Tabular)
-        RoundAction(
-            size = 32.dp,
-            modifier = Modifier.tapRipple(shareRipple, colors.accentLine)
-        ) {
-            PhIcon(glyph = PhosphorGlyph.SHARE_NETWORK, tint = colors.accentLine, size = 15.dp)
-        }
     }
 }

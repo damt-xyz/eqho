@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Eqho</string>
+    <!-- Shown next to the app name in Android's share menu for audio files. -->
+    <string name="share_target_label">Transcribe</string>
     <string name="app_tagline">Offline Voice-to-Text</string>
     <string name="app_version_label">Free Edition · v%1$s</string>
     <string name="privacy_policy">Privacy Policy</string>
@@ -54,8 +56,8 @@
     <string name="onboarding_keyboard_title_1">Or use the Eqho&#160;keyboard</string>
     <string name="onboarding_keyboard_subtitle_1">A keyboard like the one you&#160;know,</string>
     <string name="onboarding_keyboard_subtitle_2">with a talk button built&#160;in.</string>
-    <string name="onboarding_audio_title_1">Turn audio into&#160;text</string>
-    <string name="onboarding_audio_subtitle_1">Share a voice note or&#160;recording,</string>
+    <string name="onboarding_audio_title_1">Read your voice&#160;notes</string>
+    <string name="onboarding_audio_subtitle_1">Share one from your chat&#160;app,</string>
     <string name="onboarding_audio_subtitle_2">and Eqho writes it&#160;down.</string>
     <string name="onboarding_permissions_title_1">Allow three&#160;things</string>
     <string name="onboarding_permissions_subtitle_1">Allow them&#160;once,</string>
