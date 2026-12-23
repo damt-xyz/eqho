@@ -268,6 +268,8 @@ pub struct ProofreadHost {
     paused: Option<(LoadKey, bool, ModelHostError)>,
     current_key: Option<LoadKey>,
     runtime_failures: u32,
+    /// The current child has returned a result, so its GPU shaders are compiled.
+    warmed_up: bool,
 }
 
 impl Drop for ProofreadHost {
@@ -290,6 +292,7 @@ impl ProofreadHost {
             paused: None,
             current_key: None,
             runtime_failures: 0,
+            warmed_up: false,
         }
     }
 
@@ -412,6 +415,7 @@ impl ProofreadHost {
     ) -> Result<ProofreadHostInfo, ModelHostError> {
         self.stop_session();
         self.last_error = None;
+        self.warmed_up = false;
 
         let mut sess = ProofreadChildSession::spawn(&self.config)?;
         if let Err(err) = proofread_protocol::write_request(&mut sess.stdin, req) {
@@ -543,9 +547,16 @@ impl ProofreadHost {
             return Err(ModelHostError::Protocol(err.to_string()));
         }
 
-        let err = match sess.rx.recv_timeout(self.config.proofread_timeout) {
+        // The first run on a new install or GPU driver compiles shaders: 13.5 s on an RTX 3060 laptop.
+        let timeout = if self.warmed_up {
+            self.config.proofread_timeout
+        } else {
+            self.config.proofread_timeout.max(self.config.load_timeout)
+        };
+        let err = match sess.rx.recv_timeout(timeout) {
             Ok(Ok(ProofreadResponse::Result { text })) => {
                 self.runtime_failures = 0;
+                self.warmed_up = true;
                 return Ok(text);
             }
             Ok(Ok(ProofreadResponse::Error { message, is_oom })) => {
@@ -572,7 +583,7 @@ impl ProofreadHost {
                 self.stop_session();
                 ModelHostError::Timeout(format!(
                     "proofread timed out after {}s",
-                    self.config.proofread_timeout.as_secs()
+                    timeout.as_secs()
                 ))
             }
             Err(RecvTimeoutError::Disconnected) => {
@@ -643,6 +654,9 @@ fn main() {
         } else if scenario == "crash_on_proofread" {
             crash();
         } else {
+            if scenario == "slow_proofread" {
+                std::thread::sleep(std::time::Duration::from_millis(400));
+            }
             println!("{{\"type\":\"result\",\"text\":\"Fixed.\"}}");
         }
         io::stdout().flush().unwrap();
@@ -741,5 +755,17 @@ fn main() {
             assert!(host.ensure_loaded("qwen3-1.7b", &dir, false, 4).is_err());
         }
         assert_eq!(spawns(), MAX_RUNTIME_FAILURES as usize);
+    }
+
+    #[test]
+    fn only_the_first_run_may_take_as_long_as_a_load() {
+        let (mut host, dir, _) = host_for("slow_first", "slow_proofread");
+        host.config.proofread_timeout = Duration::from_millis(50);
+        host.ensure_loaded("qwen3-1.7b", &dir, false, 4).unwrap();
+        assert_eq!(host.proofread("text", "light", "en", "").unwrap(), "Fixed.");
+        assert!(matches!(
+            host.proofread("text", "light", "en", ""),
+            Err(ModelHostError::Timeout(_))
+        ));
     }
 }
