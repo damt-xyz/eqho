@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.audio.AudioFileTranscriber
+import xyz.damt.eqho.data.DictationStats
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.ThemeMode
@@ -93,6 +94,7 @@ fun DashboardScreen(
     audioFileTranscriber: AudioFileTranscriber? = null,
     settings: EqhoSettings,
     weeklyQuota: WeeklyQuotaSnapshot,
+    dictationStats: DictationStats = DictationStats(),
     quotaStore: WeeklyQuotaStore? = null,
     deviceRamMb: Long,
     coreVersion: String,
@@ -345,6 +347,7 @@ fun DashboardScreen(
                     isPro = isPro,
                     weeklyQuota = weeklyQuota,
                     offerState = offerState,
+                    dictationStats = dictationStats,
                     deviceRamMb = deviceRamMb,
                     languages = languages,
                     models = models,

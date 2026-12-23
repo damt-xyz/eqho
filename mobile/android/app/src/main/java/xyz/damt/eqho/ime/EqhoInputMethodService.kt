@@ -35,6 +35,7 @@ import xyz.damt.eqho.analytics.AnalyticsConfig
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.analytics.EqhoAnalyticsClient
 import xyz.damt.eqho.audio.AndroidPcm16AudioRecorder
+import xyz.damt.eqho.data.DictationStatsStore
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoHistoryRepositoryFactory
 import xyz.damt.eqho.data.EqhoPreferencesStore
@@ -246,6 +247,7 @@ class EqhoInputMethodService : InputMethodService(),
                 // Privacy decision captured when listening started (see onStartListening);
                 // never re-evaluated at commit time against a different field.
                 if (!suppressPrivacyForActiveSession) {
+                    DictationStatsStore.get(this@EqhoInputMethodService).record(text, durationMs)
                     serviceScope.launch(Dispatchers.IO) {
                         historyRepository.append(
                             text = text,

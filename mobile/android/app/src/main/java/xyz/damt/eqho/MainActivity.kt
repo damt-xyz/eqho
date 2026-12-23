@@ -33,6 +33,7 @@ import xyz.damt.eqho.analytics.AnalyticsConfig
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.analytics.EqhoAnalyticsClient
 import xyz.damt.eqho.audio.AudioFileTranscriber
+import xyz.damt.eqho.data.DictationStatsStore
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoHistoryRepositoryFactory
 import xyz.damt.eqho.data.EqhoPreferencesStore
@@ -363,6 +364,7 @@ class MainActivity : ComponentActivity() {
             val pendingSharedAudioUri by pendingSharedAudioUriFlow.collectAsState()
             val settings by preferencesStore.settings.collectAsState()
             val weeklyQuota by quotaStore.snapshot.collectAsState()
+            val dictationStats by DictationStatsStore.get(this).stats.collectAsState()
             val downloadStates by downloadStatesFlow.collectAsState()
             val offlineStorageBytes by offlineStorageBytesFlow.collectAsState()
 
@@ -493,6 +495,7 @@ class MainActivity : ComponentActivity() {
                         audioFileTranscriber = audioFileTranscriber,
                         settings = settings,
                         weeklyQuota = weeklyQuota,
+                        dictationStats = dictationStats,
                         quotaStore = quotaStore,
                         deviceRamMb = deviceRamMb,
                         coreVersion = coreVersion,
@@ -546,6 +549,7 @@ class MainActivity : ComponentActivity() {
         if (::quotaStore.isInitialized) {
             quotaStore.currentSnapshot()
         }
+        DictationStatsStore.get(this).refresh()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import xyz.damt.eqho.data.DictationStats
 import xyz.damt.eqho.data.DictationTriggerMode
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.engine.LanguageInfo
@@ -101,6 +102,7 @@ fun DictateTab(
         usedMs = 0L
     ),
     offerState: BillingOfferState = BillingOfferState(),
+    dictationStats: DictationStats = DictationStats(),
     deviceRamMb: Long = EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB,
     languages: List<LanguageInfo>,
     models: List<MobileModelInfo>,
@@ -581,6 +583,9 @@ fun DictateTab(
                 )
             }
         }
+
+        // 6. STATS (for everyone; the last card once Unlimited is unlocked)
+        DictationStatsCard(dictationStats)
 
         // Scroll clearance so content glides behind and scrolls clear above the floating nav pill
         Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))

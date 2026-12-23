@@ -64,6 +64,7 @@ import xyz.damt.eqho.analytics.AnalyticsConfig
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.analytics.EqhoAnalyticsClient
 import xyz.damt.eqho.audio.AndroidPcm16AudioRecorder
+import xyz.damt.eqho.data.DictationStatsStore
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoHistoryRepositoryFactory
 import xyz.damt.eqho.data.EqhoPreferencesStore
@@ -803,6 +804,7 @@ class EqhoOverlayService : Service(),
         if (!entitlementProvider.isPro.value && durationMs > 0L) {
             quotaStore.recordDictationDuration(durationMs)
         }
+        DictationStatsStore.get(this).record(text, durationMs)
 
         serviceScope.launch(Dispatchers.IO) {
             historyRepository.append(

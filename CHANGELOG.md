@@ -1,5 +1,10 @@
 # Changelog
 
+## Android 0.2.0 (42) — 2026-12-23
+
+- Show how much you transcribed in the last 7 days at the bottom of the Dictate tab: minutes, words and about how much time it saved compared with typing. The all-time total is below it.
+- The numbers start counting with this version, stay on the phone and do not change when History is deleted. Like in History, what you dictate with the Eqho keyboard into password or incognito fields is left out.
+
 ## Android 0.2.0 (41) — 2026-12-23
 
 - Keep multilingual dictation (High quality model) to the letters of the chosen language. Croatian can no longer turn into Cyrillic, or into words with Polish or Spanish letters.

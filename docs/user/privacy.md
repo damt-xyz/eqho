@@ -23,6 +23,8 @@ GitHub — Eqho's own releases — and Hugging Face as a backup: an ordinary web
 address, and nothing you dictate or type is sent) and, in the Google Play version only, for Google
 Play billing and (only if you opt in) anonymous usage stats. The open-source build has no billing and no analytics.
 
+The minutes, words and time saved on the Dictate tab are counted on the phone and are never sent.
+
 Two things differ from the desktop app. The optional accessibility service and the Eqho keyboard's dictation read
 the focused text box in memory only, to place your words at the cursor. The Eqho keyboard also works as a full typing
 keyboard: everything you type passes through it straight into the text box, and typed text is not stored, logged or

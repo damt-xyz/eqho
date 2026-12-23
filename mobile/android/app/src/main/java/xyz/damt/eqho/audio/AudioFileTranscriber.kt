@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import xyz.damt.eqho.analytics.AnalyticsProp
+import xyz.damt.eqho.data.DictationStatsStore
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.HistoryEntry
@@ -300,6 +301,7 @@ class AudioFileTranscriber(
                 // Record weekly allowance usage on Play free tier (Pro/FOSS are unaffected)
                 val durationMs = (decoded.durationSeconds * 1000.0).roundToLong().coerceAtLeast(1000L)
                 quotaStore.recordDictationDuration(durationMs)
+                DictationStatsStore.get(appContext).record(formatted, durationMs)
 
                 // Save to BOTH main History and the Transcribe tab file archive
                 historyRepository.append(

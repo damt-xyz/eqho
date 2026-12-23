@@ -12,6 +12,7 @@
         <exclude domain="sharedpref" path="eqho_prefs.xml" />
         <exclude domain="sharedpref" path="eqho_native_crash_guard.xml" />
         <exclude domain="sharedpref" path="eqho_weekly_quota.xml" />
+        <exclude domain="sharedpref" path="eqho_dictation_stats.xml" />
         <exclude domain="sharedpref" path="eqho_entitlement_cache.xml" />
     </cloud-backup>
     <device-transfer>
@@ -26,6 +27,7 @@
         <exclude domain="sharedpref" path="eqho_prefs.xml" />
         <exclude domain="sharedpref" path="eqho_native_crash_guard.xml" />
         <exclude domain="sharedpref" path="eqho_weekly_quota.xml" />
+        <exclude domain="sharedpref" path="eqho_dictation_stats.xml" />
         <exclude domain="sharedpref" path="eqho_entitlement_cache.xml" />
     </device-transfer>
 </data-extraction-rules>
