@@ -30,7 +30,7 @@ class SherpaModelsCatalogTest {
 
     @Test
     fun sherpaModelsAreHiddenWhenTheNativeLibraryIsNotPackaged() {
-        // --no-sherpa builds (F-Droid) package no libsherpa-onnx-jni.so: the four sherpa
+        // --no-sherpa builds package no libsherpa-onnx-jni.so: the four sherpa
         // models disappear from the curated list, the Whisper catalog is untouched.
         val curated = curateVerifiedMobileModels(engine.listMobileModels(6144L), 6144L, includeSherpaModels = false)
         assertEquals(

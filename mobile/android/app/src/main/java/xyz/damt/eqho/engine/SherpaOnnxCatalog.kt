@@ -36,8 +36,8 @@ object SherpaOnnxCatalog {
 
     /**
      * True when the sherpa-onnx JNI library is actually packaged and loadable in this build.
-     * Normal FOSS builds package `libsherpa-onnx-jni.so` + `libonnxruntime.so`; F-Droid
-     * builds (`build-native.sh --no-sherpa`) do not, and the four sherpa models are hidden
+     * Normal builds, F-Droid's included, package `libsherpa-onnx-jni.so` + `libonnxruntime.so`.
+     * Builds with `build-native.sh --no-sherpa` do not, and the sherpa models are hidden
      * from every model list. Probing `System.loadLibrary` is idempotent — the engine loads
      * the same library again when a sherpa model actually starts.
      */

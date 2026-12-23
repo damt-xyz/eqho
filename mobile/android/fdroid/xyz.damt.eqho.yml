@@ -1,10 +1,18 @@
 # F-Droid metadata recipe template for submission to https://gitlab.com/fdroid/fdroiddata
 # Place under metadata/xyz.damt.eqho.yml in fdroiddata after tagging an Android release
-# (for example: android-v0.1.14) on https://github.com/damt-xyz/eqho.
+# (for example: android-v0.2.0) on https://github.com/damt-xyz/eqho.
+#
+# All speech libraries are built from source in the "build" step. Only Microsoft's ONNX Runtime
+# is ready-made, from Maven Central. The libraries must not be built in "prebuild", because
+# F-Droid scans the source for binaries right after that step.
 
+AntiFeatures:
+  NonFreeNet:
+    en-US: Speech models are downloaded on request from GitHub or Hugging Face. Dictation
+      runs offline once a model is installed.
 Categories:
-  - Writing
-  - System
+  - Keyboard & IME
+  - Speech Recognizer
 License: AGPL-3.0-only
 AuthorName: damt.xyz
 AuthorEmail: support@damt.xyz
@@ -12,7 +20,7 @@ AuthorWebSite: https://damt.xyz
 WebSite: https://eqho.damt.xyz
 SourceCode: https://github.com/damt-xyz/eqho
 IssueTracker: https://github.com/damt-xyz/eqho/issues
-Changelog: https://github.com/damt-xyz/eqho/releases
+Changelog: https://github.com/damt-xyz/eqho/blob/HEAD/CHANGELOG.md
 
 AutoName: Eqho
 
@@ -20,21 +28,31 @@ RepoType: git
 Repo: https://github.com/damt-xyz/eqho.git
 
 Builds:
-  - versionName: 0.1.18
-    versionCode: 19
-    commit: android-v0.1.18
+  - versionName: 0.2.0
+    versionCode: 45
+    commit: android-v0.2.0
     subdir: mobile/android/app
+    sudo:
+      - apt-get update
+      - apt-get install -y build-essential cmake curl ninja-build unzip
     gradle:
       - foss
-    ndk: 27.2.12479018
     srclibs:
+      - rustup@1.28.2
+      - sherpa_onnx@4d40f91e0ddedf4bc7937aee5a2ca5862785a745
       - whisper.cpp@v1.8.4
-    prebuild:
-      - rm -rf src/main/jniLibs
-      - bash ../scripts/build-native.sh --whisper-src $$whisper.cpp$$ --abis arm64-v8a --skip-bindgen
-        --no-sherpa
+    prebuild: rm -rf src/main/jniLibs
+    build:
+      - $$rustup$$/rustup-init.sh -y --no-modify-path --profile minimal --default-toolchain
+        1.95.0 --target aarch64-linux-android
+      - export PATH="$HOME/.cargo/bin:$PATH" ANDROID_NDK_HOME=$$NDK$$
+      - cargo install cargo-ndk --version 4.1.2 --locked
+      - bash ../scripts/build-native.sh --abis arm64-v8a --skip-bindgen --whisper-src
+        $$whisper.cpp$$ --sherpa-src $$sherpa_onnx$$
+    ndk: 27.2.12479018
 
-AutoUpdateMode: Version android-v%v
+AutoUpdateMode: Version
 UpdateCheckMode: Tags ^android-v[0-9]+\.[0-9]+\.[0-9]+$
-CurrentVersion: 0.1.18
-CurrentVersionCode: 19
+UpdateCheckData: mobile/android/app/build.gradle.kts|eqhoVersionCode\s*=\s*(\d+)|.|eqhoVersionName\s*=\s*"([^"]+)"
+CurrentVersion: 0.2.0
+CurrentVersionCode: 45

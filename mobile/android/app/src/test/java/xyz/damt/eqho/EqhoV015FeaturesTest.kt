@@ -206,7 +206,7 @@ class EqhoV015FeaturesTest {
         assertFalse(curated.first { it.key == SherpaOnnxCatalog.PARAKEET_110M_EN }.recommended)
         assertFalse(curated.first { it.key == "small-q5" }.recommended)
 
-        // Without the sherpa native library (--no-sherpa F-Droid builds) the sherpa
+        // Without the sherpa native library (--no-sherpa builds) the sherpa
         // models are hidden and only Global Mini remains.
         val gated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L, includeSherpaModels = false)
         assertEquals(listOf("small-q5"), gated.map { it.key })

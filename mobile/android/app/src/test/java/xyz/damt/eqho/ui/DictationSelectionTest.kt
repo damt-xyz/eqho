@@ -23,7 +23,7 @@ class DictationSelectionTest {
     private val allFourKeys: Set<String> = setOf(
         "parakeet-110m-en", "parakeet-tdt-v2", "small-q5", "parakeet-tdt-v3"
     )
-    /** The F-Droid `--no-sherpa` build: Global Mini is the only model. */
+    /** A `--no-sherpa` build: Global Mini is the only model. */
     private val fossKeys: Set<String> = setOf("small-q5")
     private val ramSizes: List<Long> = listOf(0L, 3000L, 4096L, 5000L, 6144L, 8000L)
 

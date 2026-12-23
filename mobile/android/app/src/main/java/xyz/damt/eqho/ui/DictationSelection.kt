@@ -12,7 +12,7 @@ import java.util.Locale
  * sherpa models from [SherpaOnnxCatalog], Global Mini's from the curated
  * mobile catalog (`curateVerifiedMobileModels`). A model whose key is not in
  * `availableModelKeys` (a build without the sherpa native library, e.g.
- * F-Droid `--no-sherpa`) is never offered; `deviceRamMb <= 0` means unknown
+ * `--no-sherpa` builds) is never offered; `deviceRamMb <= 0` means unknown
  * RAM and counts as fitting.
  */
 enum class DictationQuality(val token: String) {
@@ -45,7 +45,7 @@ internal const val GLOBAL_MINI_KEY = "small-q5"
 
 /**
  * True when this build ships the sherpa (Parakeet) models: at least one of their keys is in
- * [availableModelKeys]. The Play build has them; the F-Droid build (`--no-sherpa`) has none, and
+ * [availableModelKeys]. The Play build has them; a `--no-sherpa` build has none, and
  * there Global Mini (Whisper small) stays the only engine. In a build with sherpa models Global
  * Mini is never offered, recommended or defaulted (EQ-H7: it needs about 2.4 times the recording
  * length on a OnePlus 8T, the Parakeet models about 0.1 times).

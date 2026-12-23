@@ -4,6 +4,7 @@
 
 - "Remove filler words" now works in all 16 languages. It takes out hesitation sounds such as "um", "ähm", "euh" or "эм", and small words said twice by accident, such as "the the". It was English only before.
 - With the switch on, "5 mm", "the ER" and "uh-huh" are no longer damaged.
+- F-Droid edition: the Parakeet models can now be included. `build-native.sh --sherpa-src` builds their library from source, as F-Droid requires, and the F-Droid recipe uses it.
 
 ## Android 0.2.0 (44) — 2026-12-23
 

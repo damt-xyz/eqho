@@ -21,6 +21,7 @@ BUILD_ROOT="${EQHO_ANDROID_BUILD_ROOT:-$HOME/.cache/eqho-android/native-build}"
 SKIP_BINDGEN=0
 VULKAN_ENABLED=1
 SHERPA_ENABLED=1
+SHERPA_SRC=""
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
@@ -52,6 +53,10 @@ while [[ $# -gt 0 ]]; do
       VULKAN_ENABLED=0
       shift
       ;;
+    --sherpa-src)
+      SHERPA_SRC="${2:?missing value for --sherpa-src}"
+      shift 2
+      ;;
     --no-sherpa)
       SHERPA_ENABLED=0
       shift
@@ -67,8 +72,9 @@ Usage: $(basename "$0") [options]
   --skip-bindgen           Skip UniFFI Kotlin binding generation
   --no-vulkan              Disable the Vulkan GPU backend (default: enabled on arm64-v8a)
   --no-sherpa              Do not fetch/package the sherpa-onnx runtime (libsherpa-onnx-jni.so,
-                           libonnxruntime.so). F-Droid builds use this; the app then hides the
-                           four sherpa speech models at runtime.
+                           libonnxruntime.so); the app then hides the sherpa speech models.
+  --sherpa-src <dir>       Build libsherpa-onnx-jni.so from this sherpa-onnx v2.0.4 checkout
+                           instead of downloading the release. F-Droid builds use this.
 EOF
       exit 0
       ;;
@@ -346,7 +352,60 @@ if [[ ${#ABIS[@]} -eq 0 ]]; then
   exit 2
 fi
 
-if (( SHERPA_ENABLED == 1 )); then
+# Build libsherpa-onnx-jni.so from source for F-Droid, which does not accept the ready-made
+# release. ONNX Runtime itself is Microsoft's official package from Maven Central (1.28.0 is the
+# closest version published there). Speech output and speaker detection are left out: Eqho uses
+# neither, and leaving them out also avoids their extra dependencies.
+build_sherpa_onnx_from_source() {
+  local ort_version="1.28.0"
+  local ort_sha256="f351a0638696f54b35184290dbc001d66daae17281ad0b548d2c70347d53b8a9"
+  local ort_url="https://repo1.maven.org/maven2/com/microsoft/onnxruntime/onnxruntime-android/${ort_version}/onnxruntime-android-${ort_version}.aar"
+  local ort_root="$BUILD_ROOT/onnxruntime-android-${ort_version}"
+  local src
+  src="$(cd "$SHERPA_SRC" && pwd)"
+
+  mkdir -p "$ort_root"
+  if [[ ! -s "$ort_root/ort.aar" ]]; then
+    echo "==> [sherpa-onnx] Downloading ${ort_url}" >&2
+    curl -fsSL --retry 3 -o "$ort_root/ort.aar" "$ort_url"
+  fi
+  if ! echo "$ort_sha256  $ort_root/ort.aar" | sha256sum -c - >/dev/null; then
+    echo "ERROR: sha256 mismatch for $ort_url" >&2
+    rm -f "$ort_root/ort.aar"
+    exit 1
+  fi
+  unzip -qo "$ort_root/ort.aar" -d "$ort_root/aar"
+
+  local abi script lib
+  for abi in "${ABIS[@]}"; do
+    abi="$(echo "$abi" | xargs)"
+    [[ -z "$abi" ]] && continue
+    case "$abi" in
+      arm64-v8a) script="arm64-v8a" ;;
+      x86_64) script="x86-64" ;;
+      *) echo "ERROR: Unsupported ABI '$abi' for --sherpa-src" >&2; exit 1 ;;
+    esac
+    echo "==> [sherpa-onnx] Building $abi from $src" >&2
+    (
+      cd "$src"
+      export ANDROID_NDK="$ANDROID_NDK_HOME"
+      export SHERPA_ONNX_ENABLE_JNI=ON SHERPA_ONNX_ENABLE_C_API=OFF
+      export SHERPA_ONNX_ENABLE_TTS=OFF SHERPA_ONNX_ENABLE_SPEAKER_DIARIZATION=OFF
+      export SHERPA_ONNXRUNTIME_LIB_DIR="$ort_root/aar/jni/$abi"
+      export SHERPA_ONNXRUNTIME_INCLUDE_DIR="$ort_root/aar/headers"
+      bash "./build-android-$script.sh"
+    )
+    mkdir -p "$OUT_JNI_DIR/$abi"
+    for lib in libonnxruntime.so libsherpa-onnx-jni.so; do
+      cp -Lf "$src/build-android-$script/install/lib/$lib" "$OUT_JNI_DIR/$abi/$lib"
+      echo "    built $abi/$lib" >&2
+    done
+  done
+}
+
+if [[ -n "$SHERPA_SRC" ]]; then
+  build_sherpa_onnx_from_source
+elif (( SHERPA_ENABLED == 1 )); then
   fetch_sherpa_onnx_android
 fi
 

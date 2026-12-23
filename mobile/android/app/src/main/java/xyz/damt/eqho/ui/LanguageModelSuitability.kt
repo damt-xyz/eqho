@@ -438,7 +438,7 @@ fun curateVerifiedMobileModels(
     )
 
     // Sherpa-onnx models are offered NEXT TO the Whisper model; only when the sherpa
-    // native library is packaged/loadable in this build (hidden on --no-sherpa F-Droid
+    // native library is packaged/loadable in this build (hidden on --no-sherpa
     // builds). English Flash is the default-recommended model, so its curated copy
     // carries the recommended flag.
     val sherpaSpecs = if (includeSherpaModels) {
