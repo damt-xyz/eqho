@@ -458,7 +458,7 @@ pub const MAX_EXPORT_TARGETS: usize = 6;
 pub struct ExportTarget {
     pub id: String,
     pub name: String,
-    /// Document format: `"docx"`, `"md"`, `"txt"`, or `"rtf"`.
+    /// Document format (`"docx"`, `"md"`, `"txt"`, `"rtf"`) or a [`crate::share::ShareTarget`].
     pub format: String,
     /// Optional path to a writer/reader executable (empty = OS default app for `format`).
     #[serde(default)]
@@ -982,7 +982,7 @@ impl Settings {
             }
             let app_path = target.app_path.trim().to_owned();
             let format = if app_path.is_empty() {
-                crate::docx::normalize_export_format(&target.format).to_owned()
+                crate::share::normalize_target_format(&target.format).to_owned()
             } else {
                 crate::docx::recommended_format_for_app(Path::new(&app_path), &target.format)
                     .to_owned()
@@ -1326,7 +1326,7 @@ fn coerce_export_targets(val: &Value) -> Vec<ExportTarget> {
             let format = map
                 .get("format")
                 .and_then(Value::as_str)
-                .map(crate::docx::normalize_export_format)
+                .map(crate::share::normalize_target_format)
                 .unwrap_or("docx")
                 .to_owned();
             let app_path = map

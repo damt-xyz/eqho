@@ -21,7 +21,7 @@ import { HoverTooltip, TooltipOverlay } from "icons.slint";
 import { Tour, TourCard, TourStep } from "tour.slint";
 import { GeneralTab } from "tab_general.slint";
 import { ModelsTab } from "tab_models.slint";
-import { TranscribeTab } from "tab_transcribe.slint";
+import { FileDropOverlay, TranscribeTab } from "tab_transcribe.slint";
 import { HistoryTab } from "tab_history.slint";
 import { SettingsModal } from "settings_modal.slint";
 import { OnboardingView } from "onboarding.slint";
@@ -238,6 +238,10 @@ export component DashboardWindow inherits Window {
     in-out property <string> compare-ts-key: "";
     in-out property <bool> transcribing-file: false;
     in-out property <string> transcribe-status: "";
+    /// Audio files in line after the one that is being transcribed.
+    in property <int> files-waiting: 0;
+    /// Files are held over the window and can be let go.
+    in property <bool> file-drag-active: false;
     in-out property <string> transcribe-query: "";
     in-out property <bool> transcribe-oldest-first: false;
     in property <[string]> transcribe-model-options: ["Light", "High quality"];
@@ -254,6 +258,11 @@ export component DashboardWindow inherits Window {
     callback transcribe-model-selected(int);
     callback transcribe-language-selected(int);
     callback transcribe-audio-file();
+    callback clear-waiting-files();
+    // Only called from Rust, to get back to the user interface thread.
+    callback audio-files-arrived();
+    callback audio-file-finished(name: string, error: string);
+    callback audio-model-settled(model: string);
     callback retranscribe-history-audio(string);
     callback open-history-audio(string);
     callback open-history-in-target(string, string, string, string);
@@ -595,6 +604,7 @@ export component DashboardWindow inherits Window {
                 language-hint: root.transcribe-language-hint;
                 transcribing-file: root.transcribing-file;
                 transcribe-status <=> root.transcribe-status;
+                files-waiting: root.files-waiting;
                 transcribe-query <=> root.transcribe-query;
                 transcribe-oldest-first <=> root.transcribe-oldest-first;
                 transcribe-rows: root.transcribe-rows;
@@ -605,6 +615,7 @@ export component DashboardWindow inherits Window {
                 export-targets: root.export-targets;
 
                 transcribe-audio-file => { root.transcribe-audio-file(); }
+                clear-waiting-files => { root.clear-waiting-files(); }
                 transcribe-filter-changed => { root.transcribe-filter-changed(); }
                 model-selected(i) => { root.transcribe-model-selected(i); }
                 language-selected(i) => { root.transcribe-language-selected(i); }
@@ -786,6 +797,11 @@ export component DashboardWindow inherits Window {
         status: root.header-status;
         action-clicked(kind) => { root.header-status-action-clicked(kind); }
         dismiss => { root.status-popup-open = false; }
+    }
+
+    if root.file-drag-active && !root.onboarding-active : FileDropOverlay {
+        width: root.width;
+        height: root.height;
     }
 
     // Topmost hover tooltip pill for all graphical/icon-only controls

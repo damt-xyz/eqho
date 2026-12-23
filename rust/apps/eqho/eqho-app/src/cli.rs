@@ -41,6 +41,8 @@ pub enum CliCommand {
         demo_dashboard: bool,
         demo_license: Option<DemoLicense>,
         demo_crash_card: Option<DemoCrashCard>,
+        /// Audio files to transcribe, given by the file manager.
+        files: Vec<PathBuf>,
     },
     /// Print CLI usage help and exit 0.
     Help,
@@ -67,7 +69,7 @@ pub fn help_text() -> &'static str {
 Eqho - Always-on local voice-to-text dictation
 
 USAGE:
-    Eqho.exe [OPTIONS]
+    Eqho.exe [OPTIONS] [AUDIO FILES]
 
 OPTIONS:
     --open-dashboard        Open the dashboard window immediately on startup
@@ -81,6 +83,7 @@ OPTIONS:
     --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations
     --toggle                Toggle dictation in a running Eqho instance
     --model-host            Internal: run out-of-process whisper.cpp worker loop
+    --read-audio <file>     Internal: decode one audio file for the running app
     -h, --help              Print help information
     -V, --version           Print version information
 "
@@ -91,7 +94,7 @@ OPTIONS:
 Eqho - Always-on local voice-to-text dictation
 
 USAGE:
-    Eqho [OPTIONS]
+    Eqho [OPTIONS] [AUDIO FILES]
 
 OPTIONS:
     --open-dashboard        Open the dashboard window immediately on startup
@@ -105,6 +108,7 @@ OPTIONS:
     --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations
     --toggle                Toggle dictation in a running Eqho instance (Wayland shortcut helper)
     --model-host            Internal: run out-of-process whisper.cpp worker loop
+    --read-audio <file>     Internal: decode one audio file for the running app
     -h, --help              Print help information
     -V, --version           Print version information
 "
@@ -117,9 +121,10 @@ where
     I: IntoIterator<Item = S>,
     S: Into<OsString>,
 {
-    let raw: Vec<String> = args
-        .into_iter()
-        .map(|s| s.into().to_string_lossy().into_owned())
+    let given: Vec<OsString> = args.into_iter().map(Into::into).collect();
+    let raw: Vec<String> = given
+        .iter()
+        .map(|s| s.to_string_lossy().into_owned())
         .collect();
 
     if raw.iter().any(|a| a == "--model-host") {
@@ -143,6 +148,7 @@ where
     let mut model: Option<String> = None;
     let mut model_dir: Option<PathBuf> = None;
     let mut gpu: Option<bool> = None;
+    let mut files: Vec<PathBuf> = Vec::new();
 
     let mut i = 0;
     while i < raw.len() {
@@ -274,6 +280,9 @@ where
                         return Err("--soak cycle count must be >= 1".to_owned());
                     }
                     soak_cycles = Some(parsed);
+                } else if !arg.is_empty() && !arg.starts_with('-') {
+                    // The name as it was given: it may not be valid Unicode.
+                    files.push(PathBuf::from(&given[i]));
                 } else {
                     return Err(format!("unknown argument: {arg}"));
                 }
@@ -318,6 +327,7 @@ where
         demo_dashboard,
         demo_license,
         demo_crash_card,
+        files,
     })
 }
 
@@ -443,6 +453,7 @@ mod tests {
                 demo_dashboard: false,
                 demo_license: None,
                 demo_crash_card: None,
+                files: Vec::new(),
             }
         );
         assert_eq!(
@@ -454,6 +465,7 @@ mod tests {
                 demo_dashboard: false,
                 demo_license: None,
                 demo_crash_card: Some(DemoCrashCard::Preview),
+                files: Vec::new(),
             }
         );
         assert_eq!(
@@ -465,10 +477,24 @@ mod tests {
                 demo_dashboard: false,
                 demo_license: None,
                 demo_crash_card: None,
+                files: Vec::new(),
             }
         );
         assert!(parse_args(["--tab=bogus"]).is_err());
         assert!(parse_args(["--demo-crash-card=invalid"]).is_err());
+    }
+
+    #[test]
+    fn audio_files_from_the_file_manager_are_kept() {
+        let CliCommand::Desktop { files, .. } =
+            parse_args(["--open-dashboard", "/tmp/Žurka 1.opus", "C:\\call.m4a"]).unwrap()
+        else {
+            panic!("expected the desktop app");
+        };
+        assert_eq!(
+            files,
+            [PathBuf::from("/tmp/Žurka 1.opus"), PathBuf::from("C:\\call.m4a")]
+        );
     }
 
     #[test]

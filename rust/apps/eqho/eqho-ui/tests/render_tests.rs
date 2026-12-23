@@ -936,8 +936,22 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             format: "txt".into(),
             app_path: String::new(),
         },
+        ExportTarget {
+            id: "fmt-email".into(),
+            name: "Email".into(),
+            format: "email".into(),
+            app_path: String::new(),
+        },
+        ExportTarget {
+            id: "fmt-chatgpt".into(),
+            name: "ChatGPT".into(),
+            format: "chatgpt".into(),
+            app_path: String::new(),
+        },
     ];
     sync_export_targets_with_icons(&win, &store_settings, None, |_| None);
+    let shown: Vec<_> = win.get_export_targets().iter().map(|t| t.short_label).collect();
+    assert_eq!(shown, [".md", ".txt", "Email", "ChatGPT"]);
     win.set_active_tab("transcribe".into());
     win.set_logo_image(wordmark_image(true));
     let audio_dark = render_dashboard_rgba(&window_adapter, &win, 940, 620, true);
@@ -948,6 +962,22 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     let audio_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
     assert_non_uniform_and_valid_png(&audio_light, 940, 620);
     maybe_save_png(dump_dir.as_ref(), "06b_audio_light_940x620", &audio_light, 940, 620);
+
+    // While a file is dragged over the window, and with more files in line.
+    win.set_file_drag_active(true);
+    let drag_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
+    maybe_save_png(dump_dir.as_ref(), "06c_audio_drag_light_940x620", &drag_light, 940, 620);
+    assert_ne!(audio_light, drag_light);
+    win.set_file_drag_active(false);
+    win.set_transcribing_file(true);
+    win.set_files_waiting(2);
+    win.set_transcribe_status("meeting.m4a · Transcribing audio…".into());
+    let line_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
+    maybe_save_png(dump_dir.as_ref(), "06d_audio_line_light_940x620", &line_light, 940, 620);
+    assert_ne!(audio_light, line_light);
+    win.set_transcribing_file(false);
+    win.set_files_waiting(0);
+    win.set_transcribe_status("".into());
 
     if dump_dir.is_some() {
         window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {

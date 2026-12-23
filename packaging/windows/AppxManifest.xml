@@ -46,6 +46,24 @@
         <desktop:Extension Category="windows.startupTask" Executable="Eqho.exe" EntryPoint="Windows.FullTrustApplication">
           <desktop:StartupTask TaskId="EqhoStartup" Enabled="false" DisplayName="Eqho" />
         </desktop:Extension>
+        <!-- Lists Eqho under "Open with". Windows passes the chosen file as an argument. -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="recording">
+            <uap:DisplayName>Audio recording</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.wav</uap:FileType>
+              <uap:FileType>.mp3</uap:FileType>
+              <uap:FileType>.m4a</uap:FileType>
+              <uap:FileType>.mp4</uap:FileType>
+              <uap:FileType>.ogg</uap:FileType>
+              <uap:FileType>.oga</uap:FileType>
+              <uap:FileType>.opus</uap:FileType>
+              <uap:FileType>.webm</uap:FileType>
+              <uap:FileType>.flac</uap:FileType>
+              <uap:FileType>.aac</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
       </Extensions>
 
     </Application>

@@ -4,6 +4,8 @@ Speech recognition (`whisper.cpp` and `sherpa-onnx`) and text cleanup (fixed rul
 
 Audio stays in memory during transcription and is never sent anywhere. If you explicitly turn on **Save Voice Recordings** (off by default), recordings are saved only on your own computer so you can play or re-transcribe them locally and delete them anytime. Pre-recorded audio files you transcribe stay strictly on your device.
 
+The **Email** and **ChatGPT** buttons, which you can add next to a transcript, only do something when you click them. Email opens a new message in your mail app. ChatGPT copies the text and opens the website. Eqho does not send the text in either case, you do.
+
 Eqho uses the network only to:
 
 - **Download a speech model you choose**, over HTTPS from GitHub Releases (Eqho's model releases, with Hugging Face as a secondary fallback) or from Hugging Face, during setup or in the Language tab. Once downloaded, dictation works completely offline.

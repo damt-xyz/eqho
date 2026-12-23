@@ -56,6 +56,7 @@ embed-manifest = "=1.5.1"
 i-slint-backend-testing = "=1.19.0"
 jiff = { version = "=1.0.1", features = ["serde"] }
 libloading = "=0.8.9"
+opus-pure = "=0.2.7"
 png = "=0.18.1"
 proptest = "=1.12.0"
 raw-window-handle = "=0.6.2"
@@ -67,10 +68,12 @@ serde_json = "=1.0.154"
 slint = { version = "=1.19.0", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "raw-window-handle-06", "system-tray", "unstable-winit-030", "accessibility"] }
 slint-build = "=1.19.0"
 slint-interpreter = { version = "=1.19.0", default-features = false, features = ["std", "compat-1-18"] }
+smithay-client-toolkit = { version = "=0.20.0", default-features = false, features = ["calloop"] }
 spin_on = "=0.1.1"
-symphonia = { version = "=0.5.5", default-features = false, features = ["mp3", "wav", "flac", "ogg", "vorbis", "isomp4", "aac", "pcm", "adpcm", "opt-simd"] }
+symphonia = { version = "=0.5.5", default-features = false, features = ["mp3", "wav", "flac", "ogg", "vorbis", "isomp4", "mkv", "aac", "pcm", "adpcm", "opt-simd"] }
 thiserror = "=2.0.21"
 toml = "=1.2.1"
+wayland-backend = { version = "=0.3.17", default-features = false, features = ["client_system", "dlopen"] }
 windows-core = "=0.62.2"
 windows-numerics = "=0.3.1"
 windows = { version = "=0.62.2", features = [

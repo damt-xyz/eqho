@@ -18,6 +18,7 @@ use eqho_core::settings::{
     is_english_only_model, normalize_overlay_font_family, normalize_overlay_font_style,
     normalize_overlay_subtitle_style, supported_language_name,
 };
+use eqho_core::share::ShareTarget;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
 use crate::language_tab::speech_model_name;
@@ -2141,6 +2142,15 @@ pub fn sync_export_targets_with_icons<F>(
         .export_targets
         .iter()
         .map(|t| {
+            if let Some(share) = ShareTarget::from_format(&t.format) {
+                return ExportTargetItem {
+                    id: t.id.clone().into(),
+                    name: share.name().into(),
+                    short_label: share.name().into(),
+                    tooltip: share.tooltip().into(),
+                    ..Default::default()
+                };
+            }
             let norm_fmt = eqho_core::docx::normalize_export_format(&t.format);
             let fmt_label = eqho_core::docx::export_format_label(norm_fmt);
             let short_badge = eqho_core::docx::short_format_badge(norm_fmt);

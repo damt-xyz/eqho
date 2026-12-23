@@ -104,6 +104,30 @@ cat > "$APP_BUNDLE/Contents/Info.plist" <<PLIST
   <string>Eqho</string>
   <key>CFBundleIconFile</key>
   <string>Eqho.icns</string>
+  <key>CFBundleDocumentTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleTypeName</key>
+      <string>Audio recording</string>
+      <key>CFBundleTypeRole</key>
+      <string>Viewer</string>
+      <key>LSHandlerRank</key>
+      <string>Alternate</string>
+      <key>CFBundleTypeExtensions</key>
+      <array>
+        <string>wav</string>
+        <string>mp3</string>
+        <string>m4a</string>
+        <string>mp4</string>
+        <string>ogg</string>
+        <string>oga</string>
+        <string>opus</string>
+        <string>webm</string>
+        <string>flac</string>
+        <string>aac</string>
+      </array>
+    </dict>
+  </array>
   <key>LSMinimumSystemVersion</key>
   <string>12.0</string>
   <key>LSUIElement</key>

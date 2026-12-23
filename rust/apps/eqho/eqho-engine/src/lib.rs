@@ -3,6 +3,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 #![warn(missing_debug_implementations)]
 
+pub mod audio_reader;
 pub mod coordinator;
 pub mod smoke;
 pub mod traits;

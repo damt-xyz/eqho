@@ -3,8 +3,8 @@
 //! bridge and on X11 with zero external CLI tools installed).
 
 use std::ffi::{c_int, c_uchar, c_ulong};
-use std::io::Write;
-use std::process::{Command, Stdio};
+use std::io::{Read, Write};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::ptr::{null, null_mut};
 use std::sync::{Mutex, OnceLock, mpsc};
 use std::thread;
@@ -356,16 +356,26 @@ impl LinuxClipboardService {
     }
 
     fn run_read(bin: &str, args: &[&str]) -> Option<String> {
-        let out = Command::new(bin)
+        let mut child = Command::new(bin)
             .args(args)
             .stdin(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::null())
-            .output()
+            .spawn()
             .ok()?;
-        if !out.status.success() {
-            return None;
-        }
-        Some(String::from_utf8_lossy(&out.stdout).into_owned())
+        let mut stdout = child.stdout.take()?;
+        let (tx, rx) = mpsc::sync_channel(1);
+        thread::spawn(move || {
+            let mut bytes = Vec::new();
+            let _ = stdout.read_to_end(&mut bytes);
+            let _ = tx.send(bytes);
+        });
+        let bytes = rx.recv_timeout(TOOL_TIME_LIMIT);
+        // A tool that closed its output is about to exit. One that did not is stuck.
+        let status = wait_or_stop(&mut child, if bytes.is_ok() { TOOL_TIME_LIMIT } else { Duration::ZERO })?;
+        status
+            .success()
+            .then(|| String::from_utf8_lossy(&bytes.unwrap_or_default()).into_owned())
     }
 
     fn run_write(bin: &str, args: &[&str], text: &str) -> Result<(), PlatformError> {
@@ -380,17 +390,36 @@ impl LinuxClipboardService {
             .map_err(|e| PlatformError(format!("{bin} failed to start: {e}")))?;
 
         if let Some(mut stdin) = child.stdin.take() {
-            stdin
-                .write_all(text.as_bytes())
-                .map_err(|e| PlatformError(format!("{bin} stdin write failed: {e}")))?;
+            let text = text.as_bytes().to_vec();
+            // On its own thread, because a stuck tool may never read a long text.
+            thread::spawn(move || {
+                let _ = stdin.write_all(&text);
+            });
         }
-        let status = child
-            .wait()
-            .map_err(|e| PlatformError(format!("{bin} wait failed: {e}")))?;
-        if status.success() {
-            Ok(())
-        } else {
-            Err(PlatformError(format!("{bin} exited with {status}")))
+        match wait_or_stop(&mut child, TOOL_TIME_LIMIT) {
+            Some(status) if status.success() => Ok(()),
+            Some(status) => Err(PlatformError(format!("{bin} exited with {status}"))),
+            None => Err(PlatformError(format!("{bin} did not finish in time"))),
+        }
+    }
+}
+
+/// `wl-copy` and `wl-paste` need the keyboard focus for a moment. Without it, for example while the
+/// screen is locked, they wait forever and would hold up dictation and audio files.
+const TOOL_TIME_LIMIT: Duration = Duration::from_secs(2);
+
+/// The exit status of `child`, or `None` when it had to be stopped after `limit`.
+fn wait_or_stop(child: &mut Child, limit: Duration) -> Option<ExitStatus> {
+    let deadline = Instant::now() + limit;
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status),
+            Ok(None) if Instant::now() < deadline => thread::sleep(Duration::from_millis(3)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
         }
     }
 }
@@ -445,6 +474,26 @@ impl ClipboardService for LinuxClipboardService {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_stuck_clipboard_tool_is_stopped() {
+        let start = Instant::now();
+        let long = "x".repeat(1 << 20);
+        assert!(LinuxClipboardService::run_write("sleep", &["30"], &long).is_err());
+        assert_eq!(LinuxClipboardService::run_read("sleep", &["30"]), None);
+        assert!(start.elapsed() < Duration::from_secs(10));
+    }
+
+    #[test]
+    fn a_working_clipboard_tool_is_used() {
+        let long = "x".repeat(1 << 20);
+        assert!(LinuxClipboardService::run_write("sh", &["-c", "cat > /dev/null"], &long).is_ok());
+        assert!(LinuxClipboardService::run_write("false", &[], "x").is_err());
+        assert_eq!(
+            LinuxClipboardService::run_read("echo", &["Žurka"]).as_deref(),
+            Some("Žurka\n")
+        );
+    }
 
     #[test]
     fn x11_clipboard_roundtrip_when_display_available() {

@@ -72,6 +72,11 @@ fn is_hesitation(tokens: &[String], at: usize, lang: &str) -> bool {
     if one_letter && !tail.starts_with([',', '…']) && !tail.starts_with("..") {
         return false;
     }
+    // "у, э, я" lists letters, "я, э, думаю" does not.
+    let is_letter = |i: usize| tokens.get(i).is_some_and(|t| key(t).chars().count() == 1);
+    if one_letter && at > 0 && is_letter(at - 1) && is_letter(at + 1) {
+        return false;
+    }
     // "5 hm" is a length, "uh oh" and the Polish "eee tam" are expressions.
     let next = tokens.get(at + 1).map(|t| key(t)).unwrap_or_default();
     // French puts a space in front of the mark: "Hm ! Tu as raison !"
@@ -916,6 +921,50 @@ mod tests {
         ] {
             assert_eq!(tidy(said, lang), expected, "{lang}");
         }
+    }
+
+    /// The same sentences as in Android's `SpokenCleanupTest`, so both apps protect them.
+    #[test]
+    fn correct_sentences_stay_as_they_are() {
+        let sentences = [
+            ("pt", "Um amigo tem um carro."),
+            ("nl", "Er is er nog een."),
+            ("de", "Er kommt wie eh und je."),
+            ("pt", "Moro em Lisboa."),
+            ("bg", "Това е добре."),
+            ("fi", "Harrastan mm. tähtitiedettä."),
+            ("en", "The screw is 5 mm long."),
+            ("ru", "Давление 702 мм."),
+            ("en", "They took him to the ER."),
+            ("en", "Uh-huh, that works."),
+            ("ru", "Он родился в 100 году до н.э. в Риме."),
+            ("ru", "Гласные: у, э, я."),
+            ("ru", "Это буква э в слове."),
+            ("de", "Die Leute, die die Regeln kennen."),
+            ("de", "Hier stehe ich, ich kann nicht anders."),
+            ("fr", "Nous nous levons, vous vous levez."),
+            ("nl", "Als je je best doet."),
+            ("nl", "Een schilderij van Van Gogh."),
+            ("cs", "Pojď se se mnou projít."),
+            ("cs", "Jaký je rozdíl mezi A a B?"),
+            ("hr", "Sretan sam kad sam sam."),
+            ("en", "That was it was very very good."),
+            ("it", "Ne ha vista una una volta."),
+            ("pt", "Você tem um um pouco maior?"),
+            ("fr", "J'en ai vu une une fois."),
+            ("de", "Ein ein Jahr altes Kind."),
+            ("pl", "Eee tam! To nieważne."),
+            ("es", "El tren para para que suban."),
+            ("pt", "Li a obra de de Saussure."),
+            ("en", "Hmm?"),
+        ];
+        let changed: Vec<_> = sentences
+            .into_iter()
+            .map(|(lang, text)| (lang, text, tidy_spoken_text(text, lang)))
+            .filter(|(_, text, tidied)| text != tidied)
+            .collect();
+        assert!(changed.is_empty(), "{changed:#?}");
+        assert_eq!(tidy_spoken_text("Мы, э, думаем.", "ru"), "Мы думаем.");
     }
 
     #[test]

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, TrySendError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -191,6 +191,8 @@ struct CoordinatorInner {
     finish_handle: Mutex<Option<JoinHandle<()>>>,
     hotkey_reg: Mutex<Option<Box<dyn HotkeyRegistration>>>,
     dictation_suspended: AtomicBool,
+    /// Program that decodes audio files in a helper process.
+    audio_reader: OnceLock<PathBuf>,
 }
 
 /// Pure-Rust dictation coordinator orchestrating audio capture, VAD,
@@ -242,8 +244,14 @@ impl DictationCoordinator {
                 finish_handle: Mutex::new(None),
                 hotkey_reg: Mutex::new(None),
                 dictation_suspended: AtomicBool::new(false),
+                audio_reader: OnceLock::new(),
             }),
         }
+    }
+
+    /// Let this program (Eqho itself) decode audio files in a helper process. See [`crate::audio_reader`].
+    pub fn set_audio_reader(&self, program: PathBuf) {
+        let _ = self.inner.audio_reader.set(program);
     }
 
     pub fn is_running(&self) -> bool {
@@ -305,7 +313,8 @@ impl DictationCoordinator {
             return Err("Stop active dictation before transcribing an audio file.".to_owned());
         }
         on_progress("Reading audio file…");
-        let samples = crate::wav_source::load_audio_16k_mono(path)?;
+        let helper = self.inner.audio_reader.get().map(PathBuf::as_path);
+        let samples = crate::audio_reader::read_audio_file(helper, path)?;
         if samples.is_empty() {
             return Err("Audio file is empty.".to_owned());
         }

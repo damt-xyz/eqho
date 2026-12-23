@@ -29,7 +29,12 @@ fn attach_parent_console() {
 fn attach_parent_console() {}
 
 fn main() -> ExitCode {
-    if std::env::args().any(|a| a == "--model-host") {
+    let mut args = std::env::args_os().skip(1);
+    if args.next().is_some_and(|a| a == eqho_engine::audio_reader::READ_AUDIO_ARG) {
+        let file = std::path::PathBuf::from(args.next().unwrap_or_default());
+        return ExitCode::from(eqho_engine::audio_reader::run_reader(&file));
+    }
+    if std::env::args_os().any(|a| a == "--model-host") {
         let code = eqho_host::run_child_stdio_loop();
         return ExitCode::from(u8::try_from(code).unwrap_or(1));
     }
@@ -88,6 +93,7 @@ fn main() -> ExitCode {
             demo_dashboard,
             demo_license,
             demo_crash_card,
+            files,
         }) => {
             if demo_license.is_some()
                 && !eqho_app::license::demo_license_is_honoured(demo_dashboard)
@@ -101,6 +107,7 @@ fn main() -> ExitCode {
                 demo_dashboard,
                 demo_license,
                 demo_crash_card,
+                files,
             )
         }
         Err(err) => {
