@@ -272,7 +272,7 @@ fun DictateTab(
                 ) {
                     if (scratchpadState.value.text.isEmpty()) {
                         Text(
-                            text = if (setupIncomplete) "Available after setup." else "Tap to test dictation...",
+                            text = if (setupIncomplete) "Available after setup." else "Tap to test dictation…",
                             color = colors.textSubtle,
                             fontSize = 14.sp
                         )
@@ -576,74 +576,70 @@ fun DictateTab(
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column(
+                        Row(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                EqhoTimerIcon(
-                                    tint = colors.accentLine,
-                                    modifier = Modifier.clearAndSetSemantics {},
-                                    size = 16.dp
-                                )
-                                Text(
-                                    text = "Free version",
-                                    color = colors.text,
-                                    fontSize = 14.sp,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                            }
-                            if (weeklyQuota.isLimitReached) {
-                                val limit = weeklyQuota.limitMinutes
-                                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = buildAnnotatedString {
-                                            withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
-                                                append("You used ")
-                                            }
-                                            withStyle(SpanStyle(color = colors.accentLine, fontWeight = FontWeight.Bold)) {
-                                                append(limit.toString())
-                                            }
-                                            withStyle(SpanStyle(color = colors.text, fontWeight = FontWeight.Bold)) {
-                                                append(" free minutes")
-                                            }
-                                            withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
-                                                append(" this week.")
-                                            }
-                                        },
-                                        fontSize = 13.5.sp,
-                                        lineHeight = 18.sp,
-                                        style = EqhoTextStyles.TabularParagraph
-                                    )
-                                    Text(
-                                        text = weeklyQuota.formatResetLabel(System.currentTimeMillis()),
-                                        color = colors.textMuted,
-                                        fontSize = 12.sp
-                                    )
-                                }
-                            } else {
-                                Text(
-                                    text = freeAllowanceUsageText(
-                                        usedMinutes = weeklyQuota.usedMinutesShown(),
-                                        limitMinutes = weeklyQuota.limitMinutes,
-                                        unitLabel = "min",
-                                        suffix = "this week",
-                                        accentColor = colors.accentLine,
-                                        boldTextColor = colors.text,
-                                        mutedColor = colors.textMuted
-                                    ),
-                                    fontSize = 13.5.sp,
-                                    lineHeight = 18.sp,
-                                    style = EqhoTextStyles.TabularParagraph
-                                )
-                            }
+                            EqhoTimerIcon(
+                                tint = colors.accentLine,
+                                modifier = Modifier.clearAndSetSemantics {},
+                                size = 16.dp
+                            )
+                            Text(
+                                text = "Free version",
+                                color = colors.text,
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         }
                         FreeVersionUnlockButton(
                             text = unlockButtonLabel(offerState),
                             onClick = onOpenUpgrade
+                        )
+                    }
+                    if (weeklyQuota.isLimitReached) {
+                        val limit = weeklyQuota.limitMinutes
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text(
+                                text = buildAnnotatedString {
+                                    withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
+                                        append("You used ")
+                                    }
+                                    withStyle(SpanStyle(color = colors.accentLine, fontWeight = FontWeight.Bold)) {
+                                        append(limit.toString())
+                                    }
+                                    withStyle(SpanStyle(color = colors.text, fontWeight = FontWeight.Bold)) {
+                                        append(" free minutes")
+                                    }
+                                    withStyle(SpanStyle(color = colors.textMuted, fontWeight = FontWeight.Normal)) {
+                                        append(" this week.")
+                                    }
+                                },
+                                fontSize = 14.sp,
+                                lineHeight = 18.sp,
+                                style = EqhoTextStyles.TabularParagraph
+                            )
+                            Text(
+                                text = weeklyQuota.formatResetLabel(System.currentTimeMillis()),
+                                color = colors.textMuted,
+                                fontSize = 12.sp
+                            )
+                        }
+                    } else {
+                        Text(
+                            text = freeAllowanceUsageText(
+                                usedMinutes = weeklyQuota.usedMinutesShown(),
+                                limitMinutes = weeklyQuota.limitMinutes,
+                                unitLabel = "min",
+                                suffix = "this week",
+                                accentColor = colors.accentLine,
+                                boldTextColor = colors.text,
+                                mutedColor = colors.textMuted
+                            ),
+                            fontSize = 14.sp,
+                            lineHeight = 18.sp,
+                            style = EqhoTextStyles.TabularParagraph
                         )
                     }
                     Box(
@@ -744,7 +740,7 @@ internal fun LanguageDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
-        border = BorderStroke(1.dp, colors.border),
+        border = BorderStroke(0.8.dp, colors.border),
         shape = RoundedCornerShape(12.dp),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
@@ -815,7 +811,7 @@ internal fun LanguageDropdownMenu(
                                 withStyle(
                                     SpanStyle(
                                         color = secondaryColor,
-                                        fontSize = 12.5.sp,
+                                        fontSize = 13.sp,
                                         fontWeight = FontWeight.Normal
                                     )
                                 ) {
@@ -834,7 +830,7 @@ internal fun LanguageDropdownMenu(
                         Text(
                             text = "Needs ${row.ramNeedGb}\u00A0GB RAM",
                             color = colors.textSubtle,
-                            fontSize = 11.5.sp
+                            fontSize = 12.sp
                         )
                     }
                 }
@@ -882,7 +878,7 @@ internal fun QualityDropdownMenu(
         expanded = expanded,
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
-        border = BorderStroke(1.dp, colors.border),
+        border = BorderStroke(0.8.dp, colors.border),
         shape = RoundedCornerShape(12.dp),
         tonalElevation = 0.dp,
         shadowElevation = 0.dp,
@@ -956,7 +952,7 @@ internal fun QualityDropdownMenu(
             Text(
                 text = "Manage downloads…",
                 color = colors.accentLine,
-                fontSize = 13.5.sp,
+                fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
             )
             EqhoChevronIcon(
@@ -1095,7 +1091,7 @@ private fun FloatingButtonHintBox(
         ) {
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable(onClick = onPreviewTap)
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1225,7 +1221,7 @@ private fun HeaderLink(
         fontWeight = fontWeight,
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .wrapContentHeight(Alignment.CenterVertically)
             .padding(horizontal = 8.dp)
@@ -1255,7 +1251,7 @@ private fun ValueChip(text: String, maxWidth: Dp? = 180.dp) {
         Text(
             text = text,
             color = colors.text,
-            fontSize = 13.5.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

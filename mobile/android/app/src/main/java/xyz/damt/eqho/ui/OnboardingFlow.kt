@@ -248,7 +248,7 @@ fun OnboardingFlow(
             Box(
                 modifier = Modifier
                     .height(48.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                         onFinishOnboarding(effectiveModelKey)
@@ -517,7 +517,7 @@ private fun OnboardingBottomButton(
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(8.dp)
     val click: () -> Unit = {
         EqhoHaptics.perform(
             context,
@@ -553,7 +553,7 @@ private fun OnboardingBottomButton(
             onClick = click,
             modifier = modifier,
             shape = shape,
-            border = BorderStroke(1.dp, colors.border),
+            border = BorderStroke(0.8.dp, colors.border),
             colors = ButtonDefaults.outlinedButtonColors(
                 containerColor = if (colors.isDark) Color.White.copy(alpha = 0.04f) else colors.surface,
                 contentColor = colors.text
@@ -1011,9 +1011,9 @@ private fun PageLanguageAndModel(
                     .height(48.dp)
                     .widthIn(max = 200.dp)
                     .padding(vertical = 7.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .background(colors.surfaceTertiary)
-                    .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp))
+                    .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(8.dp))
                     .clickable {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                         showLanguageDialog = true
@@ -1222,15 +1222,15 @@ private fun OnboardingModelRow(
                     Text(
                         text = modelLanguageTagLabel(model.key),
                         color = colors.textMuted,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         softWrap = false,
                         modifier = Modifier
                             .align(Alignment.CenterVertically)
-                            .clip(RoundedCornerShape(5.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .background(colors.surfaceTertiary)
-                            .border(0.6.dp, colors.borderSubtle, RoundedCornerShape(5.dp))
+                            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(8.dp))
                             .then(
                                 if (canExpandLanguages) {
                                     Modifier.clickable {
@@ -1479,7 +1479,7 @@ private fun PageTryLiveSandbox(
                     fontWeight = FontWeight.Medium,
                     modifier = Modifier
                         .heightIn(min = 40.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable {
                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                             testTextState.value = TextFieldValue("")
@@ -1498,7 +1498,7 @@ private fun PageTryLiveSandbox(
             ) {
                 if (testTextState.value.text.isEmpty()) {
                     Text(
-                        text = "Tap to test dictation...",
+                        text = "Tap to test dictation…",
                         color = colors.textSubtle,
                         fontSize = 14.sp,
                         lineHeight = 20.sp
@@ -1574,7 +1574,7 @@ private fun SandboxStepRow(
                 .size(22.dp)
                 .clip(CircleShape)
                 .background(colors.surfaceTertiary)
-                .border(0.7.dp, colors.border, CircleShape),
+                .border(0.8.dp, colors.border, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             Text(
@@ -1737,13 +1737,13 @@ internal fun ModelSupportedLanguagesDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         tonalElevation = 0.dp,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = qualityForModel(model.key),
                     color = colors.text,
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -1779,7 +1779,7 @@ internal fun ModelSupportedLanguagesDialog(
                             Text(
                                 text = languageCodeTag(lang.code),
                                 color = colors.textSubtle,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier.width(30.dp)
                             )
@@ -1856,13 +1856,13 @@ private fun OnboardingLanguagePickerDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         tonalElevation = 0.dp,
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(16.dp),
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     text = "Dictation Language",
                     color = colors.text,
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
@@ -1879,9 +1879,9 @@ private fun OnboardingLanguagePickerDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(44.dp)
-                            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp)),
+                            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(8.dp)),
                         color = colors.surfaceTertiary,
-                        shape = RoundedCornerShape(10.dp)
+                        shape = RoundedCornerShape(8.dp)
                     ) {
                         Row(
                             modifier = Modifier
@@ -1942,7 +1942,7 @@ private fun OnboardingLanguagePickerDialog(
                                 Text(
                                     text = languageCodeTag(lang.code),
                                     color = if (isSelected) colors.accentLine else colors.textSubtle,
-                                    fontSize = 11.5.sp,
+                                    fontSize = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.width(30.dp)
                                 )

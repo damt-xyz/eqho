@@ -211,8 +211,8 @@ fun EqhoSectionCard(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp)),
-        shape = RoundedCornerShape(10.dp),
+            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(8.dp)),
+        shape = RoundedCornerShape(8.dp),
         color = colors.surface
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
@@ -256,9 +256,9 @@ fun EqhoNoticeBanner(
     Surface(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .border(1.dp, colors.border, RoundedCornerShape(10.dp)),
-        shape = RoundedCornerShape(10.dp),
+            .clip(RoundedCornerShape(8.dp))
+            .border(0.8.dp, colors.border, RoundedCornerShape(8.dp)),
+        shape = RoundedCornerShape(8.dp),
         color = colors.surface
     ) {
         Row(
@@ -330,7 +330,7 @@ fun EqhoStatusPill(
 
     Surface(
         modifier = modifier
-            .border(1.dp, colors.borderSubtle, RoundedCornerShape(999.dp)),
+            .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(999.dp)),
         shape = RoundedCornerShape(999.dp),
         color = colors.surfaceTertiary
     ) {
@@ -372,9 +372,9 @@ fun EqhoSegmentedControl(
     val colors = LocalEqhoColors.current
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = colors.surfaceTertiary,
-        border = BorderStroke(1.dp, colors.borderSubtle)
+        border = BorderStroke(0.8.dp, colors.borderSubtle)
     ) {
         Row(modifier = Modifier.height(48.dp)) {
             options.forEachIndexed { index, label ->

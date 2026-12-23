@@ -85,8 +85,8 @@ internal fun QualityTitle(label: String, quality: DictationQuality?, color: Colo
         text = title,
         modifier = Modifier.clearAndSetSemantics { text = AnnotatedString(label) },
         color = color,
-        fontSize = 15.sp,
-        lineHeight = if (bold) 20.sp else 21.sp,
+        fontSize = 14.sp,
+        lineHeight = 20.sp,
         fontWeight = if (bold) FontWeight.SemiBold else null,
         style = BodyTextStyle
     )
@@ -122,7 +122,7 @@ internal fun QualityCard(
     val borderColor = if (card.chosen) c.blue else c.hairline
     val borderWidth = if (kind == CardKind.ACTIVE_READY || isError) 1.5.dp else 1.dp
     val fill = if (kind == CardKind.ACTIVE_READY) c.selected else Color.Transparent
-    val shape = RoundedCornerShape(16.dp)
+    val shape = RoundedCornerShape(12.dp)
     val sizeMb = card.option.sizeMb
 
     val cardCd = when (kind) {
@@ -176,7 +176,7 @@ internal fun QualityCard(
                     Text(
                         text = description,
                         color = descriptionColor,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         lineHeight = 17.sp,
                         style = BodyTextStyle
                     )
@@ -381,7 +381,7 @@ private val NoticeCardGap = 10.dp
 private val NoticePointerHeight = 8.dp
 private val NoticePointerWidth = 18.dp
 private val NoticePointerTipRadius = 2.8.dp
-private val NoticeCardCornerRadius = 14.dp
+private val NoticeCardCornerRadius = 12.dp
 
 /**
  * Horizontal center of the speech-bubble pointer above [NoticeBox], aligned with the
@@ -497,7 +497,7 @@ internal fun NoticeBox(
                 .padding(top = NoticePointerHeight)
                 .clip(shape)
                 .background(c.surface)
-                .border(1.dp, c.hairline, shape)
+                .border(0.8.dp, c.hairline, shape)
         ) {
             Row(
                 modifier = Modifier

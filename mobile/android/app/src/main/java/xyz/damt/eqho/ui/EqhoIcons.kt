@@ -556,14 +556,14 @@ internal fun EqhoSegmentedTrack(
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val trackShape = RoundedCornerShape(10.dp)
+    val trackShape = RoundedCornerShape(8.dp)
     val itemShape = RoundedCornerShape(8.dp)
     Row(
         modifier = modifier
             .heightIn(min = 48.dp)
             .clip(trackShape)
             .background(if (colors.isDark) colors.canvas else colors.surfaceTertiary)
-            .border(1.dp, colors.borderSubtle, trackShape)
+            .border(0.8.dp, colors.borderSubtle, trackShape)
             .padding(4.dp),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -636,7 +636,7 @@ internal fun EqhoPrimaryButton(
             minWidth = 48.dp,
             minHeight = if (compact) 34.dp else 44.dp
         ),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         contentPadding = if (compact) {
             PaddingValues(horizontal = 13.dp, vertical = 4.dp)
         } else {
@@ -709,8 +709,8 @@ internal fun EqhoSecondaryButton(
             minWidth = 48.dp,
             minHeight = if (compact) 34.dp else 44.dp
         ),
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, colors.border),
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(0.8.dp, colors.border),
         contentPadding = if (compact) {
             PaddingValues(horizontal = 12.dp, vertical = 4.dp)
         } else {
@@ -752,17 +752,17 @@ internal fun EqhoSegmentChip(
     Surface(
         modifier = modifier
             .defaultMinSize(minHeight = 42.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .border(
                 width = 1.dp,
                 color = if (selected) colors.accentLine else colors.borderSubtle,
-                shape = RoundedCornerShape(10.dp)
+                shape = RoundedCornerShape(8.dp)
             )
             .clickable {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 onClick()
             },
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = if (selected) colors.accentFill else colors.surfaceTertiary
     ) {
         Row(
@@ -800,7 +800,7 @@ internal fun EqhoSwitchControl(
         colors = SwitchDefaults.colors(
             checkedThumbColor = Color.White,
             checkedTrackColor = colors.accentFill,
-            checkedBorderColor = if (warningOutline) colors.warning else colors.accentLine,
+            checkedBorderColor = if (warningOutline) colors.warning else colors.accentFill,
             uncheckedThumbColor = colors.textMuted,
             uncheckedTrackColor = colors.surfaceTertiary,
             uncheckedBorderColor = colors.border

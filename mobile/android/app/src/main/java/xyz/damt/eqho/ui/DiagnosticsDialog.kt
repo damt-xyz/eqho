@@ -323,7 +323,7 @@ fun DiagnosticsDialog(
                 .padding(horizontal = 12.dp, vertical = 20.dp),
             shape = RoundedCornerShape(16.dp),
             color = colors.canvas,
-            border = androidx.compose.foundation.BorderStroke(1.dp, colors.border)
+            border = androidx.compose.foundation.BorderStroke(0.8.dp, colors.border)
         ) {
             Column(
                 modifier = Modifier
@@ -401,7 +401,7 @@ fun DiagnosticsDialog(
                 }
 
                 Spacer(modifier = Modifier.height(12.dp))
-                HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
+                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
                 Spacer(modifier = Modifier.height(12.dp))
 
                 // Scrollable Body
@@ -513,7 +513,7 @@ fun DiagnosticsDialog(
 
                         lastVoiceTest?.let { res ->
                             Spacer(modifier = Modifier.height(10.dp))
-                            HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
+                            HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
                             Spacer(modifier = Modifier.height(8.dp))
 
                             Text(
@@ -549,7 +549,7 @@ fun DiagnosticsDialog(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(colors.surfaceTertiary)
-                                    .border(1.dp, colors.borderSubtle, RoundedCornerShape(8.dp))
+                                    .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(8.dp))
                                     .padding(10.dp)
                             ) {
                                 val outputDisplay = when {
@@ -575,7 +575,7 @@ fun DiagnosticsDialog(
                             Text(
                                 text = diagnosticPresentation(lastCrash!!.take(900)),
                                 color = colors.error,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 lineHeight = 14.sp,
                                 fontFamily = FontFamily.Monospace
                             )
@@ -616,7 +616,7 @@ fun DiagnosticsDialog(
                             Text(
                                 text = diagnosticPresentation("${probe.name}: $shortStatus"),
                                 color = if (probe.resolvedPath != null) colors.textMuted else colors.textSubtle,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 fontFamily = FontFamily.Monospace
                             )
                         }
@@ -647,7 +647,7 @@ fun DiagnosticsDialog(
                                         Text(
                                             text = "${timeFmt.format(Date(ev.timestampMs))} [${ev.tag}]",
                                             color = tagColor,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             fontFamily = FontFamily.Monospace,
                                             fontWeight = FontWeight.SemiBold
                                         )
@@ -655,7 +655,7 @@ fun DiagnosticsDialog(
                                         Text(
                                             text = diagnosticPresentation(ev.message),
                                             color = colors.textMuted,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             lineHeight = 14.sp,
                                             fontFamily = FontFamily.Monospace,
                                             modifier = Modifier.weight(1f)

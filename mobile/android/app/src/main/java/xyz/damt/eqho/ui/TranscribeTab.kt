@@ -371,9 +371,9 @@ fun TranscribeTab(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(colors.surfaceTertiary)
-                                .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(10.dp)),
+                                .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(8.dp)),
                             contentAlignment = Alignment.Center
                         ) {
                             EqhoWaveformIcon(tint = colors.accentLine, size = 19.dp)
@@ -385,7 +385,7 @@ fun TranscribeTab(
                             Text(
                                 text = "Transcribe audio files",
                                 color = colors.text,
-                                fontSize = 15.sp,
+                                fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
@@ -817,11 +817,11 @@ private fun TranscribeSelectorChip(
     val colors = LocalEqhoColors.current
     Surface(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(enabled = enabled, onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = colors.surfaceTertiary,
-        border = BorderStroke(1.dp, colors.border)
+        border = BorderStroke(0.8.dp, colors.border)
     ) {
         Row(
             modifier = Modifier
@@ -838,7 +838,7 @@ private fun TranscribeSelectorChip(
                 Text(
                     text = label,
                     color = colors.textSubtle,
-                    fontSize = 10.5.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Normal,
                     maxLines = 1
                 )
@@ -892,7 +892,7 @@ private fun TranscribedFileCard(
             Text(
                 text = entry.fileName,
                 color = colors.textSubtle,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -900,7 +900,7 @@ private fun TranscribedFileCard(
             Text(
                 text = entry.formattedTime,
                 color = colors.textSubtle,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 maxLines = 1
             )
         }
@@ -909,7 +909,7 @@ private fun TranscribedFileCard(
         Text(
             text = entry.text,
             color = colors.text,
-            fontSize = 13.5.sp,
+            fontSize = 14.sp,
             lineHeight = 19.sp,
             maxLines = if (expanded) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
@@ -937,7 +937,7 @@ private fun TranscribedFileCard(
         Text(
             text = meta,
             color = colors.textSubtle,
-            fontSize = 11.5.sp,
+            fontSize = 12.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
@@ -992,7 +992,7 @@ private fun TranscribeTextAction(
         Text(
             text = text,
             color = colors.textMuted,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )

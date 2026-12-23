@@ -36,11 +36,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Paint
-import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -435,13 +431,9 @@ fun DashboardScreen(
             if (!isSettingsOpen) {
                 val outerShape = RoundedCornerShape(28.dp)
                 val innerShape = RoundedCornerShape(23.dp)
-                val navSurfaceColor = if (colors.isDark) Color(0xFF1E2028) else colors.surface
-                val navBorderColor = if (colors.isDark) Color(0xFF393C48) else colors.borderSubtle
-                val dropShadowColor = if (colors.isDark) {
-                    Color.Black.copy(alpha = 0.68f)
-                } else {
-                    Color(0xFF0F172A).copy(alpha = 0.16f)
-                }
+                // No shadow: a tone of its own and a clear outline set the bar apart from cards.
+                val navSurfaceColor = if (colors.isDark) Color(0xFF1E2028) else colors.surfaceTertiary
+                val navBorderColor = if (colors.isDark) Color(0xFF393C48) else colors.border
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -450,27 +442,6 @@ fun DashboardScreen(
                         .padding(horizontal = 16.dp)
                         .padding(bottom = 14.dp)
                         .height(54.dp)
-                        .drawBehind {
-                            val cornerPx = 28.dp.toPx()
-                            val blurPx = (if (colors.isDark) 20.dp else 16.dp).toPx()
-                            val dyPx = (if (colors.isDark) 6.dp else 5.dp).toPx()
-                            drawIntoCanvas { canvas ->
-                                val paint = Paint()
-                                val fw = paint.asFrameworkPaint()
-                                fw.isAntiAlias = true
-                                fw.color = navSurfaceColor.toArgb()
-                                fw.setShadowLayer(blurPx, 0f, dyPx, dropShadowColor.toArgb())
-                                canvas.drawRoundRect(
-                                    left = 0f,
-                                    top = 0f,
-                                    right = size.width,
-                                    bottom = size.height,
-                                    radiusX = cornerPx,
-                                    radiusY = cornerPx,
-                                    paint = paint
-                                )
-                            }
-                        }
                         .clip(outerShape)
                         .background(navSurfaceColor)
                         .border(1.dp, navBorderColor, outerShape)
@@ -531,7 +502,7 @@ fun DashboardScreen(
                                         tab.label
                                     },
                                     color = if (isSelected) Color.White else colors.textMuted,
-                                    fontSize = 12.5.sp,
+                                    fontSize = 12.sp,
                                     letterSpacing = (-0.1).sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
                                     maxLines = 1,

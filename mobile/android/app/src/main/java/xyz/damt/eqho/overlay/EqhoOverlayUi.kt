@@ -321,7 +321,7 @@ private fun FloatingBubbleMenu(
                     Text(
                         text = "EQHO",
                         color = colors.textMuted,
-                        fontSize = 10.sp,
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 0.7.sp
                     )

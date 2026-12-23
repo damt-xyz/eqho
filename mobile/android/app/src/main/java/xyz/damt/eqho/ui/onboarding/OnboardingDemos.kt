@@ -256,7 +256,7 @@ private fun DemoStage(
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -294,7 +294,7 @@ private fun DemoText(phrase: String, revealed: Int, committed: Float, alpha: Flo
     }
     Text(
         text = text,
-        fontSize = 26.sp,
+        fontSize = 24.sp,
         lineHeight = 32.sp,
         fontWeight = FontWeight.Medium,
         style = EqhoTextStyles.Paragraph,
@@ -341,7 +341,7 @@ private fun EqhoTile(size: Dp, modifier: Modifier = Modifier) {
             .size(size)
             .clip(shape)
             .background(colors.canvas)
-            .border(1.dp, colors.border, shape),
+            .border(0.8.dp, colors.border, shape),
         contentAlignment = Alignment.Center
     ) {
         EqhoBrandMark(modifier = Modifier.size(size * 0.55f), contentDescription = null)
@@ -356,7 +356,7 @@ private fun RoundAction(size: Dp, modifier: Modifier = Modifier, content: @Compo
             .size(size)
             .clip(CircleShape)
             .background(colors.canvas)
-            .border(1.dp, colors.border, CircleShape),
+            .border(0.8.dp, colors.border, CircleShape),
         contentAlignment = Alignment.Center
     ) {
         content()
@@ -627,7 +627,7 @@ fun KeyboardDemo(active: Boolean) {
                                 .graphicsLayer { alpha = 1f - f.listening }
                                 .tapRipple(f.keyRipple, colors.accentLine)
                         ) {
-                            val shape = RoundedCornerShape(7.dp)
+                            val shape = RoundedCornerShape(8.dp)
                             Box(
                                 modifier = Modifier
                                     .width(34.dp)
@@ -650,7 +650,7 @@ fun KeyboardDemo(active: Boolean) {
                             Text(
                                 text = "Listening",
                                 color = colors.textMuted,
-                                fontSize = 10.sp,
+                                fontSize = 11.sp,
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(999.dp))
                                     .background(colors.surface)

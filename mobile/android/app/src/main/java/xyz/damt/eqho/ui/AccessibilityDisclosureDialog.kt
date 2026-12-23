@@ -33,7 +33,7 @@ fun AccessibilityDisclosureDialog(
         title = {
             Text(
                 text = "Enable Eqho Auto-Insert",
-                fontSize = 17.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
         },

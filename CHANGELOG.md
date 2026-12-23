@@ -7,6 +7,7 @@
 - Prepare the model that matches the selected language, so dictation no longer loads two models in a row.
 - Let the floating button preview on the Dictate tab play for a few seconds and then rest, and cap the listening pill at 60 frames per second to save battery.
 - Use the app font everywhere, keep the first Settings card's top edge visible, and remove the double outline around the floating button preview.
+- Calm the look: one small set of text sizes, corners and outlines, switches without the bright ring, no shadow under the bottom bar, and the weekly allowance on its own line.
 
 ## Android 0.2.0 (35) — 2026-12-22
 

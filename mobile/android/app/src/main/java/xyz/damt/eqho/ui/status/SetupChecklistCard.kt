@@ -70,7 +70,7 @@ fun SetupChecklistCard(
                 Text(
                     text = "Finish setup",
                     color = colors.text,
-                    fontSize = 15.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
@@ -130,12 +130,12 @@ fun SetupChecklistCard(
                 !modelInstalled && modelSizeMb != null -> Text(
                     text = "Choose another model",
                     color = colors.accentLine,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .padding(start = 40.dp, end = 14.dp, bottom = 2.dp)
                         .heightIn(min = 48.dp)
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .clickable(role = Role.Button, onClick = onChooseAnotherModel)
                         .wrapContentHeight(Alignment.CenterVertically)
                         .padding(horizontal = 6.dp)

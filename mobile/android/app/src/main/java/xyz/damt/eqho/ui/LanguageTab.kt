@@ -482,7 +482,7 @@ fun LanguageTab(
                     Text(
                         text = "Removing one language keeps the file until the last language is removed.",
                         color = c.muted,
-                        fontSize = 12.5.sp,
+                        fontSize = 13.sp,
                         lineHeight = 18.sp,
                         style = EqhoTextStyles.Paragraph
                     )
@@ -581,7 +581,7 @@ private fun openStorageSettings(context: Context) {
 @Composable
 private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Unit) {
     val c = languageTabColors()
-    val shape = RoundedCornerShape(14.dp)
+    val shape = RoundedCornerShape(12.dp)
     val cd = stringResource(R.string.lt_language_box_cd, englishName?.let { "$ownName, $it" } ?: ownName)
     Row(
         modifier = Modifier
@@ -589,7 +589,7 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
             .heightIn(min = 60.dp)
             .clip(shape)
             .background(c.surface)
-            .border(1.dp, c.hairline, shape)
+            .border(0.8.dp, c.hairline, shape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = cd }
             .padding(horizontal = 16.dp, vertical = 8.dp),
@@ -643,7 +643,7 @@ private fun DownloadedRow(
                     Row(
                         modifier = Modifier
                             .heightIn(min = 36.dp)
-                            .clip(RoundedCornerShape(6.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .then(
                                 if (onShowSharedLanguages != null) {
                                     Modifier.clickable(role = Role.Button, onClick = onShowSharedLanguages)
@@ -688,7 +688,7 @@ private fun DownloadedRow(
             Text(
                 text = stringResource(R.string.lt_size_mb, sizeMb),
                 color = c.muted,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 modifier = Modifier.weight(1f)
             )
             val removeCd = stringResource(R.string.lt_downloaded_remove_cd, label)
@@ -794,7 +794,7 @@ private fun LanguageSearchField(query: String, onQueryChange: (String) -> Unit) 
             .heightIn(min = 48.dp)
             .clip(shape)
             .background(c.page)
-            .border(1.dp, c.hairline, shape)
+            .border(0.8.dp, c.hairline, shape)
             .padding(start = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -802,13 +802,13 @@ private fun LanguageSearchField(query: String, onQueryChange: (String) -> Unit) 
         Spacer(modifier = Modifier.width(8.dp))
         Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
             if (query.isEmpty()) {
-                Text(text = hint, color = c.muted, fontSize = 15.sp)
+                Text(text = hint, color = c.muted, fontSize = 16.sp)
             }
             BasicTextField(
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = EqhoTextStyles.Base.copy(color = c.text, fontSize = 15.sp),
+                textStyle = EqhoTextStyles.Base.copy(color = c.text, fontSize = 16.sp),
                 cursorBrush = SolidColor(c.blue),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -891,7 +891,7 @@ private fun LanguageSheetRow(
                 Text(
                     text = stringResource(R.string.lt_needs_ram, row.ramNeedGb),
                     color = c.dim,
-                    fontSize = 12.5.sp
+                    fontSize = 13.sp
                 )
             }
         }
@@ -931,16 +931,16 @@ private fun ScriptSelector(
     LanguageTabLabel(text = stringResource(R.string.lt_label_script))
     BoxWithConstraints(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .border(1.dp, colors.hairline, RoundedCornerShape(12.dp))
+            .border(0.8.dp, colors.hairline, RoundedCornerShape(12.dp))
             .background(colors.surface).padding(3.dp).selectableGroup()
     ) {
         @Composable
         fun segment(option: xyz.damt.eqho.script.ScriptOption, modifier: Modifier) {
             val selected = option.id == current
             Box(
-                modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(9.dp))
+                modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (selected) colors.selected else colors.surface)
-                    .then(if (selected) Modifier.border(1.dp, colors.blue, RoundedCornerShape(9.dp)) else Modifier)
+                    .then(if (selected) Modifier.border(1.dp, colors.blue, RoundedCornerShape(8.dp)) else Modifier)
                     .selectable(selected, role = Role.Button) {
                         onUpdateSettings { it.copy(scriptChoices = it.scriptChoices + (language to option.id)) }
                     }.padding(4.dp),

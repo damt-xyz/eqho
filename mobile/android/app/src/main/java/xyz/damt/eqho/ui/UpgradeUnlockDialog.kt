@@ -128,9 +128,9 @@ fun UpgradeUnlockDialog(
             // Eqho Unlimited emblem in a rounded tile
             Surface(
                 modifier = Modifier.size(72.dp),
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(16.dp),
                 color = colors.canvas,
-                border = BorderStroke(1.dp, colors.border)
+                border = BorderStroke(0.8.dp, colors.border)
             ) {
                 Image(
                     painter = painterResource(id = R.drawable.eqho_unlimited_emblem),
@@ -145,7 +145,7 @@ fun UpgradeUnlockDialog(
             Text(
                 text = "Eqho Unlimited",
                 color = colors.text,
-                fontSize = 20.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center
             )
@@ -162,7 +162,7 @@ fun UpgradeUnlockDialog(
             Text(
                 text = message,
                 color = colors.textMuted,
-                fontSize = 13.5.sp,
+                fontSize = 14.sp,
                 lineHeight = 19.5.sp,
                 textAlign = TextAlign.Center,
                 style = EqhoTextStyles.Paragraph
@@ -203,7 +203,7 @@ fun UpgradeUnlockDialog(
                                 fontWeight = FontWeight.SemiBold,
                                 modifier = Modifier
                                     .alignByBaseline()
-                                    .border(1.dp, colors.accentLine, RoundedCornerShape(10.dp))
+                                    .border(1.dp, colors.accentLine, RoundedCornerShape(8.dp))
                                     .padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
@@ -265,7 +265,7 @@ fun UpgradeUnlockDialog(
                         Text(
                             text = "Launch price, for a limited time",
                             color = colors.textSubtle,
-                            fontSize = 11.5.sp,
+                            fontSize = 12.sp,
                             lineHeight = 18.sp,
                             textAlign = TextAlign.Center
                         )
@@ -273,7 +273,7 @@ fun UpgradeUnlockDialog(
                     Text(
                         text = "One-time purchase through Google Play",
                         color = colors.textSubtle,
-                        fontSize = 11.5.sp,
+                        fontSize = 12.sp,
                         lineHeight = 18.sp,
                         textAlign = TextAlign.Center
                     )
@@ -332,7 +332,7 @@ private fun UnlockCheckLine(text: String) {
         Text(
             text = text,
             color = colors.text,
-            fontSize = 13.5.sp,
+            fontSize = 14.sp,
             lineHeight = 18.sp
         )
     }

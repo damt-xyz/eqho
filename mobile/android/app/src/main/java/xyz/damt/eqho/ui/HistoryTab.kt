@@ -452,7 +452,7 @@ fun HistoryTab(
                             Text(
                                 text = "Recently deleted (${trashEntries.size})",
                                 color = colors.accentLine,
-                                fontSize = 12.5.sp,
+                                fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -608,8 +608,8 @@ private fun HistorySearchField(
             .fillMaxWidth()
             .height(48.dp),
         color = colors.surface,
-        shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, colors.borderSubtle)
+        shape = RoundedCornerShape(8.dp),
+        border = BorderStroke(0.8.dp, colors.borderSubtle)
     ) {
         Row(
             modifier = Modifier
@@ -624,7 +624,7 @@ private fun HistorySearchField(
                     Text(
                         text = "Search your dictations",
                         color = colors.textSubtle,
-                        fontSize = 13.5.sp,
+                        fontSize = 14.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -633,7 +633,7 @@ private fun HistorySearchField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     singleLine = true,
-                    textStyle = EqhoTextStyles.Base.copy(color = colors.text, fontSize = 13.5.sp),
+                    textStyle = EqhoTextStyles.Base.copy(color = colors.text, fontSize = 14.sp),
                     cursorBrush = SolidColor(colors.accentLine),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -679,7 +679,7 @@ private fun HistoryFiltersButton(
                 .height(32.dp)
                 .clip(RoundedCornerShape(999.dp))
                 .background(colors.surfaceTertiary)
-                .border(1.dp, colors.border, RoundedCornerShape(999.dp))
+                .border(0.8.dp, colors.border, RoundedCornerShape(999.dp))
                 .padding(start = 11.dp, end = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -688,7 +688,7 @@ private fun HistoryFiltersButton(
             Text(
                 text = "Filters",
                 color = colors.text,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
@@ -697,7 +697,7 @@ private fun HistoryFiltersButton(
                     modifier = Modifier
                         .defaultMinSize(minWidth = 18.dp)
                         .height(18.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(colors.accentFill)
                         .padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center
@@ -746,7 +746,7 @@ private fun HistoryQuickChip(
             Text(
                 text = label,
                 color = if (selected) Color.White else colors.textMuted,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1
             )
@@ -789,7 +789,7 @@ private fun HistorySheetChip(
             Text(
                 text = label,
                 color = if (selected) Color.White else colors.textMuted,
-                fontSize = 12.5.sp,
+                fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1
             )
@@ -870,7 +870,7 @@ private fun HistoryFiltersSheet(
                 Text(
                     text = "Filters",
                     color = colors.text,
-                    fontSize = 17.sp,
+                    fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -953,11 +953,11 @@ private fun HistoryFiltersSheet(
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(9.dp))
+                            .clip(RoundedCornerShape(8.dp))
                             .clickable { showLanguagePicker = true },
-                        shape = RoundedCornerShape(9.dp),
+                        shape = RoundedCornerShape(8.dp),
                         color = colors.surfaceTertiary,
-                        border = BorderStroke(1.dp, colors.border)
+                        border = BorderStroke(0.8.dp, colors.border)
                     ) {
                         Row(
                             modifier = Modifier
@@ -1133,7 +1133,7 @@ private fun HistoryLanguagePickerDialog(
                 .padding(horizontal = 22.dp),
             shape = RoundedCornerShape(16.dp),
             color = colors.surface,
-            border = BorderStroke(0.9.dp, colors.border)
+            border = BorderStroke(0.8.dp, colors.border)
         ) {
             Column(
                 modifier = Modifier
@@ -1204,9 +1204,9 @@ private fun HistoryLanguageOptionRow(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(8.dp),
         color = colors.canvas,
         border = BorderStroke(
             if (selected) 1.2.dp else 0.8.dp,
@@ -1223,7 +1223,7 @@ private fun HistoryLanguageOptionRow(
             Text(
                 text = title,
                 color = colors.text,
-                fontSize = 13.5.sp,
+                fontSize = 14.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
             )
             if (selected) {
@@ -1268,7 +1268,7 @@ private fun HistoryListItem(
             Text(
                 text = metaLine,
                 color = colors.textSubtle,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f)
@@ -1276,7 +1276,7 @@ private fun HistoryListItem(
             Text(
                 text = historyDeliveryLabel(entry, isFromAudioFile),
                 color = colors.textSubtle,
-                fontSize = 11.5.sp,
+                fontSize = 12.sp,
                 maxLines = 1
             )
         }
@@ -1285,7 +1285,7 @@ private fun HistoryListItem(
         Text(
             text = entry.text,
             color = colors.text,
-            fontSize = 13.5.sp,
+            fontSize = 14.sp,
             lineHeight = 19.sp,
             maxLines = if (expanded) Int.MAX_VALUE else 2,
             overflow = TextOverflow.Ellipsis,
@@ -1333,7 +1333,7 @@ private fun HistoryTextAction(
         Text(
             text = text,
             color = colors.textMuted,
-            fontSize = 12.5.sp,
+            fontSize = 13.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )
@@ -1370,7 +1370,7 @@ private fun EmptyHistoryCard(
                 Text(
                     text = actionLabel,
                     color = colors.accentLine,
-                    fontSize = 12.5.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
@@ -1389,11 +1389,11 @@ private fun TrashHistoryCard(
     onDeletePermanently: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(8.dp)
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .border(1.dp, colors.borderSubtle, shape),
+            .border(0.8.dp, colors.borderSubtle, shape),
         color = colors.surface,
         shape = shape
     ) {

@@ -228,7 +228,7 @@ private fun HeaderCircleButton(
             modifier = Modifier
                 .size(40.dp)
                 .clip(CircleShape)
-                .border(1.dp, colors.border, CircleShape),
+                .border(0.8.dp, colors.border, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             icon()
@@ -412,7 +412,7 @@ private fun StatusPopup(
             Surface(
                 color = colors.surfaceTertiary,
                 shape = popupShape,
-                border = BorderStroke(1.dp, colors.border),
+                border = BorderStroke(0.8.dp, colors.border),
                 shadowElevation = 0.dp,
                 modifier = Modifier
                     .padding(
@@ -463,7 +463,7 @@ private fun StatusPopup(
                         Text(
                             text = eqhoStatusPopupTitle(status),
                             color = colors.text,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             lineHeight = 20.sp,
                             fontWeight = FontWeight.SemiBold,
                             modifier = Modifier

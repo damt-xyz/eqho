@@ -391,7 +391,7 @@ private fun SettingsBackButton(onClick: () -> Unit) {
         Box(
             modifier = Modifier
                 .size(38.dp)
-                .border(1.dp, colors.border, CircleShape),
+                .border(0.8.dp, colors.border, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             PhIcon(
@@ -1100,7 +1100,7 @@ private fun AnonymousIdBlock(anonymousId: String) {
             Box(
                 modifier = Modifier
                     .size(48.dp)
-                    .clip(RoundedCornerShape(9.dp))
+                    .clip(RoundedCornerShape(8.dp))
                     .clickable(role = Role.Button, onClickLabel = "Copy anonymous ID") {
                         copyIdToClipboard()
                     }
@@ -1113,9 +1113,9 @@ private fun AnonymousIdBlock(anonymousId: String) {
                 Box(
                     modifier = Modifier
                         .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(8.dp))
                         .background(colors.surfaceTertiary)
-                        .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(9.dp)),
+                        .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(8.dp)),
                     contentAlignment = Alignment.Center
                 ) {
                     if (idCopied) {
@@ -1189,7 +1189,7 @@ private fun SettingsSelectChip(text: String) {
         Text(
             text = text,
             color = colors.text,
-            fontSize = 13.5.sp,
+            fontSize = 14.sp,
             fontWeight = FontWeight.Medium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -1223,7 +1223,7 @@ private fun SettingsOptionDialog(
         title = {
             Text(
                 text = title,
-                fontSize = 17.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -1368,7 +1368,7 @@ private fun HelpSection(
                         }
                         Text(
                             text = helperText,
-                            fontSize = 12.5.sp,
+                            fontSize = 13.sp,
                             lineHeight = 17.sp,
                             style = EqhoTextStyles.TabularParagraph
                         )
@@ -1397,7 +1397,7 @@ private fun HelpSection(
                             Text(
                                 text = message,
                                 color = colors.textMuted,
-                                fontSize = 11.5.sp,
+                                fontSize = 12.sp,
                                 lineHeight = 16.sp
                             )
                         }
@@ -1519,7 +1519,7 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
         title = {
             Text(
                 text = "Open-source licenses",
-                fontSize = 17.sp,
+                fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
         },
@@ -1606,7 +1606,7 @@ internal fun FreeVersionUnlockButton(
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val shape = RoundedCornerShape(10.dp)
+    val shape = RoundedCornerShape(8.dp)
     Box(
         modifier = modifier
             .heightIn(min = 42.dp)
@@ -1719,7 +1719,7 @@ private fun SettingsLink(text: String, onClick: () -> Unit) {
     Box(
         modifier = Modifier
             .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(6.dp))
+            .clip(RoundedCornerShape(8.dp))
             .clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 4.dp),
         contentAlignment = Alignment.Center
