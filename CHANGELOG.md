@@ -1,5 +1,17 @@
 # Changelog
 
+## Android 0.2.0 (37) — 2026-12-23
+
+- Show words in the text box while you are still speaking with the Eqho keyboard (English models), then replace them with the final text.
+- Stop cutting steady speech in the middle of a sentence before writing it down: about a third fewer wrong words in long sentences (4.7% down to 3.2%, Light model, 200 public recordings). Without a pause, finished text now comes after about 10 to 12 seconds instead of 6.
+- Keep everything said in multilingual dictations longer than two minutes; the rest used to be lost without a warning.
+- Type keys in the order they are touched, so fast two-thumb typing no longer swaps letters, and keep a letter when the finger slips slightly off its key.
+- Capitalize the next letter when shift is still held down, and show capitals on the keys as soon as a new sentence starts.
+- Make the Play app 31 MB smaller on the phone by leaving out the GPU library and switch, which none of its models could use. The F-Droid edition keeps both.
+- Open straight to the Dictate tab instead of flashing the "Finish setup" card and its download button for a moment at every start.
+- Keep the floating button clear of the message box and send button when the keyboard's suggestion strip appears a moment late.
+- Remove the last shadows from the floating button, its menu and the slider, and the yellow dot from its setup notice.
+
 ## Android 0.2.0 (36) — 2026-12-23
 
 - Start recording right away when the mic is tapped while the speech model is still loading, instead of freezing for about a second and missing the first words.
