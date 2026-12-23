@@ -702,7 +702,7 @@ class DictationSessionControllerTest {
                         level = 0.5f,
                         isSpeech = true,
                         speechDetected = true,
-                        silenceMs = 0L,
+                        silenceMs = if (chunks == 2) 500L else 0L,
                         shouldAutoStop = false,
                         readyClausePcm16Le = ready
                     )

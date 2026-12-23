@@ -126,9 +126,24 @@ class EqhoInputMethodService : InputMethodService(),
     private lateinit var entitlementProvider: EntitlementProvider
 
     private val textSink = object : DictationTextSink {
+        /** The composing text of the field while words are pending; every commit replaces it. */
+        @Volatile
+        private var pendingWords = ""
+
         override fun commitText(text: String): Boolean {
             val ic = currentInputConnection ?: return false
+            pendingWords = ""
             return ic.commitText(text, 1)
+        }
+
+        override fun supportsPendingWords(): Boolean = currentInputConnection != null
+
+        override fun showPendingWords(text: String) {
+            if (text == pendingWords) return
+            val ic = currentInputConnection ?: return
+            pendingWords = text
+            ic.setComposingText(text, 1)
+            if (text.isEmpty()) ic.finishComposingText()
         }
 
         override fun deleteLastCommitted(charCount: Int): Boolean {
@@ -145,7 +160,8 @@ class EqhoInputMethodService : InputMethodService(),
 
         override fun textBeforeCursor(): String {
             val ic = currentInputConnection ?: return ""
-            return ic.getTextBeforeCursor(100, 0)?.toString().orEmpty()
+            val pending = pendingWords
+            return ic.getTextBeforeCursor(100 + pending.length, 0)?.toString().orEmpty().removeSuffix(pending)
         }
 
         override fun supportsLiveStreamingInsert(): Boolean = currentInputConnection != null
@@ -155,6 +171,7 @@ class EqhoInputMethodService : InputMethodService(),
             val clean = text.trim()
             if (clean.isEmpty()) return false
             val payload = if (prependSpace) " $clean" else clean
+            pendingWords = ""
             return ic.commitText(payload, 1)
         }
     }
@@ -455,6 +472,8 @@ class EqhoInputMethodService : InputMethodService(),
         )
         typing.selection(newSelStart, newSelEnd)
         keyboardController.onSelectionChanged(newSelStart, newSelEnd)
+        // The move may have armed a capital (new sentence): the keys must show it.
+        syncKeyboardState()
     }
 
     override fun onStartInputView(info: EditorInfo?, restarting: Boolean) {
@@ -469,10 +488,11 @@ class EqhoInputMethodService : InputMethodService(),
 
     override fun onFinishInput() {
         typing.start(null)
-        super.onFinishInput()
         // A field change must never carry a dictation session (and its text)
-        // into the next field, e.g. away from a password/incognito editor.
+        // into the next field, e.g. away from a password/incognito editor. Before super, which
+        // would turn words still pending into real text.
         dictationController.cancelListening()
+        super.onFinishInput()
         dictationController.resetUndoState()
         DictationSessionGate.release(DictationSessionGate.Owner.IME)
         suppressPrivacyForActiveSession = false
@@ -510,8 +530,8 @@ class EqhoInputMethodService : InputMethodService(),
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
-        super.onFinishInputView(finishingInput)
         dictationController.cancelListening()
+        super.onFinishInputView(finishingInput)
     }
 
     override fun onTrimMemory(level: Int) {

@@ -41,6 +41,15 @@ interface DictationTextSink {
      * is unavailable so the session commits cleanly at Stop.
      */
     fun commitLiveClause(text: String, prependSpace: Boolean): Boolean = false
+
+    /** Whether this field can show words that may still change ([showPendingWords]). */
+    fun supportsPendingWords(): Boolean = false
+
+    /**
+     * Shows [text] at the cursor in place of the previous pending words; "" removes them. The next
+     * commit replaces them, and [textBeforeCursor] never includes them.
+     */
+    fun showPendingWords(text: String) = Unit
 }
 
 enum class SetupRequirement {
@@ -92,6 +101,8 @@ class DictationSessionController(
     private val ensureModelLoadedMeasured: (suspend (modelPath: String, modelKey: String, useGpu: Boolean) -> Result<EngineLoadOutcome>)? = null
 ) {
     companion object {
+        private const val LONG_RECORDING_SAMPLES = 90 * 16_000
+        private const val MAX_KEPT_SAMPLES = 115 * 16_000
         const val NUM_WAVEFORM_BARS = 24
         private const val DEFAULT_VAD_SILENCE_MS = 950L
         private const val ROLLING_PROMPT_MAX_CHARS = 160
@@ -210,9 +221,14 @@ class DictationSessionController(
 
     // Real-time streaming segmenter (Rust MobileStreamingSegmenter or JVM FallbackStreamingSegmenter)
     private var segmenter: EqhoStreamingSegmenter? = null
+    private var phraseJoiner = PhraseJoiner()
+    private var keepsWholeRecording = false
+    private var keptSamples = 0
 
     private var activeClauseChannel: Channel<ByteArray>? = null
     private var activeClauseWorkerJob: Job? = null
+    @Volatile
+    private var activeLiveWords: LiveWords? = null
     private var activeModelLoadDeferred: Deferred<Result<EngineLoadOutcome>>? = null
     private var autoStopJob: Job? = null
 
@@ -282,6 +298,8 @@ class DictationSessionController(
             activeClauseWorkerJob = null
             activeModelLoadDeferred?.cancel()
             activeModelLoadDeferred = null
+            activeLiveWords?.discard()
+            activeLiveWords = null
         }
         closeSegmenter()
 
@@ -333,6 +351,27 @@ class DictationSessionController(
 
         val effectiveLiveClauses = streamingClausesEnabled && supportsLiveClauseStreaming(modelKey)
 
+        // Whisper models are too slow to read a phrase again and again.
+        val myLiveWords = if (effectiveLiveClauses &&
+            SherpaOnnxCatalog.isSherpaModelKey(modelKey) &&
+            textSink.supportsPendingWords()
+        ) {
+            LiveWords(
+                read = { audio -> readPendingWords(audio, scriptChoices) },
+                show = textSink::showPendingWords,
+                nowMs = timeProvider,
+                onTooSlow = { ms ->
+                    EqhoDiagnostics.record(
+                        tag = "Dictation",
+                        message = "Live words off for this dictation: model=$modelKey reading took ${ms}ms",
+                        level = DiagnosticLevel.INFO
+                    )
+                }
+            )
+        } else {
+            null
+        }
+
         val newSegmenter = engine.createStreamingSegmenter(
             sensitivity = vadSensitivity,
             autoStopSilenceMs = vadSilenceTimeoutMs,
@@ -340,6 +379,9 @@ class DictationSessionController(
         )
         synchronized(segmenterLock) {
             segmenter = newSegmenter
+            phraseJoiner = PhraseJoiner()
+            keepsWholeRecording = !effectiveLiveClauses
+            keptSamples = 0
         }
 
         val myClauseChannel = Channel<ByteArray>(Channel.UNLIMITED)
@@ -430,6 +472,8 @@ class DictationSessionController(
                 return@launch
             }
 
+            val liveWordsJob = myLiveWords?.let { words -> launch { words.run() } }
+
             // Recognition context must stay in the model's original script.
             val rawClauses = mutableListOf<String>()
             for (clauseBytes in myClauseChannel) {
@@ -452,7 +496,10 @@ class DictationSessionController(
                     val transcript = result.getOrThrow()
                     totalInferMs.addAndGet(transcript.durationMs.coerceAtLeast(0L))
                     val original = transcript.text.trim()
-                    if (original.isEmpty()) continue
+                    if (original.isEmpty()) {
+                        myLiveWords?.onFinalText()
+                        continue
+                    }
                     rawClauses.add(original)
                     val clauseText = xyz.damt.eqho.script.scriptOutput(original, languageCode, scriptChoices)
                     if (clauseText.isNotEmpty()) {
@@ -524,7 +571,11 @@ class DictationSessionController(
                         .trim()
                     firstTranscriptionError = rawErr.ifEmpty { "Transcription failed" }
                 }
+                myLiveWords?.onFinalText()
             }
+            liveWordsJob?.cancel()
+            // Words too short to become a phrase never get a final text.
+            if (sessionRunEpoch == myRunEpoch) myLiveWords?.discard()
         }
 
         synchronized(sessionControlLock) {
@@ -538,6 +589,7 @@ class DictationSessionController(
             activeClauseChannel = myClauseChannel
             activeClauseWorkerJob = myWorkerJob
             activeModelLoadDeferred = myLoadDeferred
+            activeLiveWords = myLiveWords
             canStopActiveSession = true
         }
 
@@ -548,7 +600,8 @@ class DictationSessionController(
                     chunk = chunk,
                     listeningEpoch = myListeningEpoch,
                     vadAutoStopEnabled = vadAutoStopEnabled,
-                    clauseChannel = myClauseChannel
+                    clauseChannel = myClauseChannel,
+                    liveWords = myLiveWords
                 )
             },
             onError = { errorMsg ->
@@ -568,6 +621,7 @@ class DictationSessionController(
                 }
                 audioCapture.cancel()
                 closeSegmenter()
+                myLiveWords?.discard()
                 synchronized(uiStateLock) {
                     _uiState.value = DictationUiState.Error(errorMsg)
                 }
@@ -610,28 +664,49 @@ class DictationSessionController(
         }
     }
 
+    /**
+     * A recording kept whole until Stop gives the multilingual model the most to go on, but the
+     * segmenter drops everything after 120 s. So a long one leaves in parts, cut at a pause.
+     * Caller must hold [segmenterLock].
+     */
+    private fun partOfLongRecording(newSamples: Int, silenceMs: Long): ByteArray {
+        keptSamples += newSamples
+        val atPause = keptSamples >= LONG_RECORDING_SAMPLES && silenceMs >= PhraseJoiner.PAUSE_MS
+        if (!atPause && keptSamples < MAX_KEPT_SAMPLES) return ByteArray(0)
+        keptSamples = 0
+        return segmenter?.flushFinalPcm16Le() ?: ByteArray(0)
+    }
+
     private fun handleAudioChunk(
         chunk: ShortArray,
         listeningEpoch: Long,
         vadAutoStopEnabled: Boolean,
-        clauseChannel: Channel<ByteArray>
+        clauseChannel: Channel<ByteArray>,
+        liveWords: LiveWords?
     ) {
         if (activeListeningEpoch != listeningEpoch) return
 
         totalCapturedSamples.addAndGet(chunk.size.toLong())
         val pcm16Le = shortArrayToPcm16Le(chunk)
+        // Queued under the lock, so a phrase that is ready right at Stop still comes before the rest.
         val chunkResult = synchronized(segmenterLock) {
-            if (activeListeningEpoch != listeningEpoch) null
-            else segmenter?.pushPcm16Le(pcm16Le)
-        } ?: return
+            if (activeListeningEpoch != listeningEpoch) return
+            val result = segmenter?.pushPcm16Le(pcm16Le) ?: return
+            val phrase = if (keepsWholeRecording) {
+                partOfLongRecording(chunk.size, result.silenceMs)
+            } else {
+                phraseJoiner.add(result.readyClausePcm16Le, result.silenceMs)
+            }
+            liveWords?.onAudio(pcm16Le, result.isSpeech, phraseEnded = phrase.isNotEmpty())
+            if (phrase.isNotEmpty()) {
+                clausesQueuedCount.incrementAndGet()
+                clauseChannel.trySend(phrase)
+            }
+            result
+        }
 
         if (chunkResult.rms > sessionPeakRms) {
             sessionPeakRms = chunkResult.rms
-        }
-
-        if (chunkResult.readyClausePcm16Le.isNotEmpty() && activeListeningEpoch == listeningEpoch) {
-            clausesQueuedCount.incrementAndGet()
-            clauseChannel.trySend(chunkResult.readyClausePcm16Le)
         }
 
         val clampedLevel = chunkResult.level.coerceIn(0.05f, 1.0f)
@@ -671,6 +746,32 @@ class DictationSessionController(
         }
     }
 
+    /** The phrase so far as it would land in the field, or "" when it adds nothing yet. */
+    private fun readPendingWords(audio: ByteArray, scriptChoices: Map<String, String>): String {
+        val spoken = engine.transcribePcm16Le(
+            pcm16Le = audio,
+            language = activeLanguageCode,
+            initialPrompt = "",
+            removeFillers = activeRemoveFillers,
+            voiceCommands = activeVoiceCommands
+        ).getOrNull()?.text?.trim().orEmpty()
+        if (spoken.isEmpty()) return ""
+        val text = xyz.damt.eqho.script.scriptOutput(spoken, activeLanguageCode, scriptChoices)
+
+        val inserted: String
+        val joined: String
+        synchronized(clausesLock) {
+            inserted = liveInsertedJoinedText
+            joined = joinClauses(committedClauses + text)
+        }
+        if (!joined.startsWith(inserted)) return ""
+        // The model closes every reading with a full stop; mid-phrase it would only flicker.
+        val words = joined.removePrefix(inserted).trim().trimEnd('.', ',')
+        if (words.isEmpty()) return ""
+        val before = inserted.ifEmpty { runCatching { textSink.textBeforeCursor() }.getOrDefault("") }
+        return if (before.isNotEmpty() && !before.last().isWhitespace()) " $words" else words
+    }
+
     fun stopAndTranscribe() {
         val myRunEpoch: Long
         val stopTs: Long
@@ -689,6 +790,7 @@ class DictationSessionController(
             myChannel = activeClauseChannel
             myWorkerJob = activeClauseWorkerJob
             myLoadDeferred = activeModelLoadDeferred
+            activeLiveWords?.close()
         }
 
         // Stop audio capture immediately so the green mic indicator shuts off right away!
@@ -698,7 +800,7 @@ class DictationSessionController(
             val flushed = runCatching { segmenter?.flushFinalPcm16Le() }.getOrNull() ?: ByteArray(0)
             runCatching { segmenter?.close() }
             segmenter = null
-            flushed
+            phraseJoiner.flush() + flushed
         }
 
         // Compatibility & short-utterance guard:
@@ -925,6 +1027,8 @@ class DictationSessionController(
             activeClauseWorkerJob = null
             activeModelLoadDeferred?.cancel()
             activeModelLoadDeferred = null
+            activeLiveWords?.discard()
+            activeLiveWords = null
         }
         closeSegmenter()
         audioCapture.cancel()
