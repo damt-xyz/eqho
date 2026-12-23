@@ -58,6 +58,21 @@ class OnboardingDemoTimelineTest {
     }
 
     @Test
+    fun page3TurnsTheRecordingIntoText() {
+        assertEquals(0, page3Frame(1_000).step)
+        assertEquals(1, page3Frame(3_500).step)
+        assertEquals(2, page3Frame(6_500).step)
+        val still = page3Frame(PAGE3_STILL_MS)
+        assertEquals(PAGE3_DEMO_PHRASE.length, still.revealed)
+        assertEquals(1f, still.recording, 0.001f)
+        assertEquals(1f, still.progress, 0.001f)
+        assertEquals(1f, still.done, 0.001f)
+        val end = page3Frame(PAGE3_CYCLE_MS)
+        assertEquals(0f, end.recording, 0.001f)
+        assertEquals(0f, end.status, 0.001f)
+    }
+
+    @Test
     fun easeIsClampedSmoothstep() {
         assertEquals(0f, ease(0, 100, 200), 0f)
         assertEquals(0.5f, ease(150, 100, 200), 0.001f)

@@ -1,5 +1,10 @@
 # Changelog
 
+## Android 0.2.0 (43) — 2026-12-23
+
+- The setup guide now shows that Eqho also turns voice notes and recordings into text: share one to Eqho, or choose it in the app.
+- A shared file that Eqho may not open now says so in plain words.
+
 ## Android 0.2.0 (42) — 2026-12-23
 
 - Show how much you transcribed in the last 7 days at the bottom of the Dictate tab: minutes, words and about how much time it saved compared with typing. The all-time total is below it.

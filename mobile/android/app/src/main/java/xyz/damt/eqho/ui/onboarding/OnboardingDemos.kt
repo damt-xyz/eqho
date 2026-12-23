@@ -40,6 +40,7 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
@@ -76,6 +77,7 @@ import kotlin.math.sin
 
 internal const val DEMO_PHRASE = "Running ten minutes late, start without me."
 internal const val PAGE2_DEMO_PHRASE = "Can we move our call to three today?"
+internal const val PAGE3_DEMO_PHRASE = "The keys are under the blue flower pot."
 
 /** Page 1 step captions. Each entry is one sentence, shown as its own line. */
 internal val PAGE1_CAPTIONS: List<List<String>> = listOf(
@@ -91,6 +93,13 @@ internal val PAGE2_CAPTIONS: List<List<String>> = listOf(
     listOf("Tap the blue button, and you are done.")
 )
 
+/** Page 3 step captions. Each entry is one sentence, shown as its own line. */
+internal val PAGE3_CAPTIONS: List<List<String>> = listOf(
+    listOf("Share it to Eqho, or choose it in the app."),
+    listOf("Eqho turns it into text on your phone."),
+    listOf("Copy the text, share it or save it.")
+)
+
 /** Number of trailing characters still shown as "live" (blue) while speaking. */
 private const val LIVE_TAIL_CHARS = 22
 
@@ -103,6 +112,11 @@ internal const val PAGE2_CYCLE_MS = 9_000L
 
 /** Reduce-motion still: text inserted, keys back, Eqho key visible. */
 internal const val PAGE2_STILL_MS = 7_000L
+
+internal const val PAGE3_CYCLE_MS = 9_000L
+
+/** Reduce-motion still: the whole recording is text, with the copy and share buttons. */
+internal const val PAGE3_STILL_MS = 7_600L
 
 /** Smoothstep from 0 at [start] to 1 at [end]. */
 internal fun ease(t: Long, start: Long, end: Long): Float {
@@ -183,6 +197,36 @@ internal fun page2Frame(tMs: Long): Page2Frame {
         textAlpha = 1f - ease(t, 8_250, 8_850),
         step = when {
             t < 1_700L -> 0
+            t < 5_500L -> 1
+            else -> 2
+        }
+    )
+}
+
+internal data class Page3Frame(
+    val recording: Float,
+    val shareRipple: Float,
+    val status: Float,
+    val progress: Float,
+    val revealed: Int,
+    val done: Float,
+    val copyRipple: Float,
+    val step: Int
+)
+
+internal fun page3Frame(tMs: Long): Page3Frame {
+    val t = tMs.coerceIn(0L, PAGE3_CYCLE_MS)
+    val out = 1f - ease(t, 8_250, 8_850)
+    return Page3Frame(
+        recording = ease(t, 150, 650) * out,
+        shareRipple = pulse(t, 1_250, 2_000),
+        status = ease(t, 1_700, 2_150) * out,
+        progress = ease(t, 2_000, 5_200),
+        revealed = revealed(t, 2_500, 5_200, PAGE3_DEMO_PHRASE.length),
+        done = ease(t, 5_400, 5_950),
+        copyRipple = pulse(t, 6_450, 7_200),
+        step = when {
+            t < 1_900L -> 0
             t < 5_500L -> 1
             else -> 2
         }
@@ -720,6 +764,162 @@ private fun TalkCapsule(level: Float, timeMs: Long) {
                 size = Size(barW, h),
                 cornerRadius = CornerRadius(barW / 2f, barW / 2f)
             )
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Page 3: a voice note or recording that already exists becomes text
+// ---------------------------------------------------------------------------------------------
+
+private val RECORDING_BARS = listOf(
+    0.28f, 0.46f, 0.72f, 0.54f, 0.88f, 0.64f, 0.36f, 0.58f, 0.94f, 0.70f, 0.42f, 0.30f,
+    0.62f, 0.84f, 0.52f, 0.76f, 0.40f, 0.26f, 0.56f, 0.80f, 0.48f, 0.66f, 0.34f, 0.24f
+)
+
+@Composable
+fun AudioFileDemo(active: Boolean) {
+    val colors = LocalEqhoColors.current
+    val t = demoTime(PAGE3_CYCLE_MS, PAGE3_STILL_MS, active)
+    val f = page3Frame(t)
+
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        DemoStage(
+            description = "Animation: you share a voice note to Eqho, it turns into text, and you copy the text."
+        ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                RecordingCard(
+                    progress = f.progress,
+                    shareRipple = f.shareRipple,
+                    modifier = Modifier
+                        .padding(start = 12.dp, end = 12.dp, top = 12.dp)
+                        .graphicsLayer { alpha = f.recording }
+                )
+                Row(
+                    modifier = Modifier
+                        .padding(start = 14.dp, end = 14.dp, top = 14.dp)
+                        .graphicsLayer { alpha = f.status },
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    EqhoTile(size = 26.dp)
+                    Box(contentAlignment = Alignment.CenterStart) {
+                        StatusLabel(text = "Transcribing audio…", alpha = 1f - f.done)
+                        StatusLabel(text = "Done", alpha = f.done)
+                    }
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                        .clipToBounds()
+                ) {
+                    if (f.revealed > 0) {
+                        DemoText(
+                            phrase = PAGE3_DEMO_PHRASE,
+                            revealed = f.revealed,
+                            committed = f.done,
+                            alpha = f.status,
+                            timeMs = t
+                        )
+                    }
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 12.dp)
+                    .graphicsLayer { alpha = f.done * f.status },
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                RoundAction(size = 32.dp) {
+                    PhIcon(glyph = PhosphorGlyph.SHARE_NETWORK, tint = colors.textMuted, size = 15.dp)
+                }
+                RoundAction(
+                    size = 32.dp,
+                    modifier = Modifier.tapRipple(f.copyRipple, colors.accentLine)
+                ) {
+                    PhIcon(glyph = PhosphorGlyph.COPY, tint = colors.accentLine, size = 15.dp)
+                }
+            }
+        }
+
+        DemoSteps(
+            items = listOf(
+                DemoStepItem(PhosphorGlyph.SHARE_NETWORK, "1. Share"),
+                DemoStepItem(PhosphorGlyph.WAVEFORM, "2. Wait"),
+                DemoStepItem(PhosphorGlyph.COPY, "3. Copy")
+            ),
+            captions = PAGE3_CAPTIONS,
+            step = f.step
+        )
+    }
+}
+
+@Composable
+private fun StatusLabel(text: String, alpha: Float) {
+    Text(
+        text = text,
+        color = LocalEqhoColors.current.textMuted,
+        fontSize = 13.sp,
+        maxLines = 1,
+        modifier = Modifier.graphicsLayer { this.alpha = alpha }
+    )
+}
+
+/** A voice note as chats show it. Its bars turn blue as far as Eqho has written it down. */
+@Composable
+private fun RecordingCard(progress: Float, shareRipple: Float, modifier: Modifier = Modifier) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surfaceTertiary)
+            .border(0.8.dp, colors.borderSubtle, shape)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Canvas(modifier = Modifier.size(14.dp)) {
+            val play = Path().apply {
+                moveTo(size.width * 0.18f, size.height * 0.08f)
+                lineTo(size.width * 0.92f, size.height * 0.5f)
+                lineTo(size.width * 0.18f, size.height * 0.92f)
+                close()
+            }
+            drawPath(play, color = colors.textMuted)
+        }
+        Canvas(
+            modifier = Modifier
+                .weight(1f)
+                .height(30.dp)
+        ) {
+            val step = size.width / RECORDING_BARS.size
+            val barWidth = step * 0.5f
+            RECORDING_BARS.forEachIndexed { i, level ->
+                val h = size.height * level
+                val filled = (progress * RECORDING_BARS.size - i).coerceIn(0f, 1f)
+                drawRoundRect(
+                    color = lerp(colors.textSubtle, colors.accentLine, filled),
+                    topLeft = Offset(i * step + (step - barWidth) / 2f, (size.height - h) / 2f),
+                    size = Size(barWidth, h),
+                    cornerRadius = CornerRadius(barWidth / 2f, barWidth / 2f)
+                )
+            }
+        }
+        Text(text = "0:08", color = colors.textMuted, fontSize = 12.sp, style = EqhoTextStyles.Tabular)
+        RoundAction(
+            size = 32.dp,
+            modifier = Modifier.tapRipple(shareRipple, colors.accentLine)
+        ) {
+            PhIcon(glyph = PhosphorGlyph.SHARE_NETWORK, tint = colors.accentLine, size = 15.dp)
         }
     }
 }

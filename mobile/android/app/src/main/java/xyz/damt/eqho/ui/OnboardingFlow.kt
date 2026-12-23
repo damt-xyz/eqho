@@ -102,12 +102,13 @@ import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
+import xyz.damt.eqho.ui.onboarding.AudioFileDemo
 import xyz.damt.eqho.ui.onboarding.FloatingButtonDemo
 import xyz.damt.eqho.ui.onboarding.KeyboardDemo
 import java.util.Locale
 
 /** The onboarding pages in order. STATS exists only in the play flavor. */
-internal enum class OnboardingPage { HOW, KEYBOARD, PERMISSIONS, MODEL, TRY, STATS }
+internal enum class OnboardingPage { HOW, KEYBOARD, AUDIO, PERMISSIONS, MODEL, TRY, STATS }
 
 internal fun onboardingPages(isFoss: Boolean): List<OnboardingPage> =
     OnboardingPage.entries.filter { !(isFoss && it == OnboardingPage.STATS) }
@@ -340,6 +341,10 @@ fun OnboardingFlow(
 
                         OnboardingPage.KEYBOARD -> PageEqhoKeyboard(
                             readiness = readiness,
+                            isActive = pagerState.settledPage == pageIndex
+                        )
+
+                        OnboardingPage.AUDIO -> PageAudioFiles(
                             isActive = pagerState.settledPage == pageIndex
                         )
 
@@ -668,6 +673,22 @@ private fun ColumnScope.PageEqhoKeyboard(
     Spacer(modifier = Modifier.height(4.dp))
     KeyboardDemo(active = isActive)
     OnboardingKeyboardActions(readiness = readiness)
+}
+
+/** Page 3: voice notes and recordings become text too. Nothing to set up here. */
+@Composable
+private fun ColumnScope.PageAudioFiles(isActive: Boolean) {
+    OnboardingPageHeader(
+        title = listOf(
+            stringResource(R.string.onboarding_audio_title_1)
+        ),
+        subtitle = listOf(
+            stringResource(R.string.onboarding_audio_subtitle_1),
+            stringResource(R.string.onboarding_audio_subtitle_2)
+        )
+    )
+    Spacer(modifier = Modifier.height(4.dp))
+    AudioFileDemo(active = isActive)
 }
 
 /** Compact optional keyboard actions that reflect whether the Eqho keyboard is enabled / in use. */

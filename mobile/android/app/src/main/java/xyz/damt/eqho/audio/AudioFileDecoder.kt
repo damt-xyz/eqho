@@ -11,6 +11,7 @@ import android.provider.OpenableColumns
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import java.io.File
+import java.io.FileNotFoundException
 import java.io.FileOutputStream
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
@@ -33,6 +34,7 @@ object AudioFileDecoder {
 
     private const val MAX_DURATION_SECONDS = 60 * 60 // 60 min ceiling for mobile RAM safety
     private const val MAX_OUTPUT_SAMPLES = AudioChunkSplitter.TARGET_SAMPLE_RATE * MAX_DURATION_SECONDS
+    private const val CANNOT_OPEN = "Eqho cannot open this file. Try it with Choose file."
     private const val MAX_INPUT_FILE_BYTES = 120L * 1024L * 1024L
     private const val MAX_FAST_WAV_BYTES = 48L * 1024L * 1024L
     private const val CODEC_TIMEOUT_US = 10_000L
@@ -101,8 +103,13 @@ object AudioFileDecoder {
                 val path = uri.path ?: throw IllegalArgumentException("Invalid file URI.")
                 File(path).inputStream()
             }
-            else -> context.contentResolver.openInputStream(uri)
-                ?: throw IllegalArgumentException("Cannot read this audio file. Try opening it via Choose Audio File.")
+            else -> try {
+                context.contentResolver.openInputStream(uri)
+            } catch (e: SecurityException) {
+                throw IllegalArgumentException(CANNOT_OPEN, e)
+            } catch (e: FileNotFoundException) {
+                throw IllegalArgumentException(CANNOT_OPEN, e)
+            } ?: throw IllegalArgumentException(CANNOT_OPEN)
         }
 
         inputStream.use { input ->

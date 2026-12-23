@@ -9,7 +9,7 @@ class OnboardingDemoCaptionsTest {
 
     @Test
     fun everyCaptionLineIsOneSentence() {
-        for (step in PAGE1_CAPTIONS + PAGE2_CAPTIONS) {
+        for (step in PAGE1_CAPTIONS + PAGE2_CAPTIONS + PAGE3_CAPTIONS) {
             for (line in step) {
                 assertFalse("Caption holds two sentences: $line", twoSentences.containsMatchIn(line))
             }
@@ -18,7 +18,7 @@ class OnboardingDemoCaptionsTest {
 
     @Test
     fun everyCaptionStepHasText() {
-        for (step in PAGE1_CAPTIONS + PAGE2_CAPTIONS) {
+        for (step in PAGE1_CAPTIONS + PAGE2_CAPTIONS + PAGE3_CAPTIONS) {
             assertTrue(step.isNotEmpty())
             for (line in step) assertTrue(line.isNotBlank())
         }

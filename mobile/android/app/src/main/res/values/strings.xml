@@ -54,6 +54,9 @@
     <string name="onboarding_keyboard_title_1">Or use the Eqho&#160;keyboard</string>
     <string name="onboarding_keyboard_subtitle_1">A keyboard like the one you&#160;know,</string>
     <string name="onboarding_keyboard_subtitle_2">with a talk button built&#160;in.</string>
+    <string name="onboarding_audio_title_1">Turn audio into&#160;text</string>
+    <string name="onboarding_audio_subtitle_1">Share a voice note or&#160;recording,</string>
+    <string name="onboarding_audio_subtitle_2">and Eqho writes it&#160;down.</string>
     <string name="onboarding_permissions_title_1">Allow three&#160;things</string>
     <string name="onboarding_permissions_subtitle_1">Allow them&#160;once,</string>
     <string name="onboarding_permissions_subtitle_2">and change them&#160;later.</string>
