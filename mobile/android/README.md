@@ -42,5 +42,5 @@ Build `libeqho_mobile_ffi.so` and `libwhisper.so` (16 KB page-size aligned for A
 
 ## F-Droid Metadata
 
-- Fastlane listing metadata lives in `mobile/android/fastlane/metadata/android/en-US/`.
+- The F-Droid store text and pictures live in `fastlane/metadata/android/en-US/` in the repository root. F-Droid does not look for them anywhere else.
 - A ready-to-submit `fdroiddata` recipe template lives in `mobile/android/fdroid/xyz.damt.eqho.yml`.
