@@ -1,0 +1,5 @@
+- Better and faster speech recognition: the Parakeet models are now part of the F-Droid edition.
+- Czech, Croatian and Romanian are new.
+- "Remove filler words" works in 16 languages and also removes words said twice.
+- Share a voice message to Eqho and read it as text.
+- New design, new Dictate and Language screens.

@@ -1,1 +1,0 @@
-Offline voice-to-text dictation powered locally by Whisper. Zero ads, no cloud.
