@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +49,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerId
+import androidx.compose.ui.input.pointer.changedToUp
+import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -66,7 +69,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
-import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -75,6 +77,7 @@ import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.ime.keyboard.EditorActionMapper
 import xyz.damt.eqho.ime.keyboard.EnterBehavior
 import xyz.damt.eqho.ime.keyboard.KeyDef
+import xyz.damt.eqho.ime.keyboard.KeyRollover
 import xyz.damt.eqho.ime.keyboard.KeyRow
 import xyz.damt.eqho.ime.keyboard.KeyType
 import xyz.damt.eqho.ime.keyboard.KeyboardController
@@ -165,6 +168,7 @@ fun EqhoKeyboardUi(
             KeyboardPanel(panel, typing, { panel = it }, onShowKeyboardPicker, onOpenSettings, onKeyPress)
             return@Column
         }
+        val rollover = remember { KeyRollover() }
         val keyboardLayer = KeyboardLayouts.layerFor(layer)
         val rows = keyboardLayer.rows.mapIndexed { index, row ->
             if (index == 3 || layer == KeyboardLayerId.SYMBOLS_1 || layer == KeyboardLayerId.SYMBOLS_2) row
@@ -207,6 +211,7 @@ fun EqhoKeyboardUi(
                             null
                         }
                         KeySlot(
+                            rollover = rollover,
                             spaceLabel = spaceBarLabel,
                             languageName = typing.layout.name,
                             generation = typing.generation,
@@ -614,9 +619,29 @@ private fun isBottomCommaOrAtKey(key: KeyDef): Boolean =
 private fun isBottomPeriodKey(key: KeyDef): Boolean =
     key.id == "letter_period" || key.id == "symbols_period"
 
+/** How far a finger may slide off a key and still type it. */
+private val KEY_SLIP_TOLERANCE = 20.dp
+
+/**
+ * Waits for the finger [id] to lift. Returns false when it slid more than [slipTolerance] px off
+ * the key or the system took the touch away.
+ */
+private suspend fun AwaitPointerEventScope.waitForRelease(id: PointerId, slipTolerance: Float): Boolean {
+    val tolerance = Size(slipTolerance, slipTolerance)
+    while (true) {
+        val change = awaitPointerEvent().changes.firstOrNull { it.id == id } ?: return false
+        if (change.changedToUp()) {
+            change.consume()
+            return true
+        }
+        if (!change.pressed || change.isOutOfBounds(size, tolerance)) return false
+    }
+}
+
 /** One key slot: a 52 dp touch target wrapping the 50 dp visual keycap. */
 @Composable
 private fun RowScope.KeySlot(
+    rollover: KeyRollover,
     spaceLabel: String,
     languageName: String,
     generation: Int,
@@ -719,122 +744,69 @@ private fun RowScope.KeySlot(
             .weight(key.widthWeight)
             .height(52.dp)
             .pointerInput(key.id, longPressHint, generation, dimmed, hapticsEnabled) {
+                val slipTolerance = KEY_SLIP_TOLERANCE.toPx()
                 awaitEachGesture {
                     val down = awaitFirstDown()
                     if (dimmed) return@awaitEachGesture
                     down.consume()
+                    if (hapticsEnabled) {
+                        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    }
                     pressed = true
-                    var longJob: Job? = null
-                    var repeatJob: Job? = null
-                    try {
-                        when {
-                            key.type == KeyType.SHIFT -> {
-                                if (hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                var longPressed = false
-                                longJob = scope.launch {
-                                    delay(LONG_PRESS_MS)
-                                    longPressed = true
-                                    if (hapticsEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    currentOnShiftLongPress()
-                                }
-                                waitForUpOrCancellation()
-                                if (!longPressed) currentOnKeyPress(key)
-                            }
-                            key.type == KeyType.BACKSPACE -> {
-                                if (hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                currentOnKeyPress(key)
-                                repeatJob = scope.launch {
-                                    delay(KeyboardController.BACKSPACE_REPEAT_DELAY_MS)
-                                    while (isActive) {
-                                        currentOnBackspaceRepeat()
-                                        delay(KeyboardController.BACKSPACE_REPEAT_INTERVAL_MS)
-                                    }
-                                }
-                                waitForUpOrCancellation()
-                            }
-                            key.type == KeyType.SPACE -> {
-                                if (hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                var held = false
-                                longJob = scope.launch {
-                                    delay(LONG_PRESS_MS)
-                                    held = true
-                                    if (hapticsEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    currentOnShowKeyboardPicker()
-                                }
-                                if (waitForUpOrCancellation() != null && !held) currentOnKeyPress(key)
-                            }
-                            key.type == KeyType.GLOBE -> {
-                                if (hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                var held = false
-                                longJob = scope.launch {
-                                    delay(LONG_PRESS_MS)
-                                    held = true
-                                    if (hapticsEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    currentOnShowKeyboardPicker()
-                                }
-                                if (waitForUpOrCancellation() != null && !held) currentOnGlobeTap()
-                            }
-                            isCommaOrAt -> {
-                                if (hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                var held = false
-                                longJob = scope.launch {
-                                    delay(LONG_PRESS_MS)
-                                    held = true
-                                    pressed = false
-                                    if (hapticsEnabled) {
-                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                    }
-                                    currentOnOpenEmoji()
-                                }
-                                if (waitForUpOrCancellation() != null && !held) currentOnKeyPress(key)
-                            }
-                            else -> {
-                                if (hapticsEnabled) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                }
-                                if (longPressOptions.isEmpty()) {
-                                    if (waitForUpOrCancellation() != null) currentOnKeyPress(key)
-                                } else {
-                                    var held = false
-                                    longJob = scope.launch {
-                                        delay(LONG_PRESS_MS)
-                                        held = true
-                                        pressed = false
-                                        if (hapticsEnabled) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        }
-                                        if (longPressOptions.length == 1) {
-                                            currentOnKeyPress(textKey(longPressOptions))
-                                        } else {
-                                            currentOnVariants(longPressOptions)
-                                        }
-                                    }
-                                    if (waitForUpOrCancellation() != null && !held) currentOnKeyPress(key)
-                                }
+                    if (key.type == KeyType.BACKSPACE) {
+                        rollover.finishHeld()
+                        currentOnKeyPress(key)
+                        val repeatJob = scope.launch {
+                            delay(KeyboardController.BACKSPACE_REPEAT_DELAY_MS)
+                            while (isActive) {
+                                currentOnBackspaceRepeat()
+                                delay(KeyboardController.BACKSPACE_REPEAT_INTERVAL_MS)
                             }
                         }
+                        try {
+                            waitForRelease(down.id, slipTolerance)
+                        } finally {
+                            // Also runs when pointerInput restarts: a held backspace can
+                            // never keep deleting forever.
+                            repeatJob.cancel()
+                            pressed = false
+                        }
+                        return@awaitEachGesture
+                    }
+
+                    val onHold: (() -> Unit)? = when {
+                        key.type == KeyType.SHIFT -> { { currentOnShiftLongPress() } }
+                        key.type == KeyType.SPACE || key.type == KeyType.GLOBE ->
+                            { { currentOnShowKeyboardPicker() } }
+                        isCommaOrAt -> { { currentOnOpenEmoji() } }
+                        longPressOptions.length == 1 ->
+                            { { currentOnKeyPress(textKey(longPressOptions)) } }
+                        longPressOptions.isNotEmpty() ->
+                            { { currentOnVariants(longPressOptions) } }
+                        else -> null
+                    }
+                    val press = rollover.down {
+                        if (key.type == KeyType.GLOBE) currentOnGlobeTap() else currentOnKeyPress(key)
+                    }
+                    val holdJob = onHold?.let { hold ->
+                        scope.launch {
+                            delay(LONG_PRESS_MS)
+                            // The next key may have typed this one already.
+                            if (!rollover.drop(press)) return@launch
+                            if (key.type == KeyType.TEXT) pressed = false
+                            if (hapticsEnabled) {
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
+                            hold()
+                        }
+                    }
+                    try {
+                        val released = waitForRelease(down.id, slipTolerance)
+                        if (released || key.type == KeyType.SHIFT) rollover.finish(press)
                     } finally {
-                        // pointerInput restarts (key/hint/dim/haptics change) cancel the
-                        // gesture here: stop the long-press and repeat jobs so a
-                        // held backspace can never keep deleting forever.
-                        longJob?.cancel()
-                        repeatJob?.cancel()
+                        // Also runs when pointerInput restarts (key, hint, dim or haptics change).
+                        holdJob?.cancel()
+                        rollover.drop(press)
                         pressed = false
                     }
                 }
