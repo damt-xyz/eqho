@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 0.2.0 (38) — 2026-12-23
+
+- Keep "Finish setup" on top of the Dictate tab until the floating button and Auto-Insert are on too. Once dictation works, the card can be closed for good.
+- Line up the two check marks on the unlock sheet.
+- Show the internal version (0.2.0.16) in debug builds: in Settings, in diagnostics and in the file name. Store builds still say 0.2.0.
+
 ## Android 0.2.0 (37) — 2026-12-23
 
 - Show words in the text box while you are still speaking with the Eqho keyboard (English models), then replace them with the final text.
