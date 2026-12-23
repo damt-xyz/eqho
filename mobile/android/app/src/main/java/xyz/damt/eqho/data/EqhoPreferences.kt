@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import java.io.File
 import java.util.Locale
+import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.ui.DictationQuality
 
 enum class ThemeMode {
@@ -207,7 +208,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         val vadAutoStop = prefs.getBoolean(KEY_VAD_AUTO_STOP, false)
         val vadSensitivity = prefs.getFloat(KEY_VAD_SENSITIVITY, 1.0f)
         val vadSilenceTimeoutMs = prefs.getInt(KEY_VAD_SILENCE_TIMEOUT_MS, 950).coerceIn(500, 2500)
-        val useGpuAcceleration = prefs.getBoolean(KEY_USE_GPU_ACCELERATION, false)
+        val useGpuAcceleration = BuildConfig.HAS_GPU && prefs.getBoolean(KEY_USE_GPU_ACCELERATION, false)
         val streamingClausesEnabled = prefs.getBoolean(KEY_STREAMING_CLAUSES_ENABLED, true)
         val historyTrashDays = prefs.getInt(KEY_HISTORY_TRASH_DAYS, 0)
         val onboardingDone = prefs.getBoolean(KEY_ONBOARDING_DONE, false)

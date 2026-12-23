@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val eqhoVersionCode = 36 // internal 0.2.0.14
+val eqhoVersionCode = 37 // internal 0.2.0.15
 val eqhoVersionName = "0.2.0"
 
 base {
@@ -34,12 +34,15 @@ android {
             val playEdition = System.getenv("EQHO_EDITION")?.trim().takeUnless { it.isNullOrEmpty() } ?: "play"
             fun esc(v: String): String = v.replace("\\", "\\\\").replace("\"", "\\\"")
             buildConfigField("boolean", "IS_FOSS", "false")
+            // Only the multilingual ggml model can run on the GPU, and this edition does not offer it.
+            buildConfigField("boolean", "HAS_GPU", "false")
             buildConfigField("String", "EDITION", "\"${esc(playEdition)}\"")
             buildConfigField("String", "POSTHOG_KEY", "\"${esc(posthogKey)}\"")
         }
         create("foss") {
             dimension = "distribution"
             buildConfigField("boolean", "IS_FOSS", "true")
+            buildConfigField("boolean", "HAS_GPU", "true")
             buildConfigField("String", "EDITION", "\"foss\"")
             buildConfigField("String", "POSTHOG_KEY", "\"\"")
         }
@@ -106,6 +109,13 @@ android {
     lint {
         abortOnError = true
         disable += setOf("GradleDependency", "AndroidGradlePluginVersion")
+    }
+}
+
+androidComponents {
+    // 31 MB that the Play edition cannot use (see HAS_GPU above).
+    onVariants(selector().withFlavor("distribution" to "play")) { variant ->
+        variant.packaging.jniLibs.excludes.add("**/libggml-vulkan.so")
     }
 }
 

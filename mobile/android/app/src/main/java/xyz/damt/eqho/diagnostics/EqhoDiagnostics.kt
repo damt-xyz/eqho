@@ -250,7 +250,7 @@ object EqhoDiagnostics {
     fun inspectNativeLibraries(context: Context): List<NativeLibraryProbeEntry> {
         val loader = context.classLoader as? BaseDexClassLoader
         val nativeDir = context.applicationInfo.nativeLibraryDir
-        val libs = listOf(
+        val libs = listOfNotNull(
             "eqho_mobile_ffi",
             "whisper",
             "ggml",
@@ -260,7 +260,7 @@ object EqhoDiagnostics {
             "ggml-cpu-android_armv8.2_1",
             "ggml-cpu-android_armv8.0_1",
             "ggml-cpu",
-            "ggml-vulkan",
+            "ggml-vulkan".takeIf { BuildConfig.HAS_GPU },
             "c++_shared"
         )
         return libs.map { lib ->

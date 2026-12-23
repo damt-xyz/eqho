@@ -933,19 +933,21 @@ private fun DictationSection(
             },
             trailing = { SettingsSelectChip(text = idleLabel(settings.effectiveIdleUnloadMinutes)) }
         )
-        SettingsRowDivider()
-        SettingsRow(
-            title = "GPU acceleration",
-            helper = "Vulkan, experimental",
-            trailing = {
-                EqhoSwitchControl(
-                    checked = settings.useGpuAcceleration,
-                    onCheckedChange = { enabled ->
-                        onUpdateSettings { it.copy(useGpuAcceleration = enabled) }
-                    }
-                )
-            }
-        )
+        if (BuildConfig.HAS_GPU) {
+            SettingsRowDivider()
+            SettingsRow(
+                title = "GPU acceleration",
+                helper = "Vulkan, experimental",
+                trailing = {
+                    EqhoSwitchControl(
+                        checked = settings.useGpuAcceleration,
+                        onCheckedChange = { enabled ->
+                            onUpdateSettings { it.copy(useGpuAcceleration = enabled) }
+                        }
+                    )
+                }
+            )
+        }
     }
 
     if (showIdleSelect) {
