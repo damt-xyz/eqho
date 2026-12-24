@@ -6,7 +6,9 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
-import xyz.damt.eqho.accessibility.isNearMinute
+import xyz.damt.eqho.accessibility.MINUTES_APART
+import xyz.damt.eqho.accessibility.ReadVoiceNotes
+import xyz.damt.eqho.accessibility.minutesApart
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.data.TranscribedFileStore
 import java.io.File
@@ -16,6 +18,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 internal const val WHATSAPP_PACKAGE = "com.whatsapp"
 
@@ -48,6 +51,26 @@ internal fun minuteOfDayOf(timeMs: Long, zone: ZoneId = ZoneId.systemDefault()):
 internal fun isSameLength(durationSeconds: Double?, shownSeconds: Int): Boolean =
     durationSeconds != null && abs(durationSeconds - shownSeconds) <= 1.0
 
+/** A file that came at about the right time. */
+internal data class VoiceNoteMatch<T>(val file: T, val durationSeconds: Double?, val minuteOfDay: Int)
+
+/**
+ * Keeps the files that fit the length and time in the chat best: the right minute before a near one,
+ * the exact length before one that is a second off. More than one is left when nothing tells them apart.
+ */
+internal fun <T> bestMatches(candidates: List<VoiceNoteMatch<T>>, lengthSeconds: Int, minuteOfDay: Int): List<T> {
+    val fitting = candidates.filter {
+        isSameLength(it.durationSeconds, lengthSeconds) && minutesApart(it.minuteOfDay, minuteOfDay) <= MINUTES_APART
+    }
+    val exactLength = { match: VoiceNoteMatch<T> ->
+        match.durationSeconds != null &&
+            (match.durationSeconds.toInt() == lengthSeconds || match.durationSeconds.roundToInt() == lengthSeconds)
+    }
+    val byLength = fitting.filter(exactLength).ifEmpty { fitting }
+    val nearest = byLength.minOfOrNull { minutesApart(it.minuteOfDay, minuteOfDay) }
+    return byLength.filter { minutesApart(it.minuteOfDay, minuteOfDay) == nearest }.map { it.file }
+}
+
 internal fun transcribedFiles(context: Context) =
     TranscribedFileStore(File(context.filesDir, TranscribedFileStore.FILE_NAME))
 
@@ -73,6 +96,7 @@ internal object VoiceNotesFolder {
         context.contentResolver.takePersistableUriPermission(tree, Intent.FLAG_GRANT_READ_URI_PERMISSION)
 
     fun disconnect(context: Context) {
+        ReadVoiceNotes.forgetAll(context)
         connectedFolder(context)?.let {
             context.contentResolver.releasePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -87,17 +111,19 @@ internal object VoiceNotesFolder {
         runCatching { byWeek(context).flatten().take(limit).toList() }.getOrDefault(emptyList())
 
     /**
-     * The file behind a voice note in the chat: it came at that time and is that long. Null when none
-     * fits, for example because it was downloaded much later than it was sent.
+     * The files that can be behind a voice note in the chat, newest first: they came at that time and
+     * are that long. Usually one. Empty when none fits, for example because it was downloaded much later
+     * than it was sent. Only the newest week with a match counts, so older weeks are not searched for nothing.
      */
-    fun find(context: Context, lengthSeconds: Int?, minuteOfDay: Int?): VoiceNoteFile? {
-        if (lengthSeconds == null || minuteOfDay == null) return null
+    fun find(context: Context, lengthSeconds: Int?, minuteOfDay: Int?): List<VoiceNoteFile> {
+        if (lengthSeconds == null || minuteOfDay == null) return emptyList()
         return runCatching {
-            byWeek(context).flatten().firstOrNull {
-                isNearMinute(minuteOfDayOf(it.receivedMs), minuteOfDay) &&
-                    isSameLength(durationSeconds(context, it.uri), lengthSeconds)
-            }
-        }.getOrNull()
+            byWeek(context).map { week ->
+                val candidates = week.filter { minutesApart(minuteOfDayOf(it.receivedMs), minuteOfDay) <= MINUTES_APART }
+                    .map { VoiceNoteMatch(it, durationSeconds(context, it.uri), minuteOfDayOf(it.receivedMs)) }
+                bestMatches(candidates, lengthSeconds, minuteOfDay)
+            }.firstOrNull { it.isNotEmpty() }
+        }.getOrNull().orEmpty()
     }
 
     /** One list per week, newest first. A week's folder is only opened when it is needed. */

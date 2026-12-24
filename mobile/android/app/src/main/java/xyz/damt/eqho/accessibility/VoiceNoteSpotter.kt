@@ -67,7 +67,7 @@ internal fun parseLength(text: String): Int? {
     return parts.fold(0) { total, part -> total * 60 + part }
 }
 
-/** "14:05" and "2:05 PM" count from midnight. Which half of the day is left open, see [isNearMinute]. */
+/** "14:05" and "2:05 PM" count from midnight. Which half of the day is left open, see [minutesApart]. */
 internal fun parseMinuteOfDay(text: String): Int? {
     val (hours, minutes) = CLOCK.find(plainDigits(text))?.destructured ?: return null
     return (hours.toInt() * 60 + minutes.toInt()).takeIf { hours.toInt() < 24 && minutes.toInt() < 60 }
@@ -77,12 +77,14 @@ private fun plainDigits(text: String): String =
     text.map { if (it.isDigit()) Character.getNumericValue(it).digitToChar() else it }.joinToString("")
 
 private const val HALF_A_DAY = 12 * 60
-private const val MINUTES_APART = 2
+
+/** The file may arrive a little after the message was sent. */
+internal const val MINUTES_APART = 2
 
 /** The 12-hour clock's AM and PM are written differently in every language, so half a day apart is a match. */
-internal fun isNearMinute(minuteOfDay: Int, other: Int): Boolean {
+internal fun minutesApart(minuteOfDay: Int, other: Int): Int {
     val apart = Math.floorMod(minuteOfDay - other, HALF_A_DAY)
-    return minOf(apart, HALF_A_DAY - apart) <= MINUTES_APART
+    return minOf(apart, HALF_A_DAY - apart)
 }
 
 /**

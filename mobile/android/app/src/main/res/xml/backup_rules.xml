@@ -12,5 +12,6 @@
     <exclude domain="sharedpref" path="eqho_native_crash_guard.xml" />
     <exclude domain="sharedpref" path="eqho_weekly_quota.xml" />
     <exclude domain="sharedpref" path="eqho_dictation_stats.xml" />
+    <exclude domain="sharedpref" path="eqho_voice_notes_read.xml" />
     <exclude domain="sharedpref" path="eqho_entitlement_cache.xml" />
 </full-backup-content>

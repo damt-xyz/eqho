@@ -3,9 +3,12 @@
 ## Android 0.2.0 (46) — 2026-12-24
 
 - Read voice notes without leaving the chat. Share one or several to Eqho and the text comes up in a small card over the app you are in. Copy it, share it or close it, and you are back where you were.
-- New switch "Button in WhatsApp" in the Audio tab. A small round Eqho button then shows next to each voice note in a chat, before you play anything. One tap transcribes exactly that voice note. Chats with only text show no button.
+- New switch "Button in WhatsApp" in the Audio tab. A small round Eqho button then shows next to each voice note in a chat, before you play anything. One tap transcribes exactly that voice note, and the text opens right under it. A ring shows the progress while the chat stays usable. Tap the text to copy it, tap the button or scroll to close it. A small check marks notes you have read. Chats with only text show no button.
 - The switch needs Auto-Insert, permission to display over other apps, and access to WhatsApp's voice note folder, which you allow once in Android's own folder screen. Eqho looks only for the voice notes, their length and time, never at your messages.
 - Voice notes you have already transcribed show their text at once.
+- Your numbers are now the first card on the Dictate tab. Tap it for the new screen "Your numbers": time saved, words and speaking time for a week, month, quarter or year, each bar on its own, and your all-time totals. There you also choose one of five looks for the card. Months fill up from this version on, because only the last 7 days were kept before.
+- The scratchpad is one line until you use it, and grows with your text.
+- The notification of the floating button says "Listening" while the microphone is on.
 
 ## Android 0.2.0 (45) — 2026-12-23
 

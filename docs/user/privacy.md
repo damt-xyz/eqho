@@ -22,7 +22,7 @@ GitHub — Eqho's own releases — and Hugging Face as a backup: an ordinary web
 address, and nothing you dictate or type is sent) and, in the Google Play version only, for Google
 Play billing and (only if you opt in) anonymous usage stats. The open-source build has no billing and no analytics.
 
-The minutes, words and time saved on the Dictate tab are counted on the phone and are never sent.
+The minutes, words and time saved on the Dictate tab and under "Your numbers" are counted per day on the phone, without any text, and are never sent.
 
 Two things differ from the desktop app. The optional accessibility service and the Eqho keyboard's dictation read
 the focused text box in memory only, to place your words at the cursor. The Eqho keyboard also works as a full typing
@@ -34,4 +34,6 @@ a Copy button and a Request deletion button. Details are in the
 The "Button in WhatsApp" switch in the Audio tab is off until you turn it on. While WhatsApp is open, the accessibility
 service then looks for voice notes on the screen, their position, length and time, in memory only. It never looks at your
 messages. You also allow access to WhatsApp's voice note folder in Android's own folder screen. When you tap the button,
-Eqho finds that voice note there by its time and length and transcribes it on your phone. Turning the switch off gives the access back.
+Eqho finds that voice note there by its time and length and transcribes it on your phone.
+To mark notes you have read with a small check, Eqho keeps their length, time and file name on the phone until you delete
+the transcript or turn the switch off. Turning the switch off also gives the access to the folder back.

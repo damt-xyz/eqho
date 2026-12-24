@@ -354,7 +354,7 @@ class EqhoAccessibilityService : AccessibilityService() {
     private var pendingHideRunnable: Runnable? = null
 
     private var preferences: EqhoPreferencesStore? = null
-    private var voiceNoteButtons: VoiceNoteButtons? = null
+    private var voiceNotes: VoiceNotesInChat? = null
     private var watchingVoiceNotes = false
     private val spotter = Executors.newSingleThreadExecutor()
     private val spotVoiceNotes = Runnable { spotVoiceNotes() }
@@ -374,7 +374,7 @@ class EqhoAccessibilityService : AccessibilityService() {
         _isServiceConnected.value = true
         val store = EqhoPreferencesStore(this)
         preferences = store
-        voiceNoteButtons = VoiceNoteButtons(this, settings = { store.settings.value }, onTap = ::openVoiceNote)
+        voiceNotes = VoiceNotesInChat(this, store, keyboardTop = { _imeTopY.value }, openCard = ::openVoiceNoteCard)
         EqhoDiagnostics.record("Accessibility", "EqhoAccessibilityService connected")
         refreshTypingContext()
 
@@ -395,7 +395,7 @@ class EqhoAccessibilityService : AccessibilityService() {
         when (event.eventType) {
             AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
                 if (watchingVoiceNotes && event.packageName == WHATSAPP_PACKAGE) {
-                    hideVoiceNoteButtons()
+                    hideVoiceNotes()
                     lookForVoiceNotesIn(SCROLL_SETTLE_MS)
                 }
             }
@@ -427,7 +427,9 @@ class EqhoAccessibilityService : AccessibilityService() {
         pendingHideRunnable = null
         clearCachedNode()
         watchingVoiceNotes = false
-        hideVoiceNoteButtons()
+        hideVoiceNotes()
+        voiceNotes?.close()
+        voiceNotes = null
         spotter.shutdownNow()
         preferences?.close()
         activeInstance = null
@@ -540,7 +542,7 @@ class EqhoAccessibilityService : AccessibilityService() {
                 }
             }
         }
-        if (watch) lookForVoiceNotesIn(CONTENT_SETTLE_MS) else hideVoiceNoteButtons()
+        if (watch) lookForVoiceNotesIn(CONTENT_SETTLE_MS) else hideVoiceNotes()
     }
 
     private fun lookForVoiceNotesIn(delayMs: Long) {
@@ -548,10 +550,10 @@ class EqhoAccessibilityService : AccessibilityService() {
         mainHandler.postDelayed(spotVoiceNotes, delayMs)
     }
 
-    private fun hideVoiceNoteButtons() {
+    private fun hideVoiceNotes() {
         chatMoves++
         mainHandler.removeCallbacks(spotVoiceNotes)
-        voiceNoteButtons?.clear()
+        voiceNotes?.hide()
     }
 
     private fun spotVoiceNotes() {
@@ -561,11 +563,12 @@ class EqhoAccessibilityService : AccessibilityService() {
             val notes = runCatching {
                 rootInActiveWindow?.takeIf { it.packageName == WHATSAPP_PACKAGE }?.let(VoiceNoteSpotter::find)
             }.getOrNull().orEmpty()
-            mainHandler.post { if (watchingVoiceNotes && move == chatMoves) voiceNoteButtons?.show(notes) }
+            mainHandler.post { if (watchingVoiceNotes && move == chatMoves) voiceNotes?.show(notes) }
         }
     }
 
-    private fun openVoiceNote(note: VoiceNoteOnScreen) {
+    /** For everything that needs a choice or a word of explanation. */
+    private fun openVoiceNoteCard(note: VoiceNoteOnScreen) {
         runCatching { startActivity(VoiceNotesActivity.intent(this, note.lengthSeconds, note.minuteOfDay)) }
     }
 
