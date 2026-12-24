@@ -6,7 +6,7 @@ use crate::underbar::LocalRect;
 /// Height of the button, and its width while the mouse is elsewhere.
 pub const BADGE_SIZE: u32 = 40;
 /// Width of the button with its label, while the mouse is on it.
-pub const BADGE_OPEN_WIDTH: u32 = 128;
+pub const BADGE_OPEN_WIDTH: u32 = 112;
 /// Close enough to look like the last button of the chat.
 const BADGE_GAP: i32 = 4;
 
@@ -257,11 +257,11 @@ mod tests {
     fn the_button_sits_beside_the_message_on_the_free_side() {
         let own = place_badge(OWN, ROW, &[], 0, 1.0);
         assert_eq!(own, BadgePlace { rect: rect(1473, 894, 40, 40), grows_left: true });
-        assert_eq!(open_badge(own, 1.0), rect(1385, 894, 128, 40));
+        assert_eq!(open_badge(own, 1.0), rect(1401, 894, 112, 40));
 
         let received = place_badge(RECEIVED, rect(640, 500, 1270, 80), &[], 0, 1.0);
         assert_eq!(received, BadgePlace { rect: rect(1040, 514, 40, 40), grows_left: false });
-        assert_eq!(open_badge(received, 1.0), rect(1040, 514, 128, 40));
+        assert_eq!(open_badge(received, 1.0), rect(1040, 514, 112, 40));
     }
 
     #[test]

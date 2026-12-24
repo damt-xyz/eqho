@@ -9,7 +9,7 @@ use std::time::Instant;
 
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_RTLREADING,
+    DRAW_TEXT_FORMAT, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_RTLREADING,
     DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, DeleteObject, HFONT, HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorFromPoint,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -37,7 +37,7 @@ use crate::notes::{
 };
 use crate::pure::{OverlayRect, WorkArea};
 use crate::underbar::{LocalRect, Rgba, UnderbarTheme};
-use crate::win::{LayeredDib, TEXT_DETAIL, create_pixel_font_named, monitor_work_area};
+use crate::win::{LabelSide, LayeredDib, TEXT_DETAIL, create_pixel_font_named, monitor_work_area};
 
 const WM_COMMANDS: u32 = WM_APP + 1;
 const WM_MOUSELEAVE: u32 = 0x02A3;
@@ -304,31 +304,15 @@ impl State {
         } else {
             badge.place.rect
         };
-        let size = rect.height;
-        self.canvas.reset(rect.width, size);
-        self.canvas.fill_rounded_rect(
-            LocalRect::new(0, 0, rect.width, size),
-            size as f32 / 2.0,
-            if badge.hovered { theme.popup_bg } else { theme.bar_bg },
-            Some(theme.bar_border),
+        paint_badge(
+            &mut self.canvas,
+            &mut self.text_mask,
+            self.fonts.label,
+            &theme,
+            (rect.width, rect.height, badge.scale),
+            badge.hovered,
+            badge.place.grows_left,
         );
-        let label_width = rect.width - size;
-        // The icon stays next to the message, the label opens away from it.
-        let (icon_x, label_x) =
-            if badge.place.grows_left { (label_width as i32, scaled(18, badge.scale)) } else { (0, size as i32) };
-        let color = if badge.hovered { theme.accent_text } else { theme.text_primary };
-        let half = size as f32 / 2.0;
-        draw_wave(&mut self.canvas, icon_x as f32 + half, half, 1.35 * badge.scale, None, color);
-        if badge.hovered {
-            self.text_mask.draw_text_smooth(
-                &mut self.canvas,
-                "Transcribe",
-                LocalRect::new(label_x, 0, label_width.saturating_sub(scaled(14, badge.scale) as u32), size),
-                self.fonts.label,
-                theme.text_primary,
-                ONE_LINE | DT_LEFT,
-            );
-        }
         badge.dib.present(badge.hwnd, rect, &self.canvas.pixels, 255);
     }
 
@@ -410,14 +394,13 @@ impl State {
         );
         let working = card.content.kind() == NoteCardKind::Working;
         let time = card.since.elapsed();
-        draw_wave(
-            canvas,
-            (layout.title.x - scaled(20, scale)) as f32,
-            (layout.title.y + layout.subtitle.bottom()) as f32 / 2.0,
-            1.3 * scale,
-            working.then_some(time.as_secs_f32()),
-            theme.accent_text,
-        );
+        let icon_x = (layout.title.x - scaled(20, scale)) as f32;
+        let icon_y = (layout.title.y + layout.subtitle.bottom()) as f32 / 2.0;
+        if working {
+            draw_wave(canvas, icon_x, icon_y, 1.3 * scale, time.as_secs_f32(), theme.accent_text);
+        } else {
+            draw_text_icon(canvas, icon_x, icon_y, 22.0 * scale, theme.accent_text);
+        }
         let fonts = &self.fonts;
         for (line, rect, font, color) in [
             (card.content.title(&card.source, time.as_secs()), layout.title, fonts.title, theme.text_primary),
@@ -471,9 +454,10 @@ impl State {
                     &hide_label
                 }
             };
-            let (align, color) = if button == NoteCardButton::HideHere {
+            let (font, side, color) = if button == NoteCardButton::HideHere {
                 // Only text, as it is rarely needed.
-                (DT_RIGHT, if hovered { theme.text_primary } else { theme.text_muted })
+                let color = if hovered { theme.text_primary } else { theme.text_muted };
+                (fonts.subtitle, LabelSide::Right, color)
             } else {
                 canvas.fill_rounded_rect(
                     rect,
@@ -481,14 +465,9 @@ impl State {
                     if hovered { theme.chip_hover_bg } else { theme.chip_bg },
                     Some(theme.bar_border),
                 );
-                (DT_CENTER, theme.text_primary)
+                (fonts.label, LabelSide::Center, theme.text_primary)
             };
-            let (font, flags) = if button == NoteCardButton::HideHere {
-                (fonts.subtitle, ONE_LINE | align)
-            } else {
-                (fonts.label, ONE_LINE | align)
-            };
-            self.text_mask.draw_text_smooth(canvas, label, rect, font, color, flags);
+            self.text_mask.draw_label(canvas, label, rect, font, color, side);
         }
         self.card_dib.present(self.card_hwnd, card.rect, &canvas.pixels, 255);
     }
@@ -596,10 +575,71 @@ impl State {
     }
 }
 
-/// Eqho's sound wave: five bars, moving while `time` is given.
-fn draw_wave(canvas: &mut PremulCanvas, cx: f32, cy: f32, scale: f32, time: Option<f32>, color: Rgba) {
-    for (i, rest) in [0.35_f32, 0.7, 1.0, 0.6, 0.3].into_iter().enumerate() {
-        let level = time.map_or(rest, |t| 0.25 + 0.75 * ((t * 5.0 + i as f32 * 1.1).sin().abs()));
+/// The button beside a voice note, with its label while the mouse is on it.
+fn paint_badge(
+    canvas: &mut PremulCanvas,
+    mask: &mut LayeredDib,
+    font: HFONT,
+    theme: &UnderbarTheme,
+    (width, size, scale): (u32, u32, f32),
+    hovered: bool,
+    grows_left: bool,
+) {
+    let half = size as f32 / 2.0;
+    let background = if hovered { theme.popup_bg } else { theme.bar_bg };
+    canvas.reset(width, size);
+    let all = LocalRect::new(0, 0, width, size);
+    canvas.fill_rounded_rect(all, half, background, Some(theme.bar_border));
+    // The icon stays next to the message, the label opens away from it.
+    let label_width = width - size;
+    let icon_x = if grows_left { label_width } else { 0 };
+    draw_text_icon(canvas, icon_x as f32 + half, half, 23.0 * scale, theme.accent_text);
+    if hovered {
+        // The icon has enough empty room around it already.
+        let overlap = scaled(4, scale) as u32;
+        let (x, side) = if grows_left {
+            (0, LabelSide::Right)
+        } else {
+            ((size - overlap) as i32, LabelSide::Left)
+        };
+        let area = LocalRect::new(x, 0, label_width + overlap, size);
+        mask.draw_label(canvas, "Transcribe", area, font, theme.text_primary, side);
+    }
+}
+
+/// Phosphor's "article-ny-times" in bold (MIT), a large T with lines of text: the same icon as on
+/// Android. It only has straight strokes with round ends, so it is sharp in every size.
+fn draw_text_icon(canvas: &mut PremulCanvas, cx: f32, cy: f32, size: f32, color: Rgba) {
+    const STROKES: [[f32; 4]; 9] = [
+        [168.0, 92.0, 232.0, 92.0],
+        [168.0, 132.0, 232.0, 132.0],
+        [80.0, 172.0, 232.0, 172.0],
+        [80.0, 212.0, 232.0, 212.0],
+        [32.0, 56.0, 128.0, 56.0],
+        [32.0, 56.0, 32.0, 72.0],
+        [128.0, 56.0, 128.0, 72.0],
+        [80.0, 56.0, 80.0, 132.0],
+        [64.0, 132.0, 96.0, 132.0],
+    ];
+    let unit = size / 256.0;
+    // The middle of the drawing, which is not quite the middle of its 256 x 256 box.
+    let (mx, my) = (132.0, 134.0);
+    for [x0, y0, x1, y1] in STROKES {
+        canvas.stroke_segment(
+            cx + (x0 - mx) * unit,
+            cy + (y0 - my) * unit,
+            cx + (x1 - mx) * unit,
+            cy + (y1 - my) * unit,
+            24.0 * unit,
+            color,
+        );
+    }
+}
+
+/// Eqho's sound wave: five moving bars.
+fn draw_wave(canvas: &mut PremulCanvas, cx: f32, cy: f32, scale: f32, time: f32, color: Rgba) {
+    for i in 0..5 {
+        let level = 0.25 + 0.75 * (time * 5.0 + i as f32 * 1.1).sin().abs();
         let half = 5.5 * scale * level;
         let x = cx + (i as f32 - 2.0) * 3.2 * scale;
         canvas.stroke_segment(x, cy - half, x, cy + half, 1.7 * scale, color);
@@ -756,5 +796,62 @@ impl LayeredDib {
         let mut rect = RECT { left: 0, top: 0, right: width as i32 * TEXT_DETAIL, bottom: 0 };
         self.measure(text, &mut rect, font, flags);
         (rect.bottom + TEXT_DETAIL - 1) as u32 / TEXT_DETAIL as u32
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::note_layout::{BADGE_OPEN_WIDTH, BADGE_SIZE};
+
+    /// The box around everything in this color between the columns `from` and `to`.
+    fn drawn(canvas: &PremulCanvas, from: u32, to: u32, color: impl Fn(&[u8]) -> bool) -> [u32; 4] {
+        let mut found = [u32::MAX, u32::MAX, 0, 0];
+        for y in 0..canvas.height {
+            for x in from..to {
+                let i = ((y * canvas.width + x) * 4) as usize;
+                if color(&canvas.pixels[i..i + 4]) {
+                    let [l, t, r, b] = found;
+                    found = [l.min(x), t.min(y), r.max(x + 1), b.max(y + 1)];
+                }
+            }
+        }
+        found
+    }
+
+    #[test]
+    fn the_label_stands_close_to_the_icon_and_in_the_middle() {
+        let dump = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(std::path::PathBuf::from);
+        for (scale, grows_left, dark) in
+            [(1.0, true, true), (1.0, false, false), (1.25, true, false), (1.5, true, true), (2.0, false, true)]
+        {
+            let theme = UnderbarTheme::for_theme(dark);
+            let size = scaled(BADGE_SIZE as i32, scale) as u32;
+            let width = scaled(BADGE_OPEN_WIDTH as i32, scale) as u32;
+            let fonts = Fonts::new(scale, DEFAULT_FONT, DEFAULT_FONT);
+            let mut mask = LayeredDib::new();
+            let mut canvas = PremulCanvas::new(width, size);
+            paint_badge(&mut canvas, &mut mask, fonts.label, &theme, (width, size, scale), true, grows_left);
+            if let Some(dir) = &dump {
+                let name = format!("badge-{scale}-{}-{}.raw", if dark { "dark" } else { "light" }, width);
+                let _ = std::fs::write(dir.join(name), &canvas.pixels);
+            }
+            // Blue is the icon, the label has the text color. Pixels are blue, green, red, alpha.
+            let blue = |p: &[u8]| i32::from(p[0]) - i32::from(p[2]) > 90;
+            let ink = |p: &[u8]| if dark { p.iter().all(|&v| v > 150) } else { p[3] > 200 && p[..3].iter().all(|&v| v < 110) };
+            let edge = scaled(4, scale) as u32;
+            let icon = drawn(&canvas, 0, width, blue);
+            let (from, to) = if grows_left { (edge, icon[0]) } else { (icon[2], width - edge) };
+            let label = drawn(&canvas, from, to, ink);
+            let gap = if grows_left { icon[0] - label[2] } else { label[0] - icon[2] } as f32 / scale;
+            let outside = if grows_left { label[0] } else { width - label[2] } as f32 / scale;
+            println!("scale {scale}: icon {icon:?}, label {label:?}, gap {gap}, outside {outside}");
+            assert!((4.0..=7.5).contains(&gap), "gap to the icon {gap}");
+            assert!((11.0..=17.0).contains(&outside), "room outside {outside}");
+            for drawn in [icon, label] {
+                let off = (drawn[1] + drawn[3]) as f32 / 2.0 - size as f32 / 2.0;
+                assert!(off.abs() <= scale, "{off} pixels off the middle at {scale}");
+            }
+        }
     }
 }
