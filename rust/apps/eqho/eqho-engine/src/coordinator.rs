@@ -3052,11 +3052,9 @@ mod tests {
         assert!(!coord.is_running());
         assert_eq!(*lock_unpoisoned(&platform.volume), 0.8);
         assert_eq!(coord.last_dictation().as_deref(), Some("First phrase"));
-        assert!(
-            lock_unpoisoned(&ui.notifications)
-                .iter()
-                .any(|m| m.contains("Transcription failed"))
-        );
+        assert!(wait_for_condition(Duration::from_secs(5), || {
+            lock_unpoisoned(&ui.notifications).iter().any(|m| m.contains("Transcription failed"))
+        }));
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -3088,9 +3086,10 @@ mod tests {
         wait_until_not_finishing(&coord);
 
         assert!(!coord.is_finishing(), "stays on \"still writing\" until Eqho is restarted");
-        assert!(
+        // The session ends first, the message follows a moment later.
+        assert!(wait_for_condition(Duration::from_secs(5), || {
             lock_unpoisoned(&ui.notifications).iter().any(|m| m.contains("Transcription failed"))
-        );
+        }));
         coord.activate();
         assert!(coord.is_running());
         coord.deactivate();
