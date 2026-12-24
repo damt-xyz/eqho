@@ -1502,9 +1502,8 @@ impl CoordinatorInner {
             st.active_session = 0;
             st.finishing_session = 0;
             st.running = false;
-            if sid.is_none() {
-                st.finishing = false;
-            }
+            // Also when the last words fail: `finish_dictation` leaves an ended session alone.
+            st.finishing = false;
             st.live_committed.clear();
             st.live_original_committed.clear();
             st.wrong_lang_active = false;
@@ -2962,6 +2961,44 @@ mod tests {
                 .iter()
                 .any(|m| m.contains("Transcription failed"))
         );
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_error_while_writing_the_last_words_does_not_block_the_next_dictation() {
+        let dir = temp_dir("finish_err");
+        let platform = Arc::new(FakePlatform::new(WindowHandle(7)));
+        let ui = Arc::new(RecordingUi::new());
+        let mut speech = FakeSpeech::with_responses(vec![Err(ModelHostError::TranscribeFailed(
+            "boom".into(),
+        ))]);
+        // Still busy with the last words when the user stops.
+        speech.delay = Duration::from_millis(200);
+        let coord = DictationCoordinator::new(
+            Settings::default(),
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
+        );
+
+        coord.activate();
+        thread::sleep(Duration::from_millis(40));
+        feed_speech_then_silence(&platform, 2, 3);
+        thread::sleep(Duration::from_millis(80));
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        assert!(!coord.is_finishing(), "stays on \"still writing\" until Eqho is restarted");
+        assert!(
+            lock_unpoisoned(&ui.notifications).iter().any(|m| m.contains("Transcription failed"))
+        );
+        coord.activate();
+        assert!(coord.is_running());
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
 
         let _ = fs::remove_dir_all(&dir);
     }
