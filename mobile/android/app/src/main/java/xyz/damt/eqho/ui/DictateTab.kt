@@ -6,16 +6,21 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +32,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -47,18 +55,24 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -71,6 +85,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import xyz.damt.eqho.data.DictationAmount
 import xyz.damt.eqho.data.DictationStats
 import xyz.damt.eqho.data.DictationTriggerMode
 import xyz.damt.eqho.data.EqhoSettings
@@ -233,6 +248,7 @@ fun DictateTab(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .imePadding()
             .verticalScroll(rememberScrollState())
             .padding(start = 16.dp, end = 16.dp, top = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -257,90 +273,42 @@ fun DictateTab(
             )
         }
 
-        // 2. SCRATCHPAD (dimmed and read-only until setup is done)
-        DictateCard(
-            title = "Scratchpad",
-            dimmed = setupIncomplete,
-            trailing = {
-                HeaderLink(
-                    text = "Clear",
-                    color = colors.accentLine,
-                    onClick = {
-                        scratchpadState.value = TextFieldValue("")
-                        InAppScratchpadBridge.unregister(scratchpadBridgeToken)
-                        focusManager.clearFocus()
-                    }
-                )
-            }
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 78.dp)
-                ) {
-                    if (scratchpadState.value.text.isEmpty()) {
-                        Text(
-                            text = if (setupIncomplete) "Available after setup." else "Tap to test dictation…",
-                            color = colors.textSubtle,
-                            fontSize = 14.sp
-                        )
-                    }
-                    BasicTextField(
-                        value = scratchpadState.value,
-                        onValueChange = { scratchpadState.value = it },
-                        enabled = !setupIncomplete,
-                        textStyle = EqhoTextStyles.Base.copy(
-                            color = colors.text,
-                            fontSize = 14.sp,
-                            lineHeight = 20.sp
-                        ),
-                        cursorBrush = SolidColor(colors.accentLine),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 78.dp)
-                            .onFocusChanged { focusState ->
-                                val focused = focusState.isFocused
-                                scratchpadFocused = focused
-                                if (!focused) {
-                                    InAppScratchpadBridge.unregister(scratchpadBridgeToken)
-                                }
-                            }
-                    )
+        // 2. USAGE (from the first dictation on; it opens "Your numbers")
+        if (dictationStats.allTime != DictationAmount()) {
+            UsageCard(
+                style = settings.usageCardStyle,
+                stats = dictationStats,
+                onClick = {
+                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                    onNavigateToTab(DashboardTab.NUMBERS)
                 }
-                if (scratchpadState.value.text.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        EqhoSecondaryButton(
-                            text = if (copiedFeedback) "Copied" else "Copy",
-                            compact = true,
-                            onClick = {
-                                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                                clipboard?.setPrimaryClip(
-                                    ClipData.newPlainText("Eqho Scratchpad", scratchpadState.value.text)
-                                )
-                                copiedFeedback = true
-                            },
-                            leadingIcon = {
-                                if (copiedFeedback) {
-                                    EqhoCheckIcon(tint = colors.accentLine, size = 13.dp)
-                                } else {
-                                    EqhoCopyIcon(tint = colors.textMuted, size = 13.dp)
-                                }
-                            }
-                        )
-                    }
-                }
-            }
+            )
         }
 
-        // 3. SPEECH (no section header; compact value chips at the right)
+        // 3. SCRATCHPAD (one line until it is used; dimmed and read-only until setup is done)
+        Scratchpad(
+            value = scratchpadState.value,
+            onValueChange = { scratchpadState.value = it },
+            enabled = !setupIncomplete,
+            focused = scratchpadFocused,
+            onFocusChanged = { focused ->
+                scratchpadFocused = focused
+                if (!focused) InAppScratchpadBridge.unregister(scratchpadBridgeToken)
+            },
+            copied = copiedFeedback,
+            onCopy = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                clipboard?.setPrimaryClip(ClipData.newPlainText("Eqho Scratchpad", scratchpadState.value.text))
+                copiedFeedback = true
+            },
+            onClear = {
+                scratchpadState.value = TextFieldValue("")
+                InAppScratchpadBridge.unregister(scratchpadBridgeToken)
+                focusManager.clearFocus()
+            }
+        )
+
+        // 4. SPEECH (no section header; compact value chips at the right)
         DictateCard(title = null) {
             Column(modifier = Modifier.fillMaxWidth()) {
                 DictateRow(
@@ -450,7 +418,7 @@ fun DictateTab(
             }
         }
 
-        // 4. FLOATING BUTTON
+        // 5. FLOATING BUTTON
         // While the explanation box is open the header is hidden (it would repeat
         // the first row's title); once dismissed, the header row holds "How it works".
         DictateCard(
@@ -565,7 +533,7 @@ fun DictateTab(
             }
         }
 
-        // 5. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
+        // 6. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
         if (!isPro) {
             val allowanceShape = RoundedCornerShape(12.dp)
             Surface(
@@ -583,9 +551,6 @@ fun DictateTab(
                 )
             }
         }
-
-        // 6. STATS (for everyone; the last card once Unlimited is unlocked)
-        DictationStatsCard(dictationStats)
 
         // Scroll clearance so content glides behind and scrolls clear above the floating nav pill
         Spacer(modifier = Modifier.navigationBarsPadding().height(92.dp))
@@ -1125,6 +1090,110 @@ private fun FloatingButtonHintBox(
     }
 }
 
+/**
+ * A place to try dictation. One slim line while it is empty; it grows with the text up to
+ * [SCRATCHPAD_LINES] lines and scrolls from there. Clear and Copy come with the text.
+ */
+@Composable
+private fun Scratchpad(
+    value: TextFieldValue,
+    onValueChange: (TextFieldValue) -> Unit,
+    enabled: Boolean,
+    focused: Boolean,
+    onFocusChanged: (Boolean) -> Unit,
+    copied: Boolean,
+    onCopy: () -> Unit,
+    onClear: () -> Unit
+) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(12.dp)
+    val field = remember { FocusRequester() }
+    val textStyle = EqhoTextStyles.Base.copy(color = colors.text, fontSize = 14.sp, lineHeight = 20.sp)
+    val maxHeight = with(LocalDensity.current) { (20.sp * SCRATCHPAD_LINES).toDp() }
+    // Clear and Copy stay above the keyboard, also while the text grows.
+    val inView = remember { BringIntoViewRequester() }
+    var height by remember { mutableIntStateOf(0) }
+    val keyboardHeight = WindowInsets.ime.getBottom(LocalDensity.current)
+    LaunchedEffect(focused, height, keyboardHeight) { if (focused) inView.bringIntoView() }
+    Surface(
+        modifier = Modifier
+            .bringIntoViewRequester(inView)
+            .onSizeChanged { height = it.height }
+            .fillMaxWidth()
+            .alpha(if (enabled) 1f else 0.5f)
+            .border(0.8.dp, if (focused) colors.accentLine else colors.borderSubtle, shape),
+        shape = shape,
+        color = colors.surface
+    ) {
+        Column(modifier = Modifier.animateContentSize()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .pointerInput(enabled) { if (enabled) detectTapGestures { field.requestFocus() } }
+                    .padding(horizontal = 14.dp, vertical = 13.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                EqhoMicIcon(tint = colors.accentLine, size = 20.dp, modifier = Modifier.size(20.dp))
+                Box(modifier = Modifier.weight(1f)) {
+                    val hint = when {
+                        !enabled -> "Available after setup."
+                        focused -> "Speak or type"
+                        else -> "Try dictation here"
+                    }
+                    if (value.text.isEmpty()) {
+                        Text(
+                            text = hint,
+                            color = if (focused) colors.textSubtle else colors.textMuted,
+                            fontSize = 14.sp,
+                            lineHeight = 20.sp,
+                            modifier = Modifier.clearAndSetSemantics {}
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        enabled = enabled,
+                        textStyle = textStyle,
+                        cursorBrush = SolidColor(colors.accentLine),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = maxHeight)
+                            .focusRequester(field)
+                            .onFocusChanged { onFocusChanged(it.isFocused) }
+                            .semantics { if (value.text.isEmpty()) contentDescription = hint }
+                    )
+                }
+            }
+            if (value.text.isNotEmpty()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 14.dp, end = 14.dp, bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HeaderLink(text = "Clear", color = colors.textMuted, onClick = onClear)
+                    EqhoSecondaryButton(
+                        text = if (copied) "Copied" else "Copy",
+                        compact = true,
+                        onClick = onCopy,
+                        leadingIcon = {
+                            if (copied) {
+                                EqhoCheckIcon(tint = colors.accentLine, size = 13.dp)
+                            } else {
+                                EqhoCopyIcon(tint = colors.textMuted, size = 13.dp)
+                            }
+                        }
+                    )
+                }
+            }
+        }
+    }
+}
+
+private const val SCRATCHPAD_LINES = 4
+
 /** Small text link in a card header: 48 dp tall touch target, compact visual. */
 @Composable
 private fun HeaderLink(
@@ -1153,17 +1222,17 @@ private fun HeaderLink(
  * chip take the width its text needs (model names are never truncated).
  */
 @Composable
-private fun ValueChip(text: String, maxWidth: Dp? = 180.dp) {
+internal fun ValueChip(text: String, maxWidth: Dp? = 180.dp) {
     val colors = LocalEqhoColors.current
     val shape = RoundedCornerShape(8.dp)
     Row(
         modifier = Modifier
             .then(if (maxWidth != null) Modifier.widthIn(max = maxWidth) else Modifier)
-            .height(32.dp)
+            .heightIn(min = 32.dp)
             .clip(shape)
             .background(colors.surfaceTertiary)
             .border(0.8.dp, colors.borderSubtle, shape)
-            .padding(start = 10.dp, end = 8.dp),
+            .padding(start = 10.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {

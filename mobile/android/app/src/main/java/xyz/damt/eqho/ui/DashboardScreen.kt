@@ -72,7 +72,10 @@ enum class DashboardTab(val label: String) {
     MODELS("Language"),
     TRANSCRIBE("Audio"),
     HISTORY("History"),
-    SETTINGS("Settings")
+    SETTINGS("Settings"),
+
+    /** The details behind the usage card on the Dictate tab. */
+    NUMBERS("Your numbers")
 }
 
 private val PrimaryDesktopTabs = listOf(
@@ -122,6 +125,7 @@ fun DashboardScreen(
     var showUpgradeDialog by rememberSaveable { mutableStateOf(false) }
 
     val isSettingsOpen = activeTab == DashboardTab.SETTINGS
+    val isFullScreen = isSettingsOpen || activeTab == DashboardTab.NUMBERS
 
     // Header status: derived from the real app state (mic permission, installed
     // models, download states, audio-file transcription). No in-app dictation
@@ -244,7 +248,7 @@ fun DashboardScreen(
     }
 
     fun selectTab(target: DashboardTab) {
-        if (target != DashboardTab.SETTINGS) {
+        if (target in PrimaryDesktopTabs) {
             lastPrimaryTab = target
         }
         activeTab = target
@@ -284,11 +288,11 @@ fun DashboardScreen(
         containerColor = colors.canvas,
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         topBar = {
-            // Settings is its own full screen (EQ-G2): the pinned header inside
+            // Settings and Your numbers are full screens of their own (EQ-G2): the pinned header inside
             // SettingsTab draws the opaque canvas background and status-bar clearance
             // itself, so it gets no top bar at all and nothing may ever be drawn
             // under the status bar.
-            if (!isSettingsOpen) {
+            if (!isFullScreen) {
                 // Redesigned header: wordmark + status dot, theme & settings circle buttons,
                 // and ONE 2 dp full-width gradient line (spec section 1), shared by every tab.
                 Column(
@@ -403,6 +407,13 @@ fun DashboardScreen(
                     historyTrashDays = settings.historyTrashDays
                 )
 
+                DashboardTab.NUMBERS -> YourNumbersScreen(
+                    stats = dictationStats,
+                    cardStyle = settings.usageCardStyle,
+                    onCardStyle = { style -> onUpdateSettings { it.copy(usageCardStyle = style) } },
+                    onClose = { selectTab(DashboardTab.DICTATE) }
+                )
+
                 DashboardTab.SETTINGS -> SettingsTab(
                     settings = settings,
                     weeklyQuota = weeklyQuota,
@@ -426,7 +437,7 @@ fun DashboardScreen(
 
             // Truly floating Desktop 4-tab capsule pill nav bar (General | Models | Audio | History);
             // hidden while the Settings full screen is open.
-            if (!isSettingsOpen) {
+            if (!isFullScreen) {
                 val outerShape = RoundedCornerShape(28.dp)
                 val innerShape = RoundedCornerShape(23.dp)
                 // No shadow: a tone of its own and a clear outline set the bar apart from cards.
@@ -490,7 +501,7 @@ fun DashboardScreen(
                                             EqhoWaveformIcon(tint = Color.White, size = 15.dp)
                                         DashboardTab.HISTORY ->
                                             EqhoHistoryClockIcon(tint = Color.White, size = 15.dp)
-                                        DashboardTab.SETTINGS -> Unit
+                                        DashboardTab.SETTINGS, DashboardTab.NUMBERS -> Unit
                                     }
                                 }
                                 Text(

@@ -183,7 +183,7 @@ fun SettingsTab(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    SettingsBackButton(onClick = onClose)
+                    RoundBackButton(onClick = onClose)
                     Text(
                         text = "Settings",
                         color = colors.text,
@@ -369,7 +369,7 @@ private fun SettingsListCard(onOpen: (SettingsSection) -> Unit) {
 
 /** Round 38 dp back button (approved settings header `.bk`, 1 dp border) in a 48 dp touch target. */
 @Composable
-private fun SettingsBackButton(onClick: () -> Unit) {
+internal fun RoundBackButton(onClick: () -> Unit) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
@@ -417,7 +417,7 @@ private fun SettingsSectionHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        SettingsBackButton(onClick = onBack)
+        RoundBackButton(onClick = onBack)
         SettingsMenuPill(
             selected = selected,
             onSelect = onSelect,

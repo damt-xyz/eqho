@@ -54,6 +54,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.MainActivity
@@ -378,6 +381,16 @@ class EqhoOverlayService : Service(),
             }
         }
 
+        // The notification says so while the microphone is on.
+        serviceScope.launch {
+            dictationController.uiState.map { it is DictationUiState.Listening }.distinctUntilChanged().drop(1).collect { listening ->
+                if (foregroundStarted) {
+                    getSystemService(NotificationManager::class.java)
+                        ?.notify(NOTIFICATION_ID, buildForegroundNotification(listening))
+                }
+            }
+        }
+
         // Strict keyboard-only floating button visibility:
         // Idle BUBBLE is shown ONLY when Accessibility confirms the soft keyboard is actively open.
         serviceScope.launch {
@@ -548,7 +561,7 @@ class EqhoOverlayService : Service(),
         }
     }
 
-    private fun buildForegroundNotification(): Notification {
+    private fun buildForegroundNotification(listening: Boolean = false): Notification {
         val openAppIntent = Intent(this, MainActivity::class.java).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
         }
@@ -572,7 +585,7 @@ class EqhoOverlayService : Service(),
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_eqho_mic_tile)
             .setContentTitle("Eqho Floating Dictation")
-            .setContentText("Tap floating bubble over any app to dictate offline")
+            .setContentText(if (listening) "Listening" else "Tap the floating button in any app to dictate")
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)

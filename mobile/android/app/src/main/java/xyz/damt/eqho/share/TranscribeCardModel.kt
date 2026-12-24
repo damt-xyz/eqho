@@ -18,6 +18,7 @@ import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.analytics.AnalyticsConfig
 import xyz.damt.eqho.analytics.EqhoAnalyticsClient
 import xyz.damt.eqho.audio.AudioFileTranscriber
+import xyz.damt.eqho.data.DictationStatsStore
 import xyz.damt.eqho.data.EqhoHistoryRepositoryFactory
 import xyz.damt.eqho.data.EqhoPreferencesStore
 import xyz.damt.eqho.data.HistoryEntry
@@ -211,6 +212,7 @@ internal class TranscribeCardModel(app: Application) : AndroidViewModel(app) {
             }
             transcriber.state.transformWhile { emit(it); it.isTranscribing }.collect { now ->
                 val saved = now.lastCompletedId?.let { id -> transcriber.archive.value.firstOrNull { it.id == id } }
+                if (saved != null && !now.isTranscribing) DictationStatsStore.get(app).recordVoiceNote()
                 val note = when {
                     now.isTranscribing -> SharedNote(text = now.partialText)
                     saved != null -> finishedNote(saved, languages)

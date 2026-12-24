@@ -16,6 +16,9 @@ enum class ThemeMode {
     LIGHT
 }
 
+/** How the last seven days look on the Dictate tab. Saved by name. */
+enum class UsageCardStyle { NUMBER, WEEK, COMPARE, BLUE, LINE }
+
 enum class DictationTriggerMode {
     TAP,
     HOLD
@@ -53,6 +56,7 @@ data class EqhoSettings(
     val floatingBubbleOnlyWhenTyping: Boolean = true,
     val dictatePillHintDismissed: Boolean = false,
     val setupReminderClosed: Boolean = false,
+    val usageCardStyle: UsageCardStyle = UsageCardStyle.NUMBER,
     val analyticsEnabled: Boolean = false,
     val analyticsDistinctId: String = ""
 ) {
@@ -147,6 +151,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_FLOATING_PILL_ENABLED = "floating_pill_enabled"
         private const val KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING = "floating_bubble_only_when_typing"
+        private const val KEY_USAGE_CARD_STYLE = "usage_card_style"
         private const val KEY_DICTATE_PILL_HINT_DISMISSED = "dictate_pill_hint_dismissed"
         private const val KEY_SETUP_REMINDER_CLOSED = "setup_reminder_closed"
         private const val KEY_ANALYTICS_ENABLED = "analytics_enabled"
@@ -218,6 +223,8 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         val floatingBubbleOnlyWhenTyping = prefs.getBoolean(KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING, true)
         val dictatePillHintDismissed = prefs.getBoolean(KEY_DICTATE_PILL_HINT_DISMISSED, false)
         val setupReminderClosed = prefs.getBoolean(KEY_SETUP_REMINDER_CLOSED, false)
+        val usageCardStyle = prefs.getString(KEY_USAGE_CARD_STYLE, null)
+            .let { saved -> UsageCardStyle.entries.firstOrNull { it.name == saved } ?: UsageCardStyle.NUMBER }
         val analyticsEnabled = prefs.getBoolean(KEY_ANALYTICS_ENABLED, false)
         val analyticsDistinctId = if (analyticsEnabled) {
             prefs.getString(KEY_ANALYTICS_DISTINCT_ID, "").orEmpty()
@@ -255,6 +262,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             floatingBubbleOnlyWhenTyping = floatingBubbleOnlyWhenTyping,
             dictatePillHintDismissed = dictatePillHintDismissed,
             setupReminderClosed = setupReminderClosed,
+            usageCardStyle = usageCardStyle,
             analyticsEnabled = analyticsEnabled,
             analyticsDistinctId = analyticsDistinctId
         )
@@ -325,6 +333,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             putBoolean(KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING, sanitized.floatingBubbleOnlyWhenTyping)
             putBoolean(KEY_DICTATE_PILL_HINT_DISMISSED, sanitized.dictatePillHintDismissed)
             putBoolean(KEY_SETUP_REMINDER_CLOSED, sanitized.setupReminderClosed)
+            putString(KEY_USAGE_CARD_STYLE, sanitized.usageCardStyle.name)
             putBoolean(KEY_ANALYTICS_ENABLED, sanitized.analyticsEnabled)
             putString(KEY_ANALYTICS_DISTINCT_ID, sanitized.analyticsDistinctId)
             apply()

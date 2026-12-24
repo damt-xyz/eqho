@@ -33,7 +33,9 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.AccessibilityDisclosureDialog
 import xyz.damt.eqho.ui.EqhoSecondaryButton
 import xyz.damt.eqho.ui.EqhoSwitchControl
+import xyz.damt.eqho.ui.canDrawOverlays
 import xyz.damt.eqho.ui.openAccessibilitySettings
+import xyz.damt.eqho.ui.openOverlayPermissionSettings
 
 internal fun isWhatsAppInstalled(context: Context): Boolean =
     runCatching { context.packageManager.getPackageInfo(WHATSAPP_PACKAGE, 0) }.isSuccess
@@ -46,9 +48,11 @@ internal fun WhatsAppCard(modifier: Modifier = Modifier) {
     var connected by remember { mutableStateOf(VoiceNotesFolder.connectedFolder(context) != null) }
     var askForFolder by remember { mutableStateOf(false) }
     var askForAutoInsert by remember { mutableStateOf(false) }
+    var mayShowOverApps by remember { mutableStateOf(canDrawOverlays(context)) }
     val autoInsertOn by EqhoAccessibilityService.isServiceConnected.collectAsState()
     LifecycleResumeEffect(Unit) {
         connected = VoiceNotesFolder.connectedFolder(context) != null
+        mayShowOverApps = canDrawOverlays(context)
         onPauseOrDispose { }
     }
     val folderScreen = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { folder ->
@@ -93,7 +97,10 @@ internal fun WhatsAppCard(modifier: Modifier = Modifier) {
                     }
                 )
             }
-            if (connected && !autoInsertOn) {
+            // One missing step at a time, so the switch is never on without a reason for the missing button.
+            if (connected && !mayShowOverApps) {
+                EqhoSecondaryButton(text = "Allow it over other apps", onClick = { openOverlayPermissionSettings(context) })
+            } else if (connected && !autoInsertOn) {
                 EqhoSecondaryButton(text = "Turn on Auto-Insert to see it", onClick = { askForAutoInsert = true })
             }
         }

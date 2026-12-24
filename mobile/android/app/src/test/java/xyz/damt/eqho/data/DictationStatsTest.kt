@@ -1,10 +1,11 @@
 package xyz.damt.eqho.data
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
-import xyz.damt.eqho.ui.allTimeText
 import xyz.damt.eqho.ui.formatStatsTime
 import xyz.damt.eqho.ui.formatStatsWords
+import java.time.LocalDate
 
 class DictationStatsTest {
     private val minute = 60_000L
@@ -17,7 +18,50 @@ class DictationStatsTest {
         assertEquals(DictationAmount(6 * minute, 600), counts.stats(111).lastSevenDays)
         assertEquals(DictationAmount(), counts.stats(117).lastSevenDays)
         assertEquals("nothing is lost overall", DictationAmount(11 * minute, 1_100), counts.stats(200).allTime)
-        assertEquals("old days are not kept", 7, counts.days.size)
+        assertEquals("every day is kept", 11, counts.days.size)
+    }
+
+    @Test
+    fun everyPeriodEndsTodayAndAddsUpItsDays() {
+        val today = LocalDate.of(2026, 12, 24).toEpochDay()
+        var counts = DictationCounts()
+        for (day in today - 399..today) counts = counts.add(DictationAmount(minute, 10), day)
+        val stats = counts.stats(today)
+        val expected = mapOf(
+            StatsPeriod.WEEK to (7 to 7L),
+            StatsPeriod.MONTH to (30 to 30L),
+            StatsPeriod.QUARTER to (13 to 91L),
+            // January to 24 December 2026
+            StatsPeriod.YEAR to (12 to 358L)
+        )
+        for ((period, size) in expected) {
+            val bars = stats.bars(period)
+            assertEquals("$period bars", size.first, bars.size)
+            assertEquals("$period ends today", today, bars.last().lastDay)
+            assertEquals("$period total", DictationAmount(size.second * minute, size.second * 10), stats.total(period))
+            bars.zipWithNext { a, b -> assertEquals("$period has no gap or overlap", a.lastDay + 1, b.firstDay) }
+        }
+    }
+
+    @Test
+    fun aYearIsCutIntoCalendarMonths() {
+        val today = LocalDate.of(2027, 2, 10).toEpochDay()
+        val counts = DictationCounts()
+            .add(DictationAmount(minute, 1), LocalDate.of(2026, 2, 28).toEpochDay())
+            .add(DictationAmount(minute, 2), LocalDate.of(2026, 3, 1).toEpochDay())
+            .add(DictationAmount(minute, 4), LocalDate.of(2027, 1, 31).toEpochDay())
+            .add(DictationAmount(minute, 8), today)
+        val bars = counts.stats(today).bars(StatsPeriod.YEAR)
+        assertEquals(listOf(2L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 0L, 4L, 8L), bars.map { it.amount.words })
+    }
+
+    @Test
+    fun olderUseWithoutDaysIsPointedOut() {
+        val old = DictationCounts(allTime = DictationAmount(9 * minute, 900), days = mapOf(50L to DictationAmount(minute, 100)))
+        assertEquals(50L, old.stats(52).daysKnownSince)
+        assertEquals(50L, old.add(DictationAmount(minute, 5), 52).stats(52).daysKnownSince)
+        assertNull(DictationCounts().add(DictationAmount(minute, 5), 52).stats(52).daysKnownSince)
+        assertNull(DictationStats().daysKnownSince)
     }
 
     @Test
@@ -65,9 +109,8 @@ class DictationStatsTest {
         assertEquals("1 h", formatStatsTime(59 * minute + 40_000))
         assertEquals("1 h 5 min", formatStatsTime(65 * minute))
         assertEquals("9 h 59 min", formatStatsTime(599 * minute))
-        assertEquals("13 h", formatStatsTime(750 * minute))
+        assertEquals("12 h 30 min", formatStatsTime(750 * minute))
+        assertEquals("101 h", formatStatsTime(100 * 60 * minute + 40 * minute))
         assertEquals("24,310", formatStatsWords(24_310))
-        assertEquals("All time: 2 h, 1,200 words", allTimeText(DictationAmount(120 * minute, 1_200)))
-        assertEquals("All time: 1 min, 1 word", allTimeText(DictationAmount(900, 1)))
     }
 }
