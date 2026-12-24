@@ -498,6 +498,11 @@ fun DashboardScreen(
                                     isLast -> 18.dp
                                     else -> 12.dp
                                 } - spare
+                                // Microphone and waveform leave air at their sides, so they stand closer.
+                                val iconGap = when (tab) {
+                                    DashboardTab.DICTATE, DashboardTab.TRANSCRIBE -> 3.dp
+                                    else -> 4.dp
+                                }
                                 Row(
                                     modifier = Modifier
                                         .height(46.dp)
@@ -509,7 +514,7 @@ fun DashboardScreen(
                                         }
                                         .padding(start = startPad, end = endPad),
                                     verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(iconGap)
                                 ) {
                                     if (isSelected) {
                                         when (tab) {

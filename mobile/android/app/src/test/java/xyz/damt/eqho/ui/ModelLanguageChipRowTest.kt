@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -83,5 +84,12 @@ class ModelLanguageChipRowTest {
                 availableWidthPx = spacing
             )
         )
+    }
+
+    @Test
+    fun bothChipsAreEquallyWideUnlessOneNeedsMore() {
+        assertEquals(147, languageChipWidth(100, 90, 6, 300))
+        assertEquals(180, languageChipWidth(100, 180, 6, 300))
+        assertEquals(94, languageChipWidth(200, 90, 6, 300))
     }
 }

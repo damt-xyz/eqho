@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,6 +45,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
@@ -122,23 +126,23 @@ data class EqhoColors(
     val info: Color
 )
 
-// Exact Desktop Eqho dark palette from rust/apps/eqho/theme/generated/theme.slint
+// The desktop dark palette without its blue tint, which looked purple on phone screens (2026-12-24).
 val DarkEqhoColors = EqhoColors(
     isDark = true,
-    canvas = Color(0xFF121215),
-    surface = Color(0xFF17171B),
-    surfaceTertiary = Color(0xFF202026),
-    border = Color(0xFF303039),
-    borderSubtle = Color(0xFF26262E),
-    accentFill = Color(0xFF1A489B),
+    canvas = Color(0xFF121212),
+    surface = Color(0xFF171717),
+    surfaceTertiary = Color(0xFF212121),
+    border = Color(0xFF313131),
+    borderSubtle = Color(0xFF272727),
+    accentFill = Color(0xFF0078D4),
     accentLine = Color(0xFF58A6FF),
     logo = Color(0xFF3DB2FF),
-    navBar = Color(0xFF1E2028),
-    navBorder = Color(0xFF393C48),
-    navSelected = Color(0xFF34373F),
+    navBar = Color(0xFF202020),
+    navBorder = Color(0xFF3C3C3C),
+    navSelected = Color(0xFF373737),
     text = Color(0xFFF5F6F8),
-    textMuted = Color(0xFFA1A1AA),
-    textSubtle = Color(0xFF85858F),
+    textMuted = Color(0xFFA3A3A3),
+    textSubtle = Color(0xFF888888),
     success = Color(0xFF3FB950),
     warning = Color(0xFFD29922),
     error = Color(0xFFF85149),
@@ -153,7 +157,7 @@ val LightEqhoColors = EqhoColors(
     surfaceTertiary = Color(0xFFECEDF0),
     border = Color(0xFFD4D6DC),
     borderSubtle = Color(0xFFE4E6EA),
-    accentFill = Color(0xFF0969DA),
+    accentFill = Color(0xFF0078D4),
     accentLine = Color(0xFF0969DA),
     logo = Color(0xFF0078D4),
     navBar = Color(0xFFECEDF0),
@@ -167,6 +171,9 @@ val LightEqhoColors = EqhoColors(
     error = Color(0xFFCF222E),
     info = Color(0xFF0969DA)
 )
+
+/** The one gradient of the app, for progress bars and sliders: from the light logo blue to the dark one, in both modes. */
+val EqhoBlueGradient = Brush.horizontalGradient(listOf(LightEqhoColors.logo, DarkEqhoColors.logo))
 
 val LocalEqhoColors = staticCompositionLocalOf { DarkEqhoColors }
 
@@ -373,7 +380,7 @@ fun EqhoStatusPill(
 /**
  * Compact segmented control (android redesign spec): a 40 dp frame around 34 dp pills, so the
  * gap is 3 dp on every side. The touch area stays 48 dp tall.
- * The selected segment is filled `accentFill` with white text.
+ * The selected segment is neutral, like the open tab in the tab bar.
  */
 @Composable
 fun EqhoSegmentedControl(
@@ -411,13 +418,13 @@ fun EqhoSegmentedControl(
                             .height(34.dp)
                             // Frame corner minus the gap, so the gap also stays even in the corners.
                             .clip(RoundedCornerShape(5.dp))
-                            .background(if (selected) colors.accentFill else Color.Transparent)
+                            .background(if (selected) colors.navSelected else Color.Transparent)
                             .indication(interactionSource, LocalIndication.current),
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
                             text = label,
-                            color = if (selected) Color.White else colors.textMuted,
+                            color = if (selected) colors.text else colors.textMuted,
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                             maxLines = 1
@@ -443,8 +450,8 @@ fun formatSliderPercent(percent: Int): String = "$percent%"
 fun micSensitivityPercent(sensitivity: Float): Int = (sensitivity * 100f).roundToInt()
 
 /**
- * Gradient slider (redesign spec section 7): 6 dp track filled with the accentFill ->
- * accentLine horizontal gradient and a 20 dp white thumb. The row's own label shows the
+ * Gradient slider (redesign spec section 7): 6 dp track filled with
+ * [EqhoBlueGradient] and a 20 dp white thumb. The row's own label shows the
  * value while dragging. Built on the Material3 slider slots so semantics, keyboard
  * support and the 48 dp touch target come unchanged.
  */
@@ -499,11 +506,7 @@ fun EqhoGradientSlider(
                             modifier = Modifier
                                 .fillMaxWidth(fraction)
                                 .fillMaxHeight()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(colors.accentFill, colors.accentLine)
-                                    )
-                                )
+                                .background(EqhoBlueGradient)
                         )
                     }
                 }
@@ -527,7 +530,9 @@ fun EqhoSliderRow(
     endEnd: String,
     modifier: Modifier = Modifier,
     helper: String? = null,
-    steps: Int = 0
+    steps: Int = 0,
+    /** Shown as "Reset" before the value; pass null while the value is the default. */
+    onReset: (() -> Unit)? = null
 ) {
     val colors = LocalEqhoColors.current
     Column(
@@ -560,6 +565,24 @@ fun EqhoSliderRow(
                         fontSize = 12.sp,
                         lineHeight = 16.sp,
                         style = EqhoTextStyles.Paragraph
+                    )
+                }
+            }
+            if (onReset != null) {
+                // 48 dp to tap, but only as high as its text in the row, so nothing moves when it appears.
+                Box(modifier = Modifier.height(18.dp).wrapContentHeight(unbounded = true)) {
+                    Text(
+                        text = "Reset",
+                        color = colors.textMuted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .clickable(role = Role.Button, onClick = onReset)
+                            .semantics { contentDescription = "Reset $title" }
+                            .height(48.dp)
+                            .wrapContentHeight(Alignment.CenterVertically)
+                            .padding(horizontal = 8.dp)
                     )
                 }
             }

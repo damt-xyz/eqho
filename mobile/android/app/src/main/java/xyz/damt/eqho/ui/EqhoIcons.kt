@@ -538,7 +538,7 @@ internal fun EqhoCapsuleTabBar(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(innerShape)
-                        .background(if (selected) colors.accentFill else Color.Transparent)
+                        .background(if (selected) colors.navSelected else Color.Transparent)
                         .clickable {
                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                             onSelected(idx)
@@ -548,7 +548,7 @@ internal fun EqhoCapsuleTabBar(
                 ) {
                     Text(
                         text = label,
-                        color = if (selected) Color.White else colors.textMuted,
+                        color = if (selected) colors.text else colors.textMuted,
                         fontSize = 13.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1
@@ -592,7 +592,7 @@ internal fun EqhoSegmentedTrack(
                     .weight(1f)
                     .height(40.dp)
                     .clip(itemShape)
-                    .background(if (selected) colors.accentFill else Color.Transparent)
+                    .background(if (selected) colors.navSelected else Color.Transparent)
                     .clickable {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                         onSelected(idx)
@@ -602,7 +602,7 @@ internal fun EqhoSegmentedTrack(
             ) {
                 Text(
                     text = label,
-                    color = if (selected) Color.White else colors.textMuted,
+                    color = if (selected) colors.text else colors.textMuted,
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1
@@ -695,9 +695,9 @@ internal fun EqhoIconTile(glyph: String, tint: Color, modifier: Modifier = Modif
     }
 }
 
-/** Filled, but without blue: white on dark, light grey on light. For the one action of a card. */
+/** Filled, but without blue: white on dark, light grey on light. For the one action of a card. [grey] looks done. */
 @Composable
-internal fun EqhoNeutralButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EqhoNeutralButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, grey: Boolean = false) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
@@ -710,8 +710,8 @@ internal fun EqhoNeutralButton(text: String, onClick: () -> Unit, modifier: Modi
         shape = RoundedCornerShape(8.dp),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (colors.isDark) Color(0xFFE9EAEE) else Color(0xFFD8DCE3),
-            contentColor = Color(0xFF17171B)
+            containerColor = if (grey) colors.surfaceTertiary else if (colors.isDark) Color(0xFFE9EAEE) else Color(0xFFD8DCE3),
+            contentColor = if (grey) colors.textSubtle else Color(0xFF17171B)
         )
     ) {
         Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)

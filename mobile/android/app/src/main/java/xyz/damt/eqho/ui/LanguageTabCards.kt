@@ -30,7 +30,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -52,9 +51,9 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
+import xyz.damt.eqho.theme.EqhoBlueGradient
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LanguageTabColors
-import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.theme.languageTabColors
 import kotlin.math.hypot
 
@@ -108,14 +107,16 @@ internal fun QualityCard(
     onChoose: () -> Unit,
     onDownload: () -> Unit,
     modifier: Modifier = Modifier,
-    column: Boolean = false
+    column: Boolean = false,
+    /** The card beside it has a Download button: one that is on the phone then shows the same button in grey. */
+    besideDownload: Boolean = false
 ) {
     val c = languageTabColors()
     val kind = card.kind
     val dimmed = kind == CardKind.ERROR || kind == CardKind.UNAVAILABLE
     val titleColor = if (dimmed) c.dim else c.text
     val descriptionColor = if (dimmed) c.dim else c.muted
-    val borderColor = if (card.chosen) c.dim else c.hairline
+    val borderColor = if (card.chosen) c.chosenLine else c.hairline
     val borderWidth = if (card.chosen) 1.5.dp else 1.dp
     val shape = RoundedCornerShape(12.dp)
     val sizeMb = card.option.sizeMb
@@ -164,6 +165,7 @@ internal fun QualityCard(
     }
     val size = stringResource(R.string.lt_size_mb, sizeMb)
     val needsDownload = kind == CardKind.CHOSEN_NEEDS_DOWNLOAD
+    val downloadedButton = besideDownload && kind == CardKind.IDLE_DOWNLOADED
 
     if (column) {
         Column(modifier = frame.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -173,13 +175,26 @@ internal fun QualityCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 icon()
-                if (!needsDownload) CardState(card = card, animationsOn = animationsOn, c = c)
+                if (!needsDownload && !downloadedButton) {
+                    Box(modifier = Modifier.padding(end = 6.dp)) {
+                        CardState(card = card, animationsOn = animationsOn, c = c)
+                    }
+                }
             }
             name()
             line(description)
             line(size)
+            if (needsDownload || downloadedButton) Spacer(modifier = Modifier.weight(1f))
             if (needsDownload) {
                 CardDownloadButton(title, onDownload, Modifier.fillMaxWidth().padding(top = 8.dp))
+            } else if (downloadedButton) {
+                // More a label than a button: a tap on it chooses the card like everywhere else on it.
+                EqhoNeutralButton(
+                    text = stringResource(R.string.lt_card_downloaded),
+                    onClick = onChoose,
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics {},
+                    grey = true
+                )
             }
         }
     } else {
@@ -216,7 +231,14 @@ private fun CardDownloadButton(cardName: String, onDownload: () -> Unit, modifie
 @Composable
 private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors) {
     val text = @Composable { value: String, color: Color, bold: Boolean ->
-        Text(value, color = color, fontSize = 13.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium)
+        Text(
+            text = value,
+            color = color,
+            fontSize = 13.sp,
+            fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium,
+            maxLines = 1,
+            softWrap = false
+        )
     }
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         when (card.kind) {
@@ -543,7 +565,6 @@ internal fun NoticeBox(
 @Composable
 private fun NoticeProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     val c = languageTabColors()
-    val accentFill = LocalEqhoColors.current.accentFill
     val clamped = fraction.coerceIn(0f, 1f)
     Box(
         modifier = modifier
@@ -558,7 +579,7 @@ private fun NoticeProgressBar(fraction: Float, modifier: Modifier = Modifier) {
                     .fillMaxWidth(clamped)
                     .height(5.dp)
                     .clip(RoundedCornerShape(999.dp))
-                    .background(Brush.horizontalGradient(listOf(accentFill, c.blue)))
+                    .background(EqhoBlueGradient)
             )
         }
     }

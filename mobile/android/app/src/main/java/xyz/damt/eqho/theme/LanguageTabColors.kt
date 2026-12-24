@@ -14,6 +14,8 @@ data class LanguageTabColors(
     val surface: Color,
     val selected: Color,
     val hairline: Color,
+    /** Outline of the chosen quality card. */
+    val chosenLine: Color,
     val blue: Color,
     val text: Color,
     val muted: Color,
@@ -22,15 +24,16 @@ data class LanguageTabColors(
 )
 
 val DarkLanguageTabColors = LanguageTabColors(
-    page = Color(0xFF121215),
-    surface = Color(0xFF17171B),
-    selected = Color(0xFF2B2B34),
-    hairline = Color(0xFF303039),
+    page = Color(0xFF121212),
+    surface = Color(0xFF171717),
+    selected = Color(0xFF2C2C2C),
+    hairline = Color(0xFF313131),
+    chosenLine = Color(0xFF888888),
     blue = Color(0xFF58A6FF),
     text = Color(0xFFF5F6F8),
-    muted = Color(0xFFA1A1AA),
-    dim = Color(0xFF85858F),
-    ringTrack = Color(0xFF4B4B57)
+    muted = Color(0xFFA3A3A3),
+    dim = Color(0xFF888888),
+    ringTrack = Color(0xFF4D4D4D)
 )
 
 /**
@@ -42,7 +45,8 @@ val LightLanguageTabColors = LanguageTabColors(
     surface = Color(0xFFFFFFFF),
     selected = Color(0xFFFFFFFF),
     hairline = Color(0xFFDDE2EA),
-    blue = Color(0xFF1F6FD6),
+    chosenLine = Color(0xFF9CA1AD),
+    blue = Color(0xFF0969DA),
     text = Color(0xFF16181D),
     muted = Color(0xFF55596A),
     dim = Color(0xFF6A6E7E),

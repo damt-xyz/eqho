@@ -317,7 +317,8 @@ fun LanguageTab(
                     onChoose = { chooseCard(card) },
                     onDownload = { startDownload(card) },
                     modifier = modifier,
-                    column = twoColumns
+                    column = twoColumns,
+                    besideDownload = twoColumns && state.cards.any { it.kind == CardKind.CHOSEN_NEEDS_DOWNLOAD }
                 )
             }
             val noticeBox = @Composable { card: CardUi, tipAt: Float ->

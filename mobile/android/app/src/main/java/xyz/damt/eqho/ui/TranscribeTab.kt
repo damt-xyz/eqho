@@ -733,9 +733,27 @@ internal fun modelLanguageRowFitsSideBySide(
 ): Boolean = modelIdealWidthPx + spacingPx + languageIdealWidthPx <= availableWidthPx
 
 /**
+ * Width of the Language chip beside the Quality chip: both get the same width, unless one of
+ * them needs more than its half to show its text on one line.
+ */
+internal fun languageChipWidth(
+    modelIdealWidthPx: Int,
+    languageIdealWidthPx: Int,
+    spacingPx: Int,
+    availableWidthPx: Int
+): Int {
+    val half = (availableWidthPx - spacingPx) / 2
+    return when {
+        languageIdealWidthPx > half -> languageIdealWidthPx
+        modelIdealWidthPx > half -> availableWidthPx - spacingPx - modelIdealWidthPx
+        else -> half
+    }
+}
+
+/**
  * Model + Language selector chips on one or two lines: side by side when both
- * fit at their natural width (the Model chip then takes all the remaining
- * space), stacked vertically when they do not — the full model name is always
+ * fit at their natural width (equally wide, see [languageChipWidth]),
+ * stacked vertically when they do not — the full model name is always
  * visible. Measured without width pressure, a chip reports its single-line
  * ideal width, so the decision never depends on font scale.
  */
@@ -774,9 +792,9 @@ private fun ModelLanguageChipRow(
             val modelIdeal = model.maxIntrinsicWidth(probeHeight)
             val languageIdeal = language.maxIntrinsicWidth(probeHeight)
             if (modelLanguageRowFitsSideBySide(modelIdeal, languageIdeal, spacing, width)) {
-                // Both fit: the Model chip fills everything left of the Language
-                // chip, so its name keeps the full width it needs.
-                val languagePlaceable = language.measure(Constraints.fixedWidth(languageIdeal))
+                val languagePlaceable = language.measure(
+                    Constraints.fixedWidth(languageChipWidth(modelIdeal, languageIdeal, spacing, width))
+                )
                 val modelPlaceable = model.measure(
                     Constraints.fixedWidth(width - spacing - languagePlaceable.width)
                 )

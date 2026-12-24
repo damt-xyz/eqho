@@ -789,13 +789,8 @@ private fun KeyboardSection(
         SettingsRow(
             title = "Input settings",
             helper = "Choose and manage your keyboards",
-            trailing = {
-                EqhoSecondaryButton(
-                    text = "Open",
-                    compact = true,
-                    onClick = { openInputMethodSettings(context) }
-                )
-            }
+            onClick = { openInputMethodSettings(context) },
+            trailing = { SettingsLeavesEqho("Opens Android settings") }
         )
     }
 }
@@ -810,6 +805,15 @@ private fun DictationSection(
     val idleOptions = listOf(1, 3, 5, 15, 30)
     val pauseMs = settings.effectiveVadSilenceTimeoutMs
     val sensitivity = settings.vadSensitivity.coerceIn(0.5f, 2.0f)
+    val defaults = remember { EqhoSettings() }
+    val resetPause = {
+        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+        onUpdateSettings { it.copy(vadSilenceTimeoutMs = defaults.vadSilenceTimeoutMs) }
+    }
+    val resetSensitivity = {
+        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+        onUpdateSettings { it.copy(vadSensitivity = defaults.vadSensitivity) }
+    }
     var showIdleSelect by remember { mutableStateOf(false) }
 
     SettingsSectionLabel("How it listens")
@@ -870,7 +874,8 @@ private fun DictationSection(
             valueText = formatSliderSeconds(pauseMs / 1000f),
             endStart = "Quick",
             endEnd = "Patient",
-            steps = 19
+            steps = 19,
+            onReset = resetPause.takeIf { formatSliderSeconds(pauseMs / 1000f) != formatSliderSeconds(defaults.vadSilenceTimeoutMs / 1000f) }
         )
         SettingsRowDivider()
         EqhoSliderRow(
@@ -884,7 +889,8 @@ private fun DictationSection(
             valueText = formatSliderPercent(micSensitivityPercent(sensitivity)),
             endStart = "Low",
             endEnd = "High",
-            steps = 14
+            steps = 14,
+            onReset = resetSensitivity.takeIf { micSensitivityPercent(sensitivity) != micSensitivityPercent(defaults.vadSensitivity) }
         )
     }
 
@@ -1300,17 +1306,21 @@ private fun HelpSection(
         SettingsRow(
             title = "Setup guide",
             helper = "Run the first-time setup again",
-            trailing = {
-                EqhoSecondaryButton(text = "Open", compact = true, onClick = onRerunOnboarding)
-            }
+            onClick = {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onRerunOnboarding()
+            },
+            trailing = { SettingsOpensHere() }
         )
         SettingsRowDivider()
         SettingsRow(
             title = "Voice test",
             helper = "Check your microphone and model",
-            trailing = {
-                EqhoSecondaryButton(text = "Open", compact = true, onClick = onOpenDiagnostics)
-            }
+            onClick = {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onOpenDiagnostics()
+            },
+            trailing = { SettingsOpensHere() }
         )
     }
 
@@ -1405,7 +1415,7 @@ private fun HelpSection(
                     )
                 }
             },
-            trailing = { SettingsTrailingLinkText("Open") }
+            trailing = { SettingsLeavesEqho("Opens in your browser") }
         )
         SettingsRowDivider()
         SettingsRow(
@@ -1414,7 +1424,7 @@ private fun HelpSection(
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 showLicenses = true
             },
-            trailing = { SettingsTrailingLinkText("Open") }
+            trailing = { SettingsOpensHere() }
         )
         SettingsRowDivider()
         SettingsRow(
@@ -1427,15 +1437,7 @@ private fun HelpSection(
                     )
                 }
             },
-            trailing = {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    SettingsTrailingLinkText("Open")
-                    EqhoArrowUpRightIcon(tint = colors.textMuted, size = 14.dp)
-                }
-            }
+            trailing = { SettingsLeavesEqho("Opens in your browser") }
         )
     }
 
@@ -1689,17 +1691,18 @@ private fun SettingsLink(text: String, onClick: () -> Unit) {
     }
 }
 
-/**
- * Trailing "Open" text for rows where the whole row is the tap target: plain grey
- * text with no 48 dp box of its own, so the row keeps its compact height.
- */
+/** Row that opens something inside Eqho. The whole row is the tap target. */
 @Composable
-private fun SettingsTrailingLinkText(text: String) {
-    val colors = LocalEqhoColors.current
-    Text(
-        text = text,
-        color = colors.textMuted,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold
+private fun SettingsOpensHere() {
+    EqhoChevronIcon(tint = LocalEqhoColors.current.textMuted, size = 14.dp, direction = ChevronDirection.RIGHT)
+}
+
+/** Row that leaves Eqho, for the browser or Android's settings. The whole row is the tap target. */
+@Composable
+private fun SettingsLeavesEqho(spoken: String) {
+    EqhoArrowUpRightIcon(
+        tint = LocalEqhoColors.current.textMuted,
+        modifier = Modifier.size(16.dp).semantics { contentDescription = spoken },
+        size = 16.dp
     )
 }

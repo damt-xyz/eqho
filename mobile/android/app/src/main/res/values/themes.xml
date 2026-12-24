@@ -12,5 +12,5 @@
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowAnimationStyle">@null</item>
     </style>
-    <color name="canvas_dark">#0A0A0B</color>
+    <color name="canvas_dark">#121212</color>
 </resources>

@@ -6,7 +6,7 @@ of font size). The Android code lives in `mobile/android/app/src/main/java/xyz/d
 
 ## Hard rules for every screen
 - **Base:** keep the current app look (dark theme first, light theme must also work). Only change what this spec says.
-- **No green, no yellow, anywhere.** Blue family (`accentFill` 0xFF1A489B, `accentLine` 0xFF58A6FF), greys, and red (`error`) only for real problems.
+- **No green, no yellow, anywhere.** Blue family (`accentFill` 0xFF0078D4 in both modes, `accentLine` 0xFF58A6FF on dark and 0xFF0969DA on light; navy 0xFF1A489B is gone since 2026-12-24), greys, and red (`error`) only for real problems.
 - **No full-width big blue buttons.** Buttons are compact (34 dp high, 30 dp small), radius 10. Exceptions: the two equal-width buttons in the bottom sheet / onboarding bar (44 dp high, equal width, 10 dp gap).
 - **Icons are Phosphor** (`res/font/phosphor.ttf`). The glyphs are in `ui/EqhoIcons.kt` (`PhosphorGlyph`). The font also supports
   ligatures, so an icon can be drawn by its name (for example `Text("palette", fontFamily = Phosphor)`); test it on a real device. Add new
@@ -26,6 +26,7 @@ of font size). The Android code lives in `mobile/android/app/src/main/java/xyz/d
 - No line under the header. The dot alone shows the state; content fades out below the header.
 - Dictate: finish setup, your numbers, one card for language and model (opens the Language tab), one card with scratchpad and last dictation (on trial since 2026-12-24; two lines and Copy, tap opens History, audio files are skipped, switch in Settings > Data and privacy; hidden while the scratchpad is in use), free version (title and minutes beside Unlock, bar below). Live streaming, floating button, Auto-Insert and mic button are only in Settings.
 - Language: the two quality cards share one row (icon tile and state on top, then name, one line, size). Under 340 dp width or above 1.15 text size they go under each other. The note sits below and points at the chosen card.
+- Settings rows that open something: `caret-right` stays in Eqho, `arrow-up-right` leaves it (browser or Android settings). No "Open" word; the whole row is the tap target.
 - Section titles carry a small grey icon, as on the desktop: Dictation language `translate`, Quality `waveform`, Downloaded `hard-drives`, Transcribed files `file-audio`. Settings pages have none, because the capsule above them already shows their icon.
 - Downloaded: one line per model (name, info button, Remove). Size, model name, licence and "Also used by" are behind the info button. Only an "Old download" shows its size, because it has no info button.
 - Chips: 48 dp high tap area, but the press shows only inside the chip (`EqhoTapArea`).
@@ -46,7 +47,7 @@ Layout: wordmark `eqho` (30 sp light, accentLine) + **status dot** (10 dp) right
 - Motion (only when not reduce-motion): idle is completely still. One slow slide of the line colors when status becomes READY after launch/setup and when a dictation ends. LISTENING/WORKING may move. Never loop while idle.
 
 ## 2. Bottom navigation (floating pill, as today)
-Tabs: **Dictate** (microphone), **Models** (stack), **Audio** (waveform), **History** (clock-counter-clockwise). The selected tab is a neutral `navSelected` pill (`#34373F` on dark, white on light; no blue since 2026-12-24) with icon + label; the others show label only. The old name "General" is replaced by "Dictate" everywhere (code, strings, analytics keys stay as they are).
+Tabs: **Dictate** (microphone), **Models** (stack), **Audio** (waveform), **History** (clock-counter-clockwise). The selected tab is a neutral `navSelected` pill (`#373737` on dark, white on light; no blue since 2026-12-24) with icon + label; the others show label only. The old name "General" is replaced by "Dictate" everywhere (code, strings, analytics keys stay as they are).
 
 ## 3. Dictate tab (was General)
 Order, top to bottom:
@@ -73,7 +74,7 @@ Inside a section, the top row is a **menu pill** (like the bottom navbar): a rou
 - **Keyboard**: Auto-Insert (On/Enable), **Eqho keyboard** (the new short name; button "Switch keyboard"), Switch back after dictating, Input settings (button).
 - **Data and privacy**: Deleted dictations (auto-clear select), Offline models (size + Manage), Share anonymous stats (switch; only in the play flavor). When on: "Your anonymous ID" (monospace) with a small copy icon at its right, ONE button "Request deletion", one line "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it." (keep the existing DeletionRequest logic.)
 - **Help and about**: Setup guide (Open), Voice test (Open), Eqho Unlimited (free minutes, Unlock button, Restore purchase), About (Version, Privacy policy, Open-source licenses, Made by damt.xyz).
-- **Sliders** (Pause length, Mic sensitivity): value text at the right of the title (`0.9 s`, `60%`), track filled with the accentFill to accentLine gradient, white thumb, end words under the track (Quick/Patient, Low/High), and a bubble above the thumb with the value while dragging.
+- **Sliders** (Pause length, Mic sensitivity): value text at the right of the title (`0.9 s`, `60%`), track filled with the blue gradient (`#0078D4` to `#3DB2FF`, the two logo blues, the same in both modes and for every progress bar since 2026-12-24), white thumb, end words under the track (Quick/Patient, Low/High), and a bubble above the thumb with the value while dragging.
 
 ## 8. Onboarding (six pages)
 Top: progress dots (active one is a 22 dp pill) and "Skip". **Page content is vertically centered** between the top bar and the bottom bar. The bottom bar always has equal-width buttons (44 dp): "Back" (secondary) + "Continue" (primary); page 1 has one "Get started"; the last page has "No thanks" + "Share anonymously".
