@@ -75,9 +75,43 @@ pub fn reads_right_to_left(text: &str) -> bool {
     })
 }
 
+/// The Windows font that was made for the script of the text. Segoe UI has no letters for these,
+/// and Windows then falls back to old fonts that look rough at this size.
+#[must_use]
+pub fn windows_font_for(text: &str) -> &'static str {
+    let mut font = "Segoe UI";
+    for c in text.chars() {
+        match u32::from(c) {
+            // Japanese uses Chinese characters too, but always with some of its own.
+            0x3040..=0x30FF => return "Yu Gothic UI",
+            0x1100..=0x11FF | 0x3130..=0x318F | 0xAC00..=0xD7AF => return "Malgun Gothic",
+            0x0900..=0x0DFF => return "Nirmala UI",
+            0x0E00..=0x0EFF => return "Leelawadee UI",
+            0x3400..=0x9FFF => font = "Microsoft YaHei UI",
+            _ => {}
+        }
+    }
+    font
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn every_script_has_a_font_made_for_it() {
+        for (text, font) in [
+            ("Dobar dan, čujemo se", "Segoe UI"),
+            ("Сафарито е", "Segoe UI"),
+            ("مرحبا", "Segoe UI"),
+            ("興味をそそられる", "Yu Gothic UI"),
+            ("你好,明天见", "Microsoft YaHei UI"),
+            ("안녕하세요", "Malgun Gothic"),
+            ("नमस्ते", "Nirmala UI"),
+        ] {
+            assert_eq!(windows_font_for(text), font, "{text}");
+        }
+    }
 
     #[test]
     fn titles_say_what_happens() {

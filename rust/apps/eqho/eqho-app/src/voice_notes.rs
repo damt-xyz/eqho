@@ -65,7 +65,7 @@ impl Pace {
 
 /// Bring recorded sound to a normal level. `None` when there is only silence.
 fn normalized(mut samples: Vec<f32>) -> Option<Vec<f32>> {
-    let peak = samples.iter().fold(0.0_f32, |max, s| max.max(s.abs()));
+    let peak = peak(&samples);
     if peak < 0.002 {
         return None;
     }
@@ -76,13 +76,39 @@ fn normalized(mut samples: Vec<f32>) -> Option<Vec<f32>> {
     Some(samples)
 }
 
-/// Undo the lowered volume of one piece of sound. `gain` is what the lowered volume needs. The
-/// first pieces can still have the normal volume, which shows as they are far too loud for the
-/// lowered one.
-fn amplified(block: &[f32], gain: f32) -> impl Iterator<Item = f32> {
-    let peak = block.iter().fold(0.0_f32, |max, s| max.max(s.abs()));
-    let gain = if peak * gain > 1.5 { 1.0 } else { gain };
-    block.iter().map(move |s| (s * gain).clamp(-1.0, 1.0))
+const SAMPLES_PER_SECOND: usize = 16_000;
+
+fn peak(samples: &[f32]) -> f32 {
+    samples.iter().fold(0.0_f32, |max, s| max.max(s.abs()))
+}
+
+/// Undo the lowered `volume` of an app in a recording. It counts from the sample `lowered_at` on,
+/// or a little later, as recorded sound arrives late.
+///
+/// Windows records some apps at the lowered volume and others at its square. The loudest sample
+/// tells which one it is: at the square it can never be louder than the square.
+fn restored(raw: &[f32], lowered_at: usize, volume: f32) -> Vec<f32> {
+    const BLOCK: usize = SAMPLES_PER_SECOND / 50;
+    let settled = (lowered_at + SAMPLES_PER_SECOND / 5).min(raw.len());
+    let loudest = peak(&raw[settled..]);
+    let gain = if loudest > 2.0 * volume * volume { 1.0 / volume } else { 1.0 / (volume * volume) };
+    let mut sound = Vec::with_capacity(raw.len());
+    for (i, block) in raw.chunks(BLOCK).enumerate() {
+        let (start, peak) = (i * BLOCK, peak(block));
+        let was_normal = start + block.len() <= lowered_at
+            || (start < settled && peak > 2.0 * loudest)
+            || peak * gain > 1.5;
+        let gain = if was_normal { 1.0 } else { gain };
+        sound.extend(block.iter().map(|s| (s * gain).clamp(-1.0, 1.0)));
+    }
+    sound
+}
+
+/// Whether the last `seconds` were silent compared with the rest.
+fn is_quiet(raw: &[f32], seconds: usize) -> bool {
+    raw.len()
+        .checked_sub(seconds * SAMPLES_PER_SECOND)
+        .is_some_and(|start| peak(&raw[start..]) <= peak(raw) * 0.01)
 }
 
 #[cfg(windows)]
@@ -92,7 +118,7 @@ pub use watch::{Hooks, VoiceNotes};
 mod watch {
     use std::collections::HashSet;
     use std::path::{Path, PathBuf};
-    use std::sync::{Arc, Mutex, PoisonError, mpsc};
+    use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
     use std::thread::JoinHandle;
     use std::time::{Duration, Instant};
 
@@ -102,17 +128,16 @@ mod watch {
     use eqho_overlay::{OverlayRect, VoiceNoteOverlay};
     use eqho_platform::{FocusTracker, VolumeControl};
     use eqho_platform_win::{
-        AppHush, AppVolume, HUSH_GAIN, NoteState, VoiceNote, VoiceNoteFinder, WinFocusTracker,
+        AppHush, AppVolume, HUSHED_VOLUME, NoteState, VoiceNote, VoiceNoteFinder, WinFocusTracker,
         WinVolumeControl, capture_app_audio, idle_time, restore_app_volume, window_title,
     };
     use windows::Win32::Foundation::{HWND, RECT};
 
-    use super::{Pace, amplified, app_name, normalized};
+    use super::{Pace, app_name, is_quiet, normalized, restored};
 
     /// Remembers the volume of an app while it is turned down.
     const VOLUME_FILE: &str = "quiet-apps.json";
     const LONGEST_NOTE: Duration = Duration::from_secs(60 * 60);
-    const SAMPLES_PER_SECOND: usize = 16_000;
 
     /// What the button needs from the rest of Eqho.
     pub struct Hooks {
@@ -443,8 +468,7 @@ mod watch {
             let recording = match capture_app_audio(
                 process,
                 Box::new(move |block: &[f32]| {
-                    let mut all = sink.lock().unwrap_or_else(PoisonError::into_inner);
-                    all.extend(amplified(block, HUSH_GAIN));
+                    sink.lock().unwrap_or_else(PoisonError::into_inner).extend_from_slice(block);
                 }),
             ) {
                 Ok(recording) => recording,
@@ -463,7 +487,8 @@ mod watch {
             }
 
             let start = Instant::now();
-            let mut hushed_at = None;
+            // When the app was turned down, and how much was recorded by then.
+            let mut hushed_at = (!hush.volumes().is_empty()).then(|| (Instant::now(), 0));
             let mut started = false;
             let mut end = End::Finished;
             loop {
@@ -483,9 +508,9 @@ mod watch {
                     self.note_volumes(&hush.volumes());
                 }
                 if !hush.volumes().is_empty() {
-                    hushed_at.get_or_insert_with(Instant::now);
+                    hushed_at.get_or_insert_with(|| (Instant::now(), lock(&sound).len()));
                 }
-                if hushed_at.is_some_and(|t| t.elapsed() > Duration::from_millis(150))
+                if hushed_at.is_some_and(|(t, _)| t.elapsed() > Duration::from_millis(150))
                     || start.elapsed() > Duration::from_secs(4)
                 {
                     speakers = None;
@@ -499,7 +524,7 @@ mod watch {
                     }
                     NoteState::Idle => {}
                     // Another chat was opened, but the note can go on. It ends when it is quiet.
-                    NoteState::Gone if is_quiet(&sound, 3) => break,
+                    NoteState::Gone if is_quiet(&lock(&sound)[from(hushed_at)..], 3) => break,
                     NoteState::Gone => {}
                 }
                 if start.elapsed() > LONGEST_NOTE {
@@ -524,9 +549,9 @@ mod watch {
                 End::NeverStarted => {
                     Heard::Problem("The note did not start to play. Please try again.".to_owned())
                 }
-                End::Finished => Heard::Sound(std::mem::take(
-                    &mut *sound.lock().unwrap_or_else(PoisonError::into_inner),
-                )),
+                End::Finished => {
+                    Heard::Sound(restored(&lock(&sound), from(hushed_at), HUSHED_VOLUME))
+                }
             }
         }
 
@@ -599,11 +624,13 @@ mod watch {
         }
     }
 
-    /// Whether the last `seconds` were silent, after something was heard.
-    fn is_quiet(sound: &Mutex<Vec<f32>>, seconds: usize) -> bool {
-        let all = sound.lock().unwrap_or_else(PoisonError::into_inner);
-        all.len() > seconds * SAMPLES_PER_SECOND
-            && all.iter().rev().take(seconds * SAMPLES_PER_SECOND).all(|s| s.abs() < 0.002)
+    fn lock(sound: &Mutex<Vec<f32>>) -> MutexGuard<'_, Vec<f32>> {
+        sound.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    /// The first recorded sample with the lowered volume.
+    fn from(hushed_at: Option<(Instant, usize)>) -> usize {
+        hushed_at.map_or(0, |(_, samples)| samples)
     }
 
     fn to_rect(r: RECT) -> OverlayRect {
@@ -689,12 +716,45 @@ mod tests {
     }
 
     #[test]
-    fn lowered_sound_comes_back_and_normal_sound_stays() {
-        let gain = 4096.0;
-        let quiet: Vec<f32> = [0.5, -0.25, 0.0].iter().map(|s| s / gain).collect();
-        assert_eq!(amplified(&quiet, gain).collect::<Vec<_>>(), [0.5, -0.25, 0.0]);
-        // Before the app was turned down.
-        assert_eq!(amplified(&[0.5, -0.25], gain).collect::<Vec<_>>(), [0.5, -0.25]);
+    fn lowered_sound_comes_back_as_it_was() {
+        // Two seconds with quiet and loud words, as in real speech.
+        let spoken: Vec<f32> = (0..32_000)
+            .map(|i| {
+                let loud = [0.2, 0.0004, 0.05, 0.002][i / 1600 % 4];
+                (i as f32 * 0.17).sin() * loud
+            })
+            .collect();
+        let volume = 1.0 / 4096.0;
+        for lowered in [volume, volume * volume] {
+            // Turned down before it plays, or a moment after it started. The sound arrives late.
+            for (called_at, arrived_at) in [(0, 0), (4_000, 5_600)] {
+                let raw: Vec<f32> = spoken
+                    .iter()
+                    .enumerate()
+                    .map(|(i, s)| if i < arrived_at { *s } else { s * lowered })
+                    .collect();
+                let back = restored(&raw, called_at, volume);
+                assert_eq!(back.len(), spoken.len());
+                for (i, (a, b)) in back.iter().zip(&spoken).enumerate() {
+                    // Only the moment in between may be wrong, to the end of its 20 ms block.
+                    if !(called_at..arrived_at.next_multiple_of(320)).contains(&i) {
+                        assert!((a - b).abs() < 1e-4, "{lowered} {called_at} {i}: {a} {b}");
+                    }
+                }
+            }
+        }
+        assert!(restored(&[], 0, volume).is_empty());
+        assert!(restored(&[0.1; 100], 5_000, volume).iter().all(|s| *s == 0.1));
+    }
+
+    #[test]
+    fn a_note_that_went_out_of_sight_ends_with_silence() {
+        let mut raw = vec![1e-5; 20_000];
+        assert!(!is_quiet(&raw, 3));
+        raw.extend(vec![1e-9; 47_000]);
+        assert!(!is_quiet(&raw, 3), "not three seconds yet");
+        raw.extend(vec![1e-9; 1_000]);
+        assert!(is_quiet(&raw, 3));
     }
 
     #[test]

@@ -18,7 +18,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_TOPMOST,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_NOTOPMOST, HWND_TOPMOST,
     IDC_ARROW, IDC_HAND, KillTimer, LoadCursorW, MA_NOACTIVATE, MSG, PostMessageW,
     PostQuitMessage, RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOSIZE, SetCursor, SetTimer, SetWindowPos, ShowWindow, TranslateMessage, UnregisterClassW,
@@ -32,10 +32,10 @@ use crate::note_layout::{
     BadgePlace, CARD_RADIUS, NoteCardButton, NoteCardKind, NoteCardLayout, open_badge, place_badge,
     place_card, scaled,
 };
-use crate::notes::{NoteAction, NoteCard, NoteSpot, reads_right_to_left};
+use crate::notes::{NoteAction, NoteCard, NoteSpot, reads_right_to_left, windows_font_for};
 use crate::pure::{OverlayRect, WorkArea};
 use crate::underbar::{LocalRect, Rgba, UnderbarTheme};
-use crate::win::{LayeredDib, create_pixel_font, monitor_work_area};
+use crate::win::{LayeredDib, create_pixel_font, create_pixel_font_named, monitor_work_area};
 
 const WM_COMMANDS: u32 = WM_APP + 1;
 const WM_MOUSELEAVE: u32 = 0x02A3;
@@ -96,15 +96,18 @@ impl Drop for WinNotesClient {
 struct Fonts {
     scale: f32,
     small: HFONT,
+    /// For the text of a note, and the name of this font.
     text: HFONT,
+    text_name: &'static str,
 }
 
 impl Fonts {
-    fn new(scale: f32) -> Self {
+    fn new(scale: f32, text_name: &'static str) -> Self {
         Self {
             scale,
             small: create_pixel_font(scaled(12, scale), 400),
-            text: create_pixel_font(scaled(14, scale), 400),
+            text: create_pixel_font_named(text_name, scaled(14, scale), 400),
+            text_name,
         }
     }
 }
@@ -193,15 +196,12 @@ fn show(hwnd: HWND) {
     // SAFETY: `hwnd` is a window of this thread. It is shown on top without taking the focus.
     unsafe {
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-        let _ = SetWindowPos(
-            hwnd,
-            Some(HWND_TOPMOST),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE,
-        );
+        // A window that is "topmost" already keeps its place among such windows. Taking that away
+        // first puts it above a chat that is always on top as well.
+        for place in [HWND_NOTOPMOST, HWND_TOPMOST] {
+            let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
+            let _ = SetWindowPos(hwnd, Some(place), 0, 0, 0, 0, flags);
+        }
     }
 }
 
@@ -226,10 +226,14 @@ fn screen_of(bubble: OverlayRect) -> (f32, WorkArea) {
 }
 
 impl State {
-    fn use_scale(&mut self, scale: f32) {
-        if self.fonts.scale != scale {
-            self.fonts = Fonts::new(scale);
+    fn use_fonts(&mut self, scale: f32, text_name: &'static str) {
+        if self.fonts.scale != scale || self.fonts.text_name != text_name {
+            self.fonts = Fonts::new(scale, text_name);
         }
+    }
+
+    fn use_scale(&mut self, scale: f32) {
+        self.use_fonts(scale, self.fonts.text_name);
     }
 
     fn set_spots(&mut self, mut spots: Vec<NoteSpot>) {
@@ -315,10 +319,10 @@ impl State {
 
     fn show_card(&mut self, bubble: OverlayRect, app: String, content: NoteCard) {
         let (scale, area) = screen_of(bubble);
-        self.use_scale(scale);
+        let body = content.body();
+        self.use_fonts(scale, windows_font_for(body));
         let theme = UnderbarTheme::for_theme(self.dark);
         let width = NoteCardLayout::text_width(scale);
-        let body = content.body();
         let direction = if reads_right_to_left(body) { DT_RIGHT | DT_RTLREADING } else { DT_LEFT };
         let flags = DT_WORDBREAK | DT_NOPREFIX | direction;
         let height = self.text_mask.text_height(body, width, self.fonts.text, flags);
@@ -626,7 +630,7 @@ fn run(
                 card_dib: LayeredDib::new(),
                 canvas: PremulCanvas::new(1, 1),
                 text_mask: LayeredDib::new(),
-                fonts: Fonts::new(1.0),
+                fonts: Fonts::new(1.0, "Segoe UI"),
                 mouse_inside: None,
             });
         });

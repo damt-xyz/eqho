@@ -8,7 +8,7 @@ fn main() {
     use std::time::Duration;
 
     use eqho_platform::{AudioBackend, VolumeControl};
-    use eqho_platform_win::{AppHush, HUSH_GAIN, WinAudioBackend, WinVolumeControl, capture_app_audio};
+    use eqho_platform_win::{AppHush, HUSHED_VOLUME, WinAudioBackend, WinVolumeControl, capture_app_audio};
 
     let volume = WinVolumeControl;
     let before = volume.is_muted();
@@ -50,7 +50,13 @@ fn main() {
         let all = heard.lock().map(|a| a.clone()).unwrap_or_default();
         drop(quiet);
         drop(recording);
-        let gain = if hush { f64::from(HUSH_GAIN) } else { 1.0 };
+        let raw = all.iter().skip(3200).fold(0.0_f32, |m, s| m.max(s.abs()));
+        let volume = f64::from(HUSHED_VOLUME);
+        let gain = match (hush, raw > HUSHED_VOLUME * HUSHED_VOLUME) {
+            (false, _) => 1.0,
+            (true, true) => 1.0 / volume,
+            (true, false) => 1.0 / (volume * volume),
+        };
         // Compare with the pure tone: what does not fit it is noise.
         let part: Vec<f64> = all.iter().skip(3200).take(8000).map(|s| f64::from(*s) * gain).collect();
         let (mut s, mut c, mut power) = (0.0_f64, 0.0_f64, 0.0_f64);
@@ -63,10 +69,9 @@ fn main() {
         let n = part.len().max(1) as f64;
         let tone_power = 2.0 * (s * s + c * c) / n;
         let noise = ((power - tone_power).max(0.0) / n).sqrt();
-        let raw = all.iter().skip(3200).fold(0.0_f32, |m, s| m.max(s.abs()));
         let tone = (2.0 * tone_power / n).sqrt();
         println!(
-            "turned down: {hush}, loudest sample {raw:.7}, tone after gain {tone:.4} (played \
+            "turned down: {hush}, loudest sample {raw:.2e}, gain {gain}, tone after gain {tone:.4} (played \
              0.0500), noise {:.0} dB below it",
             20.0 * (tone / noise.max(1e-12)).log10()
         );

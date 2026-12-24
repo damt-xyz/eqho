@@ -1,5 +1,8 @@
 //! Plays the only voice note visible in a chat window while the speakers are muted and saves what
-//! was heard. Usage: voice_note_probe <part of the window title> <out.wav> [--look]
+//! was heard. Usage: voice_note_probe <part of the window title> <out.wav> [--look] [--quiet]
+//!
+//! With `--quiet` the app is also turned down, as Eqho does it, and the file has the raw `f32`
+//! samples before they are amplified again.
 //!
 //! It presses nothing unless exactly one note is visible and it sits in the right half of the
 //! window, where chats show your own messages.
@@ -10,7 +13,7 @@ fn main() {
     use std::time::{Duration, Instant};
 
     use eqho_platform::VolumeControl;
-    use eqho_platform_win::{VoiceNoteFinder, WinVolumeControl, capture_app_audio};
+    use eqho_platform_win::{AppHush, VoiceNoteFinder, WinVolumeControl, capture_app_audio};
     use windows::Win32::Foundation::{HWND, LPARAM, RECT};
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
@@ -101,12 +104,19 @@ fn main() {
             return println!("{e}");
         }
     };
+    let quiet = args.iter().any(|a| a == "--quiet");
+    let mut hush = quiet.then(|| AppHush::new(process_id).ok()).flatten();
     let pressed = note.press();
     println!("pressed play: {pressed:?}");
     let start = Instant::now();
     let mut playing = false;
     while pressed.is_ok() && start.elapsed() < Duration::from_secs(150) {
-        std::thread::sleep(Duration::from_millis(250));
+        std::thread::sleep(Duration::from_millis(100));
+        if let Some(hush) = &mut hush
+            && hush.update().unwrap_or(false)
+        {
+            println!("turned down after {:?}: {:?}", start.elapsed(), hush.volumes());
+        }
         let idle = finder.find(chat, Vec::new()).is_ok_and(|n| !n.is_empty());
         if playing && idle {
             break;
@@ -120,12 +130,17 @@ fn main() {
     println!("played for {:.1} s", start.elapsed().as_secs_f32());
     std::thread::sleep(Duration::from_millis(300));
     drop(recording);
+    drop(hush);
     volume.set_mute(before.unwrap_or(false));
     println!("muted before: {before:?}, now: {:?}", volume.is_muted());
     let all = heard.lock().map(|a| a.clone()).unwrap_or_default();
     let peak = all.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
     println!("heard {:.1} s, peak {peak:.3}", all.len() as f32 / 16_000.0);
 
+    if quiet {
+        let raw: Vec<u8> = all.iter().flat_map(|s| s.to_le_bytes()).collect();
+        return println!("saved: {:?}", std::fs::write(out, raw));
+    }
     let bytes = (all.len() * 2) as u32;
     let mut wav = Vec::with_capacity(all.len() * 2 + 44);
     wav.extend_from_slice(b"RIFF");

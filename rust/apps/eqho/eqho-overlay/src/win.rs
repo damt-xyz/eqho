@@ -541,7 +541,11 @@ impl Drop for UiFonts {
 }
 
 pub(crate) fn create_pixel_font(pixel_height: i32, weight: i32) -> HFONT {
-    let face: Vec<u16> = "Segoe UI\0".encode_utf16().collect();
+    create_pixel_font_named("Segoe UI", pixel_height, weight)
+}
+
+pub(crate) fn create_pixel_font_named(name: &str, pixel_height: i32, weight: i32) -> HFONT {
+    let face: Vec<u16> = name.encode_utf16().chain([0]).collect();
     // SAFETY: Creating a GDI logical font with grayscale `ANTIALIASED_QUALITY` for layered DIB text.
     unsafe {
         CreateFontW(

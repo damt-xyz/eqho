@@ -218,10 +218,10 @@ fn next_packet(capture: &IAudioCaptureClient) -> Vec<f32> {
     mono
 }
 
-/// App volume while [`AppHush`] is active: 72 dB down, which nobody hears even at full volume.
-const HUSHED_VOLUME: f32 = 1.0 / 64.0;
-/// Brings a recording of a hushed app back to normal. Windows squares the volume of an app.
-pub const HUSH_GAIN: f32 = 1.0 / (HUSHED_VOLUME * HUSHED_VOLUME);
+/// App volume while [`AppHush`] is active: at least 72 dB down, which nobody hears even at full
+/// volume. A recording has the sound at this volume or at its square, depending on the app: Edge
+/// came out at 1/64 of the sound where a tone from this process came out at 1/4096.
+pub const HUSHED_VOLUME: f32 = 1.0 / 4096.0;
 
 /// The volume an app had before [`AppHush`] turned it down.
 #[derive(Debug, Clone, PartialEq)]
@@ -235,7 +235,7 @@ pub struct AppVolume {
 /// Turns one app down until nobody hears it, and back up when dropped. Other apps stay as they are.
 ///
 /// Windows records an app after its volume, so a muted app records as silence. Turned down it can
-/// be recorded and amplified again by [`HUSH_GAIN`] without audible loss, as the sound is `f32`.
+/// be recorded and amplified again without audible loss, as the sound is `f32`.
 #[derive(Debug)]
 pub struct AppHush {
     process_id: u32,
@@ -310,7 +310,7 @@ pub fn restore_app_volume(before: &AppVolume) -> windows::core::Result<bool> {
             found = true;
             // SAFETY: a valid interface on a thread with COM.
             unsafe {
-                if (stream.GetMasterVolume()? - HUSHED_VOLUME).abs() < 0.001 {
+                if (stream.GetMasterVolume()? - HUSHED_VOLUME).abs() < HUSHED_VOLUME / 2.0 {
                     stream.SetMasterVolume(before.volume, &GUID::zeroed())?;
                     stream.SetMute(before.muted, &GUID::zeroed())?;
                 }

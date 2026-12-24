@@ -48,6 +48,9 @@ pub struct BadgePlace {
 
 /// Put the button beside the message `bubble`, on the side with more room in its `row`, and move
 /// it outwards past `others` (the app's own buttons), so it never covers anything.
+///
+/// Some apps do not say where the message is. Then `bubble` is only the play button, and the free
+/// side is the left one, as the sound bar follows on the right.
 #[must_use]
 pub fn place_badge(
     bubble: OverlayRect,
@@ -57,7 +60,9 @@ pub fn place_badge(
 ) -> BadgePlace {
     let size = scaled(BADGE_SIZE as i32, scale);
     let gap = scaled(BADGE_GAP, scale);
-    let grows_left = bubble.x - row.x > right(row) - right(bubble);
+    let only_play_button = bubble.width < 2 * bubble.height;
+    let grows_left = bubble.x - row.x > right(row) - right(bubble)
+        || (only_play_button && bubble.x - gap - size >= row.x);
     let y = bubble.y + (bubble.height as i32 - size) / 2;
     let at = |x| OverlayRect { x, y, width: size as u32, height: size as u32 };
     let fits = |r: OverlayRect| r.x >= row.x && right(r) <= right(row);
@@ -236,6 +241,15 @@ mod tests {
         let received = place_badge(RECEIVED, rect(640, 500, 1270, 80), &[], 1.0);
         assert_eq!(received, BadgePlace { rect: rect(1044, 519, 30, 30), grows_left: false });
         assert_eq!(open_badge(received, 1.0), rect(1044, 519, 74, 30));
+    }
+
+    #[test]
+    fn a_play_button_alone_gets_the_button_on_its_left() {
+        let play = rect(700, 500, 34, 34);
+        assert_eq!(place_badge(play, ROW, &[], 1.0).rect, rect(662, 502, 30, 30));
+        // No room on the left.
+        let place = place_badge(rect(650, 500, 34, 34), ROW, &[], 1.0);
+        assert_eq!(place.rect.x, 692);
     }
 
     #[test]
