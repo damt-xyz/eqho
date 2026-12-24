@@ -12,7 +12,7 @@
 - Dictate fits on one screen. Language and model are one card that opens the Language tab. Live streaming, floating button, Auto-Insert and mic button are in Settings, where they already were.
 - The two model cards on the Language tab sit next to each other and show name, size and state at a glance. Section titles have a small icon. Downloaded models take one line each, with the details behind the info button.
 - The unlock card shows long prices in full.
-- The logo and the app icon have one blue instead of two.
+- The app shows the real thin logo at the top, and logo and app icon have one lighter blue instead of two.
 - Pressing a filter in History now shows only inside the button.
 - With large text all four tabs stay in reach, and the numbers on the usage card no longer run into each other.
 - The notification of the floating button says "Listening" while the microphone is on.

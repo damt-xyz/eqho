@@ -65,6 +65,7 @@ import xyz.damt.eqho.ui.EqhoCloseIcon
 import xyz.damt.eqho.ui.EqhoMoonIcon
 import xyz.damt.eqho.ui.EqhoSettingsGearIcon
 import xyz.damt.eqho.ui.EqhoSunIcon
+import xyz.damt.eqho.ui.EqhoWordmark
 
 /**
  * Geometry and window behavior for [StatusDot] and [StatusPopup].
@@ -72,7 +73,7 @@ import xyz.damt.eqho.ui.EqhoSunIcon
  */
 internal object StatusPopupLayoutSpec {
     val statusDotTouchTarget: Dp = 48.dp
-    val statusDotSize: Dp = 10.dp
+    val statusDotSize: Dp = 8.dp
     val closeButtonTouchTarget: Dp = 48.dp
     val closeIconSize: Dp = 16.dp
     val contentHorizontalPadding: Dp = 16.dp
@@ -149,13 +150,8 @@ fun EqhoHeader(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Text(
-                    text = "eqho",
-                    color = colors.logo,
-                    fontSize = 30.sp,
-                    fontWeight = FontWeight.Light,
-                    letterSpacing = 0.5.sp
-                )
+                // The real logo, not typed text: a font would draw it far thicker.
+                EqhoWordmark(modifier = Modifier.height(29.dp))
                 StatusDot(
                     status = status,
                     motionAllowed = motionAllowed,
@@ -281,7 +277,7 @@ private fun StatusDot(
     }
 }
 
-/** Solid 10 dp dot in [accent]. */
+/** Solid dot in [accent]. */
 @Composable
 private fun SolidDot(accent: Color) {
     Box(

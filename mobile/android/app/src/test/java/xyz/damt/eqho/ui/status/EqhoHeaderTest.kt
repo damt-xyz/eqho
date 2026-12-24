@@ -40,13 +40,13 @@ class EqhoHeaderTest {
 
     @Test
     fun pointerArrowCenterAlignsExactlyWithStatusDotCenter() {
-        assertEquals(10.dp, StatusPopupLayoutSpec.statusDotSize)
+        assertEquals(8.dp, StatusPopupLayoutSpec.statusDotSize)
         val dotCenter = StatusPopupLayoutSpec.statusDotSize / 2
-        assertEquals(5.dp, dotCenter)
+        assertEquals(4.dp, dotCenter)
         assertEquals(dotCenter, StatusPopupLayoutSpec.statusDotCenterX)
         assertEquals((-76).dp, StatusPopupLayoutSpec.popupOffsetX)
         assertEquals(50.dp, StatusPopupLayoutSpec.popupOffsetY)
-        assertEquals(75.dp, StatusPopupLayoutSpec.arrowLeft)
+        assertEquals(74.dp, StatusPopupLayoutSpec.arrowLeft)
         assertEquals(12.dp, StatusPopupLayoutSpec.arrowWidth)
         assertEquals(6.dp, StatusPopupLayoutSpec.arrowHeight)
         assertEquals(7.5.dp, StatusPopupLayoutSpec.arrowCanvasHeight)
