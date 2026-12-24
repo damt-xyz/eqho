@@ -9,6 +9,8 @@ const strong = (s: string) => `<strong>${escHtml(s)}</strong>`;
 const support = `<a href="mailto:${SUPPORT_EMAIL}">${escHtml(SUPPORT_EMAIL)}</a>`;
 const key = code('analytics_distinct_id');
 const file = `<a href="#${filesId}">${code('settings.json')}</a>`;
+const newKey = code('install_id');
+const newFile = code('usage-stats.json');
 const u = (k: string, parts: Record<string, string> = {}) => tHtml(lang, `privacy.usage.${k}`, parts);
 
 // i18n-keys: privacy.usage.e.optedIn privacy.usage.e.started privacy.usage.e.onboarding privacy.usage.e.model privacy.usage.e.dictation
@@ -16,6 +18,9 @@ const events: [string, string][] = [
   ['optedIn', 'analytics_opted_in'], ['started', 'app_started'], ['onboarding', 'onboarding_completed'],
   ['model', 'model_downloaded'], ['dictation', 'dictation_completed'],
 ];
+// The desktop app from 0.10.0 on: one summary a day (usage_stats.rs).
+// i18n-keys: privacy.usage.e.dailyLabel privacy.usage.d.enabled privacy.usage.d.daily
+const dailyEvents: [string, string][] = [['enabled', 'usage_stats_enabled'], ['daily', 'daily_summary']];
 // i18n-keys: privacy.usage.f.distinctId privacy.usage.f.personProfile privacy.usage.f.geoip privacy.usage.f.ip privacy.usage.f.lib
 // i18n-keys: privacy.usage.f.os privacy.usage.f.deviceType privacy.usage.f.app privacy.usage.f.appVersion privacy.usage.f.edition
 // i18n-keys: privacy.usage.f.arch privacy.usage.f.hardwareTier privacy.usage.f.engine privacy.usage.f.delivery privacy.usage.f.language
@@ -39,6 +44,39 @@ const fields: [string[], string[], string][] = [
   [['model'], ['distil-large-v3'], 'model'],
   [['skipped'], ['false'], 'skipped'],
   [['volume_duck'], ['true'], 'volumeDuck'],
+];
+// i18n-keys: privacy.usage.f.platform privacy.usage.f.osVersion privacy.usage.f.channel privacy.usage.f.license privacy.usage.f.uiLanguage
+// i18n-keys: privacy.usage.f.locale privacy.usage.f.dictations privacy.usage.f.byLanguage privacy.usage.f.byModel privacy.usage.f.dayPasteFailed
+// i18n-keys: privacy.usage.f.recovered privacy.usage.f.downloads privacy.usage.f.activeMinutes privacy.usage.f.modeSettings privacy.usage.f.switches
+// i18n-keys: privacy.usage.f.duckLevel privacy.usage.f.pasteMode privacy.usage.f.look privacy.usage.f.daysSince
+const dailyFields: [string[], string[], string][] = [
+  [['distinct_id'], ['639bf9e3-…'], 'distinctId'],
+  [['$process_person_profile'], ['false'], 'personProfile'],
+  [['$geoip_disable'], ['true'], 'geoip'],
+  [['$ip'], ['null'], 'ip'],
+  [['$lib'], ['eqho'], 'lib'],
+  [['platform'], ['windows'], 'platform'],
+  [['os_version'], ['10.0.26100'], 'osVersion'],
+  [['app_version'], ['0.10.0'], 'appVersion'],
+  [['channel'], ['store'], 'channel'],
+  [['license'], ['full'], 'license'],
+  [['ui_language'], ['en'], 'uiLanguage'],
+  [['locale'], ['en-US'], 'locale'],
+  [['dictations', 'dictations_batch', 'dictations_live', 'dictations_gpu', 'dictations_cpu'], ['10', '8', '2', '9', '1'], 'dictations'],
+  [['dictations_by_language'], ['en: 7, bg: 3'], 'byLanguage'],
+  [['dictations_by_model'], ['large-v3-turbo-q5: 10'], 'byModel'],
+  [['paste_failed'], ['1'], 'dayPasteFailed'],
+  [['recovered'], ['1'], 'recovered'],
+  [['models_downloaded'], ['2'], 'downloads'],
+  [['active_minutes'], ['9'], 'activeMinutes'],
+  [['hardware_tier'], ['gpu_high'], 'hardwareTier'],
+  [['model'], ['large-v3-turbo-q5'], 'model'],
+  [['delivery_mode', 'hotkey_mode'], ['batch', 'hold'], 'modeSettings'],
+  [['auto_format', 'voice_commands', 'live_text_preview', 'start_at_login'], ['true', 'false', 'true', 'false'], 'switches'],
+  [['volume_duck'], ['25%'], 'duckLevel'],
+  [['paste_mode'], ['auto'], 'pasteMode'],
+  [['ui_zoom', 'theme'], ['125', 'dark'], 'look'],
+  [['days_since_opt_in'], ['1'], 'daysSince'],
 ];
 // Android (Google Play version): the events and fields exactly as mobile/android/.../analytics sends them.
 // i18n-keys: privacy.usage.a.started privacy.usage.a.onboarding privacy.usage.a.model privacy.usage.a.dictation privacy.usage.a.file
@@ -74,9 +112,11 @@ const androidFields: [string[], string[], string][] = [
   [['trigger'], ['quota_limit'], 'trigger'],
   [['product_id'], ['eqho_unlimited_unlock'], 'productId'],
 ];
+// i18n-keys: privacy.usage.table.captionDaily privacy.usage.commonNoteDaily
 // i18n-keys: privacy.usage.table.caption privacy.usage.table.captionAndroid privacy.usage.commonNote privacy.usage.commonNoteAndroid
 const tables = [
   { caption: 'privacy.usage.table.caption', rows: fields, note: 'privacy.usage.commonNote' },
+  { caption: 'privacy.usage.table.captionDaily', rows: dailyFields, note: 'privacy.usage.commonNoteDaily' },
   { caption: 'privacy.usage.table.captionAndroid', rows: androidFields, note: 'privacy.usage.commonNoteAndroid' },
 ];
 const codes = (list: string[]) => list.map(code).join(', ');
@@ -88,13 +128,15 @@ const cols = { field: t(lang, 'privacy.usage.table.field'), example: t(lang, 'pr
 const cards: [string, string][] = [
   ['how', u('howBody', { host: code('eu.i.posthog.com') })],
   ['where', u('whereBody', { retention: escHtml(t(lang, 'privacy.usage.retention')) })],
-  ['pc', u('pcBody', { key, file })],
+  ['pc', u('pcBody', { key, file, newKey, newFile })],
   ['phone', u('phoneBody', { key })],
   ['rights', u('rightsBody', { support })],
 ];
 const plat = (p: 'Desktop' | 'Android') => `${strong(t(lang, `privacy.usage.platform${p}`))} `;
 ---
 <article class="usage" id="usage-analytics" aria-labelledby="usage-analytics-h">
+  {/* The app links to #usage-stats. */}
+  <span id="usage-stats" class="anchor"></span>
   <h2 id="usage-analytics-h" class="usage-title">{t(lang, 'privacy.usage.heading')}</h2>
   <p class="usage-scope">{t(lang, 'privacy.usage.scope')}</p>
   <div class="usage-plain">
@@ -112,6 +154,10 @@ const plat = (p: 'Desktop' | 'Android') => `${strong(t(lang, `privacy.usage.plat
       <p class="plat-label">{t(lang, 'privacy.usage.e.desktopLabel')}</p>
       <ul class="usage-list">
         {events.map(([k, name]) => <li set:html={u(`e.${k}`, { name: code(name) })} />)}
+      </ul>
+      <p class="plat-label">{t(lang, 'privacy.usage.e.dailyLabel')}</p>
+      <ul class="usage-list">
+        {dailyEvents.map(([k, name]) => <li set:html={u(`d.${k}`, { name: code(name) })} />)}
       </ul>
       <p class="plat-label">{t(lang, 'privacy.usage.e.androidLabel')}</p>
       <ul class="usage-list">
@@ -153,12 +199,12 @@ const plat = (p: 'Desktop' | 'Android') => `${strong(t(lang, `privacy.usage.plat
     <ul class="choice-list">
       <li>
         <strong class="choice-title">{t(lang, 'privacy.usage.stopTitle')}</strong>
-        <p set:html={plat('Desktop') + u('stopBody', { switch: strong('Share Anonymous Usage Analytics'), path: strong('Settings → Data & Storage') })} />
+        <p set:html={plat('Desktop') + u('stopBody', { switch: strong('Share Anonymous Usage Analytics'), path: strong('Settings → Data and storage') })} />
         <p set:html={plat('Android') + u('stopAndroidBody', { switch: strong('Anonymous Analytics') })} />
       </li>
       <li>
         <strong class="choice-title">{t(lang, 'privacy.usage.deleteTitle')}</strong>
-        <p set:html={plat('Desktop') + u('deleteBody', { support, key, file })} />
+        <p set:html={plat('Desktop') + u('deleteBody', { support, key, file, newKey, newFile })} />
         <p set:html={plat('Android') + u('deleteAndroidBody', { support })} />
       </li>
     </ul>
@@ -171,6 +217,7 @@ const plat = (p: 'Desktop' | 'Android') => `${strong(t(lang, `privacy.usage.plat
     border-block-start: 1px solid var(--line); padding-block: 32px;
   }
   .usage p, .usage li, .usage td { color: var(--muted); }
+  .anchor { position: absolute; }
   .usage-title { font-size: clamp(1.35rem, 1rem + 1vw, 1.9rem); }
   .usage-scope { max-width: 68ch; }
   .plat-label { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--text); margin-block-start: 6px; }

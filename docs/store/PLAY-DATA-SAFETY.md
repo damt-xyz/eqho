@@ -1,7 +1,7 @@
 # Google Play: Data safety and declarations — Eqho Android
 
 Answers for the Play Console forms, written from the code at `mobile/android` (v0.1.19, `play` flavor) and kept
-consistent with the website policy (https://eqho.damt.xyz/privacy/, updated 17 December 2026). Google requires the
+consistent with the website policy (https://eqho.damt.xyz/privacy/, updated 24 December 2026). Google requires the
 Data safety form to match the privacy policy, so change both together. The open-source (`foss`) build collects
 nothing and needs no form.
 
