@@ -260,6 +260,8 @@ export component GeneralTab inherits Rectangle {
             padding-left: Theme.space-16;
             padding-right: Theme.space-16;
             padding-top: Theme.space-12;
+            // Outside the scrolling columns, so the cards never slide up against the dashboard.
+            padding-bottom: Theme.space-10;
             ActivitySection {
                 week: root.activity-week;
                 total: root.activity-total;
@@ -278,6 +280,7 @@ export component GeneralTab inherits Rectangle {
             // Left column: compact quick settings rail (wheel-scrollable without visible scrollbar)
             ScrollArea {
                 follows-tour: true;
+                fade-top: true;
                 show-scrollbar: false;
                 width: Math.clamp(
                     (cols.width - 42px) * 0.38,
@@ -288,7 +291,6 @@ export component GeneralTab inherits Rectangle {
                 vertical-stretch: 1;
 
                 VerticalLayout {
-                    padding-top: Theme.space-10;
                     padding-bottom: Theme.space-16;
                     padding-right: 0px;
                     spacing: Theme.space-10;
@@ -397,11 +399,11 @@ export component GeneralTab inherits Rectangle {
             // Right column: independently scrollable (SPEECH + BEHAVIOR)
             ScrollArea {
                 follows-tour: true;
+                fade-top: true;
                 horizontal-stretch: 1;
                 vertical-stretch: 1;
 
                 VerticalLayout {
-                    padding-top: Theme.space-10;
                     padding-bottom: Theme.space-16;
                     padding-right: 0px;
                     spacing: Theme.space-10;

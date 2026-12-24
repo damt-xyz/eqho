@@ -14,6 +14,8 @@ export component ScrollArea inherits Rectangle {
     in property <length> tour-covered: 0px;
     property <int> tour-reported: Tour.reported;
     in property <bool> show-scrollbar: true;
+    // Lets content fade out below a fixed part instead of cutting it off.
+    in property <bool> fade-top: false;
     out property <length> scroll-y: -flick.content-y;
     out property <bool> has-scroll: root.content-height > root.height;
 
@@ -44,6 +46,14 @@ export component ScrollArea inherits Rectangle {
             alignment: start;
             @children
         }
+    }
+
+    if root.fade-top && root.has-scroll : Rectangle {
+        y: 0px;
+        width: inner.width;
+        height: 14px;
+        background: @linear-gradient(180deg, Theme.bg 0%, Theme.bg.transparentize(1) 100%);
+        opacity: Math.clamp(root.scroll-y / self.height, 0, 1);
     }
 
     if root.has-scroll && root.show-scrollbar : Rectangle {

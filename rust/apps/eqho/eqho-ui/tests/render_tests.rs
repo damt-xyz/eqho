@@ -1195,3 +1195,65 @@ fn interactive_guide_highlights_every_step() {
         }
     }
 }
+
+/// The dashboard on the Dictation tab stays in place while the cards below it scroll. They must
+/// not slide up against it.
+#[test]
+fn scrolled_cards_keep_their_distance_from_the_dashboard() {
+    use eqho_core::activity::{ActivityCounts, ActivitySummary};
+    use slint::platform::WindowEvent;
+
+    let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    apply_settings_to_window(&win, &Settings::default(), HardwareClass::Gpu, true);
+    win.set_onboarding_active(false);
+    win.set_logo_image(wordmark_image(true));
+    win.set_active_tab("general".into());
+    let counts = ActivityCounts {
+        dictations: 212,
+        dictated_words: 9_300,
+        dictated_secs: 4_200.0,
+        files: 9,
+        file_words: 3_100,
+        file_secs: 1_300.0,
+    };
+    let summary = ActivitySummary { days: Vec::new(), week: counts, total: counts };
+    eqho_ui::sync_activity_to_window(&win, &summary);
+    win.show().unwrap();
+
+    for (width, height, dark) in [(940, 560, true), (1280, 720, false)] {
+        let still = render_dashboard_rgba(&window_adapter, &win, width, height, dark);
+        // The rows of one color between the dashboard and the cards, without the scrollbar.
+        let row = |frame: &[u8], y: u32| {
+            let start = (y * width * 4) as usize;
+            frame[start..start + ((width - 14) * 4) as usize].to_vec()
+        };
+        let empty = |y: u32| {
+            let r = row(&still, y);
+            r.chunks_exact(4).all(|px| px == &r[..4])
+        };
+        let end = (100..320).rev().find(|&y| empty(y)).unwrap() + 1;
+        let start = (100..end).rev().find(|&y| !empty(y)).unwrap() + 1;
+        assert!(end - start >= 8, "{width}: gap of {} px", end - start);
+
+        for x in [width / 6, width * 2 / 3] {
+            window_adapter.dispatch_event(WindowEvent::PointerScrolled {
+                position: slint::LogicalPosition::new(x as f32, height as f32 - 60.0),
+                delta_x: 0.0,
+                delta_y: -47.0,
+            });
+        }
+        let scrolled = render_dashboard_rgba(&window_adapter, &win, width, height, dark);
+        maybe_save_png(dump_dir.as_ref(), &format!("16_scrolled_{width}_still"), &still, width, height);
+        maybe_save_png(dump_dir.as_ref(), &format!("16_scrolled_{width}"), &scrolled, width, height);
+        assert_ne!(still, scrolled, "{width}: nothing scrolled");
+        for y in start..end {
+            assert!(row(&still, y) == row(&scrolled, y), "{width}: row {y} of {start}..{end} is covered");
+        }
+    }
+}
