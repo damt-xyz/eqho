@@ -6,7 +6,6 @@ import android.content.ContextWrapper
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,9 +36,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
@@ -169,44 +173,23 @@ fun UpgradeUnlockDialog(
             )
 
             if (!isPro) {
-                // Price row: struck-through full price, the current price large, launch tag.
+                // The price alone on its line, and what it was below it. Prices can be long
+                // ("1.234,56 CZK"), so nothing may share a line with them or sit in a fixed width.
                 // Hidden until Play answers with a real price; the hardcoded fallback is never shown.
                 if (offer.isStoreProductReady && offer.formattedPrice.isNotBlank()) {
-                    Row(
-                        modifier = Modifier.padding(top = 14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val fullPrice = offer.formattedFullPrice
-                        if (offer.hasActiveDiscount && !fullPrice.isNullOrBlank()) {
-                            Text(
-                                text = fullPrice,
-                                color = colors.textSubtle,
-                                fontSize = 16.sp,
-                                textDecoration = TextDecoration.LineThrough,
-                                modifier = Modifier.alignByBaseline()
-                            )
-                        }
-                        Text(
-                            text = offer.formattedPrice,
-                            color = colors.text,
-                            fontSize = 32.sp,
-                            lineHeight = 32.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.4).sp,
-                            modifier = Modifier.alignByBaseline()
-                        )
-                        if (offer.hasActiveDiscount) {
-                            Text(
-                                text = "Launch price",
-                                color = colors.accentLine,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                modifier = Modifier
-                                    .alignByBaseline()
-                                    .border(1.dp, colors.accentLine, RoundedCornerShape(8.dp))
-                                    .padding(horizontal = 9.dp, vertical = 3.dp)
-                            )
-                        }
+                    Text(
+                        text = offer.formattedPrice,
+                        color = colors.text,
+                        fontSize = 32.sp,
+                        lineHeight = 38.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = (-0.4).sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 14.dp)
+                    )
+                    val fullPrice = offer.formattedFullPrice
+                    if (offer.hasActiveDiscount && !fullPrice.isNullOrBlank()) {
+                        LaunchPriceNote(fullPrice = fullPrice, modifier = Modifier.padding(top = 2.dp))
                     }
                 }
 
@@ -238,8 +221,8 @@ fun UpgradeUnlockDialog(
                         text = when {
                             offer.isPurchaseInProgress -> "Opening Google Play…"
                             offer.isPendingPurchase -> "Purchase pending…"
-                            // "Unlock" alone until Play answers with a real price.
-                            else -> unlockButtonLabel(offer)
+                            // The price stands above in full; here it would be cut off.
+                            else -> "Unlock"
                         },
                         enabled = !offer.isPurchaseInProgress && !offer.isPendingPurchase,
                         onClick = {
@@ -260,15 +243,6 @@ fun UpgradeUnlockDialog(
                     modifier = Modifier.padding(top = 12.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    if (offer.hasActiveDiscount) {
-                        Text(
-                            text = "Launch price, for a limited time",
-                            color = colors.textSubtle,
-                            fontSize = 12.sp,
-                            lineHeight = 18.sp,
-                            textAlign = TextAlign.Center
-                        )
-                    }
                     Text(
                         text = "One-time purchase through Google Play",
                         color = colors.textSubtle,
@@ -318,6 +292,26 @@ fun UpgradeUnlockDialog(
             }
         }
     }
+}
+
+/** "189,99 CZK  Launch price, for a limited time" with the old price struck through. */
+@Composable
+private fun LaunchPriceNote(fullPrice: String, modifier: Modifier = Modifier) {
+    val colors = LocalEqhoColors.current
+    val note = buildAnnotatedString {
+        withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(fullPrice) }
+        append("  Launch price, for a limited time")
+    }
+    Text(
+        text = note,
+        color = colors.textMuted,
+        fontSize = 13.sp,
+        lineHeight = 18.sp,
+        textAlign = TextAlign.Center,
+        modifier = modifier.semantics {
+            contentDescription = "Was $fullPrice. Launch price, for a limited time."
+        }
+    )
 }
 
 @Composable
