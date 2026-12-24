@@ -14,6 +14,8 @@ pub use pure::{
 };
 
 #[cfg(windows)]
+mod app_audio;
+#[cfg(windows)]
 mod audio;
 #[cfg(windows)]
 mod clipboard;
@@ -34,6 +36,8 @@ mod mic_privacy;
 #[cfg(windows)]
 mod volume;
 
+#[cfg(windows)]
+pub use app_audio::capture_app_audio;
 #[cfg(windows)]
 pub use audio::WinAudioBackend;
 #[cfg(windows)]

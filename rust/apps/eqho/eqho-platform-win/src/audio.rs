@@ -55,8 +55,8 @@ pub struct WinAudioBackend;
 /// Active WASAPI capture stream handle; dropping signals stop and joins the capture thread.
 #[derive(Debug)]
 pub struct WinAudioStreamHandle {
-    stop: Arc<AtomicBool>,
-    join_handle: Option<JoinHandle<()>>,
+    pub(crate) stop: Arc<AtomicBool>,
+    pub(crate) join_handle: Option<JoinHandle<()>>,
 }
 
 impl AudioStreamHandle for WinAudioStreamHandle {}
