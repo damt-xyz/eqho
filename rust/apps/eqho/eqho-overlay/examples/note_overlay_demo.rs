@@ -10,7 +10,7 @@ fn main() {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::time::{Duration, Instant};
 
-    use eqho_overlay::notes::{NoteCard, NoteSource, NoteSpot};
+    use eqho_overlay::notes::{NoteCard, NotePlace, NoteSource, NoteSpot};
     use eqho_overlay::{OverlayRect, VoiceNoteOverlay};
     use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
     use windows::Win32::Graphics::Gdi::*;
@@ -159,6 +159,12 @@ fn main() {
         row: OverlayRect { x: X, y: Y + r.top, width: W as u32, height: 80 },
         others: Vec::new(),
         own_buttons: 0,
+        done: id == 2,
+    };
+    let place = |r: RECT| NotePlace {
+        id: r.top as u64,
+        window: window.0 as usize,
+        bubble: on_screen(r),
     };
     let from = |person: &str, place: &str| NoteSource {
         person: person.to_owned(),
@@ -185,27 +191,28 @@ fn main() {
             println!("somebody moves the mouse, skipped the hover picture");
         }
     }
-    overlay.show_card(on_screen(OWN), &from("Ana Horvat", "Messenger"), NoteCard::Listening);
+    overlay.show_card(&place(OWN), &from("Ana Horvat", "Messenger"), NoteCard::Listening);
     wait(1300);
     picture("3-listening");
     let short = "Hey, can you bring the charger tomorrow? I left mine at the office. Thanks!";
     let card = |language: &str, text: &str| NoteCard::Text {
         language: language.to_owned(),
         text: text.to_owned(),
+        saved: language == "Croatian",
     };
-    overlay.show_card(on_screen(OWN), &from("Ana Horvat", "Messenger"), card("English", short));
+    overlay.show_card(&place(OWN), &from("Ana Horvat", "Messenger"), card("English", short));
     wait(300);
     picture("4-text");
     let long = "Dobar dan, samo da javim da sastanak kreće u devet, a ne u deset. ".repeat(14);
-    overlay.show_card(on_screen(RECEIVED), &from("", "WhatsApp"), card("Croatian", &long));
+    overlay.show_card(&place(RECEIVED), &from("", "WhatsApp"), card("Croatian", &long));
     wait(300);
     picture("5-long-text");
     let arabic = "\u{0645}\u{0631}\u{062D}\u{0628}\u{0627}\u{060C} \u{0647}\u{0644} \u{064A}\u{0645}\u{0643}\u{0646}\u{0643} \u{0627}\u{0644}\u{0627}\u{062A}\u{0635}\u{0627}\u{0644} \u{0628}\u{064A} \u{063A}\u{062F}\u{0627}\u{061F}";
-    overlay.show_card(on_screen(RECEIVED), &from("\u{7530}\u{4E2D}\u{3055}\u{3093}", "WhatsApp"), card("Arabic", arabic));
+    overlay.show_card(&place(RECEIVED), &from("\u{7530}\u{4E2D}\u{3055}\u{3093}", "WhatsApp"), card("Arabic", arabic));
     wait(300);
     picture("6-arabic");
     let problem = NoteCard::Problem("The note did not start to play.".into());
-    overlay.show_card(on_screen(RECEIVED), &from("Ana Horvat", "Instagram"), problem);
+    overlay.show_card(&place(RECEIVED), &from("Ana Horvat", "Instagram"), problem);
     wait(300);
     picture("7-problem");
     overlay.hide_card();

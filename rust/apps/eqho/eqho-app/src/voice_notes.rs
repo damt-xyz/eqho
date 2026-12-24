@@ -153,7 +153,7 @@ impl Ear {
 }
 
 #[cfg(windows)]
-pub use watch::{Hooks, VoiceNotes};
+pub use watch::{Hooks, SavedNote, VoiceNotes};
 
 #[cfg(windows)]
 mod watch {
@@ -165,9 +165,9 @@ mod watch {
 
     use eqho_core::settings::Settings;
     use eqho_overlay::note_layout::NoteCardButton;
-    use eqho_overlay::notes::{NoteAction, NoteCard, NoteSource, NoteSpot};
+    use eqho_overlay::notes::{NoteAction, NoteCard, NotePlace, NoteSource, NoteSpot};
     use eqho_overlay::{OverlayRect, VoiceNoteOverlay};
-    use eqho_platform::{FocusTracker, VolumeControl};
+    use eqho_platform::{FocusTracker, VolumeControl, WindowHandle};
     use eqho_platform_win::{
         AppHush, AppVolume, HUSHED_VOLUME, NoteState, VoiceNote, VoiceNoteFinder, WinFocusTracker,
         WinVolumeControl, capture_app_audio, idle_time, restore_app_volume, window_title,
@@ -181,6 +181,8 @@ mod watch {
 
     /// Remembers the volume of an app while it is turned down.
     const VOLUME_FILE: &str = "quiet-apps.json";
+    /// How often to look whether the chat of an open card is still in front.
+    const FOLLOW_CARD: Duration = Duration::from_millis(150);
     const LONGEST_NOTE: Duration = Duration::from_secs(60 * 60);
 
     /// What the button needs from the rest of Eqho.
@@ -189,9 +191,13 @@ mod watch {
         pub config_dir: PathBuf,
         /// Why no note can be written down right now.
         pub blocked: Box<dyn Fn() -> Option<String> + Send + Sync>,
-        /// Turn sound into `(language, text)` and save it under this name.
+        /// Turn sound into text and save it under this name, together with what tells the note from
+        /// others.
         #[allow(clippy::type_complexity)]
-        pub transcribe: Box<dyn Fn(Vec<f32>, &str) -> Result<(String, String), String> + Send + Sync>,
+        pub transcribe: Box<dyn Fn(Vec<f32>, &str, &str) -> Result<SavedNote, String> + Send + Sync>,
+        /// The texts of these notes that are still saved.
+        #[allow(clippy::type_complexity)]
+        pub saved: Box<dyn Fn(&[String]) -> Vec<Option<SavedNote>> + Send + Sync>,
         pub copy: Box<dyn Fn(&str) + Send + Sync>,
         /// Show the Audio tab.
         pub open: Box<dyn Fn() + Send + Sync>,
@@ -203,6 +209,42 @@ mod watch {
         pub report: Box<dyn Fn(&str) + Send + Sync>,
     }
 
+    /// The text of a voice note, as it is saved in Eqho.
+    #[derive(Debug, Clone, PartialEq, Eq)]
+    pub struct SavedNote {
+        /// Who sent it and where.
+        pub name: String,
+        pub language: String,
+        pub text: String,
+    }
+
+    /// Whether the text of a note is there already.
+    #[derive(Debug, Default)]
+    struct Mark {
+        /// What tells the note from others, once the chat shows enough of it.
+        key: Option<String>,
+        /// How often the chat was asked for the key.
+        looks: u32,
+        /// The key was the same twice, so the chat has finished loading.
+        settled: bool,
+        done: bool,
+    }
+
+    /// The card on the screen.
+    #[derive(Debug)]
+    struct OpenCard {
+        note: VoiceNote,
+        /// Whether the tab of its chat is in front.
+        in_front: bool,
+        /// When the title of the window stopped to name the page.
+        elsewhere_since: Option<Instant>,
+        /// The page is closed.
+        gone: bool,
+        /// The title of the window at the last look, and when that was.
+        title: String,
+        looked: Instant,
+    }
+
     impl std::fmt::Debug for Hooks {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
             f.debug_struct("Hooks").field("config_dir", &self.config_dir).finish_non_exhaustive()
@@ -211,8 +253,8 @@ mod watch {
 
     enum Event {
         Action(NoteAction),
-        /// The text of the note with this number, or why there is none.
-        Written(u64, Result<(String, String), String>),
+        /// The text of the note with this number and id, or why there is none.
+        Written(u64, u64, Result<SavedNote, String>),
         Dark(bool),
         Quit,
     }
@@ -279,7 +321,12 @@ mod watch {
         under_mouse: Option<u64>,
         /// How far the own buttons of each chat reach, once they were seen.
         own_buttons: HashMap<String, i32>,
-        card: OverlayRect,
+        /// The notes on the screen whose text may be there already, by id.
+        marks: HashMap<u64, Mark>,
+        /// Transcribed notes that only the program itself can tell from others, until Eqho closes.
+        only_now: Vec<(VoiceNote, String)>,
+        card: NotePlace,
+        open: Option<OpenCard>,
         source: NoteSource,
         /// What "Hide in ..." on the card hides: a chat, or a program.
         hide: String,
@@ -317,7 +364,14 @@ mod watch {
                 notes: Vec::new(),
                 covered: HashSet::new(),
                 shown: Vec::new(),
-                card: OverlayRect { x: 0, y: 0, width: 1, height: 1 },
+                marks: HashMap::new(),
+                only_now: Vec::new(),
+                card: NotePlace {
+                    id: 0,
+                    window: 0,
+                    bubble: OverlayRect { x: 0, y: 0, width: 1, height: 1 },
+                },
+                open: None,
                 under_mouse: None,
                 own_buttons: HashMap::new(),
                 source: NoteSource::default(),
@@ -332,13 +386,22 @@ mod watch {
 
         fn run(&mut self) {
             loop {
-                let pause = self.look();
+                let mut pause = self.look();
+                self.follow_card();
+                if self.open.as_ref().is_some_and(|card| card.gone && !card.in_front) {
+                    // Nobody can come back to it. A text on its way is saved in Eqho.
+                    self.job += 1;
+                    self.hide_card();
+                }
+                if self.open.is_some() {
+                    pause = pause.min(FOLLOW_CARD);
+                }
                 match self.inbox.recv_timeout(pause) {
                     Ok(Event::Quit) | Err(mpsc::RecvTimeoutError::Disconnected) => return,
                     Ok(Event::Dark(dark)) => self.overlay.set_dark(dark),
-                    Ok(Event::Written(job, result)) => self.written(job, result),
+                    Ok(Event::Written(job, id, result)) => self.written(job, id, result),
                     Ok(Event::Action(NoteAction::Read(id))) => {
-                        if !self.read(id) {
+                        if !self.show_saved(id) && !self.read(id) {
                             return;
                         }
                     }
@@ -380,13 +443,15 @@ mod watch {
                 self.restore_left_quiet();
                 self.show(Vec::new());
                 self.notes.clear();
+                self.marks.clear();
                 return RARELY;
             }
 
             let mut moved = false;
             if self.pace.is_due(now) {
                 self.restore_left_quiet();
-                let known = std::mem::take(&mut self.notes);
+                let mut known = std::mem::take(&mut self.notes);
+                known.extend(self.only_now.iter().map(|(note, _)| note.clone()));
                 self.notes = self
                     .finder
                     .find(HWND(front.0 as *mut _), known, is_browser(&self.program))
@@ -397,6 +462,7 @@ mod watch {
                     !hidden.iter().any(|h| h.eq_ignore_ascii_case(&key))
                 });
                 self.learn_own_buttons();
+                self.learn_marks();
                 self.covered = self
                     .notes
                     .iter()
@@ -465,11 +531,121 @@ mod watch {
         fn forget(&mut self) {
             self.show(Vec::new());
             self.notes.clear();
+            // The user may delete a text in the meantime.
+            self.marks.clear();
             self.window = (0, String::new());
         }
 
         fn show_card(&self, card: NoteCard) {
-            self.overlay.show_card(self.card, &self.source, card);
+            self.overlay.show_card(&self.card, &self.source, card);
+        }
+
+        fn hide_card(&mut self) {
+            self.open = None;
+            self.overlay.hide_card();
+            // It may have covered other notes.
+            self.pace = Pace::restart(Instant::now());
+        }
+
+        /// The card is only visible while the tab with its chat is in front. The overlay itself
+        /// takes care of windows that cover the chat.
+        fn follow_card(&mut self) {
+            const LOOK_AGAIN: Duration = Duration::from_secs(1);
+            /// Page and window do not always change their titles at the same moment.
+            const TITLES_DIFFER: Duration = Duration::from_millis(150);
+            let Some(card) = &mut self.open else { return };
+            // Every change of the tab changes the title, so there is nothing to ask before that.
+            let title = window_title(WindowHandle(self.card.window));
+            let is_sure = card.in_front == card.elsewhere_since.is_none();
+            if title == card.title && is_sure && (card.in_front || card.looked.elapsed() < LOOK_AGAIN) {
+                return;
+            }
+            card.title = title;
+            card.looked = Instant::now();
+            let front = self.finder.is_page_in_front(&card.note);
+            card.gone = front.is_none();
+            let in_front = if front == Some(true) {
+                card.elsewhere_since = None;
+                true
+            } else {
+                card.elsewhere_since.get_or_insert_with(Instant::now).elapsed() < TITLES_DIFFER
+            };
+            if in_front != card.in_front {
+                card.in_front = in_front;
+                self.overlay.set_card_in_front(in_front);
+            }
+        }
+
+        /// Find out which of the notes on the screen are transcribed already.
+        fn learn_marks(&mut self) {
+            /// Some chats never show enough to tell notes apart.
+            const MOST_LOOKS: u32 = 4;
+            let mut asked = Vec::new();
+            for note in self.notes.iter().filter(|n| n.is_in_view()) {
+                let mark = self.marks.entry(note.id).or_default();
+                if mark.settled || mark.looks >= MOST_LOOKS {
+                    continue;
+                }
+                mark.looks += 1;
+                let only_now = self.only_now.iter().find(|(n, _)| n.id == note.id);
+                let key = only_now
+                    .map(|(_, key)| key.clone())
+                    .or_else(|| self.finder.key(note).map(|key| full_key(note, &self.program, &key)));
+                if key.is_some() && key == mark.key {
+                    mark.settled = true;
+                } else if let Some(key) = key {
+                    mark.key = Some(key.clone());
+                    asked.push((note.id, key));
+                }
+            }
+            if asked.is_empty() {
+                return;
+            }
+            let (ids, keys): (Vec<_>, Vec<_>) = asked.into_iter().unzip();
+            for (id, saved) in ids.into_iter().zip((self.hooks.saved)(&keys)) {
+                if let Some(mark) = self.marks.get_mut(&id) {
+                    mark.done = saved.is_some();
+                }
+            }
+        }
+
+        /// Show the text of a note that was transcribed before. Returns false when there is none.
+        fn show_saved(&mut self, id: u64) -> bool {
+            let Some(key) = self.marks.get(&id).filter(|m| m.done).and_then(|m| m.key.clone()) else {
+                return false;
+            };
+            let Some(note) = self.notes.iter().find(|n| n.id == id).cloned() else { return false };
+            let saved = (self.hooks.saved)(&[key]).into_iter().next().flatten();
+            let person = self.person(&note).unwrap_or_default();
+            // Two chats can have a note of the same minute and length. Never show the wrong text.
+            let Some(saved) = saved.filter(|s| person.is_empty() || s.name.starts_with(&person)) else {
+                if let Some(mark) = self.marks.get_mut(&id) {
+                    mark.done = false;
+                }
+                return false;
+            };
+            self.open_card(&note);
+            self.source.person = person;
+            self.job += 1;
+            self.text.clone_from(&saved.text);
+            self.show_card(NoteCard::Text { language: saved.language, text: saved.text, saved: true });
+            true
+        }
+
+        /// Everything the card needs to know about its note.
+        fn open_card(&mut self, note: &VoiceNote) {
+            self.last = Some(note.id);
+            self.card = NotePlace { id: note.id, window: self.window.0, bubble: to_rect(note.bubble) };
+            self.source = NoteSource { person: String::new(), place: place(note, &self.program) };
+            self.hide = hide_key(note, &self.program);
+            self.open = Some(OpenCard {
+                note: note.clone(),
+                in_front: true,
+                elsewhere_since: None,
+                gone: false,
+                title: window_title(WindowHandle(self.window.0)),
+                looked: Instant::now(),
+            });
         }
 
         fn show_problem(&mut self, problem: String) {
@@ -510,6 +686,7 @@ mod watch {
                 row: to_rect(note.row),
                 others: note.others.iter().copied().map(to_rect).collect(),
                 own_buttons: self.room_beside(note),
+                done: self.marks.get(&note.id).is_some_and(|m| m.done),
             }
         }
 
@@ -532,34 +709,39 @@ mod watch {
                 NoteCardButton::Copy => (self.hooks.copy)(&self.text),
                 NoteCardButton::OpenEqho => {
                     (self.hooks.open)();
-                    self.overlay.hide_card();
+                    self.hide_card();
                 }
                 NoteCardButton::HideHere => {
                     (self.hooks.hide_in)(&self.hide);
-                    self.overlay.hide_card();
+                    self.hide_card();
                 }
                 NoteCardButton::Report => {
                     (self.hooks.report)(&self.problem);
-                    self.overlay.hide_card();
+                    self.hide_card();
                 }
-                // Handled in `run`.
-                NoteCardButton::Retry => {}
+                // Handled in `run` and by the overlay itself.
+                NoteCardButton::Retry | NoteCardButton::Fold => {}
                 NoteCardButton::Stop | NoteCardButton::Close => {
                     // A text that is still being written goes to the Audio tab only.
                     self.job += 1;
-                    self.overlay.hide_card();
+                    self.hide_card();
                 }
             }
         }
 
-        fn written(&mut self, job: u64, result: Result<(String, String), String>) {
+        fn written(&mut self, job: u64, id: u64, result: Result<SavedNote, String>) {
+            if result.is_ok()
+                && let Some(mark) = self.marks.get_mut(&id)
+            {
+                mark.done = true;
+            }
             if job != self.job {
                 return;
             }
             match result {
-                Ok((language, text)) => {
+                Ok(SavedNote { language, text, .. }) => {
                     self.text.clone_from(&text);
-                    self.show_card(NoteCard::Text { language, text });
+                    self.show_card(NoteCard::Text { language, text, saved: false });
                 }
                 Err(problem) => {
                     self.steps.push("could not be written down".to_owned());
@@ -579,21 +761,19 @@ mod watch {
                 return true;
             };
             self.job += 1;
-            self.last = Some(id);
-            self.card = to_rect(note.bubble);
-            self.source = NoteSource { person: String::new(), place: place(&note, &self.program) };
-            self.hide = hide_key(&note, &self.program);
+            self.open_card(&note);
             if let Some(reason) = (self.hooks.blocked)() {
                 self.show_card(NoteCard::Blocked(reason));
                 return true;
             }
             self.show(Vec::new());
             self.show_card(NoteCard::Listening);
+            let key = self.key_for(&note);
             self.source.person = self.person(&note).unwrap_or_default();
             let heard = match self.listen(&mut note) {
                 Heard::Sound(samples) => samples,
                 Heard::Stopped => {
-                    self.overlay.hide_card();
+                    self.hide_card();
                     return true;
                 }
                 Heard::Quit => return false,
@@ -613,9 +793,35 @@ mod watch {
             let _ = std::thread::Builder::new()
                 .name("eqho-voice-note-text".to_owned())
                 .spawn(move || {
-                    let _ = events.send(Event::Written(job, (hooks.transcribe)(samples, &name)));
+                    let result = (hooks.transcribe)(samples, &name, &key);
+                    let _ = events.send(Event::Written(job, id, result));
                 });
             true
+        }
+
+        /// What this note is saved with, so that it is known again.
+        fn key_for(&mut self, note: &VoiceNote) -> String {
+            let known = self.finder.key(note).map(|key| full_key(note, &self.program, &key));
+            let key = known.unwrap_or_else(|| {
+                // Until Eqho closes, the program knows its own note.
+                let earlier = self.only_now.iter().position(|(n, _)| n.id == note.id);
+                if let Some(at) = earlier {
+                    return self.only_now[at].1.clone();
+                }
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+                let number = now.map_or(0, |t| t.as_millis());
+                let key = full_key(note, &self.program, &format!("#{number}"));
+                self.only_now.push((note.clone(), key.clone()));
+                if self.only_now.len() > 20 {
+                    self.only_now.remove(0);
+                }
+                key
+            });
+            self.marks.insert(
+                note.id,
+                Mark { key: Some(key.clone()), looks: 0, settled: true, done: false },
+            );
+            key
         }
 
         /// Who the chat with this note is with.
@@ -706,8 +912,11 @@ mod watch {
                         break;
                     }
                     Ok(Event::Dark(dark)) => self.overlay.set_dark(dark),
+                    // The text of the note before this one.
+                    Ok(Event::Written(job, id, result)) => self.written(job, id, result),
                     _ => {}
                 }
+                self.follow_card();
                 if hush.update().unwrap_or(false) {
                     self.note_volumes(&hush.volumes());
                 }
@@ -830,6 +1039,7 @@ mod watch {
                         let _ = self.press(&mut note, by_mouse);
                     }
                 }
+                self.follow_card();
                 ear.listen(&lock(sound));
                 if start.elapsed() >= AT_LEAST && !ear.busy && ear.is_quiet(&lock(sound), 1) {
                     break;
@@ -933,6 +1143,11 @@ mod watch {
     /// What is saved to hide the button there. In a browser that is only the chat.
     fn hide_key(note: &VoiceNote, program: &str) -> String {
         if note.host.is_empty() { program.to_owned() } else { place(note, program).to_lowercase() }
+    }
+
+    /// Tells a note from all others: `Messenger 14:32 7s`.
+    fn full_key(note: &VoiceNote, program: &str, key: &str) -> String {
+        format!("{} {key}", place(note, program))
     }
 
     fn read_volumes(config_dir: &Path) -> Vec<AppVolume> {

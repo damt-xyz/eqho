@@ -11,6 +11,9 @@ pub const BADGE_OPEN_WIDTH: u32 = 112;
 const BADGE_GAP: i32 = 4;
 
 pub const CARD_WIDTH: u32 = 372;
+/// Width of the card while only its heading is shown.
+pub const CARD_FOLDED_WIDTH: u32 = 272;
+const CARD_FOLDED_HEIGHT: i32 = 52;
 pub const CARD_RADIUS: f32 = 18.0;
 const CARD_PADDING: i32 = 18;
 const CARD_GAP: i32 = 8;
@@ -22,6 +25,9 @@ const SUBTITLE_HEIGHT: i32 = 18;
 const TEXT_TOP: i32 = 68;
 const TEXT_BOTTOM_GAP: i32 = 16;
 const BUTTON_HEIGHT: u32 = 34;
+/// The two round buttons in the top right corner.
+const CORNER_BUTTON: i32 = 28;
+const CORNER_MARGIN: i32 = 12;
 /// Longer texts scroll.
 pub const TEXT_MAX_HEIGHT: u32 = 264;
 
@@ -109,6 +115,8 @@ pub enum NoteCardButton {
     Copy,
     OpenEqho,
     HideHere,
+    /// Show only the heading, or everything again.
+    Fold,
     /// Listen to the same note again.
     Retry,
     Report,
@@ -123,6 +131,8 @@ pub enum NoteCardKind {
     Working,
     /// The text is there.
     Text,
+    /// The text was there before.
+    Saved,
     /// It did not work.
     Problem,
     /// It cannot start now.
@@ -154,23 +164,26 @@ impl NoteCardLayout {
         let button_height = s(BUTTON_HEIGHT as i32) as u32;
         let button = |x: i32, w: i32| LocalRect::new(x, buttons_y, s(w) as u32, button_height);
 
-        let close = s(28);
+        let mut buttons = corner_buttons(width, scale);
         let line = |y, height| {
             let left = pad + s(TITLE_LEFT);
-            LocalRect::new(left, s(y), (width - left - pad - close) as u32, s(height) as u32)
+            LocalRect::new(left, s(y), (buttons[1].1.x - s(4) - left) as u32, s(height) as u32)
         };
-        let mut buttons = vec![(
-            NoteCardButton::Close,
-            LocalRect::new(width - s(12) - close, s(12), close as u32, close as u32),
-        )];
+        let (title, subtitle) =
+            (line(TITLE_TOP, TITLE_HEIGHT), line(TITLE_TOP + TITLE_HEIGHT, SUBTITLE_HEIGHT));
         match kind {
             NoteCardKind::Working => {
                 buttons.push((NoteCardButton::Stop, button(pad, 76)));
             }
-            NoteCardKind::Text => {
+            NoteCardKind::Text | NoteCardKind::Saved => {
+                let quiet = if kind == NoteCardKind::Saved {
+                    NoteCardButton::Retry
+                } else {
+                    NoteCardButton::HideHere
+                };
                 buttons.push((NoteCardButton::Copy, button(pad, 76)));
                 buttons.push((NoteCardButton::OpenEqho, button(pad + s(76 + 8), 116)));
-                buttons.push((NoteCardButton::HideHere, button(width - pad - s(126), 126)));
+                buttons.push((quiet, button(width - pad - s(126), 126)));
             }
             NoteCardKind::Problem => {
                 buttons.push((NoteCardButton::Retry, button(pad, 96)));
@@ -183,9 +196,32 @@ impl NoteCardLayout {
         Self {
             width: width as u32,
             height: (buttons_y + button_height as i32 + pad) as u32,
-            title: line(TITLE_TOP, TITLE_HEIGHT),
-            subtitle: line(TITLE_TOP + TITLE_HEIGHT, SUBTITLE_HEIGHT),
+            title,
+            subtitle,
             text: LocalRect::new(pad, s(TEXT_TOP), Self::text_width(scale), text_height as u32),
+            buttons,
+        }
+    }
+
+    /// Only the heading. Its top right corner is the same as that of the whole card, so a second
+    /// click at the same place opens it again.
+    #[must_use]
+    pub fn folded(scale: f32) -> Self {
+        let s = |v| scaled(v, scale);
+        let (width, height) = (s(CARD_FOLDED_WIDTH as i32), s(CARD_FOLDED_HEIGHT));
+        let left = s(CARD_PADDING) + s(TITLE_LEFT);
+        let buttons = corner_buttons(width, scale);
+        let line = |y, height| {
+            LocalRect::new(left, y, (buttons[1].1.x - s(4) - left) as u32, height)
+        };
+        let title_height = s(TITLE_HEIGHT);
+        let title_y = (height - title_height) / 2;
+        Self {
+            width: width as u32,
+            height: height as u32,
+            title: line(title_y, title_height as u32),
+            subtitle: line(title_y + title_height, 0),
+            text: LocalRect::new(s(CARD_PADDING), height, 0, 0),
             buttons,
         }
     }
@@ -202,6 +238,27 @@ impl NoteCardLayout {
             .iter()
             .find(|(_, r)| x >= r.x && x < r.right() && y >= r.y && y < r.bottom())
             .map(|(b, _)| *b)
+    }
+}
+
+/// "Close" and "fold", in this order.
+fn corner_buttons(width: i32, scale: f32) -> Vec<(NoteCardButton, LocalRect)> {
+    let s = |v| scaled(v, scale);
+    let size = s(CORNER_BUTTON);
+    let at = |x| LocalRect::new(x, s(CORNER_MARGIN), size as u32, size as u32);
+    let close = width - s(CORNER_MARGIN) - size;
+    vec![(NoteCardButton::Close, at(close)), (NoteCardButton::Fold, at(close - s(2) - size))]
+}
+
+/// Put the card with its top right corner where the user has left it, but fully on the screen.
+#[must_use]
+pub fn place_card_at(corner: (i32, i32), area: WorkArea, width: u32, height: u32) -> OverlayRect {
+    let clamp = |v: i32, low: i32, high: i32| v.min(high).max(low);
+    OverlayRect {
+        x: clamp(corner.0 - width as i32, area.left, area.right - width as i32),
+        y: clamp(corner.1, area.top, area.bottom - height as i32),
+        width,
+        height,
     }
 }
 
@@ -321,10 +378,29 @@ mod tests {
     }
 
     #[test]
+    fn a_folded_card_opens_again_at_the_same_place() {
+        for scale in [1.0, 1.25, 1.5, 2.0] {
+            let open = NoteCardLayout::compute(NoteCardKind::Text, 90, scale);
+            let folded = NoteCardLayout::folded(scale);
+            let corner = (1500, 300);
+            let place = |l: &NoteCardLayout| place_card_at(corner, AREA, l.width, l.height);
+            let button = |l: &NoteCardLayout| (place(l).x + l.buttons[1].1.x, place(l).y + l.buttons[1].1.y);
+            assert_eq!(folded.buttons[1].0, NoteCardButton::Fold);
+            assert_eq!(button(&open), button(&folded));
+            // Dragged beyond an edge, it stays on the screen.
+            for corner in [(-500, -90), (5000, 5000)] {
+                let c = place_card_at(corner, AREA, open.width, open.height);
+                assert!(c.x >= 0 && right(c) <= 1920 && c.y >= 0 && bottom(c) <= 1032, "{c:?}");
+            }
+        }
+    }
+
+    #[test]
     fn card_buttons_do_not_overlap_and_can_be_hit() {
-        use NoteCardKind::{Blocked, Problem, Text, Working};
-        for (kind, height) in [(Working, 0), (Text, 60), (Problem, 40), (Blocked, 20)] {
-            let l = NoteCardLayout::compute(kind, height, 1.25);
+        use NoteCardKind::{Blocked, Problem, Saved, Text, Working};
+        let whole = |(kind, height)| (NoteCardLayout::compute(kind, height, 1.25), height);
+        let cards = [(Working, 0), (Text, 60), (Saved, 60), (Problem, 40), (Blocked, 20)].map(whole);
+        for (l, height) in cards.into_iter().chain([(NoteCardLayout::folded(1.25), 0)]) {
             for (i, (b, r)) in l.buttons.iter().enumerate() {
                 assert_eq!(l.hit_test(r.x + 2, r.y + 2), Some(*b));
                 assert!(r.x >= 0 && r.right() <= l.width as i32 && r.bottom() <= l.height as i32);
@@ -332,7 +408,7 @@ mod tests {
                     assert!(r.right() <= o.x || o.right() <= r.x || r.bottom() <= o.y || o.bottom() <= r.y);
                 }
             }
-            assert!(l.title.right() <= l.buttons[0].1.x, "the heading stays off the close button");
+            assert!(l.buttons.iter().take(2).all(|(_, b)| l.title.right() <= b.x), "the heading stays off the buttons");
             assert!(height == 0 || l.hit_test(l.text.x + 5, l.text.y + 5).is_none());
         }
     }

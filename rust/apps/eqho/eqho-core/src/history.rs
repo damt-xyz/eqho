@@ -53,6 +53,10 @@ pub struct TranscriptEntry {
     /// Transcribe audio-file workflow so the Transcribe tab can list and order file transcripts.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_file: Option<String>,
+    /// For a voice note from a chat: where it was, when it came and how long it is, such as
+    /// `"Messenger 14:32 7s"`. The chat then shows it as transcribed until this entry is deleted.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub voice_note: Option<String>,
 }
 
 #[derive(Debug, Error)]
@@ -320,6 +324,7 @@ impl TranscriptHistory {
             original_text: stored_original,
             audio_path: stored_audio,
             source_file: stored_source,
+            voice_note: None,
         };
 
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
@@ -409,6 +414,35 @@ impl TranscriptHistory {
             }
         }
         self.write_locked(&entries)
+    }
+
+    /// Remember which voice note this entry was made from. Returns whether the entry was found.
+    pub fn set_voice_note(&self, ts: f64, note: &str) -> Result<bool, HistoryError> {
+        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut entries = self.read_locked();
+        let Some(entry) = entries.iter_mut().rfind(|e| ts_matches(e.ts, ts)) else {
+            return Ok(false);
+        };
+        entry.voice_note = Some(note.to_owned());
+        self.write_locked(&entries)?;
+        Ok(true)
+    }
+
+    /// The newest active entry for each of these voice notes.
+    pub fn find_voice_notes(&self, notes: &[String]) -> Vec<Option<TranscriptEntry>> {
+        let mut found = vec![None; notes.len()];
+        if notes.is_empty() {
+            return found;
+        }
+        for entry in self.read_all() {
+            let Some(at) = notes.iter().position(|n| entry.voice_note.as_ref() == Some(n)) else {
+                continue;
+            };
+            if found[at].is_none() {
+                found[at] = Some(entry);
+            }
+        }
+        found
     }
 
     /// Clear `paste_failed` on the active entry identified by its `ts_key` (formatted `"{:.6}"`
@@ -702,6 +736,33 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("eqho_core_hist_{name}_{nanos}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn a_voice_note_is_found_until_its_text_is_deleted() {
+        let dir = temp_dir("voice_notes");
+        let hist = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        for (ts, text) in [(10.0, "old"), (20.0, "new"), (30.0, "dictated")] {
+            hist.append_with_ts(ts, text, 7.0, "small", "hr").unwrap();
+        }
+        let note = "Messenger 14:32 7s".to_owned();
+        assert!(hist.set_voice_note(10.0, &note).unwrap());
+        assert!(hist.set_voice_note(20.0, &note).unwrap());
+        assert!(!hist.set_voice_note(99.0, &note).unwrap());
+        let find = || {
+            let found = hist.find_voice_notes(&["Telegram 9:05 0:07".to_owned(), note.clone()]);
+            found.into_iter().map(|e| e.map(|e| e.text)).collect::<Vec<_>>()
+        };
+        assert_eq!(find(), [None, Some("new".to_owned())]);
+        hist.move_to_trash(20.0).unwrap();
+        assert_eq!(find(), [None, Some("old".to_owned())]);
+        hist.delete(10.0).unwrap();
+        assert_eq!(find(), [None, None]);
+        assert!(hist.find_voice_notes(&[]).is_empty());
+        // Older versions of Eqho saved no such field.
+        let line = r#"{"ts":1.0,"text":"a","duration":1.0,"model":"m","lang":"en"}"#;
+        assert_eq!(serde_json::from_str::<TranscriptEntry>(line).unwrap().voice_note, None);
+        let _ = fs::remove_dir_all(dir);
     }
 
     #[test]

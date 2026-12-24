@@ -2639,6 +2639,7 @@ mod tests {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         }];
         let rows = build_history_rows(&entries);
         assert_eq!(
@@ -2767,6 +2768,7 @@ mod tests {
                 deleted_at: None,
                 audio_path: Some("rec_1.wav".into()),
                 source_file: Some("interview.mp3".into()),
+                voice_note: None,
             },
             TranscriptEntry {
                 ts: 1_700_000_010.0,
@@ -2779,6 +2781,7 @@ mod tests {
                 deleted_at: None,
                 audio_path: None,
                 source_file: None,
+                voice_note: None,
             },
         ];
         let tr_rows = build_transcribe_rows(&entries, "", false);

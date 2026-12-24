@@ -2,7 +2,8 @@
 //! offers to screen readers.
 //!
 //! The search only reads the names and positions of buttons and sliders, never the messages around
-//! them. For a note the user clicks on, it also reads who the chat is with.
+//! them. To know a note again, it takes the time and the length from its message, and for a note the
+//! user clicks on, it also reads who the chat is with.
 
 use std::cell::Cell;
 use std::time::{Duration, Instant};
@@ -14,24 +15,23 @@ use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationCondition,
     IUIAutomationElement, IUIAutomationInvokePattern, IUIAutomationTreeWalker,
-    TreeScope_Descendants, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
+    TreeScope_Descendants, TreeScope_Subtree, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
     UIA_CONTROLTYPE_ID, UIA_ControlTypePropertyId, UIA_DocumentControlTypeId, UIA_InvokePatternId,
     UIA_IsOffscreenPropertyId, UIA_NamePropertyId, UIA_NativeWindowHandlePropertyId,
-    UIA_SliderControlTypeId, UIA_TextControlTypeId, UIA_ValueValuePropertyId,
+    UIA_RangeValueMaximumPropertyId, UIA_SliderControlTypeId, UIA_TextControlTypeId, UIA_ValueValuePropertyId,
 };
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     GetAsyncKeyState, INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN,
     MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEINPUT, SendInput,
     VK_LBUTTON, VK_RBUTTON,
 };
-use windows::Win32::UI::WindowsAndMessaging::{
-    GetCursorPos, GetSystemMetrics, SM_SWAPBUTTON, SetCursorPos,
-};
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, GetSystemMetrics, GetWindowRect, SM_SWAPBUTTON, SetCursorPos};
 
 use crate::com::ComGuard;
-use crate::focus::WinFocusTracker;
+use crate::focus::{WinFocusTracker, window_title};
 use crate::voice_labels::{
-    Label, host_of, is_beside, is_scrolled_away, is_sound_bar, label, message_around,
+    Label, host_of, is_beside, is_scrolled_away, is_sound_bar, label, message_around, message_box, note_key,
+    shows_page,
 };
 
 /// A voice note that is visible in another app. All positions are screen pixels.
@@ -53,8 +53,14 @@ pub struct VoiceNote {
     /// The web address of the page it is on, such as `web.whatsapp.com`. Empty in apps.
     pub host: String,
     page: Option<IUIAutomationElement>,
+    /// The message, or the line it is in, when the app tells where it is.
+    message: Option<IUIAutomationElement>,
+    /// The boxes around the message that hold nothing else.
+    beside: Vec<IUIAutomationElement>,
     /// The window it was found in.
     window: WindowHandle,
+    /// Where that window was when the boxes around the note were measured.
+    window_at: RECT,
     element: IUIAutomationElement,
 }
 
@@ -67,6 +73,14 @@ pub enum NoteState {
     Playing,
     /// The app has removed it, for example because another chat is open.
     Gone,
+}
+
+/// Where a window is. All zeros when it is gone.
+fn place_of(window: HWND) -> RECT {
+    let mut rect = RECT::default();
+    // SAFETY: the out-pointer is valid for the call, and an invalid window is an error.
+    let _ = unsafe { GetWindowRect(window, &mut rect) };
+    rect
 }
 
 impl VoiceNote {
@@ -264,6 +278,7 @@ impl VoiceNoteFinder {
                 candidates.push((label, name, element, rect, before));
             }
         }
+        let window_at = place_of(window);
         let mut notes = Vec::new();
         for (label, name, element, rect, before) in candidates {
             let is_note = match label {
@@ -276,6 +291,10 @@ impl VoiceNoteFinder {
                 continue;
             }
             notes.push(match before {
+                // The chat can show another part of itself after that, so look at the boxes again.
+                Some(k) if k.window_at != window_at => {
+                    VoiceNote { id: k.id, ..self.around(window, element, rect, name) }
+                }
                 Some(k) => {
                     let mut note = k.clone();
                     note.move_by(rect.left - k.play_button.left, rect.top - k.play_button.top);
@@ -307,6 +326,7 @@ impl VoiceNoteFinder {
         name: String,
     ) -> VoiceNote {
         let mut boxes = Vec::new();
+        let mut elements = Vec::new();
         let mut current = element.clone();
         let (mut page, mut host) = (None, String::new());
         // SAFETY: walks up from a valid element on the thread that created the interfaces.
@@ -315,12 +335,13 @@ impl VoiceNoteFinder {
                 && let Ok(parent) = self.parents.GetParentElementBuildCache(&current, &self.details)
             {
                 // Some boxes have no size of their own.
-                boxes.extend(
-                    parent
-                        .CachedBoundingRectangle()
-                        .ok()
-                        .filter(|r| r.right > r.left && r.bottom > r.top),
-                );
+                if let Ok(r) = parent.CachedBoundingRectangle()
+                    && r.right > r.left
+                    && r.bottom > r.top
+                {
+                    boxes.push(r);
+                    elements.push(parent.clone());
+                }
                 if parent.CachedControlType().is_ok_and(|t| t == UIA_DocumentControlTypeId)
                     && let Ok(address) = parent.GetCurrentPropertyValue(UIA_ValueValuePropertyId)
                     && let Some(found) = host_of(&address.to_string())
@@ -339,6 +360,11 @@ impl VoiceNoteFinder {
         let sizes: Vec<[i32; 4]> = boxes.into_iter().map(to_box).collect();
         let [bubble, row, view] = message_around(to_box(play_button), &sizes)
             .map(|[left, top, right, bottom]| RECT { left, top, right, bottom });
+        let message = message_box(to_box(play_button), to_box(bubble), &sizes);
+        let around = message.map_or(sizes.len(), |i| i + 1);
+        // Messages of one person can share a box, which names more than this one.
+        let most = (row.bottom - row.top).max(bubble.bottom - bubble.top) * 3 / 2;
+        let beside = sizes[around..].iter().take_while(|size| size[3] - size[1] <= most).count();
         self.last_id.set(self.last_id.get() + 1);
         VoiceNote {
             id: self.last_id.get(),
@@ -350,7 +376,10 @@ impl VoiceNoteFinder {
             name,
             host,
             page,
+            message: message.map(|i| elements[i].clone()),
+            beside: elements[around..around + beside].to_vec(),
             window: WindowHandle(window.0 as usize),
+            window_at: place_of(window),
             element,
         }
     }
@@ -379,7 +408,64 @@ impl VoiceNoteFinder {
         true
     }
 
-    /// The title of the web page a note is on.
+    /// What tells this note from the others, also after the chat was closed: when it came and how
+    /// long it is. Long texts in the message are not used. `None` when the chat does not show enough.
+    #[must_use]
+    pub fn key(&self, note: &VoiceNote) -> Option<String> {
+        // SAFETY: valid elements on the thread that created the interfaces.
+        unsafe {
+            let of_type = |id: UIA_CONTROLTYPE_ID| {
+                let id = VARIANT::from(id.0);
+                self.automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &id)
+            };
+            let wanted = self
+                .automation
+                .CreateOrCondition(
+                    &of_type(UIA_TextControlTypeId).ok()?,
+                    &of_type(UIA_SliderControlTypeId).ok()?,
+                )
+                .ok()?;
+            let details = self.automation.CreateCacheRequest().ok()?;
+            for property in
+                [UIA_ControlTypePropertyId, UIA_NamePropertyId, UIA_RangeValueMaximumPropertyId]
+            {
+                details.AddProperty(property).ok()?;
+            }
+            // The length of a note can be a text inside its sound bar.
+            details.SetTreeFilter(&self.automation.RawViewCondition().ok()?).ok()?;
+            let message = note.message.as_ref()?;
+            let found = message.FindAllBuildCache(TreeScope_Subtree, &wanted, &details).ok()?;
+            let (mut inside, mut length) = (Vec::new(), None);
+            for i in 0..found.Length().ok()? {
+                let Ok(element) = found.GetElement(i) else { continue };
+                if element.CachedControlType().is_ok_and(|t| t == UIA_SliderControlTypeId) {
+                    if length.is_some() {
+                        // More than one note.
+                        return None;
+                    }
+                    let most = element.GetCachedPropertyValue(UIA_RangeValueMaximumPropertyId);
+                    length = most.ok().and_then(|most| f64::try_from(&most).ok());
+                } else if let Ok(name) = element.CachedName() {
+                    inside.push(name.to_string());
+                }
+            }
+            let name = |e: &IUIAutomationElement| e.CurrentName().ok().map(|n| n.to_string());
+            let beside: Vec<_> = [message].into_iter().chain(&note.beside).filter_map(name).collect();
+            note_key(&beside, &inside, length)
+        }
+    }
+
+    /// Whether the tab with this note is the one in front in its window. An app without tabs
+    /// always shows it. `None` when its page is gone.
+    #[must_use]
+    pub fn is_page_in_front(&self, note: &VoiceNote) -> Option<bool> {
+        let Some(page) = &note.page else { return Some(true) };
+        // SAFETY: a valid element on the thread that created the interfaces.
+        let name = unsafe { page.CurrentName() }.ok()?.to_string();
+        Some(shows_page(&window_title(note.window), &name))
+    }
+
+    /// What the title of the page says, such as who the chat is with.
     #[must_use]
     pub fn page_title(&self, note: &VoiceNote) -> Option<String> {
         // SAFETY: a valid element on the thread that created the interfaces.

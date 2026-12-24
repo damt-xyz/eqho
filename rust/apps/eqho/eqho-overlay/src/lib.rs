@@ -658,9 +658,16 @@ impl VoiceNoteOverlay {
         self.0.send(win_notes::NoteCmd::Spots(spots));
     }
 
-    /// Show the card next to the message `bubble`.
-    pub fn show_card(&self, bubble: OverlayRect, source: &notes::NoteSource, card: notes::NoteCard) {
-        self.0.send(win_notes::NoteCmd::ShowCard { bubble, source: source.clone(), card });
+    /// Show the card of a note next to its message. It belongs to the window with the chat: what
+    /// covers that window covers the card, and it goes along when the window is moved.
+    pub fn show_card(&self, note: &notes::NotePlace, source: &notes::NoteSource, card: notes::NoteCard) {
+        let (note, source) = (note.clone(), source.clone());
+        self.0.send(win_notes::NoteCmd::ShowCard { note, source, card });
+    }
+
+    /// Whether the browser tab with the chat is in front. The card is only visible then.
+    pub fn set_card_in_front(&self, in_front: bool) {
+        self.0.send(win_notes::NoteCmd::CardInFront(in_front));
     }
 
     pub fn hide_card(&self) {

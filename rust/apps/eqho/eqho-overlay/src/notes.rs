@@ -15,6 +15,18 @@ pub struct NoteSpot {
     pub others: Vec<OverlayRect>,
     /// Room beside the message for buttons the app only shows while the mouse is on it.
     pub own_buttons: i32,
+    /// Its text is there already.
+    pub done: bool,
+}
+
+/// The note a card belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotePlace {
+    /// The same as in its [`NoteSpot`].
+    pub id: u64,
+    /// The handle of the window with the chat.
+    pub window: usize,
+    pub bubble: OverlayRect,
 }
 
 /// Where the note on the card comes from.
@@ -44,7 +56,8 @@ pub enum NoteCard {
     /// The note plays, but only Eqho hears it.
     Listening,
     Writing,
-    Text { language: String, text: String },
+    /// `saved` when the text was there before and nothing had to be played.
+    Text { language: String, text: String, saved: bool },
     /// It went wrong.
     Problem(String),
     /// It cannot start now, for a reason the user can change.
@@ -56,7 +69,8 @@ impl NoteCard {
     pub fn kind(&self) -> NoteCardKind {
         match self {
             Self::Listening | Self::Writing => NoteCardKind::Working,
-            Self::Text { .. } => NoteCardKind::Text,
+            Self::Text { saved: false, .. } => NoteCardKind::Text,
+            Self::Text { saved: true, .. } => NoteCardKind::Saved,
             Self::Problem(_) => NoteCardKind::Problem,
             Self::Blocked(_) => NoteCardKind::Blocked,
         }
@@ -162,12 +176,12 @@ mod tests {
         let nobody = NoteSource { person: String::new(), place: "WhatsApp".into() };
         assert_eq!(NoteCard::Listening.title(&ana, 0), "Listening · 0:00");
         assert_eq!(NoteCard::Listening.title(&ana, 75), "Listening · 1:15");
-        let card = NoteCard::Text { language: "Croatian".into(), text: "Bok".into() };
+        let card = NoteCard::Text { language: "Croatian".into(), text: "Bok".into(), saved: false };
         assert_eq!(card.title(&ana, 3), "Ana Horvat");
         assert_eq!(card.subtitle(&ana), "Messenger · Croatian");
         assert_eq!(card.title(&nobody, 0), "Voice note");
         assert_eq!(card.body(), "Bok");
-        let card = NoteCard::Text { language: String::new(), text: "?".into() };
+        let card = NoteCard::Text { language: String::new(), text: "?".into(), saved: true };
         assert_eq!(card.subtitle(&nobody), "WhatsApp");
         assert_eq!(card.subtitle(&NoteSource::default()), "");
         assert_eq!(NoteCard::Problem("No sound".into()).subtitle(&ana), "Messenger");

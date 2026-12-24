@@ -80,6 +80,7 @@ fn main() {
     for n in &notes {
         println!("  at {:?}, message {:?}, row {:?}, in view {}, covered {}, window {area:?}", n.play_button, n.bubble, n.row, n.is_in_view(), finder.is_covered(n));
         println!("    beside it {:?}, website {:?}", n.others, n.host);
+        println!("    known again by {:?}, tab in front {:?}", finder.key(n), finder.is_page_in_front(n));
         println!(
             "    title {:?}, first line of the chat {:?}",
             finder.page_title(n).map(|t| masked(&t)),

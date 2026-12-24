@@ -1937,6 +1937,7 @@ fn start_voice_notes(
     config_dir: PathBuf,
 ) -> Option<crate::voice_notes::VoiceNotes> {
     let (coord_blocked, coord_text, coord_hide) = (coord.clone(), coord.clone(), coord.clone());
+    let coord_saved = coord.clone();
     let (ui_text, ui_open, ui_hide) = (Arc::clone(ui), Arc::clone(ui), Arc::clone(ui));
     let log = ui.error_log.clone();
     crate::voice_notes::VoiceNotes::start(
@@ -1952,8 +1953,12 @@ fn start_voice_notes(
                 (coord_blocked.is_running() || coord_blocked.is_finishing())
                     .then(|| "Finish your dictation first, then try again.".to_owned())
             }),
-            transcribe: Box::new(move |samples, name| {
-                write_down_voice_note(&coord_text, &ui_text, &samples, name)
+            transcribe: Box::new(move |samples, name, note| {
+                write_down_voice_note(&coord_text, &ui_text, &samples, name, note)
+            }),
+            saved: Box::new(move |notes| {
+                let found = coord_saved.history().find_voice_notes(notes);
+                found.into_iter().map(|entry| entry.map(saved_voice_note)).collect()
             }),
             copy: Box::new(move |text| {
                 let _ = platform.clipboard().set_text(text, false);
@@ -2001,14 +2006,25 @@ fn start_voice_notes(
     )
 }
 
-/// Turn a voice note into `(language, text)` and keep it in the Audio tab under `name`.
+#[cfg(windows)]
+fn saved_voice_note(entry: TranscriptEntry) -> crate::voice_notes::SavedNote {
+    crate::voice_notes::SavedNote {
+        name: entry.source_file.unwrap_or_default(),
+        language: supported_language_name(&entry.lang).unwrap_or_default().to_owned(),
+        text: entry.text,
+    }
+}
+
+/// Turn a voice note into text and keep it in the Audio tab under `name`. `note` tells it from
+/// other voice notes, so that its chat can show that the text is there.
 #[cfg(windows)]
 fn write_down_voice_note(
     coord: &DictationCoordinator,
     ui: &AppUiSink,
     samples: &[f32],
     name: &str,
-) -> Result<(String, String), String> {
+    note: &str,
+) -> Result<crate::voice_notes::SavedNote, String> {
     let s = ui.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let use_gpu = effective_uses_gpu(&s.engine_backend, ui.hw_specs);
     let models = s.resolve_model_dir();
@@ -2027,8 +2043,10 @@ fn write_down_voice_note(
     }
     ui.activity.record_file(&entry.text, entry.duration, local_today());
     ui.refresh_activity();
-    let language = supported_language_name(&entry.lang).unwrap_or_default().to_owned();
-    Ok((language, entry.text))
+    if let Err(err) = coord.history().set_voice_note(entry.ts, note) {
+        ui.error_log.log_error("voice_note_mark", &err);
+    }
+    Ok(saved_voice_note(entry))
 }
 
 fn present_dashboard(dash: &DashboardWindow) {

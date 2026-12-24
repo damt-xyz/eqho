@@ -487,6 +487,12 @@ impl DictationCoordinator {
         Ok(entry)
     }
 
+    /// Where finished texts are kept.
+    #[must_use]
+    pub fn history(&self) -> &TranscriptHistory {
+        &self.inner.history
+    }
+
     pub fn is_dictation_suspended(&self) -> bool {
         self.inner.dictation_suspended.load(Ordering::Acquire)
     }
