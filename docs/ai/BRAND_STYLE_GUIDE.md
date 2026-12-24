@@ -9,7 +9,7 @@
 - **Aesthetic:** Calm, neutral precision instrument with generous whitespace and `1px` hairlines. The same look on desktop and Android.
 - **Neutral surfaces (dark / light):** page `#121212` / `#F5F6F8`, card `#171717` / `#FFFFFF`, nested surface `#212121` / `#ECEDF0`, border `#313131` / `#D4D6DC`, quiet border `#272727` / `#E4E6EA`. Dark greys have the same red, green and blue: greys with more blue look purple on many screens.
 - **Blue is rare.** It means "on" or "do this":
-  - **Filled blue `#0078D4` in both modes** with white text: switches that are on, main buttons, check marks. Hover `#006CBE`, pressed `#005A9E`.
+  - **Filled blue `#0078D4` in both modes** with white text: switches that are on, main buttons, check marks. Exception (owner, 2026-12-24): "Select audio" is grey, and white under the mouse. Hover `#006CBE`, pressed `#005A9E`.
   - **Accent `#58A6FF` / `#0969DA`** for thin things: status dot, links, small icons, focus rings, today's bar.
   - **Sliders and progress bars** run from `#0078D4` to `#3DB2FF` in both modes. The slider knob is white.
 - **Choices are neutral, never blue:** the tab bar and segmented choices are `#202020` / `#ECEDF0` with a `#3C3C3C` / `#D4D6DC` border, the open one is `#373737` / `#FFFFFF`. A chosen card has a `#888888` / `#9CA1AD` outline. A switch that is off is grey.

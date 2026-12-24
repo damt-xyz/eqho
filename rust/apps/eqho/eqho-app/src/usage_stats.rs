@@ -1009,6 +1009,7 @@ fn base_properties(environment: &Environment) -> serde_json::Value {
     serde_json::json!({
         "$process_person_profile": false,
         "$geoip_disable": true,
+        "$ip": null,
         "$lib": "eqho",
         "platform": environment.platform,
         "os_version": environment.os_version,
@@ -1281,6 +1282,7 @@ mod tests {
               "properties": {
                 "$process_person_profile": false,
                 "$geoip_disable": true,
+                "$ip": null,
                 "$lib": "eqho",
                 "platform": "windows",
                 "os_version": "10.0.26100",
@@ -1378,6 +1380,7 @@ mod tests {
               "properties": {
                 "$process_person_profile": false,
                 "$geoip_disable": true,
+                "$ip": null,
                 "$lib": "eqho",
                 "platform": "linux",
                 "os_version": "6.8",

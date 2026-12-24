@@ -694,6 +694,7 @@ mod watch {
             let mut heard = false;
             let mut tried_both = false;
             let mut end = End::Finished;
+            let mut note_ends_at = usize::MAX;
             loop {
                 match self.inbox.recv_timeout(Duration::from_millis(50)) {
                     Ok(Event::Quit) | Err(mpsc::RecvTimeoutError::Disconnected) => {
@@ -773,7 +774,10 @@ mod watch {
                     let _ = self.press(note, by_mouse);
                     std::thread::sleep(Duration::from_millis(150));
                 }
-                End::Finished => self.stop_next_note(note.id, by_mouse),
+                End::Finished => {
+                    self.step(start, "the button says it is over");
+                    note_ends_at = self.wait_for_quiet(note.id, by_mouse, &mut hush, &mut ear, &sound);
+                }
                 _ => {}
             }
             self.step(start, "ended");
@@ -788,25 +792,51 @@ mod watch {
                     Heard::Problem("The note did not start to play.".to_owned())
                 }
                 End::Finished => {
-                    Heard::Sound(restored(&lock(&sound), from(hushed_at), HUSHED_VOLUME))
+                    let mut sound = lock(&sound);
+                    sound.truncate(note_ends_at);
+                    Heard::Sound(restored(&sound, from(hushed_at), HUSHED_VOLUME))
                 }
             }
         }
 
-        /// Chats like to go on with the next note. Nobody asked for that one, so pause it.
-        fn stop_next_note(&mut self, played: u64, by_mouse: bool) {
-            let end = Instant::now() + Duration::from_millis(900);
-            while Instant::now() < end {
+        /// Keep the app turned down until it is really quiet. A chat can show that a note is over
+        /// while its last words still play. Chats also like to go on with the next note: nobody
+        /// asked for that one, so pause it. Returns where the asked note ends in the recording.
+        fn wait_for_quiet(
+            &mut self,
+            played: u64,
+            by_mouse: bool,
+            hush: &mut AppHush,
+            ear: &mut Ear,
+            sound: &Mutex<Vec<f32>>,
+        ) -> usize {
+            /// The next note can take a moment to start.
+            const AT_LEAST: Duration = Duration::from_millis(900);
+            // Something else in the app that goes on must not stay silent for long.
+            let at_most = Duration::from_secs(if ear.busy { 2 } else { 8 });
+            let start = Instant::now();
+            let mut note_ends_at = usize::MAX;
+            while start.elapsed() < at_most {
+                if hush.update().unwrap_or(false) {
+                    self.note_volumes(&hush.volumes());
+                }
                 for i in 0..self.notes.len() {
                     let mut note = self.notes[i].clone();
-                    if note.id != played && self.finder.refresh(&mut note) == NoteState::Playing {
+                    if note_ends_at == usize::MAX
+                        && note.id != played
+                        && self.finder.refresh(&mut note) == NoteState::Playing
+                    {
+                        note_ends_at = lock(sound).len();
                         let _ = self.press(&mut note, by_mouse);
-                        std::thread::sleep(Duration::from_millis(150));
-                        return;
                     }
                 }
-                std::thread::sleep(Duration::from_millis(60));
+                ear.listen(&lock(sound));
+                if start.elapsed() >= AT_LEAST && !ear.busy && ear.is_quiet(&lock(sound), 1) {
+                    break;
+                }
+                std::thread::sleep(Duration::from_millis(50));
             }
+            note_ends_at
         }
 
         /// Turn up apps that a crash left turned down. An app that is not open keeps waiting.

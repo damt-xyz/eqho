@@ -677,6 +677,7 @@ pub fn exception_event_json(report: &CrashReport) -> serde_json::Value {
         "properties": {
             "$process_person_profile": false,
             "$geoip_disable": true,
+            "$ip": null,
             "$lib": "eqho",
             "platform": report.platform,
             "os_version": report.os_version,
@@ -1427,6 +1428,7 @@ mod tests {
         assert_eq!(event["properties"]["$lib"], "eqho");
         assert_eq!(event["properties"]["$process_person_profile"], false);
         assert_eq!(event["properties"]["$geoip_disable"], true);
+        assert_eq!(event["properties"]["$ip"], serde_json::Value::Null);
         assert_eq!(
             event["properties"]["build_id"],
             "12345678-90AB-CDEF-1122-334455667788-1"
