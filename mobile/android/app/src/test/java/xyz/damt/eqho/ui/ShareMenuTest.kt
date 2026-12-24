@@ -20,8 +20,19 @@ class ShareMenuTest {
             .map { it.value }
             .filter { "android.intent.action.SEND" in it }
             .toList()
-        assertEquals(2, shareFilters.size)
+        // One file and several files, each as audio and as application/ogg.
+        assertEquals(4, shareFilters.size)
         shareFilters.forEach { assertTrue(it, "android:label=\"@string/share_target_label\"" in it) }
         assertTrue(source("res/values/strings.xml").contains("<string name=\"share_target_label\">Transcribe</string>"))
+    }
+
+    @Test
+    fun sharedAudioOpensTheCardAndNotTheWholeApp() {
+        val card = source("AndroidManifest.xml").substringAfter(".share.TranscribeCardActivity").substringBefore("</activity>")
+        assertEquals(2, Regex("action.SEND\"").findAll(card).count())
+        assertEquals(2, Regex("action.SEND_MULTIPLE\"").findAll(card).count())
+        assertTrue(source("res/xml/shortcuts.xml").contains("android:targetClass=\"xyz.damt.eqho.share.TranscribeCardActivity\""))
+        val category = Regex("category android:name=\"([^\"]+)\"").find(source("res/xml/shortcuts.xml"))!!.groupValues[1]
+        assertTrue(source("java/xyz/damt/eqho/share/ShareShortcut.kt").contains("\"$category\""))
     }
 }

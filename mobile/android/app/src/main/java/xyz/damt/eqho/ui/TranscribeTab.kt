@@ -126,8 +126,6 @@ fun TranscribeTab(
     recommendedModelKey: String,
     downloadStates: Map<String, ModelDownloadProgress>,
     transcriber: AudioFileTranscriber,
-    pendingSharedAudioUri: Uri? = null,
-    onSharedAudioUriConsumed: () -> Unit = {},
     onPersistSelectedModel: (String) -> Unit = {},
     onToggleFavoriteLanguage: (String) -> Unit = {},
     onDownloadModel: (MobileModelInfo) -> Unit = {},
@@ -283,13 +281,6 @@ fun TranscribeTab(
             languages = curatedLanguages,
             onQuotaBlocked = onOpenUpgrade
         )
-    }
-
-    // Auto-start transcription when an audio file / WhatsApp voice note is shared into Eqho
-    LaunchedEffect(pendingSharedAudioUri, hasInstalledModel) {
-        val sharedUri = pendingSharedAudioUri ?: return@LaunchedEffect
-        onSharedAudioUriConsumed()
-        startTranscriptionForUri(sharedUri)
     }
 
     val openAudioLauncher = rememberLauncherForActivityResult(
@@ -975,7 +966,7 @@ private fun TranscribedFileCard(
 }
 
 /** Compact `m:ss` duration label (`2:14`) matching the redesign spec for transcribed files. */
-private fun formatAudioFileDurationLabel(durationSeconds: Double): String {
+internal fun formatAudioFileDurationLabel(durationSeconds: Double): String {
     val total = kotlin.math.round(durationSeconds).toInt().coerceAtLeast(0)
     val hours = total / 3600
     val minutes = (total % 3600) / 60

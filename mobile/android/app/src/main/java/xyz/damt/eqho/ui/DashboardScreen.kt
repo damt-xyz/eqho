@@ -1,6 +1,5 @@
 package xyz.damt.eqho.ui
 
-import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -89,8 +88,6 @@ fun DashboardScreen(
     onRequestedTabConsumed: () -> Unit = {},
     requestedOpenUpgrade: Boolean = false,
     onRequestedOpenUpgradeConsumed: () -> Unit = {},
-    pendingSharedAudioUri: Uri? = null,
-    onSharedAudioUriConsumed: () -> Unit = {},
     audioFileTranscriber: AudioFileTranscriber? = null,
     settings: EqhoSettings,
     weeklyQuota: WeeklyQuotaSnapshot,
@@ -390,8 +387,6 @@ fun DashboardScreen(
                             recommendedModelKey = recommendedModelKey,
                             downloadStates = downloadStates,
                             transcriber = audioFileTranscriber,
-                            pendingSharedAudioUri = pendingSharedAudioUri,
-                            onSharedAudioUriConsumed = onSharedAudioUriConsumed,
                             onPersistSelectedModel = { key ->
                                 onUpdateSettings { it.copy(transcribeModelKey = key) }
                             },

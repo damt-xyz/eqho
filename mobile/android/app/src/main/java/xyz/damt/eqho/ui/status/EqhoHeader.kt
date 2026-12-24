@@ -208,7 +208,7 @@ fun EqhoHeader(
 
 /** 48 dp touch target wrapping a crisp 40 dp, 1 dp-border circle button (Phosphor icon inside). */
 @Composable
-private fun HeaderCircleButton(
+internal fun HeaderCircleButton(
     contentDescription: String,
     onClick: () -> Unit,
     icon: @Composable () -> Unit

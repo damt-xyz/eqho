@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Puts Eqho's "Transcribe" in the top row of Android's share menu for audio. -->
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <share-target android:targetClass="xyz.damt.eqho.share.TranscribeCardActivity">
+        <data android:mimeType="audio/*" />
+        <data android:mimeType="application/ogg" />
+        <category android:name="xyz.damt.eqho.category.TRANSCRIBE" />
+    </share-target>
+</shortcuts>

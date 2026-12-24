@@ -26,7 +26,12 @@ data class TranscribedFileEntry(
 class TranscribedFileStore(
     private val storageFile: File
 ) {
-    private val lock = Any()
+    companion object {
+        const val FILE_NAME = "transcribed_files.json"
+
+        // Shared by every store: the app and the share card can write the same file.
+        private val lock = Any()
+    }
 
     fun readAll(): List<TranscribedFileEntry> = synchronized(lock) {
         if (!storageFile.isFile) return emptyList()

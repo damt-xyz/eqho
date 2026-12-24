@@ -36,6 +36,8 @@ data class AudioFileTranscriptionState(
     val statusText: String = "",
     val progressFraction: Float? = null,
     val errorMessage: String? = null,
+    /** What is already written down while a longer recording is still running. */
+    val partialText: String = "",
     val lastCompletedId: String? = null
 )
 
@@ -162,17 +164,17 @@ class AudioFileTranscriber(
 
         val displayName = AudioFileDecoder.queryDisplayName(appContext, uri)
         activeJob?.cancel()
+        // Set right away, so nobody mistakes the last file's result for this one.
+        _state.value = AudioFileTranscriptionState(
+            isTranscribing = true,
+            fileName = displayName,
+            statusText = "Decoding audio file…",
+            progressFraction = null
+        )
         activeJob = scope.launch {
             // Keeps idle and low-memory unloads away until the whole file is done.
             EngineRuntimeManager.beginUse()
             try {
-                _state.value = AudioFileTranscriptionState(
-                    isTranscribing = true,
-                    fileName = displayName,
-                    statusText = "Decoding audio file…",
-                    progressFraction = null
-                )
-
                 val decoded = AudioFileDecoder.decodeTo16kMono(appContext, uri)
                 coroutineContext.ensureActive()
 
@@ -260,6 +262,7 @@ class AudioFileTranscriber(
                     val piece = transcript.text.trim()
                     if (piece.isNotEmpty()) {
                         parts += piece
+                        _state.value = _state.value.copy(partialText = parts.joinToString(" "))
                     }
                 }
 

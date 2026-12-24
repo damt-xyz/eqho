@@ -234,7 +234,7 @@ fun HistoryTab(
             Triple(
                 historyRepository.readAll(),
                 historyRepository.readTrash(),
-                TranscribedFileStore(File(context.filesDir, "transcribed_files.json")).readAll()
+                TranscribedFileStore(File(context.filesDir, TranscribedFileStore.FILE_NAME)).readAll()
             )
         }
         allActiveEntries = all
