@@ -191,7 +191,17 @@ private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors,
                 track = c.ringTrack
             )
             CardKind.IDLE_DOWNLOADED -> text(stringResource(R.string.lt_card_downloaded), c.muted, false)
-            CardKind.CHOSEN_NEEDS_DOWNLOAD -> EqhoNeutralButton(text = "Download", onClick = onDownload)
+            CardKind.CHOSEN_NEEDS_DOWNLOAD -> {
+                val name = stringResource(
+                    if (card.option.quality == DictationQuality.HIGH) R.string.lt_quality_high else R.string.lt_quality_standard
+                )
+                val spoken = stringResource(R.string.lt_card_download_action, name)
+                EqhoNeutralButton(
+                    text = stringResource(R.string.lt_notice_need_action),
+                    onClick = onDownload,
+                    modifier = Modifier.semantics { contentDescription = spoken }
+                )
+            }
             CardKind.IDLE -> PhIcon(glyph = PhosphorGlyph.DOWNLOAD_SIMPLE, tint = c.muted, size = 18.dp)
             else -> {
                 PhIcon(
