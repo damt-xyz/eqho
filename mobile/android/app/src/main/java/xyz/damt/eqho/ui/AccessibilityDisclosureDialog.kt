@@ -40,7 +40,7 @@ fun AccessibilityDisclosureDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Eqho uses Android's optional Accessibility service for two voice-input features:",
+                    text = "Eqho uses Android's optional Accessibility service for three features:",
                     color = colors.text,
                     fontSize = 13.sp,
                     lineHeight = 18.sp
@@ -57,9 +57,15 @@ fun AccessibilityDisclosureDialog(
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
+                Text(
+                    text = "3. Show the button in WhatsApp when a voice note is waiting, if you turn that on in the Audio tab.",
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
+                )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard is open and which box has focus, and to insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere.",
+                    text = "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or a WhatsApp chat is open and which box has focus. It never reads your chats. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere.",
                     color = colors.text,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,

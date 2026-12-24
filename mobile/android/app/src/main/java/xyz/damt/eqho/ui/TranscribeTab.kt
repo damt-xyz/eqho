@@ -61,6 +61,8 @@ import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.EqhoTextStyles
+import xyz.damt.eqho.share.WhatsAppCard
+import xyz.damt.eqho.share.isWhatsAppInstalled
 import xyz.damt.eqho.theme.LocalEqhoColors
 import java.util.Locale
 
@@ -195,6 +197,7 @@ fun TranscribeTab(
     val hasInstalledModel = installedModels.isNotEmpty()
     val isEnglishOnly = activeModel?.let { EqhoVerifiedCatalog.isEnglishOnlyModelKey(it.key) } ?: false
 
+    val whatsAppInstalled = remember { isWhatsAppInstalled(context) }
     var showLanguageMenu by remember { mutableStateOf(false) }
     var showQualityMenu by remember { mutableStateOf(false) }
     var copiedId by remember { mutableStateOf<String?>(null) }
@@ -622,6 +625,10 @@ fun TranscribeTab(
         }
 
         // 2. "Transcribed files" label
+        if (whatsAppInstalled) {
+            item(key = "whatsapp_button") { WhatsAppCard() }
+        }
+
         item(key = "archive_header") {
             EqhoSectionLabel(
                 text = "Transcribed files",

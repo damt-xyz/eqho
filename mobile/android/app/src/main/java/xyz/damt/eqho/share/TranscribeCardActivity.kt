@@ -18,25 +18,26 @@ import xyz.damt.eqho.data.ThemeMode
 import xyz.damt.eqho.theme.EqhoTheme
 import xyz.damt.eqho.ui.LocalEqhoHapticsEnabled
 
-/**
- * Where a shared voice note lands: a card over the app it came from, so the chat stays in view.
- * Takes one recording or several.
- */
-class TranscribeCardActivity : ComponentActivity() {
-    private val model: TranscribeCardModel by viewModels()
+/** The card as a window of its own over the app in use. */
+abstract class CardActivity : ComponentActivity() {
+    internal val model: TranscribeCardModel by viewModels()
+
+    /** Loads what the card shows. False closes it again. */
+    internal abstract fun prepare(): Boolean
+
+    internal open val picksVoiceNotes: Boolean = false
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val uris = sharedAudioUris(intent)
-        if (uris.isEmpty()) {
+        if (!prepare()) {
             finish()
             return
         }
-        model.start(uris)
         setContent {
             val settings by model.settings.collectAsState()
             val state by model.state.collectAsState()
+            val voiceNotes by model.voiceNotes.collectAsState()
             val dark = when (settings.themeMode) {
                 ThemeMode.DARK -> true
                 ThemeMode.LIGHT -> false
@@ -46,19 +47,24 @@ class TranscribeCardActivity : ComponentActivity() {
                 CompositionLocalProvider(LocalEqhoHapticsEnabled provides settings.hapticsEnabled) {
                     TranscribeCard(
                         state = state,
-                        onOpenApp = { block ->
-                            startActivity(
-                                Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).apply {
-                                    if (block == CardBlock.QUOTA) putExtra(MainActivity.EXTRA_OPEN_UPGRADE, true)
-                                }
-                            )
-                            finish()
+                        picker = if (picksVoiceNotes) {
+                            VoiceNotePicker(voiceNotes, onOpen = model::open, onBack = model::backToVoiceNotes)
+                        } else {
+                            null
                         },
+                        onOpenApp = ::openApp,
                         onClosed = ::finish
                     )
                 }
             }
         }
+    }
+
+    private fun openApp(block: CardBlock) {
+        val app = Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (block == CardBlock.QUOTA) app.putExtra(MainActivity.EXTRA_OPEN_UPGRADE, true)
+        startActivity(app)
+        finish()
     }
 
     override fun finish() {
@@ -70,6 +76,25 @@ class TranscribeCardActivity : ComponentActivity() {
             @Suppress("DEPRECATION")
             overridePendingTransition(0, 0)
         }
+    }
+}
+
+/** Where shared audio lands. Takes one recording or several, and the chat stays in view. */
+class TranscribeCardActivity : CardActivity() {
+    override fun prepare(): Boolean {
+        val uris = sharedAudioUris(intent)
+        if (uris.isNotEmpty()) model.start(uris)
+        return uris.isNotEmpty()
+    }
+}
+
+/** Opened by the floating button in a WhatsApp chat: the newest voice notes, ready to tap. */
+class VoiceNotesActivity : CardActivity() {
+    override val picksVoiceNotes = true
+
+    override fun prepare(): Boolean {
+        model.loadVoiceNotes()
+        return true
     }
 }
 

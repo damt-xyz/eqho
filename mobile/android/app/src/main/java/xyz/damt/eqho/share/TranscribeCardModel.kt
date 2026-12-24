@@ -2,9 +2,11 @@ package xyz.damt.eqho.share
 
 import android.app.Application
 import android.net.Uri
+import android.text.format.DateFormat
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,15 +21,15 @@ import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.EqhoHistoryRepositoryFactory
 import xyz.damt.eqho.data.EqhoPreferencesStore
 import xyz.damt.eqho.data.HistoryEntry
-import xyz.damt.eqho.data.TranscribedFileStore
+import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.data.historyFile
+import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.entitlement.EqhoEntitlementRuntime
 import xyz.damt.eqho.ime.EngineRuntimeManager
 import xyz.damt.eqho.models.UsableModelPath
 import xyz.damt.eqho.ui.EqhoVerifiedCatalog
 import xyz.damt.eqho.ui.hardwareTierForRam
 import xyz.damt.eqho.ui.readSoldRamMb
-import java.io.File
 
 /** One shared recording on the card. [text] fills up while Eqho is still listening to it. */
 internal data class SharedNote(
@@ -36,6 +38,14 @@ internal data class SharedNote(
     val languageName: String? = null,
     val error: String? = null,
     val done: Boolean = false
+)
+
+/** One line in the list of voice notes. [saved] is set when Eqho has written it down before. */
+internal data class VoiceNoteRow(
+    val file: VoiceNoteFile,
+    val time: String,
+    val durationSeconds: Double? = null,
+    val saved: SharedNote? = null
 )
 
 /** Why the card cannot go on without the app. */
@@ -69,7 +79,12 @@ internal class TranscribeCardModel(app: Application) : AndroidViewModel(app) {
     val state: StateFlow<TranscribeCardState> = _state.asStateFlow()
 
     private val transcriber: AudioFileTranscriber
-    private var started = false
+    private var job: Job? = null
+
+    private val _voiceNotes = MutableStateFlow<List<VoiceNoteRow>?>(null)
+
+    /** WhatsApp's newest voice notes, or null while they are being looked up. */
+    val voiceNotes: StateFlow<List<VoiceNoteRow>?> = _voiceNotes.asStateFlow()
 
     init {
         EngineRuntimeManager.bindAppContext(app)
@@ -89,7 +104,7 @@ internal class TranscribeCardModel(app: Application) : AndroidViewModel(app) {
         transcriber = AudioFileTranscriber(
             appContext = app,
             historyRepository = EqhoHistoryRepositoryFactory.create(historyFile(app).absolutePath),
-            archiveStore = TranscribedFileStore(File(app.filesDir, TranscribedFileStore.FILE_NAME)),
+            archiveStore = transcribedFiles(app),
             entitlementProvider = EqhoEntitlementRuntime.entitlementProvider(app),
             quotaStore = EqhoEntitlementRuntime.quotaStore(app),
             onAnalyticsEvent = { event, props -> analytics.capture(event, props) }
@@ -97,11 +112,51 @@ internal class TranscribeCardModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun start(uris: List<Uri>) {
-        if (started) return
-        started = true
+        if (job != null) return
         _state.value = TranscribeCardState(notes = uris.map { SharedNote() })
-        viewModelScope.launch { transcribeAll(uris) }
+        job = viewModelScope.launch { transcribeAll(uris) }
     }
+
+    fun loadVoiceNotes() {
+        val app = getApplication<Application>()
+        viewModelScope.launch(Dispatchers.IO) {
+            val archive = transcribedFiles(app).readAll()
+            val languages = EngineRuntimeManager.engine.listLanguages()
+            val now = System.currentTimeMillis()
+            val rows = VoiceNotesFolder.newest(app, limit = 12).map { file ->
+                VoiceNoteRow(
+                    file = file,
+                    time = voiceNoteTime(file.receivedMs, now, DateFormat.is24HourFormat(app)),
+                    saved = savedVoiceNote(file.name, archive)?.let { finishedNote(it, languages) }
+                )
+            }
+            _voiceNotes.value = rows
+            _voiceNotes.value = rows.map {
+                it.copy(durationSeconds = it.saved?.durationSeconds ?: VoiceNotesFolder.durationSeconds(app, it.file.uri))
+            }
+        }
+    }
+
+    /** Shows the text right away when Eqho already has it. Otherwise it starts listening. */
+    fun open(row: VoiceNoteRow) {
+        if (row.saved != null) _state.value = TranscribeCardState(notes = listOf(row.saved)) else start(listOf(row.file.uri))
+    }
+
+    fun backToVoiceNotes() {
+        job?.cancel()
+        job = null
+        if (_state.value.working) transcriber.cancel()
+        _state.value = TranscribeCardState()
+        loadVoiceNotes()
+    }
+
+    private fun finishedNote(saved: TranscribedFileEntry, languages: List<LanguageInfo>) = SharedNote(
+        text = saved.text,
+        durationSeconds = saved.durationSeconds,
+        languageName = saved.languageCode.takeUnless { HistoryEntry.isUnknownLang(it) }
+            ?.let { code -> languages.firstOrNull { it.code.equals(code, ignoreCase = true) }?.name },
+        done = true
+    )
 
     private suspend fun transcribeAll(uris: List<Uri>) {
         val app = getApplication<Application>()
@@ -141,13 +196,7 @@ internal class TranscribeCardModel(app: Application) : AndroidViewModel(app) {
                 val saved = now.lastCompletedId?.let { id -> transcriber.archive.value.firstOrNull { it.id == id } }
                 val note = when {
                     now.isTranscribing -> SharedNote(text = now.partialText)
-                    saved != null -> SharedNote(
-                        text = saved.text,
-                        durationSeconds = saved.durationSeconds,
-                        languageName = saved.languageCode.takeUnless { HistoryEntry.isUnknownLang(it) }
-                            ?.let { code -> languages.firstOrNull { it.code.equals(code, ignoreCase = true) }?.name },
-                        done = true
-                    )
+                    saved != null -> finishedNote(saved, languages)
                     else -> SharedNote(error = now.errorMessage ?: "Could not transcribe this audio file.", done = true)
                 }
                 _state.update { card ->

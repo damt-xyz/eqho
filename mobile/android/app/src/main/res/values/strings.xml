@@ -10,7 +10,7 @@
     <string name="ime_name">Eqho Keyboard</string>
     <string name="qs_tile_label">Eqho Dictate</string>
     <string name="accessibility_service_label">Eqho</string>
-    <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. It notes whether a keyboard is open and which box has focus, and reads that box\'s text to place your words, in memory only. Skips password and PIN fields. The text it reads is never stored or sent.</string>
+    <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows the button in WhatsApp when a voice note is waiting. It notes whether a keyboard or a WhatsApp chat is open and which box has focus, and reads that box\'s text to place your words, in memory only. It never reads your chats. Skips password and PIN fields. The text it reads is never stored or sent.</string>
 
     <!-- EQ-R6B: Eqho typing keyboard -->
     <string name="ime_subtype_keyboard">Voice &amp; typing</string>

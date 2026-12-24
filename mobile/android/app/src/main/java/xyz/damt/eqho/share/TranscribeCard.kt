@@ -47,24 +47,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import xyz.damt.eqho.theme.LocalEqhoColors
+import xyz.damt.eqho.ui.ChevronDirection
+import xyz.damt.eqho.ui.EqhoChevronIcon
 import xyz.damt.eqho.ui.EqhoCloseIcon
 import xyz.damt.eqho.ui.EqhoHaptics
 import xyz.damt.eqho.ui.EqhoLinearProgressBar
 import xyz.damt.eqho.ui.EqhoPrimaryButton
 import xyz.damt.eqho.ui.EqhoSecondaryButton
+import xyz.damt.eqho.ui.EqhoWaveformIcon
 import xyz.damt.eqho.ui.LocalEqhoHapticsEnabled
 import xyz.damt.eqho.ui.formatAudioFileDurationLabel
 import xyz.damt.eqho.ui.shareTranscript
 import xyz.damt.eqho.ui.status.HeaderCircleButton
+
+/** The list the card starts with when it was opened from a WhatsApp chat. */
+internal class VoiceNotePicker(
+    val rows: List<VoiceNoteRow>?,
+    val onOpen: (VoiceNoteRow) -> Unit,
+    val onBack: () -> Unit
+)
 
 internal fun cardTitle(state: TranscribeCardState): String = when {
     state.blocked == CardBlock.NO_MODEL -> "Finish setup first"
@@ -83,6 +95,7 @@ internal fun noteDetails(note: SharedNote): String? =
 @Composable
 internal fun TranscribeCard(
     state: TranscribeCardState,
+    picker: VoiceNotePicker?,
     onOpenApp: (CardBlock) -> Unit,
     onClosed: () -> Unit
 ) {
@@ -92,7 +105,8 @@ internal fun TranscribeCard(
     LaunchedEffect(shown.isIdle, shown.currentState) {
         if (shown.isIdle && !shown.currentState && !shown.targetState) onClosed()
     }
-    BackHandler(onBack = close)
+    val choosing = picker != null && state.notes.isEmpty()
+    BackHandler { if (picker != null && !choosing) picker.onBack() else close() }
 
     Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
         AnimatedVisibility(visibleState = shown, enter = fadeIn(), exit = fadeOut()) {
@@ -124,38 +138,31 @@ internal fun TranscribeCard(
                 color = colors.surface,
                 border = BorderStroke(0.8.dp, colors.border)
             ) {
-                CardContent(state = state, onOpenApp = onOpenApp, onClose = close)
+                if (picker != null && choosing) {
+                    VoiceNoteList(rows = picker.rows, onOpen = picker.onOpen, onClose = close)
+                } else {
+                    CardContent(state = state, onBack = picker?.onBack, onOpenApp = onOpenApp, onClose = close)
+                }
             }
         }
     }
 }
 
 @Composable
-private fun CardContent(state: TranscribeCardState, onOpenApp: (CardBlock) -> Unit, onClose: () -> Unit) {
+private fun CardContent(
+    state: TranscribeCardState,
+    onBack: (() -> Unit)?,
+    onOpenApp: (CardBlock) -> Unit,
+    onClose: () -> Unit
+) {
     val colors = LocalEqhoColors.current
     Column(modifier = Modifier.animateContentSize().padding(bottom = 16.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = cardTitle(state),
-                    color = colors.text,
-                    fontSize = 17.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier.semantics {
-                        heading()
-                        liveRegion = LiveRegionMode.Polite
-                    }
-                )
-                state.notes.singleOrNull()?.let(::noteDetails)?.let { CardCaption(it) }
-            }
-            HeaderCircleButton(contentDescription = "Close", onClick = onClose) {
-                EqhoCloseIcon(tint = colors.textMuted)
-            }
-        }
+        CardHeader(
+            title = cardTitle(state),
+            caption = state.notes.singleOrNull()?.let(::noteDetails),
+            onBack = onBack,
+            onClose = onClose
+        )
 
         if (state.working) {
             val bar = Modifier.padding(horizontal = 20.dp, vertical = 10.dp)
@@ -193,6 +200,97 @@ private fun CardContent(state: TranscribeCardState, onOpenApp: (CardBlock) -> Un
 
         if (!state.working && state.blocked == null && state.finishedText.isNotEmpty()) {
             CardActions(state.finishedText)
+        }
+    }
+}
+
+@Composable
+private fun CardHeader(title: String, caption: String?, onBack: (() -> Unit)?, onClose: () -> Unit) {
+    val colors = LocalEqhoColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(start = if (onBack == null) 20.dp else 10.dp, end = 10.dp, top = 14.dp, bottom = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (onBack != null) {
+            HeaderCircleButton(contentDescription = "Back to voice notes", onClick = onBack) {
+                EqhoChevronIcon(tint = colors.textMuted, direction = ChevronDirection.LEFT, size = 18.dp)
+            }
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = colors.text,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.semantics {
+                    heading()
+                    liveRegion = LiveRegionMode.Polite
+                }
+            )
+            caption?.let { CardCaption(it) }
+        }
+        HeaderCircleButton(contentDescription = "Close", onClick = onClose) {
+            EqhoCloseIcon(tint = colors.textMuted)
+        }
+    }
+}
+
+@Composable
+private fun VoiceNoteList(rows: List<VoiceNoteRow>?, onOpen: (VoiceNoteRow) -> Unit, onClose: () -> Unit) {
+    val colors = LocalEqhoColors.current
+    Column(modifier = Modifier.animateContentSize().padding(bottom = 10.dp)) {
+        CardHeader(title = "Voice notes", caption = "Newest from WhatsApp", onBack = null, onClose = onClose)
+        if (rows == null) return@Column
+        if (rows.isEmpty()) {
+            Text(
+                text = "Eqho found no voice notes.",
+                color = colors.textMuted,
+                fontSize = 14.sp,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+            )
+            return@Column
+        }
+        Column(
+            modifier = Modifier
+                .heightIn(max = (LocalConfiguration.current.screenHeightDp * 0.45f).dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            rows.forEachIndexed { index, row ->
+                if (index > 0) {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 20.dp),
+                        thickness = 0.8.dp,
+                        color = colors.borderSubtle
+                    )
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable(role = Role.Button) { onOpen(row) }
+                        .heightIn(min = 56.dp)
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    EqhoWaveformIcon(tint = if (row.saved == null) colors.accentLine else colors.textSubtle, size = 20.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(text = row.time, color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                        row.saved?.let {
+                            Text(
+                                text = it.text,
+                                color = colors.textMuted,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    row.durationSeconds?.let { CardCaption(formatAudioFileDurationLabel(it)) }
+                }
+            }
         }
     }
 }

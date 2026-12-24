@@ -21,6 +21,7 @@ import xyz.damt.eqho.data.EqhoPreferencesStore
 import xyz.damt.eqho.diagnostics.DiagnosticLevel
 import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.overlay.EqhoOverlayService
+import xyz.damt.eqho.share.WHATSAPP_PACKAGE
 
 data class TextSpliceResult(
     val text: String,
@@ -291,12 +292,18 @@ internal fun isOwnImeWindow(
     ownImePackageName: String?
 ): Boolean = windowRootPackageName != null && windowRootPackageName == ownImePackageName
 
+/** WhatsApp's screen for one chat. Its name is all Eqho looks at, never what is on the screen. */
+internal fun isWhatsAppChatScreen(frontPackageName: String?, lastScreenName: String?): Boolean =
+    frontPackageName == WHATSAPP_PACKAGE && lastScreenName?.endsWith(".Conversation") == true
+
 /**
  * Optional, user-enabled Accessibility Service for hands-free offline voice dictation:
  *  1. Detects when the soft keyboard is actively open on a non-sensitive input so the Floating Eqho
  *     Trigger appears ONLY while typing and hides automatically when browsing or watching video.
  *  2. Directly inserts offline transcribed text into the active text input field (with automatic
  *     clipboard fallback if an editor blocks programmatic insertion).
+ *  3. Notes that a WhatsApp chat is open, by the name of the app and its screen, so the button can
+ *     offer waiting voice notes there. Only used once the user connected WhatsApp's folder.
  *
  * Strict privacy & safety guarantees:
  *  - Never logs, stores, or transmits screen text, window hierarchies, or foreground app names.
@@ -326,6 +333,11 @@ class EqhoAccessibilityService : AccessibilityService() {
         private val _imeTopY = MutableStateFlow(0)
         val imeTopY: StateFlow<Int> = _imeTopY.asStateFlow()
 
+        private val _isWhatsAppChatOpen = MutableStateFlow(false)
+
+        /** True while a WhatsApp chat is in front and no keyboard covers it. */
+        val isWhatsAppChatOpen: StateFlow<Boolean> = _isWhatsAppChatOpen.asStateFlow()
+
         fun insertTextIntoFocusedField(
             text: String,
             forceLeadingSpace: Boolean = false
@@ -340,6 +352,7 @@ class EqhoAccessibilityService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingHideRunnable: Runnable? = null
+    private var lastWhatsAppScreen: String? = null
 
     @Volatile
     private var lastFocusedEditableNode: AccessibilityNodeInfo? = null
@@ -368,6 +381,10 @@ class EqhoAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
+        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.packageName == WHATSAPP_PACKAGE) {
+            // Dialogs and menus report Android's class names. Only WhatsApp's own screens count.
+            event.className?.toString()?.takeIf { it.startsWith(WHATSAPP_PACKAGE) }?.let { lastWhatsAppScreen = it }
+        }
         when (event.eventType) {
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
@@ -389,6 +406,7 @@ class EqhoAccessibilityService : AccessibilityService() {
         activeInstance = null
         _isServiceConnected.value = false
         _isTypingContextActive.value = false
+        _isWhatsAppChatOpen.value = false
         _imeTopY.value = 0
         EqhoDiagnostics.record("Accessibility", "EqhoAccessibilityService disconnected")
         super.onDestroy()
@@ -484,6 +502,13 @@ class EqhoAccessibilityService : AccessibilityService() {
         val interactiveWindows = runCatching { windows }.getOrNull().orEmpty()
         val kb = inspectSoftKeyboardWindows(interactiveWindows)
         val imeWindowVisible = kb.visible
+        val frontPackage = interactiveWindows
+            .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }
+            ?.let { front -> runCatching { front.root?.packageName?.toString() }.getOrNull() }
+        if (frontPackage != null || interactiveWindows.isEmpty()) {
+            _isWhatsAppChatOpen.value = !imeWindowVisible && !kb.ownImeVisible &&
+                isWhatsAppChatScreen(frontPackage, lastWhatsAppScreen)
+        }
         if (!imeWindowVisible) {
             _imeTopY.value = 0
         } else if (kb.anchorTopY != null) {
