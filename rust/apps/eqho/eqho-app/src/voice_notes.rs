@@ -277,13 +277,13 @@ mod watch {
             if self.window.0 != front.0 {
                 self.forget();
                 self.program = WinFocusTracker.get_window_process_name(front).unwrap_or_default();
-                self.restore_left_quiet();
             }
             if (self.window.0, &self.window.1) != (front.0, &title) {
                 self.window = (front.0, title);
                 self.pace = Pace::restart(now);
             }
             if hidden.iter().any(|h| h.eq_ignore_ascii_case(&self.program)) {
+                self.restore_left_quiet();
                 self.show(Vec::new());
                 self.notes.clear();
                 return RARELY;
@@ -291,6 +291,7 @@ mod watch {
 
             let mut moved = false;
             if self.pace.is_due(now) {
+                self.restore_left_quiet();
                 let known = std::mem::take(&mut self.notes);
                 self.notes = self.finder.find(HWND(front.0 as *mut _), known).unwrap_or_default();
                 self.covered = self
@@ -453,7 +454,7 @@ mod watch {
                 Ok(hush) => hush,
                 Err(e) => return problem(&e),
             };
-            write_volumes(&self.hooks.config_dir, &hush.volumes());
+            self.note_volumes(&hush.volumes());
             // An app that has not played anything yet cannot be turned down. Then the speakers are
             // muted for the moment until its sound appears.
             let mut speakers = hush.volumes().is_empty().then(MutedSpeakers::new);
@@ -479,7 +480,7 @@ mod watch {
                     _ => {}
                 }
                 if hush.update().unwrap_or(false) {
-                    write_volumes(&self.hooks.config_dir, &hush.volumes());
+                    self.note_volumes(&hush.volumes());
                 }
                 if !hush.volumes().is_empty() {
                     hushed_at.get_or_insert_with(Instant::now);
@@ -516,7 +517,7 @@ mod watch {
             drop(recording);
             drop(speakers);
             drop(hush);
-            write_volumes(&self.hooks.config_dir, &[]);
+            self.note_volumes(&[]);
             match end {
                 End::Quit => Heard::Quit,
                 End::Stopped => Heard::Stopped,
@@ -549,8 +550,18 @@ mod watch {
             if self.left_quiet.is_empty() {
                 return;
             }
+            let before = self.left_quiet.len();
             self.left_quiet.retain(|v| !restore_app_volume(v).unwrap_or(false));
-            write_volumes(&self.hooks.config_dir, &self.left_quiet);
+            if self.left_quiet.len() != before {
+                self.note_volumes(&[]);
+            }
+        }
+
+        /// Keep the volumes of apps that are turned down now or since a crash in the file.
+        fn note_volumes(&self, now: &[AppVolume]) {
+            // After a crash the lowered volume looks like the normal one, so the older note counts.
+            let new = now.iter().filter(|n| self.left_quiet.iter().all(|v| v.app != n.app));
+            write_volumes(&self.hooks.config_dir, self.left_quiet.iter().chain(new));
         }
     }
 
@@ -625,13 +636,13 @@ mod watch {
     }
 
     /// Note the volumes to restore in a file that outlives a crash. No volumes remove the file.
-    fn write_volumes(config_dir: &Path, volumes: &[AppVolume]) {
+    fn write_volumes<'a>(config_dir: &Path, volumes: impl Iterator<Item = &'a AppVolume>) {
         let path = config_dir.join(VOLUME_FILE);
-        if volumes.is_empty() {
+        let list: Vec<_> = volumes.map(|v| (&v.app, v.volume, v.muted)).collect();
+        if list.is_empty() {
             let _ = std::fs::remove_file(path);
             return;
         }
-        let list: Vec<_> = volumes.iter().map(|v| (&v.app, v.volume, v.muted)).collect();
         if let Ok(bytes) = serde_json::to_vec(&list) {
             let _ = std::fs::write(path, bytes);
         }

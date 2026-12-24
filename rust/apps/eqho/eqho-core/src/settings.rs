@@ -1975,7 +1975,7 @@ mod tests {
         assert_eq!(s.voice_note_hidden_apps, ["chrome.exe"]);
         s.voice_note_button = false;
         let json = serde_json::to_value(&s).unwrap();
-        let loaded = Settings::from_value(&json);
+        let loaded = Settings::from_json_object(json.as_object().unwrap());
         assert_eq!(loaded.voice_note_hidden_apps, ["chrome.exe"]);
         assert!(!loaded.voice_note_button);
     }
