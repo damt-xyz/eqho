@@ -1100,7 +1100,9 @@ fn onboarding_pages_render_in_both_themes_and_sizes() {
 
     win.set_onboarding_step(1);
     win.set_onboarding_mic_status("2 microphones found".into());
-    // A second of speech: the line shows it and the page says that the microphone works.
+    // A second of speech: the line shows it and the page says that the microphone works. The page
+    // must be on screen first, the line only records while it is visible.
+    let _ = render_dashboard_rgba(&window_adapter, &win, 940, 600, true);
     for height in [0.0, 0.7, 0.9, 0.4, 0.8, 0.1, 0.0, 0.6, 1.0, 0.7, 0.3, 0.5, 0.9, 0.2, 0.0, 0.8] {
         win.set_onboarding_mic_wave(height);
         std::thread::sleep(std::time::Duration::from_millis(55));
