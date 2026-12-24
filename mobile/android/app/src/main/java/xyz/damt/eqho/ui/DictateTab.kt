@@ -374,7 +374,7 @@ internal fun LanguageDropdownMenu(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                EqhoGlobeIcon(tint = colors.accentLine, size = 16.dp)
+                EqhoGlobeIcon(tint = if (autoSelected) colors.text else colors.textMuted, size = 16.dp)
                 Text(
                     text = "Auto-detect",
                     color = colors.text,
@@ -498,12 +498,13 @@ internal fun QualityDropdownMenu(
             .heightIn(max = 340.dp)
     ) {
         items.forEach { item ->
-            val iconTint = if (!item.isEnabled) colors.textSubtle else colors.accentLine
-            val titleColor = when {
+            // Only the check of the chosen row is blue.
+            val iconTint = when {
                 !item.isEnabled -> colors.textSubtle
-                item.isActive -> colors.accentLine
-                else -> colors.text
+                item.isActive -> colors.text
+                else -> colors.textMuted
             }
+            val titleColor = if (item.isEnabled) colors.text else colors.textSubtle
             val subtitleColor = if (!item.isEnabled) colors.textSubtle else colors.textMuted
             Row(
                 modifier = Modifier
@@ -562,12 +563,12 @@ internal fun QualityDropdownMenu(
         ) {
             Text(
                 text = "Manage downloads…",
-                color = colors.accentLine,
+                color = colors.textMuted,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
             )
             EqhoChevronIcon(
-                tint = colors.accentLine,
+                tint = colors.textMuted,
                 direction = ChevronDirection.RIGHT,
                 size = 13.dp
             )

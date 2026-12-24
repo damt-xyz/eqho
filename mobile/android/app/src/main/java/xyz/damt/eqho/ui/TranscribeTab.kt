@@ -950,8 +950,7 @@ private fun TranscribedFileCard(
             EqhoSecondaryButton(
                 text = if (isCopied) "Copied" else "Copy",
                 onClick = onCopy,
-                compact = true,
-                textColor = if (isCopied) colors.accentLine else null
+                compact = true
             )
         }
     }

@@ -506,7 +506,7 @@ fun LanguageTab(
                 TextButton(onClick = { sharedLanguagesTarget = null }) {
                     Text(
                         text = "Close",
-                        color = c.blue,
+                        color = c.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -565,7 +565,7 @@ fun LanguageTab(
                 ) {
                     Text(
                         text = stringResource(R.string.lt_delete_confirm),
-                        color = c.blue,
+                        color = c.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
                     )

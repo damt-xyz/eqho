@@ -1057,7 +1057,7 @@ private fun HistoryFiltersSheet(
                         showStartDatePicker = false
                         showEndDatePicker = true
                     }
-                ) { Text("Next", color = colors.accentLine, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Next", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showStartDatePicker = false }) {
@@ -1090,7 +1090,7 @@ private fun HistoryFiltersSheet(
                         }
                         showEndDatePicker = false
                     }
-                ) { Text("Done", color = colors.accentLine, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text("Done", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showEndDatePicker = false }) {
@@ -1299,8 +1299,7 @@ private fun HistoryListItem(
             EqhoSecondaryButton(
                 text = if (isCopied) "Copied" else "Copy",
                 onClick = onCopy,
-                compact = true,
-                textColor = if (isCopied) colors.accentLine else null
+                compact = true
             )
         }
     }
@@ -1360,7 +1359,7 @@ private fun EmptyHistoryCard(
             if (actionLabel != null && onAction != null) {
                 Text(
                     text = actionLabel,
-                    color = colors.accentLine,
+                    color = colors.text,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier

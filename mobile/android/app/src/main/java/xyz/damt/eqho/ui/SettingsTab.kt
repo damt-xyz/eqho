@@ -1491,7 +1491,7 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
             TextButton(onClick = onDismiss) {
                 Text(
                     text = "Close",
-                    color = colors.accentLine,
+                    color = colors.text,
                     fontWeight = FontWeight.SemiBold
                 )
             }
