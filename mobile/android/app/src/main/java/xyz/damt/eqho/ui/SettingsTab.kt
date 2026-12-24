@@ -246,6 +246,7 @@ fun SettingsTab(
 
                             SettingsSection.DATA -> DataSection(
                                 settings = settings,
+                                onUpdateSettings = onUpdateSettings,
                                 offlineStorageBytes = offlineStorageBytes,
                                 onAnalyticsOptInChanged = onAnalyticsOptInChanged,
                                 onRetentionChanged = onRetentionChanged,
@@ -966,6 +967,7 @@ private fun idleHelper(minutes: Int): String =
 @Composable
 private fun DataSection(
     settings: EqhoSettings,
+    onUpdateSettings: ((EqhoSettings) -> EqhoSettings) -> Unit,
     offlineStorageBytes: Long,
     onAnalyticsOptInChanged: (Boolean) -> Unit,
     onRetentionChanged: (Int) -> Unit,
@@ -978,6 +980,17 @@ private fun DataSection(
 
     SettingsSectionLabel("History")
     SettingsCard {
+        SettingsRow(
+            title = "Show last dictation",
+            helper = "On the Dictate screen, with a Copy button",
+            trailing = {
+                EqhoSwitchControl(
+                    checked = settings.showLastDictation,
+                    onCheckedChange = { show -> onUpdateSettings { it.copy(showLastDictation = show) } }
+                )
+            }
+        )
+        SettingsRowDivider()
         SettingsRow(
             title = "Deleted dictations",
             helper = trashHelper(settings.historyTrashDays),

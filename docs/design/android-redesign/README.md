@@ -24,7 +24,7 @@ of font size). The Android code lives in `mobile/android/app/src/main/java/xyz/d
 - Neutral: card outlines (brighter when chosen), titles, icons, links in rows, filter chips.
 - The one action of a card is `EqhoNeutralButton` (white on dark, grey on light). "Unlock" is an outline button until the free minutes are used up.
 - No line under the header. The dot alone shows the state; content fades out below the header.
-- Dictate: finish setup, your numbers, scratchpad, one card for language and model (opens the Language tab), free version. Live streaming, floating button, Auto-Insert and mic button are only in Settings.
+- Dictate: finish setup, your numbers, scratchpad, last dictation (on trial since 2026-12-24; two lines and Copy, tap opens History, audio files are skipped, switch in Settings > Data and privacy), one card for language and model (opens the Language tab), free version. Live streaming, floating button, Auto-Insert and mic button are only in Settings.
 - Language: the two quality cards share one row (icon tile and state on top, then name, one line, size). Under 340 dp width or above 1.15 text size they go under each other. The note sits below and points at the chosen card.
 - Section titles carry a small grey icon, as on the desktop: Dictation language `translate`, Quality `waveform`, Downloaded `hard-drives`, Transcribed files `file-audio`. Settings pages have none, because the capsule above them already shows their icon.
 - Downloaded: one line per model (name, info button, Remove). Size, model name, licence and "Also used by" are behind the info button. Only an "Old download" shows its size, because it has no info button.

@@ -10,6 +10,7 @@
 - The scratchpad is one line until you use it, and grows with your text.
 - Calmer look: neutral cards and buttons, and blue only where it means something. The line under the header is gone; the dot next to the name shows the state.
 - Dictate fits on one screen. Language and model are one card that opens the Language tab. Live streaming, floating button, Auto-Insert and mic button are in Settings, where they already were.
+- Dictate shows your last dictation with a Copy button. You can turn it off in Settings, Data and privacy.
 - The two model cards on the Language tab sit next to each other and show name, size and state at a glance. Section titles have a small icon. Downloaded models take one line each, with the details behind the info button.
 - The unlock card shows long prices in full.
 - The app shows the real thin logo at the top, and logo and app icon have one lighter blue instead of two.

@@ -348,6 +348,7 @@ fun DashboardScreen(
                     isPro = isPro,
                     weeklyQuota = weeklyQuota,
                     dictationStats = dictationStats,
+                    historyRepository = historyRepository,
                     deviceRamMb = deviceRamMb,
                     languages = languages,
                     models = models,

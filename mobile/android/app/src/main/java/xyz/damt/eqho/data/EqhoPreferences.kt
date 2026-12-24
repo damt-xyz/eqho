@@ -56,6 +56,7 @@ data class EqhoSettings(
     val floatingBubbleOnlyWhenTyping: Boolean = true,
     val setupReminderClosed: Boolean = false,
     val usageCardStyle: UsageCardStyle = UsageCardStyle.NUMBER,
+    val showLastDictation: Boolean = true,
     val analyticsEnabled: Boolean = false,
     val analyticsDistinctId: String = ""
 ) {
@@ -151,6 +152,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         private const val KEY_FLOATING_PILL_ENABLED = "floating_pill_enabled"
         private const val KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING = "floating_bubble_only_when_typing"
         private const val KEY_USAGE_CARD_STYLE = "usage_card_style"
+        private const val KEY_SHOW_LAST_DICTATION = "show_last_dictation"
         private const val KEY_SETUP_REMINDER_CLOSED = "setup_reminder_closed"
         private const val KEY_ANALYTICS_ENABLED = "analytics_enabled"
         private const val KEY_ANALYTICS_DISTINCT_ID = "analytics_distinct_id"
@@ -259,6 +261,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             floatingBubbleOnlyWhenTyping = floatingBubbleOnlyWhenTyping,
             setupReminderClosed = setupReminderClosed,
             usageCardStyle = usageCardStyle,
+            showLastDictation = prefs.getBoolean(KEY_SHOW_LAST_DICTATION, true),
             analyticsEnabled = analyticsEnabled,
             analyticsDistinctId = analyticsDistinctId
         )
@@ -329,6 +332,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             putBoolean(KEY_FLOATING_BUBBLE_ONLY_WHEN_TYPING, sanitized.floatingBubbleOnlyWhenTyping)
             putBoolean(KEY_SETUP_REMINDER_CLOSED, sanitized.setupReminderClosed)
             putString(KEY_USAGE_CARD_STYLE, sanitized.usageCardStyle.name)
+            putBoolean(KEY_SHOW_LAST_DICTATION, sanitized.showLastDictation)
             putBoolean(KEY_ANALYTICS_ENABLED, sanitized.analyticsEnabled)
             putString(KEY_ANALYTICS_DISTINCT_ID, sanitized.analyticsDistinctId)
             apply()

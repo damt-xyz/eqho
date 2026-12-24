@@ -81,6 +81,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import xyz.damt.eqho.data.DictationAmount
 import xyz.damt.eqho.data.DictationStats
+import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
@@ -106,6 +107,7 @@ fun DictateTab(
         usedMs = 0L
     ),
     dictationStats: DictationStats = DictationStats(),
+    historyRepository: EqhoHistoryRepository,
     deviceRamMb: Long = EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB,
     languages: List<LanguageInfo>,
     models: List<MobileModelInfo>,
@@ -248,7 +250,19 @@ fun DictateTab(
             }
         )
 
-        // 4. LANGUAGE AND MODEL (one card; both are chosen on the Language tab)
+        // 4. LAST DICTATION (from the first one on; can be turned off in Settings)
+        if (settings.showLastDictation) {
+            LastDictationCard(
+                historyRepository = historyRepository,
+                stats = dictationStats,
+                onOpenHistory = {
+                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                    onNavigateToTab(DashboardTab.HISTORY)
+                }
+            )
+        }
+
+        // 5. LANGUAGE AND MODEL (one card; both are chosen on the Language tab)
         SpeechCard(
             language = selectedLanguageName,
             isEnglish = settings.selectedLanguageCode.equals("en", ignoreCase = true),
@@ -261,7 +275,7 @@ fun DictateTab(
             }
         )
 
-        // 5. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
+        // 6. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
         if (!isPro) {
             val allowanceShape = RoundedCornerShape(12.dp)
             Surface(
