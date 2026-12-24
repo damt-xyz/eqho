@@ -155,7 +155,7 @@ impl Drop for WinOverlayClient {
 }
 
 /// Reusable 32-bit top-down BGRA DIB backing a layered window or grayscale text mask.
-struct LayeredDib {
+pub(crate) struct LayeredDib {
     screen_dc: HDC,
     mem_dc: HDC,
     dib: Option<HBITMAP>,
@@ -167,7 +167,7 @@ struct LayeredDib {
 }
 
 impl LayeredDib {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         // SAFETY: `GetDC(None)` acquires the screen DC; `CreateCompatibleDC` creates a memory DC.
         let screen_dc = unsafe { GetDC(None) };
         // SAFETY: `screen_dc` is valid for the lifetime of `LayeredDib`.
@@ -230,7 +230,7 @@ impl LayeredDib {
         self.ensure_size(target_w, target_h)
     }
 
-    fn present(&mut self, hwnd: HWND, rect: OverlayRect, pixels: &[u8], alpha: u8) {
+    pub(crate) fn present(&mut self, hwnd: HWND, rect: OverlayRect, pixels: &[u8], alpha: u8) {
         if !self.ensure_size(rect.width, rect.height) || self.bits.is_null() {
             return;
         }
@@ -275,7 +275,7 @@ impl LayeredDib {
     /// Render antialiased Windows Segoe UI text onto `canvas` inside `rect` without corrupting
     /// the premultiplied alpha channel (draws white grayscale glyphs onto a black scratch DIB,
     /// flushes GDI, and composites glyph coverage onto `canvas`).
-    fn draw_text_into_canvas(
+    pub(crate) fn draw_text_into_canvas(
         &mut self,
         canvas: &mut PremulCanvas,
         text: &str,
@@ -393,7 +393,24 @@ impl LayeredDib {
         );
     }
 
-    fn draw_text_with_flags(
+    /// Let GDI work out the size of `text` in `rect` without drawing it.
+    pub(crate) fn measure(
+        &mut self,
+        text: &str,
+        rect: &mut RECT,
+        font: HFONT,
+        flags: DRAW_TEXT_FORMAT,
+    ) {
+        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        // SAFETY: `mem_dc` is valid for the lifetime of `self` and gets its old font back.
+        unsafe {
+            let old = SelectObject(self.mem_dc, font.into());
+            DrawTextW(self.mem_dc, &mut wide, rect, flags | DT_CALCRECT);
+            let _ = SelectObject(self.mem_dc, old);
+        }
+    }
+
+    pub(crate) fn draw_text_with_flags(
         &mut self,
         canvas: &mut PremulCanvas,
         text: &str,
@@ -523,7 +540,7 @@ impl Drop for UiFonts {
     }
 }
 
-fn create_pixel_font(pixel_height: i32, weight: i32) -> HFONT {
+pub(crate) fn create_pixel_font(pixel_height: i32, weight: i32) -> HFONT {
     let face: Vec<u16> = "Segoe UI\0".encode_utf16().collect();
     // SAFETY: Creating a GDI logical font with grayscale `ANTIALIASED_QUALITY` for layered DIB text.
     unsafe {
@@ -2713,7 +2730,7 @@ fn is_mouse_button_down() -> bool {
     }
 }
 
-fn monitor_work_area(hmon: HMONITOR) -> Option<WorkArea> {
+pub(crate) fn monitor_work_area(hmon: HMONITOR) -> Option<WorkArea> {
     if hmon.is_invalid() {
         return None;
     }

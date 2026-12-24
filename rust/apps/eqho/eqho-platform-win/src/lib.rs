@@ -40,7 +40,7 @@ mod voice_notes;
 mod volume;
 
 #[cfg(windows)]
-pub use app_audio::capture_app_audio;
+pub use app_audio::{AppHush, HUSH_GAIN, capture_app_audio};
 #[cfg(windows)]
 pub use audio::WinAudioBackend;
 #[cfg(windows)]

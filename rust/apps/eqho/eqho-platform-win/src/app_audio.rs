@@ -17,18 +17,20 @@ use windows::Win32::Media::Audio::{
     AUDIOCLIENT_ACTIVATION_TYPE_PROCESS_LOOPBACK, AUDIOCLIENT_PROCESS_LOOPBACK_PARAMS,
     ActivateAudioInterfaceAsync, IActivateAudioInterfaceAsyncOperation,
     IActivateAudioInterfaceCompletionHandler, IActivateAudioInterfaceCompletionHandler_Impl,
-    IAudioCaptureClient, IAudioClient, PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE,
-    VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK, WAVEFORMATEX,
+    DEVICE_STATE_ACTIVE, IAudioCaptureClient, IAudioClient, IAudioSessionControl2,
+    IAudioSessionManager2, IMMDeviceEnumerator, ISimpleAudioVolume, MMDeviceEnumerator,
+    PROCESS_LOOPBACK_MODE_INCLUDE_TARGET_PROCESS_TREE, VIRTUAL_AUDIO_DEVICE_PROCESS_LOOPBACK,
+    WAVEFORMATEX, eRender,
 };
-use windows::Win32::System::Com::BLOB;
+use windows::Win32::System::Com::{BLOB, CLSCTX_ALL, CoCreateInstance};
 use windows::Win32::System::Com::StructuredStorage::{
     PROPVARIANT, PROPVARIANT_0, PROPVARIANT_0_0, PROPVARIANT_0_0_0,
 };
 use windows::Win32::System::Variant::VT_BLOB;
-use windows::core::{HRESULT, Interface, Ref, implement};
+use windows::core::{GUID, HRESULT, Interface, Ref, implement};
 
 use crate::audio::WinAudioStreamHandle;
-use crate::com::ComGuard;
+use crate::com::{ComGuard, activate_mm_device};
 use crate::pure::downmix_f32_to_mono;
 
 const CAPTURE_RATE: u32 = 48_000;
@@ -213,4 +215,78 @@ fn next_packet(capture: &IAudioCaptureClient) -> Vec<f32> {
     // SAFETY: matches the `GetBuffer` call above.
     let _ = unsafe { capture.ReleaseBuffer(frames) };
     mono
+}
+
+/// App volume while [`AppHush`] is active: 72 dB down, which nobody hears even at full volume.
+const HUSHED_VOLUME: f32 = 1.0 / 64.0;
+/// Brings a recording of a hushed app back to normal. Windows squares the volume of an app.
+pub const HUSH_GAIN: f32 = 1.0 / (HUSHED_VOLUME * HUSHED_VOLUME);
+
+/// Turns one app down until nobody hears it, and back up when dropped. Other apps stay as they are.
+///
+/// Windows records an app after its volume, so a muted app records as silence. Turned down it can
+/// be recorded and amplified again by [`HUSH_GAIN`] without audible loss, as the sound is `f32`.
+#[derive(Debug)]
+pub struct AppHush {
+    /// The app's sound streams with their volume from before.
+    streams: Vec<(ISimpleAudioVolume, f32)>,
+    _com: ComGuard,
+}
+
+impl AppHush {
+    /// Turn down the sound streams of the processes for which `belongs` is true.
+    pub fn new(belongs: impl Fn(u32) -> bool) -> windows::core::Result<Self> {
+        let com = ComGuard::init()?;
+        let mut streams = Vec::new();
+        // SAFETY: COM is initialized on this thread and every interface is checked before use.
+        unsafe {
+            let devices: IMMDeviceEnumerator =
+                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+            let active = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+            for i in 0..active.GetCount()? {
+                let Ok(manager) = active
+                    .Item(i)
+                    .and_then(|d| activate_mm_device::<IAudioSessionManager2>(&d, CLSCTX_ALL))
+                else {
+                    continue;
+                };
+                let sessions = manager.GetSessionEnumerator()?;
+                for k in 0..sessions.GetCount()? {
+                    let Ok(session) = sessions.GetSession(k) else { continue };
+                    let Ok(details) = session.cast::<IAudioSessionControl2>() else { continue };
+                    if !details.GetProcessId().is_ok_and(&belongs) {
+                        continue;
+                    }
+                    let volume: ISimpleAudioVolume = session.cast()?;
+                    let before = volume.GetMasterVolume()?;
+                    if before > HUSHED_VOLUME {
+                        volume.SetMasterVolume(HUSHED_VOLUME, &GUID::zeroed())?;
+                        streams.push((volume, before));
+                    }
+                }
+            }
+        }
+        Ok(Self { streams, _com: com })
+    }
+
+    /// How many sound streams were turned down.
+    #[must_use]
+    pub fn len(&self) -> usize {
+        self.streams.len()
+    }
+
+    /// Whether the app has no sound stream yet.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.streams.is_empty()
+    }
+}
+
+impl Drop for AppHush {
+    fn drop(&mut self) {
+        for (volume, before) in self.streams.drain(..) {
+            // SAFETY: a valid interface from `new`; COM is still initialized through `_com`.
+            let _ = unsafe { volume.SetMasterVolume(before, &GUID::zeroed()) };
+        }
+    }
 }

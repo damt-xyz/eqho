@@ -1,5 +1,6 @@
-//! Checks that Eqho can record one app while the speakers are muted. Nothing is audible: it mutes
-//! the speakers first, plays a tone itself, and puts the mute back as it was.
+//! Checks that Eqho can record one app while the speakers are muted, and how clean the
+//! sound is when only the app is turned down. Nothing is audible: it mutes the speakers first, plays a tone itself, and puts the
+//! mute back as it was.
 
 #[cfg(windows)]
 fn main() {
@@ -7,7 +8,7 @@ fn main() {
     use std::time::Duration;
 
     use eqho_platform::{AudioBackend, VolumeControl};
-    use eqho_platform_win::{WinAudioBackend, WinVolumeControl, capture_app_audio};
+    use eqho_platform_win::{AppHush, HUSH_GAIN, WinAudioBackend, WinVolumeControl, capture_app_audio};
 
     let volume = WinVolumeControl;
     let before = volume.is_muted();
@@ -17,30 +18,59 @@ fn main() {
         println!("The speakers could not be muted, so nothing was played.");
         return;
     }
-    let heard = Arc::new(Mutex::new(Vec::<f32>::new()));
-    let sink = Arc::clone(&heard);
-    let recording = capture_app_audio(
-        std::process::id(),
-        Box::new(move |block: &[f32]| {
-            if let Ok(mut all) = sink.lock() {
-                all.extend_from_slice(block);
+    // The app's own sound stream only exists while it plays, so it is muted a moment later.
+    for hush in [false, true] {
+        let heard = Arc::new(Mutex::new(Vec::<f32>::new()));
+        let sink = Arc::clone(&heard);
+        let recording = capture_app_audio(
+            std::process::id(),
+            Box::new(move |block: &[f32]| {
+                if let Ok(mut all) = sink.lock() {
+                    all.extend_from_slice(block);
+                }
+            }),
+        );
+        let recording = match recording {
+            Ok(r) => r,
+            Err(e) => {
+                println!("{e}");
+                continue;
             }
-        }),
-    );
-    match recording {
-        Ok(handle) => {
-            let tone: Vec<f32> = (0..72_000)
-                .map(|i| 0.05 * (i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin())
-                .collect();
-            let _ = WinAudioBackend.play_pcm(&tone, 48_000, true);
-            std::thread::sleep(Duration::from_millis(300));
-            drop(handle);
-            let all = heard.lock().map(|a| a.clone()).unwrap_or_default();
-            let peak = all.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
-            let loud = all.iter().filter(|s| s.abs() > 0.01).count();
-            println!("{} samples, peak {peak:.4} (played 0.0500), {loud} loud samples", all.len());
+        };
+        let tone: Vec<f32> = (0..96_000)
+            .map(|i| 0.05 * (i as f32 * 440.0 * std::f32::consts::TAU / 48_000.0).sin())
+            .collect();
+        let _ = WinAudioBackend.play_pcm(&tone, 48_000, false);
+        std::thread::sleep(Duration::from_millis(500));
+        let quiet = hush.then(|| AppHush::new(|pid| pid == std::process::id()));
+        if let Ok(mut all) = heard.lock() {
+            all.clear();
         }
-        Err(e) => println!("{e}"),
+        std::thread::sleep(Duration::from_millis(800));
+        let all = heard.lock().map(|a| a.clone()).unwrap_or_default();
+        drop(quiet);
+        drop(recording);
+        let gain = if hush { f64::from(HUSH_GAIN) } else { 1.0 };
+        // Compare with the pure tone: what does not fit it is noise.
+        let part: Vec<f64> = all.iter().skip(3200).take(8000).map(|s| f64::from(*s) * gain).collect();
+        let (mut s, mut c, mut power) = (0.0_f64, 0.0_f64, 0.0_f64);
+        for (i, v) in part.iter().enumerate() {
+            let angle = i as f64 * 440.0 * std::f64::consts::TAU / 16_000.0;
+            s += v * angle.sin();
+            c += v * angle.cos();
+            power += v * v;
+        }
+        let n = part.len().max(1) as f64;
+        let tone_power = 2.0 * (s * s + c * c) / n;
+        let noise = ((power - tone_power).max(0.0) / n).sqrt();
+        let raw = all.iter().skip(3200).fold(0.0_f32, |m, s| m.max(s.abs()));
+        let tone = (2.0 * tone_power / n).sqrt();
+        println!(
+            "turned down: {hush}, loudest sample {raw:.7}, tone after gain {tone:.4} (played \
+             0.0500), noise {:.0} dB below it",
+            20.0 * (tone / noise.max(1e-12)).log10()
+        );
+        std::thread::sleep(Duration::from_millis(900));
     }
     if let Some(before) = before {
         volume.set_mute(before);
