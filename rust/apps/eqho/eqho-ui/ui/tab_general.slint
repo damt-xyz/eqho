@@ -186,6 +186,10 @@ export component GeneralTab inherits Rectangle {
     in-out property <bool> clean-up-speech: true;
     in-out property <bool> sound-feedback: true;
     in-out property <bool> wrong-language-alert: true;
+    in property <bool> voice-note-button-available: false;
+    in-out property <bool> voice-note-button: true;
+    // Names of the apps without the button, empty when there are none.
+    in property <string> voice-note-hidden-apps;
     in-out property <bool> history-enabled: true;
     in-out property <bool> save-voice-recordings: false;
     in-out property <int> delivery-mode-index: 0;
@@ -207,6 +211,7 @@ export component GeneralTab inherits Rectangle {
     callback clean-up-speech-toggled(bool);
     callback sound-feedback-toggled(bool);
     callback wrong-language-alert-toggled(bool);
+    callback voice-note-button-toggled(bool);
     callback history-enabled-toggled(bool);
     callback save-voice-recordings-toggled(bool);
     callback delivery-mode-changed(int);
@@ -510,6 +515,17 @@ export component GeneralTab inherits Rectangle {
                                 toggled(v) => { root.wrong-language-alert-toggled(v); }
                             }
                         }
+                        if root.voice-note-button-available : CompactRow {
+                            label: "Button beside voice notes";
+                            help: root.voice-note-button && root.voice-note-hidden-apps != ""
+                                ? "Not shown in " + root.voice-note-hidden-apps + ". Turn off and on to show it there again"
+                                : "Read voice notes in WhatsApp and other chats without playing them out loud";
+                            Toggle {
+                                checked <=> root.voice-note-button;
+                                accessible-name: "Button beside voice notes";
+                                toggled(v) => { root.voice-note-button-toggled(v); }
+                            }
+                        }
                         CompactRow {
                             label: "Save history";
                             help: "Keep local transcripts in the History tab";
@@ -756,6 +772,17 @@ export component GeneralTab inherits Rectangle {
                         checked <=> root.wrong-language-alert;
                         accessible-name: "Wrong-language alert";
                         toggled(v) => { root.wrong-language-alert-toggled(v); }
+                    }
+                }
+                if root.voice-note-button-available : CompactRow {
+                    label: "Button beside voice notes";
+                    help: root.voice-note-button && root.voice-note-hidden-apps != ""
+                        ? "Not shown in " + root.voice-note-hidden-apps + ". Turn off and on to show it there again"
+                        : "Read voice notes in WhatsApp and other chats without playing them out loud";
+                    Toggle {
+                        checked <=> root.voice-note-button;
+                        accessible-name: "Button beside voice notes";
+                        toggled(v) => { root.voice-note-button-toggled(v); }
                     }
                 }
                 CompactRow {

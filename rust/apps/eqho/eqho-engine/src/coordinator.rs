@@ -315,6 +315,31 @@ impl DictationCoordinator {
         on_progress("Reading audio file…");
         let helper = self.inner.audio_reader.get().map(PathBuf::as_path);
         let samples = crate::audio_reader::read_audio_file(helper, path)?;
+        let source_name = path.file_name().and_then(|n| n.to_str());
+        self.transcribe_samples(
+            &samples,
+            source_name,
+            existing_recording_rel,
+            language_override,
+            model_override,
+            on_progress,
+        )
+    }
+
+    /// Turn 16 kHz mono sound into a transcript in History. `source_name` is the name the Audio
+    /// tab lists it under.
+    pub fn transcribe_samples(
+        &self,
+        samples: &[f32],
+        source_name: Option<&str>,
+        existing_recording_rel: Option<&str>,
+        language_override: Option<&str>,
+        model_override: Option<&str>,
+        mut on_progress: impl FnMut(&str),
+    ) -> Result<TranscriptEntry, String> {
+        if self.is_running() || self.is_finishing() {
+            return Err("Stop active dictation before transcribing an audio file.".to_owned());
+        }
         if samples.is_empty() {
             return Err("Audio file is empty.".to_owned());
         }
@@ -327,7 +352,7 @@ impl DictationCoordinator {
         on_progress("Loading speech model…");
         self.inner.ensure_model_loaded(&settings)?;
 
-        let chunks = crate::wav_source::split_audio_into_chunks(&samples);
+        let chunks = crate::wav_source::split_audio_into_chunks(samples);
         if chunks.is_empty() {
             return Err("Audio file is empty.".to_owned());
         }
@@ -437,11 +462,7 @@ impl DictationCoordinator {
             apply_output_script(&clean_up(&raw_text, &effective_settings), &effective_settings);
         let original = apply_output_script(&raw_text, &effective_settings);
 
-        let source_name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
+        let source_name = source_name.map(str::trim).filter(|s| !s.is_empty());
 
         let entry = self
             .inner

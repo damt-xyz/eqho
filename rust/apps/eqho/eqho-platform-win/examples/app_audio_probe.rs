@@ -42,7 +42,7 @@ fn main() {
             .collect();
         let _ = WinAudioBackend.play_pcm(&tone, 48_000, false);
         std::thread::sleep(Duration::from_millis(500));
-        let quiet = hush.then(|| AppHush::new(|pid| pid == std::process::id()));
+        let quiet = hush.then(|| AppHush::new(std::process::id()));
         if let Ok(mut all) = heard.lock() {
             all.clear();
         }

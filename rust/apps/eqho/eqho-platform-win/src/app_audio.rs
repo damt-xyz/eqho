@@ -31,6 +31,7 @@ use windows::core::{GUID, HRESULT, Interface, Ref, implement};
 
 use crate::audio::WinAudioStreamHandle;
 use crate::com::{ComGuard, activate_mm_device};
+use crate::focus::{process_name, process_tree};
 use crate::pure::downmix_f32_to_mono;
 
 const CAPTURE_RATE: u32 = 48_000;
@@ -222,71 +223,128 @@ const HUSHED_VOLUME: f32 = 1.0 / 64.0;
 /// Brings a recording of a hushed app back to normal. Windows squares the volume of an app.
 pub const HUSH_GAIN: f32 = 1.0 / (HUSHED_VOLUME * HUSHED_VOLUME);
 
+/// The volume an app had before [`AppHush`] turned it down.
+#[derive(Debug, Clone, PartialEq)]
+pub struct AppVolume {
+    /// Program file, such as `chrome.exe`.
+    pub app: String,
+    pub volume: f32,
+    pub muted: bool,
+}
+
 /// Turns one app down until nobody hears it, and back up when dropped. Other apps stay as they are.
 ///
 /// Windows records an app after its volume, so a muted app records as silence. Turned down it can
 /// be recorded and amplified again by [`HUSH_GAIN`] without audible loss, as the sound is `f32`.
 #[derive(Debug)]
 pub struct AppHush {
+    process_id: u32,
     /// The app's sound streams with their volume from before.
-    streams: Vec<(ISimpleAudioVolume, f32)>,
+    streams: Vec<(ISimpleAudioVolume, AppVolume)>,
     _com: ComGuard,
 }
 
 impl AppHush {
-    /// Turn down the sound streams of the processes for which `belongs` is true.
-    pub fn new(belongs: impl Fn(u32) -> bool) -> windows::core::Result<Self> {
-        let com = ComGuard::init()?;
-        let mut streams = Vec::new();
-        // SAFETY: COM is initialized on this thread and every interface is checked before use.
-        unsafe {
-            let devices: IMMDeviceEnumerator =
-                CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
-            let active = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
-            for i in 0..active.GetCount()? {
-                let Ok(manager) = active
-                    .Item(i)
-                    .and_then(|d| activate_mm_device::<IAudioSessionManager2>(&d, CLSCTX_ALL))
-                else {
+    /// Turn down everything `process_id` and the processes it started play now.
+    pub fn new(process_id: u32) -> windows::core::Result<Self> {
+        let mut hush = Self { process_id, streams: Vec::new(), _com: ComGuard::init()? };
+        hush.update()?;
+        Ok(hush)
+    }
+
+    /// Turn down streams that were added since. Returns whether there were any.
+    pub fn update(&mut self) -> windows::core::Result<bool> {
+        let tree = process_tree(self.process_id);
+        let before = self.streams.len();
+        for (stream, pid) in app_streams()? {
+            if !tree.contains(&pid) {
+                continue;
+            }
+            // SAFETY: a valid interface on a thread with COM.
+            unsafe {
+                let volume = stream.GetMasterVolume()?;
+                let muted = stream.GetMute()?.as_bool();
+                if volume > HUSHED_VOLUME {
+                    stream.SetMasterVolume(HUSHED_VOLUME, &GUID::zeroed())?;
+                } else if !muted {
                     continue;
-                };
-                let sessions = manager.GetSessionEnumerator()?;
-                for k in 0..sessions.GetCount()? {
-                    let Ok(session) = sessions.GetSession(k) else { continue };
-                    let Ok(details) = session.cast::<IAudioSessionControl2>() else { continue };
-                    if !details.GetProcessId().is_ok_and(&belongs) {
-                        continue;
-                    }
-                    let volume: ISimpleAudioVolume = session.cast()?;
-                    let before = volume.GetMasterVolume()?;
-                    if before > HUSHED_VOLUME {
-                        volume.SetMasterVolume(HUSHED_VOLUME, &GUID::zeroed())?;
-                        streams.push((volume, before));
-                    }
                 }
+                if muted {
+                    // It stays silent for the user, as it is turned down already.
+                    stream.SetMute(false, &GUID::zeroed())?;
+                }
+                let app = process_name(pid).unwrap_or_default();
+                self.streams.push((stream, AppVolume { app, volume, muted }));
             }
         }
-        Ok(Self { streams, _com: com })
+        Ok(self.streams.len() > before)
     }
 
-    /// How many sound streams were turned down.
+    /// The volumes that come back when this is dropped.
     #[must_use]
-    pub fn len(&self) -> usize {
-        self.streams.len()
-    }
-
-    /// Whether the app has no sound stream yet.
-    #[must_use]
-    pub fn is_empty(&self) -> bool {
-        self.streams.is_empty()
+    pub fn volumes(&self) -> Vec<AppVolume> {
+        self.streams.iter().map(|(_, v)| v.clone()).collect()
     }
 }
 
 impl Drop for AppHush {
     fn drop(&mut self) {
-        for (volume, before) in self.streams.drain(..) {
-            // SAFETY: a valid interface from `new`; COM is still initialized through `_com`.
-            let _ = unsafe { volume.SetMasterVolume(before, &GUID::zeroed()) };
+        // Newest first, so a stream that was found twice ends with its first volume.
+        for (stream, before) in self.streams.drain(..).rev() {
+            // SAFETY: a valid interface; COM is still initialized through `_com`.
+            unsafe {
+                let _ = stream.SetMute(before.muted, &GUID::zeroed());
+                let _ = stream.SetMasterVolume(before.volume, &GUID::zeroed());
+            }
         }
     }
+}
+
+/// Turn an app up again that a crash of Eqho left turned down. Windows remembers the volume of
+/// every app, so this must not be forgotten. Returns whether the app was there.
+pub fn restore_app_volume(before: &AppVolume) -> windows::core::Result<bool> {
+    let _com = ComGuard::init()?;
+    let mut found = false;
+    for (stream, pid) in app_streams()? {
+        if process_name(pid).is_some_and(|name| name.eq_ignore_ascii_case(&before.app)) {
+            found = true;
+            // SAFETY: a valid interface on a thread with COM.
+            unsafe {
+                if (stream.GetMasterVolume()? - HUSHED_VOLUME).abs() < 0.001 {
+                    stream.SetMasterVolume(before.volume, &GUID::zeroed())?;
+                    stream.SetMute(before.muted, &GUID::zeroed())?;
+                }
+            }
+        }
+    }
+    Ok(found)
+}
+
+/// All sound streams of all apps on all active outputs, with the process they belong to.
+fn app_streams() -> windows::core::Result<Vec<(ISimpleAudioVolume, u32)>> {
+    let mut streams = Vec::new();
+    // SAFETY: callers have initialized COM, and every interface is checked before use.
+    unsafe {
+        let devices: IMMDeviceEnumerator = CoCreateInstance(&MMDeviceEnumerator, None, CLSCTX_ALL)?;
+        let active = devices.EnumAudioEndpoints(eRender, DEVICE_STATE_ACTIVE)?;
+        for i in 0..active.GetCount()? {
+            let Ok(sessions) = active
+                .Item(i)
+                .and_then(|d| activate_mm_device::<IAudioSessionManager2>(&d, CLSCTX_ALL))
+                .and_then(|m| m.GetSessionEnumerator())
+            else {
+                continue;
+            };
+            for k in 0..sessions.GetCount()? {
+                let Ok(session) = sessions.GetSession(k) else { continue };
+                if let Ok(pid) =
+                    session.cast::<IAudioSessionControl2>().and_then(|s| s.GetProcessId())
+                    && let Ok(stream) = session.cast()
+                {
+                    streams.push((stream, pid));
+                }
+            }
+        }
+    }
+    Ok(streams)
 }

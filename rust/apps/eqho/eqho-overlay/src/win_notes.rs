@@ -140,6 +140,7 @@ struct Card {
     text: PremulCanvas,
     scroll: i32,
     hovered: Option<NoteCardButton>,
+    copied: bool,
     since: Instant,
 }
 
@@ -349,6 +350,7 @@ impl State {
             text,
             scroll: 0,
             hovered: None,
+            copied: false,
             since,
         });
         self.draw_card();
@@ -440,6 +442,7 @@ impl State {
             }
             let hide_label;
             let label = match button {
+                NoteCardButton::Copy if card.copied => "Copied",
                 NoteCardButton::Copy => "Copy",
                 NoteCardButton::OpenEqho => "Open in Eqho",
                 NoteCardButton::Stop => "Stop",
@@ -525,9 +528,15 @@ impl State {
     }
 
     /// What a click means. The caller reports it once the state is free again.
-    fn click(&self, hwnd: HWND, x: i32, y: i32) -> Option<NoteAction> {
+    fn click(&mut self, hwnd: HWND, x: i32, y: i32) -> Option<NoteAction> {
         if hwnd == self.card_hwnd {
-            return self.card.as_ref()?.layout.hit_test(x, y).map(NoteAction::Card);
+            let card = self.card.as_mut()?;
+            let button = card.layout.hit_test(x, y)?;
+            if button == NoteCardButton::Copy {
+                card.copied = true;
+                self.draw_card();
+            }
+            return Some(NoteAction::Card(button));
         }
         self.badges.iter().find(|b| b.hwnd == hwnd).map(|b| NoteAction::Read(b.id))
     }

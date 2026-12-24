@@ -1100,6 +1100,8 @@ struct AppController {
     file_queue: FileQueue,
     /// The model these files wait for while it downloads.
     file_queue_model: Option<String>,
+    #[cfg(windows)]
+    voice_notes: Option<crate::voice_notes::VoiceNotes>,
     #[cfg(target_os = "linux")]
     wayland_drops: Option<eqho_platform_linux::file_drop::FileDropListener>,
     #[cfg(target_os = "linux")]
@@ -1275,6 +1277,10 @@ impl AppController {
         let s = self.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
         self.overlay
             .update_config(OverlayConfig::from_settings(&s, is_dark));
+        #[cfg(windows)]
+        if let Some(notes) = &self.voice_notes {
+            notes.set_dark(is_dark);
+        }
         if let Some(dash) = &self.dashboard {
             dash.global::<Theme>().set_dark(is_dark);
             dash.set_logo_image(wordmark_image(is_dark));
@@ -1915,6 +1921,113 @@ fn is_wayland_window(window: &slint::Window) -> bool {
 ///
 /// On Windows, macOS, and X11, calling `show()` alone does not unminimize or focus an already
 /// visible window, so we explicitly unminimize and focus the underlying `winit` window.
+/// Name the apps without the voice note button in Settings.
+fn show_voice_note_apps(dash: &DashboardWindow, settings: &Mutex<Settings>) {
+    dash.set_voice_note_button_available(cfg!(windows));
+    let apps: Vec<String> = settings
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .voice_note_hidden_apps
+        .iter()
+        .map(|program| crate::voice_notes::app_name(program))
+        .collect();
+    dash.set_voice_note_hidden_apps(apps.join(", ").into());
+}
+
+/// Connect the button beside voice notes with the rest of the app.
+#[cfg(windows)]
+fn start_voice_notes(
+    dark: bool,
+    coord: &DictationCoordinator,
+    ui: &Arc<AppUiSink>,
+    platform: Arc<EqhoPlatformImpl>,
+    settings_path: PathBuf,
+    config_dir: PathBuf,
+) -> Option<crate::voice_notes::VoiceNotes> {
+    let (coord_blocked, coord_text, coord_hide) = (coord.clone(), coord.clone(), coord.clone());
+    let (ui_text, ui_open, ui_hide) = (Arc::clone(ui), Arc::clone(ui), Arc::clone(ui));
+    crate::voice_notes::VoiceNotes::start(
+        dark,
+        crate::voice_notes::Hooks {
+            settings: Arc::clone(&ui.settings),
+            config_dir,
+            blocked: Box::new(move || {
+                #[cfg(feature = "store")]
+                if coord_blocked.is_dictation_suspended() {
+                    return Some(WEEKLY_LIMIT_FOR_FILES.to_owned());
+                }
+                (coord_blocked.is_running() || coord_blocked.is_finishing())
+                    .then(|| "Finish your dictation first, then try again.".to_owned())
+            }),
+            transcribe: Box::new(move |samples, app| {
+                write_down_voice_note(&coord_text, &ui_text, &samples, app)
+            }),
+            copy: Box::new(move |text| {
+                let _ = platform.clipboard().set_text(text, false);
+            }),
+            open: Box::new(move || {
+                ui_open.open_with_files(Vec::new());
+                let dash = ui_open.dash_weak.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(d) = dash.and_then(|w| w.upgrade()) {
+                        d.set_settings_open(false);
+                        d.set_active_tab("transcribe".into());
+                    }
+                });
+            }),
+            hide_in: Box::new(move |program| {
+                let settings = {
+                    let mut s = ui_hide.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    s.hide_voice_note_button_in(program);
+                    s.clone()
+                };
+                if let Err(err) = settings.save_to_path(&settings_path) {
+                    ui_hide.error_log.log_error("voice_note_hide", &err);
+                }
+                coord_hide.apply_settings(settings, false);
+                let dash = ui_hide.dash_weak.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let settings = Arc::clone(&ui_hide.settings);
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(d) = dash.and_then(|w| w.upgrade()) {
+                        show_voice_note_apps(&d, &settings);
+                    }
+                });
+            }),
+        },
+    )
+}
+
+/// Turn a voice note from `app` into `(language, text)` and keep it in the Audio tab.
+#[cfg(windows)]
+fn write_down_voice_note(
+    coord: &DictationCoordinator,
+    ui: &AppUiSink,
+    samples: &[f32],
+    app: &str,
+) -> Result<(String, String), String> {
+    let s = ui.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let use_gpu = effective_uses_gpu(&s.engine_backend, ui.hw_specs);
+    let models = s.resolve_model_dir();
+    // A note can be in any language, so prefer a downloaded model that knows them all.
+    let (language, model) = [0, 1]
+        .map(|quality| transcribe_model_key_for_language("auto", use_gpu, quality))
+        .into_iter()
+        .find(|model| is_speech_model_cached(&models, model))
+        .map_or((s.language.as_str(), s.model_size.as_str()), |model| ("auto", model));
+    let name = format!("Voice note from {app}");
+    let entry =
+        coord.transcribe_samples(samples, Some(&name), None, Some(language), Some(model), |_| {})?;
+    #[cfg(feature = "store")]
+    {
+        let seconds = entry.duration;
+        let _ = slint::invoke_from_event_loop(move || store_license::record_usage_secs(seconds));
+    }
+    ui.activity.record_file(&entry.text, entry.duration, local_today());
+    ui.refresh_activity();
+    let language = supported_language_name(&entry.lang).unwrap_or_default().to_owned();
+    Ok((language, entry.text))
+}
+
 fn present_dashboard(dash: &DashboardWindow) {
     use slint::winit_030::WinitWindowAccessor;
 
@@ -1974,6 +2087,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
                     gpu_name.as_deref(),
                     is_dark,
                 );
+                show_voice_note_apps(dash, &c.settings);
                 sync_dashboard_export_targets(dash, &s);
                 dash.set_onboarding_model_cached(initial_cached);
                 dash.set_onboarding_hotkey_ok(c.hotkey_ok);
@@ -3003,6 +3117,24 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .unwrap_or_else(|e| e.into_inner())
                 .sound_feedback = v;
             c.save_settings(false);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_voice_note_button_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.voice_note_button = v;
+                if v {
+                    // Turned on again: everywhere, as the row says.
+                    s.voice_note_hidden_apps.clear();
+                }
+            }
+            c.save_settings(false);
+            if let Some(d) = &c.dashboard {
+                show_voice_note_apps(d, &c.settings);
+            }
         });
     }
     {
@@ -6151,6 +6283,16 @@ pub fn run_desktop_app(
     #[cfg(feature = "store")]
     let startup_now = app_clock.now().timestamp();
 
+    #[cfg(windows)]
+    let voice_notes = start_voice_notes(
+        is_dark,
+        &coordinator,
+        &ui_sink,
+        Arc::clone(&platform),
+        paths.settings_path.clone(),
+        paths.config_dir.clone(),
+    );
+
     let ctrl = Rc::new(RefCell::new(AppController {
         settings: settings_arc,
         settings_path: paths.settings_path,
@@ -6178,6 +6320,8 @@ pub fn run_desktop_app(
         ui_sink,
         file_queue: FileQueue::default(),
         file_queue_model: None,
+        #[cfg(windows)]
+        voice_notes,
         #[cfg(target_os = "linux")]
         wayland_drops: None,
         #[cfg(target_os = "linux")]
@@ -6389,6 +6533,9 @@ pub fn run_desktop_app(
     // It uses the window's own connection, so it has to stop first.
     #[cfg(target_os = "linux")]
     drop(ctrl.borrow_mut().wayland_drops.take());
+    // It can still have to turn up the app it listens to.
+    #[cfg(windows)]
+    drop(ctrl.borrow_mut().voice_notes.take());
     if let Err(err) = &run_result {
         error_log.log_error("run_event_loop_until_quit", err);
     }

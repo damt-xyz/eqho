@@ -49,14 +49,14 @@ fn main() {
     };
     let mut notes = Vec::new();
     for _ in 0..12 {
-        notes = finder.find(chat).unwrap_or_default();
+        notes = finder.find(chat, Vec::new()).unwrap_or_default();
         if !notes.is_empty() {
             break;
         }
         std::thread::sleep(Duration::from_millis(500));
     }
     let started = Instant::now();
-    let _ = finder.find(chat);
+    let _ = finder.find(chat, Vec::new());
     println!("{} voice notes visible, one search takes {:?}", notes.len(), started.elapsed());
     let mut area = RECT::default();
     // SAFETY: `chat` is a window and `area` is valid for the call.
@@ -101,13 +101,13 @@ fn main() {
             return println!("{e}");
         }
     };
-    let pressed = note.play();
+    let pressed = note.press();
     println!("pressed play: {pressed:?}");
     let start = Instant::now();
     let mut playing = false;
     while pressed.is_ok() && start.elapsed() < Duration::from_secs(150) {
         std::thread::sleep(Duration::from_millis(250));
-        let idle = finder.find(chat).is_ok_and(|n| !n.is_empty());
+        let idle = finder.find(chat, Vec::new()).is_ok_and(|n| !n.is_empty());
         if playing && idle {
             break;
         }

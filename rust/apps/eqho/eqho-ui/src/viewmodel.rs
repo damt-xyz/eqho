@@ -2256,6 +2256,7 @@ pub fn apply_settings_to_window_with_specs(
     window.set_clean_up_speech(settings.clean_up_speech);
     window.set_sound_feedback(settings.sound_feedback);
     window.set_wrong_language_alert(settings.wrong_language_alert);
+    window.set_voice_note_button(settings.voice_note_button);
     window.set_history_enabled(settings.history_enabled);
     window.set_save_voice_recordings(settings.save_voice_recordings);
     sync_export_targets(window, settings);

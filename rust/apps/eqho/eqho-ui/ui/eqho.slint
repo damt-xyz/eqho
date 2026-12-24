@@ -146,6 +146,9 @@ export component DashboardWindow inherits Window {
     in-out property <bool> clean-up-speech: true;
     in-out property <bool> sound-feedback: true;
     in-out property <bool> wrong-language-alert: true;
+    in property <bool> voice-note-button-available: false;
+    in-out property <bool> voice-note-button: true;
+    in property <string> voice-note-hidden-apps;
     in-out property <bool> history-enabled: true;
     in-out property <bool> save-voice-recordings: false;
     in-out property <int> delivery-mode-index: 0;
@@ -167,6 +170,7 @@ export component DashboardWindow inherits Window {
     callback clean-up-speech-toggled(bool);
     callback sound-feedback-toggled(bool);
     callback wrong-language-alert-toggled(bool);
+    callback voice-note-button-toggled(bool);
     callback history-enabled-toggled(bool);
     callback save-voice-recordings-toggled(bool);
     callback delivery-mode-changed(int);
@@ -533,6 +537,9 @@ export component DashboardWindow inherits Window {
                 clean-up-speech <=> root.clean-up-speech;
                 sound-feedback <=> root.sound-feedback;
                 wrong-language-alert <=> root.wrong-language-alert;
+                voice-note-button-available: root.voice-note-button-available;
+                voice-note-button <=> root.voice-note-button;
+                voice-note-hidden-apps: root.voice-note-hidden-apps;
                 history-enabled <=> root.history-enabled;
                 save-voice-recordings <=> root.save-voice-recordings;
                 delivery-mode-index <=> root.delivery-mode-index;
@@ -557,6 +564,7 @@ export component DashboardWindow inherits Window {
                 clean-up-speech-toggled(b) => { root.clean-up-speech-toggled(b); }
                 sound-feedback-toggled(b) => { root.sound-feedback-toggled(b); }
                 wrong-language-alert-toggled(b) => { root.wrong-language-alert-toggled(b); }
+                voice-note-button-toggled(b) => { root.voice-note-button-toggled(b); }
                 history-enabled-toggled(b) => { root.history-enabled-toggled(b); }
                 save-voice-recordings-toggled(b) => { root.save-voice-recordings-toggled(b); }
                 delivery-mode-changed(i) => { root.delivery-mode-changed(i); }

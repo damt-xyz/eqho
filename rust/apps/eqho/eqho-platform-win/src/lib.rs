@@ -40,13 +40,13 @@ mod voice_notes;
 mod volume;
 
 #[cfg(windows)]
-pub use app_audio::{AppHush, HUSH_GAIN, capture_app_audio};
+pub use app_audio::{AppHush, AppVolume, HUSH_GAIN, capture_app_audio, restore_app_volume};
 #[cfg(windows)]
 pub use audio::WinAudioBackend;
 #[cfg(windows)]
 pub use clipboard::WinClipboardService;
 #[cfg(windows)]
-pub use focus::WinFocusTracker;
+pub use focus::{WinFocusTracker, idle_time, process_name, window_title};
 #[cfg(windows)]
 pub use gpu::WinGpuProbe;
 #[cfg(windows)]
@@ -58,7 +58,7 @@ pub use memory::WinMemoryProbe;
 #[cfg(windows)]
 pub use mic_privacy::WinMicPrivacyProbe;
 #[cfg(windows)]
-pub use voice_notes::{VoiceNote, VoiceNoteFinder};
+pub use voice_notes::{NoteState, VoiceNote, VoiceNoteFinder};
 #[cfg(windows)]
 pub use volume::WinVolumeControl;
 
