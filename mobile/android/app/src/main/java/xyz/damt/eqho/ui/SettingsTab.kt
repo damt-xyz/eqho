@@ -334,7 +334,7 @@ private fun SettingsListCard(onOpen: (SettingsSection) -> Unit) {
                 // Bare icon: no tile or box behind it (owner rule).
                 PhIcon(
                     glyph = section.glyph,
-                    tint = colors.accentLine,
+                    tint = colors.textMuted,
                     size = 22.dp,
                     modifier = Modifier.clearAndSetSemantics {}
                 )
@@ -1543,7 +1543,7 @@ internal fun FreeVersionAllowance(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
-            FreeVersionUnlockButton(text = unlockLabel, onClick = onUnlock)
+            EqhoNeutralButton(text = unlockLabel, onClick = onUnlock)
         }
         Spacer(modifier = Modifier.height(12.dp))
         Box(
@@ -1560,9 +1560,7 @@ internal fun FreeVersionAllowance(
                         .fillMaxWidth(usedFraction)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(
-                            Brush.horizontalGradient(listOf(colors.accentFill, colors.accentLine))
-                        )
+                        .background(colors.textMuted)
                 )
             }
         }

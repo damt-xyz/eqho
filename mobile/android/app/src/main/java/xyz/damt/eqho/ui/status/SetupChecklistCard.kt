@@ -33,7 +33,7 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.EqhoCheckIcon
 import xyz.damt.eqho.ui.EqhoCloseIcon
 import xyz.damt.eqho.ui.EqhoLinearProgressBar
-import xyz.damt.eqho.ui.EqhoPrimaryButton
+import xyz.damt.eqho.ui.EqhoNeutralButton
 import xyz.damt.eqho.ui.EqhoSecondaryButton
 
 /**
@@ -111,7 +111,7 @@ fun SetupChecklistCard(
                         title = "Microphone",
                         subtitle = if (done) "Allowed" else "To hear you dictate"
                     ) {
-                        if (!done) EqhoPrimaryButton(text = "Allow", onClick = onAllowMic, compact = true)
+                        if (!done) EqhoNeutralButton(text = "Allow", onClick = onAllowMic)
                     }
 
                     SetupStep.MODEL -> ModelStep(
@@ -149,7 +149,7 @@ fun SetupChecklistCard(
 @Composable
 private fun RecommendedButton(text: String, isNext: Boolean, onClick: () -> Unit) {
     if (isNext) {
-        EqhoPrimaryButton(text = text, onClick = onClick, compact = true)
+        EqhoNeutralButton(text = text, onClick = onClick)
     } else {
         EqhoSecondaryButton(text = text, onClick = onClick, compact = true)
     }
@@ -177,10 +177,9 @@ private fun ModelStep(
         }
     ) {
         if (!done && downloadingPercent == null) {
-            EqhoPrimaryButton(
+            EqhoNeutralButton(
                 text = if (modelSizeMb == null) "Choose language" else "Download",
-                onClick = if (modelSizeMb == null) onChooseAnotherModel else onDownloadModel,
-                compact = true
+                onClick = if (modelSizeMb == null) onChooseAnotherModel else onDownloadModel
             )
         }
     }

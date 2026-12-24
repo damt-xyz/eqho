@@ -658,6 +658,29 @@ internal fun EqhoPrimaryButton(
     }
 }
 
+/** Filled, but without blue: white on dark, light grey on light. For the one action of a card. */
+@Composable
+internal fun EqhoNeutralButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = LocalEqhoColors.current
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    Button(
+        onClick = {
+            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
+            onClick()
+        },
+        modifier = modifier.defaultMinSize(minWidth = 48.dp, minHeight = 36.dp),
+        shape = RoundedCornerShape(8.dp),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = if (colors.isDark) Color(0xFFE9EAEE) else Color(0xFFD8DCE3),
+            contentColor = Color(0xFF17171B)
+        )
+    ) {
+        Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+    }
+}
+
 @Composable
 internal fun EqhoSecondaryButton(
     text: String,

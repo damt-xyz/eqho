@@ -103,7 +103,6 @@ internal fun QualityCard(
     card: CardUi,
     title: String,
     description: String,
-    height: Dp,
     animationsOn: Boolean,
     onChoose: () -> Unit,
     onDownload: () -> Unit,
@@ -115,13 +114,13 @@ internal fun QualityCard(
     val dimmed = isError || kind == CardKind.UNAVAILABLE
     val titleColor = when {
         dimmed -> c.dim
-        card.chosen -> c.blue
+        card.chosen -> c.text
         else -> c.text
     }
     val descriptionColor = if (dimmed) c.dim else c.muted
-    val borderColor = if (card.chosen) c.blue else c.hairline
+    val borderColor = if (card.chosen) c.dim else c.hairline
     val borderWidth = if (kind == CardKind.ACTIVE_READY || isError) 1.5.dp else 1.dp
-    val fill = if (kind == CardKind.ACTIVE_READY) c.selected else Color.Transparent
+    val fill = Color.Transparent
     val shape = RoundedCornerShape(12.dp)
     val sizeMb = card.option.sizeMb
 
@@ -145,45 +144,76 @@ internal fun QualityCard(
         }
     }
 
-    Box(
+    Row(
         modifier = modifier
-            .height(height)
+            .heightIn(min = 64.dp)
             .clip(shape)
-            .background(fill)
+            .background(c.surface)
             .border(borderWidth, borderColor, shape)
             .clickable(role = Role.RadioButton, onClick = onChoose)
             .semantics {
                 contentDescription = cardCd
                 selected = card.chosen
             }
+            .padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            // Top row: indicator (column 1) + title and description (column 2).
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(start = 12.dp, end = 12.dp, top = 14.dp),
-                horizontalArrangement = Arrangement.spacedBy(CardColumnGap)
-            ) {
-                Box(
-                    modifier = Modifier.size(CardIconColumn),
-                    contentAlignment = Alignment.Center
-                ) {
-                    CardIndicator(card = card, animationsOn = animationsOn, c = c)
-                }
-                Column(modifier = Modifier.weight(1f)) {
-                    QualityTitle(title, card.option.quality, titleColor, bold = true)
-                    Text(
-                        text = description,
-                        color = descriptionColor,
-                        fontSize = 13.sp,
-                        lineHeight = 17.sp,
-                        style = BodyTextStyle
-                    )
-                }
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(LocalEqhoColors.current.surfaceTertiary),
+            contentAlignment = Alignment.Center
+        ) {
+            PhIcon(
+                glyph = if (card.option.quality == DictationQuality.HIGH) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER,
+                tint = if (dimmed) c.dim else if (card.chosen) c.text else c.muted,
+                size = 20.dp
+            )
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = titleColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = "$description · ${stringResource(R.string.lt_size_mb, sizeMb)}",
+                color = descriptionColor,
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                style = BodyTextStyle
+            )
+        }
+        CardState(card = card, animationsOn = animationsOn, c = c, onDownload = onDownload)
+    }
+}
+
+/** What the card is doing, on its right: the only blue is the check of the model in use. */
+@Composable
+private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors, onDownload: () -> Unit) {
+    val text = @Composable { value: String, color: Color, bold: Boolean ->
+        Text(value, color = color, fontSize = 13.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium)
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+        when (card.kind) {
+            CardKind.ACTIVE_READY -> {
+                PhIcon(glyph = PhosphorGlyph.CHECK_CIRCLE, tint = c.blue, size = 16.dp)
+                text(stringResource(R.string.lt_card_in_use), c.text, true)
             }
-            Spacer(modifier = Modifier.weight(1f))
-            CardBottomRow(card = card, c = c, onDownload = onDownload)
+            CardKind.DOWNLOADING -> CardIndicator(card = card, animationsOn = animationsOn, c = c)
+            CardKind.IDLE_DOWNLOADED -> text(stringResource(R.string.lt_card_downloaded), c.muted, false)
+            CardKind.CHOSEN_NEEDS_DOWNLOAD -> EqhoNeutralButton(text = "Download", onClick = onDownload)
+            CardKind.IDLE -> PhIcon(glyph = PhosphorGlyph.DOWNLOAD_SIMPLE, tint = c.muted, size = 18.dp)
+            else -> {
+                PhIcon(
+                    glyph = when (card.error) {
+                        CardError.RAM -> PhosphorGlyph.MEMORY
+                        CardError.SLOW -> PhosphorGlyph.GAUGE
+                        else -> PhosphorGlyph.DOWNLOAD_SIMPLE
+                    },
+                    tint = c.dim,
+                    size = 16.dp
+                )
+                if (card.error == CardError.RAM) text("${card.ramNeedGb} GB RAM", c.dim, false)
+            }
         }
     }
 }
@@ -207,104 +237,9 @@ private fun CardIndicator(card: CardUi, animationsOn: Boolean, c: LanguageTabCol
         else ->
             PhIcon(
                 glyph = PhosphorGlyph.CIRCLE,
-                tint = if (card.chosen) c.blue else c.muted,
+                tint = if (card.chosen) c.text else c.muted,
                 size = CardIconColumn
             )
-    }
-}
-
-/** Bottom row: the same icon column + text column as the top row, 48 dp high, anchored to the bottom. */
-@Composable
-private fun CardBottomRow(card: CardUi, c: LanguageTabColors, onDownload: () -> Unit) {
-    val size = stringResource(R.string.lt_size_mb, card.option.sizeMb)
-    val isDownloadButton = card.kind == CardKind.CHOSEN_NEEDS_DOWNLOAD
-    val downloadCd = stringResource(
-        R.string.lt_card_download_action,
-        stringResource(
-            if (card.option.quality == DictationQuality.HIGH) R.string.lt_quality_high else R.string.lt_quality_standard
-        )
-    )
-    val rowModifier = Modifier
-        .fillMaxWidth()
-        .height(48.dp)
-        .then(
-            if (isDownloadButton) {
-                Modifier
-                    .clickable(role = Role.Button, onClick = onDownload)
-                    .semantics { contentDescription = downloadCd }
-            } else {
-                Modifier
-            }
-        )
-        .padding(horizontal = 12.dp)
-
-    Row(
-        modifier = rowModifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(CardColumnGap)
-    ) {
-        Box(modifier = Modifier.size(CardIconColumn), contentAlignment = Alignment.Center) {
-            when (card.kind) {
-                CardKind.IDLE ->
-                    PhIcon(glyph = PhosphorGlyph.DOWNLOAD_SIMPLE, tint = c.muted, size = 18.dp)
-                CardKind.CHOSEN_NEEDS_DOWNLOAD ->
-                    PhIcon(glyph = PhosphorGlyph.DOWNLOAD_SIMPLE, tint = c.blue, size = 18.dp)
-                CardKind.ERROR, CardKind.UNAVAILABLE ->
-                    PhIcon(
-                        glyph = when (card.error) {
-                            CardError.RAM -> PhosphorGlyph.MEMORY
-                            CardError.SLOW -> PhosphorGlyph.GAUGE
-                            else -> PhosphorGlyph.DOWNLOAD_SIMPLE
-                        },
-                        tint = c.dim,
-                        size = 18.dp
-                    )
-                else -> Unit
-            }
-        }
-        val text: String
-        val color: Color
-        var weight = FontWeight.Medium
-        when {
-            card.kind == CardKind.ACTIVE_READY -> {
-                text = stringResource(R.string.lt_card_in_use)
-                color = c.blue
-                weight = FontWeight.SemiBold
-            }
-            card.kind == CardKind.IDLE_DOWNLOADED -> {
-                text = stringResource(R.string.lt_card_downloaded)
-                color = c.muted
-            }
-            card.kind == CardKind.CHOSEN_NEEDS_DOWNLOAD -> {
-                text = size
-                color = c.blue
-                weight = FontWeight.SemiBold
-            }
-            (card.kind == CardKind.UNAVAILABLE || card.kind == CardKind.ERROR) && card.error == CardError.RAM -> {
-                text = stringResource(R.string.lt_needs_ram, card.ramNeedGb)
-                color = c.dim
-            }
-            card.kind == CardKind.UNAVAILABLE -> {
-                text = size
-                color = c.dim
-            }
-            card.kind == CardKind.ERROR -> {
-                text = size
-                color = c.dim
-            }
-            else -> {
-                // Idle and downloading: the size in grey (progress lives in the box).
-                text = size
-                color = c.muted
-            }
-        }
-        Text(
-            text = text,
-            color = color,
-            fontSize = 13.sp,
-            fontWeight = weight,
-            style = BodyTextStyle
-        )
     }
 }
 

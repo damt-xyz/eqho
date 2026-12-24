@@ -427,7 +427,7 @@ internal fun UsageBars(
             val color = when {
                 value == 0L -> colors.border
                 index == strong -> colors.accentLine
-                else -> colors.accentLine.copy(alpha = 0.35f)
+                else -> colors.textSubtle.copy(alpha = 0.45f)
             }
             val round = CornerRadius(minOf(radius, height))
             drawPath(

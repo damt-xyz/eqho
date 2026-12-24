@@ -308,230 +308,17 @@ fun DictateTab(
             }
         )
 
-        // 4. SPEECH (no section header; compact value chips at the right)
-        DictateCard(title = null) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                DictateRow(
-                    title = "Language",
-                    onClick = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        showLanguageMenu = true
-                    },
-                    trailing = {
-                        Box {
-                            ValueChip(text = selectedLanguageName)
-                            LanguageDropdownMenu(
-                                expanded = showLanguageMenu,
-                                rows = languageRows,
-                                selectedCode = settings.selectedLanguageCode,
-                                favoriteLanguageCodes = settings.favoriteLanguageCodes,
-                                onSelectLanguage = { code ->
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    onSelectLanguage(code)
-                                    showLanguageMenu = false
-                                },
-                                onToggleFavorite = onToggleFavoriteLanguage,
-                                onDismiss = { showLanguageMenu = false },
-                                maxHeight = 340.dp
-                            )
-                        }
-                    }
-                )
-                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-                DictateRow(
-                    title = "Quality",
-                    helper = suitabilityWarning?.body,
-                    onClick = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        showQualityMenu = true
-                    },
-                    trailing = {
-                        Box {
-                            ValueChip(
-                                text = if (setup.installed && activeModel != null) {
-                                    qualityForModel(activeModel.key)
-                                } else {
-                                    "Choose quality"
-                                },
-                                maxWidth = null
-                            )
-                            QualityDropdownMenu(
-                                expanded = showQualityMenu,
-                                items = qualityDropdownItems,
-                                onSelectItem = { item ->
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    val isInstalled = item.modelKey in installedKeys
-                                    if (isInstalled) {
-                                        onUpdateSettings { s ->
-                                            val cardId = DownloadedCard(
-                                                s.selectedLanguageCode,
-                                                item.quality,
-                                                item.modelKey
-                                            ).id
-                                            s.copy(
-                                                activeModelKey = item.modelKey,
-                                                dictationQuality = item.quality.token,
-                                                downloadedCards = s.downloadedCards + cardId
-                                            )
-                                        }
-                                    } else {
-                                        val status = downloadStates[item.modelKey]?.status
-                                        val isBusy = status == ModelDownloadStatus.QUEUED ||
-                                            status == ModelDownloadStatus.DOWNLOADING
-                                        onUpdateSettings { s ->
-                                            s.copy(dictationQuality = item.quality.token)
-                                        }
-                                        if (!isBusy) {
-                                            models.firstOrNull {
-                                                it.key.equals(item.modelKey, ignoreCase = true)
-                                            }?.let(onDownloadModel)
-                                        }
-                                    }
-                                    showQualityMenu = false
-                                },
-                                onManageDownloads = {
-                                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                    showQualityMenu = false
-                                    onNavigateToTab(DashboardTab.MODELS)
-                                },
-                                onDismiss = { showQualityMenu = false }
-                            )
-                        }
-                    }
-                )
-                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-                DictateRow(
-                    title = "Live streaming",
-                    helper = when {
-                        settings.streamingClausesEnabled -> "Words appear as you speak"
-                        else -> "Insert full text after tapping the check"
-                    },
-                    trailing = {
-                        EqhoSwitchControl(
-                            checked = settings.streamingClausesEnabled,
-                            onCheckedChange = { enabled ->
-                                onUpdateSettings { it.copy(streamingClausesEnabled = enabled) }
-                            }
-                        )
-                    }
-                )
+        // 4. LANGUAGE AND MODEL (one card; both are chosen on the Language tab)
+        SpeechCard(
+            language = selectedLanguageName,
+            quality = activeModel?.takeIf { setup.installed }?.let { model ->
+                qualityOptions.firstOrNull { it.modelKey.equals(model.key, ignoreCase = true) }?.quality ?: DictationQuality.STANDARD
+            },
+            onClick = {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onNavigateToTab(DashboardTab.MODELS)
             }
-        }
-
-        // 5. FLOATING BUTTON
-        // While the explanation box is open the header is hidden (it would repeat
-        // the first row's title); once dismissed, the header row holds "How it works".
-        DictateCard(
-            title = if (showPillHint) null else "Floating button",
-            trailing = if (!showPillHint) {
-                {
-                    HeaderLink(
-                        text = "How it works",
-                        color = colors.accentLine,
-                        fontWeight = FontWeight.SemiBold,
-                        onClick = {
-                            showPillHint = true
-                            onUpdateSettings { it.copy(dictatePillHintDismissed = false) }
-                        }
-                    )
-                }
-            } else {
-                null
-            }
-        ) {
-            Column(modifier = Modifier.fillMaxWidth()) {
-                DictateRow(
-                    title = "Floating button",
-                    helper = "Shows only while you type",
-                    trailing = {
-                        EqhoSwitchControl(
-                            checked = floatingToggleChecked,
-                            onCheckedChange = { enabled ->
-                                if (enabled) {
-                                    when {
-                                        !readiness.canDrawOverlays -> openOverlayPermissionSettings(context)
-                                        !readiness.hasMicPermission -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                        !readiness.isAccessibilityEnabled -> {
-                                            onUpdateSettings { it.copy(floatingPillEnabled = true) }
-                                            showAccessibilityDisclosure = true
-                                        }
-                                        else -> {
-                                            onUpdateSettings { it.copy(floatingPillEnabled = true) }
-                                            EqhoOverlayService.startBubble(context)
-                                        }
-                                    }
-                                } else {
-                                    onUpdateSettings { it.copy(floatingPillEnabled = false) }
-                                    EqhoOverlayService.stop(context)
-                                }
-                            }
-                        )
-                    }
-                )
-
-                if (showPillHint) {
-                    HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-                    FloatingButtonHintBox(
-                        onDismiss = {
-                            showPillHint = false
-                            onUpdateSettings { it.copy(dictatePillHintDismissed = true) }
-                        },
-                        onPreviewTap = {
-                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
-                            when {
-                                !readiness.canDrawOverlays -> openOverlayPermissionSettings(context)
-                                !readiness.hasMicPermission -> micPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                                else -> EqhoOverlayService.startQuickDictation(context)
-                            }
-                        }
-                    )
-                }
-
-                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-
-                DictateRow(
-                    title = "Auto-Insert",
-                    helper = "Types straight into the text box",
-                    trailing = {
-                        if (readiness.isAccessibilityEnabled) {
-                            Text(
-                                text = "On",
-                                color = colors.text,
-                                fontSize = 14.sp,
-                                fontWeight = FontWeight.Bold
-                            )
-                        } else {
-                            EqhoSecondaryButton(
-                                text = "Enable",
-                                compact = true,
-                                onClick = { showAccessibilityDisclosure = true }
-                            )
-                        }
-                    }
-                )
-
-                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-
-                DictateRow(
-                    title = "Mic button",
-                    helper = "Tap, or hold to talk",
-                    trailing = {
-                        EqhoSegmentedControl(
-                            options = listOf("Tap", "Hold"),
-                            selectedIndex = if (settings.triggerMode == DictationTriggerMode.HOLD) 1 else 0,
-                            onSelect = { index ->
-                                onUpdateSettings {
-                                    it.copy(
-                                        triggerMode = if (index == 1) DictationTriggerMode.HOLD else DictationTriggerMode.TAP
-                                    )
-                                }
-                            },
-                            modifier = Modifier.width(132.dp)
-                        )
-                    }
-                )
-            }
-        }
+        )
 
         // 6. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
         if (!isPro) {
@@ -545,7 +332,7 @@ fun DictateTab(
             ) {
                 FreeVersionAllowance(
                     quota = weeklyQuota,
-                    unlockLabel = unlockButtonLabel(offerState),
+                    unlockLabel = "Unlock",
                     onUnlock = onOpenUpgrade,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                 )
@@ -1134,7 +921,7 @@ private fun Scratchpad(
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                EqhoMicIcon(tint = colors.accentLine, size = 20.dp, modifier = Modifier.size(20.dp))
+                EqhoMicIcon(tint = colors.textMuted, size = 20.dp, modifier = Modifier.size(20.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     val hint = when {
                         !enabled -> "Available after setup."
@@ -1193,6 +980,49 @@ private fun Scratchpad(
 }
 
 private const val SCRATCHPAD_LINES = 4
+
+/** Language and model in one card: icon tile, name, and what the model is good at. */
+@Composable
+private fun SpeechCard(language: String, quality: DictationQuality?, onClick: () -> Unit) {
+    val colors = LocalEqhoColors.current
+    val shape = RoundedCornerShape(12.dp)
+    val high = quality == DictationQuality.HIGH
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(colors.surface)
+            .border(0.8.dp, colors.borderSubtle, shape)
+            .clickable(onClickLabel = "Change language or model", role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(colors.surfaceTertiary),
+            contentAlignment = Alignment.Center
+        ) {
+            PhIcon(glyph = if (high) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER, tint = colors.text, size = 20.dp)
+        }
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(language, color = colors.text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+            Text(
+                text = when {
+                    quality == null -> "Choose a model"
+                    high -> "High quality · Most accurate"
+                    else -> "Light · Fast and small"
+                },
+                color = colors.textMuted,
+                fontSize = 12.sp,
+                lineHeight = 16.sp
+            )
+        }
+        EqhoChevronIcon(tint = colors.textMuted, size = 14.dp, direction = ChevronDirection.RIGHT)
+    }
+}
 
 /** Small text link in a card header: 48 dp tall touch target, compact visual. */
 @Composable

@@ -292,11 +292,9 @@ fun LanguageTab(
         if (state.cards.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
             LanguageTabLabel(text = stringResource(R.string.lt_label_quality))
-            // Fixed card height (scaled with the font) so both cards line up without intrinsic measuring.
-            val cardHeight = 120.dp * fontScale.coerceIn(1f, 1.6f)
-            Row(
+            Column(
                 modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 state.cards.forEach { card ->
                     val isHigh = card.option.quality == DictationQuality.HIGH
@@ -313,11 +311,10 @@ fun LanguageTab(
                                 else -> R.string.lt_desc_standard_other
                             }
                         ),
-                        height = cardHeight,
                         animationsOn = animationsOn,
                         onChoose = { chooseCard(card) },
                         onDownload = { startDownload(card) },
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier.fillMaxWidth()
                     )
                 }
             }
