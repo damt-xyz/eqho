@@ -454,7 +454,7 @@ internal fun settingsPillDropsOpenIcon(
 
 /**
  * Section switcher pill (approved settings header, CSS `.pill` + `head1`): the open
- * section is an accentFill capsule (16 dp icon + 13 sp semibold name, sized to its
+ * section is a navSelected capsule (16 dp icon + 13 sp semibold name, sized to its
  * content, never truncated); the four closed sections share the remaining width as
  * icon-only buttons in the 48 dp tall pill.
  */
@@ -474,8 +474,8 @@ private fun SettingsMenuPill(
     Surface(
         modifier = modifier.height(48.dp),
         shape = capsule,
-        color = colors.surface,
-        border = BorderStroke(0.8.dp, if (colors.isDark) colors.border else colors.borderSubtle)
+        color = colors.navBar,
+        border = BorderStroke(1.dp, colors.navBorder)
     ) {
         BoxWithConstraints(
             modifier = Modifier
@@ -519,7 +519,7 @@ private fun SettingsMenuPill(
                                 }
                             )
                             .clip(if (isSelected) RoundedCornerShape(20.dp) else capsule)
-                            .background(if (isSelected) colors.accentFill else Color.Transparent)
+                            .background(if (isSelected) colors.navSelected else Color.Transparent)
                             .selectable(
                                 selected = isSelected,
                                 role = Role.Tab,
@@ -546,14 +546,14 @@ private fun SettingsMenuPill(
                             if (!dropOpenIcon) {
                                 PhIcon(
                                     glyph = section.glyph,
-                                    tint = Color.White,
+                                    tint = colors.text,
                                     size = 16.dp,
                                     modifier = Modifier.clearAndSetSemantics {}
                                 )
                             }
                             Text(
                                 text = section.pillLabel,
-                                color = Color.White,
+                                color = colors.text,
                                 fontSize = labelSp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,

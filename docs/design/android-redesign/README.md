@@ -46,7 +46,7 @@ Layout: wordmark `eqho` (30 sp light, accentLine) + **status dot** (10 dp) right
 - Motion (only when not reduce-motion): idle is completely still. One slow slide of the line colors when status becomes READY after launch/setup and when a dictation ends. LISTENING/WORKING may move. Never loop while idle.
 
 ## 2. Bottom navigation (floating pill, as today)
-Tabs: **Dictate** (microphone), **Models** (stack), **Audio** (waveform), **History** (clock-counter-clockwise). The selected tab is a filled `accentFill` pill with icon + label; the others show label only. The old name "General" is replaced by "Dictate" everywhere (code, strings, analytics keys stay as they are).
+Tabs: **Dictate** (microphone), **Models** (stack), **Audio** (waveform), **History** (clock-counter-clockwise). The selected tab is a neutral `navSelected` pill (`#34373F` on dark, white on light; no blue since 2026-12-24) with icon + label; the others show label only. The old name "General" is replaced by "Dictate" everywhere (code, strings, analytics keys stay as they are).
 
 ## 3. Dictate tab (was General)
 Order, top to bottom:
@@ -67,7 +67,7 @@ Search field (Phosphor `magnifying-glass`), then a chip row that STARTS with a *
 
 ## 7. Settings
 Opened by the gear. The list page: title row (round back button + "Settings"), then ONE card of five rows, each with a free Phosphor icon (NO box around it) in accentLine, title, one-line summary, caret: Appearance (`palette`), Dictation (`microphone`), Keyboard (`keyboard`), Data and privacy (`shield-check`), Help and about (`info`).
-Inside a section, the top row is a **menu pill** (like the bottom navbar): a round back button + a pill with 5 items; the open section shows icon + name on an accentFill pill, the others are icon-only; one tap switches section. Sections (all real settings from `SettingsTab.kt`):
+Inside a section, the top row is a **menu pill** (like the bottom navbar): a round back button + a pill with 5 items; the open section shows icon + name on a `navSelected` pill in the same colors as the tab bar, the others are icon-only; one tap switches section. Sections (all real settings from `SettingsTab.kt`):
 - **Appearance**: Look: Theme (System/Light/Dark), Touch feedback (haptics; if system haptics are off show a neutral inline link "Open Android settings", never a yellow box). Floating button: Show floating button, Only while I am typing.
 - **Dictation**: How it listens: Mic button (Tap | Hold; this was mislabeled "Voice Keyboard"), Live streaming, Stop when I pause, Pause length (slider), Mic sensitivity (slider). Clean-up: Remove filler words, Voice commands. Advanced: Free memory when idle (select), GPU acceleration (Vulkan, experimental).
 - **Keyboard**: Auto-Insert (On/Enable), **Eqho keyboard** (the new short name; button "Switch keyboard"), Switch back after dictating, Input settings (button).

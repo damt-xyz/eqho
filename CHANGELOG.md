@@ -12,6 +12,7 @@
 - Dictate fits on one screen. Language and model are one card right below your numbers, and it opens the Language tab. Live streaming, floating button, Auto-Insert and mic button are in Settings, where they already were.
 - Your last dictation is in the same card as the scratchpad, with a Copy button. You can turn it off in Settings, Data and privacy.
 - The two model cards on the Language tab sit next to each other and show name, size and state at a glance. Section titles have a small icon. Downloaded models take one line each, with the details behind the info button.
+- The open tab in the bar at the bottom, and in the bar inside Settings, is neutral instead of blue.
 - The free version card is lower, with the minutes right under the title.
 - The unlock card shows long prices in full.
 - The app shows the real thin logo at the top, and logo and app icon have one lighter blue instead of two.

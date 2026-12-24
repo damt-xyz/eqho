@@ -455,8 +455,6 @@ fun DashboardScreen(
                 val outerShape = RoundedCornerShape(28.dp)
                 val innerShape = RoundedCornerShape(23.dp)
                 // No shadow: a tone of its own and a clear outline set the bar apart from cards.
-                val navSurfaceColor = if (colors.isDark) Color(0xFF1E2028) else colors.surfaceTertiary
-                val navBorderColor = if (colors.isDark) Color(0xFF393C48) else colors.border
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
@@ -466,8 +464,8 @@ fun DashboardScreen(
                         .padding(bottom = 14.dp)
                         .height(54.dp)
                         .clip(outerShape)
-                        .background(navSurfaceColor)
-                        .border(1.dp, navBorderColor, outerShape)
+                        .background(colors.navBar)
+                        .border(1.dp, colors.navBorder, outerShape)
                 ) {
                     // All four tabs must stay in reach, so very large text grows only a little here.
                     val density = LocalDensity.current
@@ -504,7 +502,7 @@ fun DashboardScreen(
                                     modifier = Modifier
                                         .height(46.dp)
                                         .clip(innerShape)
-                                        .background(if (isSelected) colors.accentFill else Color.Transparent)
+                                        .background(if (isSelected) colors.navSelected else Color.Transparent)
                                         .clickable {
                                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                             selectTab(tab)
@@ -516,13 +514,13 @@ fun DashboardScreen(
                                     if (isSelected) {
                                         when (tab) {
                                             DashboardTab.DICTATE ->
-                                                EqhoMicIcon(tint = Color.White, size = 15.dp)
+                                                EqhoMicIcon(tint = colors.text, size = 15.dp)
                                             DashboardTab.MODELS ->
-                                                EqhoTranslateIcon(tint = Color.White, size = 15.dp)
+                                                EqhoTranslateIcon(tint = colors.text, size = 15.dp)
                                             DashboardTab.TRANSCRIBE ->
-                                                EqhoWaveformIcon(tint = Color.White, size = 15.dp)
+                                                EqhoWaveformIcon(tint = colors.text, size = 15.dp)
                                             DashboardTab.HISTORY ->
-                                                EqhoHistoryClockIcon(tint = Color.White, size = 15.dp)
+                                                EqhoHistoryClockIcon(tint = colors.text, size = 15.dp)
                                             DashboardTab.SETTINGS, DashboardTab.NUMBERS -> Unit
                                         }
                                     }
@@ -532,7 +530,7 @@ fun DashboardScreen(
                                         } else {
                                             tab.label
                                         },
-                                        color = if (isSelected) Color.White else colors.textMuted,
+                                        color = if (isSelected) colors.text else colors.textMuted,
                                         fontSize = 12.sp,
                                         letterSpacing = (-0.1).sp,
                                         fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
