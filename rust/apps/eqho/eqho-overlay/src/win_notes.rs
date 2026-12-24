@@ -575,7 +575,8 @@ impl State {
     }
 }
 
-/// The button beside a voice note, with its label while the mouse is on it.
+/// The button beside a voice note, with its label while the mouse is on it. Its icon is only blue
+/// then, so that a chat full of voice notes stays calm.
 fn paint_badge(
     canvas: &mut PremulCanvas,
     mask: &mut LayeredDib,
@@ -593,7 +594,8 @@ fn paint_badge(
     // The icon stays next to the message, the label opens away from it.
     let label_width = width - size;
     let icon_x = if grows_left { label_width } else { 0 };
-    draw_text_icon(canvas, icon_x as f32 + half, half, 23.0 * scale, theme.accent_text);
+    let ink = if hovered { theme.accent_text } else { theme.text_primary };
+    draw_text_icon(canvas, icon_x as f32 + half, half, 23.0 * scale, ink);
     if hovered {
         // The icon has enough empty room around it already.
         let overlap = scaled(4, scale) as u32;
@@ -836,9 +838,18 @@ mod tests {
                 let name = format!("badge-{scale}-{}-{}.raw", if dark { "dark" } else { "light" }, width);
                 let _ = std::fs::write(dir.join(name), &canvas.pixels);
             }
-            // Blue is the icon, the label has the text color. Pixels are blue, green, red, alpha.
+            // Under the mouse the icon is blue, the label has the text color. Pixels are blue, green,
+            // red, alpha.
             let blue = |p: &[u8]| i32::from(p[0]) - i32::from(p[2]) > 90;
             let ink = |p: &[u8]| if dark { p.iter().all(|&v| v > 150) } else { p[3] > 200 && p[..3].iter().all(|&v| v < 110) };
+            let mut resting = PremulCanvas::new(size, size);
+            paint_badge(&mut resting, &mut mask, fonts.label, &theme, (size, size, scale), false, grows_left);
+            if let Some(dir) = &dump {
+                let name = format!("badge-{scale}-{}-{}.raw", if dark { "dark" } else { "light" }, size);
+                let _ = std::fs::write(dir.join(name), &resting.pixels);
+            }
+            assert_eq!(drawn(&resting, 0, size, blue)[2], 0, "blue without the mouse at {scale}");
+            let resting_icon = drawn(&resting, 0, size, ink);
             let edge = scaled(4, scale) as u32;
             let icon = drawn(&canvas, 0, width, blue);
             let (from, to) = if grows_left { (edge, icon[0]) } else { (icon[2], width - edge) };
@@ -848,7 +859,7 @@ mod tests {
             println!("scale {scale}: icon {icon:?}, label {label:?}, gap {gap}, outside {outside}");
             assert!((4.0..=7.5).contains(&gap), "gap to the icon {gap}");
             assert!((11.0..=17.0).contains(&outside), "room outside {outside}");
-            for drawn in [icon, label] {
+            for drawn in [icon, label, resting_icon] {
                 let off = (drawn[1] + drawn[3]) as f32 / 2.0 - size as f32 / 2.0;
                 assert!(off.abs() <= scale, "{off} pixels off the middle at {scale}");
             }
