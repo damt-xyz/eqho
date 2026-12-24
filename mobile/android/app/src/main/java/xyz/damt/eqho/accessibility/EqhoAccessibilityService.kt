@@ -374,7 +374,7 @@ class EqhoAccessibilityService : AccessibilityService() {
         _isServiceConnected.value = true
         val store = EqhoPreferencesStore(this)
         preferences = store
-        voiceNotes = VoiceNotesInChat(this, store, keyboardTop = { _imeTopY.value }, openCard = ::openVoiceNoteCard)
+        voiceNotes = VoiceNotesInChat(this, store, keyboardTop = _imeTopY, openCard = ::openVoiceNoteCard)
         EqhoDiagnostics.record("Accessibility", "EqhoAccessibilityService connected")
         refreshTypingContext()
 

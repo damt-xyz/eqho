@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -47,14 +48,22 @@ internal fun <T> pickByOrder(found: List<T>, fromBottom: Int, sameInView: Int): 
 internal class VoiceNotesInChat(
     private val service: Service,
     private val preferences: EqhoPreferencesStore,
-    keyboardTop: () -> Int,
+    keyboardTop: StateFlow<Int>,
     private val openCard: (VoiceNoteOnScreen) -> Unit
 ) {
     private val scope = MainScope()
     private val oneByOne = Mutex()
     private val reader by lazy { NoteReader(service.application, preferences) }
     private val buttons = VoiceNoteButtons(service, settings = { preferences.settings.value }, onTap = ::tapped)
-    private val text = VoiceNoteText(service, settings = { preferences.settings.value }, keyboardTop, onResized = ::draw)
+    private val text = VoiceNoteText(
+        context = service,
+        settings = { preferences.settings.value },
+        keyboardTop = { keyboardTop.value },
+        onMoved = ::draw,
+        onClose = ::closeOpen,
+        onPin = ::pinOpen,
+        onUnpin = ::unpin
+    )
     private val readBefore = ReadVoiceNotes(service)
 
     private var inView: List<Pair<NoteKey?, VoiceNoteOnScreen>> = emptyList()
@@ -65,6 +74,14 @@ internal class VoiceNotesInChat(
     /** The note the user wants to read. Its text may still be on the way. */
     private var open: NoteKey? = null
     private var openText: SharedNote? = null
+
+    /** The note whose text stays on the screen, in the chat and outside of it. */
+    private var pinned: NoteKey? = null
+    private var pinnedText: SharedNote? = null
+
+    init {
+        scope.launch { keyboardTop.collect { text.keepPinnedInView() } }
+    }
 
     fun show(notes: List<VoiceNoteOnScreen>) {
         val topDown = notes.sortedBy { it.player.top }
@@ -86,6 +103,30 @@ internal class VoiceNotesInChat(
         scope.cancel()
         fold()
         hide()
+        text.closePinned()
+    }
+
+    private fun closeOpen() {
+        fold()
+        draw()
+    }
+
+    private fun pinOpen() {
+        pinned = open
+        pinnedText = openText
+        fold()
+        draw()
+    }
+
+    /** Back to its note if that is in view, otherwise the text just closes. */
+    private fun unpin(backToNote: Boolean) {
+        if (backToNote && inView.any { it.first == pinned }) {
+            open = pinned
+            openText = pinnedText
+        }
+        pinned = null
+        pinnedText = null
+        draw()
     }
 
     private fun fold() {
@@ -103,7 +144,7 @@ internal class VoiceNotesInChat(
                     working = key in working,
                     progress = working[key],
                     read = key != null && key in readBefore,
-                    open = key != null && key == open && text.isOpen
+                    open = key != null && (key == pinned || key == open && text.isOpen)
                 )
             }
         )
@@ -111,6 +152,10 @@ internal class VoiceNotesInChat(
 
     private fun tapped(note: VoiceNoteOnScreen) {
         val key = inView.firstOrNull { it.second === note }?.first ?: return openCard(note)
+        if (key == pinned) {
+            text.closePinned()
+            return unpin(backToNote = false)
+        }
         val again = key == open
         fold()
         if (!again) {
