@@ -5,6 +5,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.damt.eqho.data.HistoryEntry
+import xyz.damt.eqho.data.TranscribedFileEntry
 import java.util.Calendar
 import java.util.Locale
 import java.util.TimeZone
@@ -60,19 +61,19 @@ class HistoryFilterTest {
 
         assertEquals(
             listOf("today early"),
-            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.TODAY), nowMillis, utc).map { it.text }
+            filtered(all, "", HistoryFilterState(date = HistoryDateFilter.TODAY), nowMillis, utc).map { it.text }
         )
         assertEquals(
             listOf("today early", "yesterday late", "day 6"),
-            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.THIS_WEEK), nowMillis, utc).map { it.text }
+            filtered(all, "", HistoryFilterState(date = HistoryDateFilter.THIS_WEEK), nowMillis, utc).map { it.text }
         )
         assertEquals(
             listOf("today early", "yesterday late", "day 6", "day 7", "day 29"),
-            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.THIS_MONTH), nowMillis, utc).map { it.text }
+            filtered(all, "", HistoryFilterState(date = HistoryDateFilter.THIS_MONTH), nowMillis, utc).map { it.text }
         )
         assertEquals(
             6,
-            filterHistoryEntries(all, "", HistoryFilterState(date = HistoryDateFilter.ANY_TIME), nowMillis, utc).size
+            filtered(all, "", HistoryFilterState(date = HistoryDateFilter.ANY_TIME), nowMillis, utc).size
         )
     }
 
@@ -94,18 +95,18 @@ class HistoryFilterTest {
         )
         assertEquals(
             inRange.map { it.text },
-            filterHistoryEntries(all, "", filter, nowMillis, utc).map { it.text }
+            filtered(all, "", filter, nowMillis, utc).map { it.text }
         )
 
         // Reversed bounds are normalized, and an incomplete range narrows nothing.
         val reversed = filter.copy(dateRangeStartMs = filter.dateRangeEndMs, dateRangeEndMs = filter.dateRangeStartMs)
         assertEquals(
             inRange.map { it.text },
-            filterHistoryEntries(all, "", reversed, nowMillis, utc).map { it.text }
+            filtered(all, "", reversed, nowMillis, utc).map { it.text }
         )
         assertEquals(
             4,
-            filterHistoryEntries(all, "", filter.copy(dateRangeStartMs = null, dateRangeEndMs = null), nowMillis, utc).size
+            filtered(all, "", filter.copy(dateRangeStartMs = null, dateRangeEndMs = null), nowMillis, utc).size
         )
     }
 
@@ -137,7 +138,7 @@ class HistoryFilterTest {
         )
         assertEquals(
             listOf("dec 10", "dec 12"),
-            filterHistoryEntries(all, "", filter, nowMillis, newYork).map { it.text }
+            filtered(all, "", filter, nowMillis, newYork).map { it.text }
         )
     }
 
@@ -157,7 +158,7 @@ class HistoryFilterTest {
         assertEquals("English", options.first().displayName)
         assertEquals(0, options.last().count)
 
-        val filtered = filterHistoryEntries(
+        val filtered = filtered(
             entries = entries,
             query = "",
             filter = HistoryFilterState(languages = setOf("es", "de"))
@@ -176,47 +177,42 @@ class HistoryFilterTest {
 
         assertEquals(
             listOf("Quick reply"),
-            filterHistoryEntries(entries, "", HistoryFilterState(delivery = HistoryDeliveryFilter.INSERTED), nowMillis, utc).map { it.text }
+            filtered(entries, "", HistoryFilterState(delivery = HistoryDeliveryFilter.INSERTED), nowMillis, utc).map { it.text }
         )
         assertEquals(
             listOf("Medium copied note"),
-            filterHistoryEntries(entries, "", HistoryFilterState(delivery = HistoryDeliveryFilter.COPIED), nowMillis, utc).map { it.text }
+            filtered(entries, "", HistoryFilterState(delivery = HistoryDeliveryFilter.COPIED), nowMillis, utc).map { it.text }
         )
     }
 
     @Test
-    fun sourceFilterUsesInjectedClassifierAndSkipsUnknownSources() {
-        val nowMillis = epochMillisUtc(2026, 12, 13, 18)
-        val tsToday = epochSecondsUtc(2026, 12, 13, 11, 0)
+    fun dictationAndAudioFiltersFindWhatTheAudioTabKnows() {
+        val ts = epochSecondsUtc(2026, 12, 13, 11, 0)
         val entries = listOf(
-            entry(tsToday + 1, "Floating note"),
-            entry(tsToday + 2, "Keyboard note"),
-            entry(tsToday + 3, "Audio note", durationSeconds = 120.0),
-            entry(tsToday + 4, "Unknown note")
+            entry(ts + 1, "Said it myself", durationSeconds = 6.0),
+            entry(ts + 2, "From a voice note", durationSeconds = 12.4)
         )
-        val classifier: (HistoryEntry) -> HistorySourceFilter? = { e ->
-            when (e.text) {
-                "Floating note" -> HistorySourceFilter.FLOATING_BUTTON
-                "Keyboard note" -> HistorySourceFilter.KEYBOARD
-                "Audio note" -> HistorySourceFilter.AUDIO_FILES
-                else -> null
-            }
-        }
+        val archive = listOf(
+            TranscribedFileEntry(
+                id = "1",
+                createdAtMs = 0L,
+                formattedTime = "",
+                fileName = "PTT-20261224-WA0003.opus",
+                formatBadge = "OPUS",
+                durationSeconds = 12.4,
+                modelKey = entries[1].model,
+                languageCode = "en",
+                text = "From a voice note"
+            )
+        )
 
         fun run(source: HistorySourceFilter) = filterHistoryEntries(
-            entries, "", HistoryFilterState(source = source), nowMillis, utc, classifier
+            entries, "", HistoryFilterState(source = source), sourceOf = { historyEntrySource(it, archive) }
         ).map { it.text }
 
-        assertEquals(listOf("Floating note"), run(HistorySourceFilter.FLOATING_BUTTON))
-        assertEquals(listOf("Keyboard note"), run(HistorySourceFilter.KEYBOARD))
-        assertEquals(listOf("Audio note"), run(HistorySourceFilter.AUDIO_FILES))
-        assertEquals(4, run(HistorySourceFilter.ALL).size)
-
-        // Default classifier (no recorded source) only matches ALL.
-        assertEquals(
-            0,
-            filterHistoryEntries(entries, "", HistoryFilterState(source = HistorySourceFilter.KEYBOARD), nowMillis, utc).size
-        )
+        assertEquals(listOf("Said it myself"), run(HistorySourceFilter.DICTATION))
+        assertEquals(listOf("From a voice note"), run(HistorySourceFilter.AUDIO_FILES))
+        assertEquals(2, run(HistorySourceFilter.ALL).size)
     }
 
     @Test
@@ -230,7 +226,7 @@ class HistoryFilterTest {
             entry(tsToday + 4, "One minute sharp", durationSeconds = 60.0)
         )
 
-        fun run(length: HistoryLengthFilter) = filterHistoryEntries(
+        fun run(length: HistoryLengthFilter) = filtered(
             entries, "", HistoryFilterState(length = length), nowMillis, utc
         ).map { it.text }
 
@@ -286,12 +282,12 @@ class HistoryFilterTest {
 
         assertEquals(
             listOf("Long copied draft"),
-            filterHistoryEntries(entries, "draft", combined, nowMillis, utc).map { it.text }
+            filtered(entries, "draft", combined, nowMillis, utc).map { it.text }
         )
 
         assertEquals(
             1,
-            HistoryFilterState(source = HistorySourceFilter.KEYBOARD).activeFilterCount
+            HistoryFilterState(source = HistorySourceFilter.AUDIO_FILES).activeFilterCount
         )
         assertEquals(
             5,
@@ -301,9 +297,17 @@ class HistoryFilterTest {
                 dateRangeEndMs = 2L,
                 languages = setOf("en"),
                 delivery = HistoryDeliveryFilter.COPIED,
-                source = HistorySourceFilter.FLOATING_BUTTON,
+                source = HistorySourceFilter.DICTATION,
                 length = HistoryLengthFilter.UNDER_10_S
             ).activeFilterCount
         )
     }
+
+    private fun filtered(
+        entries: List<HistoryEntry>,
+        query: String,
+        filter: HistoryFilterState,
+        nowMillis: Long = System.currentTimeMillis(),
+        timeZone: TimeZone = TimeZone.getDefault()
+    ) = filterHistoryEntries(entries, query, filter, nowMillis, timeZone) { HistorySourceFilter.DICTATION }
 }

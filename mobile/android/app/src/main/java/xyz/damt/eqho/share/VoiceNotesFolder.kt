@@ -32,6 +32,9 @@ internal fun newestWeekFolders(names: List<String>): List<String> =
 internal fun isVoiceNoteName(name: String): Boolean =
     name.startsWith("PTT-", ignoreCase = true) && name.endsWith(".opus", ignoreCase = true)
 
+/** WhatsApp's file names say nothing to a person. */
+internal fun audioFileTitle(fileName: String): String = if (isVoiceNoteName(fileName)) "WhatsApp voice note" else fileName
+
 /** "Today, 14:32", "Yesterday, 09:10" or "Dec 18, 20:14". */
 internal fun voiceNoteTime(receivedMs: Long, nowMs: Long, use24Hours: Boolean, zone: ZoneId = ZoneId.systemDefault()): String {
     val received = Instant.ofEpochMilli(receivedMs).atZone(zone)

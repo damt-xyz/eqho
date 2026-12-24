@@ -138,6 +138,9 @@ internal fun historyEntryIsFromAudioFile(
         abs(file.durationSeconds - entry.durationSeconds) < 0.5
 }
 
+internal fun historyEntrySource(entry: HistoryEntry, archive: List<TranscribedFileEntry>): HistorySourceFilter =
+    if (historyEntryIsFromAudioFile(entry, archive)) HistorySourceFilter.AUDIO_FILES else HistorySourceFilter.DICTATION
+
 /**
  * Delivery method label shown at the right of the meta line: "Audio file" for
  * entries transcribed from audio files, otherwise the paste outcome.
@@ -242,12 +245,14 @@ fun HistoryTab(
         transcribedFiles = files
     }
 
-    val visibleEntries = remember(allActiveEntries, searchQuery, filterState) {
+    val sourceOf = remember(transcribedFiles) { { entry: HistoryEntry -> historyEntrySource(entry, transcribedFiles) } }
+    val visibleEntries = remember(allActiveEntries, searchQuery, filterState, sourceOf) {
         sortHistoryEntries(
             filterHistoryEntries(
                 entries = allActiveEntries,
                 query = searchQuery,
-                filter = filterState
+                filter = filterState,
+                sourceOf = sourceOf
             ),
             filterState.sort
         )
@@ -313,38 +318,20 @@ fun HistoryTab(
                         )
                     }
                 )
-                HistoryQuickChip(
-                    label = "Keyboard",
-                    selected = filterState.source == HistorySourceFilter.KEYBOARD,
-                    onClick = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        applyFilterState(
-                            filterState.copy(
-                                source = if (filterState.source == HistorySourceFilter.KEYBOARD) {
-                                    HistorySourceFilter.ALL
-                                } else {
-                                    HistorySourceFilter.KEYBOARD
-                                }
-                            )
-                        )
-                    }
-                )
-                HistoryQuickChip(
-                    label = "Audio",
-                    selected = filterState.source == HistorySourceFilter.AUDIO_FILES,
-                    onClick = {
-                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                        applyFilterState(
-                            filterState.copy(
-                                source = if (filterState.source == HistorySourceFilter.AUDIO_FILES) {
-                                    HistorySourceFilter.ALL
-                                } else {
-                                    HistorySourceFilter.AUDIO_FILES
-                                }
-                            )
-                        )
-                    }
-                )
+                listOf(
+                    "Dictation" to HistorySourceFilter.DICTATION,
+                    "Audio" to HistorySourceFilter.AUDIO_FILES
+                ).forEach { (label, source) ->
+                    val selected = filterState.source == source
+                    HistoryQuickChip(
+                        label = label,
+                        selected = selected,
+                        onClick = {
+                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                            applyFilterState(filterState.copy(source = if (selected) HistorySourceFilter.ALL else source))
+                        }
+                    )
+                }
             }
 
             LazyColumn(
@@ -534,6 +521,7 @@ fun HistoryTab(
 
     if (showFilterSheet) {
         HistoryFiltersSheet(
+            sourceOf = sourceOf,
             initialFilter = filterState,
             allEntries = allActiveEntries,
             searchQuery = searchQuery,
@@ -810,6 +798,7 @@ private fun HistoryFiltersSheet(
     searchQuery: String,
     languageOptions: List<HistoryLanguageOption>,
     onDismiss: () -> Unit,
+    sourceOf: (HistoryEntry) -> HistorySourceFilter,
     onApply: (HistoryFilterState) -> Unit
 ) {
     val colors = LocalEqhoColors.current
@@ -819,11 +808,12 @@ private fun HistoryFiltersSheet(
     var showEndDatePicker by remember { mutableStateOf(false) }
     var pendingRangeStartMs by remember { mutableStateOf<Long?>(null) }
 
-    val matchingCount = remember(allEntries, searchQuery, draft) {
+    val matchingCount = remember(allEntries, searchQuery, draft, sourceOf) {
         filterHistoryEntries(
             entries = allEntries,
             query = searchQuery,
-            filter = draft
+            filter = draft,
+            sourceOf = sourceOf
         ).size
     }
 
@@ -909,8 +899,7 @@ private fun HistoryFiltersSheet(
                         verticalArrangement = Arrangement.spacedBy(0.dp)
                     ) {
                         listOf(
-                            HistorySourceFilter.FLOATING_BUTTON,
-                            HistorySourceFilter.KEYBOARD,
+                            HistorySourceFilter.DICTATION,
                             HistorySourceFilter.AUDIO_FILES
                         ).forEach { option ->
                             HistorySheetChip(

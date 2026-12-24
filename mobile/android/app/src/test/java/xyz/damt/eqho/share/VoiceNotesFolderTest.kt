@@ -121,4 +121,10 @@ class VoiceNotesFolderTest {
         assertEquals(84, voiceNoteButtonCenterX(rowLeft = 0, rowRight = 1080, playerLeft = 352, playerRight = 1005, insetPx = 84))
         assertEquals(996, voiceNoteButtonCenterX(rowLeft = 0, rowRight = 1080, playerLeft = 75, playerRight = 728, insetPx = 84))
     }
+
+    @Test
+    fun voiceNotesHaveANameAPersonUnderstands() {
+        assertEquals("WhatsApp voice note", audioFileTitle("PTT-20261224-WA0003.opus"))
+        assertEquals("Interview.m4a", audioFileTitle("Interview.m4a"))
+    }
 }

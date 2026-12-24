@@ -26,6 +26,8 @@
 - Dark mode is a neutral dark without the purple tint. Switches and main buttons have one blue in both modes, and choices like Tap or Hold are neutral.
 - Download bars and sliders run from the light to the dark logo blue in both modes. On light they had no gradient before.
 - Pressing a filter in History now shows only inside the button.
+- The filters in History work: "Dictation" shows what you said, "Audio" shows voice notes and files. Before, "Audio" and "Keyboard" always came up empty.
+- Voice notes are called "WhatsApp voice note" on the Audio tab instead of showing their file name.
 - A tap beside a text field now leaves it and closes the keyboard.
 - With large text all four tabs stay in reach, and the numbers on the usage card no longer run into each other.
 - The notification of the floating button says "Listening" while the microphone is on.

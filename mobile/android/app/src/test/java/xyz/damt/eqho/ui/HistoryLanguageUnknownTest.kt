@@ -61,12 +61,13 @@ class HistoryLanguageUnknownTest {
         val englishOnly = filterHistoryEntries(
             entries = entries,
             query = "",
-            filter = HistoryFilterState(languages = setOf("en"))
+            filter = HistoryFilterState(languages = setOf("en")),
+            sourceOf = { HistorySourceFilter.DICTATION }
         )
         assertEquals(listOf("Hallo Welt"), englishOnly.map { it.text })
 
         // "All languages" (no language criterion) still shows them.
-        val all = filterHistoryEntries(entries, "", HistoryFilterState())
+        val all = filterHistoryEntries(entries, "", HistoryFilterState()) { HistorySourceFilter.DICTATION }
         assertEquals(2, all.size)
     }
 }

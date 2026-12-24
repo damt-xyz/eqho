@@ -61,6 +61,7 @@ import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.share.WhatsAppCard
+import xyz.damt.eqho.share.audioFileTitle
 import xyz.damt.eqho.share.isWhatsAppInstalled
 import xyz.damt.eqho.theme.LocalEqhoColors
 import java.util.Locale
@@ -529,7 +530,7 @@ fun TranscribeTab(
                                 ) {
                                     if (state.fileName.isNotBlank()) {
                                         Text(
-                                            text = state.fileName,
+                                            text = audioFileTitle(state.fileName),
                                             color = colors.text,
                                             fontSize = 12.sp,
                                             fontWeight = FontWeight.Medium,
@@ -903,7 +904,7 @@ private fun TranscribedFileCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = entry.fileName,
+                text = audioFileTitle(entry.fileName),
                 color = colors.textSubtle,
                 fontSize = 12.sp,
                 maxLines = 1,

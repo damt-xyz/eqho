@@ -31,15 +31,12 @@ enum class HistoryDeliveryFilter(val label: String) {
 }
 
 /**
- * Dictation source filter matching the Android redesign History sheet (section 6).
- * `HistoryEntry` does not persist a source yet, so matching goes through an injected
- * classifier (see [filterHistoryEntries]); entries with an unknown source (`null`)
- * only match [ALL].
+ * Where a transcript comes from. `HistoryEntry` does not record it, so [historyEntrySource] finds
+ * out. Floating button and keyboard cannot be told apart, both are [DICTATION].
  */
 enum class HistorySourceFilter(val label: String) {
     ALL("All"),
-    FLOATING_BUTTON("Floating button"),
-    KEYBOARD("Keyboard"),
+    DICTATION("Dictation"),
     AUDIO_FILES("Audio files")
 }
 
@@ -199,8 +196,7 @@ private fun dateWindowMatches(
 /**
  * Filter history entries by search query (transcript text or formatted timestamp) plus
  * multi-category [filter] criteria (date period or custom range, languages, delivery
- * status, dictation source, and duration). [sourceOf] classifies each entry's dictation
- * source; entries with an unrecorded source (`null`) only match [HistorySourceFilter.ALL].
+ * status, dictation source, and duration). [sourceOf] tells where an entry comes from.
  */
 fun filterHistoryEntries(
     entries: List<HistoryEntry>,
@@ -208,7 +204,7 @@ fun filterHistoryEntries(
     filter: HistoryFilterState,
     nowMillis: Long = System.currentTimeMillis(),
     timeZone: TimeZone = TimeZone.getDefault(),
-    sourceOf: (HistoryEntry) -> HistorySourceFilter? = { null }
+    sourceOf: (HistoryEntry) -> HistorySourceFilter
 ): List<HistoryEntry> {
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
     val normalizedLangs = filter.languages
