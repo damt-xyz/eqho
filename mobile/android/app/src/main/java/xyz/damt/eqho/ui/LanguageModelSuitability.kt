@@ -1,0 +1,375 @@
+package xyz.damt.eqho.ui
+
+import xyz.damt.eqho.engine.LanguageInfo
+import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.theme.EqhoSeverity
+import java.util.Locale
+
+/**
+ * Empirically verified Desktop + Mobile shared language and model catalog from the
+ * 2026-12-06 99-language x 17-model native-speech audit (`eqho_language_and_model_final_decision.md`).
+ */
+object EqhoVerifiedCatalog {
+    const val MULTILINGUAL_MIN_RAM_MB = 6144L
+
+    /**
+     * Exact 21 Ultra-Clean Verified Languages (<= 10.0% clean error and <= 16% stress error
+     * on `large-v3-turbo-q5`, zero script or hallucination collapse).
+     */
+    val ULTRA_CLEAN_LANGUAGE_CODES: List<String> = listOf(
+        "en", "es", "de", "it", "pt", "fr", "nl", "pl", "ru", "uk",
+        "bg", "sk", "zh", "ja", "ko", "vi", "id", "ar", "tr", "ms", "fi"
+    )
+
+    val ULTRA_CLEAN_LANGUAGE_SET: Set<String> = ULTRA_CLEAN_LANGUAGE_CODES.toSet()
+
+    /**
+     * 11 languages verified clean and fast on `small-q5` CPU (<= 16% clean error).
+     */
+    val SMALL_Q5_CLEAN_CODES: Set<String> = setOf(
+        "en", "es", "de", "it", "pt", "ru", "ja", "ko", "vi", "zh", "id"
+    )
+
+    /**
+     * 10 languages in the 21 Ultra-Clean set where `small-q5` has higher error (16% to 41%)
+     * and `large-v3-turbo-q5` is recommended for clean accuracy.
+     */
+    val SMALL_Q5_WARN_CODES: Set<String> = setOf(
+        "nl", "pl", "fr", "uk", "bg", "sk", "ms", "tr", "fi", "ar"
+    )
+
+    /**
+     * Pruned verified mobile Whisper models (cutting weak tiny-q5 61% error, base-q5 42% error,
+     * and tiny.en-q5 from the release catalog).
+     */
+    val VERIFIED_MODEL_KEYS: List<String> = listOf(
+        "small.en-q5",
+        "base.en-q5",
+        "small-q5",
+        "large-v3-turbo-q5"
+    )
+
+    val DEFAULT_LANGUAGE_NAMES: Map<String, String> = mapOf(
+        "en" to "English",
+        "es" to "Spanish",
+        "de" to "German",
+        "it" to "Italian",
+        "pt" to "Portuguese",
+        "fr" to "French",
+        "nl" to "Dutch",
+        "pl" to "Polish",
+        "ru" to "Russian",
+        "uk" to "Ukrainian",
+        "bg" to "Bulgarian",
+        "sk" to "Slovak",
+        "zh" to "Mandarin",
+        "ja" to "Japanese",
+        "ko" to "Korean",
+        "vi" to "Vietnamese",
+        "id" to "Indonesian",
+        "ar" to "Arabic",
+        "tr" to "Turkish",
+        "ms" to "Malay",
+        "fi" to "Finnish"
+    )
+
+    val LANGUAGE_FLAG_EMOJIS: Map<String, String> = mapOf(
+        "en" to "\uD83C\uDDFA\uD83C\uDDF8",
+        "es" to "\uD83C\uDDEA\uD83C\uDDF8",
+        "de" to "\uD83C\uDDE9\uD83C\uDDEA",
+        "it" to "\uD83C\uDDEE\uD83C\uDDF9",
+        "pt" to "\uD83C\uDDF5\uD83C\uDDF9",
+        "fr" to "\uD83C\uDDEB\uD83C\uDDF7",
+        "nl" to "\uD83C\uDDF3\uD83C\uDDF1",
+        "pl" to "\uD83C\uDDF5\uD83C\uDDF1",
+        "ru" to "\uD83C\uDDF7\uD83C\uDDFA",
+        "uk" to "\uD83C\uDDFA\uD83C\uDDE6",
+        "bg" to "\uD83C\uDDE7\uD83C\uDDEC",
+        "sk" to "\uD83C\uDDF8\uD83C\uDDF0",
+        "zh" to "\uD83C\uDDE8\uD83C\uDDF3",
+        "ja" to "\uD83C\uDDEF\uD83C\uDDF5",
+        "ko" to "\uD83C\uDDF0\uD83C\uDDF7",
+        "vi" to "\uD83C\uDDFB\uD83C\uDDF3",
+        "id" to "\uD83C\uDDEE\uD83C\uDDE9",
+        "ar" to "\uD83C\uDDF8\uD83C\uDDE6",
+        "tr" to "\uD83C\uDDF9\uD83C\uDDF7",
+        "ms" to "\uD83C\uDDF2\uD83C\uDDFE",
+        "fi" to "\uD83C\uDDEB\uD83C\uDDEE"
+    )
+}
+
+fun languageFlagEmoji(code: String): String =
+    EqhoVerifiedCatalog.LANGUAGE_FLAG_EMOJIS[code.trim().lowercase(Locale.ROOT)] ?: "\uD83C\uDF10"
+
+fun supportedLanguagesForModel(
+    modelKey: String,
+    allLanguages: List<LanguageInfo>
+): List<LanguageInfo> {
+    val curated = curateUltraCleanLanguages(allLanguages)
+    return when (modelKey.trim().lowercase(Locale.ROOT)) {
+        "small.en-q5", "base.en-q5" -> curated.filter { it.code.equals("en", ignoreCase = true) }
+        "small-q5" -> curated.filter { it.code in EqhoVerifiedCatalog.SMALL_Q5_CLEAN_CODES }
+        else -> curated
+    }
+}
+
+fun modelLanguageCountLabel(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
+    "small.en-q5", "base.en-q5" -> "English only"
+    "small-q5" -> "11 core languages"
+    "large-v3-turbo-q5" -> "21 languages"
+    else -> "Multilingual"
+}
+
+/**
+ * Compact inline language chip label for model title rows (`EN`, `11 lang`, `21 lang`).
+ */
+fun modelCompactLanguageLabel(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
+    "small.en-q5", "base.en-q5" -> "EN"
+    "small-q5" -> "11 lang"
+    "large-v3-turbo-q5" -> "21 lang"
+    else -> "Multi"
+}
+
+fun modelShortPerformanceCopy(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
+    "small.en-q5" -> "Fast · Great everyday accuracy"
+    "base.en-q5" -> "Fastest · Lightest on older phones"
+    "small-q5" -> "Fast · Great everyday accuracy"
+    "large-v3-turbo-q5" -> "Highest accuracy · All 21 languages"
+    else -> "Offline speech model"
+}
+
+fun recommendedModelKeyForLanguage(languageCode: String, deviceRamMb: Long): String {
+    val code = languageCode.trim().lowercase(Locale.ROOT)
+    if (code == "en") {
+        return when {
+            deviceRamMb in 1L until 3072L -> "base.en-q5"
+            else -> "small.en-q5"
+        }
+    }
+    if (code in EqhoVerifiedCatalog.SMALL_Q5_WARN_CODES && isMultilingualRamEligible(deviceRamMb)) {
+        return "large-v3-turbo-q5"
+    }
+    return "small-q5"
+}
+
+enum class LanguageQualityTier(val label: String) {
+    VERIFIED("Verified"),
+    TURBO_RECOMMENDED("Turbo best")
+}
+
+data class ModelLanguageWarning(
+    val severity: EqhoSeverity,
+    val title: String,
+    val body: String,
+    val suggestSwitchModel: Boolean
+)
+
+fun isMultilingualRamEligible(deviceRamMb: Long): Boolean =
+    deviceRamMb <= 0L || deviceRamMb >= EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB
+
+/**
+ * Filter any raw language list (e.g. 99 languages from Rust FFI) down to the exact
+ * 21 Ultra-Clean Verified Languages in canonical order.
+ */
+fun curateUltraCleanLanguages(rawLanguages: List<LanguageInfo>): List<LanguageInfo> {
+    val byCode = rawLanguages.associateBy { it.code.trim().lowercase(Locale.ROOT) }
+    return EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.map { code ->
+        val raw = byCode[code]
+        val displayName = raw?.name?.takeIf { it.isNotBlank() }
+            ?: EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code]
+            ?: code.uppercase(Locale.ROOT)
+        val tierLabel = if (code in EqhoVerifiedCatalog.SMALL_Q5_CLEAN_CODES) {
+            LanguageQualityTier.VERIFIED.label
+        } else {
+            LanguageQualityTier.TURBO_RECOMMENDED.label
+        }
+        LanguageInfo(
+            code = code,
+            name = displayName,
+            tier = tierLabel
+        )
+    }
+}
+
+/**
+ * Normalize a saved language code so pruned languages safely migrate back to English (`en`).
+ */
+fun normalizeToVerifiedLanguageCode(code: String): String {
+    val clean = code.trim().lowercase(Locale.ROOT)
+    return if (clean in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET) clean else "en"
+}
+
+/**
+ * Prune the raw model catalog down to the 4 empirically verified mobile models with exact
+ * Hugging Face file sizes and honest copy.
+ */
+fun curateVerifiedMobileModels(
+    rawModels: List<MobileModelInfo>,
+    deviceRamMb: Long
+): List<MobileModelInfo> {
+    val recKey = recommendedVerifiedModelKey(deviceRamMb)
+    val byKey = rawModels.associateBy { it.key.trim().lowercase(Locale.ROOT) }
+
+    val curatedSpecs = listOf(
+        MobileModelInfo(
+            key = "small.en-q5",
+            name = "English Mini",
+            sizeMb = 181,
+            ramRequirementMb = 3584,
+            recommended = recKey == "small.en-q5",
+            description = "Fast · Great everyday accuracy",
+            ggmlFilename = byKey["small.en-q5"]?.ggmlFilename ?: "ggml-small.en-q5_1.bin",
+            downloadUrl = byKey["small.en-q5"]?.downloadUrl
+                ?: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.en-q5_1.bin",
+            englishOnly = true
+        ),
+        MobileModelInfo(
+            key = "base.en-q5",
+            name = "English Lite",
+            sizeMb = 56,
+            ramRequirementMb = 2048,
+            recommended = recKey == "base.en-q5",
+            description = "Fastest · Lightest on older phones",
+            ggmlFilename = byKey["base.en-q5"]?.ggmlFilename ?: "ggml-base.en-q5_1.bin",
+            downloadUrl = byKey["base.en-q5"]?.downloadUrl
+                ?: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.en-q5_1.bin",
+            englishOnly = true
+        ),
+        MobileModelInfo(
+            key = "small-q5",
+            name = "Global Compact",
+            sizeMb = 181,
+            ramRequirementMb = 4096,
+            recommended = recKey == "small-q5",
+            description = "Fast · Great everyday accuracy",
+            ggmlFilename = byKey["small-q5"]?.ggmlFilename ?: "ggml-small-q5_1.bin",
+            downloadUrl = byKey["small-q5"]?.downloadUrl
+                ?: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin",
+            englishOnly = false
+        ),
+        MobileModelInfo(
+            key = "large-v3-turbo-q5",
+            name = "Global Turbo",
+            sizeMb = 547,
+            ramRequirementMb = 6144,
+            recommended = recKey == "large-v3-turbo-q5",
+            description = "Highest accuracy · Best for all languages",
+            ggmlFilename = byKey["large-v3-turbo-q5"]?.ggmlFilename ?: "ggml-large-v3-turbo-q5_0.bin",
+            downloadUrl = byKey["large-v3-turbo-q5"]?.downloadUrl
+                ?: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
+            englishOnly = false
+        )
+    )
+    return curatedSpecs
+}
+
+fun friendlyModelNameForKey(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
+    "small.en-q5" -> "English Mini"
+    "base.en-q5" -> "English Lite"
+    "small-q5" -> "Global Compact"
+    "large-v3-turbo-q5" -> "Global Turbo"
+    else -> modelKey.ifBlank { "Global Compact" }
+}
+
+fun recommendedVerifiedModelKey(deviceRamMb: Long): String = when {
+    deviceRamMb in 1L until 3072L -> "base.en-q5"
+    deviceRamMb < EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB -> "small.en-q5"
+    else -> "small-q5"
+}
+
+fun LanguageInfo.qualityTier(): LanguageQualityTier {
+    val clean = code.trim().lowercase(Locale.ROOT)
+    return if (clean in EqhoVerifiedCatalog.SMALL_Q5_CLEAN_CODES) {
+        LanguageQualityTier.VERIFIED
+    } else {
+        LanguageQualityTier.TURBO_RECOMMENDED
+    }
+}
+
+/**
+ * Filter languages for mobile language pickers.
+ *
+ * - Always restricts to the 21 Ultra-Clean Verified Languages.
+ * - On `< 6 GB` RAM phones, enforces English-only (`en`) so users on low-RAM phones never
+ *   get pushed into heavy multilingual models or weak accuracy.
+ */
+fun filterLanguagesForPicker(
+    languages: List<LanguageInfo>,
+    query: String,
+    deviceRamMb: Long = EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB
+): List<LanguageInfo> {
+    val curated = curateUltraCleanLanguages(languages)
+    val eligiblePool = if (isMultilingualRamEligible(deviceRamMb)) {
+        curated
+    } else {
+        curated.filter { it.code.equals("en", ignoreCase = true) }
+    }
+
+    val q = query.trim().lowercase(Locale.ROOT)
+    if (q.isEmpty()) return eligiblePool
+
+    return eligiblePool.filter { lang ->
+        lang.code.lowercase(Locale.ROOT).contains(q) ||
+            lang.name.lowercase(Locale.ROOT).contains(q) ||
+            lang.tier.lowercase(Locale.ROOT).contains(q)
+    }
+}
+
+/**
+ * Honest model-language suitability evaluator matching Desktop 0.9.6 (`e85a7a0`).
+ */
+fun evaluateModelLanguageSuitability(
+    language: LanguageInfo?,
+    model: MobileModelInfo?
+): ModelLanguageWarning? {
+    if (language == null || model == null) return null
+
+    val code = language.code.trim().lowercase(Locale.ROOT)
+    val isEnglish = code == "en"
+    val modelKey = model.key.trim().lowercase(Locale.ROOT)
+
+    // 1. English-only model paired with a non-English language
+    if (model.englishOnly && !isEnglish) {
+        return ModelLanguageWarning(
+            severity = EqhoSeverity.WARNING,
+            title = "English-only model active",
+            body = "${model.name} only transcribes English. Switch to Global Compact or Global Turbo for ${language.name}.",
+            suggestSwitchModel = true
+        )
+    }
+
+    // 2. Legacy pruned tiny/base multilingual models still cached on upgrading phones
+    if (modelKey == "tiny-q5" || modelKey == "base-q5") {
+        return ModelLanguageWarning(
+            severity = EqhoSeverity.WARNING,
+            title = "Legacy model active",
+            body = "${model.name} was retired after accuracy testing. Switch to English Mini, Global Compact, or Global Turbo for clean results.",
+            suggestSwitchModel = true
+        )
+    }
+
+    // 3. `small-q5` paired with one of the 10 harder verified languages where `large-v3-turbo-q5` is much cleaner
+    if (modelKey == "small-q5" && code in EqhoVerifiedCatalog.SMALL_Q5_WARN_CODES) {
+        return ModelLanguageWarning(
+            severity = EqhoSeverity.WARNING,
+            title = "Global Turbo recommended for ${language.name}",
+            body = "Global Compact has higher word errors on ${language.name}. Use Global Turbo for clean ${language.name} dictation.",
+            suggestSwitchModel = true
+        )
+    }
+
+    return null
+}
+
+/**
+ * Honest runtime speed and accuracy note for specific mobile models based on Desktop + phone telemetry.
+ */
+fun modelRuntimeNote(modelKey: String): String? = when (modelKey.trim().lowercase(Locale.ROOT)) {
+    "large-v3-turbo-q5" ->
+        "Best accuracy across all 21 verified languages. Heavier on phone CPU on long recordings."
+    "small-q5" ->
+        "Fast everyday multilingual speed across 11 core languages; use Global Turbo for NL, PL, FR, UK, BG, SK, MS, TR, FI, AR."
+    "small.en-q5" ->
+        "Fastest everyday English model on phone CPUs."
+    else -> null
+}

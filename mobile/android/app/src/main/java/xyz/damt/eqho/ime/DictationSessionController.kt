@@ -1,0 +1,942 @@
+package xyz.damt.eqho.ime
+
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import xyz.damt.eqho.audio.EqhoAudioCapture
+import xyz.damt.eqho.audio.shortArrayToPcm16Le
+import xyz.damt.eqho.diagnostics.DiagnosticLevel
+import xyz.damt.eqho.diagnostics.EqhoDiagnostics
+import xyz.damt.eqho.engine.EqhoNativeEngine
+import xyz.damt.eqho.engine.EqhoStreamingSegmenter
+import xyz.damt.eqho.engine.ProcessMemorySnapshot
+import java.io.File
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
+
+interface DictationTextSink {
+    fun commitText(text: String): Boolean
+    fun deleteLastCommitted(charCount: Int): Boolean
+    fun copyToClipboard(text: String): Boolean
+    fun textBeforeCursor(): String
+
+    /**
+     * Returns `true` when this sink can stream completed clauses directly into the focused input
+     * field during live dictation (e.g. IME InputConnection or connected Accessibility Auto-Insert).
+     */
+    fun supportsLiveStreamingInsert(): Boolean = false
+
+    /**
+     * Inserts a single live-streamed clause directly into the focused text field while dictation
+     * is still running. Must NEVER trigger clipboard fallback; returns `false` if direct insert
+     * is unavailable so the session commits cleanly at Stop.
+     */
+    fun commitLiveClause(text: String, prependSpace: Boolean): Boolean = false
+}
+
+enum class SetupRequirement {
+    MIC_PERMISSION,
+    MODEL_MISSING,
+    WEEKLY_QUOTA_REACHED
+}
+
+sealed class DictationUiState {
+    data object Idle : DictationUiState()
+    data class NeedsSetup(val reason: SetupRequirement) : DictationUiState()
+    data class LoadingModel(val modelKey: String) : DictationUiState()
+    data class Listening(
+        val elapsedMs: Long,
+        val level: Float,
+        val waveformBars: List<Float>,
+        val livePreviewText: String = "",
+        val isModelWarming: Boolean = false
+    ) : DictationUiState()
+    data object Transcribing : DictationUiState()
+    data class RecoveryCopied(val text: String) : DictationUiState()
+    data class Error(val message: String) : DictationUiState()
+}
+
+class DictationSessionController(
+    private val audioCapture: EqhoAudioCapture,
+    private val engine: EqhoNativeEngine,
+    private val textSink: DictationTextSink,
+    private val coroutineScope: CoroutineScope,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
+    private val ensureModelLoaded: (suspend (modelPath: String) -> Result<Unit>)? = null,
+    private val modelFileExists: (String) -> Boolean = { path ->
+        File(path).let { it.exists() && it.isFile }
+    },
+    private val timeProvider: () -> Long = { System.currentTimeMillis() },
+    private val onPerfRecorded: ((DictationPerfMetrics) -> Unit)? = { metrics ->
+        EngineRuntimeManager.recordDictationPerf(metrics)
+    },
+    private val ensureModelLoadedMeasured: (suspend (modelPath: String, modelKey: String, useGpu: Boolean) -> Result<EngineLoadOutcome>)? = null
+) {
+    companion object {
+        const val NUM_WAVEFORM_BARS = 24
+        private const val DEFAULT_VAD_SILENCE_MS = 950L
+        private const val ROLLING_PROMPT_MAX_CHARS = 160
+
+        private val CONTINUATION_LOWERCASE_WORDS = setOf(
+            "a", "an", "the", "and", "or", "but", "so", "nor", "yet",
+            "because", "before", "after", "if", "unless", "until", "when", "while", "where",
+            "that", "this", "these", "those", "which", "who", "whom", "whose", "what", "why", "how",
+            "it", "its", "it's", "is", "are", "was", "were", "be", "been", "being",
+            "have", "has", "had", "do", "does", "did", "will", "would", "can", "could",
+            "should", "shall", "may", "might", "must",
+            "to", "for", "of", "in", "on", "at", "by", "with", "from", "into", "onto",
+            "about", "over", "under", "through", "during", "without", "within", "between",
+            "as", "not", "no", "just", "also", "then", "than", "there", "here", "still", "very",
+            "my", "your", "our", "their", "his", "her", "we", "they", "you", "he", "she",
+            "we're", "they're", "you're", "he's", "she's", "that's", "there's", "here's",
+            "don't", "doesn't", "didn't", "can't", "won't", "wouldn't", "shouldn't", "isn't", "aren't"
+        )
+
+        internal fun joinClauses(clauses: List<String>): String {
+            val cleaned = clauses.asSequence()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toList()
+            if (cleaned.isEmpty()) return ""
+            val sb = StringBuilder(cleaned[0])
+            for (i in 1 until cleaned.size) {
+                val prevEnd = sb.lastOrNull()
+                val sentenceEnded = prevEnd == '.' || prevEnd == '!' || prevEnd == '?' || prevEnd == '\n'
+                val nextClause = if (sentenceEnded) {
+                    cleaned[i]
+                } else {
+                    lowercaseMidSentenceContinuation(cleaned[i])
+                }
+                sb.append(' ').append(nextClause)
+            }
+            return sb.toString()
+        }
+
+        private fun lowercaseMidSentenceContinuation(clause: String): String {
+            if (clause.isEmpty() || !clause[0].isUpperCase()) return clause
+            // Preserve acronyms (e.g. "API", "USA") and mixed-case brand words ("OnePlus")
+            val firstToken = clause.takeWhile { it.isLetter() || it == '\'' }
+            if (firstToken.length <= 1) {
+                return if (firstToken == "A") "a" + clause.substring(1) else clause
+            }
+            if (firstToken.drop(1).any { it.isUpperCase() }) return clause
+            val lower = firstToken.lowercase(java.util.Locale.ROOT)
+            return if (lower in CONTINUATION_LOWERCASE_WORDS) {
+                clause[0].lowercaseChar() + clause.substring(1)
+            } else {
+                clause
+            }
+        }
+
+        internal fun formatTrailingLivePreview(text: String, maxChars: Int = 110): String {
+            val clean = text.trim()
+            if (clean.length <= maxChars) return clean
+            val tail = clean.takeLast(maxChars)
+            val firstSpace = tail.indexOf(' ')
+            val clipped = if (firstSpace in 1 until tail.length - 1) {
+                tail.substring(firstSpace + 1)
+            } else {
+                tail
+            }
+            return "… $clipped"
+        }
+
+        private fun buildRollingPrompt(joined: String): String {
+            if (joined.length <= ROLLING_PROMPT_MAX_CHARS) return joined
+            val tail = joined.takeLast(ROLLING_PROMPT_MAX_CHARS)
+            val firstSpace = tail.indexOf(' ')
+            return if (firstSpace in 1 until tail.length - 1) {
+                tail.substring(firstSpace + 1)
+            } else {
+                tail
+            }
+        }
+    }
+
+    private val _uiState = MutableStateFlow<DictationUiState>(DictationUiState.Idle)
+    val uiState: StateFlow<DictationUiState> = _uiState.asStateFlow()
+
+    private val _canUndo = MutableStateFlow(false)
+    val canUndo: StateFlow<Boolean> = _canUndo.asStateFlow()
+
+    var lastCommittedLength: Int = 0
+        private set
+
+    var onTranscriptCommitted: ((text: String, durationMs: Long, modelKey: String, languageCode: String, pasteFailed: Boolean) -> Unit)? = null
+
+    private val sessionControlLock = Any()
+    private val segmenterLock = Any()
+    private val clausesLock = Any()
+    private val uiStateLock = Any()
+
+    // Separate epochs: activeListeningEpoch invalidates capture callbacks & Listening UI updates on stop/cancel,
+    // while sessionRunEpoch (cancelEpoch) only invalidates in-flight transcription on cancel or a new start.
+    @Volatile
+    private var activeListeningEpoch: Long = 0L
+
+    @Volatile
+    private var sessionRunEpoch: Long = 0L
+
+    @Volatile
+    private var canStopActiveSession: Boolean = false
+
+    private var activeModelKey: String = ""
+    private var activeLanguageCode: String = "en"
+    private var activeRemoveFillers: Boolean = false
+    private var activeVoiceCommands: Boolean = false
+
+    // Rolling waveform buffer of 24 bars
+    private val waveformBuffer = MutableList(NUM_WAVEFORM_BARS) { 0.05f }
+    private var listeningStartTimeMs: Long = 0L
+
+    // Real-time streaming segmenter (Rust MobileStreamingSegmenter or JVM FallbackStreamingSegmenter)
+    private var segmenter: EqhoStreamingSegmenter? = null
+
+    private var activeClauseChannel: Channel<ByteArray>? = null
+    private var activeClauseWorkerJob: Job? = null
+    private var activeModelLoadDeferred: Deferred<Result<EngineLoadOutcome>>? = null
+    private var autoStopJob: Job? = null
+
+    private val totalCapturedSamples = AtomicLong(0L)
+    private val totalInferMs = AtomicLong(0L)
+    private val streamedClauseCount = AtomicInteger(0)
+    private val clausesQueuedCount = AtomicInteger(0)
+    private val committedClauses = mutableListOf<String>()
+
+    // Live clause-to-textbox streaming state (protected by clausesLock)
+    private var liveInsertedJoinedText: String = ""
+    private var liveInsertedClauseCount: Int = 0
+    private var liveInsertedCharCount: Int = 0
+    private var liveInsertAbortedForSession: Boolean = false
+
+    @Volatile
+    private var sessionPeakRms: Float = 0f
+
+    @Volatile
+    private var currentLivePreview: String = ""
+
+    @Volatile
+    private var firstTranscriptionError: String? = null
+
+    @Volatile
+    private var modelReadyFlag: Boolean = false
+
+    @Volatile
+    private var modelLoadMs: Long = 0L
+
+    @Volatile
+    private var modelBackendForPerf: String = ""
+
+    private fun closeSegmenter() {
+        synchronized(segmenterLock) {
+            runCatching { segmenter?.close() }
+            segmenter = null
+        }
+    }
+
+    fun startListening(
+        modelPath: String?,
+        modelKey: String,
+        languageCode: String,
+        hasMicPermission: Boolean,
+        vadAutoStopEnabled: Boolean = false,
+        vadSensitivity: Float = 1.0f,
+        removeFillers: Boolean = false,
+        voiceCommands: Boolean = false,
+        useGpu: Boolean = true,
+        streamingClausesEnabled: Boolean = true,
+        vadSilenceTimeoutMs: Long = DEFAULT_VAD_SILENCE_MS,
+        quotaReached: Boolean = false
+    ) {
+        val myListeningEpoch: Long
+        val myRunEpoch: Long
+        synchronized(sessionControlLock) {
+            myListeningEpoch = ++activeListeningEpoch
+            myRunEpoch = ++sessionRunEpoch
+            canStopActiveSession = false
+            autoStopJob?.cancel()
+            autoStopJob = null
+            activeClauseChannel?.close()
+            activeClauseChannel = null
+            activeClauseWorkerJob?.cancel()
+            activeClauseWorkerJob = null
+            activeModelLoadDeferred?.cancel()
+            activeModelLoadDeferred = null
+        }
+        closeSegmenter()
+
+        if (quotaReached) {
+            _uiState.value = DictationUiState.NeedsSetup(SetupRequirement.WEEKLY_QUOTA_REACHED)
+            return
+        }
+
+        if (!hasMicPermission) {
+            _uiState.value = DictationUiState.NeedsSetup(SetupRequirement.MIC_PERMISSION)
+            return
+        }
+
+        if (modelPath.isNullOrBlank() || !modelFileExists(modelPath)) {
+            _uiState.value = DictationUiState.NeedsSetup(SetupRequirement.MODEL_MISSING)
+            return
+        }
+
+        activeModelKey = modelKey
+        activeLanguageCode = languageCode
+        activeRemoveFillers = removeFillers
+        activeVoiceCommands = voiceCommands
+
+        synchronized(waveformBuffer) {
+            for (i in waveformBuffer.indices) {
+                waveformBuffer[i] = 0.05f
+            }
+        }
+        synchronized(clausesLock) {
+            committedClauses.clear()
+            currentLivePreview = ""
+            liveInsertedJoinedText = ""
+            liveInsertedClauseCount = 0
+            liveInsertedCharCount = 0
+            liveInsertAbortedForSession = false
+        }
+        totalCapturedSamples.set(0L)
+        totalInferMs.set(0L)
+        streamedClauseCount.set(0)
+        clausesQueuedCount.set(0)
+        sessionPeakRms = 0f
+        firstTranscriptionError = null
+        modelLoadMs = 0L
+        modelBackendForPerf = ""
+        listeningStartTimeMs = timeProvider()
+
+        val initiallyWarm = engine.isEngineLoaded()
+        modelReadyFlag = initiallyWarm
+
+        val newSegmenter = engine.createStreamingSegmenter(
+            sensitivity = vadSensitivity,
+            autoStopSilenceMs = vadSilenceTimeoutMs,
+            liveClauses = streamingClausesEnabled
+        )
+        synchronized(segmenterLock) {
+            segmenter = newSegmenter
+        }
+
+        val myClauseChannel = Channel<ByteArray>(Channel.UNLIMITED)
+
+        val myLoadDeferred = coroutineScope.async(dispatcher) {
+            val loadStart = timeProvider()
+            val wasAlreadyLoaded = engine.isEngineLoaded()
+            val loadResult: Result<EngineLoadOutcome> = when {
+                ensureModelLoadedMeasured != null ->
+                    ensureModelLoadedMeasured.invoke(modelPath, modelKey, useGpu)
+
+                ensureModelLoaded != null -> {
+                    val unitResult = ensureModelLoaded.invoke(modelPath)
+                    if (unitResult.isSuccess) {
+                        val elapsed = (timeProvider() - loadStart).coerceAtLeast(0L)
+                        val info = runCatching { engine.getEngineInfo() }.getOrNull()
+                        Result.success(
+                            EngineLoadOutcome(
+                                wasWarm = wasAlreadyLoaded,
+                                loadMs = if (wasAlreadyLoaded) 0L else (info?.loadMs?.takeIf { it > 0L } ?: elapsed),
+                                activeBackend = info?.activeBackend?.takeIf { it.isNotBlank() }
+                                    ?: if (useGpu) "Vulkan GPU" else "CPU",
+                                gpuActive = info?.gpuActive ?: useGpu
+                            )
+                        )
+                    } else {
+                        Result.failure(
+                            unitResult.exceptionOrNull()
+                                ?: IllegalStateException("Failed to load offline speech engine")
+                        )
+                    }
+                }
+
+                else -> EngineRuntimeManager.ensureLoadedMeasured(
+                    modelPath = modelPath,
+                    modelKey = modelKey,
+                    useGpu = useGpu
+                )
+            }
+
+            if (sessionRunEpoch != myRunEpoch) {
+                return@async loadResult
+            }
+
+            if (loadResult.isFailure) {
+                synchronized(sessionControlLock) {
+                    if (activeListeningEpoch == myListeningEpoch) {
+                        activeListeningEpoch++
+                    }
+                    canStopActiveSession = false
+                    autoStopJob?.cancel()
+                    autoStopJob = null
+                }
+                audioCapture.cancel()
+                closeSegmenter()
+                myClauseChannel.close()
+                val rawErr = loadResult.exceptionOrNull()?.message.orEmpty()
+                    .removePrefix("detail=")
+                    .trim()
+                synchronized(uiStateLock) {
+                    if (sessionRunEpoch == myRunEpoch) {
+                        _uiState.value = DictationUiState.Error(
+                            rawErr.ifEmpty { "Failed to load offline speech engine" }
+                        )
+                    }
+                }
+            } else {
+                val outcome = loadResult.getOrThrow()
+                modelLoadMs = outcome.loadMs
+                modelBackendForPerf = outcome.activeBackend
+                modelReadyFlag = true
+                synchronized(uiStateLock) {
+                    if (activeListeningEpoch == myListeningEpoch) {
+                        val current = _uiState.value as? DictationUiState.Listening
+                        if (current != null && current.isModelWarming) {
+                            _uiState.value = current.copy(isModelWarming = false)
+                        }
+                    }
+                }
+            }
+
+            loadResult
+        }
+
+        val myWorkerJob = coroutineScope.launch(dispatcher) {
+            val loadResult = runCatching { myLoadDeferred.await() }.getOrNull()
+            if (sessionRunEpoch != myRunEpoch || loadResult == null || loadResult.isFailure) {
+                return@launch
+            }
+
+            for (clauseBytes in myClauseChannel) {
+                if (sessionRunEpoch != myRunEpoch) break
+                if (clauseBytes.isEmpty()) continue
+
+                val rollingPrompt = synchronized(clausesLock) {
+                    buildRollingPrompt(joinClauses(committedClauses))
+                }
+
+                val result = engine.transcribePcm16Le(
+                    pcm16Le = clauseBytes,
+                    language = activeLanguageCode,
+                    initialPrompt = rollingPrompt,
+                    removeFillers = activeRemoveFillers,
+                    voiceCommands = activeVoiceCommands
+                )
+
+                if (sessionRunEpoch != myRunEpoch) break
+
+                if (result.isSuccess) {
+                    val transcript = result.getOrThrow()
+                    totalInferMs.addAndGet(transcript.durationMs.coerceAtLeast(0L))
+                    val clauseText = transcript.text.trim()
+                    if (clauseText.isNotEmpty()) {
+                        val preview: String
+                        var liveDeltaToInsert: String? = null
+                        var livePrependSpace = false
+                        var shouldAttemptLiveInsert = false
+                        synchronized(clausesLock) {
+                            val previousInserted = liveInsertedJoinedText
+                            committedClauses.add(clauseText)
+                            streamedClauseCount.incrementAndGet()
+                            preview = joinClauses(committedClauses)
+                            currentLivePreview = preview
+
+                            if (streamingClausesEnabled &&
+                                !liveInsertAbortedForSession &&
+                                textSink.supportsLiveStreamingInsert()
+                            ) {
+                                shouldAttemptLiveInsert = true
+                                if (liveInsertedClauseCount == 0) {
+                                    liveDeltaToInsert = preview
+                                } else if (preview.startsWith(previousInserted)) {
+                                    liveDeltaToInsert = preview.removePrefix(previousInserted).trimStart()
+                                    livePrependSpace = previousInserted.isNotEmpty() && !previousInserted.last().isWhitespace()
+                                }
+                            }
+                        }
+
+                        // Stream completed speech clauses straight into the focused text box so the
+                        // user watches words fill in live instead of waiting until tapping Stop.
+                        if (shouldAttemptLiveInsert && !liveDeltaToInsert.isNullOrEmpty() && sessionRunEpoch == myRunEpoch) {
+                            val delta = liveDeltaToInsert!!
+                            val effectivePrependSpace = if (liveInsertedClauseCount == 0) {
+                                val before = runCatching { textSink.textBeforeCursor() }.getOrDefault("")
+                                before.isNotEmpty() && !before.last().isWhitespace() && !delta.startsWith(" ")
+                            } else {
+                                livePrependSpace
+                            }
+                            val inserted = runCatching {
+                                textSink.commitLiveClause(delta, effectivePrependSpace)
+                            }.getOrDefault(false)
+                            synchronized(clausesLock) {
+                                if (inserted) {
+                                    liveInsertedJoinedText = preview
+                                    liveInsertedClauseCount += 1
+                                    liveInsertedCharCount += (if (effectivePrependSpace) 1 else 0) + delta.length
+                                } else if (liveInsertedClauseCount == 0) {
+                                    // Direct insert isn't supported for this field; defer full commit to Stop.
+                                    liveInsertAbortedForSession = true
+                                }
+                            }
+                        }
+
+                        synchronized(uiStateLock) {
+                            if (activeListeningEpoch == myListeningEpoch) {
+                                val current = _uiState.value as? DictationUiState.Listening
+                                if (current != null) {
+                                    _uiState.value = current.copy(
+                                        livePreviewText = preview,
+                                        isModelWarming = !modelReadyFlag
+                                    )
+                                }
+                            }
+                        }
+                    }
+                } else if (firstTranscriptionError == null) {
+                    val rawErr = result.exceptionOrNull()?.message.orEmpty()
+                        .removePrefix("detail=")
+                        .trim()
+                    firstTranscriptionError = rawErr.ifEmpty { "Transcription failed" }
+                }
+            }
+        }
+
+        synchronized(sessionControlLock) {
+            if (sessionRunEpoch != myRunEpoch) {
+                myClauseChannel.close()
+                myWorkerJob.cancel()
+                myLoadDeferred.cancel()
+                closeSegmenter()
+                return
+            }
+            activeClauseChannel = myClauseChannel
+            activeClauseWorkerJob = myWorkerJob
+            activeModelLoadDeferred = myLoadDeferred
+            canStopActiveSession = true
+        }
+
+        // Zero-wait start: begin audio capture IMMEDIATELY in parallel with model warm/load!
+        val started = audioCapture.start(
+            onChunk = { chunk ->
+                handleAudioChunk(
+                    chunk = chunk,
+                    listeningEpoch = myListeningEpoch,
+                    vadAutoStopEnabled = vadAutoStopEnabled,
+                    clauseChannel = myClauseChannel
+                )
+            },
+            onError = { errorMsg ->
+                synchronized(sessionControlLock) {
+                    if (activeListeningEpoch == myListeningEpoch) {
+                        activeListeningEpoch++
+                        sessionRunEpoch++
+                        canStopActiveSession = false
+                        autoStopJob?.cancel()
+                        autoStopJob = null
+                        myClauseChannel.close()
+                        myWorkerJob.cancel()
+                        myLoadDeferred.cancel()
+                    } else {
+                        return@start
+                    }
+                }
+                audioCapture.cancel()
+                closeSegmenter()
+                synchronized(uiStateLock) {
+                    _uiState.value = DictationUiState.Error(errorMsg)
+                }
+            }
+        )
+
+        if (!started) {
+            synchronized(sessionControlLock) {
+                if (activeListeningEpoch == myListeningEpoch) {
+                    activeListeningEpoch++
+                    sessionRunEpoch++
+                    canStopActiveSession = false
+                    autoStopJob?.cancel()
+                    autoStopJob = null
+                }
+            }
+            myClauseChannel.close()
+            myWorkerJob.cancel()
+            myLoadDeferred.cancel()
+            closeSegmenter()
+            synchronized(uiStateLock) {
+                if (_uiState.value !is DictationUiState.Error) {
+                    _uiState.value = DictationUiState.Error("Failed to initialize audio capture")
+                }
+            }
+            return
+        }
+
+        synchronized(uiStateLock) {
+            if (activeListeningEpoch == myListeningEpoch) {
+                val initialBars = synchronized(waveformBuffer) { waveformBuffer.toList() }
+                _uiState.value = DictationUiState.Listening(
+                    elapsedMs = 0L,
+                    level = 0f,
+                    waveformBars = initialBars,
+                    livePreviewText = currentLivePreview,
+                    isModelWarming = !modelReadyFlag
+                )
+            }
+        }
+    }
+
+    private fun handleAudioChunk(
+        chunk: ShortArray,
+        listeningEpoch: Long,
+        vadAutoStopEnabled: Boolean,
+        clauseChannel: Channel<ByteArray>
+    ) {
+        if (activeListeningEpoch != listeningEpoch) return
+
+        totalCapturedSamples.addAndGet(chunk.size.toLong())
+        val pcm16Le = shortArrayToPcm16Le(chunk)
+        val chunkResult = synchronized(segmenterLock) {
+            if (activeListeningEpoch != listeningEpoch) null
+            else segmenter?.pushPcm16Le(pcm16Le)
+        } ?: return
+
+        if (chunkResult.rms > sessionPeakRms) {
+            sessionPeakRms = chunkResult.rms
+        }
+
+        if (chunkResult.readyClausePcm16Le.isNotEmpty() && activeListeningEpoch == listeningEpoch) {
+            clausesQueuedCount.incrementAndGet()
+            clauseChannel.trySend(chunkResult.readyClausePcm16Le)
+        }
+
+        val clampedLevel = chunkResult.level.coerceIn(0.05f, 1.0f)
+        val barsCopy: List<Float>
+        synchronized(waveformBuffer) {
+            waveformBuffer.removeAt(0)
+            waveformBuffer.add(clampedLevel)
+            barsCopy = waveformBuffer.toList()
+        }
+
+        val elapsedMs = (timeProvider() - listeningStartTimeMs).coerceAtLeast(0L)
+        synchronized(uiStateLock) {
+            if (activeListeningEpoch == listeningEpoch) {
+                _uiState.value = DictationUiState.Listening(
+                    elapsedMs = elapsedMs,
+                    level = chunkResult.level,
+                    waveformBars = barsCopy,
+                    livePreviewText = currentLivePreview,
+                    isModelWarming = !modelReadyFlag
+                )
+            }
+        }
+
+        if (vadAutoStopEnabled && chunkResult.shouldAutoStop && activeListeningEpoch == listeningEpoch) {
+            synchronized(sessionControlLock) {
+                if (activeListeningEpoch == listeningEpoch &&
+                    canStopActiveSession &&
+                    (autoStopJob == null || autoStopJob?.isCompleted == true)
+                ) {
+                    autoStopJob = coroutineScope.launch(dispatcher) {
+                        stopAndTranscribe()
+                    }
+                }
+            }
+        }
+    }
+
+    fun stopAndTranscribe() {
+        val myRunEpoch: Long
+        val stopTs: Long
+        val myChannel: Channel<ByteArray>?
+        val myWorkerJob: Job?
+        val myLoadDeferred: Deferred<Result<EngineLoadOutcome>>?
+
+        synchronized(sessionControlLock) {
+            if (!canStopActiveSession) return
+            canStopActiveSession = false
+            activeListeningEpoch++
+            myRunEpoch = sessionRunEpoch
+            stopTs = timeProvider()
+            autoStopJob?.cancel()
+            autoStopJob = null
+            myChannel = activeClauseChannel
+            myWorkerJob = activeClauseWorkerJob
+            myLoadDeferred = activeModelLoadDeferred
+        }
+
+        // Stop audio capture immediately so the green mic indicator shuts off right away!
+        val stoppedSamples = audioCapture.stop()
+
+        var tailBytes = synchronized(segmenterLock) {
+            val flushed = runCatching { segmenter?.flushFinalPcm16Le() }.getOrNull() ?: ByteArray(0)
+            runCatching { segmenter?.close() }
+            segmenter = null
+            flushed
+        }
+
+        // Compatibility & short-utterance guard:
+        // 1. Unit tests may supply samples only via stop() without onChunk.
+        // 2. Very short 1-word utterances (< 400 ms) can fall below PhraseSegmenter's
+        //    MIN_PHRASE_DURATION_S when live clauses are enabled; fall back to transcribing
+        //    the captured PCM buffer (>= 150 ms / 2400 samples) so short words aren't lost.
+        if (totalCapturedSamples.get() == 0L && stoppedSamples.isNotEmpty()) {
+            totalCapturedSamples.set(stoppedSamples.size.toLong())
+            tailBytes = shortArrayToPcm16Le(stoppedSamples)
+        } else if (tailBytes.isEmpty() && clausesQueuedCount.get() == 0 && stoppedSamples.size >= 2_400) {
+            tailBytes = shortArrayToPcm16Le(stoppedSamples)
+        }
+
+        if (tailBytes.isNotEmpty()) {
+            clausesQueuedCount.incrementAndGet()
+            myChannel?.trySend(tailBytes)
+        }
+        myChannel?.close()
+
+        synchronized(uiStateLock) {
+            if (sessionRunEpoch == myRunEpoch) {
+                _uiState.value = DictationUiState.Transcribing
+            }
+        }
+
+        coroutineScope.launch(dispatcher) {
+            myWorkerJob?.join()
+            val loadRes = runCatching { myLoadDeferred?.await() }.getOrNull()
+
+            // Stale-result protection if user cancelled mid-transcription or started a new session
+            if (sessionRunEpoch != myRunEpoch) {
+                return@launch
+            }
+
+            if (loadRes?.isFailure == true) {
+                synchronized(uiStateLock) {
+                    if (sessionRunEpoch == myRunEpoch && _uiState.value !is DictationUiState.Error) {
+                        val rawErr = loadRes.exceptionOrNull()?.message.orEmpty()
+                            .removePrefix("detail=")
+                            .trim()
+                        _uiState.value = DictationUiState.Error(
+                            rawErr.ifEmpty { "Failed to load offline speech engine" }
+                        )
+                    }
+                }
+                return@launch
+            }
+
+            val rawText = synchronized(clausesLock) { joinClauses(committedClauses) }.trim()
+            if (rawText.isEmpty() && firstTranscriptionError != null) {
+                EqhoDiagnostics.record(
+                    tag = "Dictation",
+                    message = "model=$activeModelKey lang=$activeLanguageCode samples=${totalCapturedSamples.get()} " +
+                        "peakRms=${"%.4f".format(java.util.Locale.US, sessionPeakRms)} error=$firstTranscriptionError",
+                    level = DiagnosticLevel.ERROR
+                )
+                synchronized(uiStateLock) {
+                    if (sessionRunEpoch == myRunEpoch) {
+                        _uiState.value = DictationUiState.Error(firstTranscriptionError!!)
+                    }
+                }
+                return@launch
+            }
+
+            if (rawText.isEmpty()) {
+                val durMs = (totalCapturedSamples.get() * 1000L) / 16000L
+                EqhoDiagnostics.record(
+                    tag = "Dictation",
+                    message = "Empty transcript: model=$activeModelKey lang=$activeLanguageCode audio=${durMs}ms " +
+                        "peakRms=${"%.4f".format(java.util.Locale.US, sessionPeakRms)} queuedClauses=${clausesQueuedCount.get()}",
+                    level = DiagnosticLevel.WARN
+                )
+                synchronized(uiStateLock) {
+                    if (sessionRunEpoch == myRunEpoch) {
+                        _uiState.value = DictationUiState.Idle
+                    }
+                }
+                return@launch
+            }
+
+            val finalTs = timeProvider()
+            val stopToFinalMs = (finalTs - stopTs).coerceAtLeast(0L)
+            val audioDurationMs = (totalCapturedSamples.get() * 1000L) / 16000L
+            val inferMs = totalInferMs.get().coerceAtLeast(0L)
+            val rtf = if (audioDurationMs > 0L) inferMs.toFloat() / audioDurationMs.toFloat() else 0f
+            val memSnapshot = runCatching { engine.getProcessMemoryMb() }
+                .getOrDefault(ProcessMemorySnapshot(0L, 0L))
+            val effectiveBackend = modelBackendForPerf.ifBlank {
+                runCatching { engine.getEngineInfo()?.activeBackend }.getOrNull()
+                    ?.takeIf { it.isNotBlank() }
+                    ?: EngineRuntimeManager.telemetry.value.activeBackend
+            }
+
+            val perfMetrics = DictationPerfMetrics(
+                modelKey = activeModelKey,
+                activeBackend = effectiveBackend,
+                modelLoadMs = modelLoadMs,
+                stopToFinalMs = stopToFinalMs,
+                totalInferMs = inferMs,
+                audioDurationMs = audioDurationMs,
+                rtf = rtf,
+                streamedClauseCount = streamedClauseCount.get(),
+                peakRssMb = maxOf(memSnapshot.peakRssMb, memSnapshot.rssMb),
+                timestampMs = finalTs
+            )
+
+            val alreadyInsertedJoined: String
+            val alreadyInsertedChars: Int
+            synchronized(clausesLock) {
+                alreadyInsertedJoined = liveInsertedJoinedText
+                alreadyInsertedChars = liveInsertedCharCount
+            }
+
+            val commitSuccess: Boolean
+            val sinkLabel: String
+            val historyTextToRecord: String
+            val undoCharCount: Int
+
+            if (alreadyInsertedJoined.isNotEmpty() && rawText == alreadyInsertedJoined) {
+                // Every clause (including final tail) was already streamed live into the text field.
+                commitSuccess = true
+                sinkLabel = "live_streamed"
+                historyTextToRecord = rawText
+                undoCharCount = alreadyInsertedChars
+            } else if (alreadyInsertedJoined.isNotEmpty() && rawText.startsWith(alreadyInsertedJoined)) {
+                // Earlier clauses streamed live; commit only the remaining unsent tail cleanly.
+                val remainingTail = rawText.removePrefix(alreadyInsertedJoined).trimStart()
+                if (remainingTail.isEmpty()) {
+                    commitSuccess = true
+                    sinkLabel = "live_streamed"
+                    historyTextToRecord = rawText
+                    undoCharCount = alreadyInsertedChars
+                } else {
+                    val tailNeedsSpace = !alreadyInsertedJoined.last().isWhitespace()
+                    val tailDirectOk = if (textSink.supportsLiveStreamingInsert()) {
+                        runCatching { textSink.commitLiveClause(remainingTail, tailNeedsSpace) }.getOrDefault(false)
+                    } else {
+                        false
+                    }
+                    if (tailDirectOk) {
+                        commitSuccess = true
+                        sinkLabel = "live_streamed"
+                        historyTextToRecord = rawText
+                        undoCharCount = alreadyInsertedChars + (if (tailNeedsSpace) 1 else 0) + remainingTail.length
+                    } else {
+                        val tailWithSpace = if (tailNeedsSpace) " $remainingTail" else remainingTail
+                        commitSuccess = textSink.commitText(tailWithSpace)
+                        sinkLabel = if (commitSuccess) "live_plus_tail" else "clipboard_recovery"
+                        historyTextToRecord = rawText
+                        undoCharCount = alreadyInsertedChars + tailWithSpace.length
+                    }
+                }
+            } else {
+                // Standard single-shot commit (context-aware leading space)
+                val beforeCursor = textSink.textBeforeCursor()
+                val textToCommit = if (beforeCursor.isNotEmpty() &&
+                    !beforeCursor.last().isWhitespace() &&
+                    !rawText.startsWith(" ")
+                ) {
+                    " $rawText"
+                } else {
+                    rawText
+                }
+                commitSuccess = textSink.commitText(textToCommit)
+                sinkLabel = if (commitSuccess) "committed" else "clipboard_recovery"
+                historyTextToRecord = textToCommit
+                undoCharCount = textToCommit.length
+            }
+
+            onPerfRecorded?.invoke(perfMetrics)
+            EqhoDiagnostics.record(
+                tag = "Dictation",
+                message = "model=$activeModelKey lang=$activeLanguageCode backend=$effectiveBackend audio=${audioDurationMs}ms " +
+                    "peakRms=${"%.4f".format(java.util.Locale.US, sessionPeakRms)} load=${modelLoadMs}ms " +
+                    "stopToText=${stopToFinalMs}ms infer=${inferMs}ms rtf=${"%.2f".format(java.util.Locale.US, rtf)}x " +
+                    "clauses=${perfMetrics.streamedClauseCount} chars=${historyTextToRecord.length} " +
+                    "sink=$sinkLabel"
+            )
+
+            if (!commitSuccess) {
+                textSink.copyToClipboard(historyTextToRecord)
+                synchronized(uiStateLock) {
+                    if (sessionRunEpoch == myRunEpoch) {
+                        _uiState.value = DictationUiState.RecoveryCopied(historyTextToRecord)
+                    }
+                }
+                onTranscriptCommitted?.invoke(
+                    historyTextToRecord,
+                    inferMs,
+                    activeModelKey,
+                    activeLanguageCode,
+                    true
+                )
+            } else {
+                lastCommittedLength = undoCharCount
+                _canUndo.value = true
+                synchronized(uiStateLock) {
+                    if (sessionRunEpoch == myRunEpoch) {
+                        _uiState.value = DictationUiState.Idle
+                    }
+                }
+                onTranscriptCommitted?.invoke(
+                    historyTextToRecord,
+                    inferMs,
+                    activeModelKey,
+                    activeLanguageCode,
+                    false
+                )
+            }
+        }
+    }
+
+    fun cancelListening() {
+        synchronized(sessionControlLock) {
+            canStopActiveSession = false
+            activeListeningEpoch++
+            sessionRunEpoch++
+            autoStopJob?.cancel()
+            autoStopJob = null
+            activeClauseChannel?.close()
+            activeClauseChannel = null
+            activeClauseWorkerJob?.cancel()
+            activeClauseWorkerJob = null
+            activeModelLoadDeferred?.cancel()
+            activeModelLoadDeferred = null
+        }
+        closeSegmenter()
+        audioCapture.cancel()
+        synchronized(uiStateLock) {
+            _uiState.value = DictationUiState.Idle
+        }
+    }
+
+    fun resetUndoState() {
+        lastCommittedLength = 0
+        _canUndo.value = false
+    }
+
+    fun undoLastInsert(): Boolean {
+        if (lastCommittedLength > 0) {
+            val lengthToDelete = lastCommittedLength
+            lastCommittedLength = 0
+            _canUndo.value = false
+            return textSink.deleteLastCommitted(lengthToDelete)
+        }
+        return false
+    }
+
+    fun dismissNotice() {
+        synchronized(uiStateLock) {
+            if (_uiState.value is DictationUiState.RecoveryCopied ||
+                _uiState.value is DictationUiState.Error ||
+                _uiState.value is DictationUiState.NeedsSetup
+            ) {
+                _uiState.value = DictationUiState.Idle
+            }
+        }
+    }
+}

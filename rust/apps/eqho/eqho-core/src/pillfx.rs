@@ -398,6 +398,33 @@ pub fn render_premul_bgra_with_backdrop(
     out
 }
 
+/// Render true per-pixel alpha premultiplied RGBA8 for Android `Bitmap.Config.ARGB_8888`
+/// (`copyPixelsFromBuffer`) and other RGBA surfaces, sharing `render_pixels` verbatim with Desktop.
+pub fn render_premul_rgba(
+    w: u32,
+    h: u32,
+    t: f32,
+    level: f32,
+    light: f32,
+    opacity: f32,
+    voice: Option<(f32, f32, f32)>,
+) -> Vec<u8> {
+    let op = opacity.clamp(0.0, 1.0);
+    let mut out = Vec::with_capacity((w as usize) * (h as usize) * 4);
+    render_pixels(w, h, t, level, light, voice, None, |col, mask| {
+        let alpha = (mask * op).clamp(0.0, 1.0);
+        let a_u8 = (alpha * 255.0) as u8;
+        let r_u8 = ((col[0].clamp(0.0, 1.0) * alpha * 255.0) as u8).min(a_u8);
+        let g_u8 = ((col[1].clamp(0.0, 1.0) * alpha * 255.0) as u8).min(a_u8);
+        let b_u8 = ((col[2].clamp(0.0, 1.0) * alpha * 255.0) as u8).min(a_u8);
+        out.push(r_u8);
+        out.push(g_u8);
+        out.push(b_u8);
+        out.push(a_u8);
+    });
+    out
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {

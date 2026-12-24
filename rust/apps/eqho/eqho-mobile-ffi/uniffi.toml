@@ -1,0 +1,5 @@
+[bindings.kotlin]
+package_name = "xyz.damt.eqho.ffi"
+cdylib_name = "eqho_mobile_ffi"
+android = true
+android_cleaner = true
