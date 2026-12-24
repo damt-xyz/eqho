@@ -25,7 +25,11 @@ of font size). The Android code lives in `mobile/android/app/src/main/java/xyz/d
 - The one action of a card is `EqhoNeutralButton` (white on dark, grey on light). "Unlock" is an outline button until the free minutes are used up.
 - No line under the header. The dot alone shows the state; content fades out below the header.
 - Dictate: finish setup, your numbers, scratchpad, one card for language and model (opens the Language tab), free version. Live streaming, floating button, Auto-Insert and mic button are only in Settings.
-- Language: quality cards under each other, icon tile + name + one line + state on the right. The note sits right under the chosen card.
+- Language: the two quality cards share one row (icon tile and state on top, then name, one line, size). Under 340 dp width or above 1.15 text size they go under each other. The note sits below and points at the chosen card.
+- Section titles carry a small grey icon, as on the desktop: Dictation language `translate`, Quality `waveform`, Downloaded `hard-drives`, Transcribed files `file-audio`. Settings pages have none, because the capsule above them already shows their icon.
+- Downloaded: one line per model (name, info button, Remove). Size, model name, licence and "Also used by" are behind the info button. Only an "Old download" shows its size, because it has no info button.
+- Chips: 48 dp high tap area, but the press shows only inside the chip (`EqhoTapArea`).
+- Logo, icon mark and the blue status dot: `EqhoColors.logo` (`#029CFF` on dark, `#0062B1` on light), never two blues.
 - Tab names grow with the text size only up to 1.1, so all four stay in reach.
 
 ## 1. Header (all main screens)

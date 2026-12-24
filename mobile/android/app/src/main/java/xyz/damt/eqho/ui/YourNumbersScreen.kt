@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -240,12 +239,11 @@ private fun PeriodChoice(period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {
     val colors = LocalEqhoColors.current
     var open by remember { mutableStateOf(false) }
     Box {
-        Box(
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClickLabel = "Change the time span", role = Role.DropdownList) { open = true },
-            contentAlignment = Alignment.Center
+        EqhoTapArea(
+            shape = RoundedCornerShape(8.dp),
+            onClick = { open = true },
+            role = Role.DropdownList,
+            onClickLabel = "Change the time span"
         ) {
             ValueChip(text = period.label)
         }

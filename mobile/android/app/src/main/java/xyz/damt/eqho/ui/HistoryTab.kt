@@ -668,13 +668,7 @@ private fun HistoryFiltersButton(
     onClick: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
+    EqhoTapArea(shape = RoundedCornerShape(999.dp), onClick = onClick) {
         Row(
             modifier = Modifier
                 .height(32.dp)
@@ -725,13 +719,7 @@ private fun HistoryQuickChip(
     onClick: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
+    EqhoTapArea(shape = RoundedCornerShape(999.dp), onClick = onClick, selected = selected) {
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
@@ -741,7 +729,8 @@ private fun HistoryQuickChip(
                     if (selected) colors.textSubtle else colors.border,
                     RoundedCornerShape(999.dp)
                 )
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .heightIn(min = 32.dp)
+                .padding(horizontal = 12.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -765,15 +754,13 @@ private fun HistorySheetChip(
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    Box(
-        modifier = Modifier
-            .heightIn(min = 48.dp)
-            .clip(RoundedCornerShape(999.dp))
-            .clickable {
-                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                onClick()
-            },
-        contentAlignment = Alignment.Center
+    EqhoTapArea(
+        shape = RoundedCornerShape(999.dp),
+        onClick = {
+            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+            onClick()
+        },
+        selected = selected
     ) {
         Row(
             modifier = Modifier
@@ -784,7 +771,8 @@ private fun HistorySheetChip(
                     if (selected) colors.textSubtle else colors.borderSubtle,
                     RoundedCornerShape(999.dp)
                 )
-                .padding(horizontal = 12.dp, vertical = 6.dp),
+                .heightIn(min = 32.dp)
+                .padding(horizontal = 12.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(

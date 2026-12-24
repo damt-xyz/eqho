@@ -95,7 +95,8 @@ internal fun qualityDescription(high: Boolean, isEnglish: Boolean): Int = when {
 
 /**
  * One quality card, the same as on the desktop: icon tile, name with one line below it, and the
- * state on the right. Neutral in every state; a chosen card has a brighter outline, and only the
+ * state on the right. With [column] it is half a row wide: icon and state on top, the name below.
+ * Neutral in every state; a chosen card has a brighter outline, and only the
  * check of the model in use is blue. The whole card chooses, Download is its own button.
  */
 @Composable
@@ -106,7 +107,8 @@ internal fun QualityCard(
     animationsOn: Boolean,
     onChoose: () -> Unit,
     onDownload: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    column: Boolean = false
 ) {
     val c = languageTabColors()
     val kind = card.kind
@@ -138,42 +140,81 @@ internal fun QualityCard(
         }
     }
 
-    Row(
-        modifier = modifier
-            .heightIn(min = 64.dp)
-            .clip(shape)
-            .background(c.surface)
-            .border(borderWidth, borderColor, shape)
-            .clickable(role = Role.RadioButton, onClick = onChoose)
-            .semantics {
-                contentDescription = cardCd
-                selected = card.chosen
-            }
-            .padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
+    val frame = modifier
+        .heightIn(min = 64.dp)
+        .clip(shape)
+        .background(c.surface)
+        .border(borderWidth, borderColor, shape)
+        .clickable(role = Role.RadioButton, onClick = onChoose)
+        .semantics {
+            contentDescription = cardCd
+            selected = card.chosen
+        }
+    val icon = @Composable {
         EqhoIconTile(
             glyph = if (card.option.quality == DictationQuality.HIGH) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER,
             tint = if (dimmed) c.dim else if (card.chosen) c.text else c.muted
         )
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, color = titleColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
-            Text(
-                text = "$description · ${stringResource(R.string.lt_size_mb, sizeMb)}",
-                color = descriptionColor,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                style = BodyTextStyle
-            )
+    }
+    val name = @Composable {
+        Text(title, color = titleColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
+    }
+    val line = @Composable { value: String ->
+        Text(value, color = descriptionColor, fontSize = 12.sp, lineHeight = 16.sp, style = BodyTextStyle)
+    }
+    val size = stringResource(R.string.lt_size_mb, sizeMb)
+    val needsDownload = kind == CardKind.CHOSEN_NEEDS_DOWNLOAD
+
+    if (column) {
+        Column(modifier = frame.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                icon()
+                if (!needsDownload) CardState(card = card, animationsOn = animationsOn, c = c)
+            }
+            name()
+            line(description)
+            line(size)
+            if (needsDownload) {
+                CardDownloadButton(title, onDownload, Modifier.fillMaxWidth().padding(top = 8.dp))
+            }
         }
-        CardState(card = card, animationsOn = animationsOn, c = c, onDownload = onDownload)
+    } else {
+        Row(
+            modifier = frame.padding(start = 12.dp, end = 14.dp, top = 10.dp, bottom = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            icon()
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                name()
+                line("$description · $size")
+            }
+            if (needsDownload) {
+                CardDownloadButton(title, onDownload)
+            } else {
+                CardState(card = card, animationsOn = animationsOn, c = c)
+            }
+        }
     }
 }
 
-/** What the card is doing, on its right: the only blue is the check of the model in use. */
 @Composable
-private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors, onDownload: () -> Unit) {
+private fun CardDownloadButton(cardName: String, onDownload: () -> Unit, modifier: Modifier = Modifier) {
+    val spoken = stringResource(R.string.lt_card_download_action, cardName)
+    EqhoNeutralButton(
+        text = stringResource(R.string.lt_notice_need_action),
+        onClick = onDownload,
+        modifier = modifier.semantics { contentDescription = spoken }
+    )
+}
+
+/** What the card is doing: the only blue is the check of the model in use. */
+@Composable
+private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors) {
     val text = @Composable { value: String, color: Color, bold: Boolean ->
         Text(value, color = color, fontSize = 13.sp, fontWeight = if (bold) FontWeight.SemiBold else FontWeight.Medium)
     }
@@ -191,17 +232,6 @@ private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors,
                 track = c.ringTrack
             )
             CardKind.IDLE_DOWNLOADED -> text(stringResource(R.string.lt_card_downloaded), c.muted, false)
-            CardKind.CHOSEN_NEEDS_DOWNLOAD -> {
-                val name = stringResource(
-                    if (card.option.quality == DictationQuality.HIGH) R.string.lt_quality_high else R.string.lt_quality_standard
-                )
-                val spoken = stringResource(R.string.lt_card_download_action, name)
-                EqhoNeutralButton(
-                    text = stringResource(R.string.lt_notice_need_action),
-                    onClick = onDownload,
-                    modifier = Modifier.semantics { contentDescription = spoken }
-                )
-            }
             CardKind.IDLE -> PhIcon(glyph = PhosphorGlyph.DOWNLOAD_SIMPLE, tint = c.muted, size = 18.dp)
             else -> {
                 PhIcon(
@@ -308,7 +338,9 @@ internal fun NoticeBox(
     standardName: String,
     onClose: () -> Unit,
     onAction: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Where the tip points, as a part of the width: at the chosen card above. */
+    tipAt: Float = 0.5f
 ) {
     val c = languageTabColors()
     val parts = when (kind) {
@@ -473,7 +505,7 @@ internal fun NoticeBox(
             val halfStroke = strokeW / 2f
             val baseY = pointerH + halfStroke
             val fillBottomY = pointerH + 1.5.dp.toPx()
-            val tipX = size.width * 0.5f
+            val tipX = size.width * tipAt
 
             val legLen = hypot(halfW, pointerH).coerceAtLeast(1f)
             val tipBack = NoticePointerTipRadius.toPx().coerceAtMost(legLen * 0.45f)
@@ -532,18 +564,11 @@ private fun NoticeProgressBar(fraction: Float, modifier: Modifier = Modifier) {
     }
 }
 
-/** Small-caps muted label above a section. */
+/** The label above a section of this tab, with its icon. */
 @Composable
-internal fun LanguageTabLabel(text: String, modifier: Modifier = Modifier) {
-    val c = languageTabColors()
-    Text(
-        text = text.uppercase(),
-        color = c.muted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.65.sp,
-        modifier = modifier.padding(start = 2.dp)
-    )
+internal fun LanguageTabLabel(text: String, glyph: String? = null) {
+    // The column of this tab already spaces its sections.
+    EqhoSectionLabel(text = text, glyph = glyph, gapBelow = 0.dp)
 }
 
 /** Free storage in bytes of the app's data volume; negative when it cannot be read. */

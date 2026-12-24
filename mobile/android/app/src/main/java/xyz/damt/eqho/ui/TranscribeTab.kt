@@ -616,6 +616,7 @@ fun TranscribeTab(
         item(key = "archive_header") {
             EqhoSectionLabel(
                 text = "Transcribed files",
+                glyph = PhosphorGlyph.FILE_AUDIO,
                 modifier = Modifier.padding(top = 6.dp, bottom = 0.dp)
             )
         }

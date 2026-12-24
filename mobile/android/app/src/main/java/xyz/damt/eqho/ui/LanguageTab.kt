@@ -10,13 +10,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -29,6 +29,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -50,7 +52,6 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import kotlinx.coroutines.launch
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -58,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -74,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import kotlinx.coroutines.launch
 import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.R
 import xyz.damt.eqho.data.EqhoSettings
@@ -280,7 +283,7 @@ fun LanguageTab(
             .padding(start = 16.dp, end = 16.dp, top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        LanguageTabLabel(text = stringResource(R.string.lt_label_language))
+        LanguageTabLabel(text = stringResource(R.string.lt_label_language), glyph = PhosphorGlyph.TRANSLATE)
         LanguageBox(
             ownName = ownName,
             englishName = englishName,
@@ -291,39 +294,65 @@ fun LanguageTab(
 
         if (state.cards.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
-            LanguageTabLabel(text = stringResource(R.string.lt_label_quality))
+            LanguageTabLabel(text = stringResource(R.string.lt_label_quality), glyph = PhosphorGlyph.WAVEFORM)
             val notice = state.notice
+            val standardName = stringResource(R.string.lt_quality_standard)
+            val highName = stringResource(R.string.lt_quality_high)
+            val nameOf = { card: CardUi -> if (card.option.quality == DictationQuality.HIGH) highName else standardName }
+            // Two columns need the room: very small screens and large text get the cards under each other.
+            val twoColumns = state.cards.size == 2 &&
+                    LocalConfiguration.current.screenWidthDp >= TWO_COLUMNS_MIN_WIDTH_DP &&
+                    LocalDensity.current.fontScale <= TWO_COLUMNS_MAX_FONT_SCALE
+            val qualityCard = @Composable { card: CardUi, modifier: Modifier ->
+                QualityCard(
+                    card = card,
+                    title = nameOf(card),
+                    description = stringResource(
+                        qualityDescription(
+                            high = card.option.quality == DictationQuality.HIGH,
+                            isEnglish = settings.selectedLanguageCode.equals("en", ignoreCase = true)
+                        )
+                    ),
+                    animationsOn = animationsOn,
+                    onChoose = { chooseCard(card) },
+                    onDownload = { startDownload(card) },
+                    modifier = modifier,
+                    column = twoColumns
+                )
+            }
+            val noticeBox = @Composable { card: CardUi, tipAt: Float ->
+                // A missing download needs no box: the card itself has the Download button.
+                if (card.chosen && notice != null && noticeVisible && notice != NoticeKind.NEED_DOWNLOAD) {
+                    NoticeBox(
+                        kind = notice,
+                        data = state.noticeData,
+                        cardName = nameOf(card),
+                        standardName = standardName,
+                        onClose = {
+                            dismissedNoticeKey = noticeKey
+                            if (notice == NoticeKind.READY) onReadyShown()
+                        },
+                        onAction = { runNoticeAction() },
+                        tipAt = tipAt
+                    )
+                }
+            }
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                state.cards.forEach { card ->
-                    val isHigh = card.option.quality == DictationQuality.HIGH
-                    val cardName = stringResource(if (isHigh) R.string.lt_quality_high else R.string.lt_quality_standard)
-                    QualityCard(
-                        card = card,
-                        title = cardName,
-                        description = stringResource(
-                            qualityDescription(isHigh, settings.selectedLanguageCode.equals("en", ignoreCase = true))
-                        ),
-                        animationsOn = animationsOn,
-                        onChoose = { chooseCard(card) },
-                        onDownload = { startDownload(card) },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    // A missing download needs no box: the card itself has the Download button.
-                    if (card.chosen && notice != null && noticeVisible && notice != NoticeKind.NEED_DOWNLOAD) {
-                        NoticeBox(
-                            kind = notice,
-                            data = state.noticeData,
-                            cardName = cardName,
-                            standardName = stringResource(R.string.lt_quality_standard),
-                            onClose = {
-                                dismissedNoticeKey = noticeKey
-                                if (notice == NoticeKind.READY) onReadyShown()
-                            },
-                            onAction = { runNoticeAction() }
-                        )
+                if (twoColumns) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth().height(IntrinsicSize.Max),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        state.cards.forEach { card -> qualityCard(card, Modifier.weight(1f).fillMaxHeight()) }
+                    }
+                    state.cards.forEachIndexed { index, card -> noticeBox(card, if (index == 0) 0.25f else 0.75f) }
+                } else {
+                    state.cards.forEach { card ->
+                        qualityCard(card, Modifier.fillMaxWidth())
+                        noticeBox(card, 0.5f)
                     }
                 }
             }
@@ -337,7 +366,7 @@ fun LanguageTab(
         if (rows.isNotEmpty() || retired.isNotEmpty()) {
             val colors = LocalEqhoColors.current
             Spacer(modifier = Modifier.height(6.dp))
-            LanguageTabLabel(text = stringResource(R.string.lt_label_downloaded))
+            LanguageTabLabel(text = stringResource(R.string.lt_label_downloaded), glyph = PhosphorGlyph.HARD_DRIVES)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -356,7 +385,6 @@ fun LanguageTab(
                         DownloadedRow(
                             label = card?.title ?: "Old download",
                             quality = card?.quality,
-                            sizeMb = model.sizeMb.toInt(),
                             model = model,
                             sharedLanguageNames = sharedLanguageNames,
                             onShowSharedLanguages = if (card != null && sharedLanguageNames.isNotEmpty()) {
@@ -603,10 +631,14 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
     }
 }
 
+private const val TWO_COLUMNS_MIN_WIDTH_DP = 340
+private const val TWO_COLUMNS_MAX_FONT_SCALE = 1.15f
+
 @Composable
 private fun DownloadedRow(
     label: String,
-    sizeMb: Int,
+    /** Only for a row without the (i) button; the others show the size in their details. */
+    sizeMb: Int? = null,
     quality: DictationQuality? = null,
     model: MobileModelInfo? = null,
     sharedLanguageNames: List<String> = emptyList(),
@@ -623,46 +655,13 @@ private fun DownloadedRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 QualityTitle(label, quality, c.text)
-                Text(
-                    text = stringResource(R.string.lt_size_mb, sizeMb),
-                    color = c.muted,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp
-                )
-                if (sharedLanguageNames.isNotEmpty()) {
-                    val sharedCount = sharedLanguageNames.size
-                    val sharedLabel = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}"
-                    Row(
-                        modifier = Modifier
-                            .heightIn(min = 36.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                            .then(
-                                if (onShowSharedLanguages != null) {
-                                    Modifier.clickable(role = Role.Button, onClick = onShowSharedLanguages)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                            .semantics {
-                                contentDescription = "$sharedLabel. Tap to see all languages sharing this download."
-                            }
-                            .padding(end = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = sharedLabel,
-                            color = c.muted,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Medium
-                        )
-                        PhIcon(
-                            glyph = PhosphorGlyph.CARET_RIGHT,
-                            tint = c.muted,
-                            size = 12.dp,
-                            modifier = Modifier.clearAndSetSemantics {}
-                        )
-                    }
+                if (sizeMb != null) {
+                    Text(
+                        text = stringResource(R.string.lt_size_mb, sizeMb),
+                        color = c.muted,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp
+                    )
                 }
             }
             if (onToggleDetails != null) {
@@ -691,7 +690,43 @@ private fun DownloadedRow(
             }
         }
         if (detailsOpen && model != null) {
-            ModelDetailsPanel(model = model, modifier = Modifier.padding(bottom = 4.dp))
+            ModelDetailsPanel(model = model)
+            if (sharedLanguageNames.isNotEmpty()) {
+                val sharedCount = sharedLanguageNames.size
+                val sharedLabel = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}"
+                Row(
+                    modifier = Modifier
+                        .heightIn(min = 36.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .then(
+                            if (onShowSharedLanguages != null) {
+                                Modifier.clickable(role = Role.Button, onClick = onShowSharedLanguages)
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .semantics {
+                            contentDescription = "$sharedLabel. Tap to see all languages sharing this download."
+                        }
+                        .padding(end = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = sharedLabel,
+                        color = c.muted,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Medium
+                    )
+                    PhIcon(
+                        glyph = PhosphorGlyph.CARET_RIGHT,
+                        tint = c.muted,
+                        size = 12.dp,
+                        modifier = Modifier.clearAndSetSemantics {}
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(6.dp))
         }
     }
 }

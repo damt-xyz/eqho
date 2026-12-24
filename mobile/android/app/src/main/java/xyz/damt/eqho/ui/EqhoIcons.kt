@@ -3,9 +3,12 @@ package xyz.damt.eqho.ui
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,6 +34,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,11 +42,17 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.TextStyle
@@ -179,6 +189,7 @@ fun EqhoBrandMark(
         painter = painterResource(id = R.drawable.ic_eqho_mark),
         contentDescription = contentDescription,
         contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.tint(LocalEqhoColors.current.logo),
         modifier = modifier
     )
 }
@@ -192,6 +203,7 @@ fun EqhoWordmark(
         painter = painterResource(id = R.drawable.ic_eqho_wordmark),
         contentDescription = contentDescription,
         contentScale = ContentScale.Fit,
+        colorFilter = ColorFilter.tint(LocalEqhoColors.current.logo),
         modifier = modifier
     )
 }
@@ -457,20 +469,31 @@ fun EqhoCancelIcon(tint: Color, modifier: Modifier = Modifier.size(14.dp)) {
 
 // Shared calm instrument UI controls (strictly obeying Desktop Eqho brand & Semantic Color Law)
 
+/** Small capitals above a section, with the section's icon in the same quiet grey when it has one. */
 @Composable
 internal fun EqhoSectionLabel(
     text: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    glyph: String? = null,
+    gapBelow: Dp = 6.dp
 ) {
     val colors = LocalEqhoColors.current
-    Text(
-        text = text.uppercase(),
-        color = colors.textMuted,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        letterSpacing = 0.65.sp,
-        modifier = modifier.padding(start = 2.dp, bottom = 6.dp)
-    )
+    Row(
+        modifier = modifier.padding(start = 2.dp, bottom = gapBelow),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        if (glyph != null) {
+            PhIcon(glyph = glyph, tint = colors.textMuted, size = 14.dp, modifier = Modifier.clearAndSetSemantics {})
+        }
+        Text(
+            text = text.uppercase(),
+            color = colors.textMuted,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.65.sp
+        )
+    }
 }
 
 /**
@@ -767,6 +790,40 @@ internal fun EqhoSecondaryButton(
             softWrap = false,
             overflow = TextOverflow.Ellipsis
         )
+    }
+}
+
+/**
+ * A 48 dp high tap area around a smaller shape, such as a chip. The press shows only inside
+ * [shape], never as a larger one around it.
+ */
+@Composable
+internal fun EqhoTapArea(
+    shape: Shape,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    role: Role? = Role.Button,
+    onClickLabel: String? = null,
+    selected: Boolean? = null,
+    content: @Composable () -> Unit
+) {
+    val interactionSource = remember { MutableInteractionSource() }
+    Box(
+        modifier = modifier
+            .heightIn(min = 48.dp)
+            .clickable(
+                interactionSource = interactionSource,
+                indication = null,
+                role = role,
+                onClickLabel = onClickLabel,
+                onClick = onClick
+            )
+            .then(if (selected != null) Modifier.semantics { this.selected = selected } else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(modifier = Modifier.clip(shape).indication(interactionSource, LocalIndication.current)) {
+            content()
+        }
     }
 }
 

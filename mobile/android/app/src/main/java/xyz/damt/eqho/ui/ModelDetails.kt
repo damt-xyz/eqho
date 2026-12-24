@@ -4,6 +4,7 @@ import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -64,7 +65,7 @@ internal fun modelSource(model: MobileModelInfo): ModelSource {
     }
 }
 
-/** Model credit, licence and source link for an expanded download. */
+/** Size, model credit, licence and source link for an expanded download. */
 @Composable
 internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modifier) {
     val colors = languageTabColors()
@@ -74,14 +75,20 @@ internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modi
         modifier = modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "${source.realModelName} · ${source.licence}",
-            color = colors.muted,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            style = EqhoTextStyles.Paragraph,
-            modifier = Modifier.weight(1f)
-        )
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            listOf(
+                source.realModelName,
+                "${stringResource(R.string.lt_size_mb, model.sizeMb.toInt())} · ${source.licence}"
+            ).forEach { line ->
+                Text(
+                    text = line,
+                    color = colors.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    style = EqhoTextStyles.Paragraph
+                )
+            }
+        }
         ModelMoreDetailsLink(
             text = stringResource(R.string.lt_downloaded_more_details),
             color = colors.text,
