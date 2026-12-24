@@ -62,7 +62,7 @@ Google counts.
 | Foreground service (microphone) | User-started dictation through the floating button; ongoing notification shown while it is on |
 | Display over other apps | Floating dictation button, and a button next to voice notes in WhatsApp if the user turns that on |
 | Files | No storage permission. If the user turns on "Button in WhatsApp", Android's own folder screen gives read access to WhatsApp's voice note folder only. After a tap on the button, names, times and lengths are read to find the tapped voice note, then its audio. Nothing is sent |
-| AccessibilityService API | Declared with `isAccessibilityTool="true"` (kept on purpose: Google may refuse it, since dictation is not a disability-access tool). Fallback if refused: remove the flag, then file the declaration with a demo video of `AccessibilityDisclosureDialog` (explanation, "Open Settings", "Not Now") and the enable and refuse flows |
+| AccessibilityService API | Declared with `isAccessibilityTool="false"` since 46: Eqho is for everyone, and Google allows the mark only for apps mainly made for people with disabilities. Purpose: App functionality. Data collected or shared through it: No. The form needs a video with the explanation (`AccessibilityDisclosureDialog`), refusing ("Not Now"), agreeing and dictating. If the form asks about disabilities, Google still sees a version with the old mark |
 | Eqho keyboard (IME) | Full typing keyboard plus dictation. Typed keys go straight into the focused text box and are never stored, logged or sent. For dictation placement only, it reads up to 100 characters before the cursor, in memory. In password and no-learning fields, dictation is not saved to history and not counted in analytics |
 
 ## Analytics privacy flags

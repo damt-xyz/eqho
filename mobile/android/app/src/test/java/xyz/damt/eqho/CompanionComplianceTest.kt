@@ -170,8 +170,8 @@ class CompanionComplianceTest {
         val appDir = resolveAppDir()
         val accXml = File(appDir, "src/main/res/xml/eqho_accessibility_service.xml").readText()
         assertTrue(
-            "Accessibility config must declare isAccessibilityTool=true",
-            accXml.contains("""android:isAccessibilityTool="true"""")
+            "Eqho is for everyone, so Google Play does not allow the accessibility tool mark",
+            accXml.contains("""android:isAccessibilityTool="false"""")
         )
         val accKt = File(appDir, "src/main/java/xyz/damt/eqho/accessibility/EqhoAccessibilityService.kt").readText()
         assertTrue(
