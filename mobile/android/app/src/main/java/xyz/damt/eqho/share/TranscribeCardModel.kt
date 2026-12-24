@@ -137,14 +137,20 @@ internal class TranscribeCardModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** One waiting note is the one the user means, so it starts at once. Otherwise they pick. */
-    fun openWaitingOrList() {
+    /** The voice note the user tapped in the chat. When Eqho cannot tell which file it is, they pick. */
+    fun openFromChat(lengthSeconds: Int?, minuteOfDay: Int?) {
+        if (job != null) return
         val app = getApplication<Application>()
-        viewModelScope.launch {
-            val waiting = withContext(Dispatchers.IO) {
-                VoiceNotesFolder.waiting(app, settings.value.voiceNotesHiddenUntilMs)
+        _state.value = TranscribeCardState(notes = listOf(SharedNote()))
+        job = viewModelScope.launch {
+            val row = withContext(Dispatchers.IO) {
+                VoiceNotesFolder.find(app, lengthSeconds, minuteOfDay)?.let { file ->
+                    val saved = savedVoiceNote(file.name, transcribedFiles(app).readAll())
+                    VoiceNoteRow(file, time = "", saved = saved?.let { finishedNote(it, EngineRuntimeManager.engine.listLanguages()) })
+                }
             }
-            if (waiting.size == 1) start(listOf(waiting.first().uri)) else loadVoiceNotes()
+            job = null
+            if (row != null) open(row) else backToVoiceNotes()
         }
     }
 

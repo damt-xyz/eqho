@@ -75,7 +75,7 @@ internal fun WhatsAppCard(modifier: Modifier = Modifier) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(text = "Button in WhatsApp", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        text = "Shows in a chat when a voice note is waiting",
+                        text = "Shows next to each voice note in a chat",
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
@@ -136,7 +136,7 @@ private fun FolderDialog(onChoose: () -> Unit, onDismiss: () -> Unit) {
                     "Android now shows WhatsApp's voice note folder.",
                     "Tap Use this folder, then Allow.",
                     "Eqho transcribes a voice note only when you tap it.",
-                    "It never reads your chats, and nothing leaves your phone."
+                    "It never reads your messages, and nothing leaves your phone."
                 ).forEach { Text(text = it, color = colors.textMuted, fontSize = 14.sp, lineHeight = 20.sp) }
             }
         },

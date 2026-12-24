@@ -5,7 +5,10 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import xyz.damt.eqho.accessibility.isWhatsAppChatScreen
+import xyz.damt.eqho.accessibility.isNearMinute
+import xyz.damt.eqho.accessibility.parseLength
+import xyz.damt.eqho.accessibility.parseMinuteOfDay
+import xyz.damt.eqho.accessibility.voiceNoteButtonCenterX
 import xyz.damt.eqho.data.TranscribedFileEntry
 import java.time.LocalDateTime
 import java.time.ZoneId
@@ -31,18 +34,6 @@ class VoiceNotesFolderTest {
     }
 
     @Test
-    fun waitsForADayUnlessItIsWrittenDownOrPutOff() {
-        val now = at(24, 12, 0)
-        val anHourAgo = at(24, 11, 0)
-        assertTrue(isWaiting(anHourAgo, "a.opus", emptySet(), hiddenUntilMs = 0L, nowMs = now))
-        assertTrue(isWaiting(at(23, 12, 1), "a.opus", emptySet(), hiddenUntilMs = 0L, nowMs = now))
-        assertFalse(isWaiting(at(23, 11, 59), "a.opus", emptySet(), hiddenUntilMs = 0L, nowMs = now))
-        assertFalse(isWaiting(anHourAgo, "a.opus", setOf("a.opus"), hiddenUntilMs = 0L, nowMs = now))
-        assertFalse(isWaiting(anHourAgo, "a.opus", emptySet(), hiddenUntilMs = at(24, 11, 30), nowMs = now))
-        assertTrue(isWaiting(at(24, 11, 45), "a.opus", emptySet(), hiddenUntilMs = at(24, 11, 30), nowMs = now))
-    }
-
-    @Test
     fun saysWhenItCame() {
         val now = at(24, 1, 0)
         assertEquals("Today, 00:05", voiceNoteTime(at(24, 0, 5), now, use24Hours = true, zone = zone))
@@ -59,10 +50,37 @@ class VoiceNotesFolderTest {
     }
 
     @Test
-    fun knowsAChatOnlyByTheNamesOfTheAppAndTheScreen() {
-        assertTrue(isWhatsAppChatScreen("com.whatsapp", "com.whatsapp.Conversation"))
-        assertFalse(isWhatsAppChatScreen("com.whatsapp", "com.whatsapp.home.ui.HomeActivity"))
-        assertFalse(isWhatsAppChatScreen("com.whatsapp", null))
-        assertFalse(isWhatsAppChatScreen("xyz.damt.eqho", "com.whatsapp.Conversation"))
+    fun readsLengthAndTimeInAnyClock() {
+        assertEquals(32, parseLength("0:32"))
+        assertEquals(3723, parseLength("1:02:03"))
+        assertEquals(32, parseLength("\u200e٠:٣٢"))
+        assertNull(parseLength("Voice message"))
+        assertEquals(14 * 60 + 5, parseMinuteOfDay("14:05"))
+        assertEquals(2 * 60 + 5, parseMinuteOfDay("2:05\u202fPM"))
+        assertEquals(9 * 60 + 41, parseMinuteOfDay("9.41"))
+        assertNull(parseMinuteOfDay("Yesterday"))
+    }
+
+    @Test
+    fun matchesTheTimeOnBothClocksAndAcrossMidnight() {
+        assertTrue(isNearMinute(14 * 60 + 5, 2 * 60 + 5))
+        assertTrue(isNearMinute(14 * 60 + 5, 14 * 60 + 7))
+        assertFalse(isNearMinute(14 * 60 + 5, 14 * 60 + 8))
+        assertTrue(isNearMinute(0, 23 * 60 + 59))
+        assertEquals(20 * 60 + 14, minuteOfDayOf(at(18, 20, 14), zone))
+    }
+
+    @Test
+    fun allowsForRoundedSeconds() {
+        assertTrue(isSameLength(31.6, 32))
+        assertTrue(isSameLength(32.9, 32))
+        assertFalse(isSameLength(33.4, 32))
+        assertFalse(isSameLength(null, 32))
+    }
+
+    @Test
+    fun putsTheButtonIntoTheFreeStrip() {
+        assertEquals(84, voiceNoteButtonCenterX(rowLeft = 0, rowRight = 1080, playerLeft = 352, playerRight = 1005, insetPx = 84))
+        assertEquals(996, voiceNoteButtonCenterX(rowLeft = 0, rowRight = 1080, playerLeft = 75, playerRight = 728, insetPx = 84))
     }
 }

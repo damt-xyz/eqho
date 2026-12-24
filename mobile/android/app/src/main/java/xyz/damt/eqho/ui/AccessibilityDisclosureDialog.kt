@@ -58,14 +58,14 @@ fun AccessibilityDisclosureDialog(
                     lineHeight = 17.sp
                 )
                 Text(
-                    text = "3. Show the button in WhatsApp when a voice note is waiting, if you turn that on in the Audio tab.",
+                    text = "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab.",
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or a WhatsApp chat is open and which box has focus. It never reads your chats. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere.",
+                    text = "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere.",
                     color = colors.text,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,

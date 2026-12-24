@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.text.InputType
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -21,7 +22,10 @@ import xyz.damt.eqho.data.EqhoPreferencesStore
 import xyz.damt.eqho.diagnostics.DiagnosticLevel
 import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.overlay.EqhoOverlayService
+import xyz.damt.eqho.share.VoiceNotesActivity
+import xyz.damt.eqho.share.VoiceNotesFolder
 import xyz.damt.eqho.share.WHATSAPP_PACKAGE
+import java.util.concurrent.Executors
 
 data class TextSpliceResult(
     val text: String,
@@ -292,18 +296,14 @@ internal fun isOwnImeWindow(
     ownImePackageName: String?
 ): Boolean = windowRootPackageName != null && windowRootPackageName == ownImePackageName
 
-/** WhatsApp's screen for one chat. Its name is all Eqho looks at, never what is on the screen. */
-internal fun isWhatsAppChatScreen(frontPackageName: String?, lastScreenName: String?): Boolean =
-    frontPackageName == WHATSAPP_PACKAGE && lastScreenName?.endsWith(".Conversation") == true
-
 /**
  * Optional, user-enabled Accessibility Service for hands-free offline voice dictation:
  *  1. Detects when the soft keyboard is actively open on a non-sensitive input so the Floating Eqho
  *     Trigger appears ONLY while typing and hides automatically when browsing or watching video.
  *  2. Directly inserts offline transcribed text into the active text input field (with automatic
  *     clipboard fallback if an editor blocks programmatic insertion).
- *  3. Notes that a WhatsApp chat is open, by the name of the app and its screen, so the button can
- *     offer waiting voice notes there. Only used once the user connected WhatsApp's folder.
+ *  3. Puts a button next to each voice note in an open WhatsApp chat, only after the user turned
+ *     that on. See [VoiceNoteSpotter] for the little it looks at.
  *
  * Strict privacy & safety guarantees:
  *  - Never logs, stores, or transmits screen text, window hierarchies, or foreground app names.
@@ -313,6 +313,11 @@ internal fun isWhatsAppChatScreen(frontPackageName: String?, lastScreenName: Str
 class EqhoAccessibilityService : AccessibilityService() {
 
     companion object {
+        private const val SCROLL_SETTLE_MS = 220L
+        private const val CONTENT_SETTLE_MS = 250L
+        private const val CHAT_EVENTS =
+            AccessibilityEvent.TYPE_VIEW_SCROLLED or AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED
+
         private const val HIDE_DEBOUNCE_MS = 160L
         private const val CACHED_NODE_TTL_MS = 30_000L
 
@@ -333,11 +338,6 @@ class EqhoAccessibilityService : AccessibilityService() {
         private val _imeTopY = MutableStateFlow(0)
         val imeTopY: StateFlow<Int> = _imeTopY.asStateFlow()
 
-        private val _isWhatsAppChatOpen = MutableStateFlow(false)
-
-        /** True while a WhatsApp chat is in front and no keyboard covers it. */
-        val isWhatsAppChatOpen: StateFlow<Boolean> = _isWhatsAppChatOpen.asStateFlow()
-
         fun insertTextIntoFocusedField(
             text: String,
             forceLeadingSpace: Boolean = false
@@ -352,7 +352,15 @@ class EqhoAccessibilityService : AccessibilityService() {
 
     private val mainHandler = Handler(Looper.getMainLooper())
     private var pendingHideRunnable: Runnable? = null
-    private var lastWhatsAppScreen: String? = null
+
+    private var preferences: EqhoPreferencesStore? = null
+    private var voiceNoteButtons: VoiceNoteButtons? = null
+    private var watchingVoiceNotes = false
+    private val spotter = Executors.newSingleThreadExecutor()
+    private val spotVoiceNotes = Runnable { spotVoiceNotes() }
+
+    /** Counts up whenever the chat moves, so an answer from before the move is dropped. */
+    private var chatMoves = 0
 
     @Volatile
     private var lastFocusedEditableNode: AccessibilityNodeInfo? = null
@@ -364,6 +372,9 @@ class EqhoAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         activeInstance = this
         _isServiceConnected.value = true
+        val store = EqhoPreferencesStore(this)
+        preferences = store
+        voiceNoteButtons = VoiceNoteButtons(this, settings = { store.settings.value }, onTap = ::openVoiceNote)
         EqhoDiagnostics.record("Accessibility", "EqhoAccessibilityService connected")
         refreshTypingContext()
 
@@ -381,11 +392,23 @@ class EqhoAccessibilityService : AccessibilityService() {
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         if (event == null) return
-        if (event.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && event.packageName == WHATSAPP_PACKAGE) {
-            // Dialogs and menus report Android's class names. Only WhatsApp's own screens count.
-            event.className?.toString()?.takeIf { it.startsWith(WHATSAPP_PACKAGE) }?.let { lastWhatsAppScreen = it }
-        }
         when (event.eventType) {
+            AccessibilityEvent.TYPE_VIEW_SCROLLED -> {
+                if (watchingVoiceNotes && event.packageName == WHATSAPP_PACKAGE) {
+                    hideVoiceNoteButtons()
+                    lookForVoiceNotesIn(SCROLL_SETTLE_MS)
+                }
+            }
+
+            AccessibilityEvent.TYPE_WINDOW_CONTENT_CHANGED -> {
+                // A playing voice note changes all the time, so a look that is due is not put off.
+                if (watchingVoiceNotes && event.packageName == WHATSAPP_PACKAGE &&
+                    !mainHandler.hasCallbacks(spotVoiceNotes)
+                ) {
+                    mainHandler.postDelayed(spotVoiceNotes, CONTENT_SETTLE_MS)
+                }
+            }
+
             AccessibilityEvent.TYPE_WINDOWS_CHANGED,
             AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED,
             AccessibilityEvent.TYPE_VIEW_FOCUSED,
@@ -403,10 +426,13 @@ class EqhoAccessibilityService : AccessibilityService() {
         pendingHideRunnable?.let { mainHandler.removeCallbacks(it) }
         pendingHideRunnable = null
         clearCachedNode()
+        watchingVoiceNotes = false
+        hideVoiceNoteButtons()
+        spotter.shutdownNow()
+        preferences?.close()
         activeInstance = null
         _isServiceConnected.value = false
         _isTypingContextActive.value = false
-        _isWhatsAppChatOpen.value = false
         _imeTopY.value = 0
         EqhoDiagnostics.record("Accessibility", "EqhoAccessibilityService disconnected")
         super.onDestroy()
@@ -498,17 +524,56 @@ class EqhoAccessibilityService : AccessibilityService() {
         )
     }
 
+    /** Watches the chat only while WhatsApp is in front and the user turned the button on. */
+    private fun followWhatsApp(interactiveWindows: List<AccessibilityWindowInfo>) {
+        val front = interactiveWindows.firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }
+        // While a keyboard or Eqho's own button is being touched, no app counts as active. Nothing changed then.
+        if (front == null && interactiveWindows.isNotEmpty()) return
+        val frontPackage = runCatching { (front?.root ?: rootInActiveWindow)?.packageName }.getOrNull()
+        val watch = frontPackage == WHATSAPP_PACKAGE && VoiceNotesFolder.connectedFolder(this) != null &&
+            Settings.canDrawOverlays(this)
+        if (watch != watchingVoiceNotes) {
+            watchingVoiceNotes = watch
+            runCatching {
+                serviceInfo = serviceInfo.apply {
+                    eventTypes = if (watch) eventTypes or CHAT_EVENTS else eventTypes and CHAT_EVENTS.inv()
+                }
+            }
+        }
+        if (watch) lookForVoiceNotesIn(CONTENT_SETTLE_MS) else hideVoiceNoteButtons()
+    }
+
+    private fun lookForVoiceNotesIn(delayMs: Long) {
+        mainHandler.removeCallbacks(spotVoiceNotes)
+        mainHandler.postDelayed(spotVoiceNotes, delayMs)
+    }
+
+    private fun hideVoiceNoteButtons() {
+        chatMoves++
+        mainHandler.removeCallbacks(spotVoiceNotes)
+        voiceNoteButtons?.clear()
+    }
+
+    private fun spotVoiceNotes() {
+        if (!watchingVoiceNotes) return
+        val move = chatMoves
+        spotter.execute {
+            val notes = runCatching {
+                rootInActiveWindow?.takeIf { it.packageName == WHATSAPP_PACKAGE }?.let(VoiceNoteSpotter::find)
+            }.getOrNull().orEmpty()
+            mainHandler.post { if (watchingVoiceNotes && move == chatMoves) voiceNoteButtons?.show(notes) }
+        }
+    }
+
+    private fun openVoiceNote(note: VoiceNoteOnScreen) {
+        runCatching { startActivity(VoiceNotesActivity.intent(this, note.lengthSeconds, note.minuteOfDay)) }
+    }
+
     private fun refreshTypingContext() {
         val interactiveWindows = runCatching { windows }.getOrNull().orEmpty()
         val kb = inspectSoftKeyboardWindows(interactiveWindows)
         val imeWindowVisible = kb.visible
-        val frontPackage = interactiveWindows
-            .firstOrNull { it.type == AccessibilityWindowInfo.TYPE_APPLICATION && it.isActive }
-            ?.let { front -> runCatching { front.root?.packageName?.toString() }.getOrNull() }
-        if (frontPackage != null || interactiveWindows.isEmpty()) {
-            _isWhatsAppChatOpen.value = !imeWindowVisible && !kb.ownImeVisible &&
-                isWhatsAppChatScreen(frontPackage, lastWhatsAppScreen)
-        }
+        followWhatsApp(interactiveWindows)
         if (!imeWindowVisible) {
             _imeTopY.value = 0
         } else if (kb.anchorTopY != null) {

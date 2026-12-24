@@ -71,7 +71,7 @@ import xyz.damt.eqho.ui.formatAudioFileDurationLabel
 import xyz.damt.eqho.ui.shareTranscript
 import xyz.damt.eqho.ui.status.HeaderCircleButton
 
-/** The list the card starts with when it was opened from a WhatsApp chat. */
+/** The list to pick from when the card was opened from a WhatsApp chat. */
 internal class VoiceNotePicker(
     val rows: List<VoiceNoteRow>?,
     val onOpen: (VoiceNoteRow) -> Unit,
@@ -242,7 +242,7 @@ private fun CardHeader(title: String, caption: String?, onBack: (() -> Unit)?, o
 private fun VoiceNoteList(rows: List<VoiceNoteRow>?, onOpen: (VoiceNoteRow) -> Unit, onClose: () -> Unit) {
     val colors = LocalEqhoColors.current
     Column(modifier = Modifier.animateContentSize().padding(bottom = 10.dp)) {
-        CardHeader(title = "Voice notes", caption = "Newest from WhatsApp", onBack = null, onClose = onClose)
+        CardHeader(title = "Which voice note?", caption = "Newest from WhatsApp", onBack = null, onClose = onClose)
         if (rows == null) return@Column
         if (rows.isEmpty()) {
             Text(

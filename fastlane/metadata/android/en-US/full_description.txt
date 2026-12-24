@@ -10,7 +10,7 @@ Tap the floating button or the microphone on the Eqho keyboard, speak, and your 
 
 <b>Read your voice notes</b>
 - Share a voice message from any app to Eqho and read it as text, without leaving the chat
-- Optional: a button in WhatsApp when a voice note is waiting. Eqho never reads your chats
+- Optional: a button next to each voice note in WhatsApp. Eqho never looks at your messages
 - Or open a recording from your phone and export the text
 
 <b>21 languages</b>
@@ -25,4 +25,4 @@ English, Spanish, German, Italian, Portuguese, French, Dutch, Polish, Russian, U
 <b>Good to know</b>
 - You download a speech model once, 130 to 640 MB depending on language and quality
 - Speech models: NVIDIA Parakeet and OpenAI Whisper, run by sherpa-onnx and whisper.cpp
-- The floating button uses Android's accessibility service to know when you are typing and to insert your words. If you turn on the button in WhatsApp, it also notes that a chat is open. This is optional, the keyboard works without it.
+- The floating button uses Android's accessibility service to know when you are typing and to insert your words. If you turn on the button in WhatsApp, it also looks for voice notes there, their length and time, never at your messages. This is optional, the keyboard works without it.

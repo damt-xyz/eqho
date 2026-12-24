@@ -31,7 +31,7 @@ sent anywhere. And when Eqho cannot insert text directly, it leaves the dictated
 a Copy button and a Request deletion button. Details are in the
 [Android section of the privacy policy](https://eqho.damt.xyz/privacy/#android).
 
-The "Button in WhatsApp" switch in the Audio tab is off until you turn it on. Eqho then notes, in memory only, that a
-WhatsApp chat is open, from the name of the app and its screen. It never reads your chats. You also allow access to
-WhatsApp's voice note folder in Android's own folder screen. Eqho reads the names, times and lengths of the newest voice
-notes there and transcribes one only when you tap it, on your phone. Turning the switch off gives the access back.
+The "Button in WhatsApp" switch in the Audio tab is off until you turn it on. While WhatsApp is open, the accessibility
+service then looks for voice notes on the screen, their position, length and time, in memory only. It never looks at your
+messages. You also allow access to WhatsApp's voice note folder in Android's own folder screen. When you tap the button,
+Eqho finds that voice note there by its time and length and transcribes it on your phone. Turning the switch off gives the access back.

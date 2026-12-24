@@ -1,6 +1,7 @@
 package xyz.damt.eqho.share
 
 import android.content.ContentResolver
+import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -88,13 +89,27 @@ class TranscribeCardActivity : CardActivity() {
     }
 }
 
-/** Opened by the floating button in a WhatsApp chat: the newest voice notes, ready to tap. */
+/** Opened by the button next to a voice note in a WhatsApp chat. */
 class VoiceNotesActivity : CardActivity() {
     override val picksVoiceNotes = true
 
     override fun prepare(): Boolean {
-        model.openWaitingOrList()
+        model.openFromChat(
+            lengthSeconds = intent.getIntExtra(EXTRA_LENGTH_SECONDS, -1).takeIf { it >= 0 },
+            minuteOfDay = intent.getIntExtra(EXTRA_MINUTE_OF_DAY, -1).takeIf { it >= 0 }
+        )
         return true
+    }
+
+    companion object {
+        private const val EXTRA_LENGTH_SECONDS = "length_seconds"
+        private const val EXTRA_MINUTE_OF_DAY = "minute_of_day"
+
+        fun intent(context: Context, lengthSeconds: Int?, minuteOfDay: Int?): Intent =
+            Intent(context, VoiceNotesActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(EXTRA_LENGTH_SECONDS, lengthSeconds ?: -1)
+                .putExtra(EXTRA_MINUTE_OF_DAY, minuteOfDay ?: -1)
     }
 }
 

@@ -53,10 +53,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.MainActivity
 import xyz.damt.eqho.R
@@ -81,8 +79,6 @@ import xyz.damt.eqho.ime.DictationSessionGate
 import xyz.damt.eqho.ime.DictationTextSink
 import xyz.damt.eqho.ime.DictationUiState
 import xyz.damt.eqho.ime.EngineRuntimeManager
-import xyz.damt.eqho.share.VoiceNotesActivity
-import xyz.damt.eqho.share.VoiceNotesFolder
 import xyz.damt.eqho.theme.EqhoTheme
 import xyz.damt.eqho.ui.InAppScratchpadBridge
 import xyz.damt.eqho.ui.hardwareTierForRam
@@ -108,7 +104,6 @@ class EqhoOverlayService : Service(),
 
         /** A keyboard that just opened may still grow, for example by its suggestion strip. */
         private const val KEYBOARD_SETTLE_MS = 1_500L
-        private const val VOICE_NOTE_CHECK_MS = 4_000L
 
         private val _isRunning = MutableStateFlow(false)
         val isRunning: StateFlow<Boolean> = _isRunning.asStateFlow()
@@ -167,10 +162,6 @@ class EqhoOverlayService : Service(),
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
 
     private lateinit var windowManager: WindowManager
-    private val voiceNoteWaitingFlow = MutableStateFlow(false)
-    private var voiceBubblePosition: Pair<Int, Int>? = null
-    private var typingBubblePosition: Pair<Int, Int>? = null
-
     private lateinit var preferencesStore: EqhoPreferencesStore
     private lateinit var historyRepository: EqhoHistoryRepository
     private lateinit var audioRecorder: AndroidPcm16AudioRecorder
@@ -395,13 +386,12 @@ class EqhoOverlayService : Service(),
                 EqhoAccessibilityService.isServiceConnected,
                 EqhoAccessibilityService.isTypingContextActive,
                 preferencesStore.settings,
-                displayModeFlow,
-                voiceNoteWaitingFlow
-            ) { serviceConnected, typingActive, settings, displayMode, voiceNoteWaiting ->
+                displayModeFlow
+            ) { serviceConnected, typingActive, settings, displayMode ->
                 val showWindow = OverlaySnapMath.shouldDisplayOverlayWindow(
                     displayMode = displayMode,
                     accessibilityConnected = serviceConnected,
-                    typingContextActive = typingActive || voiceNoteWaiting
+                    typingContextActive = typingActive
                 )
                 Triple(showWindow, typingActive, settings)
             }.collect { (showWindow, typingActive, settings) ->
@@ -424,24 +414,6 @@ class EqhoOverlayService : Service(),
                     bubbleAnchoredForCurrentTypingSession = false
                 }
                 wasTyping = typingActive
-            }
-        }
-
-        // While a WhatsApp chat is open the same button offers voice notes, but only when a new one
-        // is waiting. Nothing is looked up before the user connected WhatsApp's folder.
-        serviceScope.launch {
-            EqhoAccessibilityService.isWhatsAppChatOpen.collectLatest { chatOpen ->
-                if (!chatOpen) {
-                    setVoiceNoteWaiting(false)
-                    return@collectLatest
-                }
-                while (true) {
-                    setVoiceNoteWaiting(withContext(Dispatchers.IO) {
-                        val hiddenUntilMs = preferencesStore.settings.value.voiceNotesHiddenUntilMs
-                        VoiceNotesFolder.waiting(this@EqhoOverlayService, hiddenUntilMs).isNotEmpty()
-                    })
-                    delay(VOICE_NOTE_CHECK_MS)
-                }
             }
         }
 
@@ -610,35 +582,6 @@ class EqhoOverlayService : Service(),
             .build()
     }
 
-    /** The voice note button keeps its own place, so it never moves the dictation button. */
-    private fun setVoiceNoteWaiting(waiting: Boolean) {
-        if (voiceNoteWaitingFlow.value == waiting) return
-        if (waiting) {
-            typingBubblePosition = bubbleX to bubbleY
-            voiceBubblePosition?.let { (x, y) ->
-                bubbleX = x
-                bubbleY = y
-            } ?: initDefaultBubbleCoordinates()
-        } else {
-            voiceBubblePosition = bubbleX to bubbleY
-            typingBubblePosition?.let { (x, y) ->
-                bubbleX = x
-                bubbleY = y
-            }
-        }
-        voiceNoteWaitingFlow.value = waiting
-        // An open menu closes, so "Not now" can never turn into "Hide" under the finger.
-        if (displayModeFlow.value == OverlayDisplayMode.BUBBLE || displayModeFlow.value == OverlayDisplayMode.MENU) {
-            switchDisplayMode(OverlayDisplayMode.BUBBLE)
-        }
-    }
-
-    private fun openVoiceNotes() {
-        runCatching {
-            startActivity(Intent(this, VoiceNotesActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }
-    }
-
     private fun initDefaultBubbleCoordinates() {
         val metrics = resources.displayMetrics
         val density = metrics.density
@@ -691,7 +634,6 @@ class EqhoOverlayService : Service(),
                 val lastResultText by lastResultTextFlow.collectAsState()
                 val lastInsertWasDirect by lastInsertWasDirectFlow.collectAsState()
                 val isAutoInsertConnected by EqhoAccessibilityService.isServiceConnected.collectAsState()
-                val voiceNoteWaiting by voiceNoteWaitingFlow.collectAsState()
 
                 val systemDark = isSystemInDarkTheme()
                 val darkTheme = when (settings.themeMode) {
@@ -709,14 +651,8 @@ class EqhoOverlayService : Service(),
                         lastResultText = lastResultText,
                         lastInsertWasDirect = lastInsertWasDirect,
                         isAutoInsertConnected = isAutoInsertConnected,
-                        voiceNoteWaiting = voiceNoteWaiting,
                         onBubbleTap = {
-                            if (voiceNoteWaiting && displayMode != OverlayDisplayMode.EXPANDED_PILL) {
-                                switchDisplayMode(OverlayDisplayMode.BUBBLE)
-                                openVoiceNotes()
-                            } else {
-                                startOverlayDictation()
-                            }
+                            startOverlayDictation()
                         },
                         onBubbleLongPress = {
                             switchDisplayMode(OverlayDisplayMode.MENU)
@@ -754,16 +690,8 @@ class EqhoOverlayService : Service(),
                             launchMainActivity(initialTab = "dictate", openUpgrade = true)
                         },
                         onHideBubble = {
-                            if (voiceNoteWaiting) {
-                                preferencesStore.updateSettings {
-                                    it.copy(voiceNotesHiddenUntilMs = System.currentTimeMillis())
-                                }
-                                switchDisplayMode(OverlayDisplayMode.BUBBLE)
-                                setVoiceNoteWaiting(false)
-                            } else {
-                                preferencesStore.updateSettings { it.copy(floatingPillEnabled = false) }
-                                stopSelf()
-                            }
+                            preferencesStore.updateSettings { it.copy(floatingPillEnabled = false) }
+                            stopSelf()
                         },
                         onDismissMenu = {
                             switchDisplayMode(OverlayDisplayMode.BUBBLE)
@@ -1178,7 +1106,7 @@ class EqhoOverlayService : Service(),
         val bottomSafePx = (96f * density).toInt()
 
         val maxX = (metrics.widthPixels - bubbleWindowPx).coerceAtLeast(0)
-        if (!voiceNoteWaitingFlow.value) bubbleUserMoved = true
+        bubbleUserMoved = true
         bubbleX = (bubbleX + dxPx).coerceIn(0, maxX)
         bubbleY = OverlaySnapMath.clampVerticalY(
             y = bubbleY + dyPx,

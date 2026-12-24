@@ -6,6 +6,7 @@ import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.provider.DocumentsContract
 import android.provider.DocumentsContract.Document
+import xyz.damt.eqho.accessibility.isNearMinute
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.data.TranscribedFileStore
 import java.io.File
@@ -14,6 +15,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
+import kotlin.math.abs
 
 internal const val WHATSAPP_PACKAGE = "com.whatsapp"
 
@@ -27,17 +29,6 @@ internal fun newestWeekFolders(names: List<String>): List<String> =
 internal fun isVoiceNoteName(name: String): Boolean =
     name.startsWith("PTT-", ignoreCase = true) && name.endsWith(".opus", ignoreCase = true)
 
-/** A voice note worth a button: fresh, not written down yet, and not put off with "Not now". */
-internal fun isWaiting(
-    receivedMs: Long,
-    name: String,
-    transcribedNames: Set<String>,
-    hiddenUntilMs: Long,
-    nowMs: Long
-): Boolean = nowMs - receivedMs < WAITING_FOR_MS && receivedMs > hiddenUntilMs && name !in transcribedNames
-
-private const val WAITING_FOR_MS = 24 * 60 * 60 * 1000L
-
 /** "Today, 14:32", "Yesterday, 09:10" or "Dec 18, 20:14". */
 internal fun voiceNoteTime(receivedMs: Long, nowMs: Long, use24Hours: Boolean, zone: ZoneId = ZoneId.systemDefault()): String {
     val received = Instant.ofEpochMilli(receivedMs).atZone(zone)
@@ -49,6 +40,13 @@ internal fun voiceNoteTime(receivedMs: Long, nowMs: Long, use24Hours: Boolean, z
     }
     return "$day, ${received.format(DateTimeFormatter.ofPattern(if (use24Hours) "HH:mm" else "h:mm a", Locale.US))}"
 }
+
+internal fun minuteOfDayOf(timeMs: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
+    Instant.ofEpochMilli(timeMs).atZone(zone).let { it.hour * 60 + it.minute }
+
+/** The chat shows whole seconds, rounded up or down. */
+internal fun isSameLength(durationSeconds: Double?, shownSeconds: Int): Boolean =
+    durationSeconds != null && abs(durationSeconds - shownSeconds) <= 1.0
 
 internal fun transcribedFiles(context: Context) =
     TranscribedFileStore(File(context.filesDir, TranscribedFileStore.FILE_NAME))
@@ -85,28 +83,33 @@ internal object VoiceNotesFolder {
         context.contentResolver.persistedUriPermissions.firstOrNull { it.isReadPermission && isRightFolder(it.uri) }?.uri
 
     /** The newest voice notes, newest first. Empty when the folder is gone or access was taken back. */
-    fun newest(context: Context, limit: Int): List<VoiceNoteFile> {
-        val tree = connectedFolder(context) ?: return emptyList()
+    fun newest(context: Context, limit: Int): List<VoiceNoteFile> =
+        runCatching { byWeek(context).flatten().take(limit).toList() }.getOrDefault(emptyList())
+
+    /**
+     * The file behind a voice note in the chat: it came at that time and is that long. Null when none
+     * fits, for example because it was downloaded much later than it was sent.
+     */
+    fun find(context: Context, lengthSeconds: Int?, minuteOfDay: Int?): VoiceNoteFile? {
+        if (lengthSeconds == null || minuteOfDay == null) return null
         return runCatching {
-            val weeks = children(context, tree, DocumentsContract.getTreeDocumentId(tree))
-            val byName = weeks.associateBy { it.name }
-            val notes = mutableListOf<Child>()
-            for (week in newestWeekFolders(weeks.map { it.name })) {
-                notes += children(context, tree, byName.getValue(week).id).filter { isVoiceNoteName(it.name) }
-                if (notes.size >= limit) break
+            byWeek(context).flatten().firstOrNull {
+                isNearMinute(minuteOfDayOf(it.receivedMs), minuteOfDay) &&
+                    isSameLength(durationSeconds(context, it.uri), lengthSeconds)
             }
-            notes.sortedByDescending { it.modifiedMs }.take(limit).map {
-                VoiceNoteFile(DocumentsContract.buildDocumentUriUsingTree(tree, it.id), it.name, it.modifiedMs)
-            }
-        }.getOrDefault(emptyList())
+        }.getOrNull()
     }
 
-    fun waiting(context: Context, hiddenUntilMs: Long): List<VoiceNoteFile> {
-        val newest = newest(context, limit = 8)
-        if (newest.isEmpty()) return emptyList()
-        val transcribed = transcribedFiles(context).readAll().mapTo(mutableSetOf()) { it.fileName }
-        val now = System.currentTimeMillis()
-        return newest.filter { isWaiting(it.receivedMs, it.name, transcribed, hiddenUntilMs, now) }
+    /** One list per week, newest first. A week's folder is only opened when it is needed. */
+    private fun byWeek(context: Context): Sequence<List<VoiceNoteFile>> {
+        val tree = connectedFolder(context) ?: return emptySequence()
+        val weeks = children(context, tree, DocumentsContract.getTreeDocumentId(tree)).associateBy { it.name }
+        return newestWeekFolders(weeks.keys.toList()).asSequence().map { week ->
+            children(context, tree, weeks.getValue(week).id)
+                .filter { isVoiceNoteName(it.name) }
+                .sortedByDescending { it.modifiedMs }
+                .map { VoiceNoteFile(DocumentsContract.buildDocumentUriUsingTree(tree, it.id), it.name, it.modifiedMs) }
+        }
     }
 
     fun durationSeconds(context: Context, uri: Uri): Double? = runCatching {

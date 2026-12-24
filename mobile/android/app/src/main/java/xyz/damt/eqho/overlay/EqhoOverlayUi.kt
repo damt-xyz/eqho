@@ -51,8 +51,6 @@ import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Job
@@ -69,7 +67,6 @@ import xyz.damt.eqho.ui.EqhoCancelIcon
 import xyz.damt.eqho.ui.EqhoCheckIcon
 import xyz.damt.eqho.ui.EqhoCopyIcon
 import xyz.damt.eqho.ui.EqhoHaptics
-import xyz.damt.eqho.ui.EqhoWaveformIcon
 import java.nio.ByteBuffer
 import kotlin.math.hypot
 import kotlin.math.roundToInt
@@ -83,7 +80,6 @@ fun EqhoOverlayUi(
     lastResultText: String,
     lastInsertWasDirect: Boolean = false,
     isAutoInsertConnected: Boolean = false,
-    voiceNoteWaiting: Boolean = false,
     onBubbleTap: () -> Unit,
     onBubbleLongPress: () -> Unit,
     onBubbleDragBy: (dxPx: Int, dyPx: Int) -> Unit,
@@ -106,7 +102,6 @@ fun EqhoOverlayUi(
 
     when {
         displayMode == OverlayDisplayMode.BUBBLE -> FloatingEqhoTile(
-            voiceNoteWaiting = voiceNoteWaiting,
             hapticsEnabled = settings.hapticsEnabled,
             onTap = onBubbleTap,
             onLongPress = onBubbleLongPress,
@@ -115,7 +110,6 @@ fun EqhoOverlayUi(
         )
 
         displayMode == OverlayDisplayMode.MENU -> FloatingBubbleMenu(
-            voiceNoteWaiting = voiceNoteWaiting,
             onDictateNow = onBubbleTap,
             onOpenEqho = onOpenEqho,
             onHideBubble = onHideBubble,
@@ -254,7 +248,6 @@ private fun Modifier.floatingDragTapGesture(
  */
 @Composable
 private fun FloatingEqhoTile(
-    voiceNoteWaiting: Boolean,
     hapticsEnabled: Boolean,
     onTap: () -> Unit,
     onLongPress: () -> Unit,
@@ -285,25 +278,16 @@ private fun FloatingEqhoTile(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
-            if (voiceNoteWaiting) {
-                EqhoWaveformIcon(
-                    tint = colors.accentLine,
-                    modifier = Modifier.size(28.dp).semantics { contentDescription = "Read voice notes with Eqho" },
-                    size = 28.dp
-                )
-            } else {
-                EqhoBrandMark(
-                    modifier = Modifier.size(29.dp),
-                    contentDescription = "Dictate with Eqho"
-                )
-            }
+            EqhoBrandMark(
+                modifier = Modifier.size(29.dp),
+                contentDescription = "Dictate with Eqho"
+            )
         }
     }
 }
 
 @Composable
 private fun FloatingBubbleMenu(
-    voiceNoteWaiting: Boolean,
     onDictateNow: () -> Unit,
     onOpenEqho: () -> Unit,
     onHideBubble: () -> Unit,
@@ -354,9 +338,9 @@ private fun FloatingBubbleMenu(
             HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
             Spacer(modifier = Modifier.height(3.dp))
 
-            MenuActionItem(label = if (voiceNoteWaiting) "Transcribe" else "Dictate", textColor = colors.accentLine, onClick = onDictateNow)
+            MenuActionItem(label = "Dictate", textColor = colors.accentLine, onClick = onDictateNow)
             MenuActionItem(label = "Open Eqho", textColor = colors.text, onClick = onOpenEqho)
-            MenuActionItem(label = if (voiceNoteWaiting) "Not now" else "Hide", textColor = colors.textMuted, onClick = onHideBubble)
+            MenuActionItem(label = "Hide", textColor = colors.textMuted, onClick = onHideBubble)
         }
     }
 }
