@@ -18,7 +18,7 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     TME_LEAVE, TRACKMOUSEEVENT, TrackMouseEvent,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
-    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_NOTOPMOST, HWND_TOPMOST,
+    CreateWindowExW, DefWindowProcW, DestroyWindow, DispatchMessageW, GetMessageW, HWND_TOPMOST,
     IDC_ARROW, IDC_HAND, KillTimer, LoadCursorW, MA_NOACTIVATE, MSG, PostMessageW,
     PostQuitMessage, RegisterClassExW, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOMOVE,
     SWP_NOSIZE, SetCursor, SetTimer, SetWindowPos, ShowWindow, TranslateMessage, UnregisterClassW,
@@ -196,12 +196,8 @@ fn show(hwnd: HWND) {
     // SAFETY: `hwnd` is a window of this thread. It is shown on top without taking the focus.
     unsafe {
         let _ = ShowWindow(hwnd, SW_SHOWNOACTIVATE);
-        // A window that is "topmost" already keeps its place among such windows. Taking that away
-        // first puts it above a chat that is always on top as well.
-        for place in [HWND_NOTOPMOST, HWND_TOPMOST] {
-            let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
-            let _ = SetWindowPos(hwnd, Some(place), 0, 0, 0, 0, flags);
-        }
+        let flags = SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE;
+        let _ = SetWindowPos(hwnd, Some(HWND_TOPMOST), 0, 0, 0, 0, flags);
     }
 }
 
@@ -342,7 +338,6 @@ impl State {
             (Some(old), NoteCard::Writing) => old.since,
             _ => Instant::now(),
         };
-        let was_shown = self.card.is_some();
         let animated = content.kind() == NoteCardKind::Working;
         self.card = Some(Card {
             bubble,
@@ -358,9 +353,7 @@ impl State {
             since,
         });
         self.draw_card();
-        if !was_shown {
-            show(self.card_hwnd);
-        }
+        show(self.card_hwnd);
         // SAFETY: the timer belongs to the card window, which lives as long as this thread.
         unsafe {
             if animated {
@@ -692,7 +685,14 @@ unsafe extern "system" fn window_proc(
             with_state(|s| s.scroll(f32::from((wparam.0 >> 16) as i16) / 120.0));
         }
         WM_TIMER => {
-            with_state(State::draw_card);
+            // Pressing play brings the chat to the front. When it is a window that is always on
+            // top, it would cover the card.
+            with_state(|s| {
+                if s.card.is_some() {
+                    show(hwnd);
+                    s.draw_card();
+                }
+            });
         }
         WM_LBUTTONDOWN => {
             // Report it after the state is free, as the answer can be the next command.

@@ -4,7 +4,9 @@
 //! Only the names and positions of buttons are read, never the messages around them.
 
 use std::cell::Cell;
+use std::time::{Duration, Instant};
 
+use eqho_platform::{FocusTracker, WindowHandle};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, CoCreateInstance};
 use windows::Win32::System::Variant::VARIANT;
@@ -17,6 +19,7 @@ use windows::Win32::UI::Accessibility::{
 };
 
 use crate::com::ComGuard;
+use crate::focus::WinFocusTracker;
 use crate::voice_labels::{is_play_voice_note, message_around};
 
 /// A voice note that is visible in another app. All positions are screen pixels.
@@ -33,6 +36,8 @@ pub struct VoiceNote {
     pub view: RECT,
     /// The app's own buttons beside the message.
     pub others: Vec<RECT>,
+    /// The window it was found in.
+    window: WindowHandle,
     element: IUIAutomationElement,
 }
 
@@ -51,12 +56,32 @@ impl VoiceNote {
     /// Press the play button without moving the mouse or changing the active window. While the
     /// note plays, the same button pauses it.
     pub fn press(&self) -> windows::core::Result<()> {
+        let front = WinFocusTracker.get_foreground_window();
         // SAFETY: `element` is a valid UI Automation element. If its app has removed it by now,
         // the calls return an error.
         unsafe {
             self.element
                 .GetCurrentPatternAs::<IUIAutomationInvokePattern>(UIA_InvokePatternId)?
-                .Invoke()
+                .Invoke()?;
+        }
+        self.keep_in_front(front);
+        Ok(())
+    }
+
+    /// Browsers come to the front when one of their buttons is pressed, even when the user works
+    /// in another app by now. Bring that app back, or the next keys would go into the chat.
+    fn keep_in_front(&self, front: WindowHandle) {
+        if !front.is_valid() || front == self.window {
+            return;
+        }
+        let end = Instant::now() + Duration::from_millis(500);
+        while Instant::now() < end {
+            let now = WinFocusTracker.get_foreground_window();
+            // Only the chat is sent back, the user can go anywhere else.
+            if now == self.window {
+                WinFocusTracker.restore_foreground_window(front);
+            }
+            std::thread::sleep(Duration::from_millis(5));
         }
     }
 
@@ -168,7 +193,7 @@ impl VoiceNoteFinder {
                         note.move_by(rect.left - k.play_button.left, rect.top - k.play_button.top);
                         note
                     }
-                    None => self.around(element, rect),
+                    None => self.around(window, element, rect),
                 };
                 notes.push(note);
             }
@@ -187,7 +212,12 @@ impl VoiceNoteFinder {
     }
 
     /// Work out which message a play button belongs to from the boxes around it.
-    fn around(&self, element: IUIAutomationElement, play_button: RECT) -> VoiceNote {
+    fn around(
+        &self,
+        window: HWND,
+        element: IUIAutomationElement,
+        play_button: RECT,
+    ) -> VoiceNote {
         let mut boxes = Vec::new();
         let mut current = element.clone();
         // SAFETY: walks up from a valid element on the thread that created the interfaces.
@@ -218,6 +248,7 @@ impl VoiceNoteFinder {
             row,
             view,
             others: Vec::new(),
+            window: WindowHandle(window.0 as usize),
             element,
         }
     }
