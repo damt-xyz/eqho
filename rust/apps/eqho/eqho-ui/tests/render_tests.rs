@@ -1099,9 +1099,15 @@ fn onboarding_pages_render_in_both_themes_and_sizes() {
     shot("ob0_how_small_window_dark", 600, 420, true);
 
     win.set_onboarding_step(1);
-    win.set_onboarding_mic_level(0.7);
     win.set_onboarding_mic_status("2 microphones found".into());
+    // A second of speech: the line shows it and the page says that the microphone works.
+    for height in [0.0, 0.7, 0.9, 0.4, 0.8, 0.1, 0.0, 0.6, 1.0, 0.7, 0.3, 0.5, 0.9, 0.2, 0.0, 0.8] {
+        win.set_onboarding_mic_wave(height);
+        std::thread::sleep(std::time::Duration::from_millis(55));
+        slint::platform::update_timers_and_animations();
+    }
     shot("ob1_mic_dark", 940, 600, true);
+    win.set_onboarding_mic_wave(0.0);
     win.set_onboarding_mic_error("Windows is blocking the microphone. Turn on microphone access for desktop apps.".into());
     shot("ob1_mic_blocked_light", 940, 600, false);
     win.set_onboarding_mic_error("".into());

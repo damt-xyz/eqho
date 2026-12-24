@@ -361,7 +361,7 @@ export component DashboardWindow inherits Window {
     // Pre-rendered frames of the floating pill for the first page, and a still for reduced motion.
     in property <[image]> onboarding-pill-frames;
     in property <float> onboarding-demo-still-ms: -1;
-    in-out property <float> onboarding-mic-level: 0.0;
+    in-out property <float> onboarding-mic-wave: 0.0;
     in-out property <int> onboarding-demo-scene: 0;
     in property <bool> onboarding-model-downloading: false;
     in-out property <string> onboarding-mic-error: "";
@@ -411,7 +411,7 @@ export component DashboardWindow inherits Window {
         mic-names: root.mic-names;
         mic-index <=> root.mic-index;
         mic-status <=> root.onboarding-mic-status;
-        mic-level <=> root.onboarding-mic-level;
+        mic-wave: root.onboarding-mic-wave;
         mic-error <=> root.onboarding-mic-error;
         model-options: root.onboarding-model-options;
         model-cached <=> root.onboarding-model-cached;
@@ -696,6 +696,7 @@ export component DashboardWindow inherits Window {
         viewport-height: root.height;
         card-x: self.x;
         card-y: self.y;
+        example-numbers: !root.activity-total.enough;
         next-clicked => { root.tour-next(); }
         back-clicked => { root.tour-back(); }
         step-picked(i) => { root.tour-go(i); }

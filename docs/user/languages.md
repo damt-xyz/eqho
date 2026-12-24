@@ -10,6 +10,6 @@ Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Finnish, French, Ger
 
 ## Model language coverage
 
-- **You choose a language, not a model.** Each language offers **Light** (fast and small), **High quality** (most accurate), or both. Eqho picks the right model for your computer behind each choice.
+- **You choose a language, not a model.** Each language offers one or two of these: **Light** (fast and small), **Balanced** (fast, but a bigger download that covers many languages at once) and **High quality** (most accurate). Eqho picks the right model for your computer behind each choice.
 - **The same names everywhere.** Downloaded models and History show the language and the choice, for example "German, Light". The (i) button next to a downloaded model shows the open-source model behind it.
 - **Clean up speech:** Works in all 32 languages, with its own list of filler sounds and repeated words for each one.

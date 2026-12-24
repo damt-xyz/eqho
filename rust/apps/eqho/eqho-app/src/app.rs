@@ -28,7 +28,7 @@ use eqho_core::settings::{
     supported_language_name,
 };
 use eqho_core::share::{CHATGPT_URL, ShareTarget, email_link, normalize_target_format};
-use eqho_core::vad::level_meter;
+use eqho_core::vad::MicWave;
 use eqho_engine::wav_source::AUDIO_EXTENSIONS;
 use eqho_engine::{
     DictationCoordinator, DictationSessionStats, UiEventSink,
@@ -1636,24 +1636,16 @@ impl AppController {
             return;
         }
 
+        let wave = Mutex::new(MicWave::default());
         let res = self.platform.start_capture(
             dev_idx,
             Box::new(move |block| {
-                let mut sum_sq = 0.0_f32;
-                for &s in block {
-                    sum_sq += s * s;
-                }
-                let rms = if block.is_empty() {
-                    0.0
-                } else {
-                    (sum_sq / block.len() as f32).sqrt()
-                };
-                let level = level_meter(rms);
+                let height = wave.lock().unwrap_or_else(|e| e.into_inner()).next(block);
                 if let Some(ref dash_weak) = dash_weak_opt {
                     let weak = dash_weak.clone();
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(dash) = weak.upgrade() {
-                            dash.set_onboarding_mic_level(level);
+                            dash.set_onboarding_mic_wave(height);
                         }
                     });
                 }
@@ -3711,7 +3703,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let is_cached = cached.contains(&key.as_str());
                 let title = eqho_ui::transcribe_quality_options(lang_code, use_gpu)
                     .get(idx.max(0) as usize)
-                    .map(|o| o.quality.title())
+                    .map(|o| o.title())
                     .unwrap_or("High quality");
                 (lang_code, use_gpu, key, is_cached, cached, title)
             };

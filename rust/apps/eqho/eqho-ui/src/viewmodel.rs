@@ -686,7 +686,7 @@ pub fn hardware_summary_for_specs(specs: HardwareSpecs, gpu_name: Option<&str>) 
             )
         }
         HardwareTier::CpuLight => format!(
-            "Detected: {} CPU threads{ram_str}. Light models work best here.",
+            "Detected: {} CPU threads{ram_str}. Smaller models work best here.",
             specs.cpu_threads
         ),
     }
@@ -1515,7 +1515,7 @@ pub fn build_transcribe_model_options_for_language(
     transcribe_quality_options(lang_code, use_gpu)
         .into_iter()
         .map(|opt| {
-            let title = opt.quality.title();
+            let title = opt.title();
             if cached_keys.contains(&opt.model_key) {
                 title.to_owned()
             } else {
@@ -1591,7 +1591,7 @@ pub fn transcribe_language_hint_for_quality(
     let size = model_size_label(opt.size_mb);
     format!(
         "{} ({size}) isn't downloaded yet. Pick it from the Quality menu or Language tab to download.",
-        opt.quality.title()
+        opt.title()
     )
 }
 
@@ -1721,7 +1721,7 @@ pub fn build_onboarding_model_options_for_specs(
             let hw_warn = speech_model_suitability_warning(info.key, lang, specs, use_gpu);
             Some(OnboardingModelOption {
                 key: info.key.into(),
-                name: opt.quality.title().into(),
+                name: opt.title().into(),
                 size_label: model_size_label(info.size_mb).into(),
                 tagline: match (opt.quality, opt.description) {
                     (crate::language_tab::DictationQuality::High, _) if use_gpu => {
@@ -1742,6 +1742,7 @@ pub fn build_onboarding_model_options_for_specs(
                 is_selected: info.key == active_key,
                 is_cached: cached_keys.contains(&info.key),
                 hardware_warning: hw_warn.into(),
+                info: opt.size_info(use_gpu).into(),
             })
         })
         .collect()
@@ -2749,9 +2750,9 @@ mod tests {
 
     #[test]
     fn history_friendly_model_names_filter_and_model_grouping_work() {
-        assert_eq!(history_model_display_name("large-v3-turbo-q5", "de"), "German, Light");
+        assert_eq!(history_model_display_name("large-v3-turbo-q5", "de"), "German, Balanced");
         assert_eq!(history_model_display_name("parakeet-tdt-v2", "en"), "English, High quality");
-        assert_eq!(history_model_display_name("parakeet-tdt-v3", "nl"), "Dutch, Light");
+        assert_eq!(history_model_display_name("parakeet-tdt-v3", "nl"), "Dutch, Balanced");
         assert_eq!(history_model_display_name("distil-large-v3", "en"), "English");
 
         let entries = vec![
@@ -2786,11 +2787,11 @@ mod tests {
         assert_eq!(build_transcribe_rows(&entries, "interview", false).len(), 1);
         assert_eq!(build_transcribe_rows(&entries, "nonexistent", false).len(), 0);
         let rows = build_history_rows(&entries);
-        assert_eq!(rows[0].meta_text.as_str(), "German, Light");
+        assert_eq!(rows[0].meta_text.as_str(), "German, Balanced");
         assert_eq!(rows[1].meta_text.as_str(), "English, High quality");
 
         let opts = build_history_model_filter_options(&entries);
-        assert_eq!(opts, vec!["All models", "English, High quality", "German, Light"]);
+        assert_eq!(opts, vec!["All models", "English, High quality", "German, Balanced"]);
 
         let only_turbo = filter_history_entries_with_model(
             &entries,
@@ -2843,7 +2844,7 @@ mod tests {
         assert_eq!(fmt_cnt, "Formatting");
         assert!(fmt_sum.contains("Punctuation"));
 
-        // Audio Quality dropdown uses clean Light / High quality tiers (no raw model names).
+        // Audio Quality dropdown uses the public names (no raw model names).
         let en_opts =
             build_transcribe_model_options_for_language("en", true, &["medium.en"]);
         assert_eq!(en_opts, vec!["Light (Download)", "High quality"]);
@@ -2862,6 +2863,6 @@ mod tests {
 
         let auto_opts =
             build_transcribe_model_options_for_language("auto", true, &["large-v3-turbo-q5"]);
-        assert_eq!(auto_opts, vec!["Light", "High quality (Download)"]);
+        assert_eq!(auto_opts, vec!["Balanced", "High quality (Download)"]);
     }
 }

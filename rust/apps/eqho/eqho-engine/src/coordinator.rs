@@ -2157,7 +2157,7 @@ impl CoordinatorInner {
                 return;
             }
             let msg = format!(
-                "Your last dictation took {elapsed_s:.1} s to write. The Light model in the Language tab is faster on this PC."
+                "Your last dictation took {elapsed_s:.1} s to write. The Language tab has a faster model for this PC."
             );
             s.slow_hint_shown_for = s.model_size.clone();
             let _ = s.save_to_path(&self.settings_path);
@@ -3252,7 +3252,7 @@ mod tests {
             let notes = ui.notifications.lock().unwrap();
             assert_eq!(notes.len(), 1);
             assert!(notes[0].contains("8.2 s"));
-            assert!(notes[0].contains("Light model in the Language tab"));
+            assert!(notes[0].contains("Language tab has a faster model"));
         }
 
         // Second slow utterance for same model: does NOT spam.

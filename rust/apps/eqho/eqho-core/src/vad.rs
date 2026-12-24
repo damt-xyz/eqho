@@ -773,6 +773,51 @@ pub fn level_meter(rms: f32) -> f32 {
     (rms / 0.012).powf(0.6).min(1.0)
 }
 
+/// Heights for a picture of the voice. `level_meter` is at its end for any normal voice, which
+/// would draw a solid block, so this one shows how far a sound is above the quietest moment of
+/// the last 2 seconds. Speech always has short gaps, a fan has none and stays flat.
+#[derive(Debug)]
+pub struct MicWave {
+    recent_db: VecDeque<f32>,
+    loudest_db: f32,
+}
+
+impl Default for MicWave {
+    fn default() -> Self {
+        Self {
+            recent_db: VecDeque::with_capacity(Self::BLOCKS),
+            loudest_db: Self::MIN_LOUD_DB,
+        }
+    }
+}
+
+impl MicWave {
+    /// 2 seconds of 50 ms blocks.
+    const BLOCKS: usize = 40;
+    /// Quieter sounds than this never fill the picture.
+    const MIN_LOUD_DB: f32 = -32.0;
+
+    /// The height, 0 to 1, of the next 50 ms of sound.
+    pub fn next(&mut self, block: &[f32]) -> f32 {
+        let len = block.len().max(1) as f32;
+        let mean = block.iter().sum::<f32>() / len;
+        // Some microphones sit at the end of the scale for seconds after they are opened.
+        if block.is_empty() || !mean.is_finite() || mean.abs() >= 0.25 {
+            return 0.0;
+        }
+        let power = block.iter().map(|s| (s - mean) * (s - mean)).sum::<f32>() / len;
+        let db = 20.0 * power.sqrt().clamp(0.0003, 1.0).log10();
+        if self.recent_db.len() == Self::BLOCKS {
+            self.recent_db.pop_front();
+        }
+        self.recent_db.push_back(db);
+        let floor = self.recent_db.iter().copied().fold(f32::INFINITY, f32::min);
+        self.loudest_db = (self.loudest_db - 0.15).max(db).max(Self::MIN_LOUD_DB);
+        let top = self.loudest_db.max(floor + 24.0);
+        ((db - floor - 3.5) / (top - floor - 3.5)).clamp(0.0, 1.0).powf(1.5)
+    }
+}
+
 /// Signed peak-preserving downsample: per bin, the sample with the largest
 /// magnitude.
 pub fn downsample_wave(block: &[f32], points: usize) -> Vec<f32> {
@@ -1325,5 +1370,34 @@ mod tests {
         assert!(speech_loud > 0.65, "speech should spike pill, got {speech_loud}");
         let (after_loud, _) = env.process(&room_noise);
         assert!(after_loud < 0.05, "pause after speech should drop back to 0, got {after_loud}");
+    }
+
+    #[test]
+    fn mic_wave_shows_words_and_ignores_steady_noise() {
+        let tone = |amp: f32| sine_wave(300.0, amp, WAVE_BLOCK_SAMPLES);
+        // A loud fan alone stays flat, however loud it is.
+        let mut wave = MicWave::default();
+        assert!((0..100).all(|_| wave.next(&tone(0.3)) < 0.01));
+
+        // Words in a quiet room stand out, loud ones more than soft ones, gaps are flat.
+        let mut wave = MicWave::default();
+        for _ in 0..10 {
+            wave.next(&tone(0.001));
+        }
+        let loud = wave.next(&tone(0.2));
+        let soft = wave.next(&tone(0.03));
+        let gap = wave.next(&tone(0.001));
+        assert!(loud > 0.95 && soft > 0.25 && soft < 0.8 && gap < 0.01, "{loud} {soft} {gap}");
+        // A quiet voice on its own is easy to see too.
+        let mut wave = MicWave::default();
+        wave.next(&tone(0.001));
+        assert!(wave.next(&tone(0.015)) > 0.5);
+
+        // The hum at the end of the scale after opening is no sound and changes nothing.
+        let mut wave = MicWave::default();
+        assert!((0..50).all(|_| wave.next(&[1.0; WAVE_BLOCK_SAMPLES]) == 0.0));
+        assert!((0..50).all(|_| wave.next(&tone(0.3)) < 0.01));
+        assert_eq!(wave.next(&[]), 0.0);
+        assert_eq!(wave.next(&[f32::NAN; WAVE_BLOCK_SAMPLES]), 0.0);
     }
 }

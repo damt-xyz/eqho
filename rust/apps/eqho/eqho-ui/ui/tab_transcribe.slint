@@ -298,7 +298,7 @@ export component TranscribeTab inherits Rectangle {
                         }
                     }
 
-                    // Clean Language (Auto-detect / 32 langs) + Quality (Light / High quality) controls
+                    // Clean Language (Auto-detect / 32 langs) + Quality controls
                     HorizontalLayout {
                         spacing: 10px * Theme.scale;
                         alignment: space-between;
@@ -319,7 +319,7 @@ export component TranscribeTab inherits Rectangle {
                                 model: root.model-options;
                                 current-index <=> root.model-index;
                                 window-height: root.window-height;
-                                accessible-name: "Model quality (Light or High quality)";
+                                accessible-name: "Model quality";
                                 selected(i) => { root.model-selected(i); }
                             }
                         }

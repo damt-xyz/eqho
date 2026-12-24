@@ -176,7 +176,31 @@ export component ActivitySection inherits Rectangle {
     in property <string> hotkey-display: "";
     in-out property <int> period-index: 0;
 
-    property <ActivityFigures> shown: root.period-index == 0 ? root.week : root.total;
+    // While the guide explains this section and there is hardly anything to show yet.
+    property <bool> example: Tour.highlights("activity") && !root.total.enough;
+    property <bool> has-numbers: root.total.has_data || root.example;
+    property <ActivityFigures> example-week: {
+        saved: "1 h 24 min", words: "6,240",
+        words_note: "in 86 dictations and 2 files",
+        audio: "48 min", audio_note: "9 min from files",
+    };
+    property <ActivityFigures> example-total: {
+        saved: "11 h 05 min", words: "48,900",
+        words_note: "in 640 dictations and 14 files",
+        audio: "6 h 10 min", audio_note: "1 h 20 min from files",
+    };
+    property <[ActivityDayItem]> example-days: [
+        { label: "Fri", fraction: 0.55, tooltip: "Example" },
+        { label: "Sat", fraction: 0.15, tooltip: "Example" },
+        { label: "Sun", fraction: 0.0, tooltip: "Example" },
+        { label: "Mon", fraction: 0.8, tooltip: "Example" },
+        { label: "Tue", fraction: 1.0, tooltip: "Example" },
+        { label: "Wed", fraction: 0.65, tooltip: "Example" },
+        { label: "Thu", fraction: 0.4, is_today: true, tooltip: "Example" },
+    ];
+    property <ActivityFigures> shown: root.example
+        ? (root.period-index == 0 ? root.example-week : root.example-total)
+        : (root.period-index == 0 ? root.week : root.total);
     property <bool> wide: root.width >= 720px;
 
     background: Theme.surface;
@@ -212,21 +236,37 @@ export component ActivitySection inherits Rectangle {
                     color: Theme.text-muted;
                     vertical-alignment: center;
                 }
+                if root.example : VerticalLayout {
+                    padding-left: 4px * Theme.scale;
+                    alignment: center;
+                    Rectangle {
+                        width: example-text.preferred-width + 14px * Theme.scale;
+                        height: 20px * Theme.scale;
+                        border-radius: 6px * Theme.scale;
+                        background: Theme.dark ? #2E2E37 : #E2E4E9;
+                        example-text := Text {
+                            text: "Example numbers";
+                            font-size: Theme.font-size-xs;
+                            font-weight: 600;
+                            color: Theme.text;
+                        }
+                    }
+                }
             }
 
             HorizontalLayout {
                 spacing: 2px * Theme.scale;
-                if root.total.has_data : PeriodButton {
+                if root.has-numbers : PeriodButton {
                     text: "7 days";
                     selected: root.period-index == 0;
                     clicked => { root.period-index = 0; }
                 }
-                if root.total.has_data : PeriodButton {
+                if root.has-numbers : PeriodButton {
                     text: "All time";
                     selected: root.period-index == 1;
                     clicked => { root.period-index = 1; }
                 }
-                if !root.total.has_data : Rectangle {
+                if !root.has-numbers : Rectangle {
                     width: 1px;
                     height: 22px * Theme.scale;
                 }
@@ -238,7 +278,7 @@ export component ActivitySection inherits Rectangle {
             background: Theme.border-subtle;
         }
 
-        if root.total.has_data : HorizontalLayout {
+        if root.has-numbers : HorizontalLayout {
             padding-left: Theme.space-12;
             padding-right: Theme.space-12;
             padding-top: 9px * Theme.scale;
@@ -266,11 +306,11 @@ export component ActivitySection inherits Rectangle {
             if root.wide : Rectangle { width: 1px; background: Theme.border-subtle; }
             if root.wide : WeekBars {
                 horizontal-stretch: 0;
-                days: root.days;
+                days: root.example ? root.example-days : root.days;
             }
         }
 
-        if !root.total.has_data : HorizontalLayout {
+        if !root.has-numbers : HorizontalLayout {
             padding: Theme.space-12;
             Text {
                 horizontal-stretch: 1;

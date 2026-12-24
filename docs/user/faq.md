@@ -6,7 +6,7 @@
 
 **Does it work on AMD or Intel graphics, or without a graphics card?** Yes. `whisper.cpp` with Vulkan accelerates NVIDIA, AMD Radeon, and Intel Arc graphics without extra downloads such as the CUDA Toolkit; Macs use Metal. On PCs with integrated graphics or no dedicated GPU, Eqho recommends fast local ONNX CPU models that need no graphics card or compact Whisper models.
 
-**How do I turn a voice note into text?** On Windows, open the chat in Chrome or Edge and click the small Eqho button beside the note. It takes as long as the note plays, and nobody hears it. Anywhere else, save it from WhatsApp, Telegram or Signal, then drop the file on the Eqho window. You can also right-click it: **Transcribe with Eqho** in the Windows installer version (on Windows 11 under **Show more options**), or **Open with** and then Eqho in the Store version, on macOS and on Linux.
+**How do I turn a voice note into text?** On Windows, open the chat in Chrome, Edge or Firefox and click the small Eqho button beside the note. It takes as long as the note plays, and nobody hears it. Anywhere else, save it from WhatsApp, Telegram or Signal, then drop the file on the Eqho window. You can also right-click it: **Transcribe with Eqho** in the Windows installer version (on Windows 11 under **Show more options**), or **Open with** and then Eqho in the Store version, on macOS and on Linux.
 
 **Does Eqho change what I said?** **Clean up speech** takes out "um", repeated words and spoken corrections such as "Monday, no, Friday". It uses fixed rules, not AI, so it never rephrases a sentence. The original stays in **History**, and you can turn the switch off in the Dictation tab.
 

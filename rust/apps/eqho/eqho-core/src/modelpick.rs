@@ -238,34 +238,34 @@ pub fn speech_model_hardware_warning(
     match model_key {
         "large-v3" => {
             if !use_gpu {
-                "Flagship 32-layer GPU model (2.9 GB): very slow on CPU. A Light model is much faster."
+                "Flagship 32-layer GPU model (2.9 GB): very slow on CPU. A smaller model is much faster."
             } else if specs.gpu_vram_mb < GPU_HIGH_MIN_VRAM_MB {
-                "Needs a 6 GB+ GPU: may run tight on VRAM. A Light model uses 5x less memory."
+                "Needs a 6 GB+ GPU: may run tight on VRAM. A smaller model uses 5x less memory."
             } else {
                 ""
             }
         }
         "medium.en" => {
             if !use_gpu {
-                "Built for 4 GB+ GPUs: expect noticeable lag on CPU. A Light model is much faster."
+                "Built for 4 GB+ GPUs: expect noticeable lag on CPU. A smaller model is much faster."
             } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
-                "Built for 4 GB+ GPUs: may feel tight on VRAM. A Light model uses much less memory."
+                "Built for 4 GB+ GPUs: may feel tight on VRAM. A smaller model uses much less memory."
             } else {
                 ""
             }
         }
         "large-v3-turbo" => {
             if !use_gpu {
-                "Built for 6 GB+ GPUs: expect noticeable lag on CPU. A Light model is much faster."
+                "Built for 6 GB+ GPUs: expect noticeable lag on CPU. A smaller model is much faster."
             } else if specs.gpu_vram_mb < GPU_HIGH_MIN_VRAM_MB {
-                "Built for 6 GB+ GPUs: may feel tight on VRAM. A Light model uses 3x less memory."
+                "Built for 6 GB+ GPUs: may feel tight on VRAM. A smaller model uses 3x less memory."
             } else {
                 ""
             }
         }
         "large-v3-turbo-q5" => {
             if !use_gpu {
-                "Designed for 4 GB+ GPUs: may feel slow on CPU. A Light model is much faster."
+                "Designed for 4 GB+ GPUs: may feel slow on CPU. A smaller model is much faster."
             } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
                 "Designed for 4 GB+ GPUs: may lag on lower-VRAM graphics cards."
             } else {
@@ -278,10 +278,10 @@ pub fn speech_model_hardware_warning(
             "Large Whisper model (1.0 GB): may feel slow on older CPUs."
         }
         "canary-1b-v2" if matches!(tier, HardwareTier::CpuLight) => {
-            "May feel heavy on older CPUs (1.4 GB): pick Light if available."
+            "May feel heavy on older CPUs (1.4 GB): a smaller model is faster."
         }
         "parakeet-tdt-v2" | "parakeet-tdt-v3" if matches!(tier, HardwareTier::CpuLight) => {
-            "May feel heavy on this PC: a Light model uses less memory."
+            "May feel heavy on this PC: a smaller model uses less memory."
         }
         _ => "",
     }

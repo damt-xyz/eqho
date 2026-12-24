@@ -91,6 +91,41 @@ export component ScrollArea inherits Rectangle {
     }
 }
 
+// Inline Phosphor info icon badge that explains something in a tooltip.
+export component InfoHoverBadge inherits Rectangle {
+    in property <string> tooltip;
+
+    width: 18px * Theme.scale;
+    height: 18px * Theme.scale;
+    border-radius: 9px * Theme.scale;
+    background: touch.has-hover ? Theme.surface-hover : transparent;
+    horizontal-stretch: 0;
+    accessible-role: text;
+    accessible-label: root.tooltip;
+
+    PhIcon {
+        glyph: Icons.info;
+        size: 13px;
+        icon-color: touch.has-hover ? Theme.accent-text : Theme.text-muted;
+    }
+
+    touch := TouchArea {
+        mouse-cursor: help;
+        changed has-hover => {
+            if (self.has-hover && root.tooltip != "") {
+                HoverTooltip.text = root.tooltip;
+                HoverTooltip.anchor-x = root.absolute-position.x;
+                HoverTooltip.anchor-y = root.absolute-position.y;
+                HoverTooltip.anchor-w = root.width;
+                HoverTooltip.anchor-h = root.height;
+                HoverTooltip.visible = true;
+            } else if (HoverTooltip.text == root.tooltip) {
+                HoverTooltip.visible = false;
+            }
+        }
+    }
+}
+
 // Uppercase muted section header above cards.
 export component SectionHeader inherits Rectangle {
     in property <string> text;

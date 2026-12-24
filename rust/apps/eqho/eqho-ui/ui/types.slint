@@ -78,6 +78,8 @@ export struct OnboardingModelOption {
     is_selected: bool,
     is_cached: bool,
     hardware_warning: string,
+    // Why the download is bigger and which languages it covers. Empty for small or single-language models.
+    info: string,
 }
 
 export struct LanguageSheetRow {
@@ -108,6 +110,8 @@ export struct QualityCardItem {
     bottom_text: string,
     progress: float,
     indeterminate: bool,
+    // As in `OnboardingModelOption`.
+    info: string,
 }
 
 export struct LanguageNoticeState {
@@ -151,6 +155,8 @@ export struct HeaderStatusState {
 // Ready-to-show numbers for one period of the "Your activity" section.
 export struct ActivityFigures {
     has_data: bool,
+    // Enough to be worth looking at. Until then the guide shows example numbers.
+    enough: bool,
     saved: string,
     words: string,
     words_note: string,

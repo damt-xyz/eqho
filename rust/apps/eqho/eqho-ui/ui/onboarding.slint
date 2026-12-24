@@ -9,7 +9,7 @@
 import { Theme } from "@app-theme/theme.slint";
 import { Button, ButtonKind, Dropdown, LinkButton, ProgressLine, TabList, Toggle } from "@damt-ui/kit.slint";
 import { LanguageSheetRow, OnboardingModelOption } from "types.slint";
-import { EqhoWordmark, ScrollArea, ThemedTextEdit } from "components.slint";
+import { EqhoWordmark, InfoHoverBadge, ScrollArea, ThemedTextEdit } from "components.slint";
 import { LanguageListPanel } from "language_list.slint";
 import { FeatureRow, MockWindow, WelcomeDemo } from "onboarding_demo.slint";
 import { Icons, PhIcon } from "icons.slint";
@@ -61,6 +61,12 @@ component ModelRow inherits Rectangle {
     accessible-checked: root.item.is_selected;
     accessible-action-default => { root.clicked(root.item.key); }
 
+    // Below the content, so the (i) can be hovered.
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(root.item.key); }
+    }
+
     HorizontalLayout {
         padding-left: 12px * Theme.scale;
         padding-right: 12px * Theme.scale;
@@ -70,15 +76,22 @@ component ModelRow inherits Rectangle {
             horizontal-stretch: 0;
             CheckBadge { checked: root.item.is_selected; }
         }
-        Text {
+        HorizontalLayout {
             horizontal-stretch: 1;
-            text: root.item.name;
-            font-size: Theme.font-size-base;
-            font-weight: root.item.is_selected ? 600 : 500;
-            color: Theme.text;
-            vertical-alignment: center;
-            overflow: elide;
-            accessible-role: none;
+            alignment: start;
+            spacing: 4px * Theme.scale;
+            Text {
+                text: root.item.name;
+                font-size: Theme.font-size-base;
+                font-weight: root.item.is_selected ? 600 : 500;
+                color: Theme.text;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            if root.item.info != "" : VerticalLayout {
+                alignment: center;
+                InfoHoverBadge { tooltip: root.item.info; }
+            }
         }
         Text {
             horizontal-stretch: 0;
@@ -88,11 +101,6 @@ component ModelRow inherits Rectangle {
             vertical-alignment: center;
             accessible-role: none;
         }
-    }
-
-    touch := TouchArea {
-        mouse-cursor: pointer;
-        clicked => { root.clicked(root.item.key); }
     }
 }
 
@@ -136,87 +144,184 @@ component DownloadLine inherits VerticalLayout {
     }
 }
 
-// Bars that follow the voice, and one line that says whether it works.
-component MicStage inherits Rectangle {
+// Takes the place of `DownloadLine` when the model is there, and stays on the pages that follow.
+component DownloadedLine inherits HorizontalLayout {
+    spacing: Theme.space-8;
+    VerticalLayout {
+        horizontal-stretch: 0;
+        alignment: center;
+        PhIcon { glyph: Icons.check-circle; size: 15px; icon-color: Theme.success; }
+    }
+    Text {
+        horizontal-stretch: 1;
+        text: "Speech model downloaded";
+        font-size: Theme.font-size-help;
+        font-weight: 500;
+        color: Theme.text;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+// The chosen microphone and the last three seconds of what it hears, newest on the right.
+component MicStage inherits MockWindow {
+    in property <string> device;
     in property <float> level;
     in property <bool> heard;
     in property <bool> problem;
 
+    // Written round and round, so nothing has to be moved. `next` is also the oldest value.
+    property <[float]> heard-levels: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+    property <int> next: 0;
+
+    title: "Microphone";
+
+    Timer {
+        interval: 50ms;
+        running: true;
+        triggered => {
+            root.heard-levels[root.next] = root.problem ? 0 : Math.clamp(root.level, 0, 1);
+            root.next = Math.mod(root.next + 1, 60);
+        }
+    }
+
     VerticalLayout {
-        alignment: center;
-        spacing: Theme.space-24;
+        y: 27px * Theme.scale;
+        height: parent.height - 27px * Theme.scale;
+        padding: 14px * Theme.scale;
+        spacing: 10px * Theme.scale;
 
         HorizontalLayout {
-            height: 132px * Theme.scale;
-            alignment: center;
-            spacing: 6px * Theme.scale;
+            vertical-stretch: 0;
+            spacing: 10px * Theme.scale;
+            VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                Rectangle {
+                    width: 34px * Theme.scale;
+                    height: 34px * Theme.scale;
+                    border-radius: 8px * Theme.scale;
+                    background: Theme.surface-tertiary;
+                    PhIcon { glyph: Icons.mic; size: 18px; }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: root.device;
+                    font-size: Theme.font-size-base;
+                    font-weight: 600;
+                    color: Theme.text;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.problem ? "No sound yet"
+                        : root.heard ? "Your microphone works"
+                        : "Waiting for sound";
+                    font-size: Theme.font-size-help;
+                    color: Theme.text-muted;
+                    overflow: elide;
+                }
+            }
+            if root.heard && !root.problem : VerticalLayout {
+                horizontal-stretch: 0;
+                alignment: center;
+                PhIcon { glyph: Icons.check-circle; size: 18px; icon-color: Theme.success; }
+            }
+        }
+
+        wave := Rectangle {
+            vertical-stretch: 1;
             accessible-role: progress-indicator;
             accessible-label: "Microphone input level";
             accessible-value-minimum: 0;
             accessible-value-maximum: 1;
             accessible-value: root.level;
 
-            for share in [0.14, 0.24, 0.18, 0.36, 0.28, 0.52, 0.42, 0.74, 0.58, 0.92, 0.7, 1.0, 0.76, 0.86, 0.54, 0.66, 0.4, 0.48, 0.26, 0.34, 0.16, 0.22, 0.12] : Rectangle {
-                width: 6px * Theme.scale;
-                Rectangle {
-                    height: (6px + 126px * share * Math.clamp(root.level, 0, 1)) * Theme.scale;
-                    y: (parent.height - self.height) / 2;
-                    border-radius: self.width / 2;
-                    background: root.problem ? Theme.border : root.heard ? Theme.accent-line : Theme.text-subtle;
-                    animate height { duration: 90ms; easing: ease-out; }
-                }
-            }
-        }
-        HorizontalLayout {
-            alignment: center;
-            spacing: Theme.space-8;
-            if root.heard && !root.problem : VerticalLayout {
-                alignment: center;
-                PhIcon { glyph: Icons.check; size: 15px; icon-color: Theme.success; }
-            }
-            Text {
-                text: root.problem ? "No sound yet"
-                    : root.heard ? "Your microphone works"
-                    : "Waiting for sound";
-                font-size: Theme.font-size-base;
-                font-weight: 500;
-                color: root.heard && !root.problem ? Theme.text : Theme.text-muted;
-                vertical-alignment: center;
+            property <length> step: self.width / 60;
+
+            for i in 60 : Rectangle {
+                property <float> value: root.heard-levels[Math.mod(root.next + i, 60)];
+                x: i * wave.step;
+                y: (parent.height - self.height) / 2;
+                width: Math.max(2px, wave.step * 0.5);
+                height: Math.max(self.width, parent.height * 0.9 * self.value);
+                border-radius: self.width / 2;
+                // Quiet moments are gray, the voice is blue, and older sound fades away.
+                background: (self.value > 0.3 ? Theme.accent-line : Theme.text-subtle).transparentize(0.75 * (1 - i / 60));
             }
         }
     }
 }
 
-component FactGroup inherits VerticalLayout {
-    in property <string> title;
-    in property <[string]> facts;
-    in property <string> glyph;
+struct Fact { glyph: string, text: string }
 
-    spacing: Theme.space-10;
-    Text {
-        text: root.title;
-        font-size: Theme.font-size-base;
-        font-weight: 600;
-        color: Theme.text;
-    }
-    for fact in root.facts : HorizontalLayout {
-        spacing: Theme.space-10;
-        VerticalLayout {
-            alignment: start;
-            padding-top: 2px;
-            horizontal-stretch: 0;
-            PhIcon {
-                glyph: root.glyph;
-                size: 13px;
-                icon-color: Theme.text-muted;
+// One of the two cards on the stats page: what is shared, and what never is. Same height for both.
+component FactCard inherits Rectangle {
+    in property <string> title;
+    in property <string> glyph;
+    in property <color> glyph-color: Theme.text;
+    in property <[Fact]> facts;
+
+    vertical-stretch: 1;
+    border-radius: 9px * Theme.scale;
+    border-width: 1px;
+    border-color: Theme.dark ? #34343D : #D4D6DC;
+    background: Theme.surface;
+    clip: true;
+
+    VerticalLayout {
+        Rectangle {
+            vertical-stretch: 0;
+            height: 36px * Theme.scale;
+            background: Theme.surface-tertiary;
+            HorizontalLayout {
+                padding-left: 14px * Theme.scale;
+                padding-right: 14px * Theme.scale;
+                spacing: 8px * Theme.scale;
+                VerticalLayout {
+                    horizontal-stretch: 0;
+                    alignment: center;
+                    PhIcon { glyph: root.glyph; size: 15px; icon-color: root.glyph-color; }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.title;
+                    font-size: Theme.font-size-base;
+                    font-weight: 600;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
             }
         }
-        Text {
-            horizontal-stretch: 1;
-            text: fact;
-            font-size: Theme.font-size-base;
-            color: Theme.text-muted;
-            wrap: word-wrap;
+        VerticalLayout {
+            vertical-stretch: 1;
+            padding: 6px * Theme.scale;
+            padding-left: 14px * Theme.scale;
+            padding-right: 14px * Theme.scale;
+            for fact[i] in root.facts : Rectangle {
+                vertical-stretch: 1;
+                min-height: 36px * Theme.scale;
+                if i > 0 : Hairline { y: 0px; width: parent.width; }
+                HorizontalLayout {
+                    spacing: 12px * Theme.scale;
+                    VerticalLayout {
+                        horizontal-stretch: 0;
+                        alignment: center;
+                        PhIcon { glyph: fact.glyph; size: 16px; icon-color: Theme.text-muted; }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: fact.text;
+                        font-size: Theme.font-size-base;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
         }
     }
 }
@@ -260,15 +365,15 @@ export component OnboardingView inherits Rectangle {
     in property <[image]> pill-frames;
     in property <float> demo-still-ms: -1;
     in-out property <int> demo-scene: 0;
-    property <bool> demo-picked: false;
 
     // Page 1
     in property <[string]> mic-names: ["System default"];
     in-out property <int> mic-index: 0;
     in-out property <string> mic-status: "";
-    in-out property <float> mic-level: 0.0;
+    // How far the sound is above the noise in the room, 0 to 1 (`MicWave`).
+    in property <float> mic-wave: 0.0;
     in-out property <string> mic-error: "";
-    property <bool> mic-heard: false;
+    property <int> mic-sounds: 0;
 
     // Page 2
     in property <[LanguageSheetRow]> language-sheet-rows: [];
@@ -336,7 +441,7 @@ export component OnboardingView inherits Rectangle {
         : root.step == 3 ? "Try it"
         : "Help improve Eqho?";
     property <string> page-text: root.step == 0 ? "Eqho writes what you say, in any app. It works offline, and your voice stays on this computer."
-        : root.step == 1 ? "Say a few words. The bars should move with your voice."
+        : root.step == 1 ? "Say a few words. The line should move with your voice."
         : root.step == 2 ? "Pick the one you speak most. The model downloads once and then works offline."
         : root.step == 3 ? (root.hold-mode
             ? "Click the box and hold " + root.hotkey-display + " while you say a sentence. Let go to finish."
@@ -357,6 +462,7 @@ export component OnboardingView inherits Rectangle {
     property <length> stage-h: root.step == 2 ? 230px * Theme.scale
         : root.step == 3 ? 190px * Theme.scale
         : root.step == 0 ? 290px * Theme.scale
+        : root.step == 4 ? 360px * Theme.scale
         : 230px * Theme.scale;
 
     function go(target: int) {
@@ -366,7 +472,6 @@ export component OnboardingView inherits Rectangle {
     }
 
     function show-example(index: int) {
-        root.demo-picked = true;
         root.demo-scene = index;
     }
 
@@ -379,8 +484,9 @@ export component OnboardingView inherits Rectangle {
     }
 
     changed step => { root.furthest = Math.max(root.furthest, root.step); }
-    changed mic-level => {
-        if (root.mic-level > 0.6) { root.mic-heard = true; }
+    // Four clear sounds, 0.2 seconds in all, so one click of the desk is not enough.
+    changed mic-wave => {
+        if (root.mic-wave > 0.25) { root.mic-sounds += 1; }
     }
 
     background: Theme.bg;
@@ -478,7 +584,7 @@ export component OnboardingView inherits Rectangle {
                             current-index <=> root.mic-index;
                             window-height: root.window-height;
                             accessible-name: "Input device";
-                            selected(i) => { root.mic-heard = false; root.mic-selected(i); }
+                            selected(i) => { root.mic-sounds = 0; root.mic-selected(i); }
                         }
                         if root.mic-error != "" : Text {
                             text: root.mic-error;
@@ -580,6 +686,7 @@ export component OnboardingView inherits Rectangle {
                             label: "Downloading the speech model";
                             progress: root.bg-download-progress;
                         }
+                        if !root.bg-download-active && root.has-model && root.step >= 2 : DownloadedLine { }
                         if root.bg-download-error && !root.has-model : HorizontalLayout {
                             spacing: Theme.space-8;
                             Text {
@@ -625,13 +732,15 @@ export component OnboardingView inherits Rectangle {
                         hold-mode: root.hold-mode;
                         pill-frames: root.pill-frames;
                         still-ms: root.demo-still-ms;
-                        picked: root.demo-picked;
                         scene <=> root.demo-scene;
                     }
 
                     if root.step == 1 : MicStage {
-                        level: root.mic-level;
-                        heard: root.mic-heard;
+                        width: Math.min(stage.width - 2 * stage.margin, 480px * Theme.scale);
+                        height: Math.min(stage.height - 2 * stage.margin, 240px * Theme.scale);
+                        device: root.mic-names[root.mic-index];
+                        level: root.mic-wave;
+                        heard: root.mic-sounds >= 4;
                         problem: root.mic-error != "";
                     }
 
@@ -720,27 +829,30 @@ export component OnboardingView inherits Rectangle {
                         }
                     }
 
+                    // Two cards, as wide as the window on the pages before and centred like it.
                     if root.step == 4 : VerticalLayout {
-                        padding: stage.margin;
-                        alignment: center;
-                        spacing: Theme.space-24;
-                        FactGroup {
-                            title: "What would be shared";
-                            glyph: Icons.check;
+                        width: Math.min(stage.width - 2 * stage.margin, 480px * Theme.scale);
+                        height: root.wide ? Math.min(stage.height - 2 * stage.margin, 340px * Theme.scale) : stage.height - 2 * stage.margin;
+                        x: (stage.width - self.width) / 2;
+                        y: (stage.height - self.height) / 2;
+                        spacing: Theme.space-16;
+                        FactCard {
+                            title: "Shared once a day, if you say yes";
+                            glyph: Icons.check-circle;
+                            glyph-color: Theme.success;
                             facts: [
-                                "Daily totals, such as how many dictations",
-                                "Languages, models and settings in use",
-                                "App version, system version and language, and how fast this computer is",
+                                { glyph: Icons.chart-bar, text: "Daily totals, such as how many dictations" },
+                                { glyph: Icons.translate, text: "Languages, models and settings in use" },
+                                { glyph: Icons.desktop, text: "Eqho and system version, system language, PC speed" },
                             ];
                         }
-                        Hairline { }
-                        FactGroup {
+                        FactCard {
                             title: "Never sent";
                             glyph: Icons.x;
                             facts: [
-                                "Your voice or any recording",
-                                "Anything you dictate or transcribe",
-                                "File names, window titles or your clipboard",
+                                { glyph: Icons.mic, text: "Your voice or any recording" },
+                                { glyph: Icons.pencil-line, text: "Anything you dictate or transcribe" },
+                                { glyph: Icons.folder, text: "File names, window titles or your clipboard" },
                             ];
                         }
                     }

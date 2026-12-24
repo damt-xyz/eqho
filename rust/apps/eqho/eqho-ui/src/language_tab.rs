@@ -38,14 +38,6 @@ impl DictationQuality {
         }
     }
 
-    #[must_use]
-    pub const fn title(self) -> &'static str {
-        match self {
-            Self::Light => "Light",
-            Self::High => "High quality",
-        }
-    }
-
     /// Parse stored quality tier ID, migrating legacy `"fast"` and `"standard"` values to `Light`.
     #[must_use]
     pub fn parse(raw: &str) -> Option<Self> {
@@ -64,6 +56,51 @@ pub struct DesktopQualityOption {
     pub model_key: &'static str,
     pub description: &'static str,
     pub size_mb: u64,
+}
+
+/// From this size on a download is not "Light" any more.
+const BALANCED_MIN_MB: u64 = 400;
+
+impl DesktopQualityOption {
+    /// What users call it: "Light", "Balanced" or "High quality".
+    ///
+    /// The faster choice is only "Light" when its download is small. Some languages have no small
+    /// model that is good enough, and 640 MB next to the 130 MB of English is not light.
+    #[must_use]
+    pub const fn title(&self) -> &'static str {
+        match self.quality {
+            DictationQuality::Light if self.size_mb >= BALANCED_MIN_MB => "Balanced",
+            DictationQuality::Light => "Light",
+            DictationQuality::High => "High quality",
+        }
+    }
+
+    /// Why the download is this big, and for which languages it is used. Empty for small models
+    /// and for models made for one language.
+    #[must_use]
+    pub fn size_info(&self, use_gpu: bool) -> String {
+        if self.size_mb < BALANCED_MIN_MB {
+            return String::new();
+        }
+        let mut names: Vec<&str> = LANGUAGE_TIERS
+            .iter()
+            .filter(|l| {
+                quality_options_for_language_and_hardware(l.code, use_gpu)
+                    .iter()
+                    .any(|o| o.model_key == self.model_key)
+            })
+            .map(|l| l.name)
+            .collect();
+        if names.len() < 2 {
+            return String::new();
+        }
+        names.sort_unstable();
+        format!(
+            "Bigger, because one model knows many languages. This one download works for {}:\n{}",
+            names.len(),
+            names.join(", ")
+        )
+    }
 }
 
 /// Build the conditional segmented `Script` items for `lang` (empty for single-script languages).
@@ -227,9 +264,9 @@ pub fn speech_model_name(model_key: &str, lang: &str) -> String {
         quality_options_for_language_and_hardware(code, gpu)
             .into_iter()
             .find(|o| o.model_key == model_key)
-            .map(|o| o.quality.title())
+            .map(|o| o.title())
     };
-    // A few models are "Light" on a graphics card and "High quality" on a processor. An old
+    // A few models are "Balanced" on a graphics card and "High quality" on a processor. An old
     // recording does not say which one ran, so the quality is left out for them.
     let quality_for = |code: &str| match (quality_on(code, true), quality_on(code, false)) {
         (Some(a), Some(b)) => (a == b).then_some(a),
@@ -605,13 +642,13 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
         eff_specs,
         use_gpu,
     );
-    let has_other_light = chosen
-        .map(|ch| {
-            options
-                .iter()
-                .any(|o| o.quality == DictationQuality::Light && o.model_key != ch.model_key)
-        })
-        .unwrap_or(false);
+    // The faster choice next to the chosen one, by the name the user sees.
+    let other_light = chosen.and_then(|ch| {
+        options
+            .iter()
+            .find(|o| o.quality == DictationQuality::Light && o.model_key != ch.model_key)
+            .map(|o| o.title())
+    });
 
     let own_english = supported_language_name(input.language_code).unwrap_or(&own_name);
 
@@ -688,7 +725,7 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
         };
 
         if is_chosen {
-            let card_name = opt.quality.title();
+            let card_name = opt.title();
             let candidate_notice = match kind {
                 "downloading" => {
                     let body1 = if input.download_detail.trim().is_empty() {
@@ -784,10 +821,9 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
                         ))
                     }
                     "slow" => {
-                        let body2 = if has_other_light {
-                            "Light works well here."
-                        } else {
-                            "May take a moment on older processors."
+                        let body2 = match other_light {
+                            Some(name) => format!("{name} works well here."),
+                            None => "May take a moment on older processors.".to_owned(),
                         };
                         Some((
                             "slow",
@@ -866,12 +902,13 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
         cards.push(QualityCardItem {
             quality_id: opt.quality.id().into(),
             model_key: opt.model_key.into(),
-            icon_key: match opt.quality {
-                DictationQuality::Light => "feather",
-                DictationQuality::High => "diamond",
+            icon_key: match opt.title() {
+                "Light" => "feather",
+                "Balanced" => "scales",
+                _ => "diamond",
             }
             .into(),
-            title: opt.quality.title().into(),
+            title: opt.title().into(),
             description: opt.description.into(),
             size_label: size_label.into(),
             kind: kind.into(),
@@ -880,6 +917,7 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
             bottom_text: bottom_text.into(),
             progress,
             indeterminate,
+            info: opt.size_info(use_gpu).into(),
         });
     }
 
@@ -903,7 +941,7 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
         } else {
             "Download needed".to_owned()
         };
-        format!("{} · {state_word}", ch.quality.title())
+        format!("{} · {state_word}", ch.title())
     } else {
         speech_model_name(input.active_model_key, input.language_code)
     };
@@ -932,6 +970,7 @@ struct SpeechCard {
     row_id: String,
     lang: String,
     quality: DictationQuality,
+    title: &'static str,
     model_key: &'static str,
 }
 
@@ -941,6 +980,7 @@ impl SpeechCard {
             row_id: format!("{lang}|{}", opt.quality.id()),
             lang: lang.to_owned(),
             quality: opt.quality,
+            title: opt.title(),
             model_key: opt.model_key,
         }
     }
@@ -1240,7 +1280,7 @@ pub fn build_downloaded_speech_items(
             rows.push(DownloadedModelItem {
                 row_id: card.row_id.clone().into(),
                 model_key: card.model_key.into(),
-                label: format!("{}, {}", card.language_name(), card.quality.title()).into(),
+                label: format!("{}, {}", card.language_name(), card.title).into(),
                 shared_note: shared_note.into(),
                 size_label: if n == 0 { size_label.clone() } else { String::new() }.into(),
                 is_in_use: card.model_key.eq_ignore_ascii_case(active_model_key)
@@ -1635,8 +1675,8 @@ mod tests {
         assert_eq!(
             labels(&rows),
             [
-                ("German, Light", "Also used by French", turbo.as_str()),
-                ("French, Light", "Uses the same model as German", ""),
+                ("German, Balanced", "Also used by French", turbo.as_str()),
+                ("French, Balanced", "Uses the same model as German", ""),
                 ("English, Light", "", flash.as_str()),
             ]
         );
@@ -1645,6 +1685,40 @@ mod tests {
         assert!(rows[0].source_credit.contains("MIT"));
         assert!(rows[2].source_credit.contains("NVIDIA Parakeet TDT 110M"));
         assert!(rows[2].source_credit.contains("CC-BY-4.0"));
+    }
+
+    #[test]
+    fn only_small_downloads_are_called_light() {
+        for entry in LANGUAGE_TIERS {
+            for gpu in [true, false] {
+                let options = quality_options_for_language_and_hardware(entry.code, gpu);
+                let titles: Vec<&str> = options.iter().map(DesktopQualityOption::title).collect();
+                for o in &options {
+                    assert!(o.size_mb > 0, "{}", o.model_key);
+                    assert!(o.title() != "Light" || o.size_mb < 300, "{}: {}", entry.code, o.size_mb);
+                }
+                assert!(titles.len() < 2 || titles[0] != titles[1], "{}: {titles:?}", entry.code);
+            }
+        }
+    }
+
+    #[test]
+    fn big_models_say_which_languages_they_cover() {
+        let info = |lang: &str, title: &str| {
+            quality_options_for_language_and_hardware(lang, false)
+                .into_iter()
+                .find(|o| o.title() == title)
+                .map(|o| o.size_info(false))
+                .unwrap()
+        };
+        let croatian = info("hr", "Balanced");
+        assert!(croatian.contains("works for 15:"), "{croatian}");
+        assert!(croatian.contains("Bulgarian, Croatian, Czech"), "{croatian}");
+        assert!(!croatian.contains("English"));
+        // Small, or made for one language.
+        assert_eq!(info("en", "Light"), "");
+        assert_eq!(info("en", "High quality"), "");
+        assert_eq!(info("mk", "High quality"), "");
     }
 
     #[test]
@@ -1667,7 +1741,7 @@ mod tests {
                     let want = if on_other.is_some_and(|other| other.quality != o.quality) {
                         entry.name.to_owned()
                     } else {
-                        format!("{}, {}", entry.name, o.quality.title())
+                        format!("{}, {}", entry.name, o.title())
                     };
                     assert_eq!(name, want);
                 }

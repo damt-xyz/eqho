@@ -46,6 +46,10 @@ fn sources(c: &ActivityCounts) -> String {
     }
 }
 
+/// Below this the interactive guide shows example numbers. The sentence from the setup alone would
+/// say "0 s" saved.
+const ENOUGH_WORDS: u64 = 200;
+
 #[must_use]
 pub fn activity_figures(c: &ActivityCounts) -> ActivityFigures {
     let audio_note = match (c.dictations, c.files) {
@@ -56,6 +60,7 @@ pub fn activity_figures(c: &ActivityCounts) -> ActivityFigures {
     };
     ActivityFigures {
         has_data: !c.is_empty(),
+        enough: c.words() >= ENOUGH_WORDS,
         saved: duration_label(c.saved_secs()).into(),
         words: grouped(c.words()).into(),
         words_note: sources(c).into(),
@@ -147,6 +152,15 @@ mod tests {
         assert_eq!(f.words_note.as_str(), "in 1 dictation and 2 files");
         assert_eq!(f.audio.as_str(), "13 min");
         assert_eq!(f.audio_note.as_str(), "10 min from files");
+        assert!(f.enough);
+        // One try in the setup is real, but too little for the guide.
+        let one = activity_figures(&ActivityCounts {
+            dictations: 1,
+            dictated_words: 9,
+            dictated_secs: 4.0,
+            ..Default::default()
+        });
+        assert!(one.has_data && !one.enough);
         assert!(!activity_figures(&ActivityCounts::default()).has_data);
     }
 

@@ -4,14 +4,14 @@ import { Theme } from "@app-theme/theme.slint";
 import { Dropdown, Slider, TabList, Toggle, CompactRow } from "@damt-ui/kit.slint";
 import { ActivityDayItem, ActivityFigures, LanguageOption, QualityOption } from "types.slint";
 import { ActivitySection } from "activity.slint";
-import { FlagDropdown, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
+import { FlagDropdown, InfoHoverBadge, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
 // Compact square settings/models button placed beside the Dictation Language dropdown.
 component LanguageManageButton inherits Rectangle {
     callback clicked();
 
-    property <string> tip: "Choose Light / High quality, Writing Script & downloads";
+    property <string> tip: "Choose the speech model, writing script and downloads";
 
     height: 32px * Theme.scale;
     min-width: lay.preferred-width;
@@ -69,41 +69,6 @@ component LanguageManageButton inherits Rectangle {
         clicked => {
             HoverTooltip.visible = false;
             root.clicked();
-        }
-    }
-}
-
-// Inline Phosphor info icon badge with a rich hover tooltip explaining Custom Vocabulary.
-component InfoHoverBadge inherits Rectangle {
-    in property <string> tooltip;
-
-    width: 18px * Theme.scale;
-    height: 18px * Theme.scale;
-    border-radius: 9px * Theme.scale;
-    background: touch.has-hover ? Theme.surface-hover : transparent;
-    horizontal-stretch: 0;
-    accessible-role: text;
-    accessible-label: root.tooltip;
-
-    PhIcon {
-        glyph: Icons.info;
-        size: 13px;
-        icon-color: touch.has-hover ? Theme.accent-text : Theme.text-muted;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: help;
-        changed has-hover => {
-            if (self.has-hover && root.tooltip != "") {
-                HoverTooltip.text = root.tooltip;
-                HoverTooltip.anchor-x = root.absolute-position.x;
-                HoverTooltip.anchor-y = root.absolute-position.y;
-                HoverTooltip.anchor-w = root.width;
-                HoverTooltip.anchor-h = root.height;
-                HoverTooltip.visible = true;
-            } else if (HoverTooltip.text == root.tooltip) {
-                HoverTooltip.visible = false;
-            }
         }
     }
 }
