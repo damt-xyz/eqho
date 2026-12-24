@@ -28,6 +28,17 @@ fn with_endpoint_volume<T>(f: impl FnOnce(&IAudioEndpointVolume) -> Option<T>) -
     result
 }
 
+impl WinVolumeControl {
+    /// Whether the speakers are muted, or `None` when there are none.
+    #[must_use]
+    pub fn is_muted(&self) -> Option<bool> {
+        with_endpoint_volume(|volume| {
+            // SAFETY: `volume` is a valid `IAudioEndpointVolume` COM pointer.
+            unsafe { volume.GetMute() }.ok().map(|m| m.as_bool())
+        })
+    }
+}
+
 impl VolumeControl for WinVolumeControl {
     fn is_supported(&self) -> bool {
         with_endpoint_volume(|_| Some(())).is_some()

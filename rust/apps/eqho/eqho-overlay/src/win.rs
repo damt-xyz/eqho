@@ -46,6 +46,7 @@ use crate::liquid_glass::{
     LIQUID_GLASS_PAD, LiquidGlassParams, LiquidGlassScratch, render_liquid_glass,
     render_pill_glass_backdrop,
 };
+use crate::notes::{DEFAULT_FONT, windows_font_for};
 use crate::pure::{
     self, FRAME_MS, OverlayConfig, OverlayRect, PANEL_MAX_W, PANEL_PADDING_X, PANEL_PADDING_Y,
     PANEL_RADIUS, PillAnimator, WorkArea,
@@ -155,7 +156,7 @@ impl Drop for WinOverlayClient {
 }
 
 /// Reusable 32-bit top-down BGRA DIB backing a layered window or grayscale text mask.
-struct LayeredDib {
+pub(crate) struct LayeredDib {
     screen_dc: HDC,
     mem_dc: HDC,
     dib: Option<HBITMAP>,
@@ -167,7 +168,7 @@ struct LayeredDib {
 }
 
 impl LayeredDib {
-    fn new() -> Self {
+    pub(crate) fn new() -> Self {
         // SAFETY: `GetDC(None)` acquires the screen DC; `CreateCompatibleDC` creates a memory DC.
         let screen_dc = unsafe { GetDC(None) };
         // SAFETY: `screen_dc` is valid for the lifetime of `LayeredDib`.
@@ -230,7 +231,7 @@ impl LayeredDib {
         self.ensure_size(target_w, target_h)
     }
 
-    fn present(&mut self, hwnd: HWND, rect: OverlayRect, pixels: &[u8], alpha: u8) {
+    pub(crate) fn present(&mut self, hwnd: HWND, rect: OverlayRect, pixels: &[u8], alpha: u8) {
         if !self.ensure_size(rect.width, rect.height) || self.bits.is_null() {
             return;
         }
@@ -275,7 +276,7 @@ impl LayeredDib {
     /// Render antialiased Windows Segoe UI text onto `canvas` inside `rect` without corrupting
     /// the premultiplied alpha channel (draws white grayscale glyphs onto a black scratch DIB,
     /// flushes GDI, and composites glyph coverage onto `canvas`).
-    fn draw_text_into_canvas(
+    pub(crate) fn draw_text_into_canvas(
         &mut self,
         canvas: &mut PremulCanvas,
         text: &str,
@@ -393,7 +394,24 @@ impl LayeredDib {
         );
     }
 
-    fn draw_text_with_flags(
+    /// Let GDI work out the size of `text` in `rect` without drawing it.
+    pub(crate) fn measure(
+        &mut self,
+        text: &str,
+        rect: &mut RECT,
+        font: HFONT,
+        flags: DRAW_TEXT_FORMAT,
+    ) {
+        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        // SAFETY: `mem_dc` is valid for the lifetime of `self` and gets its old font back.
+        unsafe {
+            let old = SelectObject(self.mem_dc, font.into());
+            DrawTextW(self.mem_dc, &mut wide, rect, flags | DT_CALCRECT);
+            let _ = SelectObject(self.mem_dc, old);
+        }
+    }
+
+    pub(crate) fn draw_text_with_flags(
         &mut self,
         canvas: &mut PremulCanvas,
         text: &str,
@@ -523,8 +541,12 @@ impl Drop for UiFonts {
     }
 }
 
-fn create_pixel_font(pixel_height: i32, weight: i32) -> HFONT {
-    let face: Vec<u16> = "Segoe UI\0".encode_utf16().collect();
+pub(crate) fn create_pixel_font(pixel_height: i32, weight: i32) -> HFONT {
+    create_pixel_font_named(DEFAULT_FONT, pixel_height, weight)
+}
+
+pub(crate) fn create_pixel_font_named(name: &str, pixel_height: i32, weight: i32) -> HFONT {
+    let face: Vec<u16> = name.encode_utf16().chain([0]).collect();
     // SAFETY: Creating a GDI logical font with grayscale `ANTIALIASED_QUALITY` for layered DIB text.
     unsafe {
         CreateFontW(
@@ -596,7 +618,7 @@ struct OverlayState {
     session_start: Instant,
     font: Option<HFONT>,
     font_size: i32,
-    font_family: String,
+    font_face: &'static str,
     font_style: String,
 
     // Under-pill bar & language menu state
@@ -642,9 +664,21 @@ impl OverlayState {
     }
 
     fn ensure_font(&mut self) -> Option<HFONT> {
+        let (face_str, family_flags) = match windows_font_for(&self.panel_text) {
+            DEFAULT_FONT => match self.config.font_family.as_str() {
+                "bahnschrift" => ("Bahnschrift", FF_SWISS.0),
+                "arial" => ("Arial", FF_SWISS.0),
+                "verdana" => ("Verdana", FF_SWISS.0),
+                "georgia" => ("Georgia", FF_ROMAN.0),
+                "consolas" => ("Consolas", FF_MODERN.0),
+                _ => (DEFAULT_FONT, FF_SWISS.0),
+            },
+            // None of the fonts in Settings has letters for this script.
+            script_font => (script_font, FF_SWISS.0),
+        };
         if self.font.is_some()
             && self.font_size == self.config.font_size
-            && self.font_family == self.config.font_family
+            && self.font_face == face_str
             && self.font_style == self.config.font_style
         {
             return self.font;
@@ -664,21 +698,13 @@ impl OverlayState {
             let _ = ReleaseDC(None, hdc);
         }
         let height = -((self.config.font_size * dpi) / 72);
-        let (face_str, family_flags) = match self.config.font_family.as_str() {
-            "bahnschrift" => ("Bahnschrift\0", FF_SWISS.0),
-            "arial" => ("Arial\0", FF_SWISS.0),
-            "verdana" => ("Verdana\0", FF_SWISS.0),
-            "georgia" => ("Georgia\0", FF_ROMAN.0),
-            "consolas" => ("Consolas\0", FF_MODERN.0),
-            _ => ("Segoe UI\0", FF_SWISS.0),
-        };
         let (weight, italic) = match self.config.font_style.as_str() {
             "bold" => (700, 0),
             "italic" => (400, 1),
             "bold-italic" => (700, 1),
             _ => (400, 0),
         };
-        let face: Vec<u16> = face_str.encode_utf16().collect();
+        let face: Vec<u16> = face_str.encode_utf16().chain([0]).collect();
         // SAFETY: Creating a GDI logical font for panel text measurement and painting.
         let font = unsafe {
             CreateFontW(
@@ -699,7 +725,7 @@ impl OverlayState {
             )
         };
         self.font_size = self.config.font_size;
-        self.font_family = self.config.font_family.clone();
+        self.font_face = face_str;
         self.font_style = self.config.font_style.clone();
         self.font = Some(font);
         self.font
@@ -2713,7 +2739,7 @@ fn is_mouse_button_down() -> bool {
     }
 }
 
-fn monitor_work_area(hmon: HMONITOR) -> Option<WorkArea> {
+pub(crate) fn monitor_work_area(hmon: HMONITOR) -> Option<WorkArea> {
     if hmon.is_invalid() {
         return None;
     }
@@ -3128,7 +3154,7 @@ fn run_overlay_thread(
         session_start: now,
         font: None,
         font_size: 0,
-        font_family: String::new(),
+        font_face: "",
         font_style: String::new(),
         visibility,
         bar_shown: false,

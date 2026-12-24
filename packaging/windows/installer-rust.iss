@@ -66,6 +66,23 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\Eqho.exe"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\Eqho.exe"; Tasks: desktopicon
 
 [Registry]
+; "Transcribe with Eqho" in the right-click menu of audio files. Eqho never becomes the default app.
+#dim AudioTypes[10] {"wav", "mp3", "m4a", "mp4", "ogg", "oga", "opus", "webm", "flac", "aac"}
+#define TypeIndex 0
+#sub AddAudioType
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#AudioTypes[TypeIndex]}\shell\{#RunKeyName}.Transcribe"; ValueType: string; ValueData: "Transcribe with {#AppName}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#AudioTypes[TypeIndex]}\shell\{#RunKeyName}.Transcribe"; ValueType: string; ValueName: "Icon"; ValueData: """{app}\Eqho.exe"",0"
+Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.{#AudioTypes[TypeIndex]}\shell\{#RunKeyName}.Transcribe\command"; ValueType: string; ValueData: """{app}\Eqho.exe"" ""%1"""
+#ifndef DevIsolated
+Root: HKCU; Subkey: "Software\Classes\Applications\Eqho.exe\SupportedTypes"; ValueType: string; ValueName: ".{#AudioTypes[TypeIndex]}"; ValueData: ""
+#endif
+#endsub
+#for {TypeIndex = 0; TypeIndex < DimOf(AudioTypes); TypeIndex++} AddAudioType
+#ifndef DevIsolated
+; Lists Eqho under "Open with" for the same files.
+Root: HKCU; Subkey: "Software\Classes\Applications\Eqho.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
+Root: HKCU; Subkey: "Software\Classes\Applications\Eqho.exe\shell\open\command"; ValueType: string; ValueData: """{app}\Eqho.exe"" ""%1"""
+#endif
 ; Matches the in-app "Start with Windows" HKCU Run value name so installer and dashboard stay in sync.
 Root: HKCU; Subkey: "SOFTWARE\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#RunKeyName}"; ValueData: """{app}\Eqho.exe"""; Tasks: autostart; Flags: uninsdeletevalue
 

@@ -11,12 +11,16 @@ mod linux;
 pub mod liquid_glass;
 #[cfg(target_os = "macos")]
 mod macos;
+pub mod note_layout;
+pub mod notes;
 pub mod pure;
 pub mod underbar;
 #[cfg(windows)]
 mod win;
 #[cfg(windows)]
 mod win_glass;
+#[cfg(windows)]
+mod win_notes;
 
 #[cfg(not(windows))]
 use std::fmt;
@@ -632,5 +636,38 @@ mod tests {
         handle.hide();
         assert!(!handle.is_visible());
         handle.shutdown();
+    }
+}
+
+/// The buttons beside voice notes in other apps and the card with their text.
+#[cfg(windows)]
+#[derive(Debug)]
+pub struct VoiceNoteOverlay(win_notes::WinNotesClient);
+
+#[cfg(windows)]
+impl VoiceNoteOverlay {
+    /// `None` when Windows cannot create the windows. `on_action` runs on the thread of the
+    /// overlay and must not block.
+    #[must_use]
+    pub fn start(dark: bool, on_action: Arc<dyn Fn(notes::NoteAction) + Send + Sync>) -> Option<Self> {
+        win_notes::WinNotesClient::start(dark, on_action).map(Self)
+    }
+
+    /// Show a button beside each of these notes and remove all others.
+    pub fn set_spots(&self, spots: Vec<notes::NoteSpot>) {
+        self.0.send(win_notes::NoteCmd::Spots(spots));
+    }
+
+    /// Show the card next to the message `bubble`. `app` is the name for "Not in ...".
+    pub fn show_card(&self, bubble: OverlayRect, app: &str, card: notes::NoteCard) {
+        self.0.send(win_notes::NoteCmd::ShowCard { bubble, app: app.to_owned(), card });
+    }
+
+    pub fn hide_card(&self) {
+        self.0.send(win_notes::NoteCmd::HideCard);
+    }
+
+    pub fn set_dark(&self, dark: bool) {
+        self.0.send(win_notes::NoteCmd::Dark(dark));
     }
 }

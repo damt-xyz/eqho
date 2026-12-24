@@ -31,6 +31,8 @@ mod memory;
 #[cfg(target_os = "macos")]
 mod mic_privacy;
 #[cfg(target_os = "macos")]
+pub mod open_files;
+#[cfg(target_os = "macos")]
 mod volume;
 
 #[cfg(target_os = "macos")]

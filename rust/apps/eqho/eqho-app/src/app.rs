@@ -18,7 +18,7 @@ use eqho_core::docx::{
     default_target_name_for_format, friendly_app_name_from_path, normalize_export_format,
     recommended_format_for_app, write_transcript_document,
 };
-use eqho_core::history::TranscriptHistory;
+use eqho_core::history::{TranscriptEntry, TranscriptHistory};
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
 use eqho_core::modelstore::{
     MODELS, is_onnx_speech_model, is_speech_model_cached, remove_speech_model_files,
@@ -27,7 +27,9 @@ use eqho_core::settings::{
     CrashReportsConsent, ExportTarget, MAX_EXPORT_TARGETS, Settings, is_english_only_model,
     supported_language_name,
 };
-use eqho_core::vad::level_meter;
+use eqho_core::share::{CHATGPT_URL, ShareTarget, email_link, normalize_target_format};
+use eqho_core::vad::MicWave;
+use eqho_engine::wav_source::AUDIO_EXTENSIONS;
 use eqho_engine::{
     DictationCoordinator, DictationSessionStats, UiEventSink,
 };
@@ -73,6 +75,7 @@ use crate::assets::{
     LOGO_64_DARK, LOGO_64_WHITE, build_tray_icon_rgba, decode_png_rgba, rgba_to_slint_image,
 };
 use crate::crash_card::{CrashCardDeps, DemoCrashCard};
+use crate::file_queue::{self, FileQueue};
 use crate::license::{DemoLicense, demo_license_is_honoured};
 #[cfg(feature = "store")]
 use crate::license::{
@@ -81,6 +84,7 @@ use crate::license::{
 };
 #[cfg(feature = "store")]
 use eqho_core::quota::{QUOTA_FILE_NAME, WeeklyQuotaSnapshot, WeeklyQuotaStore};
+use crate::open_requests;
 use crate::paths::{
     RuntimePaths, available_disk_bytes, resolve_dll_dir, resolve_onnx_dll_dir,
     resolve_runtime_paths, resolve_theme_is_dark,
@@ -425,9 +429,77 @@ struct AppUiSink {
     activity: ActivityLog,
     settings: Arc<Mutex<Settings>>,
     hw_specs: HardwareSpecs,
+    /// Audio files on their way to the user interface thread.
+    file_inbox: Mutex<Vec<PathBuf>>,
 }
 
 impl AppUiSink {
+    /// Run `f` with the main window on the user interface thread.
+    fn with_dashboard(&self, f: impl FnOnce(DashboardWindow) + Send + 'static) {
+        let weak = self
+            .dash_weak
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(weak) = weak {
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(dash) = weak.upgrade() {
+                    f(dash);
+                }
+            });
+        }
+    }
+
+    fn show_file_drag(&self, active: bool) {
+        self.with_dashboard(move |d| d.set_file_drag_active(active && !d.get_onboarding_active()));
+    }
+
+    /// Files dropped on the window. During the first setup nothing happens with them.
+    fn drop_files(self: &Arc<Self>, files: Vec<PathBuf>) {
+        let ui = Arc::clone(self);
+        self.with_dashboard(move |d| {
+            d.set_file_drag_active(false);
+            if !d.get_onboarding_active() {
+                ui.deliver_files(files);
+            }
+        });
+    }
+
+    /// Hand audio files to the Audio tab, from any thread.
+    fn deliver_files(&self, files: Vec<PathBuf>) {
+        self.file_inbox
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .extend(files);
+        self.with_dashboard(|d| d.invoke_audio_files_arrived());
+    }
+
+    /// Eqho was started again: show the window and take the files that start brought along.
+    fn answer_second_start(self: &Arc<Self>, config_dir: &Path) {
+        self.open_with_files(open_requests::collect(config_dir));
+    }
+
+    /// Bring the main window to the front, create it if needed, and transcribe `files`.
+    fn open_with_files(self: &Arc<Self>, files: Vec<PathBuf>) {
+        let ui = Arc::clone(self);
+        let _ = slint::invoke_from_event_loop(move || {
+            let open = ui
+                .dash_weak
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .and_then(slint::Weak::upgrade);
+            if let Some(dash) = open {
+                present_dashboard(&dash);
+            } else if let Some(tray) = ui.tray_weak.upgrade() {
+                tray.invoke_open_dashboard();
+            }
+            if !files.is_empty() {
+                ui.deliver_files(files);
+            }
+        });
+    }
+
     /// Show the current numbers in the "Your activity" section.
     fn refresh_activity(&self) {
         let dash_weak_opt = self
@@ -947,19 +1019,7 @@ impl UiEventSink for AppUiSink {
             .history_trash_days;
         let _ = slint::invoke_from_event_loop(move || {
             if let Some(dash) = dash_weak.upgrade() {
-                dash.set_trash_count(trash_entries.len() as i32);
-                dash.set_trash_retention_label(format_trash_retention_label(retention_days).into());
-                let rows = if dash.get_showing_trash() {
-                    build_history_rows_with_trash_meta(
-                        &trash_entries,
-                        retention_days,
-                        now_epoch_secs(),
-                    )
-                } else {
-                    let filtered = sync_history_model_filter_and_filter(&dash, &active_entries);
-                    build_history_rows(&filtered)
-                };
-                dash.set_history_rows(ModelRc::new(VecModel::from(rows)));
+                show_history(&dash, &active_entries, &trash_entries, retention_days);
             }
         });
     }
@@ -1036,6 +1096,16 @@ struct AppController {
     download_cancel: Option<Arc<AtomicBool>>,
     error_log: ErrorLog,
     ui_sink: Arc<AppUiSink>,
+    /// Audio files waiting for their turn in the Audio tab.
+    file_queue: FileQueue,
+    /// The model these files wait for while it downloads.
+    file_queue_model: Option<String>,
+    #[cfg(windows)]
+    voice_notes: Option<crate::voice_notes::VoiceNotes>,
+    #[cfg(target_os = "linux")]
+    wayland_drops: Option<eqho_platform_linux::file_drop::FileDropListener>,
+    #[cfg(target_os = "linux")]
+    wayland_drops_tried: bool,
     dashboard_opened_at: Option<Instant>,
     #[cfg(feature = "store")]
     license_state: LicenseState,
@@ -1207,6 +1277,10 @@ impl AppController {
         let s = self.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
         self.overlay
             .update_config(OverlayConfig::from_settings(&s, is_dark));
+        #[cfg(windows)]
+        if let Some(notes) = &self.voice_notes {
+            notes.set_dark(is_dark);
+        }
         if let Some(dash) = &self.dashboard {
             dash.global::<Theme>().set_dark(is_dark);
             dash.set_logo_image(wordmark_image(is_dark));
@@ -1330,23 +1404,12 @@ impl AppController {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .history_trash_days;
-        let trash_entries = self.history.read_trash();
-        dash.set_trash_count(trash_entries.len() as i32);
-        dash.set_trash_retention_label(format_trash_retention_label(retention_days).into());
-
-        let active_entries = self.history.read_all();
-        let rows = if dash.get_showing_trash() {
-            build_history_rows_with_trash_meta(&trash_entries, retention_days, now_epoch_secs())
-        } else {
-            let filtered = sync_history_model_filter_and_filter(dash, &active_entries);
-            build_history_rows(&filtered)
-        };
-        dash.set_history_rows(ModelRc::new(VecModel::from(rows)));
-
-        let tr_query = dash.get_transcribe_query().to_string();
-        let tr_oldest = dash.get_transcribe_oldest_first();
-        let tr_rows = build_transcribe_rows(&active_entries, &tr_query, tr_oldest);
-        dash.set_transcribe_rows(ModelRc::new(VecModel::from(tr_rows)));
+        show_history(
+            dash,
+            &self.history.read_all(),
+            &self.history.read_trash(),
+            retention_days,
+        );
     }
 
     fn refresh_models(&self) {
@@ -1573,24 +1636,16 @@ impl AppController {
             return;
         }
 
+        let wave = Mutex::new(MicWave::default());
         let res = self.platform.start_capture(
             dev_idx,
             Box::new(move |block| {
-                let mut sum_sq = 0.0_f32;
-                for &s in block {
-                    sum_sq += s * s;
-                }
-                let rms = if block.is_empty() {
-                    0.0
-                } else {
-                    (sum_sq / block.len() as f32).sqrt()
-                };
-                let level = level_meter(rms);
+                let height = wave.lock().unwrap_or_else(|e| e.into_inner()).next(block);
                 if let Some(ref dash_weak) = dash_weak_opt {
                     let weak = dash_weak.clone();
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(dash) = weak.upgrade() {
-                            dash.set_onboarding_mic_level(level);
+                            dash.set_onboarding_mic_wave(height);
                         }
                     });
                 }
@@ -1791,6 +1846,7 @@ impl AppController {
                         }
                     }
                 }
+                ui.with_dashboard(move |d| d.invoke_audio_model_settled(model_key.into()));
             });
     }
 
@@ -1816,6 +1872,10 @@ impl AppController {
     }
 
 }
+
+#[cfg(feature = "store")]
+const WEEKLY_LIMIT_FOR_FILES: &str =
+    "Weekly free limit reached · unlock Unlimited to transcribe more audio";
 
 // Pages of `onboarding.slint` that need work from the controller.
 const ONBOARDING_MIC_PAGE: i32 = 1;
@@ -1853,6 +1913,113 @@ fn is_wayland_window(window: &slint::Window) -> bool {
 ///
 /// On Windows, macOS, and X11, calling `show()` alone does not unminimize or focus an already
 /// visible window, so we explicitly unminimize and focus the underlying `winit` window.
+/// Name the apps without the voice note button in Settings.
+fn show_voice_note_apps(dash: &DashboardWindow, settings: &Mutex<Settings>) {
+    dash.set_voice_note_button_available(cfg!(windows));
+    let apps: Vec<String> = settings
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .voice_note_hidden_apps
+        .iter()
+        .map(|program| crate::voice_notes::app_name(program))
+        .collect();
+    dash.set_voice_note_hidden_apps(apps.join(", ").into());
+}
+
+/// Connect the button beside voice notes with the rest of the app.
+#[cfg(windows)]
+fn start_voice_notes(
+    dark: bool,
+    coord: &DictationCoordinator,
+    ui: &Arc<AppUiSink>,
+    platform: Arc<EqhoPlatformImpl>,
+    settings_path: PathBuf,
+    config_dir: PathBuf,
+) -> Option<crate::voice_notes::VoiceNotes> {
+    let (coord_blocked, coord_text, coord_hide) = (coord.clone(), coord.clone(), coord.clone());
+    let (ui_text, ui_open, ui_hide) = (Arc::clone(ui), Arc::clone(ui), Arc::clone(ui));
+    crate::voice_notes::VoiceNotes::start(
+        dark,
+        crate::voice_notes::Hooks {
+            settings: Arc::clone(&ui.settings),
+            config_dir,
+            blocked: Box::new(move || {
+                #[cfg(feature = "store")]
+                if coord_blocked.is_dictation_suspended() {
+                    return Some(WEEKLY_LIMIT_FOR_FILES.to_owned());
+                }
+                (coord_blocked.is_running() || coord_blocked.is_finishing())
+                    .then(|| "Finish your dictation first, then try again.".to_owned())
+            }),
+            transcribe: Box::new(move |samples, app| {
+                write_down_voice_note(&coord_text, &ui_text, &samples, app)
+            }),
+            copy: Box::new(move |text| {
+                let _ = platform.clipboard().set_text(text, false);
+            }),
+            open: Box::new(move || {
+                ui_open.open_with_files(Vec::new());
+                let dash = ui_open.dash_weak.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(d) = dash.and_then(|w| w.upgrade()) {
+                        d.set_settings_open(false);
+                        d.set_active_tab("transcribe".into());
+                    }
+                });
+            }),
+            hide_in: Box::new(move |program| {
+                let settings = {
+                    let mut s = ui_hide.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    s.hide_voice_note_button_in(program);
+                    s.clone()
+                };
+                if let Err(err) = settings.save_to_path(&settings_path) {
+                    ui_hide.error_log.log_error("voice_note_hide", &err);
+                }
+                coord_hide.apply_settings(settings, false);
+                let dash = ui_hide.dash_weak.lock().unwrap_or_else(|e| e.into_inner()).clone();
+                let settings = Arc::clone(&ui_hide.settings);
+                let _ = slint::invoke_from_event_loop(move || {
+                    if let Some(d) = dash.and_then(|w| w.upgrade()) {
+                        show_voice_note_apps(&d, &settings);
+                    }
+                });
+            }),
+        },
+    )
+}
+
+/// Turn a voice note from `app` into `(language, text)` and keep it in the Audio tab.
+#[cfg(windows)]
+fn write_down_voice_note(
+    coord: &DictationCoordinator,
+    ui: &AppUiSink,
+    samples: &[f32],
+    app: &str,
+) -> Result<(String, String), String> {
+    let s = ui.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let use_gpu = effective_uses_gpu(&s.engine_backend, ui.hw_specs);
+    let models = s.resolve_model_dir();
+    // A note can be in any language, so prefer a downloaded model that knows them all.
+    let (language, model) = [0, 1]
+        .map(|quality| transcribe_model_key_for_language("auto", use_gpu, quality))
+        .into_iter()
+        .find(|model| is_speech_model_cached(&models, model))
+        .map_or((s.language.as_str(), s.model_size.as_str()), |model| ("auto", model));
+    let name = format!("Voice note from {app}");
+    let entry =
+        coord.transcribe_samples(samples, Some(&name), None, Some(language), Some(model), |_| {})?;
+    #[cfg(feature = "store")]
+    {
+        let seconds = entry.duration;
+        let _ = slint::invoke_from_event_loop(move || store_license::record_usage_secs(seconds));
+    }
+    ui.activity.record_file(&entry.text, entry.duration, local_today());
+    ui.refresh_activity();
+    let language = supported_language_name(&entry.lang).unwrap_or_default().to_owned();
+    Ok((language, entry.text))
+}
+
 fn present_dashboard(dash: &DashboardWindow) {
     use slint::winit_030::WinitWindowAccessor;
 
@@ -1912,6 +2079,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
                     gpu_name.as_deref(),
                     is_dark,
                 );
+                show_voice_note_apps(dash, &c.settings);
                 sync_dashboard_export_targets(dash, &s);
                 dash.set_onboarding_model_cached(initial_cached);
                 dash.set_onboarding_hotkey_ok(c.hotkey_ok);
@@ -1970,6 +2138,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
         }
 
         wire_dashboard_callbacks(ctrl);
+        watch_file_drops(ctrl);
     }
 
     // The seven days move on while the app stays open in the tray.
@@ -1989,6 +2158,213 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
         }
         present_dashboard(dash);
         c.mark_dashboard_shown();
+    }
+}
+
+/// Fill the lists of the History tab and the Audio tab.
+fn show_history(
+    dash: &DashboardWindow,
+    active: &[TranscriptEntry],
+    trash: &[TranscriptEntry],
+    retention_days: i32,
+) {
+    dash.set_trash_count(trash.len() as i32);
+    dash.set_trash_retention_label(format_trash_retention_label(retention_days).into());
+    let rows = if dash.get_showing_trash() {
+        build_history_rows_with_trash_meta(trash, retention_days, now_epoch_secs())
+    } else {
+        build_history_rows(&sync_history_model_filter_and_filter(dash, active))
+    };
+    dash.set_history_rows(ModelRc::new(VecModel::from(rows)));
+
+    let query = dash.get_transcribe_query().to_string();
+    let rows = build_transcribe_rows(active, &query, dash.get_transcribe_oldest_first());
+    dash.set_transcribe_rows(ModelRc::new(VecModel::from(rows)));
+}
+
+/// Show the same line about audio files in the Audio and History tabs.
+fn set_audio_status(dash: &DashboardWindow, text: &str) {
+    dash.set_history_status(text.into());
+    dash.set_transcribe_status(text.into());
+}
+
+/// Put files in line for the Audio tab, show that tab and start the first one.
+fn queue_audio_files(ctrl: &Rc<RefCell<AppController>>, paths: Vec<PathBuf>) {
+    if !paths.is_empty() {
+        let mut c = ctrl.borrow_mut();
+        c.file_queue.add(paths);
+        if let Some(d) = &c.dashboard
+            && !d.get_onboarding_active()
+        {
+            d.set_settings_open(false);
+            d.set_tour_active(false);
+            d.set_active_tab("transcribe".into());
+        }
+    }
+    start_next_audio_file(ctrl);
+}
+
+/// Start the next waiting file, unless one is running, a model is downloading for it, or the first
+/// setup is still open. At the end of the line, say which files did not work.
+fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
+    let mut c = ctrl.borrow_mut();
+    let Some(dash) = c.dashboard.as_ref().map(ComponentHandle::as_weak).and_then(|w| w.upgrade()) else {
+        return;
+    };
+    dash.set_files_waiting(i32::try_from(c.file_queue.len()).unwrap_or(i32::MAX));
+    if dash.get_onboarding_active() || dash.get_transcribing_file() || c.file_queue_model.is_some() {
+        return;
+    }
+    let Some(name) = c.file_queue.peek().map(file_queue::display_name) else {
+        if let Some(problems) = c.file_queue.take_problems() {
+            let done = dash.get_transcribe_status();
+            let text = if done.is_empty() { problems } else { format!("{done}\n{problems}") };
+            set_audio_status(&dash, &text);
+        }
+        return;
+    };
+    #[cfg(feature = "store")]
+    if c.coordinator.is_dictation_suspended() {
+        c.file_queue.clear();
+        dash.set_files_waiting(0);
+        set_audio_status(&dash, WEEKLY_LIMIT_FOR_FILES);
+        return;
+    }
+    let (language, model, is_cached) = {
+        let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
+        let language = transcribe_language_code_for_index(
+            dash.get_transcribe_language_index(),
+            &s.favorite_languages,
+        )
+        .to_owned();
+        let model =
+            transcribe_model_key_for_language(&language, use_gpu, dash.get_transcribe_model_index())
+                .to_owned();
+        let is_cached = is_speech_model_cached(&s.resolve_model_dir(), &model);
+        (language, model, is_cached)
+    };
+    if !is_cached {
+        set_audio_status(
+            &dash,
+            &format!("Downloading the speech model. \"{name}\" starts on its own when it is ready."),
+        );
+        c.file_queue_model = Some(model.clone());
+        c.start_download(model);
+        return;
+    }
+    let Some(path) = c.file_queue.next() else {
+        return;
+    };
+    dash.set_files_waiting(i32::try_from(c.file_queue.len()).unwrap_or(i32::MAX));
+    dash.set_transcribing_file(true);
+    set_audio_status(&dash, &format!("Opening \"{name}\"…"));
+    let coord = c.coordinator.clone();
+    let ui_sink = Arc::clone(&c.ui_sink);
+    let dash_w = dash.as_weak();
+    let _ = thread::Builder::new()
+        .name("eqho-transcribe-file".into())
+        .spawn(move || {
+            run_audio_file_transcription(
+                coord,
+                ui_sink,
+                dash_w,
+                path,
+                None,
+                Some(language),
+                Some(model),
+            );
+        });
+}
+
+/// A model download ended. When files were waiting for that model, start them or say why not.
+fn audio_model_settled(ctrl: &Rc<RefCell<AppController>>, model: &str) {
+    {
+        let mut c = ctrl.borrow_mut();
+        if c.file_queue_model.as_deref() != Some(model) {
+            return;
+        }
+        c.file_queue_model = None;
+        let dir = c
+            .settings
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .resolve_model_dir();
+        if !is_speech_model_cached(&dir, model) {
+            c.file_queue.clear();
+            if let Some(d) = &c.dashboard {
+                d.set_files_waiting(0);
+                set_audio_status(
+                    d,
+                    "The speech model was not downloaded, so nothing was transcribed. Add the file again to retry.",
+                );
+            }
+            return;
+        }
+        if let Some(d) = &c.dashboard {
+            set_audio_status(d, "");
+        }
+    }
+    start_next_audio_file(ctrl);
+}
+
+/// Accept audio files that are dropped on the window.
+fn watch_file_drops(ctrl: &Rc<RefCell<AppController>>) {
+    use slint::winit_030::winit::event::WindowEvent;
+    use slint::winit_030::{EventResult, WinitWindowAccessor};
+
+    let c = ctrl.borrow();
+    let Some(dash) = &c.dashboard else {
+        return;
+    };
+    let ui = Arc::clone(&c.ui_sink);
+    #[cfg(target_os = "linux")]
+    let ctrl_w = Rc::downgrade(ctrl);
+    dash.window().on_winit_window_event(move |_window, event| {
+        match event {
+            WindowEvent::HoveredFile(_) => ui.show_file_drag(true),
+            WindowEvent::HoveredFileCancelled => ui.show_file_drag(false),
+            WindowEvent::DroppedFile(path) => ui.drop_files(vec![path.clone()]),
+            _ => {}
+        }
+        // winit has no file drops on Wayland. The connection only exists once the window is open,
+        // so this starts with its first event.
+        #[cfg(target_os = "linux")]
+        if let Some(ctrl) = ctrl_w.upgrade()
+            && let Ok(mut c) = ctrl.try_borrow_mut()
+            && !c.wayland_drops_tried
+        {
+            c.wayland_drops_tried = true;
+            c.wayland_drops = listen_for_wayland_drops(_window, &ui);
+        }
+        EventResult::Propagate
+    });
+}
+
+#[cfg(target_os = "linux")]
+fn listen_for_wayland_drops(
+    window: &slint::Window,
+    ui: &Arc<AppUiSink>,
+) -> Option<eqho_platform_linux::file_drop::FileDropListener> {
+    use eqho_platform_linux::file_drop::{DropEvent, FileDropListener};
+    use raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
+    use slint::winit_030::WinitWindowAccessor;
+
+    let display = window
+        .with_winit_window(|w| match w.display_handle().ok()?.as_raw() {
+            RawDisplayHandle::Wayland(d) => Some(d.display),
+            _ => None,
+        })
+        .flatten()?;
+    let ui = Arc::clone(ui);
+    // SAFETY: the display belongs to the event loop. `run_desktop_app` drops the listener right
+    // after the loop returns, while the loop still owns the connection.
+    unsafe {
+        FileDropListener::start(display, move |event| match event {
+            DropEvent::Hover => ui.show_file_drag(true),
+            DropEvent::Leave => ui.show_file_drag(false),
+            DropEvent::Dropped(files) => ui.drop_files(files),
+        })
     }
 }
 
@@ -2737,6 +3113,24 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
+        dash.on_voice_note_button_toggled(move |v| {
+            let c = ctrl_w.borrow();
+            {
+                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                s.voice_note_button = v;
+                if v {
+                    // Turned on again: everywhere, as the row says.
+                    s.voice_note_hidden_apps.clear();
+                }
+            }
+            c.save_settings(false);
+            if let Some(d) = &c.dashboard {
+                show_voice_note_apps(d, &c.settings);
+            }
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
         dash.on_wrong_language_alert_toggled(move |v| {
             let c = ctrl_w.borrow();
             c.settings
@@ -3309,7 +3703,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let is_cached = cached.contains(&key.as_str());
                 let title = eqho_ui::transcribe_quality_options(lang_code, use_gpu)
                     .get(idx.max(0) as usize)
-                    .map(|o| o.quality.title())
+                    .map(|o| o.title())
                     .unwrap_or("High quality");
                 (lang_code, use_gpu, key, is_cached, cached, title)
             };
@@ -3393,80 +3787,71 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_transcribe_audio_file(move || {
-            #[cfg(feature = "store")]
-            {
-                let suspended = ctrl_w.borrow().coordinator.is_dictation_suspended();
-                if suspended {
-                    if let Some(d) = dash_w.upgrade() {
-                        let msg = "Weekly free limit reached · unlock Unlimited to transcribe more audio";
-                        d.set_history_status(msg.into());
-                        d.set_transcribe_status(msg.into());
-                    }
-                    return;
-                }
-            }
-            let (tr_lang_idx, tr_model_idx) = if let Some(d) = dash_w.upgrade() {
-                if d.get_transcribing_file() {
-                    return;
-                }
-                (d.get_transcribe_language_index(), d.get_transcribe_model_index())
-            } else {
-                (0, 0)
+            let Some(d) = dash_w.upgrade() else {
+                return;
             };
-            let (lang_override, model_override, is_cached) = {
-                let c = ctrl_w.borrow();
-                let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
-                let dir = s.resolve_model_dir();
-                let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
-                let lang = transcribe_language_code_for_index(tr_lang_idx, &s.favorite_languages)
-                    .to_owned();
-                let mk = transcribe_model_key_for_language(&lang, use_gpu, tr_model_idx).to_owned();
-                let cached = is_speech_model_cached(&dir, &mk);
-                (lang, mk, cached)
-            };
-            if !is_cached {
-                if let Some(d) = dash_w.upgrade() {
-                    let msg = "Downloading speech model for this language… click Select Audio once ready.";
-                    d.set_transcribe_status(msg.into());
-                    d.set_history_status(msg.into());
-                }
-                ctrl_w.borrow_mut().start_download(model_override);
+            if d.get_transcribing_file() {
                 return;
             }
-            if let Some(d) = dash_w.upgrade() {
-                d.set_transcribing_file(true);
-                d.set_history_status("Choose an audio file…".into());
-                d.set_transcribe_status("Choose an audio file…".into());
-            }
             let c = ctrl_w.borrow();
-            let coord = c.coordinator.clone();
-            let platform = Arc::clone(&c.platform);
-            let ui_sink = Arc::clone(&c.ui_sink);
-            let dash_w2 = dash_w.clone();
+            #[cfg(feature = "store")]
+            if c.coordinator.is_dictation_suspended() {
+                set_audio_status(&d, WEEKLY_LIMIT_FOR_FILES);
+                return;
+            }
+            d.set_transcribing_file(true);
+            set_audio_status(&d, "Choose an audio file…");
+            let ui = Arc::clone(&c.ui_sink);
             let _ = thread::Builder::new()
-                .name("eqho-transcribe-file".into())
+                .name("eqho-pick-file".into())
                 .spawn(move || {
-                    let Some(chosen) = pick_audio_file() else {
-                        let _ = slint::invoke_from_event_loop(move || {
-                            if let Some(d) = dash_w2.upgrade() {
-                                d.set_transcribing_file(false);
-                                d.set_history_status("".into());
-                                d.set_transcribe_status("".into());
-                            }
-                        });
-                        return;
-                    };
-                    run_audio_file_transcription(
-                        coord,
-                        platform,
-                        ui_sink,
-                        dash_w2,
-                        chosen,
-                        None,
-                        Some(lang_override),
-                        Some(model_override),
-                    );
+                    let chosen = pick_audio_file();
+                    ui.with_dashboard(|d| {
+                        d.set_transcribing_file(false);
+                        set_audio_status(&d, "");
+                    });
+                    ui.deliver_files(chosen.into_iter().collect());
                 });
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_audio_files_arrived(move || {
+            let files = {
+                let c = ctrl_w.borrow();
+                let mut inbox = c.ui_sink.file_inbox.lock().unwrap_or_else(|e| e.into_inner());
+                std::mem::take(&mut *inbox)
+            };
+            queue_audio_files(&ctrl_w, files);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_audio_file_finished(move |name, error| {
+            if !error.is_empty() {
+                let mut c = ctrl_w.borrow_mut();
+                c.file_queue.note_problem(Path::new(name.as_str()), &error);
+            }
+            start_next_audio_file(&ctrl_w);
+        });
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_audio_model_settled(move |model| audio_model_settled(&ctrl_w, &model));
+    }
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_clear_waiting_files(move || {
+            let mut c = ctrl_w.borrow_mut();
+            c.file_queue.clear();
+            let waited_for_model = c.file_queue_model.take().is_some();
+            if let Some(d) = dash_w.upgrade() {
+                d.set_files_waiting(0);
+                if waited_for_model {
+                    set_audio_status(&d, "");
+                }
+            }
         });
     }
     {
@@ -3509,7 +3894,6 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             let model_override =
                 transcribe_model_key_for_language(&lang_override, use_gpu, tr_model_idx).to_owned();
             let coord = c.coordinator.clone();
-            let platform = Arc::clone(&c.platform);
             let ui_sink = Arc::clone(&c.ui_sink);
             let dash_w2 = dash_w.clone();
             let _ = thread::Builder::new()
@@ -3517,7 +3901,6 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .spawn(move || {
                     run_audio_file_transcription(
                         coord,
-                        platform,
                         ui_sink,
                         dash_w2,
                         full_path,
@@ -3564,6 +3947,19 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     found.app_path.clone(),
                 )
             };
+            if let Some(share) = ShareTarget::from_format(&format) {
+                let status = share_transcript(share, &text, &c.platform);
+                if c.history
+                    .clear_paste_failed_by_key(ts_key.as_str())
+                    .unwrap_or(false)
+                {
+                    c.refresh_history();
+                }
+                if let Some(d) = dash_w.upgrade() {
+                    set_audio_status(&d, status);
+                }
+                return;
+            }
             let export_dir = resolve_transcript_export_dir(&c.config_dir);
             match write_transcript_document(
                 &export_dir,
@@ -3605,10 +4001,14 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_add_export_format(move |fmt_raw| {
-            let fmt = normalize_export_format(fmt_raw.as_str()).to_owned();
+            let fmt = normalize_target_format(fmt_raw.as_str()).to_owned();
             let id = format!("fmt-{fmt}");
-            let name = default_target_name_for_format(&fmt).to_owned();
+            let name = ShareTarget::from_format(&fmt)
+                .map_or_else(|| default_target_name_for_format(&fmt), ShareTarget::name)
+                .to_owned();
             let c = ctrl_w.borrow();
+            // The panel lists what was added. A message above it would move the buttons away from
+            // the mouse, so there is one only when nothing was added.
             let status = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 if s.export_targets.iter().any(|t| t.id == id) {
@@ -3618,11 +4018,11 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 } else {
                     s.export_targets.push(ExportTarget {
                         id,
-                        name: name.clone(),
-                        format: fmt.clone(),
+                        name,
+                        format: fmt,
                         app_path: String::new(),
                     });
-                    format!("Added {name} (.{fmt}) button")
+                    String::new()
                 }
             };
             c.save_settings(false);
@@ -3705,25 +4105,16 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         dash.on_remove_export_target(move |target_id| {
             let id = target_id.to_string();
             let c = ctrl_w.borrow();
-            let removed_name = {
-                let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
-                let name = s
-                    .export_targets
-                    .iter()
-                    .find(|t| t.id == id)
-                    .map(|t| t.name.clone());
-                s.export_targets.retain(|t| t.id != id);
-                name
-            };
+            c.settings
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .export_targets
+                .retain(|t| t.id != id);
             c.save_settings(false);
             if let Some(d) = dash_w.upgrade() {
                 let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 sync_dashboard_export_targets(&d, &s);
-                if let Some(name) = removed_name {
-                    let msg = format!("Removed {name}");
-                    d.set_history_status(msg.clone().into());
-                    d.set_transcribe_status(msg.into());
-                }
+                set_audio_status(&d, "");
             }
         });
     }
@@ -4307,7 +4698,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     {
         let ctrl_w = Rc::clone(ctrl);
         let coord = ctrl.borrow().coordinator.clone();
-        dash.on_onboarding_try_hotkey(move |ctrl_k, alt_k, shift_k, meta_k, text| {
+        dash.on_onboarding_try_hotkey(move |ctrl_k, alt_k, shift_k, meta_k, text, repeat| {
             let raw_hotkey = ctrl_w
                 .borrow()
                 .settings
@@ -4316,10 +4707,20 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .hotkey
                 .clone();
             if matches_slint_hotkey(&raw_hotkey, ctrl_k, alt_k, shift_k, meta_k, text.as_str()) {
-                let c = coord.clone();
-                let _ = thread::Builder::new()
-                    .name("eqho-onboarding-hotkey-test".into())
-                    .spawn(move || c.toggle());
+                // In hold mode the global hotkey also sees the release, so leave it to that one.
+                let hold = ctrl_w
+                    .borrow()
+                    .settings
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .hotkey_mode
+                    .eq_ignore_ascii_case("hold");
+                if !hold && !repeat {
+                    let c = coord.clone();
+                    let _ = thread::Builder::new()
+                        .name("eqho-onboarding-hotkey-test".into())
+                        .spawn(move || c.toggle_from_hotkey());
+                }
                 true
             } else {
                 false
@@ -4386,11 +4787,19 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     };
     {
         let finish_a = finish_onboarding.clone();
-        dash.on_onboarding_skip(move || finish_a(true));
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_onboarding_skip(move || {
+            finish_a(true);
+            start_next_audio_file(&ctrl_w);
+        });
     }
     {
         let finish_b = finish_onboarding;
-        dash.on_onboarding_finish(move || finish_b(false));
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_onboarding_finish(move || {
+            finish_b(false);
+            start_next_audio_file(&ctrl_w);
+        });
     }
 }
 
@@ -4543,7 +4952,6 @@ fn slint_key_to_hotkey_combo(
 #[allow(clippy::too_many_arguments)]
 fn run_audio_file_transcription(
     coord: DictationCoordinator,
-    platform: Arc<EqhoPlatformImpl>,
     ui_sink: Arc<AppUiSink>,
     dash_w: slint::Weak<DashboardWindow>,
     path: PathBuf,
@@ -4556,20 +4964,26 @@ fn run_audio_file_transcription(
         snap.transcribing_file = true;
     }
     ui_sink.refresh_models_in_dash();
+    let file_name = file_queue::display_name(&path);
 
     let dash_prog = dash_w.clone();
+    // A saved dictation has a technical file name that says nothing.
+    let shown_name = if existing_recording_rel.is_none() {
+        format!("{file_name} · ")
+    } else {
+        String::new()
+    };
     let res = coord.transcribe_audio_file_with_options(
         &path,
         existing_recording_rel.as_deref(),
         language_override.as_deref(),
         model_override.as_deref(),
         move |status| {
-            let msg = status.to_owned();
+            let msg = format!("{shown_name}{status}");
             let dw = dash_prog.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dw.upgrade() {
-                    d.set_history_status(msg.clone().into());
-                    d.set_transcribe_status(msg.into());
+                    set_audio_status(&d, &msg);
                 }
             });
         },
@@ -4597,7 +5011,6 @@ fn run_audio_file_transcription(
                     .record_file(&entry.text, entry.duration, local_today());
                 ui_sink.refresh_activity();
             }
-            let _ = platform.set_text(&entry.text, false);
             let secs = entry.duration.round() as u64;
             let dur_label = if secs >= 60 {
                 format!("{}m {:02}s", secs / 60, secs % 60)
@@ -4615,12 +5028,12 @@ fn run_audio_file_transcription(
                 .as_deref()
                 .map(|f| format!("{f} ({dur_label} · {lang_label})"))
                 .unwrap_or_else(|| format!("{dur_label} audio · {lang_label}"));
-            let status_msg = format!("{verb} {label} · copied to clipboard");
+            let status_msg = format!("{verb} {label}");
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
-                    d.set_history_status(status_msg.clone().into());
-                    d.set_transcribe_status(status_msg.clone().into());
+                    set_audio_status(&d, &status_msg);
+                    d.invoke_audio_file_finished(file_name.into(), "".into());
                     let dash_clear = dash_w.clone();
                     let expected = SharedString::from(status_msg);
                     slint::Timer::single_shot(std::time::Duration::from_secs(5), move || {
@@ -4640,8 +5053,8 @@ fn run_audio_file_transcription(
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
-                    d.set_history_status(err.clone().into());
-                    d.set_transcribe_status(err.into());
+                    set_audio_status(&d, "");
+                    d.invoke_audio_file_finished(file_name.into(), err.into());
                 }
             });
         }
@@ -4670,8 +5083,8 @@ fn pick_audio_file() -> Option<PathBuf> {
                     CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER).ok()?;
                 let title = wide("Choose an audio recording to transcribe");
                 let _ = dialog.SetTitle(PCWSTR(title.as_ptr()));
-                let f1_name = wide("Audio files (*.wav;*.mp3;*.m4a;*.ogg;*.flac)");
-                let f1_spec = wide("*.wav;*.mp3;*.m4a;*.mp4;*.ogg;*.flac;*.aac");
+                let f1_name = wide("Audio files");
+                let f1_spec = wide(&AUDIO_EXTENSIONS.map(|e| format!("*.{e}")).join(";"));
                 let f2_name = wide("All files (*.*)");
                 let f2_spec = wide("*.*");
                 let filters = [
@@ -4700,11 +5113,12 @@ fn pick_audio_file() -> Option<PathBuf> {
     }
     #[cfg(target_os = "macos")]
     {
+        let types = AUDIO_EXTENSIONS.map(|e| format!("\"{e}\"")).join(",");
+        let script = format!(
+            "POSIX path of (choose file with prompt \"Choose an audio recording to transcribe\" of type {{{types}}})"
+        );
         let out = Command::new("osascript")
-            .args([
-                "-e",
-                "POSIX path of (choose file with prompt \"Choose an audio recording to transcribe\" of type {\"wav\",\"mp3\",\"m4a\",\"mp4\",\"ogg\",\"flac\",\"aac\"})",
-            ])
+            .args(["-e", &script])
             .output()
             .ok()?;
         if !out.status.success() {
@@ -4715,11 +5129,12 @@ fn pick_audio_file() -> Option<PathBuf> {
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
+        let types = AUDIO_EXTENSIONS.map(|e| format!("*.{e}")).join(" ");
         let zenity = Command::new("zenity")
             .args([
                 "--file-selection",
                 "--title=Choose an audio recording to transcribe",
-                "--file-filter=Audio files | *.wav *.mp3 *.m4a *.mp4 *.ogg *.flac *.aac",
+                &format!("--file-filter=Audio files | {types}"),
                 "--file-filter=All files | *",
             ])
             .output();
@@ -4735,7 +5150,7 @@ fn pick_audio_file() -> Option<PathBuf> {
             .args([
                 "--getopenfilename",
                 ".",
-                "*.wav *.mp3 *.m4a *.mp4 *.ogg *.flac *.aac|Audio files",
+                &format!("{types}|Audio files"),
             ])
             .output()
             .ok()?;
@@ -5078,24 +5493,56 @@ fn open_folder(path: &Path) {
 
 fn open_https_url(url: &str) {
     let trimmed = url.trim();
-    if !trimmed.starts_with("https://")
-        || trimmed.chars().any(|c| c.is_whitespace() || c.is_control())
+    if trimmed.starts_with("https://") {
+        open_link(trimmed);
+    }
+}
+
+/// Start an email or open ChatGPT, and say in one line what happened.
+fn share_transcript(
+    target: ShareTarget,
+    text: &str,
+    platform: &EqhoPlatformImpl,
+) -> &'static str {
+    if target == ShareTarget::Email
+        && let Some(link) = email_link(text)
     {
+        open_link(&link);
+        return "Opened a new email with this text";
+    }
+    if platform.set_text(text, false).is_err() {
+        return "The text could not be copied, so nothing was opened. Please try again.";
+    }
+    match target {
+        ShareTarget::Email => {
+            open_link("mailto:");
+            "This text is too long to put into an email for you. It is copied, so paste it there."
+        }
+        ShareTarget::ChatGpt => {
+            open_https_url(CHATGPT_URL);
+            "Text copied. Paste it into ChatGPT."
+        }
+    }
+}
+
+/// Open a complete `https:` or `mailto:` link with the default app.
+fn open_link(link: &str) {
+    if link.chars().any(|c| c.is_whitespace() || c.is_control()) {
         return;
     }
     #[cfg(windows)]
     {
         let _ = Command::new("rundll32.exe")
-            .args(["url.dll,FileProtocolHandler", trimmed])
+            .args(["url.dll,FileProtocolHandler", link])
             .spawn();
     }
     #[cfg(target_os = "macos")]
     {
-        let _ = Command::new("open").arg(trimmed).spawn();
+        let _ = Command::new("open").arg(link).spawn();
     }
     #[cfg(not(any(windows, target_os = "macos")))]
     {
-        let _ = Command::new("xdg-open").arg(trimmed).spawn();
+        let _ = Command::new("xdg-open").arg(link).spawn();
     }
 }
 
@@ -5417,6 +5864,7 @@ pub fn run_desktop_app(
     demo_dashboard: bool,
     demo_license: Option<DemoLicense>,
     demo_crash_card: Option<DemoCrashCard>,
+    files: Vec<PathBuf>,
 ) -> ExitCode {
     let is_isolated = demo_dashboard || demo_crash_card.is_some();
     let honoured_demo_license = if let Some(demo) = demo_license {
@@ -5451,6 +5899,12 @@ pub fn run_desktop_app(
         if let Some(d) = dir {
             let _ = std::fs::remove_dir_all(d);
         }
+    };
+
+    // Before looking for a running Eqho: on Windows that already wakes it up.
+    let files = match open_requests::leave(&paths.config_dir, &files) {
+        Ok(()) => Vec::new(),
+        Err(_) => files,
     };
 
     let instance_id = if is_isolated {
@@ -5727,7 +6181,7 @@ pub fn run_desktop_app(
     let dll_dir = resolve_dll_dir(dll_dir_override.as_deref(), &exe_path);
     let onnx_dll_dir = resolve_onnx_dll_dir(&dll_dir, &exe_path);
     let model_host = ModelHost::new(
-        ModelHostConfig::new(exe_path, dll_dir).with_onnx_dll_dir(onnx_dll_dir),
+        ModelHostConfig::new(exe_path.clone(), dll_dir).with_onnx_dll_dir(onnx_dll_dir),
     );
 
     let tray = match EqhoTray::new() {
@@ -5781,6 +6235,7 @@ pub fn run_desktop_app(
         history: TranscriptHistory::with_default_cap(&paths.history_path),
         settings: Arc::clone(&settings_arc),
         hw_specs,
+        file_inbox: Mutex::new(Vec::new()),
     });
 
     let coordinator = DictationCoordinator::new(
@@ -5791,14 +6246,15 @@ pub fn run_desktop_app(
         Box::new(model_host),
         ui_sink.clone(),
     );
+    coordinator.set_audio_reader(exe_path.clone());
     let _ = coord_slot.set(coordinator.clone());
 
     // Start the Unix IPC listener BEFORE registering global hotkeys so GNOME Wayland custom
     // shortcuts (`<exe> --toggle`) can reach the socket the instant registration finishes.
     #[cfg(unix)]
     let _unix_ipc = if !is_isolated {
-        let dash_w = Arc::clone(&dash_weak);
-        let tray_w = tray.as_weak();
+        let ui = Arc::clone(&ui_sink);
+        let config_dir = paths.config_dir.clone();
         let coord = coordinator.clone();
         unix_ipc::UnixIpcServer::start(&paths.config_dir, move |cmd| match cmd {
             "toggle" => {
@@ -5807,21 +6263,7 @@ pub fn run_desktop_app(
                     .name("eqho-ipc-toggle".into())
                     .spawn(move || c.toggle());
             }
-            "show" => {
-                let dash_w = Arc::clone(&dash_w);
-                let tray_w = tray_w.clone();
-                let _ = slint::invoke_from_event_loop(move || {
-                    if let Some(weak) = dash_w.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
-                        && let Some(d) = weak.upgrade()
-                    {
-                        present_dashboard(&d);
-                        return;
-                    }
-                    if let Some(t) = tray_w.upgrade() {
-                        t.invoke_open_dashboard();
-                    }
-                });
-            }
+            "show" => ui.answer_second_start(&config_dir),
             _ => {}
         })
     } else {
@@ -5842,6 +6284,16 @@ pub fn run_desktop_app(
 
     #[cfg(feature = "store")]
     let startup_now = app_clock.now().timestamp();
+
+    #[cfg(windows)]
+    let voice_notes = start_voice_notes(
+        is_dark,
+        &coordinator,
+        &ui_sink,
+        Arc::clone(&platform),
+        paths.settings_path.clone(),
+        paths.config_dir.clone(),
+    );
 
     let ctrl = Rc::new(RefCell::new(AppController {
         settings: settings_arc,
@@ -5868,6 +6320,14 @@ pub fn run_desktop_app(
         download_cancel: None,
         error_log: error_log.clone(),
         ui_sink,
+        file_queue: FileQueue::default(),
+        file_queue_model: None,
+        #[cfg(windows)]
+        voice_notes,
+        #[cfg(target_os = "linux")]
+        wayland_drops: None,
+        #[cfg(target_os = "linux")]
+        wayland_drops_tried: false,
         dashboard_opened_at: None,
         #[cfg(feature = "store")]
         license_state: LicenseState::Unknown,
@@ -5970,31 +6430,32 @@ pub fn run_desktop_app(
         });
     }
 
-    // Listen for second-instance signal to surface the dashboard.
+    // A later start wakes this one instead of opening a second Eqho.
     {
-        let dash_w = Arc::clone(&ctrl.borrow().dash_weak);
-        let tray_w = tray.as_weak();
-        guard.listen(move || {
-            let dash_w = Arc::clone(&dash_w);
-            let tray_w = tray_w.clone();
-            let _ = slint::invoke_from_event_loop(move || {
-                if let Some(weak) = dash_w.lock().unwrap_or_else(|e| e.into_inner()).as_ref()
-                    && let Some(d) = weak.upgrade()
-                {
-                    present_dashboard(&d);
-                    return;
-                }
-                if let Some(t) = tray_w.upgrade() {
-                    t.invoke_open_dashboard();
-                }
-            });
-        });
+        let ui = Arc::clone(&ctrl.borrow().ui_sink);
+        let config_dir = paths.config_dir.clone();
+        guard.listen(move || ui.answer_second_start(&config_dir));
+    }
+    // macOS reports files opened from Finder to the running app instead of starting it again.
+    #[cfg(target_os = "macos")]
+    {
+        let ui = Arc::clone(&ctrl.borrow().ui_sink);
+        if !eqho_platform_macos::open_files::install(move |files| ui.open_with_files(files)) {
+            error_log.log_error("open_files", &"macOS will not report opened files");
+        }
     }
 
     // Lazy dashboard: only create at startup if onboarding is incomplete, --open-dashboard was
     // passed, or this is a --demo-dashboard run (skip for standalone --demo-crash-card).
-    if !settings.onboarding_done || open_dashboard || demo_dashboard {
+    let files: Vec<PathBuf> = open_requests::collect(&paths.config_dir)
+        .into_iter()
+        .chain(files)
+        .collect();
+    if !settings.onboarding_done || open_dashboard || demo_dashboard || !files.is_empty() {
         ensure_dashboard(&ctrl, initial_tab.as_deref());
+    }
+    if !files.is_empty() {
+        ctrl.borrow().ui_sink.deliver_files(files);
     }
 
     // Schedule the calm once-per-start crash report ask card (only when keyed + Ask + pending,
@@ -6071,6 +6532,12 @@ pub fn run_desktop_app(
     }
 
     let run_result = slint::run_event_loop_until_quit();
+    // It uses the window's own connection, so it has to stop first.
+    #[cfg(target_os = "linux")]
+    drop(ctrl.borrow_mut().wayland_drops.take());
+    // It can still have to turn up the app it listens to.
+    #[cfg(windows)]
+    drop(ctrl.borrow_mut().voice_notes.take());
     if let Err(err) = &run_result {
         error_log.log_error("run_event_loop_until_quit", err);
     }

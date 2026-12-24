@@ -29,6 +29,8 @@ from PIL import Image
 SCALES: tuple[int, ...] = (100, 125, 150, 200, 400)
 TARGET_SIZES: tuple[int, ...] = (16, 20, 24, 32, 40, 48, 64, 256)
 MIN_PREFERRED_SIZE = 256
+# Logo color on light backgrounds, see docs/ai/BRAND_STYLE_GUIDE.md. The source icon has the dark mode color.
+LIGHT_COLOR = (0x00, 0x62, 0xB1)
 
 
 def ceil_scale(base: int, scale_pct: int) -> int:
@@ -136,6 +138,12 @@ def render_padded_tile(
     return canvas
 
 
+def light_version(icon: Image.Image) -> Image.Image:
+    out = Image.new("RGBA", icon.size, (*LIGHT_COLOR, 0))
+    out.putalpha(icon.getchannel("A"))
+    return out
+
+
 def encode_png(image: Image.Image) -> bytes:
     buf = io.BytesIO()
     image.save(buf, format="PNG", compress_level=9)
@@ -159,10 +167,11 @@ def build_asset_map(master: Image.Image) -> dict[str, bytes]:
             render_square_icon(master, sz)
         )
     for sz in TARGET_SIZES:
-        png = encode_png(render_square_icon(master, sz))
+        icon = render_square_icon(master, sz)
+        png = encode_png(icon)
         assets[f"Square44x44Logo.targetsize-{sz}.png"] = png
         assets[f"Square44x44Logo.targetsize-{sz}_altform-unplated.png"] = png
-        assets[f"Square44x44Logo.targetsize-{sz}_altform-lightunplated.png"] = png
+        assets[f"Square44x44Logo.targetsize-{sz}_altform-lightunplated.png"] = encode_png(light_version(icon))
 
     # Square150x150Logo (150x150 padded tile + scales)
     assets["Square150x150Logo.png"] = encode_png(render_padded_tile(master, 150, 150))

@@ -1,7 +1,7 @@
 // Transcribe Tab: Featured offline audio-file transcription studio + ordered list of
 // previously transcribed audio files and saved voice recordings.
 import { Theme } from "@app-theme/theme.slint";
-import { Button, ButtonKind, Dropdown } from "@damt-ui/kit.slint";
+import { Button, ButtonKind, Dropdown, LinkButton } from "@damt-ui/kit.slint";
 import { HistoryRowItem, ExportTargetItem } from "types.slint";
 import { ScrollArea, SectionCard, ThemedLineEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
@@ -73,6 +73,57 @@ component SmallIconAction inherits Rectangle {
     }
 }
 
+/// Covers the window while audio files are held over it.
+export component FileDropOverlay inherits Rectangle {
+    background: Theme.dark ? #0B0B0DF7 : #F4F5F7F7;
+
+    Rectangle {
+        x: 14px * Theme.scale;
+        y: 14px * Theme.scale;
+        width: parent.width - 28px * Theme.scale;
+        height: parent.height - 28px * Theme.scale;
+        border-radius: 14px * Theme.scale;
+        border-width: 1.5px;
+        border-color: Theme.dark ? #85858F : #74747E;
+
+        VerticalLayout {
+            alignment: center;
+            spacing: 6px * Theme.scale;
+
+            HorizontalLayout {
+                alignment: center;
+                padding-bottom: 8px * Theme.scale;
+                Rectangle {
+                    width: 52px * Theme.scale;
+                    height: 52px * Theme.scale;
+                    border-radius: 14px * Theme.scale;
+                    background: Theme.surface-tertiary;
+                    PhIcon {
+                        glyph: Icons.file-audio;
+                        size: 26px;
+                        icon-color: Theme.text;
+                    }
+                }
+            }
+
+            Text {
+                text: "Drop to transcribe";
+                font-size: 18px * Theme.scale;
+                font-weight: 700;
+                color: Theme.text;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: "One audio file or several. They stay on this computer.";
+                font-size: Theme.font-size-sm;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
 export component TranscribeTab inherits Rectangle {
     in property <length> window-height: 560px;
 
@@ -83,6 +134,7 @@ export component TranscribeTab inherits Rectangle {
     in property <string> language-hint: "";
     in-out property <bool> transcribing-file: false;
     in-out property <string> transcribe-status: "";
+    in property <int> files-waiting: 0;
     in-out property <string> transcribe-query: "";
     in-out property <bool> transcribe-oldest-first: false;
     in property <[HistoryRowItem]> transcribe-rows: [];
@@ -93,6 +145,7 @@ export component TranscribeTab inherits Rectangle {
     in property <[ExportTargetItem]> export-targets: [];
 
     callback transcribe-audio-file();
+    callback clear-waiting-files();
     callback transcribe-filter-changed();
     callback model-selected(int);
     callback language-selected(int);
@@ -174,7 +227,7 @@ export component TranscribeTab inherits Rectangle {
                                 }
 
                                 Text {
-                                    text: "Turn pre-recorded audio files into text offline, then copy it, or open it in Word.";
+                                    text: "Choose a recording or drop it on this window. It stays on this computer.";
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     wrap: word-wrap;
@@ -245,7 +298,7 @@ export component TranscribeTab inherits Rectangle {
                         }
                     }
 
-                    // Clean Language (Auto-detect / 32 langs) + Quality (Light / High quality) controls
+                    // Clean Language (Auto-detect / 32 langs) + Quality controls
                     HorizontalLayout {
                         spacing: 10px * Theme.scale;
                         alignment: space-between;
@@ -266,13 +319,13 @@ export component TranscribeTab inherits Rectangle {
                                 model: root.model-options;
                                 current-index <=> root.model-index;
                                 window-height: root.window-height;
-                                accessible-name: "Model quality (Light or High quality)";
+                                accessible-name: "Model quality";
                                 selected(i) => { root.model-selected(i); }
                             }
                         }
 
                         Text {
-                            text: "WAV · MP3 · M4A · OGG · FLAC";
+                            text: "MP3 · M4A · WAV · OGG · OPUS · FLAC";
                             font-size: Theme.font-size-xs;
                             font-weight: 500;
                             color: Theme.text-muted;
@@ -303,7 +356,7 @@ export component TranscribeTab inherits Rectangle {
                     }
 
                     // Live transcription progress or completion status
-                    if root.transcribing-file || root.transcribe-status != "" : VerticalLayout {
+                    if root.transcribing-file || root.transcribe-status != "" || root.files-waiting > 0 : VerticalLayout {
                         spacing: 6px * Theme.scale;
 
                         if root.transcribing-file : Rectangle {
@@ -326,9 +379,29 @@ export component TranscribeTab inherits Rectangle {
                         if root.transcribe-status != "" : Text {
                             text: root.transcribe-status;
                             font-size: Theme.font-size-xs;
-                            font-weight: 600;
-                            color: Theme.accent-text;
+                            font-weight: 500;
+                            color: Theme.text;
                             wrap: word-wrap;
+                        }
+
+                        if root.files-waiting > 0 : HorizontalLayout {
+                            spacing: 10px * Theme.scale;
+                            alignment: start;
+
+                            Text {
+                                text: root.files-waiting == 1 ? "1 file waiting" : root.files-waiting + " files waiting";
+                                font-size: Theme.font-size-xs;
+                                color: Theme.text-muted;
+                                vertical-alignment: center;
+                            }
+
+                            LinkButton {
+                                text: "Clear";
+                                font-size: Theme.font-size-xs;
+                                padding-y: 2px * Theme.scale;
+                                accessible-name: "Clear waiting files";
+                                clicked => { root.clear-waiting-files(); }
+                            }
                         }
                     }
                 }
@@ -456,7 +529,7 @@ export component TranscribeTab inherits Rectangle {
                     Text {
                         text: root.transcribe-query != ""
                             ? "Try clearing your filter above."
-                            : "Click Select audio above to transcribe a recording offline, or turn on Save voice recordings in the Dictation tab.";
+                            : "Click Select audio, or drop a recording on this window.";
                         font-size: Theme.font-size-sm;
                         color: Theme.text-muted;
                         horizontal-alignment: center;

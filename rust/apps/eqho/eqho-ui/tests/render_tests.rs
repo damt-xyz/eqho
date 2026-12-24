@@ -936,8 +936,22 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             format: "txt".into(),
             app_path: String::new(),
         },
+        ExportTarget {
+            id: "fmt-email".into(),
+            name: "Email".into(),
+            format: "email".into(),
+            app_path: String::new(),
+        },
+        ExportTarget {
+            id: "fmt-chatgpt".into(),
+            name: "ChatGPT".into(),
+            format: "chatgpt".into(),
+            app_path: String::new(),
+        },
     ];
     sync_export_targets_with_icons(&win, &store_settings, None, |_| None);
+    let shown: Vec<_> = win.get_export_targets().iter().map(|t| t.short_label).collect();
+    assert_eq!(shown, [".md", ".txt", "Email", "ChatGPT"]);
     win.set_active_tab("transcribe".into());
     win.set_logo_image(wordmark_image(true));
     let audio_dark = render_dashboard_rgba(&window_adapter, &win, 940, 620, true);
@@ -948,6 +962,22 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     let audio_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
     assert_non_uniform_and_valid_png(&audio_light, 940, 620);
     maybe_save_png(dump_dir.as_ref(), "06b_audio_light_940x620", &audio_light, 940, 620);
+
+    // While a file is dragged over the window, and with more files in line.
+    win.set_file_drag_active(true);
+    let drag_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
+    maybe_save_png(dump_dir.as_ref(), "06c_audio_drag_light_940x620", &drag_light, 940, 620);
+    assert_ne!(audio_light, drag_light);
+    win.set_file_drag_active(false);
+    win.set_transcribing_file(true);
+    win.set_files_waiting(2);
+    win.set_transcribe_status("meeting.m4a · Transcribing audio…".into());
+    let line_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
+    maybe_save_png(dump_dir.as_ref(), "06d_audio_line_light_940x620", &line_light, 940, 620);
+    assert_ne!(audio_light, line_light);
+    win.set_transcribing_file(false);
+    win.set_files_waiting(0);
+    win.set_transcribe_status("".into());
 
     if dump_dir.is_some() {
         window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
@@ -1069,9 +1099,17 @@ fn onboarding_pages_render_in_both_themes_and_sizes() {
     shot("ob0_how_small_window_dark", 600, 420, true);
 
     win.set_onboarding_step(1);
-    win.set_onboarding_mic_level(0.7);
     win.set_onboarding_mic_status("2 microphones found".into());
+    // A second of speech: the line shows it and the page says that the microphone works. The page
+    // must be on screen first, the line only records while it is visible.
+    let _ = render_dashboard_rgba(&window_adapter, &win, 940, 600, true);
+    for height in [0.0, 0.7, 0.9, 0.4, 0.8, 0.1, 0.0, 0.6, 1.0, 0.7, 0.3, 0.5, 0.9, 0.2, 0.0, 0.8] {
+        win.set_onboarding_mic_wave(height);
+        std::thread::sleep(std::time::Duration::from_millis(55));
+        slint::platform::update_timers_and_animations();
+    }
     shot("ob1_mic_dark", 940, 600, true);
+    win.set_onboarding_mic_wave(0.0);
     win.set_onboarding_mic_error("Windows is blocking the microphone. Turn on microphone access for desktop apps.".into());
     shot("ob1_mic_blocked_light", 940, 600, false);
     win.set_onboarding_mic_error("".into());
@@ -1162,6 +1200,68 @@ fn interactive_guide_highlights_every_step() {
             let rgba = render_dashboard_rgba(&window_adapter, &win, width, height, true);
             assert_non_uniform_and_valid_png(&rgba, width, height);
             maybe_save_png(dump_dir.as_ref(), &tag, &rgba, width, height);
+        }
+    }
+}
+
+/// The dashboard on the Dictation tab stays in place while the cards below it scroll. They must
+/// not slide up against it.
+#[test]
+fn scrolled_cards_keep_their_distance_from_the_dashboard() {
+    use eqho_core::activity::{ActivityCounts, ActivitySummary};
+    use slint::platform::WindowEvent;
+
+    let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    apply_settings_to_window(&win, &Settings::default(), HardwareClass::Gpu, true);
+    win.set_onboarding_active(false);
+    win.set_logo_image(wordmark_image(true));
+    win.set_active_tab("general".into());
+    let counts = ActivityCounts {
+        dictations: 212,
+        dictated_words: 9_300,
+        dictated_secs: 4_200.0,
+        files: 9,
+        file_words: 3_100,
+        file_secs: 1_300.0,
+    };
+    let summary = ActivitySummary { days: Vec::new(), week: counts, total: counts };
+    eqho_ui::sync_activity_to_window(&win, &summary);
+    win.show().unwrap();
+
+    for (width, height, dark) in [(940, 560, true), (1280, 720, false)] {
+        let still = render_dashboard_rgba(&window_adapter, &win, width, height, dark);
+        // The rows of one color between the dashboard and the cards, without the scrollbar.
+        let row = |frame: &[u8], y: u32| {
+            let start = (y * width * 4) as usize;
+            frame[start..start + ((width - 14) * 4) as usize].to_vec()
+        };
+        let empty = |y: u32| {
+            let r = row(&still, y);
+            r.chunks_exact(4).all(|px| px == &r[..4])
+        };
+        let end = (100..320).rev().find(|&y| empty(y)).unwrap() + 1;
+        let start = (100..end).rev().find(|&y| !empty(y)).unwrap() + 1;
+        assert!(end - start >= 8, "{width}: gap of {} px", end - start);
+
+        for x in [width / 6, width * 2 / 3] {
+            window_adapter.dispatch_event(WindowEvent::PointerScrolled {
+                position: slint::LogicalPosition::new(x as f32, height as f32 - 60.0),
+                delta_x: 0.0,
+                delta_y: -47.0,
+            });
+        }
+        let scrolled = render_dashboard_rgba(&window_adapter, &win, width, height, dark);
+        maybe_save_png(dump_dir.as_ref(), &format!("16_scrolled_{width}_still"), &still, width, height);
+        maybe_save_png(dump_dir.as_ref(), &format!("16_scrolled_{width}"), &scrolled, width, height);
+        assert_ne!(still, scrolled, "{width}: nothing scrolled");
+        for y in start..end {
+            assert!(row(&still, y) == row(&scrolled, y), "{width}: row {y} of {start}..{end} is covered");
         }
     }
 }

@@ -24,6 +24,8 @@ mod audio;
 #[cfg(target_os = "linux")]
 mod clipboard;
 #[cfg(target_os = "linux")]
+pub mod file_drop;
+#[cfg(target_os = "linux")]
 mod focus;
 #[cfg(target_os = "linux")]
 mod gpu;

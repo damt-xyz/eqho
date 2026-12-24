@@ -174,6 +174,7 @@ Reusable privacy-first analytics foundation in `damt-app` shared across Eqho (Wi
 - [x] Opt-in Save Voice Recordings (16 kHz WAV linked to History with Play & Re-transcribe) plus Transcribe Audio File (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`)
 
 ### 0.9.7+: Next Planned Milestones (tracked in GitHub Issues)
+- [ ] **Needs attention: Export and send in History.** The logic behind exporting and sending a transcript needs polishing. Not part of 0.10.0, planned for a later version (owner, 2026-12-24)
 - [ ] **Bring Your Own Model (BYOM):** Option in Models to import/test your own local GGML or ONNX speech model file
 - [ ] **Quick Destinations (`Alt+Q` + app key):** Optional leader-key shortcut to focus/launch a mapped app while starting dictation
 - [ ] **Linux Marketplace Packaging:** Test Linux `0.9.6` builds on desktop hardware and submit to Flathub / Snapcraft

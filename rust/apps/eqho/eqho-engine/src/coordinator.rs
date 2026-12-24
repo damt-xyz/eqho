@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, RecvTimeoutError, TrySendError};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -49,6 +49,8 @@ const DISCRETE_GPU_MIN_VRAM_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_BACKSPACE_CHARS: usize = 400;
 const SLOW_MODEL_HINT_SECS: f64 = 6.0;
 
+/// One press can reach Eqho through the global hotkey and through its own window.
+const SAME_HOTKEY_PRESS: Duration = Duration::from_millis(400);
 const STILL_WRITING_TEXT: &str = "Still writing your last dictation - one moment.";
 const WRITING_TEXT: &str = "Writing it down…";
 const FOCUS_RESTORE_FAILED_TEXT: &str = "Couldn't return focus to your target window — your dictation is saved in Eqho (Copy Last Dictation).";
@@ -190,7 +192,10 @@ struct CoordinatorInner {
     worker_handle: Mutex<Option<(u64, JoinHandle<()>)>>,
     finish_handle: Mutex<Option<JoinHandle<()>>>,
     hotkey_reg: Mutex<Option<Box<dyn HotkeyRegistration>>>,
+    last_hotkey_toggle: Mutex<Option<Instant>>,
     dictation_suspended: AtomicBool,
+    /// Program that decodes audio files in a helper process.
+    audio_reader: OnceLock<PathBuf>,
 }
 
 /// Pure-Rust dictation coordinator orchestrating audio capture, VAD,
@@ -241,9 +246,16 @@ impl DictationCoordinator {
                 worker_handle: Mutex::new(None),
                 finish_handle: Mutex::new(None),
                 hotkey_reg: Mutex::new(None),
+                last_hotkey_toggle: Mutex::new(None),
                 dictation_suspended: AtomicBool::new(false),
+                audio_reader: OnceLock::new(),
             }),
         }
+    }
+
+    /// Let this program (Eqho itself) decode audio files in a helper process. See [`crate::audio_reader`].
+    pub fn set_audio_reader(&self, program: PathBuf) {
+        let _ = self.inner.audio_reader.set(program);
     }
 
     pub fn is_running(&self) -> bool {
@@ -305,7 +317,33 @@ impl DictationCoordinator {
             return Err("Stop active dictation before transcribing an audio file.".to_owned());
         }
         on_progress("Reading audio file…");
-        let samples = crate::wav_source::load_audio_16k_mono(path)?;
+        let helper = self.inner.audio_reader.get().map(PathBuf::as_path);
+        let samples = crate::audio_reader::read_audio_file(helper, path)?;
+        let source_name = path.file_name().and_then(|n| n.to_str());
+        self.transcribe_samples(
+            &samples,
+            source_name,
+            existing_recording_rel,
+            language_override,
+            model_override,
+            on_progress,
+        )
+    }
+
+    /// Turn 16 kHz mono sound into a transcript in History. `source_name` is the name the Audio
+    /// tab lists it under.
+    pub fn transcribe_samples(
+        &self,
+        samples: &[f32],
+        source_name: Option<&str>,
+        existing_recording_rel: Option<&str>,
+        language_override: Option<&str>,
+        model_override: Option<&str>,
+        mut on_progress: impl FnMut(&str),
+    ) -> Result<TranscriptEntry, String> {
+        if self.is_running() || self.is_finishing() {
+            return Err("Stop active dictation before transcribing an audio file.".to_owned());
+        }
         if samples.is_empty() {
             return Err("Audio file is empty.".to_owned());
         }
@@ -318,7 +356,7 @@ impl DictationCoordinator {
         on_progress("Loading speech model…");
         self.inner.ensure_model_loaded(&settings)?;
 
-        let chunks = crate::wav_source::split_audio_into_chunks(&samples);
+        let chunks = crate::wav_source::split_audio_into_chunks(samples);
         if chunks.is_empty() {
             return Err("Audio file is empty.".to_owned());
         }
@@ -428,11 +466,7 @@ impl DictationCoordinator {
             apply_output_script(&clean_up(&raw_text, &effective_settings), &effective_settings);
         let original = apply_output_script(&raw_text, &effective_settings);
 
-        let source_name = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .map(str::trim)
-            .filter(|s| !s.is_empty());
+        let source_name = source_name.map(str::trim).filter(|s| !s.is_empty());
 
         let entry = self
             .inner
@@ -485,6 +519,12 @@ impl DictationCoordinator {
 
     pub fn toggle(&self) {
         self.inner.toggle();
+    }
+
+    /// Like [`Self::toggle`], for a press of the hotkey that reached one of Eqho's own windows.
+    /// The same press may also arrive through the global hotkey, and then it counts once.
+    pub fn toggle_from_hotkey(&self) {
+        self.inner.toggle_from_hotkey();
     }
 
     /// Silently abort active capture or finishing without pasting, overwriting
@@ -879,6 +919,18 @@ impl CoordinatorInner {
         self.restore_volume();
         self.ui.set_tray_active(false);
         self.ui.hide_overlay();
+    }
+
+    fn toggle_from_hotkey(self: &Arc<Self>) {
+        {
+            let now = Instant::now();
+            let mut last = lock_unpoisoned(&self.last_hotkey_toggle);
+            if last.is_some_and(|prev| now.duration_since(prev) < SAME_HOTKEY_PRESS) {
+                return;
+            }
+            *last = Some(now);
+        }
+        self.toggle();
     }
 
     fn toggle(self: &Arc<Self>) {
@@ -1472,9 +1524,8 @@ impl CoordinatorInner {
             st.active_session = 0;
             st.finishing_session = 0;
             st.running = false;
-            if sid.is_none() {
-                st.finishing = false;
-            }
+            // Also when the last words fail: `finish_dictation` leaves an ended session alone.
+            st.finishing = false;
             st.live_committed.clear();
             st.live_original_committed.clear();
             st.wrong_lang_active = false;
@@ -1948,13 +1999,17 @@ impl CoordinatorInner {
             mode,
         };
 
+        // Let go of the old one first. Windows gives a hotkey to one owner only, so with the old one
+        // still in place the new one would have to do with the keyboard hook.
+        self.unregister_hotkey();
+
         let inner = Arc::clone(self);
         let reg = self
             .platform
             .register(
                 &spec,
                 Box::new(move |ev| match ev {
-                    HotkeyEvent::Toggle => inner.toggle(),
+                    HotkeyEvent::Toggle => inner.toggle_from_hotkey(),
                     HotkeyEvent::HoldPressed => inner.activate(),
                     HotkeyEvent::HoldReleased => inner.deactivate(),
                 }),
@@ -2128,7 +2183,7 @@ impl CoordinatorInner {
                 return;
             }
             let msg = format!(
-                "Your last dictation took {elapsed_s:.1} s to write. The Light model in the Language tab is faster on this PC."
+                "Your last dictation took {elapsed_s:.1} s to write. The Language tab has a faster model for this PC."
             );
             s.slow_hint_shown_for = s.model_size.clone();
             let _ = s.save_to_path(&self.settings_path);
@@ -2297,8 +2352,15 @@ mod tests {
     struct FakeStream;
     impl AudioStreamHandle for FakeStream {}
 
-    struct FakeHotkey;
+    /// Taken while it exists, like a hotkey on Windows.
+    #[derive(Debug)]
+    struct FakeHotkey(Arc<AtomicBool>);
     impl HotkeyRegistration for FakeHotkey {}
+    impl Drop for FakeHotkey {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::Release);
+        }
+    }
 
     struct FakePlatform {
         foreground: Mutex<WindowHandle>,
@@ -2311,6 +2373,8 @@ mod tests {
         audio_cb: Mutex<Option<AudioBlockCallback>>,
         wav_path_override: Mutex<Option<PathBuf>>,
         actions: Mutex<Vec<Action>>,
+        hotkey_taken: Arc<AtomicBool>,
+        hotkey_cb: Mutex<Option<HotkeyCallback>>,
     }
 
     impl FakePlatform {
@@ -2326,6 +2390,14 @@ mod tests {
                 audio_cb: Mutex::new(None),
                 wav_path_override: Mutex::new(None),
                 actions: Mutex::new(Vec::new()),
+                hotkey_taken: Arc::new(AtomicBool::new(false)),
+                hotkey_cb: Mutex::new(None),
+            }
+        }
+
+        fn press_hotkey(&self) {
+            if let Some(cb) = lock_unpoisoned(&self.hotkey_cb).as_ref() {
+                cb(HotkeyEvent::Toggle);
             }
         }
 
@@ -2445,9 +2517,13 @@ mod tests {
         fn register(
             &self,
             _spec: &HotkeySpec,
-            _callback: HotkeyCallback,
+            callback: HotkeyCallback,
         ) -> Result<Box<dyn HotkeyRegistration>, PlatformError> {
-            Ok(Box::new(FakeHotkey))
+            if self.hotkey_taken.swap(true, Ordering::AcqRel) {
+                return Err(PlatformError("hotkey is taken".to_owned()));
+            }
+            *lock_unpoisoned(&self.hotkey_cb) = Some(callback);
+            Ok(Box::new(FakeHotkey(Arc::clone(&self.hotkey_taken))))
         }
     }
 
@@ -2684,6 +2760,55 @@ mod tests {
         assert!(start.elapsed() < Duration::from_millis(1500));
         assert_eq!(forced(), 1);
         assert!(lock_unpoisoned(&platform.held_mods).is_empty());
+    }
+
+    fn hotkey_coordinator(tag: &str) -> (Arc<FakePlatform>, DictationCoordinator) {
+        let dir = temp_dir(tag);
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        let coord = DictationCoordinator::new(
+            Settings::default(),
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(FakeSpeech::with_responses(Vec::new())),
+            Arc::new(RecordingUi::new()),
+        );
+        (platform, coord)
+    }
+
+    #[test]
+    fn a_hotkey_press_that_arrives_twice_counts_once() {
+        let (platform, coord) = hotkey_coordinator("hotkey_twice");
+        coord.register_hotkey().unwrap();
+
+        platform.press_hotkey();
+        coord.toggle_from_hotkey();
+        assert!(coord.is_running(), "the second arrival must not stop it again");
+
+        thread::sleep(SAME_HOTKEY_PRESS + Duration::from_millis(30));
+        coord.toggle_from_hotkey();
+        platform.press_hotkey();
+        assert!(!coord.is_running(), "the next press stops it");
+        wait_until_not_finishing(&coord);
+    }
+
+    #[test]
+    fn a_new_hotkey_replaces_the_old_one() {
+        let (platform, coord) = hotkey_coordinator("hotkey_replace");
+        coord.register_hotkey().unwrap();
+        let settings = Settings {
+            hotkey: "ctrl+alt+w".to_owned(),
+            ..Settings::default()
+        };
+        coord.apply_settings(settings, false);
+        // The app asks once more after a change, to know whether it worked.
+        coord.register_hotkey().unwrap();
+        assert!(platform.hotkey_taken.load(Ordering::Acquire));
+        platform.press_hotkey();
+        assert!(coord.is_running());
+        coord.cancel();
+        coord.unregister_hotkey();
+        assert!(!platform.hotkey_taken.load(Ordering::Acquire));
     }
 
     #[test]
@@ -2927,11 +3052,48 @@ mod tests {
         assert!(!coord.is_running());
         assert_eq!(*lock_unpoisoned(&platform.volume), 0.8);
         assert_eq!(coord.last_dictation().as_deref(), Some("First phrase"));
-        assert!(
-            lock_unpoisoned(&ui.notifications)
-                .iter()
-                .any(|m| m.contains("Transcription failed"))
+        assert!(wait_for_condition(Duration::from_secs(5), || {
+            lock_unpoisoned(&ui.notifications).iter().any(|m| m.contains("Transcription failed"))
+        }));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn an_error_while_writing_the_last_words_does_not_block_the_next_dictation() {
+        let dir = temp_dir("finish_err");
+        let platform = Arc::new(FakePlatform::new(WindowHandle(7)));
+        let ui = Arc::new(RecordingUi::new());
+        let mut speech = FakeSpeech::with_responses(vec![Err(ModelHostError::TranscribeFailed(
+            "boom".into(),
+        ))]);
+        // Still busy with the last words when the user stops.
+        speech.delay = Duration::from_millis(200);
+        let coord = DictationCoordinator::new(
+            Settings::default(),
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(speech),
+            ui.clone(),
         );
+
+        coord.activate();
+        thread::sleep(Duration::from_millis(40));
+        feed_speech_then_silence(&platform, 2, 3);
+        thread::sleep(Duration::from_millis(80));
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
+
+        assert!(!coord.is_finishing(), "stays on \"still writing\" until Eqho is restarted");
+        // The session ends first, the message follows a moment later.
+        assert!(wait_for_condition(Duration::from_secs(5), || {
+            lock_unpoisoned(&ui.notifications).iter().any(|m| m.contains("Transcription failed"))
+        }));
+        coord.activate();
+        assert!(coord.is_running());
+        coord.deactivate();
+        wait_until_not_finishing(&coord);
 
         let _ = fs::remove_dir_all(&dir);
     }
@@ -3185,7 +3347,7 @@ mod tests {
             let notes = ui.notifications.lock().unwrap();
             assert_eq!(notes.len(), 1);
             assert!(notes[0].contains("8.2 s"));
-            assert!(notes[0].contains("Light model in the Language tab"));
+            assert!(notes[0].contains("Language tab has a faster model"));
         }
 
         // Second slow utterance for same model: does NOT spam.

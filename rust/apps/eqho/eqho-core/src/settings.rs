@@ -458,7 +458,7 @@ pub const MAX_EXPORT_TARGETS: usize = 6;
 pub struct ExportTarget {
     pub id: String,
     pub name: String,
-    /// Document format: `"docx"`, `"md"`, `"txt"`, or `"rtf"`.
+    /// Document format (`"docx"`, `"md"`, `"txt"`, `"rtf"`) or a [`crate::share::ShareTarget`].
     pub format: String,
     /// Optional path to a writer/reader executable (empty = OS default app for `format`).
     #[serde(default)]
@@ -512,6 +512,10 @@ pub struct Settings {
     pub sound_feedback: bool,
     /// Play a gentle periodic beep (~4s) when spoken audio strongly mismatches the selected language.
     pub wrong_language_alert: bool,
+    /// Show a button beside voice notes in other apps that writes them down (Windows).
+    pub voice_note_button: bool,
+    /// Programs such as `chrome.exe` that never get this button.
+    pub voice_note_hidden_apps: Vec<String>,
     /// Opt-in: save a local 16 kHz mono WAV recording for each dictation (for replay/re-transcribe).
     pub save_voice_recordings: bool,
     /// User-added document formats or writer/reader apps shown next to the built-in Word button in History.
@@ -589,6 +593,8 @@ impl Default for Settings {
             voice_commands: false,
             sound_feedback: true,
             wrong_language_alert: true,
+            voice_note_button: true,
+            voice_note_hidden_apps: Vec::new(),
             save_voice_recordings: false,
             export_targets: Vec::new(),
             format_cleanup: true,
@@ -771,6 +777,14 @@ impl Settings {
         if let Some(v) = obj.get("sound_feedback") {
             s.sound_feedback = coerce_bool(v, s.sound_feedback);
         }
+        if let Some(v) = obj.get("voice_note_button") {
+            s.voice_note_button = coerce_bool(v, s.voice_note_button);
+        }
+        if let Some(Value::Array(apps)) = obj.get("voice_note_hidden_apps") {
+            for app in apps.iter().filter_map(Value::as_str) {
+                s.hide_voice_note_button_in(app);
+            }
+        }
         if let Some(v) = obj.get("wrong_language_alert") {
             s.wrong_language_alert = coerce_bool(v, s.wrong_language_alert);
         }
@@ -914,6 +928,14 @@ impl Settings {
         self.recent_languages.truncate(MAX_RECENT_LANGUAGES);
     }
 
+    /// Never show the voice note button in this program (a file name such as `chrome.exe`).
+    pub fn hide_voice_note_button_in(&mut self, program: &str) {
+        let program = program.trim().to_lowercase();
+        if !program.is_empty() && !self.voice_note_hidden_apps.contains(&program) {
+            self.voice_note_hidden_apps.push(program);
+        }
+    }
+
     /// Toggle whether a supported language code is starred in `favorite_languages`.
     /// Returns the new favorite state (`true` if added, `false` if removed or unsupported).
     pub fn toggle_favorite_language(&mut self, code: &str) -> bool {
@@ -982,7 +1004,7 @@ impl Settings {
             }
             let app_path = target.app_path.trim().to_owned();
             let format = if app_path.is_empty() {
-                crate::docx::normalize_export_format(&target.format).to_owned()
+                crate::share::normalize_target_format(&target.format).to_owned()
             } else {
                 crate::docx::recommended_format_for_app(Path::new(&app_path), &target.format)
                     .to_owned()
@@ -1326,7 +1348,7 @@ fn coerce_export_targets(val: &Value) -> Vec<ExportTarget> {
             let format = map
                 .get("format")
                 .and_then(Value::as_str)
-                .map(crate::docx::normalize_export_format)
+                .map(crate::share::normalize_target_format)
                 .unwrap_or("docx")
                 .to_owned();
             let app_path = map
@@ -1941,6 +1963,21 @@ mod tests {
             prop_assert!((0.5..=2.0).contains(&s.vad_sensitivity));
             prop_assert!((1.0..=2.0).contains(&s.ui_scale));
         }
+    }
+
+    #[test]
+    fn voice_note_button_is_on_and_hidden_apps_are_kept_once() {
+        let mut s = Settings::default();
+        assert!(s.voice_note_button && s.voice_note_hidden_apps.is_empty());
+        s.hide_voice_note_button_in(" Chrome.exe ");
+        s.hide_voice_note_button_in("chrome.exe");
+        s.hide_voice_note_button_in("");
+        assert_eq!(s.voice_note_hidden_apps, ["chrome.exe"]);
+        s.voice_note_button = false;
+        let json = serde_json::to_value(&s).unwrap();
+        let loaded = Settings::from_json_object(json.as_object().unwrap());
+        assert_eq!(loaded.voice_note_hidden_apps, ["chrome.exe"]);
+        assert!(!loaded.voice_note_button);
     }
 
     #[test]

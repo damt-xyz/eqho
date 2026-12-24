@@ -6,12 +6,18 @@ use std::time::Duration;
 
 use eqho_platform::{FocusTracker, WindowHandle};
 use windows::Win32::Foundation::{CloseHandle, ERROR_INSUFFICIENT_BUFFER, HANDLE, HWND};
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
+};
 use windows::Win32::System::Threading::{
     AttachThreadInput, GetCurrentThreadId, OpenProcess, PROCESS_NAME_WIN32,
     PROCESS_QUERY_LIMITED_INFORMATION, QueryFullProcessImageNameW,
 };
+use windows::Win32::System::SystemInformation::GetTickCount;
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetLastInputInfo, LASTINPUTINFO};
 use windows::Win32::UI::WindowsAndMessaging::{
-    BringWindowToTop, GetClassNameW, GetForegroundWindow, GetWindowThreadProcessId, IsIconic,
+    BringWindowToTop, GetClassNameW, GetForegroundWindow, GetWindowTextW,
+    GetWindowThreadProcessId, IsIconic,
     SW_RESTORE, SetForegroundWindow, ShowWindow,
 };
 use windows::core::PWSTR;
@@ -50,6 +56,79 @@ fn query_image_path_with(handle: HANDLE, capacity: usize) -> Option<String> {
         Err(err) if err.code() == ERROR_INSUFFICIENT_BUFFER.to_hresult() => None,
         Err(_) => None,
     }
+}
+
+/// File name of the program a process runs, such as `chrome.exe`.
+pub fn process_name(pid: u32) -> Option<String> {
+    if pid == 0 {
+        return None;
+    }
+    // SAFETY: `OpenProcess` with `PROCESS_QUERY_LIMITED_INFORMATION` does not dereference memory.
+    let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
+        .ok()
+        .map(ProcessHandle)?;
+    let path =
+        query_image_path_with(handle.0, 1024).or_else(|| query_image_path_with(handle.0, 32_768))?;
+    path.rsplit(['\\', '/'])
+        .next()
+        .filter(|name| !name.is_empty())
+        .map(str::to_owned)
+}
+
+/// The title of a window.
+#[must_use]
+pub fn window_title(window: WindowHandle) -> String {
+    let mut buffer = [0_u16; 512];
+    // SAFETY: `buffer` is valid for the call and an invalid window gives an empty title.
+    let len = unsafe { GetWindowTextW(HWND(window.0 as *mut c_void), &mut buffer) };
+    String::from_utf16_lossy(&buffer[..usize::try_from(len).unwrap_or(0)])
+}
+
+/// How long nobody has used the mouse or keyboard.
+#[must_use]
+pub fn idle_time() -> Duration {
+    let mut last = LASTINPUTINFO { cbSize: size_of::<LASTINPUTINFO>() as u32, dwTime: 0 };
+    // SAFETY: `last` has the size Windows expects. Both clocks are 32-bit milliseconds.
+    let now = unsafe {
+        let _ = GetLastInputInfo(&mut last);
+        GetTickCount()
+    };
+    Duration::from_millis(u64::from(now.wrapping_sub(last.dwTime)))
+}
+
+/// `root` and all processes it started, directly or through others.
+pub fn process_tree(root: u32) -> Vec<u32> {
+    let mut all = Vec::new();
+    // SAFETY: the snapshot is closed by `ProcessHandle` and `entry` has the size Windows expects.
+    unsafe {
+        if let Ok(snapshot) = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0).map(ProcessHandle) {
+            let mut entry = PROCESSENTRY32W {
+                dwSize: size_of::<PROCESSENTRY32W>() as u32,
+                ..Default::default()
+            };
+            let mut more = Process32FirstW(snapshot.0, &mut entry).is_ok();
+            while more {
+                all.push((entry.th32ProcessID, entry.th32ParentProcessID));
+                more = Process32NextW(snapshot.0, &mut entry).is_ok();
+            }
+        }
+    }
+    with_children(root, &all)
+}
+
+/// `root` and everything below it in a list of `(process, parent)`.
+fn with_children(root: u32, all: &[(u32, u32)]) -> Vec<u32> {
+    let mut tree = vec![root];
+    let mut next = 0;
+    while let Some(&parent) = tree.get(next) {
+        next += 1;
+        for &(process, of) in all {
+            if of == parent && !tree.contains(&process) {
+                tree.push(process);
+            }
+        }
+    }
+    tree
 }
 
 impl FocusTracker for WinFocusTracker {
@@ -137,21 +216,7 @@ impl FocusTracker for WinFocusTracker {
         let mut pid = 0u32;
         // SAFETY: `target` is non-null and `&raw mut pid` points to a valid stack `u32`.
         let _thread = unsafe { GetWindowThreadProcessId(target, Some(&raw mut pid)) };
-        if pid == 0 {
-            return None;
-        }
-
-        // SAFETY: `OpenProcess` with `PROCESS_QUERY_LIMITED_INFORMATION` does not dereference memory.
-        let handle = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }
-            .ok()
-            .map(ProcessHandle)?;
-
-        let path =
-            query_image_path_with(handle.0, 1024).or_else(|| query_image_path_with(handle.0, 32_768))?;
-        path.rsplit(['\\', '/'])
-            .next()
-            .filter(|name| !name.is_empty())
-            .map(str::to_owned)
+        process_name(pid)
     }
 
     fn is_non_paste_target(&self, window: WindowHandle) -> bool {
@@ -191,7 +256,16 @@ fn is_shell_non_paste_class(class_name: &str) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use super::is_shell_non_paste_class;
+    use super::{is_shell_non_paste_class, with_children};
+
+    #[test]
+    fn a_process_tree_has_all_levels_and_never_loops() {
+        let all = [(2, 1), (3, 2), (4, 3), (9, 8), (1, 4), (5, 1)];
+        let mut tree = with_children(1, &all);
+        tree.sort_unstable();
+        assert_eq!(tree, [1, 2, 3, 4, 5]);
+        assert_eq!(with_children(7, &all), [7]);
+    }
 
     #[test]
     fn recognizes_desktop_and_taskbar_classes_only() {

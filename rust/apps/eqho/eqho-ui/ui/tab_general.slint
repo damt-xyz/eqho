@@ -4,14 +4,14 @@ import { Theme } from "@app-theme/theme.slint";
 import { Dropdown, Slider, TabList, Toggle, CompactRow } from "@damt-ui/kit.slint";
 import { ActivityDayItem, ActivityFigures, LanguageOption, QualityOption } from "types.slint";
 import { ActivitySection } from "activity.slint";
-import { FlagDropdown, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
+import { FlagDropdown, InfoHoverBadge, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
 // Compact square settings/models button placed beside the Dictation Language dropdown.
 component LanguageManageButton inherits Rectangle {
     callback clicked();
 
-    property <string> tip: "Choose Light / High quality, Writing Script & downloads";
+    property <string> tip: "Choose the speech model, writing script and downloads";
 
     height: 32px * Theme.scale;
     min-width: lay.preferred-width;
@@ -69,41 +69,6 @@ component LanguageManageButton inherits Rectangle {
         clicked => {
             HoverTooltip.visible = false;
             root.clicked();
-        }
-    }
-}
-
-// Inline Phosphor info icon badge with a rich hover tooltip explaining Custom Vocabulary.
-component InfoHoverBadge inherits Rectangle {
-    in property <string> tooltip;
-
-    width: 18px * Theme.scale;
-    height: 18px * Theme.scale;
-    border-radius: 9px * Theme.scale;
-    background: touch.has-hover ? Theme.surface-hover : transparent;
-    horizontal-stretch: 0;
-    accessible-role: text;
-    accessible-label: root.tooltip;
-
-    PhIcon {
-        glyph: Icons.info;
-        size: 13px;
-        icon-color: touch.has-hover ? Theme.accent-text : Theme.text-muted;
-    }
-
-    touch := TouchArea {
-        mouse-cursor: help;
-        changed has-hover => {
-            if (self.has-hover && root.tooltip != "") {
-                HoverTooltip.text = root.tooltip;
-                HoverTooltip.anchor-x = root.absolute-position.x;
-                HoverTooltip.anchor-y = root.absolute-position.y;
-                HoverTooltip.anchor-w = root.width;
-                HoverTooltip.anchor-h = root.height;
-                HoverTooltip.visible = true;
-            } else if (HoverTooltip.text == root.tooltip) {
-                HoverTooltip.visible = false;
-            }
         }
     }
 }
@@ -186,6 +151,10 @@ export component GeneralTab inherits Rectangle {
     in-out property <bool> clean-up-speech: true;
     in-out property <bool> sound-feedback: true;
     in-out property <bool> wrong-language-alert: true;
+    in property <bool> voice-note-button-available: false;
+    in-out property <bool> voice-note-button: true;
+    // Names of the apps without the button, empty when there are none.
+    in property <string> voice-note-hidden-apps;
     in-out property <bool> history-enabled: true;
     in-out property <bool> save-voice-recordings: false;
     in-out property <int> delivery-mode-index: 0;
@@ -207,6 +176,7 @@ export component GeneralTab inherits Rectangle {
     callback clean-up-speech-toggled(bool);
     callback sound-feedback-toggled(bool);
     callback wrong-language-alert-toggled(bool);
+    callback voice-note-button-toggled(bool);
     callback history-enabled-toggled(bool);
     callback save-voice-recordings-toggled(bool);
     callback delivery-mode-changed(int);
@@ -255,6 +225,8 @@ export component GeneralTab inherits Rectangle {
             padding-left: Theme.space-16;
             padding-right: Theme.space-16;
             padding-top: Theme.space-12;
+            // Outside the scrolling columns, so the cards never slide up against the dashboard.
+            padding-bottom: Theme.space-10;
             ActivitySection {
                 week: root.activity-week;
                 total: root.activity-total;
@@ -273,6 +245,7 @@ export component GeneralTab inherits Rectangle {
             // Left column: compact quick settings rail (wheel-scrollable without visible scrollbar)
             ScrollArea {
                 follows-tour: true;
+                fade-top: true;
                 show-scrollbar: false;
                 width: Math.clamp(
                     (cols.width - 42px) * 0.38,
@@ -283,7 +256,6 @@ export component GeneralTab inherits Rectangle {
                 vertical-stretch: 1;
 
                 VerticalLayout {
-                    padding-top: Theme.space-10;
                     padding-bottom: Theme.space-16;
                     padding-right: 0px;
                     spacing: Theme.space-10;
@@ -392,11 +364,11 @@ export component GeneralTab inherits Rectangle {
             // Right column: independently scrollable (SPEECH + BEHAVIOR)
             ScrollArea {
                 follows-tour: true;
+                fade-top: true;
                 horizontal-stretch: 1;
                 vertical-stretch: 1;
 
                 VerticalLayout {
-                    padding-top: Theme.space-10;
                     padding-bottom: Theme.space-16;
                     padding-right: 0px;
                     spacing: Theme.space-10;
@@ -508,6 +480,17 @@ export component GeneralTab inherits Rectangle {
                                 checked <=> root.wrong-language-alert;
                                 accessible-name: "Wrong-language alert";
                                 toggled(v) => { root.wrong-language-alert-toggled(v); }
+                            }
+                        }
+                        if root.voice-note-button-available : CompactRow {
+                            label: "Button beside voice notes";
+                            help: root.voice-note-button && root.voice-note-hidden-apps != ""
+                                ? "Not shown in " + root.voice-note-hidden-apps + ". Turn off and on to show it there again"
+                                : "Read voice notes in WhatsApp and other chats without playing them out loud";
+                            Toggle {
+                                checked <=> root.voice-note-button;
+                                accessible-name: "Button beside voice notes";
+                                toggled(v) => { root.voice-note-button-toggled(v); }
                             }
                         }
                         CompactRow {
@@ -756,6 +739,17 @@ export component GeneralTab inherits Rectangle {
                         checked <=> root.wrong-language-alert;
                         accessible-name: "Wrong-language alert";
                         toggled(v) => { root.wrong-language-alert-toggled(v); }
+                    }
+                }
+                if root.voice-note-button-available : CompactRow {
+                    label: "Button beside voice notes";
+                    help: root.voice-note-button && root.voice-note-hidden-apps != ""
+                        ? "Not shown in " + root.voice-note-hidden-apps + ". Turn off and on to show it there again"
+                        : "Read voice notes in WhatsApp and other chats without playing them out loud";
+                    Toggle {
+                        checked <=> root.voice-note-button;
+                        accessible-name: "Button beside voice notes";
+                        toggled(v) => { root.voice-note-button-toggled(v); }
                     }
                 }
                 CompactRow {

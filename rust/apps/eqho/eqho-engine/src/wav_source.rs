@@ -12,6 +12,16 @@ use eqho_core::vad::{SAMPLE_RATE, WAVE_BLOCK_SAMPLES};
 use eqho_platform::resample::resample_mono;
 use eqho_platform::{AudioBlockCallback, AudioStreamHandle, PlatformError};
 
+/// File name endings Eqho offers in file pickers and accepts when files are dropped.
+pub const AUDIO_EXTENSIONS: [&str; 10] = [
+    "wav", "mp3", "m4a", "mp4", "ogg", "oga", "opus", "webm", "flac", "aac",
+];
+/// The same types in words, for messages.
+pub const AUDIO_TYPES_LABEL: &str = "MP3, M4A, MP4, WAV, OGG, Opus, WebM, FLAC and AAC";
+
+pub(crate) const DAMAGED_FILE: &str = "The file seems to be damaged, so Eqho can't read it.";
+const NO_SOUND: &str = "There is no sound in this file.";
+
 const WAVE_FORMAT_PCM: u16 = 1;
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
 const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
@@ -198,8 +208,7 @@ pub fn write_wav_16k_mono(path: &Path, samples: &[f32]) -> Result<(), String> {
     Ok(())
 }
 
-/// Decode any supported audio recording (`.wav`, `.mp3`, `.m4a`, `.mp4`, `.ogg`, `.flac`, `.aac`)
-/// into 16 kHz mono `f32` PCM samples in `[-1.0, 1.0]`.
+/// Decode any supported audio recording (see [`AUDIO_EXTENSIONS`]) into 16 kHz mono `f32` PCM samples in `[-1.0, 1.0]`.
 pub fn load_audio_16k_mono(path: &Path) -> Result<Vec<f32>, String> {
     if path
         .extension()
@@ -214,7 +223,7 @@ pub fn load_audio_16k_mono(path: &Path) -> Result<Vec<f32>, String> {
 
 fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
     use symphonia::core::audio::SampleBuffer;
-    use symphonia::core::codecs::{CODEC_TYPE_NULL, DecoderOptions};
+    use symphonia::core::codecs::{CODEC_TYPE_NULL, CODEC_TYPE_OPUS, DecoderOptions};
     use symphonia::core::errors::Error as SymphoniaError;
     use symphonia::core::formats::FormatOptions;
     use symphonia::core::io::MediaSourceStream;
@@ -222,7 +231,7 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
     use symphonia::core::probe::Hint;
 
     let file = File::open(path)
-        .map_err(|e| format!("failed to open audio file {}: {e}", path.display()))?;
+        .map_err(|e| format!("The file could not be opened: {e}"))?;
     let mss = MediaSourceStream::new(Box::new(file), Default::default());
     let mut hint = Hint::new();
     if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
@@ -236,19 +245,33 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
             &FormatOptions::default(),
             &MetadataOptions::default(),
         )
-        .map_err(|e| format!("unsupported or unreadable audio file: {e}"))?;
+        .map_err(|_| {
+            let known = path
+                .extension()
+                .and_then(|e| e.to_str())
+                .is_some_and(|e| AUDIO_EXTENSIONS.contains(&e.to_ascii_lowercase().as_str()));
+            if known {
+                DAMAGED_FILE.to_owned()
+            } else {
+                format!("Eqho can't read this file. It reads {AUDIO_TYPES_LABEL}.")
+            }
+        })?;
 
     let mut format = probed.format;
     let track = format
         .tracks()
         .iter()
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
-        .ok_or_else(|| "no playable audio track found in file".to_owned())?;
+        .ok_or_else(|| NO_SOUND.to_owned())?;
     let track_id = track.id;
+    if track.codec_params.codec == CODEC_TYPE_OPUS {
+        let head = track.codec_params.extra_data.clone();
+        return decode_opus_track(format.as_mut(), track_id, head.as_deref());
+    }
     let mut src_rate = track.codec_params.sample_rate.unwrap_or(SAMPLE_RATE as u32);
     let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
-        .map_err(|e| format!("unsupported audio codec: {e}"))?;
+        .map_err(|_| "The sound in this file has a format Eqho can't read.".to_owned())?;
 
     let mut mono = Vec::<f32>::new();
     let mut sample_buf: Option<SampleBuffer<f32>> = None;
@@ -265,11 +288,11 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
                 decoder.reset();
                 continue;
             }
-            Err(err) => {
+            Err(_) => {
                 if !mono.is_empty() {
                     break;
                 }
-                return Err(format!("audio decode failed: {err}"));
+                return Err(DAMAGED_FILE.to_owned());
             }
         };
         if packet.track_id() != track_id {
@@ -278,11 +301,11 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
         let decoded = match decoder.decode(&packet) {
             Ok(d) => d,
             Err(SymphoniaError::DecodeError(_)) => continue,
-            Err(err) => {
+            Err(_) => {
                 if !mono.is_empty() {
                     break;
                 }
-                return Err(format!("audio decode failed: {err}"));
+                return Err(DAMAGED_FILE.to_owned());
             }
         };
         let spec = *decoded.spec();
@@ -308,9 +331,57 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
     }
 
     if mono.is_empty() {
-        return Err("audio file contains no decodable samples".to_owned());
+        return Err(NO_SOUND.to_owned());
     }
     Ok(resample_mono(&mono, src_rate, SAMPLE_RATE as u32))
+}
+
+/// Decode an Opus track, the format of voice notes in WhatsApp, Telegram and Signal, and of most
+/// WebM recordings. Symphonia opens these files but has no decoder for the sound itself.
+fn decode_opus_track(
+    format: &mut dyn symphonia::core::formats::FormatReader,
+    track_id: u32,
+    head: Option<&[u8]>,
+) -> Result<Vec<f32>, String> {
+    const OPUS_RATE: usize = 48_000;
+    /// 120 ms at 48 kHz, the longest packet Opus allows.
+    const MAX_FRAME: usize = 5_760;
+
+    // "OpusHead", version, channel count, samples to skip at the start (RFC 7845, section 5.1).
+    let head = head.filter(|h| h.len() >= 12 && h.starts_with(b"OpusHead"));
+    let channels = head.map_or(1, |h| usize::from(h[9]));
+    let mut skip = head.map_or(0, |h| usize::from(u16::from_le_bytes([h[10], h[11]])));
+    if !(1..=2).contains(&channels) {
+        return Err("Eqho can't read Opus files with more than two channels.".to_owned());
+    }
+
+    let mut decoder = opus_pure::OpusDecoder::new(OPUS_RATE as i32, channels)
+        .map_err(|_| DAMAGED_FILE.to_owned())?;
+    let mut buf = vec![0.0_f32; MAX_FRAME * channels];
+    let mut mono = Vec::<f32>::new();
+    // A cut-off file ends with an error here. What was read before it is still useful.
+    while let Ok(packet) = format.next_packet() {
+        if packet.track_id() != track_id {
+            continue;
+        }
+        let Ok(frames) = decoder.decode(&packet.data, MAX_FRAME, &mut buf) else {
+            continue;
+        };
+        let skipped = skip.min(frames);
+        skip -= skipped;
+        mono.extend(
+            buf[skipped * channels..frames * channels]
+                .chunks_exact(channels)
+                .map(|f| {
+                    let mean = f.iter().sum::<f32>() / channels as f32;
+                    if mean.is_finite() { mean.clamp(-1.0, 1.0) } else { 0.0 }
+                }),
+        );
+    }
+    if mono.is_empty() {
+        return Err(NO_SOUND.to_owned());
+    }
+    Ok(resample_mono(&mono, OPUS_RATE as u32, SAMPLE_RATE as u32))
 }
 
 /// Split a long 16 kHz mono recording into ~25-second chunks, preferring quiet local RMS valleys
@@ -478,6 +549,36 @@ mod tests {
         let out32 = decode_wav_bytes(&wav32).unwrap();
         assert_eq!(out32.len(), 1);
         assert!((out32[0] + 0.25).abs() < 1e-6);
+    }
+
+    /// Both files hold one second of a 440 Hz tone.
+    #[test]
+    fn opus_voice_notes_and_webm_recordings_are_read() {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata");
+        for name in ["tone_voice_note.opus", "tone_stereo.webm"] {
+            let samples = load_audio_16k_mono(&data.join(name)).unwrap();
+            let seconds = samples.len() as f32 / SAMPLE_RATE as f32;
+            assert!((0.99..1.07).contains(&seconds), "{name}: {seconds} s");
+            // Leave out the edges, where the encoder fades in and out.
+            let middle = &samples[SAMPLE_RATE / 4..SAMPLE_RATE * 3 / 4];
+            let rising = middle.windows(2).filter(|w| w[0] < 0.0 && w[1] >= 0.0).count();
+            assert!((218..=222).contains(&rising), "{name}: {} Hz", rising * 2);
+            let loudest = middle.iter().fold(0.0_f32, |m, s| m.max(s.abs()));
+            assert!((0.08..0.2).contains(&loudest), "{name}: {loudest}");
+        }
+    }
+
+    #[test]
+    fn a_cut_off_opus_file_keeps_what_is_there() {
+        let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata");
+        let whole = fs::read(data.join("tone_voice_note.opus")).unwrap();
+        let dir = std::env::temp_dir().join(format!("eqho_opus_cut_{}", std::process::id()));
+        fs::create_dir_all(&dir).unwrap();
+        let cut = dir.join("cut.opus");
+        fs::write(&cut, &whole[..whole.len() * 2 / 3]).unwrap();
+        let samples = load_audio_16k_mono(&cut).unwrap();
+        assert!(samples.len() > SAMPLE_RATE / 3, "{}", samples.len());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

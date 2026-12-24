@@ -39,7 +39,7 @@ export global Tour {
         {
             tab: "models", target: "languages", also: "model", place: "right", glyph: Icons.translate,
             title: "Language and quality",
-            body: "Star the languages you use most. Light is small and fast, High quality is more accurate. Each model downloads once.",
+            body: "Star the languages you use most. Light and Balanced are fast, High quality is more accurate. Each model downloads once.",
         },
         {
             tab: "transcribe", target: "audio", also: "", place: "left", glyph: Icons.waveform,
@@ -113,6 +113,8 @@ export component TourCard inherits Rectangle {
     in property <length> viewport-height: 560px;
     in property <length> card-x: 16px;
     in property <length> card-y: 360px;
+    // The activity section shows example numbers, because there are hardly any real ones.
+    in property <bool> example-numbers: false;
     callback next-clicked();
     callback back-clicked();
     callback step-picked(int);
@@ -266,7 +268,9 @@ export component TourCard inherits Rectangle {
 
         // Concise explanation
         Text {
-            text: root.current.body;
+            text: root.current.target == "activity" && root.example-numbers
+                ? root.current.body + " These are example numbers. Yours appear as you use Eqho."
+                : root.current.body;
             font-size: Theme.font-size-sm;
             color: root.fg-body;
             wrap: word-wrap;

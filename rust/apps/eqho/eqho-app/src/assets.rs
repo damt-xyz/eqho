@@ -66,17 +66,19 @@ pub fn decode_png_rgba(bytes: &[u8]) -> Result<(u32, u32, Vec<u8>), String> {
 
 /// Build the 32x32 RGBA8 tray icon for the current taskbar polarity and dictation state.
 ///
-/// Selects `logo_32_dark.png` on a light taskbar or `logo_32_white.png` on a dark taskbar,
-/// and draws a crisp accent status dot (`#EF4444`) in the bottom-right corner when
+/// The file names say where a logo is shown: `logo_32_dark.png` (bright blue) on a dark taskbar,
+/// `logo_32_white.png` (dark blue) on a light one. Never swap them.
+///
+/// Draws a crisp accent status dot (`#EF4444`) in the bottom-right corner when
 /// `active_dictating` is `true`.
 pub fn build_tray_icon_rgba(
     light_taskbar: bool,
     active_dictating: bool,
 ) -> Result<(u32, u32, Vec<u8>), String> {
     let png_bytes = if light_taskbar {
-        LOGO_32_DARK
-    } else {
         LOGO_32_WHITE
+    } else {
+        LOGO_32_DARK
     };
     let (w, h, mut rgba) = decode_png_rgba(png_bytes)?;
     if active_dictating && w >= 12 && h >= 12 {
@@ -155,7 +157,21 @@ mod tests {
         let idx = (cy * 32 + cx) * 4;
         assert_eq!(&active[idx..idx + 4], &[0xEF, 0x44, 0x44, 0xFF]);
 
-        // Light taskbar uses dark logo and also differs when active.
+        // One color per logo: the bright blue on a dark taskbar, the dark blue on a light one.
+        let colors = |light: bool| {
+            let (_, _, rgba) = build_tray_icon_rgba(light, false).unwrap();
+            let mut seen: Vec<[u8; 3]> = Vec::new();
+            for px in rgba.chunks_exact(4).filter(|px| px[3] > 0) {
+                let rgb = [px[0], px[1], px[2]];
+                if !seen.contains(&rgb) {
+                    seen.push(rgb);
+                }
+            }
+            seen
+        };
+        assert_eq!(colors(false), [[0x02, 0x9C, 0xFF]]);
+        assert_eq!(colors(true), [[0x00, 0x62, 0xB1]]);
+
         let (_, _, light_idle) = build_tray_icon_rgba(true, false).unwrap();
         let (_, _, light_active) = build_tray_icon_rgba(true, true).unwrap();
         assert_ne!(light_idle, light_active);

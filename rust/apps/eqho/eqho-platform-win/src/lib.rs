@@ -6,6 +6,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod pure;
+pub mod voice_labels;
 
 pub use pure::{
     HotkeyModifiers, ParsedHotkey, classify_mic_consent, downmix_f32_to_mono, downmix_i16_to_mono,
@@ -13,6 +14,8 @@ pub use pure::{
     linear_resample_mono, parse_hotkey_combo, utf16_with_nul,
 };
 
+#[cfg(windows)]
+mod app_audio;
 #[cfg(windows)]
 mod audio;
 #[cfg(windows)]
@@ -32,14 +35,18 @@ mod memory;
 #[cfg(windows)]
 mod mic_privacy;
 #[cfg(windows)]
+mod voice_notes;
+#[cfg(windows)]
 mod volume;
 
+#[cfg(windows)]
+pub use app_audio::{AppHush, AppVolume, HUSHED_VOLUME, capture_app_audio, restore_app_volume};
 #[cfg(windows)]
 pub use audio::WinAudioBackend;
 #[cfg(windows)]
 pub use clipboard::WinClipboardService;
 #[cfg(windows)]
-pub use focus::WinFocusTracker;
+pub use focus::{WinFocusTracker, idle_time, process_name, window_title};
 #[cfg(windows)]
 pub use gpu::WinGpuProbe;
 #[cfg(windows)]
@@ -50,6 +57,8 @@ pub use injector::WinInputInjector;
 pub use memory::WinMemoryProbe;
 #[cfg(windows)]
 pub use mic_privacy::WinMicPrivacyProbe;
+#[cfg(windows)]
+pub use voice_notes::{NoteState, VoiceNote, VoiceNoteFinder};
 #[cfg(windows)]
 pub use volume::WinVolumeControl;
 

@@ -9,10 +9,13 @@ pub mod cli;
 pub mod crash_card;
 pub mod crash_reports;
 pub mod crash_sender;
+mod file_queue;
 pub mod headless;
 pub mod license;
+mod open_requests;
 pub mod paths;
 pub mod posthog;
 pub mod usage_stats;
+mod voice_notes;
 
 pub use license::STORE_FEATURE_ENABLED;

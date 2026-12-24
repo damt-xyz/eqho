@@ -17,6 +17,7 @@ pub mod quota;
 pub mod recovery;
 pub mod script;
 pub mod settings;
+pub mod share;
 pub mod spoken;
 pub mod textproc;
 pub mod vad;

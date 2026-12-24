@@ -12,7 +12,7 @@ import {
     QualityCardItem,
     ScriptOptionItem,
 } from "types.slint";
-import { ScrollArea, SectionCard } from "components.slint";
+import { InfoHoverBadge, ScrollArea, SectionCard } from "components.slint";
 import { LanguageListPanel } from "language_list.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
@@ -165,6 +165,7 @@ export component DesktopQualityTile inherits Rectangle {
         : root.card.description + "  ·  " + root.card.size_label;
     property <string> tier-glyph: root.card.icon_key == "feather" ? Icons.feather
         : root.card.icon_key == "diamond" ? Icons.diamond
+        : root.card.icon_key == "scales" ? Icons.scales
         : Icons.sparkle;
 
     min-width: 0px;
@@ -231,6 +232,12 @@ export component DesktopQualityTile inherits Rectangle {
                     font-weight: 600;
                     color: Theme.text;
                     vertical-alignment: center;
+                }
+
+                if root.card.info != "" : VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 0;
+                    InfoHoverBadge { tooltip: root.card.info; }
                 }
 
                 Rectangle {
