@@ -6,12 +6,17 @@
 //! GNOME sends a drop to only one listener per app, and the clipboard has one too. Which of them is
 //! first in line flips each time the window gains or loses the keyboard. So this module signs up
 //! again after each change, which always puts it first.
+//!
+//! The previous sign-up must not simply be closed. If the clipboard changes at that moment, the
+//! desktop still announces it there, and an announcement nobody can take breaks the connection of
+//! the whole app. So it stays open until the desktop has confirmed the end of it.
 
+use std::collections::VecDeque;
 use std::ffi::c_void;
 use std::io::Read;
 use std::path::PathBuf;
 use std::ptr::NonNull;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use smithay_client_toolkit as sctk;
 
@@ -23,6 +28,7 @@ use sctk::reexports::calloop;
 use sctk::reexports::calloop_wayland_source::WaylandSource;
 use sctk::reexports::client::backend::Backend;
 use sctk::reexports::client::globals::registry_queue_init;
+use sctk::reexports::client::protocol::wl_callback::{self, WlCallback};
 use sctk::reexports::client::protocol::wl_data_device::WlDataDevice;
 use sctk::reexports::client::protocol::wl_data_device_manager::DndAction;
 use sctk::reexports::client::protocol::wl_data_source::WlDataSource;
@@ -32,10 +38,16 @@ use sctk::reexports::client::protocol::wl_surface::WlSurface;
 use sctk::reexports::client::{Connection, Dispatch, Proxy, QueueHandle};
 use sctk::registry::{ProvidesRegistryState, RegistryState};
 use sctk::seat::{Capability, SeatHandler, SeatState};
+use wayland_sys::client::wayland_client_handle;
 
 const URI_LIST: &str = "text/uri-list";
 /// A list of file names is short. Anything larger is not a normal drop.
 const MAX_LIST_BYTES: u64 = 1024 * 1024;
+/// Number of the `release` request in the `wl_data_device` protocol, and the version that added it.
+const RELEASE: u32 = 2;
+const RELEASE_SINCE: u32 = 2;
+/// How long quitting may wait for the desktop to confirm.
+const CLOSE_TIME_LIMIT: Duration = Duration::from_millis(300);
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DropEvent {
@@ -106,23 +118,35 @@ fn run(
         seats: SeatState::new(&globals, &qh),
         manager,
         devices: Vec::new(),
+        closing: VecDeque::new(),
         keyboards: Vec::new(),
         hovering: false,
         stopped: false,
         on_event,
     };
     for seat in listener.seats.seats().collect::<Vec<_>>() {
-        listener.watch_seat(&qh, &seat);
+        listener.watch_seat(&connection, &qh, &seat);
     }
     let Ok(mut events) = calloop::EventLoop::<Listener>::try_new() else {
         return;
     };
     let handle = events.handle();
     let stop_added = handle.insert_source(stopped, |_, (), l: &mut Listener| l.stopped = true);
-    if stop_added.is_err() || WaylandSource::new(connection, queue).insert(handle).is_err() {
+    if stop_added.is_err() || WaylandSource::new(connection.clone(), queue).insert(handle).is_err() {
         return;
     }
     while !listener.stopped && events.dispatch(None, &mut listener).is_ok() {}
+
+    listener.close_devices(&connection, &qh, |_| true);
+    let end = Instant::now() + CLOSE_TIME_LIMIT;
+    while !listener.closing.is_empty() {
+        let left = end.saturating_duration_since(Instant::now());
+        if left.is_zero() || events.dispatch(left, &mut listener).is_err() {
+            break;
+        }
+    }
+    // Without an answer they stay as they are until the connection ends.
+    listener.closing.drain(..).for_each(std::mem::forget);
 }
 
 struct Listener {
@@ -130,6 +154,8 @@ struct Listener {
     seats: SeatState,
     manager: DataDeviceManagerState,
     devices: Vec<(WlSeat, DataDevice)>,
+    /// Released, but the desktop has not confirmed it yet. Oldest first.
+    closing: VecDeque<DataDevice>,
     /// Only used to notice when the window gains or loses the keyboard. Keys are never read.
     keyboards: Vec<(WlSeat, WlKeyboard)>,
     /// Whether files (not text or pictures) are over the window right now.
@@ -140,10 +166,56 @@ struct Listener {
 
 impl Listener {
     /// Sign up for drops on this seat, first in line.
-    fn watch_seat(&mut self, qh: &QueueHandle<Self>, seat: &WlSeat) {
-        self.devices.retain(|(s, _)| s != seat);
+    fn watch_seat(&mut self, connection: &Connection, qh: &QueueHandle<Self>, seat: &WlSeat) {
+        self.close_devices(connection, qh, |s| s == seat);
+        if self.devices.iter().any(|(s, _)| s == seat) {
+            return;
+        }
         let device = self.manager.get_data_device(qh, seat);
         self.devices.push((seat.clone(), device));
+    }
+
+    /// Tell the desktop that these are no longer needed, and keep them until it has answered.
+    fn close_devices(
+        &mut self,
+        connection: &Connection,
+        qh: &QueueHandle<Self>,
+        which: impl Fn(&WlSeat) -> bool,
+    ) {
+        let can_close = |(seat, device): &mut (WlSeat, DataDevice)| {
+            which(seat) && device.inner().version() >= RELEASE_SINCE
+        };
+        for (_, device) in self.devices.extract_if(.., can_close) {
+            // `release()` would send the same request, but forget the object at once.
+            // SAFETY: the object is alive, because only `DataDevice` and `closed` end it, and this
+            // is the only place that releases it. The request has no arguments.
+            unsafe {
+                wayland_sys::ffi_dispatch!(
+                    wayland_client_handle(),
+                    wl_proxy_marshal_array,
+                    device.inner().id().as_ptr().cast(),
+                    RELEASE,
+                    std::ptr::null_mut()
+                );
+            }
+            connection.display().sync(qh, Closing);
+            self.closing.push_back(device);
+        }
+    }
+
+    /// The desktop has confirmed the oldest release, so nothing more can arrive for it.
+    fn closed(&mut self, connection: &Connection) {
+        let Some(device) = self.closing.pop_front() else {
+            return;
+        };
+        if let Some(offer) = device.data().selection_offer() {
+            offer.inner().destroy();
+        }
+        if let Some(offer) = device.data().drag_offer() {
+            offer.destroy();
+        }
+        // After this, dropping `device` sends nothing.
+        let _ = connection.backend().destroy_object(&device.inner().id());
     }
 
     fn forget_keyboard(&mut self, seat: &WlSeat) {
@@ -292,8 +364,8 @@ impl SeatHandler for Listener {
         &mut self.seats
     }
 
-    fn new_seat(&mut self, _: &Connection, qh: &QueueHandle<Self>, seat: WlSeat) {
-        self.watch_seat(qh, &seat);
+    fn new_seat(&mut self, connection: &Connection, qh: &QueueHandle<Self>, seat: WlSeat) {
+        self.watch_seat(connection, qh, &seat);
     }
 
     fn new_capability(
@@ -322,8 +394,8 @@ impl SeatHandler for Listener {
         }
     }
 
-    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, seat: WlSeat) {
-        self.devices.retain(|(s, _)| *s != seat);
+    fn remove_seat(&mut self, connection: &Connection, qh: &QueueHandle<Self>, seat: WlSeat) {
+        self.close_devices(connection, qh, |s| *s == seat);
         self.forget_keyboard(&seat);
     }
 }
@@ -334,13 +406,31 @@ impl Dispatch<WlKeyboard, WlSeat> for Listener {
         _: &WlKeyboard,
         event: wl_keyboard::Event,
         seat: &WlSeat,
-        _: &Connection,
+        connection: &Connection,
         qh: &QueueHandle<Self>,
     ) {
         use wl_keyboard::Event::{Enter, Leave};
         // Not in the middle of a drag: that would cancel it.
         if matches!(event, Enter { .. } | Leave { .. }) && !listener.hovering {
-            listener.watch_seat(qh, seat);
+            listener.watch_seat(connection, qh, seat);
+        }
+    }
+}
+
+/// Marks the answer to one release in `closing`.
+struct Closing;
+
+impl Dispatch<WlCallback, Closing> for Listener {
+    fn event(
+        listener: &mut Self,
+        _: &WlCallback,
+        event: wl_callback::Event,
+        _: &Closing,
+        connection: &Connection,
+        _: &QueueHandle<Self>,
+    ) {
+        if let wl_callback::Event::Done { .. } = event {
+            listener.closed(connection);
         }
     }
 }
