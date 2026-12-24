@@ -46,6 +46,7 @@ use crate::liquid_glass::{
     LIQUID_GLASS_PAD, LiquidGlassParams, LiquidGlassScratch, render_liquid_glass,
     render_pill_glass_backdrop,
 };
+use crate::notes::{DEFAULT_FONT, windows_font_for};
 use crate::pure::{
     self, FRAME_MS, OverlayConfig, OverlayRect, PANEL_MAX_W, PANEL_PADDING_X, PANEL_PADDING_Y,
     PANEL_RADIUS, PillAnimator, WorkArea,
@@ -541,7 +542,7 @@ impl Drop for UiFonts {
 }
 
 pub(crate) fn create_pixel_font(pixel_height: i32, weight: i32) -> HFONT {
-    create_pixel_font_named("Segoe UI", pixel_height, weight)
+    create_pixel_font_named(DEFAULT_FONT, pixel_height, weight)
 }
 
 pub(crate) fn create_pixel_font_named(name: &str, pixel_height: i32, weight: i32) -> HFONT {
@@ -617,7 +618,7 @@ struct OverlayState {
     session_start: Instant,
     font: Option<HFONT>,
     font_size: i32,
-    font_family: String,
+    font_face: &'static str,
     font_style: String,
 
     // Under-pill bar & language menu state
@@ -663,9 +664,21 @@ impl OverlayState {
     }
 
     fn ensure_font(&mut self) -> Option<HFONT> {
+        let (face_str, family_flags) = match windows_font_for(&self.panel_text) {
+            DEFAULT_FONT => match self.config.font_family.as_str() {
+                "bahnschrift" => ("Bahnschrift", FF_SWISS.0),
+                "arial" => ("Arial", FF_SWISS.0),
+                "verdana" => ("Verdana", FF_SWISS.0),
+                "georgia" => ("Georgia", FF_ROMAN.0),
+                "consolas" => ("Consolas", FF_MODERN.0),
+                _ => (DEFAULT_FONT, FF_SWISS.0),
+            },
+            // None of the fonts in Settings has letters for this script.
+            script_font => (script_font, FF_SWISS.0),
+        };
         if self.font.is_some()
             && self.font_size == self.config.font_size
-            && self.font_family == self.config.font_family
+            && self.font_face == face_str
             && self.font_style == self.config.font_style
         {
             return self.font;
@@ -685,21 +698,13 @@ impl OverlayState {
             let _ = ReleaseDC(None, hdc);
         }
         let height = -((self.config.font_size * dpi) / 72);
-        let (face_str, family_flags) = match self.config.font_family.as_str() {
-            "bahnschrift" => ("Bahnschrift\0", FF_SWISS.0),
-            "arial" => ("Arial\0", FF_SWISS.0),
-            "verdana" => ("Verdana\0", FF_SWISS.0),
-            "georgia" => ("Georgia\0", FF_ROMAN.0),
-            "consolas" => ("Consolas\0", FF_MODERN.0),
-            _ => ("Segoe UI\0", FF_SWISS.0),
-        };
         let (weight, italic) = match self.config.font_style.as_str() {
             "bold" => (700, 0),
             "italic" => (400, 1),
             "bold-italic" => (700, 1),
             _ => (400, 0),
         };
-        let face: Vec<u16> = face_str.encode_utf16().collect();
+        let face: Vec<u16> = face_str.encode_utf16().chain([0]).collect();
         // SAFETY: Creating a GDI logical font for panel text measurement and painting.
         let font = unsafe {
             CreateFontW(
@@ -720,7 +725,7 @@ impl OverlayState {
             )
         };
         self.font_size = self.config.font_size;
-        self.font_family = self.config.font_family.clone();
+        self.font_face = face_str;
         self.font_style = self.config.font_style.clone();
         self.font = Some(font);
         self.font
@@ -3149,7 +3154,7 @@ fn run_overlay_thread(
         session_start: now,
         font: None,
         font_size: 0,
-        font_family: String::new(),
+        font_face: "",
         font_style: String::new(),
         visibility,
         bar_shown: false,

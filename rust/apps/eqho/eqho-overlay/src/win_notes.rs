@@ -32,7 +32,7 @@ use crate::note_layout::{
     BadgePlace, CARD_RADIUS, NoteCardButton, NoteCardKind, NoteCardLayout, open_badge, place_badge,
     place_card, scaled,
 };
-use crate::notes::{NoteAction, NoteCard, NoteSpot, reads_right_to_left, windows_font_for};
+use crate::notes::{DEFAULT_FONT, NoteAction, NoteCard, NoteSpot, reads_right_to_left, windows_font_for};
 use crate::pure::{OverlayRect, WorkArea};
 use crate::underbar::{LocalRect, Rgba, UnderbarTheme};
 use crate::win::{LayeredDib, create_pixel_font, create_pixel_font_named, monitor_work_area};
@@ -630,7 +630,7 @@ fn run(
                 card_dib: LayeredDib::new(),
                 canvas: PremulCanvas::new(1, 1),
                 text_mask: LayeredDib::new(),
-                fonts: Fonts::new(1.0, "Segoe UI"),
+                fonts: Fonts::new(1.0, DEFAULT_FONT),
                 mouse_inside: None,
             });
         });

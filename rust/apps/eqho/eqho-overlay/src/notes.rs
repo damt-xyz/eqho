@@ -75,11 +75,14 @@ pub fn reads_right_to_left(text: &str) -> bool {
     })
 }
 
+/// The font of everything Eqho draws over other apps on Windows.
+pub const DEFAULT_FONT: &str = "Segoe UI";
+
 /// The Windows font that was made for the script of the text. Segoe UI has no letters for these,
 /// and Windows then falls back to old fonts that look rough at this size.
 #[must_use]
 pub fn windows_font_for(text: &str) -> &'static str {
-    let mut font = "Segoe UI";
+    let mut font = DEFAULT_FONT;
     for c in text.chars() {
         match u32::from(c) {
             // Japanese uses Chinese characters too, but always with some of its own.
