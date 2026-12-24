@@ -547,6 +547,10 @@ fn global_send_now_wakes_sender_thread() {
         thread::sleep(Duration::from_millis(25));
     }
     assert!(server.count() >= 1);
+    // The report is deleted once the answer of the server is back, a moment after it was counted.
+    while report_file(&dir, &report.report_id).exists() && start.elapsed() < Duration::from_secs(5) {
+        thread::sleep(Duration::from_millis(10));
+    }
     assert_eq!(eqho_app::crash_sender::discard(&[&report.report_id]), 0);
 
     let other = fixed_report("b5555555-5555-4555-8555-555555555555", NOW - 30);
