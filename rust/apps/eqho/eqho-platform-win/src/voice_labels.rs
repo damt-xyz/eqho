@@ -194,9 +194,17 @@ pub fn message_around(button: Box4, boxes: &[Box4]) -> [Box4; 3] {
     [bubble, [row[0].max(view[0]), bubble[1], row[2].min(view[2]), bubble[3]], view]
 }
 
+/// Whether something is scrolled out of sight: one of the boxes around it starts below it.
+#[must_use]
+pub fn is_scrolled_away(item: Box4, boxes_around: &[Box4]) -> bool {
+    boxes_around.iter().any(|b| b[3] > b[1] && (b[1] >= item[3] || b[3] <= item[1]))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Label, host_of, is_beside, is_sound_bar, label, message_around};
+    use super::{
+        Label, host_of, is_beside, is_scrolled_away, is_sound_bar, label, message_around,
+    };
 
     /// The boxes around a voice note in WhatsApp Web, measured in Chrome.
     const WHATSAPP: [[i32; 4]; 12] = [
@@ -213,6 +221,17 @@ mod tests {
         [0, 121, 1920, 1032],
         [0, 121, 1920, 1032],
     ];
+
+    /// Older messages lie behind the name of the chat. Eqho once took one of them for the name.
+    #[test]
+    fn a_message_behind_the_header_is_not_the_header() {
+        let old_message = [660, 130, 900, 170];
+        assert!(is_scrolled_away(old_message, &WHATSAPP[4..]));
+        let name = [700, 140, 860, 165];
+        assert!(!is_scrolled_away(name, &WHATSAPP[8..]));
+        // A box without a size says nothing.
+        assert!(!is_scrolled_away(name, &[[0, 400, 0, 400]]));
+    }
 
     #[test]
     fn the_message_is_the_box_before_the_jump() {

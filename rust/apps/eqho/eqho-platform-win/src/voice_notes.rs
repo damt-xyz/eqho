@@ -30,7 +30,9 @@ use windows::Win32::UI::WindowsAndMessaging::{
 
 use crate::com::ComGuard;
 use crate::focus::WinFocusTracker;
-use crate::voice_labels::{Label, host_of, is_beside, is_sound_bar, label, message_around};
+use crate::voice_labels::{
+    Label, host_of, is_beside, is_scrolled_away, is_sound_bar, label, message_around,
+};
 
 /// A voice note that is visible in another app. All positions are screen pixels.
 #[derive(Debug, Clone)]
@@ -398,6 +400,7 @@ impl VoiceNoteFinder {
             let details = self.automation.CreateCacheRequest().ok()?;
             // Only positions, so that no message is read.
             details.AddProperty(UIA_BoundingRectanglePropertyId).ok()?;
+            details.AddProperty(UIA_ControlTypePropertyId).ok()?;
             // Text inside a button is only part of the raw view.
             details.SetTreeFilter(&self.automation.RawViewCondition().ok()?).ok()?;
             let found = page.FindAllBuildCache(TreeScope_Descendants, &texts, &details).ok()?;
@@ -410,6 +413,7 @@ impl VoiceNoteFinder {
                     && r.left >= note.view.left
                     && r.right <= note.view.right
                     && r.right > r.left
+                    && !is_scrolled_away(to_box(r), &self.boxes_around(&element, &details))
                 {
                     above.push((r, element));
                 }
@@ -422,6 +426,30 @@ impl VoiceNoteFinder {
                 name.chars().any(char::is_alphanumeric).then_some(name)
             })
         }
+    }
+
+    /// The boxes around an element, up to its web page.
+    fn boxes_around(
+        &self,
+        element: &IUIAutomationElement,
+        details: &IUIAutomationCacheRequest,
+    ) -> Vec<[i32; 4]> {
+        let mut boxes = Vec::new();
+        let mut current = element.clone();
+        // SAFETY: walks up from a valid element on the thread that created the interfaces.
+        unsafe {
+            while boxes.len() < 40
+                && let Ok(parent) = self.parents.GetParentElementBuildCache(&current, details)
+                && let Ok(area) = parent.CachedBoundingRectangle()
+            {
+                boxes.push(to_box(area));
+                if parent.CachedControlType().is_ok_and(|t| t == UIA_DocumentControlTypeId) {
+                    break;
+                }
+                current = parent;
+            }
+        }
+        boxes
     }
 
     /// Look at one note again, which is much cheaper than a search. Moves it when it was scrolled.
