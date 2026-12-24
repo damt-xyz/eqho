@@ -93,7 +93,7 @@ class VoiceNotesActivity : CardActivity() {
     override val picksVoiceNotes = true
 
     override fun prepare(): Boolean {
-        model.loadVoiceNotes()
+        model.openWaitingOrList()
         return true
     }
 }

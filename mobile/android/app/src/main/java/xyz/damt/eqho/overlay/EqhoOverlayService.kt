@@ -436,7 +436,10 @@ class EqhoOverlayService : Service(),
                     return@collectLatest
                 }
                 while (true) {
-                    setVoiceNoteWaiting(withContext(Dispatchers.IO) { VoiceNotesFolder.hasWaiting(this@EqhoOverlayService) })
+                    setVoiceNoteWaiting(withContext(Dispatchers.IO) {
+                        val hiddenUntilMs = preferencesStore.settings.value.voiceNotesHiddenUntilMs
+                        VoiceNotesFolder.waiting(this@EqhoOverlayService, hiddenUntilMs).isNotEmpty()
+                    })
                     delay(VOICE_NOTE_CHECK_MS)
                 }
             }
@@ -624,7 +627,10 @@ class EqhoOverlayService : Service(),
             }
         }
         voiceNoteWaitingFlow.value = waiting
-        if (displayModeFlow.value == OverlayDisplayMode.BUBBLE) switchDisplayMode(OverlayDisplayMode.BUBBLE)
+        // An open menu closes, so "Not now" can never turn into "Hide" under the finger.
+        if (displayModeFlow.value == OverlayDisplayMode.BUBBLE || displayModeFlow.value == OverlayDisplayMode.MENU) {
+            switchDisplayMode(OverlayDisplayMode.BUBBLE)
+        }
     }
 
     private fun openVoiceNotes() {
@@ -705,7 +711,8 @@ class EqhoOverlayService : Service(),
                         isAutoInsertConnected = isAutoInsertConnected,
                         voiceNoteWaiting = voiceNoteWaiting,
                         onBubbleTap = {
-                            if (voiceNoteWaiting && displayMode == OverlayDisplayMode.BUBBLE) {
+                            if (voiceNoteWaiting && displayMode != OverlayDisplayMode.EXPANDED_PILL) {
+                                switchDisplayMode(OverlayDisplayMode.BUBBLE)
                                 openVoiceNotes()
                             } else {
                                 startOverlayDictation()
@@ -747,8 +754,16 @@ class EqhoOverlayService : Service(),
                             launchMainActivity(initialTab = "dictate", openUpgrade = true)
                         },
                         onHideBubble = {
-                            preferencesStore.updateSettings { it.copy(floatingPillEnabled = false) }
-                            stopSelf()
+                            if (voiceNoteWaiting) {
+                                preferencesStore.updateSettings {
+                                    it.copy(voiceNotesHiddenUntilMs = System.currentTimeMillis())
+                                }
+                                switchDisplayMode(OverlayDisplayMode.BUBBLE)
+                                setVoiceNoteWaiting(false)
+                            } else {
+                                preferencesStore.updateSettings { it.copy(floatingPillEnabled = false) }
+                                stopSelf()
+                            }
                         },
                         onDismissMenu = {
                             switchDisplayMode(OverlayDisplayMode.BUBBLE)

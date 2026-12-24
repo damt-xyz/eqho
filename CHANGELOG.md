@@ -1,5 +1,12 @@
 # Changelog
 
+## Android 0.2.0 (46) — 2026-12-24
+
+- Read voice notes without leaving the chat. Share one or several to Eqho and the text comes up in a small card over the app you are in. Copy it, share it or close it, and you are back where you were.
+- New switch "Button in WhatsApp" in the Audio tab. When a voice note from the last 24 hours is waiting, the Eqho button shows in the open chat, before you play anything. One tap transcribes it. If several are waiting, you pick from a list. Hold the button and tap "Not now" to put it off until the next one comes.
+- The switch needs Auto-Insert, and access to WhatsApp's voice note folder, which you allow once in Android's own folder screen. Eqho never reads your chats, and it transcribes a voice note only when you tap it.
+- Voice notes you have already transcribed show their text at once.
+
 ## Android 0.2.0 (45) — 2026-12-23
 
 - "Remove filler words" now works in all 16 languages. It takes out hesitation sounds such as "um", "ähm", "euh" or "эм", and small words said twice by accident, such as "the the". It was English only before.

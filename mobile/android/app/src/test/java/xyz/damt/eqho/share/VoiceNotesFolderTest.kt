@@ -31,12 +31,15 @@ class VoiceNotesFolderTest {
     }
 
     @Test
-    fun waitsForADayOrUntilItIsWrittenDown() {
+    fun waitsForADayUnlessItIsWrittenDownOrPutOff() {
         val now = at(24, 12, 0)
-        assertTrue(isWaiting(at(24, 11, 0), "a.opus", emptySet(), now))
-        assertTrue(isWaiting(at(23, 12, 1), "a.opus", emptySet(), now))
-        assertFalse(isWaiting(at(23, 11, 59), "a.opus", emptySet(), now))
-        assertFalse(isWaiting(at(24, 11, 0), "a.opus", setOf("a.opus"), now))
+        val anHourAgo = at(24, 11, 0)
+        assertTrue(isWaiting(anHourAgo, "a.opus", emptySet(), hiddenUntilMs = 0L, nowMs = now))
+        assertTrue(isWaiting(at(23, 12, 1), "a.opus", emptySet(), hiddenUntilMs = 0L, nowMs = now))
+        assertFalse(isWaiting(at(23, 11, 59), "a.opus", emptySet(), hiddenUntilMs = 0L, nowMs = now))
+        assertFalse(isWaiting(anHourAgo, "a.opus", setOf("a.opus"), hiddenUntilMs = 0L, nowMs = now))
+        assertFalse(isWaiting(anHourAgo, "a.opus", emptySet(), hiddenUntilMs = at(24, 11, 30), nowMs = now))
+        assertTrue(isWaiting(at(24, 11, 45), "a.opus", emptySet(), hiddenUntilMs = at(24, 11, 30), nowMs = now))
     }
 
     @Test

@@ -137,6 +137,17 @@ internal class TranscribeCardModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** One waiting note is the one the user means, so it starts at once. Otherwise they pick. */
+    fun openWaitingOrList() {
+        val app = getApplication<Application>()
+        viewModelScope.launch {
+            val waiting = withContext(Dispatchers.IO) {
+                VoiceNotesFolder.waiting(app, settings.value.voiceNotesHiddenUntilMs)
+            }
+            if (waiting.size == 1) start(listOf(waiting.first().uri)) else loadVoiceNotes()
+        }
+    }
+
     /** Shows the text right away when Eqho already has it. Otherwise it starts listening. */
     fun open(row: VoiceNoteRow) {
         if (row.saved != null) _state.value = TranscribeCardState(notes = listOf(row.saved)) else start(listOf(row.file.uri))

@@ -115,6 +115,7 @@ fun EqhoOverlayUi(
         )
 
         displayMode == OverlayDisplayMode.MENU -> FloatingBubbleMenu(
+            voiceNoteWaiting = voiceNoteWaiting,
             onDictateNow = onBubbleTap,
             onOpenEqho = onOpenEqho,
             onHideBubble = onHideBubble,
@@ -302,6 +303,7 @@ private fun FloatingEqhoTile(
 
 @Composable
 private fun FloatingBubbleMenu(
+    voiceNoteWaiting: Boolean,
     onDictateNow: () -> Unit,
     onOpenEqho: () -> Unit,
     onHideBubble: () -> Unit,
@@ -352,9 +354,9 @@ private fun FloatingBubbleMenu(
             HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
             Spacer(modifier = Modifier.height(3.dp))
 
-            MenuActionItem(label = "Dictate", textColor = colors.accentLine, onClick = onDictateNow)
+            MenuActionItem(label = if (voiceNoteWaiting) "Transcribe" else "Dictate", textColor = colors.accentLine, onClick = onDictateNow)
             MenuActionItem(label = "Open Eqho", textColor = colors.text, onClick = onOpenEqho)
-            MenuActionItem(label = "Hide", textColor = colors.textMuted, onClick = onHideBubble)
+            MenuActionItem(label = if (voiceNoteWaiting) "Not now" else "Hide", textColor = colors.textMuted, onClick = onHideBubble)
         }
     }
 }

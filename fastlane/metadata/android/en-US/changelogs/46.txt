@@ -1,0 +1,6 @@
+- Read voice notes without leaving the chat: share one to Eqho and the text comes up in a small card.
+- New: a button in WhatsApp when a voice note is waiting. Turn it on in the Audio tab. Eqho never reads your chats.
+- Better and faster speech recognition: the Parakeet models are now part of the F-Droid edition.
+- Czech, Croatian and Romanian are new.
+- "Remove filler words" works in 16 languages.
+- New design, new Dictate and Language screens.

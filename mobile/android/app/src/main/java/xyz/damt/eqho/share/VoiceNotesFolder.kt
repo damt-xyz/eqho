@@ -27,9 +27,14 @@ internal fun newestWeekFolders(names: List<String>): List<String> =
 internal fun isVoiceNoteName(name: String): Boolean =
     name.startsWith("PTT-", ignoreCase = true) && name.endsWith(".opus", ignoreCase = true)
 
-/** A voice note that is worth a button: fresh, and not written down yet. */
-internal fun isWaiting(receivedMs: Long, name: String, transcribedNames: Set<String>, nowMs: Long): Boolean =
-    nowMs - receivedMs < WAITING_FOR_MS && name !in transcribedNames
+/** A voice note worth a button: fresh, not written down yet, and not put off with "Not now". */
+internal fun isWaiting(
+    receivedMs: Long,
+    name: String,
+    transcribedNames: Set<String>,
+    hiddenUntilMs: Long,
+    nowMs: Long
+): Boolean = nowMs - receivedMs < WAITING_FOR_MS && receivedMs > hiddenUntilMs && name !in transcribedNames
 
 private const val WAITING_FOR_MS = 24 * 60 * 60 * 1000L
 
@@ -96,12 +101,12 @@ internal object VoiceNotesFolder {
         }.getOrDefault(emptyList())
     }
 
-    fun hasWaiting(context: Context): Boolean {
+    fun waiting(context: Context, hiddenUntilMs: Long): List<VoiceNoteFile> {
         val newest = newest(context, limit = 8)
-        if (newest.isEmpty()) return false
+        if (newest.isEmpty()) return emptyList()
         val transcribed = transcribedFiles(context).readAll().mapTo(mutableSetOf()) { it.fileName }
         val now = System.currentTimeMillis()
-        return newest.any { isWaiting(it.receivedMs, it.name, transcribed, now) }
+        return newest.filter { isWaiting(it.receivedMs, it.name, transcribed, hiddenUntilMs, now) }
     }
 
     fun durationSeconds(context: Context, uri: Uri): Double? = runCatching {
