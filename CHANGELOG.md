@@ -200,6 +200,9 @@ Date format: `YYYY-MM-DD`.
 - **Engine Upgrades:** Upgraded `whisper.cpp` from `v1.8.4` to **`v1.9.6`** and `sherpa-onnx` from `v2.0.3` to pinned post-`v2.0.4` commit `bf08db5e63` (adding native `Canary-1B-v2`, `Cohere Transcribe 2.0 Nano`, `NeMo CTC`, and `Zipformer` ONNX support with 0 ms per-stream language switching and an explicit Mandarin guard on Cohere `int8`).
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
 
+### Fixed
+- **No more endless "still writing".** When the speech model failed on the last words of a dictation, Eqho stayed on "still writing" and took no new dictation until it was restarted.
+
 ## [0.9.6] - 2026-12-13
 
 Optional 100% offline Local AI Proofread (`llama.cpp`), fast ONNX CPU speech models (`sherpa-onnx`), curated 21 high-accuracy languages with synced Favorites and a 3-column language grid, redesigned Models tab with friendly names, 3-way grouping, and inline Model Details, History model filter + `Proofread | Original` switch, Soft Ice Pebble Light pill with vocal-cord wave cadence, and non-blocking auto-resuming focus recovery.
