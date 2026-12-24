@@ -30,7 +30,7 @@ const CHATS: &[Chat] = &[
         hosts: &["messenger.com", "facebook.com"],
         name_in_title: true,
         needs_mouse: false,
-        own_buttons: 96,
+        own_buttons: 88,
     },
     Chat {
         name: "Instagram",

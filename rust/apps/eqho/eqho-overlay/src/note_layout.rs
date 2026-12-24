@@ -4,10 +4,11 @@ use crate::pure::{OverlayRect, WorkArea};
 use crate::underbar::LocalRect;
 
 /// Height of the button, and its width while the mouse is elsewhere.
-pub const BADGE_SIZE: u32 = 46;
+pub const BADGE_SIZE: u32 = 40;
 /// Width of the button with its label, while the mouse is on it.
-pub const BADGE_OPEN_WIDTH: u32 = 136;
-const BADGE_GAP: i32 = 8;
+pub const BADGE_OPEN_WIDTH: u32 = 128;
+/// Close enough to look like the last button of the chat.
+const BADGE_GAP: i32 = 4;
 
 pub const CARD_WIDTH: u32 = 372;
 pub const CARD_RADIUS: f32 = 18.0;
@@ -255,12 +256,12 @@ mod tests {
     #[test]
     fn the_button_sits_beside_the_message_on_the_free_side() {
         let own = place_badge(OWN, ROW, &[], 0, 1.0);
-        assert_eq!(own, BadgePlace { rect: rect(1463, 891, 46, 46), grows_left: true });
-        assert_eq!(open_badge(own, 1.0), rect(1373, 891, 136, 46));
+        assert_eq!(own, BadgePlace { rect: rect(1473, 894, 40, 40), grows_left: true });
+        assert_eq!(open_badge(own, 1.0), rect(1385, 894, 128, 40));
 
         let received = place_badge(RECEIVED, rect(640, 500, 1270, 80), &[], 0, 1.0);
-        assert_eq!(received, BadgePlace { rect: rect(1044, 511, 46, 46), grows_left: false });
-        assert_eq!(open_badge(received, 1.0), rect(1044, 511, 136, 46));
+        assert_eq!(received, BadgePlace { rect: rect(1040, 514, 40, 40), grows_left: false });
+        assert_eq!(open_badge(received, 1.0), rect(1040, 514, 128, 40));
     }
 
     #[test]
@@ -272,29 +273,29 @@ mod tests {
         // It stays where it is when they show up.
         assert_eq!(place_badge(OWN, ROW, &[hidden], 80, 1.0), place);
         let received = place_badge(RECEIVED, rect(640, 500, 1270, 80), &[], 80, 1.0);
-        assert_eq!(received.rect.x, right(RECEIVED) + 88);
+        assert_eq!(received.rect.x, right(RECEIVED) + 84);
         // No room for that in a narrow window, but beside the message.
         let narrow = rect(1440, 880, 470, 80);
-        assert_eq!(place_badge(OWN, narrow, &[], 80, 1.0).rect.x, 1463);
+        assert_eq!(place_badge(OWN, narrow, &[], 80, 1.0).rect.x, 1473);
     }
 
     #[test]
     fn a_play_button_alone_gets_the_button_on_its_left() {
         let play = rect(700, 500, 34, 34);
-        assert_eq!(place_badge(play, ROW, &[], 0, 1.0).rect, rect(646, 494, 46, 46));
+        assert_eq!(place_badge(play, ROW, &[], 0, 1.0).rect, rect(656, 497, 40, 40));
         // No room on the left.
         let place = place_badge(rect(650, 500, 34, 34), ROW, &[], 0, 1.0);
-        assert_eq!(place.rect.x, 692);
+        assert_eq!(place.rect.x, 688);
     }
 
     #[test]
     fn the_button_moves_past_the_buttons_of_the_app() {
         let react = rect(1480, 901, 26, 26);
         let place = place_badge(OWN, ROW, &[react], 0, 1.0);
-        assert_eq!(place.rect.x, react.x - 8 - 46);
+        assert_eq!(place.rect.x, react.x - 4 - 40);
         // A button that fills the whole row must not push it out of the chat.
         let place = place_badge(OWN, ROW, &[rect(640, 880, 870, 80)], 0, 1.0);
-        assert_eq!(place.rect.x, 1463);
+        assert_eq!(place.rect.x, 1473);
     }
 
     #[test]
@@ -302,7 +303,7 @@ mod tests {
         let narrow = rect(1500, 880, 370, 80);
         let place = place_badge(OWN, narrow, &[], 0, 1.0);
         assert!(place.rect.x >= narrow.x && right(place.rect) <= right(narrow));
-        assert_eq!(place.rect.y, 857);
+        assert_eq!(place.rect.y, 860);
     }
 
     #[test]

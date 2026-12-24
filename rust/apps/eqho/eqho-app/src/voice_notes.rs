@@ -277,7 +277,7 @@ mod watch {
         shown: Vec<NoteSpot>,
         /// The note the mouse is at.
         under_mouse: Option<u64>,
-        /// How much room each chat needs for its own buttons, as seen so far.
+        /// How far the own buttons of each chat reach, once they were seen.
         own_buttons: HashMap<String, i32>,
         card: OverlayRect,
         source: NoteSource,
@@ -396,7 +396,7 @@ mod watch {
                     let key = hide_key(note, &program);
                     !hidden.iter().any(|h| h.eq_ignore_ascii_case(&key))
                 });
-                self.learn_own_buttons(front.0);
+                self.learn_own_buttons();
                 self.covered = self
                     .notes
                     .iter()
@@ -494,31 +494,35 @@ mod watch {
             }
         }
 
+        /// How far the chat's own buttons reach: as seen, or as usual in this chat.
+        fn room_beside(&self, note: &VoiceNote) -> i32 {
+            self.own_buttons.get(&note.host).copied().unwrap_or_else(|| {
+                // SAFETY: only reads the scaling of a window, 0 when it is gone.
+                let dpi = unsafe { GetDpiForWindow(HWND(self.window.0 as *mut _)) }.max(96);
+                chat_on(&note.host).map_or(0, |c| c.own_buttons * dpi as i32 / 96)
+            })
+        }
+
         fn spot(&self, note: &VoiceNote) -> NoteSpot {
             NoteSpot {
                 id: note.id,
                 bubble: to_rect(note.bubble),
                 row: to_rect(note.row),
                 others: note.others.iter().copied().map(to_rect).collect(),
-                own_buttons: *self.own_buttons.get(&note.host).unwrap_or(&0),
+                own_buttons: self.room_beside(note),
             }
         }
 
-        /// Remember how much room the chat needs beside a message, so that Eqho's button does not
-        /// have to move each time the mouse comes near.
-        fn learn_own_buttons(&mut self, window: usize) {
+        /// Remember how far the chat's own buttons reach beside a message, so that Eqho's button
+        /// stands right behind the last one and does not have to move when the mouse comes near.
+        fn learn_own_buttons(&mut self) {
             for note in &self.notes {
-                let room = self.own_buttons.entry(note.host.clone()).or_insert_with(|| {
-                    // SAFETY: only reads the scaling of a window, 0 when it is gone.
-                    let dpi = unsafe { GetDpiForWindow(HWND(window as *mut _)) }.max(96);
-                    chat_on(&note.host).map_or(0, |c| c.own_buttons * dpi as i32 / 96)
-                });
                 let others: Vec<_> = note.others.iter().copied().map(to_box).collect();
-                *room = (*room).max(room_for_own_buttons(
-                    to_box(note.bubble),
-                    to_box(note.row),
-                    &others,
-                ));
+                let room = room_for_own_buttons(to_box(note.bubble), to_box(note.row), &others);
+                if room > 0 {
+                    let seen = self.own_buttons.entry(note.host.clone()).or_default();
+                    *seen = room.max(*seen);
+                }
             }
         }
 

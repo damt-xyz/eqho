@@ -318,7 +318,7 @@ impl State {
             if badge.place.grows_left { (label_width as i32, scaled(18, badge.scale)) } else { (0, size as i32) };
         let color = if badge.hovered { theme.accent_text } else { theme.text_primary };
         let half = size as f32 / 2.0;
-        draw_wave(&mut self.canvas, icon_x as f32 + half, half, 1.5 * badge.scale, None, color);
+        draw_wave(&mut self.canvas, icon_x as f32 + half, half, 1.35 * badge.scale, None, color);
         if badge.hovered {
             self.text_mask.draw_text_smooth(
                 &mut self.canvas,
