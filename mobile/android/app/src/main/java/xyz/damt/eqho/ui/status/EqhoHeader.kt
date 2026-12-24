@@ -253,7 +253,7 @@ private fun StatusDot(
         contentAlignment = Alignment.CenterStart
     ) {
         when (status) {
-            is EqhoStatus.Ready -> SolidDot(accent = colors.logo)
+            is EqhoStatus.Ready -> SolidDot(accent = colors.accentLine)
             is EqhoStatus.Listening -> ListeningDot(motionAllowed = motionAllowed)
             is EqhoStatus.Working -> WorkingDot(motionAllowed = motionAllowed)
             is EqhoStatus.SetupNeeded -> {
@@ -313,25 +313,25 @@ private fun ListeningDot(motionAllowed: Boolean) {
                 val core = size.minDimension / 2f
                 if (motionAllowed) {
                     drawCircle(
-                        color = colors.logo.copy(alpha = 0.30f * (1f - pulse)),
+                        color = colors.accentLine.copy(alpha = 0.30f * (1f - pulse)),
                         radius = core + pulse * 3.dp.toPx()
                     )
                     drawCircle(
-                        color = colors.logo.copy(alpha = 0.12f * (1f - pulse)),
+                        color = colors.accentLine.copy(alpha = 0.12f * (1f - pulse)),
                         radius = core + pulse * 7.dp.toPx()
                     )
                 } else {
                     drawCircle(
-                        color = colors.logo.copy(alpha = 0.28f),
+                        color = colors.accentLine.copy(alpha = 0.28f),
                         radius = core + 3.dp.toPx()
                     )
                     drawCircle(
-                        color = colors.logo.copy(alpha = 0.12f),
+                        color = colors.accentLine.copy(alpha = 0.12f),
                         radius = core + 7.dp.toPx()
                     )
                 }
                 // Solid core drawn last, on top of the halo.
-                drawCircle(color = colors.logo, radius = core)
+                drawCircle(color = colors.accentLine, radius = core)
             }
     )
 }
@@ -357,7 +357,7 @@ private fun WorkingDot(motionAllowed: Boolean) {
         val stroke = 2.dp.toPx()
         val inset = stroke / 2f
         drawArc(
-            color = colors.logo,
+            color = colors.accentLine,
             startAngle = -60f + rotation,
             sweepAngle = 300f,
             useCenter = false,

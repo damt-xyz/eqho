@@ -29,7 +29,7 @@ of font size). The Android code lives in `mobile/android/app/src/main/java/xyz/d
 - Section titles carry a small grey icon, as on the desktop: Dictation language `translate`, Quality `waveform`, Downloaded `hard-drives`, Transcribed files `file-audio`. Settings pages have none, because the capsule above them already shows their icon.
 - Downloaded: one line per model (name, info button, Remove). Size, model name, licence and "Also used by" are behind the info button. Only an "Old download" shows its size, because it has no info button.
 - Chips: 48 dp high tap area, but the press shows only inside the chip (`EqhoTapArea`).
-- Logo, icon mark and the blue status dot: `EqhoColors.logo` (`#3DB2FF` on dark, `#0062B1` on light), never two blues. The header shows the real wordmark file at 29 dp height and an 8 dp dot.
+- Logo and icon mark: `EqhoColors.logo` (`#3DB2FF` on dark, `#0062B1` on light), never two blues. The header shows the real wordmark file at 29 dp height and an 8 dp status dot in the accent colour (`accentLine`).
 - Tab names grow with the text size only up to 1.1, so all four stay in reach.
 
 ## 1. Header (all main screens)
