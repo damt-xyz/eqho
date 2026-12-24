@@ -392,7 +392,7 @@ export component DashboardWindow inherits Window {
     callback onboarding-download-model();
     callback open-url(string);
     callback onboarding-toggle-test();
-    callback onboarding-try-hotkey(bool, bool, bool, bool, string) -> bool;
+    callback onboarding-try-hotkey(bool, bool, bool, bool, string, bool) -> bool;
     callback onboarding-step-changed(int);
     callback onboarding-skip();
     callback onboarding-finish();
@@ -428,6 +428,7 @@ export component DashboardWindow inherits Window {
         bg-download-pct <=> root.bg-download-pct;
         bg-download-detail <=> root.bg-download-detail;
         telemetry-available: root.telemetry-available;
+        crash-reports-index <=> root.crash-reports-index;
         analytics-enabled <=> root.analytics-enabled;
         try-hint <=> root.onboarding-try-hint;
         try-text <=> root.onboarding-try-text;
@@ -445,8 +446,9 @@ export component DashboardWindow inherits Window {
         download-model => { root.onboarding-download-model(); }
         open-url(u) => { root.open-url(u); }
         analytics-enabled-toggled(v) => { root.analytics-enabled-toggled(v); }
+        crash-reports-changed(i) => { root.crash-reports-changed(i); }
         toggle-test-dictation => { root.onboarding-toggle-test(); }
-        try-box-hotkey-pressed(c, a, s, m, t) => { root.onboarding-try-hotkey(c, a, s, m, t) }
+        try-box-hotkey-pressed(c, a, s, m, t, r) => { root.onboarding-try-hotkey(c, a, s, m, t, r) }
         step-changed(s) => { root.onboarding-step-changed(s); }
         skip-clicked => { root.onboarding-skip(); }
         finish-clicked => { root.onboarding-finish(); }

@@ -49,6 +49,8 @@ const DISCRETE_GPU_MIN_VRAM_BYTES: u64 = 2 * 1024 * 1024 * 1024;
 const MAX_BACKSPACE_CHARS: usize = 400;
 const SLOW_MODEL_HINT_SECS: f64 = 6.0;
 
+/// One press can reach Eqho through the global hotkey and through its own window.
+const SAME_HOTKEY_PRESS: Duration = Duration::from_millis(400);
 const STILL_WRITING_TEXT: &str = "Still writing your last dictation - one moment.";
 const WRITING_TEXT: &str = "Writing it down…";
 const FOCUS_RESTORE_FAILED_TEXT: &str = "Couldn't return focus to your target window — your dictation is saved in Eqho (Copy Last Dictation).";
@@ -190,6 +192,7 @@ struct CoordinatorInner {
     worker_handle: Mutex<Option<(u64, JoinHandle<()>)>>,
     finish_handle: Mutex<Option<JoinHandle<()>>>,
     hotkey_reg: Mutex<Option<Box<dyn HotkeyRegistration>>>,
+    last_hotkey_toggle: Mutex<Option<Instant>>,
     dictation_suspended: AtomicBool,
     /// Program that decodes audio files in a helper process.
     audio_reader: OnceLock<PathBuf>,
@@ -243,6 +246,7 @@ impl DictationCoordinator {
                 worker_handle: Mutex::new(None),
                 finish_handle: Mutex::new(None),
                 hotkey_reg: Mutex::new(None),
+                last_hotkey_toggle: Mutex::new(None),
                 dictation_suspended: AtomicBool::new(false),
                 audio_reader: OnceLock::new(),
             }),
@@ -515,6 +519,12 @@ impl DictationCoordinator {
 
     pub fn toggle(&self) {
         self.inner.toggle();
+    }
+
+    /// Like [`Self::toggle`], for a press of the hotkey that reached one of Eqho's own windows.
+    /// The same press may also arrive through the global hotkey, and then it counts once.
+    pub fn toggle_from_hotkey(&self) {
+        self.inner.toggle_from_hotkey();
     }
 
     /// Silently abort active capture or finishing without pasting, overwriting
@@ -909,6 +919,18 @@ impl CoordinatorInner {
         self.restore_volume();
         self.ui.set_tray_active(false);
         self.ui.hide_overlay();
+    }
+
+    fn toggle_from_hotkey(self: &Arc<Self>) {
+        {
+            let now = Instant::now();
+            let mut last = lock_unpoisoned(&self.last_hotkey_toggle);
+            if last.is_some_and(|prev| now.duration_since(prev) < SAME_HOTKEY_PRESS) {
+                return;
+            }
+            *last = Some(now);
+        }
+        self.toggle();
     }
 
     fn toggle(self: &Arc<Self>) {
@@ -1977,13 +1999,17 @@ impl CoordinatorInner {
             mode,
         };
 
+        // Let go of the old one first. Windows gives a hotkey to one owner only, so with the old one
+        // still in place the new one would have to do with the keyboard hook.
+        self.unregister_hotkey();
+
         let inner = Arc::clone(self);
         let reg = self
             .platform
             .register(
                 &spec,
                 Box::new(move |ev| match ev {
-                    HotkeyEvent::Toggle => inner.toggle(),
+                    HotkeyEvent::Toggle => inner.toggle_from_hotkey(),
                     HotkeyEvent::HoldPressed => inner.activate(),
                     HotkeyEvent::HoldReleased => inner.deactivate(),
                 }),
@@ -2326,8 +2352,15 @@ mod tests {
     struct FakeStream;
     impl AudioStreamHandle for FakeStream {}
 
-    struct FakeHotkey;
+    /// Taken while it exists, like a hotkey on Windows.
+    #[derive(Debug)]
+    struct FakeHotkey(Arc<AtomicBool>);
     impl HotkeyRegistration for FakeHotkey {}
+    impl Drop for FakeHotkey {
+        fn drop(&mut self) {
+            self.0.store(false, Ordering::Release);
+        }
+    }
 
     struct FakePlatform {
         foreground: Mutex<WindowHandle>,
@@ -2340,6 +2373,8 @@ mod tests {
         audio_cb: Mutex<Option<AudioBlockCallback>>,
         wav_path_override: Mutex<Option<PathBuf>>,
         actions: Mutex<Vec<Action>>,
+        hotkey_taken: Arc<AtomicBool>,
+        hotkey_cb: Mutex<Option<HotkeyCallback>>,
     }
 
     impl FakePlatform {
@@ -2355,6 +2390,14 @@ mod tests {
                 audio_cb: Mutex::new(None),
                 wav_path_override: Mutex::new(None),
                 actions: Mutex::new(Vec::new()),
+                hotkey_taken: Arc::new(AtomicBool::new(false)),
+                hotkey_cb: Mutex::new(None),
+            }
+        }
+
+        fn press_hotkey(&self) {
+            if let Some(cb) = lock_unpoisoned(&self.hotkey_cb).as_ref() {
+                cb(HotkeyEvent::Toggle);
             }
         }
 
@@ -2474,9 +2517,13 @@ mod tests {
         fn register(
             &self,
             _spec: &HotkeySpec,
-            _callback: HotkeyCallback,
+            callback: HotkeyCallback,
         ) -> Result<Box<dyn HotkeyRegistration>, PlatformError> {
-            Ok(Box::new(FakeHotkey))
+            if self.hotkey_taken.swap(true, Ordering::AcqRel) {
+                return Err(PlatformError("hotkey is taken".to_owned()));
+            }
+            *lock_unpoisoned(&self.hotkey_cb) = Some(callback);
+            Ok(Box::new(FakeHotkey(Arc::clone(&self.hotkey_taken))))
         }
     }
 
@@ -2713,6 +2760,55 @@ mod tests {
         assert!(start.elapsed() < Duration::from_millis(1500));
         assert_eq!(forced(), 1);
         assert!(lock_unpoisoned(&platform.held_mods).is_empty());
+    }
+
+    fn hotkey_coordinator(tag: &str) -> (Arc<FakePlatform>, DictationCoordinator) {
+        let dir = temp_dir(tag);
+        let platform = Arc::new(FakePlatform::new(WindowHandle(42)));
+        let coord = DictationCoordinator::new(
+            Settings::default(),
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            platform.clone(),
+            Box::new(FakeSpeech::with_responses(Vec::new())),
+            Arc::new(RecordingUi::new()),
+        );
+        (platform, coord)
+    }
+
+    #[test]
+    fn a_hotkey_press_that_arrives_twice_counts_once() {
+        let (platform, coord) = hotkey_coordinator("hotkey_twice");
+        coord.register_hotkey().unwrap();
+
+        platform.press_hotkey();
+        coord.toggle_from_hotkey();
+        assert!(coord.is_running(), "the second arrival must not stop it again");
+
+        thread::sleep(SAME_HOTKEY_PRESS + Duration::from_millis(30));
+        coord.toggle_from_hotkey();
+        platform.press_hotkey();
+        assert!(!coord.is_running(), "the next press stops it");
+        wait_until_not_finishing(&coord);
+    }
+
+    #[test]
+    fn a_new_hotkey_replaces_the_old_one() {
+        let (platform, coord) = hotkey_coordinator("hotkey_replace");
+        coord.register_hotkey().unwrap();
+        let settings = Settings {
+            hotkey: "ctrl+alt+w".to_owned(),
+            ..Settings::default()
+        };
+        coord.apply_settings(settings, false);
+        // The app asks once more after a change, to know whether it worked.
+        coord.register_hotkey().unwrap();
+        assert!(platform.hotkey_taken.load(Ordering::Acquire));
+        platform.press_hotkey();
+        assert!(coord.is_running());
+        coord.cancel();
+        coord.unregister_hotkey();
+        assert!(!platform.hotkey_taken.load(Ordering::Acquire));
     }
 
     #[test]

@@ -4698,7 +4698,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     {
         let ctrl_w = Rc::clone(ctrl);
         let coord = ctrl.borrow().coordinator.clone();
-        dash.on_onboarding_try_hotkey(move |ctrl_k, alt_k, shift_k, meta_k, text| {
+        dash.on_onboarding_try_hotkey(move |ctrl_k, alt_k, shift_k, meta_k, text, repeat| {
             let raw_hotkey = ctrl_w
                 .borrow()
                 .settings
@@ -4707,10 +4707,20 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .hotkey
                 .clone();
             if matches_slint_hotkey(&raw_hotkey, ctrl_k, alt_k, shift_k, meta_k, text.as_str()) {
-                let c = coord.clone();
-                let _ = thread::Builder::new()
-                    .name("eqho-onboarding-hotkey-test".into())
-                    .spawn(move || c.toggle());
+                // In hold mode the global hotkey also sees the release, so leave it to that one.
+                let hold = ctrl_w
+                    .borrow()
+                    .settings
+                    .lock()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .hotkey_mode
+                    .eq_ignore_ascii_case("hold");
+                if !hold && !repeat {
+                    let c = coord.clone();
+                    let _ = thread::Builder::new()
+                        .name("eqho-onboarding-hotkey-test".into())
+                        .spawn(move || c.toggle_from_hotkey());
+                }
                 true
             } else {
                 false

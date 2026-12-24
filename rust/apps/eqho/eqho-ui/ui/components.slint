@@ -694,8 +694,9 @@ export component ThemedTextEdit inherits Rectangle {
 // Pure native vector Eqho wordmark (exact Illustrator SVG geometry rendered at native display DPI,
 // zero bitmap downscaling or pixelation at any zoom 100% to 200%).
 export component EqhoWordmark inherits Rectangle {
-    property <color> primary: Theme.dark ? #029cff : #0062b1;
-    property <color> secondary: Theme.dark ? #0062b1 : #029cff;
+    // The q stands out from the background: brighter on dark, darker on light. Same as `logo.rs`.
+    property <color> primary: Theme.dark ? #029cff : #0078d7;
+    property <color> secondary: Theme.dark ? #7cc8ff : #00467f;
 
     width: 62px * Theme.scale;
     height: 26.5px * Theme.scale;

@@ -12,12 +12,12 @@ pub const WORDMARK_H: u32 = 124;
 
 fn wordmark_svg(dark: bool) -> String {
     // Exact Illustrator vector paths from `logo/eqho_logo.svg` (`viewBox="0 0 673.43 288.49"`).
-    // Dark mode: bright Eqho cyan `#029cff` for e/h/o and deep blue `#0062b1` for q.
-    // Light mode: crisp deep Eqho blue `#0062b1` for e/h/o and bright `#029cff` for q.
+    // The q stands out from the background: brighter on dark, darker on light. Same as
+    // `EqhoWordmark` in `components.slint`.
     let (primary, secondary) = if dark {
-        ("#029cff", "#0062b1")
+        ("#029cff", "#7cc8ff")
     } else {
-        ("#0062b1", "#029cff")
+        ("#0078d7", "#00467f")
     };
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 673.43 288.49" width="{WORDMARK_W}" height="{WORDMARK_H}">

@@ -116,6 +116,13 @@ component HelpText inherits Text {
     wrap: word-wrap;
 }
 
+component ChoiceTitle inherits Text {
+    font-size: Theme.font-size-base;
+    font-weight: 600;
+    color: Theme.text;
+    wrap: word-wrap;
+}
+
 component DownloadLine inherits VerticalLayout {
     in property <string> label;
     in property <float> progress;
@@ -404,9 +411,12 @@ export component OnboardingView inherits Rectangle {
 
     // Page 4
     in property <bool> telemetry-available: false;
+    // 0 = ask first, 1 = always, 2 = never, as in Settings.
+    in-out property <int> crash-reports-index: 0;
     in-out property <bool> analytics-enabled: false;
 
     callback analytics-enabled-toggled(bool);
+    callback crash-reports-changed(int);
     callback language-sheet-query-changed(string);
     callback select-language-code(string);
     callback hotkey-mode-changed(int);
@@ -419,7 +429,8 @@ export component OnboardingView inherits Rectangle {
     callback download-model();
     callback open-url(string);
     callback toggle-test-dictation();
-    callback try-box-hotkey-pressed(bool, bool, bool, bool, string) -> bool;
+    // ctrl, alt, shift, meta, text, repeat
+    callback try-box-hotkey-pressed(bool, bool, bool, bool, string, bool) -> bool;
     callback step-changed(int);
     callback skip-clicked();
     callback finish-clicked();
@@ -432,7 +443,7 @@ export component OnboardingView inherits Rectangle {
     property <bool> needs-download: root.step == 2 && !root.has-model && !root.model-downloading;
     property <string> primary-label: root.step == 0 ? "Get started"
         : root.needs-download ? "Download and continue"
-        : root.step == 4 ? "Share anonymously"
+        : root.step == 4 ? "Share daily stats"
         : root.step == root.page-count - 1 ? "Start using Eqho"
         : "Continue";
     property <string> page-title: root.step == 0 ? "Talk instead of typing"
@@ -662,8 +673,9 @@ export component OnboardingView inherits Rectangle {
                     if root.step == 4 : VerticalLayout {
                         vertical-stretch: 0;
                         spacing: Theme.space-12;
+                        ChoiceTitle { text: "Daily stats"; }
                         HelpText {
-                            text: "One summary a day under a random ID, stored in the EU by PostHog, without a profile or IP address. You can change this any time in Settings.";
+                            text: "One summary a day under a random ID, stored in the EU by PostHog, without a profile or IP address.";
                         }
                         HorizontalLayout {
                             alignment: start;
@@ -673,6 +685,18 @@ export component OnboardingView inherits Rectangle {
                                 padding-y: 2px;
                                 clicked => { root.open-url("https://eqho.damt.xyz/privacy/#usage-stats"); }
                             }
+                        }
+                        // Its own choice: saying no to the stats does not decide about crashes.
+                        Rectangle { height: Theme.space-8; }
+                        ChoiceTitle { text: "If Eqho crashes, send a report?"; }
+                        TabList {
+                            items: ["Ask first", "Always", "Never"];
+                            selected <=> root.crash-reports-index;
+                            accessible-name: "Send a report if Eqho crashes";
+                            picked(i) => { root.crash-reports-changed(i); }
+                        }
+                        HelpText {
+                            text: "A report has the error and version numbers, never your voice or text. You can change both any time in Settings.";
                         }
                     }
 
@@ -780,7 +804,8 @@ export component OnboardingView inherits Rectangle {
                                         event.modifiers.alt,
                                         event.modifiers.shift,
                                         event.modifiers.meta,
-                                        event.text
+                                        event.text,
+                                        event.repeat
                                     )) {
                                         return accept;
                                     }
@@ -790,7 +815,8 @@ export component OnboardingView inherits Rectangle {
                                     width: parent.width;
                                     height: parent.height;
                                     text <=> root.try-text;
-                                    placeholder-text: "Click here and say something";
+                                    placeholder-text: !root.hotkey-ok ? "Press the button below and say something"
+                                        : (root.hold-mode ? "Click here, hold " : "Click here, press ") + root.hotkey-display + " and say something";
                                     plain: true;
                                     font-size: Theme.font-size-lg;
                                     focus-changed(f) => { root.try-focused = f; }
