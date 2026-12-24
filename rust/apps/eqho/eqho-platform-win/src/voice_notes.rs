@@ -1,7 +1,7 @@
 //! Finds voice notes in the windows of other apps through UI Automation, the interface Windows
 //! offers to screen readers.
 //!
-//! Only the names and positions of buttons are read, never the messages around them.
+//! Only the names and positions of buttons and sliders are read, never the messages around them.
 
 use std::cell::Cell;
 use std::time::{Duration, Instant};
@@ -13,14 +13,15 @@ use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationCondition,
     IUIAutomationElement, IUIAutomationInvokePattern, IUIAutomationTreeWalker,
-    TreeScope_Descendants,
-    UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId, UIA_ControlTypePropertyId,
+    TreeScope_Descendants, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
+    UIA_CONTROLTYPE_ID, UIA_ControlTypePropertyId,
     UIA_InvokePatternId, UIA_IsOffscreenPropertyId, UIA_NamePropertyId,
+    UIA_NativeWindowHandlePropertyId, UIA_SliderControlTypeId,
 };
 
 use crate::com::ComGuard;
 use crate::focus::WinFocusTracker;
-use crate::voice_labels::{is_play_voice_note, message_around};
+use crate::voice_labels::{Label, is_beside, is_sound_bar, label, message_around};
 
 /// A voice note that is visible in another app. All positions are screen pixels.
 #[derive(Debug, Clone)]
@@ -36,6 +37,8 @@ pub struct VoiceNote {
     pub view: RECT,
     /// The app's own buttons beside the message.
     pub others: Vec<RECT>,
+    /// The name of the play button while nothing plays.
+    name: String,
     /// The window it was found in.
     window: WindowHandle,
     element: IUIAutomationElement,
@@ -117,7 +120,7 @@ impl VoiceNote {
 #[derive(Debug)]
 pub struct VoiceNoteFinder {
     automation: IUIAutomation,
-    buttons: IUIAutomationCondition,
+    controls: IUIAutomationCondition,
     /// Asks for name and position along with the search, instead of once per button.
     details: IUIAutomationCacheRequest,
     parents: IUIAutomationTreeWalker,
@@ -133,20 +136,25 @@ impl VoiceNoteFinder {
         unsafe {
             let automation: IUIAutomation =
                 CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
-            let buttons = automation.CreatePropertyCondition(
-                UIA_ControlTypePropertyId,
-                &VARIANT::from(UIA_ButtonControlTypeId.0),
+            let of_type = |id: UIA_CONTROLTYPE_ID| {
+                automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &VARIANT::from(id.0))
+            };
+            let controls = automation.CreateOrCondition(
+                &of_type(UIA_ButtonControlTypeId)?,
+                &of_type(UIA_SliderControlTypeId)?,
             )?;
             let details = automation.CreateCacheRequest()?;
             for property in [
+                UIA_ControlTypePropertyId,
                 UIA_NamePropertyId,
                 UIA_BoundingRectanglePropertyId,
                 UIA_IsOffscreenPropertyId,
+                UIA_NativeWindowHandlePropertyId,
             ] {
                 details.AddProperty(property)?;
             }
             let parents = automation.RawViewWalker()?;
-            Ok(Self { automation, buttons, details, parents, last_id: Cell::new(0), _com: com })
+            Ok(Self { automation, controls, details, parents, last_id: Cell::new(0), _com: com })
         }
     }
 
@@ -154,20 +162,26 @@ impl VoiceNoteFinder {
     /// from the last search: the ones that are still there are taken over without looking for
     /// their message again.
     ///
+    /// In a browser, "Play audio" can be on any page. There it only counts where a button for
+    /// voice messages shows that the page is a chat.
+    ///
     /// Browsers only start to describe their pages after the first question, so the first search
     /// in a window can come back empty.
     pub fn find(
         &self,
         window: HWND,
         known: Vec<VoiceNote>,
+        in_browser: bool,
     ) -> windows::core::Result<Vec<VoiceNote>> {
-        let mut notes = Vec::new();
         let mut rects = Vec::new();
+        let mut bars = Vec::new();
+        let mut candidates = Vec::new();
+        let mut is_chat = !in_browser;
         // SAFETY: all interfaces were created on this thread, and an invalid `window` is an error.
         unsafe {
             let root = self.automation.ElementFromHandle(window)?;
             let found =
-                root.FindAllBuildCache(TreeScope_Descendants, &self.buttons, &self.details)?;
+                root.FindAllBuildCache(TreeScope_Descendants, &self.controls, &self.details)?;
             for i in 0..found.Length()? {
                 let element = found.GetElement(i)?;
                 let Ok(rect) = element.CachedBoundingRectangle() else { continue };
@@ -178,7 +192,15 @@ impl VoiceNoteFinder {
                     continue;
                 }
                 let name = element.CachedName().map(|n| n.to_string()).unwrap_or_default();
-                if !is_play_voice_note(&name) {
+                if element.CachedControlType().is_ok_and(|t| t == UIA_SliderControlTypeId) {
+                    if is_sound_bar(&name) {
+                        bars.push(to_box(rect));
+                    }
+                    continue;
+                }
+                let label = label(&name);
+                if matches!(label, Label::Voice | Label::Other) {
+                    is_chat |= label == Label::Voice;
                     rects.push(rect);
                     continue;
                 }
@@ -187,16 +209,31 @@ impl VoiceNoteFinder {
                         .CompareElements(&k.element, &element)
                         .is_ok_and(|same| same.as_bool())
                 });
-                let note = match before {
-                    Some(k) => {
-                        let mut note = k.clone();
-                        note.move_by(rect.left - k.play_button.left, rect.top - k.play_button.top);
-                        note
-                    }
-                    None => self.around(window, element, rect),
-                };
-                notes.push(note);
+                // The button for voice messages can turn into "Send" while the user types.
+                is_chat |= before.is_some();
+                candidates.push((label, name, element, rect, before));
             }
+        }
+        let mut notes = Vec::new();
+        for (label, name, element, rect, before) in candidates {
+            let is_note = match label {
+                Label::PlayVoice => true,
+                Label::PlayAudio => is_chat,
+                _ => is_chat && bars.iter().any(|&bar| is_beside(to_box(rect), bar)),
+            };
+            if !is_note {
+                rects.push(rect);
+                continue;
+            }
+            notes.push(match before {
+                Some(k) => {
+                    let mut note = k.clone();
+                    note.move_by(rect.left - k.play_button.left, rect.top - k.play_button.top);
+                    note.name = name;
+                    note
+                }
+                None => self.around(window, element, rect, name),
+            });
         }
         for note in &mut notes {
             let (b, row) = (note.bubble, note.row);
@@ -217,6 +254,7 @@ impl VoiceNoteFinder {
         window: HWND,
         element: IUIAutomationElement,
         play_button: RECT,
+        name: String,
     ) -> VoiceNote {
         let mut boxes = Vec::new();
         let mut current = element.clone();
@@ -232,13 +270,16 @@ impl VoiceNoteFinder {
                         .ok()
                         .filter(|r| r.right > r.left && r.bottom > r.top),
                 );
+                // Above the window is the desktop, which is only as large as the main screen. It
+                // would cut off everything on the other screens.
+                if parent.CachedNativeWindowHandle().is_ok_and(|handle| handle == window) {
+                    break;
+                }
                 current = parent;
             }
         }
-        let sizes: Vec<[i32; 4]> =
-            boxes.iter().map(|r| [r.left, r.top, r.right, r.bottom]).collect();
-        let b = [play_button.left, play_button.top, play_button.right, play_button.bottom];
-        let [bubble, row, view] = message_around(b, &sizes)
+        let sizes: Vec<[i32; 4]> = boxes.into_iter().map(to_box).collect();
+        let [bubble, row, view] = message_around(to_box(play_button), &sizes)
             .map(|[left, top, right, bottom]| RECT { left, top, right, bottom });
         self.last_id.set(self.last_id.get() + 1);
         VoiceNote {
@@ -248,6 +289,7 @@ impl VoiceNoteFinder {
             row,
             view,
             others: Vec::new(),
+            name,
             window: WindowHandle(window.0 as usize),
             element,
         }
@@ -290,7 +332,11 @@ impl VoiceNoteFinder {
             }
             note.move_by(rect.left - note.play_button.left, rect.top - note.play_button.top);
             let name = now.CachedName().map(|n| n.to_string()).unwrap_or_default();
-            if is_play_voice_note(&name) { NoteState::Idle } else { NoteState::Playing }
+            if name == note.name { NoteState::Idle } else { NoteState::Playing }
         }
     }
+}
+
+fn to_box(r: RECT) -> [i32; 4] {
+    [r.left, r.top, r.right, r.bottom]
 }

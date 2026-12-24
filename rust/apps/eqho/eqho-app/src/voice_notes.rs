@@ -28,6 +28,17 @@ pub fn app_name(program: &str) -> String {
     }
 }
 
+/// Whether the pages in this program can be anything, not only a chat.
+#[must_use]
+pub fn is_browser(program: &str) -> bool {
+    const BROWSERS: &[&str] = &[
+        "chrome", "msedge", "firefox", "brave", "opera", "vivaldi", "arc", "zen", "chromium",
+        "librewolf", "waterfox", "floorp", "thorium", "iexplore", "duckduckgo",
+    ];
+    let lower = program.to_lowercase();
+    BROWSERS.contains(&lower.strip_suffix(".exe").unwrap_or(&lower))
+}
+
 /// How often a window is searched. A search costs the other app some time, so it slows down where
 /// nothing was found, where nobody is active and where the search itself is slow.
 #[derive(Debug)]
@@ -133,7 +144,7 @@ mod watch {
     };
     use windows::Win32::Foundation::{HWND, RECT};
 
-    use super::{Pace, app_name, is_quiet, normalized, restored};
+    use super::{Pace, app_name, is_browser, is_quiet, normalized, restored};
 
     /// Remembers the volume of an app while it is turned down.
     const VOLUME_FILE: &str = "quiet-apps.json";
@@ -318,7 +329,10 @@ mod watch {
             if self.pace.is_due(now) {
                 self.restore_left_quiet();
                 let known = std::mem::take(&mut self.notes);
-                self.notes = self.finder.find(HWND(front.0 as *mut _), known).unwrap_or_default();
+                self.notes = self
+                    .finder
+                    .find(HWND(front.0 as *mut _), known, is_browser(&self.program))
+                    .unwrap_or_default();
                 self.covered = self
                     .notes
                     .iter()
@@ -691,6 +705,12 @@ mod tests {
         ] {
             assert_eq!(app_name(program), name);
         }
+    }
+
+    #[test]
+    fn browsers_are_told_from_chat_apps() {
+        assert!(["chrome.exe", "Firefox.exe", "msedge"].iter().all(|p| is_browser(p)));
+        assert!(!["Signal.exe", "Telegram.exe", "WhatsApp.Root.exe", ""].iter().any(|p| is_browser(p)));
     }
 
     #[test]
