@@ -2154,7 +2154,6 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
     dash.set_transcribing_file(true);
     set_audio_status(&dash, &format!("Opening \"{name}\"…"));
     let coord = c.coordinator.clone();
-    let platform = Arc::clone(&c.platform);
     let ui_sink = Arc::clone(&c.ui_sink);
     let dash_w = dash.as_weak();
     let _ = thread::Builder::new()
@@ -2162,7 +2161,6 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
         .spawn(move || {
             run_audio_file_transcription(
                 coord,
-                platform,
                 ui_sink,
                 dash_w,
                 path,
@@ -3772,7 +3770,6 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             let model_override =
                 transcribe_model_key_for_language(&lang_override, use_gpu, tr_model_idx).to_owned();
             let coord = c.coordinator.clone();
-            let platform = Arc::clone(&c.platform);
             let ui_sink = Arc::clone(&c.ui_sink);
             let dash_w2 = dash_w.clone();
             let _ = thread::Builder::new()
@@ -3780,7 +3777,6 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .spawn(move || {
                     run_audio_file_transcription(
                         coord,
-                        platform,
                         ui_sink,
                         dash_w2,
                         full_path,
@@ -4822,7 +4818,6 @@ fn slint_key_to_hotkey_combo(
 #[allow(clippy::too_many_arguments)]
 fn run_audio_file_transcription(
     coord: DictationCoordinator,
-    platform: Arc<EqhoPlatformImpl>,
     ui_sink: Arc<AppUiSink>,
     dash_w: slint::Weak<DashboardWindow>,
     path: PathBuf,
@@ -4882,7 +4877,6 @@ fn run_audio_file_transcription(
                     .record_file(&entry.text, entry.duration, local_today());
                 ui_sink.refresh_activity();
             }
-            let copied = platform.set_text(&entry.text, false).is_ok();
             let secs = entry.duration.round() as u64;
             let dur_label = if secs >= 60 {
                 format!("{}m {:02}s", secs / 60, secs % 60)
@@ -4900,8 +4894,7 @@ fn run_audio_file_transcription(
                 .as_deref()
                 .map(|f| format!("{f} ({dur_label} · {lang_label})"))
                 .unwrap_or_else(|| format!("{dur_label} audio · {lang_label}"));
-            let copied = if copied { " · copied to clipboard" } else { "" };
-            let status_msg = format!("{verb} {label}{copied}");
+            let status_msg = format!("{verb} {label}");
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);

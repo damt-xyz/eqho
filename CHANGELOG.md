@@ -167,7 +167,8 @@ Date format: `YYYY-MM-DD`.
 - **Quiet microphones lost words or whole sentences:** The estimate of the background noise kept rising while somebody talked, until the bar was above a quiet voice. Eqho now learns the background only from steady sound, and compares other sounds with your own voice. Checked with a microphone on a tripod in 32 languages. A TV between your sentences is now ignored more often too.
 - **A damaged audio file could close the app:** Audio files are now read in a separate helper process. If a file is broken, only that helper ends and Eqho says which file it was.
 - **The list of transcribed audio did not update:** A new transcript only appeared in the Audio tab after switching tabs or restarting.
-- **Linux: a locked screen could block Eqho:** The clipboard tool waits until a window has the keyboard focus, and Eqho waited with it, without an end. It now waits 2 seconds at most, and says "copied to clipboard" only when that is true.
+- **Linux: a locked screen could block Eqho:** The clipboard tool waits until a window has the keyboard focus, and Eqho waited with it, without an end. It now waits 2 seconds at most.
+- **Transcribing a file replaced what you had copied:** The finished text went to the clipboard without asking, and with several files only the last one stayed there. Eqho now leaves the clipboard alone. **Copy** is next to every transcript.
 - **Cut-off names on export buttons:** Buttons for apps without an icon are now wide enough for their name.
 - **A lone "v" instead of the text:** With a hotkey that contains Ctrl, letting go of it at the moment of the paste could turn Ctrl+V into a plain "v". Eqho now waits up to a quarter of a second for the keys to be released before it pastes.
 - **Filler removal deleted real words:** "5 mm long" lost its unit, "the ER" its noun, and "uh-huh" became "-huh".
