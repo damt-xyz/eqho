@@ -22,7 +22,7 @@
 - **Setting rows STACK**: label + description with the control below, left-aligned (`_setting_row`). Never side-by-side — controls crush into labels at narrow widths (Daniel, v0.6.2).
 - **UI zoom**: `settings.ui_scale` (default 1.5) drives `ctk.set_widget_scaling` + `set_window_scaling`; responsive breakpoints multiply by the scale. Zoom control lives in General → Interface.
 - **Logo assets are mode-named**: `*_dark.png` = shown IN dark mode (lighter art). `logo/new logo/` sources use the same convention — `make_icons.py` copies same-name. Verified by pixel luminance 2026-07-10; don't swap.
-- **Wordmark color (owner decision, 2026-12-24)**: one color for all four letters, `#029cff` in dark mode and `#0062b1` in light mode. No second blue for the q. Set in `EqhoWordmark` (`components.slint`) and `logo.rs`; keep both the same.
+- **Logo color (owner decision, 2026-12-24)**: one color for all parts of the wordmark and the icon, `#029cff` in dark mode and `#0062b1` in light mode. No second blue for the q or the bar in the icon. The icon files come from `tools/make_icons.py`, the Store tiles from `packaging/windows/generate_assets.py`, the website uses `--logo`. In the app it is set in `EqhoWordmark` (`components.slint`) and `logo.rs`; keep both the same.
 
 
 - Dashboard 720×520 (min 600×420); 170px fixed sidebar (`bg_secondary`); content = one scrollable tab at a time.
