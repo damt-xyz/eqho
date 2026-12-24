@@ -8,7 +8,7 @@
 - Voice notes you have already transcribed show their text at once.
 - The button next to voice notes is black on white or white on dark with a thin outline, following the theme you chose in Eqho. Notes you have read turn grey with a small check.
 - The text of a voice note has an X to close it.
-- After copying, "Copied" stays until you copy another voice note.
+- After copying, "Copied" stays until you close the text.
 - Your numbers are now the first card on the Dictate tab. Tap it for the new screen "Your numbers": time saved, words and speaking time for a week, month, quarter or year, each bar on its own, and your all-time totals. There you also choose one of five looks for the card. Months fill up from this version on, because only the last 7 days were kept before.
 - The scratchpad is one line until you use it, and grows with your text.
 - Calmer look: neutral cards and buttons, and blue only where it means something. The line under the header is gone; the dot next to the name shows the state.

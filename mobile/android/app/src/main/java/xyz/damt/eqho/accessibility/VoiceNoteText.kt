@@ -50,9 +50,6 @@ internal class VoiceNoteText(
     private val density = context.resources.displayMetrics.density
     private var box: TextBox? = null
 
-    /** The text that is on the clipboard as far as Eqho knows. */
-    private var copied: String? = null
-
     val isOpen: Boolean get() = box != null
 
     fun show(note: VoiceNoteOnScreen, shared: SharedNote) {
@@ -77,7 +74,7 @@ internal class VoiceNoteText(
         val open = box
         if (open == null) {
             val added = TextBox(context, overlayColors(context, settings()))
-            added.setText(shared, place.maxHeight, copied)
+            added.setText(shared, place.maxHeight)
             added.setOnClickListener { copy(added) }
             added.close.setOnClickListener { onClose() }
             added.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -87,7 +84,7 @@ internal class VoiceNoteText(
             box = added
             unfold(added, from = if (place.below) -px(10) else px(10))
         } else {
-            open.setText(shared, place.maxHeight, copied)
+            open.setText(shared, place.maxHeight)
             val now = open.layoutParams as WindowManager.LayoutParams
             if (now.y != layout.y || now.x != layout.x || now.gravity != layout.gravity) {
                 runCatching { windows.updateViewLayout(open, layout) }
@@ -127,8 +124,7 @@ internal class VoiceNoteText(
         val text = box.copyable ?: return
         EqhoHaptics.perform(context, settings().hapticsEnabled, EqhoHaptics.Pattern.CONFIRM)
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Eqho transcript", text))
-        copied = text
-        box.showCopied(text)
+        box.copied = true
     }
 
     private fun screenSize() = DisplayMetrics().also { metrics ->
@@ -179,6 +175,13 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
     var copyable: String? = null
         private set
 
+    /** "Copied" stays for as long as the text is open. */
+    var copied = false
+        set(value) {
+            field = value
+            showAction()
+        }
+
     init {
         orientation = VERTICAL
         // GradientDrawable has its own "colors".
@@ -210,21 +213,19 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
         addView(foot, MATCH_PARENT, WRAP_CONTENT)
     }
 
-    fun setText(note: SharedNote, maxHeight: Int, copied: String?) {
+    fun setText(note: SharedNote, maxHeight: Int) {
         scroll.most = maxHeight - (42 * density).toInt()
         val text = note.error ?: note.text
         if (words.text.toString() != text) words.text = text
         words.setTextColor((if (note.error != null) colors.error else colors.text).toArgb())
         details.text = if (note.done) noteDetails(note).orEmpty() else "Listening"
         copyable = note.text.takeIf { note.done && note.error == null }
-        showCopied(copied)
+        showAction()
     }
 
-    /** "Copied" stays until another text is copied. */
-    fun showCopied(copied: String?) {
-        val here = copyable != null && copyable == copied
-        action.text = if (copyable == null) "" else if (here) "Copied" else "Copy"
-        action.setTextColor((if (here) colors.accentLine else colors.text).toArgb())
+    private fun showAction() {
+        action.text = if (copyable == null) "" else if (copied) "Copied" else "Copy"
+        action.setTextColor((if (copied) colors.accentLine else colors.text).toArgb())
     }
 
     private fun label(size: Float, color: Int, font: Int) = TextView(context).apply {
