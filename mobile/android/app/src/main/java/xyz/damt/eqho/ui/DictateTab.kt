@@ -83,6 +83,7 @@ import xyz.damt.eqho.data.DictationAmount
 import xyz.damt.eqho.data.DictationStats
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoSettings
+import xyz.damt.eqho.data.HistoryEntry
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
@@ -180,6 +181,8 @@ fun DictateTab(
         if (readiness.isAccessibilityEnabled) add(SetupStep.AUTO_INSERT)
     }
 
+    val lastEntry = rememberLastDictation(settings.showLastDictation, historyRepository, dictationStats)
+
     BindInAppScratchpad(
         token = scratchpadBridgeToken,
         valueState = scratchpadState,
@@ -227,7 +230,20 @@ fun DictateTab(
             )
         }
 
-        // 3. SCRATCHPAD (one line until it is used; dimmed and read-only until setup is done)
+        // 3. LANGUAGE AND MODEL (one card; both are chosen on the Language tab)
+        SpeechCard(
+            language = selectedLanguageName,
+            isEnglish = settings.selectedLanguageCode.equals("en", ignoreCase = true),
+            quality = quality,
+            downloadPercent = setup.percent.takeIf { !setup.installed },
+            warning = suitabilityWarning?.body,
+            onClick = {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                onNavigateToTab(DashboardTab.MODELS)
+            }
+        )
+
+        // 4. SCRATCHPAD (one line until it is used; read-only until setup is done), with the last dictation below
         Scratchpad(
             value = scratchpadState.value,
             onValueChange = { scratchpadState.value = it },
@@ -247,35 +263,15 @@ fun DictateTab(
                 scratchpadState.value = TextFieldValue("")
                 InAppScratchpadBridge.unregister(scratchpadBridgeToken)
                 focusManager.clearFocus()
-            }
-        )
-
-        // 4. LAST DICTATION (from the first one on; can be turned off in Settings)
-        if (settings.showLastDictation) {
-            LastDictationCard(
-                historyRepository = historyRepository,
-                stats = dictationStats,
-                onOpenHistory = {
-                    EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                    onNavigateToTab(DashboardTab.HISTORY)
-                }
-            )
-        }
-
-        // 5. LANGUAGE AND MODEL (one card; both are chosen on the Language tab)
-        SpeechCard(
-            language = selectedLanguageName,
-            isEnglish = settings.selectedLanguageCode.equals("en", ignoreCase = true),
-            quality = quality,
-            downloadPercent = setup.percent.takeIf { !setup.installed },
-            warning = suitabilityWarning?.body,
-            onClick = {
+            },
+            last = lastEntry,
+            onOpenHistory = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                onNavigateToTab(DashboardTab.MODELS)
+                onNavigateToTab(DashboardTab.HISTORY)
             }
         )
 
-        // 6. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
+        // 5. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
         if (!isPro) {
             val allowanceShape = RoundedCornerShape(12.dp)
             Surface(
@@ -287,8 +283,7 @@ fun DictateTab(
             ) {
                 FreeVersionAllowance(
                     quota = weeklyQuota,
-                    onUnlock = onOpenUpgrade,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    onUnlock = onOpenUpgrade
                 )
             }
         }
@@ -593,6 +588,7 @@ internal fun QualityDropdownMenu(
 /**
  * A place to try dictation. One slim line while it is empty; it grows with the text up to
  * [SCRATCHPAD_LINES] lines and scrolls from there. Clear and Copy come with the text.
+ * Below it is the last dictation, hidden while the field is in use.
  */
 @Composable
 private fun Scratchpad(
@@ -603,7 +599,9 @@ private fun Scratchpad(
     onFocusChanged: (Boolean) -> Unit,
     copied: Boolean,
     onCopy: () -> Unit,
-    onClear: () -> Unit
+    onClear: () -> Unit,
+    last: HistoryEntry?,
+    onOpenHistory: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
     val shape = RoundedCornerShape(12.dp)
@@ -620,7 +618,6 @@ private fun Scratchpad(
             .bringIntoViewRequester(inView)
             .onSizeChanged { height = it.height }
             .fillMaxWidth()
-            .alpha(if (enabled) 1f else 0.5f)
             .border(0.8.dp, if (focused) colors.accentLine else colors.borderSubtle, shape),
         shape = shape,
         color = colors.surface
@@ -630,6 +627,7 @@ private fun Scratchpad(
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = 48.dp)
+                    .alpha(if (enabled) 1f else 0.5f)
                     .pointerInput(enabled) { if (enabled) detectTapGestures { field.requestFocus() } }
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
@@ -687,6 +685,9 @@ private fun Scratchpad(
                         }
                     )
                 }
+            } else if (last != null && !focused) {
+                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 14.dp))
+                LastDictationRow(entry = last, onOpenHistory = onOpenHistory)
             }
         }
     }

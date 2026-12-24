@@ -1326,8 +1326,7 @@ private fun HelpSection(
             } else {
                 FreeVersionAllowance(
                     quota = weeklyQuota,
-                    onUnlock = onOpenUpgrade,
-                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
+                    onUnlock = onOpenUpgrade
                 )
                 SettingsRowDivider()
                 SettingsRow(
@@ -1523,7 +1522,10 @@ internal fun freeAllowanceText(quota: WeeklyQuotaSnapshot, nowMs: Long): String 
         "${quota.usedMinutesShown()} of ${quota.limitMinutes} min used this week"
     }
 
-/** Title and Unlock button, the usage bar, and what the bar means. Used on Dictate and in Settings. */
+/**
+ * Title and minutes beside the Unlock button, with the usage bar below. Used on Dictate and in Settings.
+ * The button's 48 dp tap area already leaves space around it, so the padding above is smaller than below.
+ */
 @Composable
 internal fun FreeVersionAllowance(
     quota: WeeklyQuotaSnapshot,
@@ -1531,19 +1533,30 @@ internal fun FreeVersionAllowance(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalEqhoColors.current
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(modifier = modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = 14.dp)) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text(
-                text = "Free version",
-                color = colors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.weight(1f)
-            )
+            Column(
+                modifier = Modifier.weight(1f).padding(vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    text = "Free version",
+                    color = colors.text,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = freeAllowanceText(quota, System.currentTimeMillis()),
+                    color = colors.textMuted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
+                    style = EqhoTextStyles.TabularParagraph
+                )
+            }
             // Quiet while minutes are left; the one filled button once they are used up.
             if (quota.isLimitReached) {
                 EqhoNeutralButton(text = "Unlock", onClick = onUnlock)
@@ -1551,7 +1564,7 @@ internal fun FreeVersionAllowance(
                 EqhoSecondaryButton(text = "Unlock", onClick = onUnlock, compact = true)
             }
         }
-        Spacer(modifier = Modifier.height(12.dp))
+        Spacer(modifier = Modifier.height(4.dp))
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1570,14 +1583,6 @@ internal fun FreeVersionAllowance(
                 )
             }
         }
-        Spacer(modifier = Modifier.height(8.dp))
-        Text(
-            text = freeAllowanceText(quota, System.currentTimeMillis()),
-            color = colors.textMuted,
-            fontSize = 12.sp,
-            lineHeight = 16.sp,
-            style = EqhoTextStyles.TabularParagraph
-        )
     }
 }
 

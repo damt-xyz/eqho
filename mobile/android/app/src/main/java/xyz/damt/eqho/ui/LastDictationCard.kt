@@ -3,15 +3,12 @@ package xyz.damt.eqho.ui
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -22,7 +19,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
@@ -62,25 +58,22 @@ internal fun lastDictationTime(ts: Double, today: LocalDate, zone: ZoneId, local
     }
 }
 
-/**
- * The start of the last dictation with a Copy button, for when the text did not land where it
- * should. Nothing is shown before the first dictation. Tapping the card opens History.
- */
+/** The last dictation, read again when Eqho opens and after each new one. Null before the first, or when turned off. */
 @Composable
-internal fun LastDictationCard(
+internal fun rememberLastDictation(
+    enabled: Boolean,
     historyRepository: EqhoHistoryRepository,
-    stats: DictationStats,
-    onOpenHistory: () -> Unit
-) {
+    stats: DictationStats
+): HistoryEntry? {
     val context = LocalContext.current
-    val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val colors = LocalEqhoColors.current
     var entry by remember { mutableStateOf<HistoryEntry?>(null) }
     var resumes by remember { mutableIntStateOf(0) }
-    var copied by remember { mutableStateOf(false) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { resumes += 1 }
-
-    LaunchedEffect(stats, resumes) {
+    LaunchedEffect(enabled, stats, resumes) {
+        if (!enabled) {
+            entry = null
+            return@LaunchedEffect
+        }
         // The numbers are saved a moment before the text.
         if (entry != null) delay(HISTORY_SAVE_MS)
         entry = withContext(Dispatchers.IO) {
@@ -92,6 +85,19 @@ internal fun LastDictationCard(
             }.getOrNull()
         }
     }
+    return entry
+}
+
+/**
+ * The start of the last dictation with a Copy button, for when the text did not land where it
+ * should. The lower part of the scratchpad card; tapping it opens History.
+ */
+@Composable
+internal fun LastDictationRow(entry: HistoryEntry, onOpenHistory: () -> Unit) {
+    val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
+    val colors = LocalEqhoColors.current
+    var copied by remember { mutableStateOf(false) }
     LaunchedEffect(copied) {
         if (copied) {
             delay(COPIED_MS)
@@ -99,15 +105,10 @@ internal fun LastDictationCard(
         }
     }
 
-    val shown = entry ?: return
-    val shape = RoundedCornerShape(12.dp)
-    val time = lastDictationTime(shown.ts, LocalDate.now(), ZoneId.systemDefault(), Locale.getDefault())
+    val time = lastDictationTime(entry.ts, LocalDate.now(), ZoneId.systemDefault(), Locale.getDefault())
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(shape)
-            .background(colors.surface)
-            .border(0.8.dp, colors.borderSubtle, shape)
             .clickable(onClickLabel = "Open History", role = Role.Button, onClick = onOpenHistory)
             .padding(horizontal = 14.dp, vertical = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -122,7 +123,7 @@ internal fun LastDictationCard(
                 style = EqhoTextStyles.TabularParagraph
             )
             Text(
-                text = shown.text.trim(),
+                text = entry.text.trim(),
                 color = colors.text,
                 fontSize = 14.sp,
                 lineHeight = 19.sp,
@@ -136,7 +137,7 @@ internal fun LastDictationCard(
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
                 (context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager)
-                    ?.setPrimaryClip(ClipData.newPlainText("Eqho", shown.text))
+                    ?.setPrimaryClip(ClipData.newPlainText("Eqho", entry.text))
                 copied = true
             }
         )
