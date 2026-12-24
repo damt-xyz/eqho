@@ -588,7 +588,7 @@ internal fun QualityDropdownMenu(
 /**
  * A place to try dictation. One slim line while it is empty; it grows with the text up to
  * [SCRATCHPAD_LINES] lines and scrolls from there. Clear and Copy come with the text.
- * Below it is the last dictation, hidden while the field is in use.
+ * Below it is the last dictation, hidden while the keyboard is open for this field.
  */
 @Composable
 private fun Scratchpad(
@@ -685,7 +685,7 @@ private fun Scratchpad(
                         }
                     )
                 }
-            } else if (last != null && !focused) {
+            } else if (last != null && (!focused || keyboardHeight == 0)) {
                 HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 14.dp))
                 LastDictationRow(entry = last, onOpenHistory = onOpenHistory)
             }

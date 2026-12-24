@@ -16,6 +16,7 @@
 - The unlock card shows long prices in full.
 - The app shows the real thin logo at the top, and logo and app icon have one lighter blue instead of two.
 - Pressing a filter in History now shows only inside the button.
+- A tap beside a text field now leaves it and closes the keyboard.
 - With large text all four tabs stay in reach, and the numbers on the usage card no longer run into each other.
 - The notification of the floating button says "Listening" while the microphone is on.
 
