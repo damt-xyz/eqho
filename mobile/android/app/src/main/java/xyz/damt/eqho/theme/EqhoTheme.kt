@@ -551,7 +551,7 @@ fun EqhoSliderRow(
             }
             Text(
                 text = valueText,
-                color = colors.accentLine,
+                color = colors.text,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
             )

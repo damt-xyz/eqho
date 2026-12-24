@@ -84,7 +84,7 @@ internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modi
         )
         ModelMoreDetailsLink(
             text = stringResource(R.string.lt_downloaded_more_details),
-            color = colors.blue,
+            color = colors.text,
             onClick = {
                 runCatching {
                     context.startActivity(
@@ -136,7 +136,7 @@ internal fun ModelInfoButton(
         contentAlignment = Alignment.Center
     ) {
         EqhoInfoDotIcon(
-            tint = if (isOpen) colors.blue else colors.muted,
+            tint = if (isOpen) colors.text else colors.muted,
             size = 20.dp
         )
     }

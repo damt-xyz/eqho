@@ -292,53 +292,41 @@ fun LanguageTab(
         if (state.cards.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
             LanguageTabLabel(text = stringResource(R.string.lt_label_quality))
+            val notice = state.notice
             Column(
                 modifier = Modifier.fillMaxWidth(),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 state.cards.forEach { card ->
                     val isHigh = card.option.quality == DictationQuality.HIGH
+                    val cardName = stringResource(if (isHigh) R.string.lt_quality_high else R.string.lt_quality_standard)
                     QualityCard(
                         card = card,
-                        title = stringResource(
-                            if (isHigh) R.string.lt_quality_high else R.string.lt_quality_standard
-                        ),
+                        title = cardName,
                         description = stringResource(
-                            when {
-                                isHigh -> R.string.lt_desc_high
-                                settings.selectedLanguageCode.equals("en", ignoreCase = true) ->
-                                    R.string.lt_desc_standard_english
-                                else -> R.string.lt_desc_standard_other
-                            }
+                            qualityDescription(isHigh, settings.selectedLanguageCode.equals("en", ignoreCase = true))
                         ),
                         animationsOn = animationsOn,
                         onChoose = { chooseCard(card) },
                         onDownload = { startDownload(card) },
                         modifier = Modifier.fillMaxWidth()
                     )
+                    // A missing download needs no box: the card itself has the Download button.
+                    if (card.chosen && notice != null && noticeVisible && notice != NoticeKind.NEED_DOWNLOAD) {
+                        NoticeBox(
+                            kind = notice,
+                            data = state.noticeData,
+                            cardName = cardName,
+                            standardName = stringResource(R.string.lt_quality_standard),
+                            onClose = {
+                                dismissedNoticeKey = noticeKey
+                                if (notice == NoticeKind.READY) onReadyShown()
+                            },
+                            onAction = { runNoticeAction() }
+                        )
+                    }
                 }
             }
-        }
-
-        val notice = state.notice
-        val chosenCard = state.chosen
-        if (notice != null && chosenCard != null && noticeVisible) {
-            val isHigh = chosenCard.option.quality == DictationQuality.HIGH
-            val cardName = stringResource(if (isHigh) R.string.lt_quality_high else R.string.lt_quality_standard)
-            val selectedCardIndex = state.cards.indexOfFirst { it.chosen }
-            NoticeBox(
-                kind = notice,
-                data = state.noticeData,
-                cardName = cardName,
-                standardName = stringResource(R.string.lt_quality_standard),
-                cardCount = state.cards.size,
-                selectedCardIndex = selectedCardIndex,
-                onClose = {
-                    dismissedNoticeKey = noticeKey
-                    if (notice == NoticeKind.READY) onReadyShown()
-                },
-                onAction = { runNoticeAction() }
-            )
         }
 
         val installedModels = models.filter { it.key in installedKeys }
@@ -629,12 +617,18 @@ private fun DownloadedRow(
 ) {
     val c = languageTabColors()
     Column(modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp)) {
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(
-                modifier = Modifier.weight(1f).padding(top = 13.dp, end = 8.dp),
+                modifier = Modifier.weight(1f).padding(vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 QualityTitle(label, quality, c.text)
+                Text(
+                    text = stringResource(R.string.lt_size_mb, sizeMb),
+                    color = c.muted,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                )
                 if (sharedLanguageNames.isNotEmpty()) {
                     val sharedCount = sharedLanguageNames.size
                     val sharedLabel = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}"
@@ -658,13 +652,13 @@ private fun DownloadedRow(
                     ) {
                         Text(
                             text = sharedLabel,
-                            color = c.blue,
+                            color = c.muted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )
                         PhIcon(
                             glyph = PhosphorGlyph.CARET_RIGHT,
-                            tint = c.blue,
+                            tint = c.muted,
                             size = 12.dp,
                             modifier = Modifier.clearAndSetSemantics {}
                         )
@@ -678,17 +672,6 @@ private fun DownloadedRow(
                     onClick = onToggleDetails
                 )
             }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = stringResource(R.string.lt_size_mb, sizeMb),
-                color = c.muted,
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f)
-            )
             val removeCd = stringResource(R.string.lt_downloaded_remove_cd, label)
             Box(
                 modifier = Modifier
@@ -939,14 +922,14 @@ private fun ScriptSelector(
             Box(
                 modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(8.dp))
                     .background(if (selected) colors.selected else colors.surface)
-                    .then(if (selected) Modifier.border(1.dp, colors.blue, RoundedCornerShape(8.dp)) else Modifier)
+                    .then(if (selected) Modifier.border(1.dp, colors.dim, RoundedCornerShape(8.dp)) else Modifier)
                     .selectable(selected, role = Role.Button) {
                         onUpdateSettings { it.copy(scriptChoices = it.scriptChoices + (language to option.id)) }
                     }.padding(4.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(option.label, color = if (selected) colors.blue else colors.text,
-                    fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                Text(option.label, color = if (selected) colors.text else colors.muted,
+                    fontSize = 14.sp, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center)
             }
         }

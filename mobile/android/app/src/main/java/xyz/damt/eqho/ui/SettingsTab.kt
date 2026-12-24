@@ -69,7 +69,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
@@ -84,7 +83,6 @@ import xyz.damt.eqho.analytics.DeletionRequest
 import xyz.damt.eqho.data.DictationTriggerMode
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.ThemeMode
-import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
 import xyz.damt.eqho.overlay.EqhoOverlayService
@@ -1315,7 +1313,6 @@ private fun HelpSection(
             } else {
                 FreeVersionAllowance(
                     quota = weeklyQuota,
-                    unlockLabel = unlockButtonLabel(offerState),
                     onUnlock = onOpenUpgrade,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                 )
@@ -1424,7 +1421,7 @@ private fun HelpSection(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     SettingsTrailingLinkText("Open")
-                    EqhoArrowUpRightIcon(tint = colors.accentLine, size = 14.dp)
+                    EqhoArrowUpRightIcon(tint = colors.textMuted, size = 14.dp)
                 }
             }
         )
@@ -1502,14 +1499,6 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
     )
 }
 
-/** "Unlock · price" only when the price came from Play; otherwise just "Unlock" (never a hardcoded price). */
-internal fun unlockButtonLabel(offer: BillingOfferState): String =
-    if (offer.isStoreProductReady && offer.formattedPrice.isNotBlank()) {
-        "Unlock · ${offer.formattedPrice}"
-    } else {
-        "Unlock"
-    }
-
 internal fun WeeklyQuotaSnapshot.usedMinutesShown(): Int =
     if (usedMs <= 0L) 0 else usedMinutesRounded.coerceAtLeast(1)
 
@@ -1525,7 +1514,6 @@ internal fun freeAllowanceText(quota: WeeklyQuotaSnapshot, nowMs: Long): String 
 @Composable
 internal fun FreeVersionAllowance(
     quota: WeeklyQuotaSnapshot,
-    unlockLabel: String,
     onUnlock: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -1543,7 +1531,12 @@ internal fun FreeVersionAllowance(
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.weight(1f)
             )
-            EqhoNeutralButton(text = unlockLabel, onClick = onUnlock)
+            // Quiet while minutes are left; the one filled button once they are used up.
+            if (quota.isLimitReached) {
+                EqhoNeutralButton(text = "Unlock", onClick = onUnlock)
+            } else {
+                EqhoSecondaryButton(text = "Unlock", onClick = onUnlock, compact = true)
+            }
         }
         Spacer(modifier = Modifier.height(12.dp))
         Box(
@@ -1571,39 +1564,6 @@ internal fun FreeVersionAllowance(
             fontSize = 12.sp,
             lineHeight = 16.sp,
             style = EqhoTextStyles.TabularParagraph
-        )
-    }
-}
-
-@Composable
-internal fun FreeVersionUnlockButton(
-    text: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val colors = LocalEqhoColors.current
-    val context = LocalContext.current
-    val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    val shape = RoundedCornerShape(8.dp)
-    Box(
-        modifier = modifier
-            .heightIn(min = 42.dp)
-            .clip(shape)
-            .background(colors.accentFill)
-            .clickable(role = Role.Button) {
-                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
-                onClick()
-            }
-            .padding(horizontal = 16.dp),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = text,
-            color = Color.White,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1,
-            softWrap = false
         )
     }
 }
@@ -1690,7 +1650,7 @@ private fun SettingsRow(
     }
 }
 
-/** Inline accent text link with a 48 dp tall touch target. */
+/** Inline grey text link with a 48 dp tall touch target. */
 @Composable
 private fun SettingsLink(text: String, onClick: () -> Unit) {
     val colors = LocalEqhoColors.current
@@ -1704,7 +1664,7 @@ private fun SettingsLink(text: String, onClick: () -> Unit) {
     ) {
         Text(
             text = text,
-            color = colors.accentLine,
+            color = colors.textMuted,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold
         )
@@ -1712,7 +1672,7 @@ private fun SettingsLink(text: String, onClick: () -> Unit) {
 }
 
 /**
- * Trailing "Open" text for rows where the whole row is the tap target: plain accent
+ * Trailing "Open" text for rows where the whole row is the tap target: plain grey
  * text with no 48 dp box of its own, so the row keeps its compact height.
  */
 @Composable
@@ -1720,7 +1680,7 @@ private fun SettingsTrailingLinkText(text: String) {
     val colors = LocalEqhoColors.current
     Text(
         text = text,
-        color = colors.accentLine,
+        color = colors.textMuted,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold
     )

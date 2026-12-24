@@ -16,6 +16,18 @@ of font size). The Android code lives in `mobile/android/app/src/main/java/xyz/d
 - **Motion is rare and respects reduce-motion** (`Settings.Global.ANIMATOR_DURATION_SCALE == 0f` means static).
 - Text sizes: page title 18 sp semibold, card title 15 sp semibold, row title 14 sp medium, helper 12 sp muted, section label 11 sp semibold uppercase 0.07 em tracking. Screen margin 16 dp, card gap 8 dp, card radius 12 dp, row padding 11 dp x 14 dp.
 
+## Calmer look (owner-approved 2026-12-24, code 46)
+
+**Replaces everything below wherever they differ.** Same rules as the desktop cards (`docs/ai/BRAND_STYLE_GUIDE.md`, model cards and selected rows).
+
+- Blue only for: wordmark, status dot, selected tab, switches that are on, sliders and progress, small check marks, favourite stars, the current bar in a chart, and the one main button of a sheet or guide page.
+- Neutral: card outlines (brighter when chosen), titles, icons, links in rows, filter chips.
+- The one action of a card is `EqhoNeutralButton` (white on dark, grey on light). "Unlock" is an outline button until the free minutes are used up.
+- No line under the header. The dot alone shows the state; content fades out below the header.
+- Dictate: finish setup, your numbers, scratchpad, one card for language and model (opens the Language tab), free version. Live streaming, floating button, Auto-Insert and mic button are only in Settings.
+- Language: quality cards under each other, icon tile + name + one line + state on the right. The note sits right under the chosen card.
+- Tab names grow with the text size only up to 1.1, so all four stay in reach.
+
 ## 1. Header (all main screens)
 Layout: wordmark `eqho` (30 sp light, accentLine) + **status dot** (10 dp) right after it; at the right the two circle buttons (40 dp, 1 dp border): theme (Phosphor `sun`/`moon`) and settings (`gear-six`). Under the header a **2 dp full-width line**.
 - The line is ONE gradient from `accentFill` to `accentLine`, left to right, over the full width. Nothing else (no fading, no extra color).

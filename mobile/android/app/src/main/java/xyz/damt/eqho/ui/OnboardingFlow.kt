@@ -1217,9 +1217,9 @@ private fun OnboardingModelRow(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (qualityTitle == "High quality") {
-                            EqhoDiamondIcon(tint = colors.accentLine, size = 16.dp)
+                            EqhoDiamondIcon(tint = colors.text, size = 16.dp)
                         } else {
-                            EqhoFeatherIcon(tint = colors.accentLine, size = 16.dp)
+                            EqhoFeatherIcon(tint = colors.text, size = 16.dp)
                         }
                         Text(
                             text = qualityTitle,

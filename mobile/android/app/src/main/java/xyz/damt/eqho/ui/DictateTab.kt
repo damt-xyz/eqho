@@ -8,7 +8,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -16,7 +15,6 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.ime
@@ -45,7 +43,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -64,21 +61,18 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.SolidColor
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -87,18 +81,13 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import xyz.damt.eqho.data.DictationAmount
 import xyz.damt.eqho.data.DictationStats
-import xyz.damt.eqho.data.DictationTriggerMode
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
-import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
-import xyz.damt.eqho.overlay.DesktopIridescentWavePill
 import xyz.damt.eqho.overlay.EqhoOverlayService
-import xyz.damt.eqho.overlay.PillSideActionCircle
-import xyz.damt.eqho.theme.EqhoSegmentedControl
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.status.SetupChecklistCard
@@ -116,7 +105,6 @@ fun DictateTab(
         resetsAtMs = 0L,
         usedMs = 0L
     ),
-    offerState: BillingOfferState = BillingOfferState(),
     dictationStats: DictationStats = DictationStats(),
     deviceRamMb: Long = EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB,
     languages: List<LanguageInfo>,
@@ -124,8 +112,6 @@ fun DictateTab(
     recommendedModelKey: String,
     downloadStates: Map<String, ModelDownloadProgress>,
     onUpdateSettings: ((EqhoSettings) -> EqhoSettings) -> Unit,
-    onSelectLanguage: (String) -> Unit,
-    onToggleFavoriteLanguage: (String) -> Unit = {},
     onDownloadModel: (MobileModelInfo) -> Unit,
     onNavigateToTab: (DashboardTab) -> Unit,
     onOpenUpgrade: () -> Unit = {},
@@ -136,7 +122,6 @@ fun DictateTab(
     val focusManager = LocalFocusManager.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     val (readiness, refreshReadiness) = rememberSystemReadiness()
-    val isOverlayRunning by EqhoOverlayService.isRunning.collectAsState()
 
     val micPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
@@ -153,8 +138,6 @@ fun DictateTab(
     val scratchpadBridgeToken = remember { Any() }
     var scratchpadFocused by remember { mutableStateOf(false) }
     var copiedFeedback by remember { mutableStateOf(false) }
-    var showLanguageMenu by remember { mutableStateOf(false) }
-    var showQualityMenu by remember { mutableStateOf(false) }
     var showAccessibilityDisclosure by remember { mutableStateOf(false) }
 
     LaunchedEffect(copiedFeedback) {
@@ -170,53 +153,6 @@ fun DictateTab(
     val activeModel = choices.selected
     val setup = choices.setupDownload(downloadStates)
 
-    val soldGb = remember(deviceRamMb) { soldMemoryGb(deviceRamMb) }
-    val phone = remember(deviceRamMb) { readPhoneProfile(deviceRamMb) }
-    val availableKeys = remember(models) { models.map { it.key } }
-    val ramNeedMbByKey = remember(models) { models.associate { it.key to it.ramRequirementMb } }
-    val curatedLanguages = remember(languages) { curateUltraCleanLanguages(languages) }
-    val installedKeys = remember(downloadStates) {
-        downloadStates.filterValues { it.status == ModelDownloadStatus.INSTALLED }.keys
-    }
-    val effectiveActiveKey = settings.activeModelKey.ifBlank { recommendedModelKey }
-    val languageRows = remember(curatedLanguages, availableKeys, ramNeedMbByKey, soldGb) {
-        buildLanguageRows(curatedLanguages, availableKeys, ramNeedMbByKey, soldGb)
-    }
-    val qualityOptions = remember(settings.selectedLanguageCode, availableKeys) {
-        qualityOptionsForLanguage(settings.selectedLanguageCode, 0L, availableKeys)
-    }
-    val qualityDropdownItems = remember(
-        qualityOptions,
-        installedKeys,
-        effectiveActiveKey,
-        downloadStates,
-        ramNeedMbByKey,
-        phone
-    ) {
-        qualityOptions.map { option ->
-            val needMb = ramNeedMbByKey[option.modelKey] ?: 0L
-            val blocked = modelBlockedReason(option.modelKey, needMb, phone)
-            val isInstalled = option.modelKey in installedKeys
-            val isActive = blocked == null && isInstalled &&
-                option.modelKey.equals(effectiveActiveKey, ignoreCase = true)
-            QualityDropdownItem(
-                modelKey = option.modelKey,
-                quality = option.quality,
-                title = qualityLabel(option.quality),
-                subtitle = qualityDropdownSubtitle(
-                    sizeMb = option.sizeMb,
-                    isInstalled = isInstalled,
-                    isActive = isActive,
-                    downloadProgress = downloadStates[option.modelKey],
-                    blockedError = blocked,
-                    ramNeedGb = soldGbForRequirementMb(needMb)
-                ),
-                isActive = isActive,
-                isEnabled = blocked == null
-            )
-        }
-    }
-
     val selectedLanguage = remember(settings.selectedLanguageCode, languages) {
         languages.firstOrNull {
             it.code.equals(settings.selectedLanguageCode, ignoreCase = true)
@@ -227,9 +163,13 @@ fun DictateTab(
         evaluateModelLanguageSuitability(selectedLanguage, activeModel, models.map { it.key })
     }
 
-    val floatingToggleChecked = isOverlayRunning ||
-        (settings.floatingPillEnabled && readiness.canDrawOverlays && readiness.isAccessibilityEnabled)
-    var showPillHint by remember { mutableStateOf(!settings.dictatePillHintDismissed) }
+    val quality = remember(settings.selectedLanguageCode, activeModel, setup.installed, models) {
+        activeModel?.takeIf { setup.installed }?.let { model ->
+            qualityOptionsForLanguage(settings.selectedLanguageCode, 0L, models.map { it.key })
+                .firstOrNull { it.modelKey.equals(model.key, ignoreCase = true) }?.quality
+                ?: DictationQuality.STANDARD
+        }
+    }
     val setupIncomplete = !readiness.hasMicPermission || !setup.installed
     val finishedSteps = buildSet {
         if (readiness.hasMicPermission) add(SetupStep.MICROPHONE)
@@ -311,16 +251,17 @@ fun DictateTab(
         // 4. LANGUAGE AND MODEL (one card; both are chosen on the Language tab)
         SpeechCard(
             language = selectedLanguageName,
-            quality = activeModel?.takeIf { setup.installed }?.let { model ->
-                qualityOptions.firstOrNull { it.modelKey.equals(model.key, ignoreCase = true) }?.quality ?: DictationQuality.STANDARD
-            },
+            isEnglish = settings.selectedLanguageCode.equals("en", ignoreCase = true),
+            quality = quality,
+            downloadPercent = setup.percent.takeIf { !setup.installed },
+            warning = suitabilityWarning?.body,
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 onNavigateToTab(DashboardTab.MODELS)
             }
         )
 
-        // 6. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
+        // 5. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
         if (!isPro) {
             val allowanceShape = RoundedCornerShape(12.dp)
             Surface(
@@ -332,7 +273,6 @@ fun DictateTab(
             ) {
                 FreeVersionAllowance(
                     quota = weeklyQuota,
-                    unlockLabel = "Unlock",
                     onUnlock = onOpenUpgrade,
                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                 )
@@ -636,248 +576,6 @@ internal fun QualityDropdownMenu(
 }
 
 /**
- * Section card for the Dictate screen (android redesign spec): 12 dp radius,
- * uppercase 11 sp section header, optional trailing header control (links),
- * optional dimming for content gated behind setup.
- */
-@Composable
-private fun DictateCard(
-    title: String?,
-    modifier: Modifier = Modifier,
-    dimmed: Boolean = false,
-    trailing: (@Composable () -> Unit)? = null,
-    content: @Composable ColumnScope.() -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    val shape = RoundedCornerShape(12.dp)
-    Surface(
-        modifier = modifier
-            .fillMaxWidth()
-            .alpha(if (dimmed) 0.5f else 1f)
-            .border(0.8.dp, colors.borderSubtle, shape),
-        shape = shape,
-        color = colors.surface
-    ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            if (title != null) {
-                // No vertical padding: a trailing link (48 dp touch target) sets the
-                // row height; title-only headers stay 44 dp.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .padding(start = 14.dp, end = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = title.uppercase(),
-                        color = colors.textMuted,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        letterSpacing = 0.65.sp,
-                        modifier = Modifier.weight(1f)
-                    )
-                    trailing?.invoke()
-                }
-                HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
-            }
-            content()
-        }
-    }
-}
-
-/** One settings row: 14 sp medium title, 12 sp muted helper, trailing control. */
-@Composable
-private fun DictateRow(
-    title: String,
-    helper: String? = null,
-    onClick: (() -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
-) {
-    val colors = LocalEqhoColors.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .then(
-                if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier
-            )
-            .padding(horizontal = 14.dp, vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(
-                text = title,
-                color = colors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.Medium
-            )
-            if (helper != null) {
-                Text(
-                    text = helper,
-                    color = colors.textMuted,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    style = EqhoTextStyles.Paragraph
-                )
-            }
-        }
-        trailing?.invoke()
-    }
-}
-
-/** How long the pill preview moves before it rests, so an open Dictate tab stays idle. */
-private const val PILL_PREVIEW_PLAY_MS = 4_000L
-
-/**
- * Dismissible explanation box for the floating button: the real pill preview
- * (tile > pill with cross and check, same colors as the overlay), a caption,
- * and a close control at its top right. It is a flat band inside the card: the
- * card's own outline and row dividers already frame it.
- */
-@Composable
-private fun FloatingButtonHintBox(
-    onDismiss: () -> Unit,
-    onPreviewTap: () -> Unit
-) {
-    val colors = LocalEqhoColors.current
-    val previewBars = remember {
-        listOf(0.28f, 0.56f, 0.80f, 0.62f, 0.88f, 0.64f, 0.42f, 0.74f, 0.50f, 0.34f)
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(if (colors.isDark) colors.canvas else colors.surfaceTertiary)
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 12.dp, end = 12.dp, top = 14.dp, bottom = 12.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Row(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onPreviewTap)
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                val tileShape = RoundedCornerShape(12.dp)
-                val previewBtnBg = if (colors.isDark) Color(0xFF06070A) else Color(0xFFFFFFFF)
-                val previewBtnBorder = if (colors.isDark) Color(0xFF343742) else Color(0xFFCED4E0)
-                Surface(
-                    modifier = Modifier
-                        .size(44.dp)
-                        .border(1.dp, previewBtnBorder, tileShape),
-                    shape = tileShape,
-                    color = previewBtnBg
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        EqhoBrandMark(modifier = Modifier.size(24.dp), contentDescription = null)
-                    }
-                }
-
-                val arrowColor = colors.textSubtle
-                Canvas(
-                    modifier = Modifier
-                        .width(16.dp)
-                        .height(10.dp)
-                ) {
-                    val cy = size.height / 2f
-                    drawLine(
-                        color = arrowColor,
-                        start = Offset(0f, cy),
-                        end = Offset(size.width - 3.dp.toPx(), cy),
-                        strokeWidth = 1.3.dp.toPx(),
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3f, 4f), 0f),
-                        cap = StrokeCap.Round
-                    )
-                    val tipX = size.width - 1.dp.toPx()
-                    drawLine(
-                        color = arrowColor,
-                        start = Offset(tipX - 3.5.dp.toPx(), cy - 3.dp.toPx()),
-                        end = Offset(tipX, cy),
-                        strokeWidth = 1.3.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                    drawLine(
-                        color = arrowColor,
-                        start = Offset(tipX - 3.5.dp.toPx(), cy + 3.dp.toPx()),
-                        end = Offset(tipX, cy),
-                        strokeWidth = 1.3.dp.toPx(),
-                        cap = StrokeCap.Round
-                    )
-                }
-
-                DesktopIridescentWavePill(
-                    bars = previewBars,
-                    isDark = colors.isDark,
-                    level = 0.55f,
-                    pillWidth = 92.dp,
-                    pillHeight = 46.dp,
-                    restAfterMs = PILL_PREVIEW_PLAY_MS
-                )
-
-                PillSideActionCircle(
-                    background = previewBtnBg,
-                    borderColor = previewBtnBorder,
-                    visualSize = 36.dp,
-                    touchSize = 38.dp,
-                    onClick = {}
-                ) {
-                    EqhoCancelIcon(
-                        tint = if (colors.isDark) Color(0xFFD0D5E0) else Color(0xFF4B4F58),
-                        modifier = Modifier.size(12.dp)
-                    )
-                }
-
-                PillSideActionCircle(
-                    background = previewBtnBg,
-                    borderColor = previewBtnBorder,
-                    visualSize = 36.dp,
-                    touchSize = 38.dp,
-                    onClick = {}
-                ) {
-                    EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
-                }
-            }
-            Text(
-                text = "Tap the button to dictate. The check inserts the text, the cross cancels.",
-                color = colors.textMuted,
-                fontSize = 12.sp,
-                lineHeight = 16.sp,
-                textAlign = TextAlign.Center,
-                style = EqhoTextStyles.Paragraph,
-                modifier = Modifier.padding(horizontal = 8.dp)
-            )
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .size(48.dp)
-                .clip(CircleShape)
-                .clickable(onClick = onDismiss)
-                .semantics {
-                    contentDescription = "Close explanation"
-                    role = Role.Button
-                },
-            contentAlignment = Alignment.Center
-        ) {
-            EqhoCancelIcon(
-                tint = colors.textMuted,
-                modifier = Modifier.size(12.dp)
-            )
-        }
-    }
-}
-
-/**
  * A place to try dictation. One slim line while it is empty; it grows with the text up to
  * [SCRATCHPAD_LINES] lines and scrolls from there. Clear and Copy come with the text.
  */
@@ -981,9 +679,24 @@ private fun Scratchpad(
 
 private const val SCRATCHPAD_LINES = 4
 
-/** Language and model in one card: icon tile, name, and what the model is good at. */
+/** Second line of [SpeechCard]: what the model is good at, or what still has to happen. */
+internal fun speechCardLine(quality: String?, description: String, downloadPercent: Int?, warning: String?): String = when {
+    downloadPercent != null -> "Downloading, $downloadPercent%"
+    quality == null -> "Choose a model"
+    warning != null -> warning
+    else -> "$quality · $description"
+}
+
+/** Language and model in one card, in the look of the model cards on the Language tab, where it leads. */
 @Composable
-private fun SpeechCard(language: String, quality: DictationQuality?, onClick: () -> Unit) {
+private fun SpeechCard(
+    language: String,
+    isEnglish: Boolean,
+    quality: DictationQuality?,
+    downloadPercent: Int?,
+    warning: String?,
+    onClick: () -> Unit
+) {
     val colors = LocalEqhoColors.current
     val shape = RoundedCornerShape(12.dp)
     val high = quality == DictationQuality.HIGH
@@ -994,30 +707,24 @@ private fun SpeechCard(language: String, quality: DictationQuality?, onClick: ()
             .background(colors.surface)
             .border(0.8.dp, colors.borderSubtle, shape)
             .clickable(onClickLabel = "Change language or model", role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.surfaceTertiary),
-            contentAlignment = Alignment.Center
-        ) {
-            PhIcon(glyph = if (high) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER, tint = colors.text, size = 20.dp)
-        }
+        EqhoIconTile(glyph = if (high) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER, tint = colors.text)
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(language, color = colors.text, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(
-                text = when {
-                    quality == null -> "Choose a model"
-                    high -> "High quality · Most accurate"
-                    else -> "Light · Fast and small"
-                },
+                text = speechCardLine(
+                    quality = quality?.let(::qualityLabel),
+                    description = stringResource(qualityDescription(high, isEnglish)),
+                    downloadPercent = downloadPercent,
+                    warning = warning
+                ),
                 color = colors.textMuted,
                 fontSize = 12.sp,
-                lineHeight = 16.sp
+                lineHeight = 16.sp,
+                style = EqhoTextStyles.TabularParagraph
             )
         }
         EqhoChevronIcon(tint = colors.textMuted, size = 14.dp, direction = ChevronDirection.RIGHT)

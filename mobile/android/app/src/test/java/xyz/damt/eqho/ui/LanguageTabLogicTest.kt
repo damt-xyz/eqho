@@ -590,18 +590,11 @@ class LanguageTabLogicTest {
     }
 
     @Test
-    fun noticePointerCenterAlignsWithSingleAndTwoCardRows() {
-        val width = 330f
-        val gap = 10f
-        // Single full-width card: centered at 50%.
-        assertEquals(165f, noticePointerCenterX(width, cardCount = 1, selectedCardIndex = 0, cardGapPx = gap), 0.01f)
-        // Two cards: each card is (330 - 10) / 2 = 160 wide -> left center = 80, right center = 250.
-        assertEquals(80f, noticePointerCenterX(width, cardCount = 2, selectedCardIndex = 0, cardGapPx = gap), 0.01f)
-        assertEquals(250f, noticePointerCenterX(width, cardCount = 2, selectedCardIndex = 1, cardGapPx = gap), 0.01f)
-        // Missing/out-of-range selection falls back to center; zero width stays zero.
-        assertEquals(165f, noticePointerCenterX(width, cardCount = 0, selectedCardIndex = -1, cardGapPx = gap), 0.01f)
-        assertEquals(165f, noticePointerCenterX(width, cardCount = 2, selectedCardIndex = -1, cardGapPx = gap), 0.01f)
-        assertEquals(0f, noticePointerCenterX(0f, cardCount = 2, selectedCardIndex = 0, cardGapPx = gap), 0.01f)
+    fun speechCardLineSaysWhatIsNextOrWhatTheModelIsGoodAt() {
+        assertEquals("Light · Fast and small", speechCardLine("Light", "Fast and small", null, null))
+        assertEquals("Choose a model", speechCardLine(null, "Fast and small", null, null))
+        assertEquals("Downloading, 40%", speechCardLine(null, "Fast and small", 40, null))
+        assertEquals("Not made for German.", speechCardLine("Light", "Smaller file", null, "Not made for German."))
     }
 
     @Test

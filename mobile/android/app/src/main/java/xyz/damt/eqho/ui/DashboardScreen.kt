@@ -7,23 +7,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,10 +30,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
@@ -84,6 +83,8 @@ private val PrimaryDesktopTabs = listOf(
     DashboardTab.TRANSCRIBE,
     DashboardTab.HISTORY
 )
+
+private const val MAX_TAB_FONT_SCALE = 1.1f
 
 @Composable
 fun DashboardScreen(
@@ -293,8 +294,7 @@ fun DashboardScreen(
             // itself, so it gets no top bar at all and nothing may ever be drawn
             // under the status bar.
             if (!isFullScreen) {
-                // Redesigned header: wordmark + status dot, theme & settings circle buttons,
-                // and ONE 2 dp full-width gradient line (spec section 1), shared by every tab.
+                // Wordmark + status dot, theme & settings circle buttons, shared by every tab.
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -347,7 +347,6 @@ fun DashboardScreen(
                     settings = settings,
                     isPro = isPro,
                     weeklyQuota = weeklyQuota,
-                    offerState = offerState,
                     dictationStats = dictationStats,
                     deviceRamMb = deviceRamMb,
                     languages = languages,
@@ -355,8 +354,6 @@ fun DashboardScreen(
                     recommendedModelKey = recommendedModelKey,
                     downloadStates = downloadStates,
                     onUpdateSettings = onUpdateSettings,
-                    onSelectLanguage = onSelectLanguage,
-                    onToggleFavoriteLanguage = toggleFavoriteLanguage,
                     onDownloadModel = onDownloadModel,
                     onNavigateToTab = { selectTab(it) },
                     onOpenUpgrade = { openUpgradeDialog("general_card") },
@@ -435,6 +432,16 @@ fun DashboardScreen(
                 )
             }
 
+            // No line under the header: what scrolls up fades out below it.
+            if (!isFullScreen) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(6.dp)
+                        .background(Brush.verticalGradient(listOf(colors.canvas, colors.canvas.copy(alpha = 0f))))
+                )
+            }
+
             // Truly floating Desktop 4-tab capsule pill nav bar (General | Models | Audio | History);
             // hidden while the Settings full screen is open.
             if (!isFullScreen) {
@@ -455,68 +462,77 @@ fun DashboardScreen(
                         .background(navSurfaceColor)
                         .border(1.dp, navBorderColor, outerShape)
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
+                    // All four tabs must stay in reach, so very large text grows only a little here.
+                    val density = LocalDensity.current
+                    val narrowScreen = LocalConfiguration.current.screenWidthDp < 350
+                    CompositionLocalProvider(
+                        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(MAX_TAB_FONT_SCALE))
                     ) {
-                        PrimaryDesktopTabs.forEachIndexed { index, tab ->
-                            val isSelected = activeTab == tab
-                            val isFirst = index == 0
-                            val isLast = index == PrimaryDesktopTabs.lastIndex
-                            val startPad = when {
-                                isSelected && isFirst -> 16.dp
-                                isSelected -> 14.dp
-                                isFirst -> 18.dp
-                                else -> 12.dp
-                            }
-                            val endPad = when {
-                                isSelected && isLast -> 16.dp
-                                isSelected -> 14.dp
-                                isLast -> 18.dp
-                                else -> 12.dp
-                            }
-                            Row(
-                                modifier = Modifier
-                                    .height(46.dp)
-                                    .clip(innerShape)
-                                    .background(if (isSelected) colors.accentFill else Color.Transparent)
-                                    .clickable {
-                                        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                                        selectTab(tab)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .padding(4.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            PrimaryDesktopTabs.forEachIndexed { index, tab ->
+                                val isSelected = activeTab == tab
+                                val isFirst = index == 0
+                                val isLast = index == PrimaryDesktopTabs.lastIndex
+                                // Very small screens (320 dp) need the room for the four names.
+                                val spare = if (narrowScreen) 5.dp else 0.dp
+                                val startPad = when {
+                                    isSelected && isFirst -> 16.dp
+                                    isSelected -> 14.dp
+                                    isFirst -> 18.dp
+                                    else -> 12.dp
+                                } - spare
+                                val endPad = when {
+                                    isSelected && isLast -> 16.dp
+                                    isSelected -> 14.dp
+                                    isLast -> 18.dp
+                                    else -> 12.dp
+                                } - spare
+                                Row(
+                                    modifier = Modifier
+                                        .height(46.dp)
+                                        .clip(innerShape)
+                                        .background(if (isSelected) colors.accentFill else Color.Transparent)
+                                        .clickable {
+                                            EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                                            selectTab(tab)
+                                        }
+                                        .padding(start = startPad, end = endPad),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    if (isSelected) {
+                                        when (tab) {
+                                            DashboardTab.DICTATE ->
+                                                EqhoMicIcon(tint = Color.White, size = 15.dp)
+                                            DashboardTab.MODELS ->
+                                                EqhoTranslateIcon(tint = Color.White, size = 15.dp)
+                                            DashboardTab.TRANSCRIBE ->
+                                                EqhoWaveformIcon(tint = Color.White, size = 15.dp)
+                                            DashboardTab.HISTORY ->
+                                                EqhoHistoryClockIcon(tint = Color.White, size = 15.dp)
+                                            DashboardTab.SETTINGS, DashboardTab.NUMBERS -> Unit
+                                        }
                                     }
-                                    .padding(start = startPad, end = endPad),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                if (isSelected) {
-                                    when (tab) {
-                                        DashboardTab.DICTATE ->
-                                            EqhoMicIcon(tint = Color.White, size = 15.dp)
-                                        DashboardTab.MODELS ->
-                                            EqhoTranslateIcon(tint = Color.White, size = 15.dp)
-                                        DashboardTab.TRANSCRIBE ->
-                                            EqhoWaveformIcon(tint = Color.White, size = 15.dp)
-                                        DashboardTab.HISTORY ->
-                                            EqhoHistoryClockIcon(tint = Color.White, size = 15.dp)
-                                        DashboardTab.SETTINGS, DashboardTab.NUMBERS -> Unit
-                                    }
+                                    Text(
+                                        text = if (tab == DashboardTab.MODELS) {
+                                            stringResource(R.string.tab_language)
+                                        } else {
+                                            tab.label
+                                        },
+                                        color = if (isSelected) Color.White else colors.textMuted,
+                                        fontSize = 12.sp,
+                                        letterSpacing = (-0.1).sp,
+                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                        maxLines = 1,
+                                        softWrap = false
+                                    )
                                 }
-                                Text(
-                                    text = if (tab == DashboardTab.MODELS) {
-                                        stringResource(R.string.tab_language)
-                                    } else {
-                                        tab.label
-                                    },
-                                    color = if (isSelected) Color.White else colors.textMuted,
-                                    fontSize = 12.sp,
-                                    letterSpacing = (-0.1).sp,
-                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                    maxLines = 1,
-                                    softWrap = false
-                                )
                             }
                         }
                     }

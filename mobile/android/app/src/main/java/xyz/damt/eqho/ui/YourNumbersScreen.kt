@@ -274,7 +274,7 @@ private fun PeriodChoice(period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {
                 ) {
                     Text(
                         text = option.label,
-                        color = if (chosen) colors.accentLine else colors.text,
+                        color = colors.text,
                         fontSize = 14.sp,
                         fontWeight = if (chosen) FontWeight.SemiBold else FontWeight.Medium,
                         modifier = Modifier.weight(1f)
@@ -354,7 +354,7 @@ private fun CardChoice(stats: DictationStats, chosen: UsageCardStyle, onChoose: 
                             .size(width = PREVIEW_WIDTH, height = PREVIEW_HEIGHT)
                             .clip(shape)
                             .background(if (colors.isDark) colors.canvas else colors.surfaceTertiary)
-                            .border(if (selected) 2.dp else 0.8.dp, if (selected) colors.accentLine else colors.border, shape)
+                            .border(if (selected) 1.5.dp else 0.8.dp, if (selected) colors.textSubtle else colors.border, shape)
                             .clearAndSetSemantics {},
                         contentAlignment = Alignment.Center
                     ) {

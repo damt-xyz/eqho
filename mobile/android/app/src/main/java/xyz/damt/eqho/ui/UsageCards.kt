@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -333,7 +334,8 @@ private fun CardTitle(text: String, color: Color) {
 @Composable
 private fun SpokenAndWords(amount: DictationAmount, strong: Color, soft: Color) {
     val figure = SpanStyle(color = strong, fontWeight = FontWeight.SemiBold)
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+    // Large text puts the words on a line of their own instead of squeezing them.
+    FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         for ((value, unit) in listOf(
             formatStatsTime(amount.audioMs) to "spoken",
             formatStatsWords(amount.words) to wordsUnit(amount.words)
@@ -345,7 +347,9 @@ private fun SpokenAndWords(amount: DictationAmount, strong: Color, soft: Color) 
                 },
                 color = soft,
                 fontSize = 13.sp,
-                lineHeight = 18.sp
+                lineHeight = 18.sp,
+                maxLines = 1,
+                modifier = Modifier.padding(end = if (unit == "spoken") 12.dp else 0.dp)
             )
         }
     }

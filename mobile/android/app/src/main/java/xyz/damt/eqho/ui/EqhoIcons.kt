@@ -658,6 +658,20 @@ internal fun EqhoPrimaryButton(
     }
 }
 
+/** Neutral 40 dp tile with one icon, at the start of a card. */
+@Composable
+internal fun EqhoIconTile(glyph: String, tint: Color, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(40.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(LocalEqhoColors.current.surfaceTertiary),
+        contentAlignment = Alignment.Center
+    ) {
+        PhIcon(glyph = glyph, tint = tint, size = 20.dp)
+    }
+}
+
 /** Filled, but without blue: white on dark, light grey on light. For the one action of a card. */
 @Composable
 internal fun EqhoNeutralButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

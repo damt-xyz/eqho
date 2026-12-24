@@ -7,7 +7,6 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -316,11 +315,6 @@ fun TranscribeTab(
         archive.sortedByDescending { it.createdAtMs }
     }
 
-    val heroBorder by animateColorAsState(
-        targetValue = if (state.isTranscribing) colors.accentLine.copy(alpha = 0.55f) else colors.borderSubtle,
-        label = "heroBorder"
-    )
-
     val languageHint = remember(isEnglishOnly, selectedLanguageCode) {
         when {
             !isEnglishOnly -> null
@@ -349,7 +343,7 @@ fun TranscribeTab(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
                 color = colors.surface,
-                border = BorderStroke(0.8.dp, heroBorder)
+                border = BorderStroke(0.8.dp, colors.borderSubtle)
             ) {
                 Column(
                     modifier = Modifier
@@ -362,16 +356,7 @@ fun TranscribeTab(
                         horizontalArrangement = Arrangement.spacedBy(11.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(colors.surfaceTertiary)
-                                .border(0.8.dp, colors.borderSubtle, RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            EqhoWaveformIcon(tint = colors.accentLine, size = 19.dp)
-                        }
+                        EqhoIconTile(glyph = PhosphorGlyph.WAVEFORM, tint = colors.text)
                         Column(
                             modifier = Modifier.weight(1f),
                             verticalArrangement = Arrangement.spacedBy(1.dp)
@@ -554,7 +539,7 @@ fun TranscribeTab(
                                     }
                                     Text(
                                         text = state.statusText.ifBlank { "Transcribing audio…" },
-                                        color = colors.accentLine,
+                                        color = colors.textMuted,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium
                                     )
@@ -581,9 +566,8 @@ fun TranscribeTab(
                                 overflow = TextOverflow.Ellipsis,
                                 modifier = Modifier.weight(1f)
                             )
-                            EqhoPrimaryButton(
+                            EqhoNeutralButton(
                                 text = if (hasInstalledModel) "Choose file" else "Choose quality",
-                                compact = true,
                                 onClick = {
                                     transcriber.clearBanner()
                                     if (!hasInstalledModel) {
@@ -615,7 +599,7 @@ fun TranscribeTab(
                     } else if (!state.isTranscribing && state.statusText.isNotBlank()) {
                         Text(
                             text = state.statusText,
-                            color = colors.accentLine,
+                            color = colors.textMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Medium
                         )

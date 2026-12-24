@@ -195,7 +195,7 @@ private fun ModelStep(
 
         !done && modelSizeMb != null -> Text(
             text = "Choose another model",
-            color = colors.accentLine,
+            color = colors.textMuted,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier
@@ -222,7 +222,7 @@ private fun RowDivider() {
     )
 }
 
-/** One setup step: mark circle (done = filled accent circle with a check), title + helper, action. */
+/** One setup step: mark circle (done = filled grey circle with a check), title + helper, action. */
 @Composable
 private fun SetupStepRow(
     done: Boolean,
@@ -243,7 +243,7 @@ private fun SetupStepRow(
                 modifier = Modifier
                     .size(20.dp)
                     .clip(CircleShape)
-                    .background(colors.accentLine),
+                    .background(colors.textMuted),
                 contentAlignment = Alignment.Center
             ) {
                 EqhoCheckIcon(tint = colors.canvas, size = 12.dp)

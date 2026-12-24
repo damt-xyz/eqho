@@ -1,8 +1,6 @@
 package xyz.damt.eqho.ui.status
 
 import android.provider.Settings
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -33,7 +31,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,12 +42,10 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
-import androidx.compose.ui.graphics.TileMode
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -119,14 +114,8 @@ internal object StatusPopupLayoutSpec {
 }
 
 /**
- * Shared main header (android redesign spec, section 1):
- * wordmark + status dot on the left, theme + settings circle buttons on the right,
- * and ONE 2 dp full-width gradient line (accentFill -> accentLine) underneath.
- *
- * Motion is rare: the line is completely still while idle; its two blues slide
- * along the bar only when the status becomes READY (after launch/setup or when a
- * dictation ends) and while LISTENING/WORKING. Everything is static when the
- * system animator duration scale is 0 (reduce motion).
+ * Shared main header: wordmark + status dot on the left, theme + settings circle buttons on the
+ * right. The dot alone tells the state (tap it for the words); there is no line underneath.
  */
 @Composable
 fun EqhoHeader(
@@ -196,7 +185,7 @@ fun EqhoHeader(
                     onClick = onOpenSettings
                 ) {
                     EqhoSettingsGearIcon(
-                        tint = if (settingsOpen) colors.accentLine else colors.textMuted,
+                        tint = if (settingsOpen) colors.text else colors.textMuted,
                         size = 19.dp
                     )
                 }

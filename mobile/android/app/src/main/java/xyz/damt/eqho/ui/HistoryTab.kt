@@ -452,7 +452,7 @@ fun HistoryTab(
                         ) {
                             Text(
                                 text = "Recently deleted (${trashEntries.size})",
-                                color = colors.accentLine,
+                                color = colors.textMuted,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
@@ -660,7 +660,7 @@ private fun HistorySearchField(
 
 /**
  * Filters chip-row starter button (redesign spec section 6): Phosphor funnel,
- * `Filters` label and a small accentFill count badge for active filters.
+ * `Filters` label and a small grey count badge for active filters.
  */
 @Composable
 private fun HistoryFiltersButton(
@@ -699,13 +699,13 @@ private fun HistoryFiltersButton(
                         .defaultMinSize(minWidth = 18.dp)
                         .height(18.dp)
                         .clip(RoundedCornerShape(8.dp))
-                        .background(colors.accentFill)
+                        .background(colors.textMuted)
                         .padding(horizontal = 5.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         text = if (activeCount > 99) "99+" else activeCount.toString(),
-                        color = Color.White,
+                        color = colors.canvas,
                         fontSize = 11.sp,
                         lineHeight = 12.sp,
                         fontWeight = FontWeight.SemiBold,
@@ -735,10 +735,10 @@ private fun HistoryQuickChip(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(if (selected) colors.accentFill else Color.Transparent)
+                .background(if (selected) colors.surfaceTertiary else Color.Transparent)
                 .border(
                     1.dp,
-                    if (selected) colors.accentFill else colors.border,
+                    if (selected) colors.textSubtle else colors.border,
                     RoundedCornerShape(999.dp)
                 )
                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -746,7 +746,7 @@ private fun HistoryQuickChip(
         ) {
             Text(
                 text = label,
-                color = if (selected) Color.White else colors.textMuted,
+                color = if (selected) colors.text else colors.textMuted,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1
@@ -778,10 +778,10 @@ private fun HistorySheetChip(
         Row(
             modifier = Modifier
                 .clip(RoundedCornerShape(999.dp))
-                .background(if (selected) colors.accentFill else Color.Transparent)
+                .background(if (selected) colors.surfaceTertiary else Color.Transparent)
                 .border(
                     1.dp,
-                    if (selected) colors.accentFill else colors.borderSubtle,
+                    if (selected) colors.textSubtle else colors.borderSubtle,
                     RoundedCornerShape(999.dp)
                 )
                 .padding(horizontal = 12.dp, vertical = 6.dp),
@@ -789,7 +789,7 @@ private fun HistorySheetChip(
         ) {
             Text(
                 text = label,
-                color = if (selected) Color.White else colors.textMuted,
+                color = if (selected) colors.text else colors.textMuted,
                 fontSize = 13.sp,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                 maxLines = 1
@@ -1211,7 +1211,7 @@ private fun HistoryLanguageOptionRow(
         color = colors.canvas,
         border = BorderStroke(
             if (selected) 1.2.dp else 0.8.dp,
-            if (selected) colors.accentLine else colors.borderSubtle
+            if (selected) colors.textSubtle else colors.borderSubtle
         )
     ) {
         Row(

@@ -38,7 +38,7 @@ val DarkLanguageTabColors = LanguageTabColors(
  * their text sits on the page colour #F6F8FB, where #6E7282 measures 4.49:1 (below AA 4.5:1).
  */
 val LightLanguageTabColors = LanguageTabColors(
-    page = Color(0xFFF6F8FB),
+    page = Color(0xFFF5F6F8),
     surface = Color(0xFFFFFFFF),
     selected = Color(0xFFFFFFFF),
     hairline = Color(0xFFDDE2EA),

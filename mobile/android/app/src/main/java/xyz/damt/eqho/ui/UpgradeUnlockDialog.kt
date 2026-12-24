@@ -262,7 +262,7 @@ fun UpgradeUnlockDialog(
                     ) {
                         Text(
                             text = "Restore purchase",
-                            color = colors.accentLine,
+                            color = colors.textMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -321,7 +321,7 @@ private fun UnlockCheckLine(text: String) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
+        EqhoCheckIcon(tint = colors.textMuted, size = 16.dp)
         Text(
             text = text,
             color = colors.text,

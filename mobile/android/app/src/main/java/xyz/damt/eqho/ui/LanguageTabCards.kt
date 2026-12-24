@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -50,7 +49,6 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
@@ -59,10 +57,6 @@ import xyz.damt.eqho.theme.LanguageTabColors
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.theme.languageTabColors
 import kotlin.math.hypot
-
-/** Icon column (20 dp) and gap (8 dp) of the two-column card grid; identical in the top and bottom rows. */
-private val CardIconColumn = 20.dp
-private val CardColumnGap = 8.dp
 
 private val BodyTextStyle = EqhoTextStyles.Paragraph
 
@@ -92,11 +86,17 @@ internal fun QualityTitle(label: String, quality: DictationQuality?, color: Colo
     )
 }
 
+/** What a quality is good at, for the cards here and on the Dictate tab. */
+internal fun qualityDescription(high: Boolean, isEnglish: Boolean): Int = when {
+    high -> R.string.lt_desc_high
+    isEnglish -> R.string.lt_desc_standard_english
+    else -> R.string.lt_desc_standard_other
+}
+
 /**
- * One quality card (design v19): a two-column grid, icon column + text column, the same in the
- * top row (indicator + title, description under it) and the bottom row (state icon + state text,
- * anchored to the card bottom). No shadows. The card is a 48 dp+ touch target; only the bottom
- * row of a chosen card that needs a download is a second target (the download).
+ * One quality card, the same as on the desktop: icon tile, name with one line below it, and the
+ * state on the right. Neutral in every state; a chosen card has a brighter outline, and only the
+ * check of the model in use is blue. The whole card chooses, Download is its own button.
  */
 @Composable
 internal fun QualityCard(
@@ -110,17 +110,11 @@ internal fun QualityCard(
 ) {
     val c = languageTabColors()
     val kind = card.kind
-    val isError = kind == CardKind.ERROR
-    val dimmed = isError || kind == CardKind.UNAVAILABLE
-    val titleColor = when {
-        dimmed -> c.dim
-        card.chosen -> c.text
-        else -> c.text
-    }
+    val dimmed = kind == CardKind.ERROR || kind == CardKind.UNAVAILABLE
+    val titleColor = if (dimmed) c.dim else c.text
     val descriptionColor = if (dimmed) c.dim else c.muted
     val borderColor = if (card.chosen) c.dim else c.hairline
-    val borderWidth = if (kind == CardKind.ACTIVE_READY || isError) 1.5.dp else 1.dp
-    val fill = Color.Transparent
+    val borderWidth = if (card.chosen) 1.5.dp else 1.dp
     val shape = RoundedCornerShape(12.dp)
     val sizeMb = card.option.sizeMb
 
@@ -159,19 +153,10 @@ internal fun QualityCard(
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Box(
-            modifier = Modifier
-                .size(40.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(LocalEqhoColors.current.surfaceTertiary),
-            contentAlignment = Alignment.Center
-        ) {
-            PhIcon(
-                glyph = if (card.option.quality == DictationQuality.HIGH) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER,
-                tint = if (dimmed) c.dim else if (card.chosen) c.text else c.muted,
-                size = 20.dp
-            )
-        }
+        EqhoIconTile(
+            glyph = if (card.option.quality == DictationQuality.HIGH) PhosphorGlyph.DIAMOND else PhosphorGlyph.FEATHER,
+            tint = if (dimmed) c.dim else if (card.chosen) c.text else c.muted
+        )
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(title, color = titleColor, fontSize = 16.sp, lineHeight = 20.sp, fontWeight = FontWeight.SemiBold)
             Text(
@@ -198,7 +183,13 @@ private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors,
                 PhIcon(glyph = PhosphorGlyph.CHECK_CIRCLE, tint = c.blue, size = 16.dp)
                 text(stringResource(R.string.lt_card_in_use), c.text, true)
             }
-            CardKind.DOWNLOADING -> CardIndicator(card = card, animationsOn = animationsOn, c = c)
+            CardKind.DOWNLOADING -> DownloadRing(
+                percent = card.progressPercent,
+                indeterminate = card.indeterminate,
+                animationsOn = animationsOn,
+                color = c.blue,
+                track = c.ringTrack
+            )
             CardKind.IDLE_DOWNLOADED -> text(stringResource(R.string.lt_card_downloaded), c.muted, false)
             CardKind.CHOSEN_NEEDS_DOWNLOAD -> EqhoNeutralButton(text = "Download", onClick = onDownload)
             CardKind.IDLE -> PhIcon(glyph = PhosphorGlyph.DOWNLOAD_SIMPLE, tint = c.muted, size = 18.dp)
@@ -215,31 +206,6 @@ private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors,
                 if (card.error == CardError.RAM) text("${card.ramNeedGb} GB RAM", c.dim, false)
             }
         }
-    }
-}
-
-@Composable
-private fun CardIndicator(card: CardUi, animationsOn: Boolean, c: LanguageTabColors) {
-    when (card.kind) {
-        CardKind.ACTIVE_READY ->
-            PhIcon(glyph = PhosphorGlyph.CHECK_CIRCLE, tint = c.blue, size = CardIconColumn)
-        CardKind.DOWNLOADING ->
-            DownloadRing(
-                percent = card.progressPercent,
-                indeterminate = card.indeterminate,
-                animationsOn = animationsOn,
-                color = c.blue,
-                track = c.ringTrack,
-                modifier = Modifier.size(CardIconColumn)
-            )
-        CardKind.ERROR, CardKind.UNAVAILABLE ->
-            PhIcon(glyph = PhosphorGlyph.CIRCLE, tint = c.dim, size = CardIconColumn)
-        else ->
-            PhIcon(
-                glyph = PhosphorGlyph.CIRCLE,
-                tint = if (card.chosen) c.text else c.muted,
-                size = CardIconColumn
-            )
     }
 }
 
@@ -312,32 +278,15 @@ private data class NoticeParts(
     val action: String?
 )
 
-private val NoticeCardGap = 10.dp
 private val NoticePointerHeight = 8.dp
 private val NoticePointerWidth = 18.dp
 private val NoticePointerTipRadius = 2.8.dp
 private val NoticeCardCornerRadius = 12.dp
 
 /**
- * Horizontal center of the speech-bubble pointer above [NoticeBox], aligned with the
- * selected quality card in the row above. Pure geometry helper so it can be unit tested.
- */
-internal fun noticePointerCenterX(
-    totalWidthPx: Float,
-    cardCount: Int,
-    selectedCardIndex: Int,
-    cardGapPx: Float
-): Float {
-    if (totalWidthPx <= 0f) return 0f
-    if (cardCount <= 1 || selectedCardIndex !in 0 until cardCount) return totalWidthPx * 0.5f
-    val cardWidth = ((totalWidthPx - cardGapPx * (cardCount - 1)) / cardCount).coerceAtLeast(0f)
-    return selectedCardIndex * (cardWidth + cardGapPx) + cardWidth * 0.5f
-}
-
-/**
- * The temporary box under the cards (design v19): plain surface, hairline, 14 dp radius, no
- * shadow, with a rounded-tip upward speech-bubble pointer aimed at the selected quality card.
- * Left a signature icon (all the same neutral colour), the title with the card name in blue bold
+ * The temporary box right under the chosen card: plain surface, hairline, 14 dp radius, no
+ * shadow, with a rounded-tip speech-bubble pointer aimed up at that card.
+ * Left a signature icon (all the same neutral colour), the title with the card name in bold
  * on ONE line, body lines as separate strings, the action bottom right and a close x top right.
  * [standardName] only fills the "slow" box (`Light works well here.`).
  */
@@ -347,8 +296,6 @@ internal fun NoticeBox(
     data: NoticeData,
     cardName: String,
     standardName: String,
-    cardCount: Int,
-    selectedCardIndex: Int,
     onClose: () -> Unit,
     onAction: () -> Unit,
     modifier: Modifier = Modifier
@@ -416,7 +363,7 @@ internal fun NoticeBox(
     val (prefix, suffix) = splitTitleTemplate(parts.titleTemplate)
     val title = buildAnnotatedString {
         append(prefix)
-        withStyle(SpanStyle(color = c.blue, fontWeight = FontWeight.Bold)) { append(cardName) }
+        withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(cardName) }
         append(suffix)
     }
     val bodyStyle = if (kind == NoticeKind.DOWNLOADING) {
@@ -479,7 +426,7 @@ internal fun NoticeBox(
                             ) {
                                 Text(
                                     text = parts.action,
-                                    color = c.blue,
+                                    color = c.text,
                                     fontSize = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     style = BodyTextStyle
@@ -516,14 +463,7 @@ internal fun NoticeBox(
             val halfStroke = strokeW / 2f
             val baseY = pointerH + halfStroke
             val fillBottomY = pointerH + 1.5.dp.toPx()
-            val minCenter = NoticeCardCornerRadius.toPx() + halfW
-            val maxCenter = (size.width - minCenter).coerceAtLeast(minCenter)
-            val tipX = noticePointerCenterX(
-                totalWidthPx = size.width,
-                cardCount = cardCount,
-                selectedCardIndex = selectedCardIndex,
-                cardGapPx = NoticeCardGap.toPx()
-            ).coerceIn(minCenter, maxCenter)
+            val tipX = size.width * 0.5f
 
             val legLen = hypot(halfW, pointerH).coerceAtLeast(1f)
             val tipBack = NoticePointerTipRadius.toPx().coerceAtMost(legLen * 0.45f)
