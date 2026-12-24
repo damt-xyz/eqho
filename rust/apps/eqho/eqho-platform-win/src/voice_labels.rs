@@ -151,6 +151,14 @@ pub fn is_beside(button: Box4, bar: Box4) -> bool {
 /// `[left, top, right, bottom]` in screen pixels.
 type Box4 = [i32; 4];
 
+/// The host in a web address: `https://web.whatsapp.com/` is `web.whatsapp.com`.
+#[must_use]
+pub fn host_of(address: &str) -> Option<String> {
+    let rest = address.strip_prefix("https://").or_else(|| address.strip_prefix("http://"))?;
+    let host = rest.split(['/', '?', '#', ':']).next()?.to_lowercase();
+    (!host.is_empty() && !host.contains('@')).then_some(host)
+}
+
 /// The message, its row and the visible part of the chat, from the boxes around a play button,
 /// inside first.
 ///
@@ -188,7 +196,7 @@ pub fn message_around(button: Box4, boxes: &[Box4]) -> [Box4; 3] {
 
 #[cfg(test)]
 mod tests {
-    use super::{Label, is_beside, is_sound_bar, label, message_around};
+    use super::{Label, host_of, is_beside, is_sound_bar, label, message_around};
 
     /// The boxes around a voice note in WhatsApp Web, measured in Chrome.
     const WHATSAPP: [[i32; 4]; 12] = [
@@ -285,6 +293,17 @@ mod tests {
         // Languages that are written from right to left.
         let [mirrored] = boxes([[-484, 986, 186, 50]]);
         assert!(is_beside(button, mirrored));
+    }
+
+    #[test]
+    fn only_the_host_of_an_address_is_kept() {
+        let host = |address| host_of(address).unwrap_or_default();
+        assert_eq!(host("https://web.whatsapp.com/"), "web.whatsapp.com");
+        assert_eq!(host("https://www.Facebook.com/messages/t/123?x=1"), "www.facebook.com");
+        assert_eq!(host("http://localhost:8000/chat.html"), "localhost");
+        for address in ["", "about:blank", "file:///C:/chat.html", "https://me@example.com/"] {
+            assert_eq!(host(address), "", "{address}");
+        }
     }
 
     #[test]

@@ -1938,6 +1938,7 @@ fn start_voice_notes(
 ) -> Option<crate::voice_notes::VoiceNotes> {
     let (coord_blocked, coord_text, coord_hide) = (coord.clone(), coord.clone(), coord.clone());
     let (ui_text, ui_open, ui_hide) = (Arc::clone(ui), Arc::clone(ui), Arc::clone(ui));
+    let log = ui.error_log.clone();
     crate::voice_notes::VoiceNotes::start(
         dark,
         crate::voice_notes::Hooks {
@@ -1951,8 +1952,8 @@ fn start_voice_notes(
                 (coord_blocked.is_running() || coord_blocked.is_finishing())
                     .then(|| "Finish your dictation first, then try again.".to_owned())
             }),
-            transcribe: Box::new(move |samples, app| {
-                write_down_voice_note(&coord_text, &ui_text, &samples, app)
+            transcribe: Box::new(move |samples, name| {
+                write_down_voice_note(&coord_text, &ui_text, &samples, name)
             }),
             copy: Box::new(move |text| {
                 let _ = platform.clipboard().set_text(text, false);
@@ -1966,6 +1967,17 @@ fn start_voice_notes(
                         d.set_active_tab("transcribe".into());
                     }
                 });
+            }),
+            log: Box::new(move |problem| log.log(Some("voice_note"), problem)),
+            report: Box::new(|problem| {
+                open_link(&eqho_core::share::issue_link(
+                    "Voice note could not be transcribed",
+                    &format!(
+                        "What went wrong: {problem}\nEqho {}, Windows {}\n\nAnything to add? This page is public, so please leave out names and messages.\n",
+                        env!("EQHO_DISPLAY_VERSION"),
+                        crate::usage_stats::os_version()
+                    ),
+                ));
             }),
             hide_in: Box::new(move |program| {
                 let settings = {
@@ -1989,13 +2001,13 @@ fn start_voice_notes(
     )
 }
 
-/// Turn a voice note from `app` into `(language, text)` and keep it in the Audio tab.
+/// Turn a voice note into `(language, text)` and keep it in the Audio tab under `name`.
 #[cfg(windows)]
 fn write_down_voice_note(
     coord: &DictationCoordinator,
     ui: &AppUiSink,
     samples: &[f32],
-    app: &str,
+    name: &str,
 ) -> Result<(String, String), String> {
     let s = ui.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let use_gpu = effective_uses_gpu(&s.engine_backend, ui.hw_specs);
@@ -2006,9 +2018,8 @@ fn write_down_voice_note(
         .into_iter()
         .find(|model| is_speech_model_cached(&models, model))
         .map_or((s.language.as_str(), s.model_size.as_str()), |model| ("auto", model));
-    let name = format!("Voice note from {app}");
     let entry =
-        coord.transcribe_samples(samples, Some(&name), None, Some(language), Some(model), |_| {})?;
+        coord.transcribe_samples(samples, Some(name), None, Some(language), Some(model), |_| {})?;
     #[cfg(feature = "store")]
     {
         let seconds = entry.duration;

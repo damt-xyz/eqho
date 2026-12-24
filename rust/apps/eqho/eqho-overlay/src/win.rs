@@ -411,6 +411,70 @@ impl LayeredDib {
         }
     }
 
+    /// Draw text in larger letters and scale it down. GDI fits small letters to whole pixels, which
+    /// makes them look bold and uneven. `font` must be [`TEXT_DETAIL`] times as high as shown.
+    pub(crate) fn draw_text_smooth(
+        &mut self,
+        canvas: &mut PremulCanvas,
+        text: &str,
+        rect: LocalRect,
+        font: HFONT,
+        color: Rgba,
+        flags: DRAW_TEXT_FORMAT,
+    ) {
+        const DETAIL: usize = TEXT_DETAIL as usize;
+        /// Long texts are drawn in parts, so the large copy stays small in memory.
+        const BAND: i32 = 128;
+        let (width, height) = (rect.width as i32, rect.height as i32);
+        if text.is_empty() || width <= 0 || height <= 0 {
+            return;
+        }
+        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        for top in (0..height).step_by(BAND as usize) {
+            let rows = BAND.min(height - top);
+            let (large_w, large_h) = ((width * TEXT_DETAIL) as u32, (rows * TEXT_DETAIL) as u32);
+            if !self.ensure_at_least(large_w, large_h) || self.bits.is_null() {
+                return;
+            }
+            let stride = self.width as usize * 4;
+            let used = stride * large_h as usize;
+            let mut area = RECT {
+                left: 0,
+                top: -top * TEXT_DETAIL,
+                right: width * TEXT_DETAIL,
+                bottom: (height - top) * TEXT_DETAIL,
+            };
+            // SAFETY: the bitmap has at least `large_h` rows of `stride` bytes. GDI has finished
+            // drawing after `GdiFlush`, and nothing else writes to it while `large` is in use.
+            let large = unsafe {
+                std::ptr::write_bytes(self.bits as *mut u8, 0, used);
+                let old = SelectObject(self.mem_dc, font.into());
+                SetBkMode(self.mem_dc, TRANSPARENT);
+                SetTextColor(self.mem_dc, COLORREF(0x00FF_FFFF));
+                DrawTextW(self.mem_dc, &mut wide, &mut area, flags);
+                let _ = SelectObject(self.mem_dc, old);
+                let _ = GdiFlush();
+                std::slice::from_raw_parts(self.bits as *const u8, used)
+            };
+            for y in 0..rows as usize {
+                for x in 0..width as usize {
+                    let sum: u32 = (0..DETAIL)
+                        .flat_map(|dy| {
+                            let start = (y * DETAIL + dy) * stride + x * DETAIL * 4;
+                            // White on black, so one color channel is enough.
+                            large[start..start + DETAIL * 4].iter().skip(1).step_by(4)
+                        })
+                        .map(|&v| u32::from(v))
+                        .sum();
+                    if sum > 0 {
+                        let cover = sum as f32 / (255 * DETAIL * DETAIL) as f32;
+                        canvas.blend_pixel(rect.x + x as i32, rect.y + top + y as i32, color, cover);
+                    }
+                }
+            }
+        }
+    }
+
     pub(crate) fn draw_text_with_flags(
         &mut self,
         canvas: &mut PremulCanvas,
@@ -540,6 +604,9 @@ impl Drop for UiFonts {
         }
     }
 }
+
+/// How much larger than shown [`LayeredDib::draw_text_smooth`] draws its text.
+pub(crate) const TEXT_DETAIL: i32 = 4;
 
 pub(crate) fn create_pixel_font(pixel_height: i32, weight: i32) -> HFONT {
     create_pixel_font_named(DEFAULT_FONT, pixel_height, weight)

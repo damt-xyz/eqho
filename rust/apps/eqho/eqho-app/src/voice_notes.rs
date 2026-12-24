@@ -2,7 +2,7 @@
 //! it, and shows its text in a card on top of the chat.
 //!
 //! Only names and positions of buttons are read from other apps, and nothing is played or recorded
-//! before the button is clicked.
+//! before the button is clicked. Then the name at the top of that chat is read too.
 
 #![cfg_attr(not(windows), allow(dead_code))]
 
@@ -115,11 +115,41 @@ fn restored(raw: &[f32], lowered_at: usize, volume: f32) -> Vec<f32> {
     sound
 }
 
-/// Whether the last `seconds` were silent compared with the rest.
-fn is_quiet(raw: &[f32], seconds: usize) -> bool {
-    raw.len()
-        .checked_sub(seconds * SAMPLES_PER_SECOND)
-        .is_some_and(|start| peak(&raw[start..]) <= peak(raw) * 0.01)
+/// Listens for the start and the end of a note that does not show them, or cannot be seen any more.
+#[derive(Debug, Default)]
+struct Ear {
+    /// The app played something else already, so its sound says nothing about the note.
+    busy: bool,
+    loudest: f32,
+    checked: usize,
+}
+
+impl Ear {
+    /// Anything louder than this is sound, even in a recording at a lowered volume.
+    const SILENCE: f32 = 1e-9;
+
+    /// Look at the samples that came since the last call.
+    fn listen(&mut self, raw: &[f32]) {
+        self.loudest = self.loudest.max(peak(raw.get(self.checked..).unwrap_or_default()));
+        self.checked = raw.len();
+    }
+
+    /// The volume was changed, so what was loud before does not count any more.
+    fn restart(&mut self, at: usize) {
+        self.loudest = 0.0;
+        self.checked = at;
+    }
+
+    fn hears_the_note(&self) -> bool {
+        !self.busy && self.loudest > Self::SILENCE
+    }
+
+    /// Whether the last `seconds` were silent compared with the rest.
+    fn is_quiet(&self, raw: &[f32], seconds: usize) -> bool {
+        raw.len()
+            .checked_sub(seconds * SAMPLES_PER_SECOND)
+            .is_some_and(|start| peak(&raw[start..]) <= self.loudest * 0.01)
+    }
 }
 
 #[cfg(windows)]
@@ -127,7 +157,7 @@ pub use watch::{Hooks, VoiceNotes};
 
 #[cfg(windows)]
 mod watch {
-    use std::collections::HashSet;
+    use std::collections::{HashMap, HashSet};
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex, MutexGuard, PoisonError, mpsc};
     use std::thread::JoinHandle;
@@ -135,16 +165,19 @@ mod watch {
 
     use eqho_core::settings::Settings;
     use eqho_overlay::note_layout::NoteCardButton;
-    use eqho_overlay::notes::{NoteAction, NoteCard, NoteSpot};
+    use eqho_overlay::notes::{NoteAction, NoteCard, NoteSource, NoteSpot};
     use eqho_overlay::{OverlayRect, VoiceNoteOverlay};
     use eqho_platform::{FocusTracker, VolumeControl};
     use eqho_platform_win::{
         AppHush, AppVolume, HUSHED_VOLUME, NoteState, VoiceNote, VoiceNoteFinder, WinFocusTracker,
         WinVolumeControl, capture_app_audio, idle_time, restore_app_volume, window_title,
     };
-    use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Foundation::{HWND, POINT, RECT};
+    use windows::Win32::UI::HiDpi::GetDpiForWindow;
+    use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
 
-    use super::{Pace, app_name, is_browser, is_quiet, normalized, restored};
+    use super::{Ear, Pace, app_name, is_browser, normalized, peak, restored};
+    use crate::chats::{chat_on, clean_name, note_name, person_in_title, room_for_own_buttons};
 
     /// Remembers the volume of an app while it is turned down.
     const VOLUME_FILE: &str = "quiet-apps.json";
@@ -156,14 +189,18 @@ mod watch {
         pub config_dir: PathBuf,
         /// Why no note can be written down right now.
         pub blocked: Box<dyn Fn() -> Option<String> + Send + Sync>,
-        /// Turn sound from the named app into `(language, text)` and save it.
+        /// Turn sound into `(language, text)` and save it under this name.
         #[allow(clippy::type_complexity)]
         pub transcribe: Box<dyn Fn(Vec<f32>, &str) -> Result<(String, String), String> + Send + Sync>,
         pub copy: Box<dyn Fn(&str) + Send + Sync>,
         /// Show the Audio tab.
         pub open: Box<dyn Fn() + Send + Sync>,
-        /// Never show the button in this program again.
+        /// Never show the button in this program or chat again.
         pub hide_in: Box<dyn Fn(&str) + Send + Sync>,
+        /// Keep a problem in the log of this computer.
+        pub log: Box<dyn Fn(&str) + Send + Sync>,
+        /// Open a page where the user can report this problem.
+        pub report: Box<dyn Fn(&str) + Send + Sync>,
     }
 
     impl std::fmt::Debug for Hooks {
@@ -238,10 +275,21 @@ mod watch {
         /// Notes with something on top of them, by id.
         covered: HashSet<u64>,
         shown: Vec<NoteSpot>,
+        /// The note the mouse is at.
+        under_mouse: Option<u64>,
+        /// How much room each chat needs for its own buttons, as seen so far.
+        own_buttons: HashMap<String, i32>,
         card: OverlayRect,
-        card_app: String,
-        card_program: String,
+        source: NoteSource,
+        /// What "Hide in ..." on the card hides: a chat, or a program.
+        hide: String,
+        /// The note on the card.
+        last: Option<u64>,
         text: String,
+        /// The problem on the card, without anything private.
+        problem: String,
+        /// What happened while listening, for the log.
+        steps: Vec<String>,
         /// Number of the note whose text the card waits for.
         job: u64,
         /// Apps that a crash left turned down.
@@ -270,9 +318,14 @@ mod watch {
                 covered: HashSet::new(),
                 shown: Vec::new(),
                 card: OverlayRect { x: 0, y: 0, width: 1, height: 1 },
-                card_app: String::new(),
-                card_program: String::new(),
+                under_mouse: None,
+                own_buttons: HashMap::new(),
+                source: NoteSource::default(),
+                hide: String::new(),
+                last: None,
                 text: String::new(),
+                problem: String::new(),
+                steps: Vec::new(),
                 job: 0,
             }
         }
@@ -286,6 +339,11 @@ mod watch {
                     Ok(Event::Written(job, result)) => self.written(job, result),
                     Ok(Event::Action(NoteAction::Read(id))) => {
                         if !self.read(id) {
+                            return;
+                        }
+                    }
+                    Ok(Event::Action(NoteAction::Card(NoteCardButton::Retry))) => {
+                        if !self.read(self.last.unwrap_or_default()) {
                             return;
                         }
                     }
@@ -333,6 +391,12 @@ mod watch {
                     .finder
                     .find(HWND(front.0 as *mut _), known, is_browser(&self.program))
                     .unwrap_or_default();
+                let program = self.program.clone();
+                self.notes.retain(|note| {
+                    let key = hide_key(note, &program);
+                    !hidden.iter().any(|h| h.eq_ignore_ascii_case(&key))
+                });
+                self.learn_own_buttons(front.0);
                 self.covered = self
                     .notes
                     .iter()
@@ -357,6 +421,19 @@ mod watch {
                     }
                     state == NoteState::Idle
                 });
+                // Some chats show more buttons beside a message once the mouse is on it. Look
+                // again soon, so that Eqho's button makes room for them.
+                let under_mouse = mouse().and_then(|m| {
+                    self.notes.iter().find(|n| {
+                        (n.row.left..n.row.right).contains(&m.x)
+                            && (n.bubble.top..n.bubble.bottom).contains(&m.y)
+                    })
+                });
+                let under_mouse = under_mouse.map(|n| n.id);
+                if under_mouse.is_some() && under_mouse != self.under_mouse {
+                    self.pace.next = self.pace.next.min(now + Duration::from_millis(120));
+                }
+                self.under_mouse = under_mouse;
             }
             let spots = if moved {
                 // The buttons come back when the chat stands still.
@@ -365,7 +442,7 @@ mod watch {
                 self.notes
                     .iter()
                     .filter(|n| n.is_in_view() && !self.covered.contains(&n.id))
-                    .map(spot)
+                    .map(|note| self.spot(note))
                     .collect()
             };
             self.show(spots);
@@ -392,21 +469,77 @@ mod watch {
         }
 
         fn show_card(&self, card: NoteCard) {
-            self.overlay.show_card(self.card, &self.card_app, card);
+            self.overlay.show_card(self.card, &self.source, card);
+        }
+
+        fn show_problem(&mut self, problem: String) {
+            self.problem = format!(
+                "{problem}\nWhere: {}\nSteps: {}",
+                self.place_for_reports(),
+                self.steps.join(", ")
+            );
+            (self.hooks.log)(&self.problem.replace('\n', " | "));
+            self.show_card(NoteCard::Problem(problem));
+        }
+
+        /// The chat and the program, but no address of a private website.
+        fn place_for_reports(&self) -> String {
+            let app = app_name(&self.program);
+            if self.source.place == app {
+                app
+            } else if self.source.place.contains('.') {
+                format!("another website in {app}")
+            } else {
+                format!("{} in {app}", self.source.place)
+            }
+        }
+
+        fn spot(&self, note: &VoiceNote) -> NoteSpot {
+            NoteSpot {
+                id: note.id,
+                bubble: to_rect(note.bubble),
+                row: to_rect(note.row),
+                others: note.others.iter().copied().map(to_rect).collect(),
+                own_buttons: *self.own_buttons.get(&note.host).unwrap_or(&0),
+            }
+        }
+
+        /// Remember how much room the chat needs beside a message, so that Eqho's button does not
+        /// have to move each time the mouse comes near.
+        fn learn_own_buttons(&mut self, window: usize) {
+            for note in &self.notes {
+                let room = self.own_buttons.entry(note.host.clone()).or_insert_with(|| {
+                    // SAFETY: only reads the scaling of a window, 0 when it is gone.
+                    let dpi = unsafe { GetDpiForWindow(HWND(window as *mut _)) }.max(96);
+                    chat_on(&note.host).map_or(0, |c| c.own_buttons * dpi as i32 / 96)
+                });
+                let others: Vec<_> = note.others.iter().copied().map(to_box).collect();
+                *room = (*room).max(room_for_own_buttons(
+                    to_box(note.bubble),
+                    to_box(note.row),
+                    &others,
+                ));
+            }
         }
 
         fn card_button(&mut self, button: NoteCardButton) {
             match button {
-                // The card says "Copied" and stays, so the text can still be read.
+                // The card says "Copied" and closes itself a moment later.
                 NoteCardButton::Copy => (self.hooks.copy)(&self.text),
                 NoteCardButton::OpenEqho => {
                     (self.hooks.open)();
                     self.overlay.hide_card();
                 }
                 NoteCardButton::HideHere => {
-                    (self.hooks.hide_in)(&self.card_program);
+                    (self.hooks.hide_in)(&self.hide);
                     self.overlay.hide_card();
                 }
+                NoteCardButton::Report => {
+                    (self.hooks.report)(&self.problem);
+                    self.overlay.hide_card();
+                }
+                // Handled in `run`.
+                NoteCardButton::Retry => {}
                 NoteCardButton::Stop | NoteCardButton::Close => {
                     // A text that is still being written goes to the Audio tab only.
                     self.job += 1;
@@ -424,25 +557,35 @@ mod watch {
                     self.text.clone_from(&text);
                     self.show_card(NoteCard::Text { language, text });
                 }
-                Err(problem) => self.show_card(NoteCard::Problem(problem)),
+                Err(problem) => {
+                    self.steps.push("could not be written down".to_owned());
+                    self.show_problem(problem);
+                }
             }
         }
 
         /// Play a note silently and have it written down. Returns false when Eqho is closing.
         fn read(&mut self, id: u64) -> bool {
+            self.steps.clear();
             let Some(mut note) = self.notes.iter().find(|n| n.id == id).cloned() else {
+                if self.last == Some(id) {
+                    // "Try again" for a note that has left the screen.
+                    self.show_problem("The note is gone. Scroll to it and click its button.".to_owned());
+                }
                 return true;
             };
             self.job += 1;
+            self.last = Some(id);
             self.card = to_rect(note.bubble);
-            self.card_app = app_name(&self.program);
-            self.card_program.clone_from(&self.program);
+            self.source = NoteSource { person: String::new(), place: place(&note, &self.program) };
+            self.hide = hide_key(&note, &self.program);
             if let Some(reason) = (self.hooks.blocked)() {
-                self.show_card(NoteCard::Problem(reason));
+                self.show_card(NoteCard::Blocked(reason));
                 return true;
             }
             self.show(Vec::new());
             self.show_card(NoteCard::Listening);
+            self.source.person = self.person(&note).unwrap_or_default();
             let heard = match self.listen(&mut note) {
                 Heard::Sound(samples) => samples,
                 Heard::Stopped => {
@@ -451,28 +594,54 @@ mod watch {
                 }
                 Heard::Quit => return false,
                 Heard::Problem(problem) => {
-                    self.show_card(NoteCard::Problem(problem));
+                    self.show_problem(problem);
                     return true;
                 }
             };
             let Some(samples) = normalized(heard) else {
-                self.show_card(NoteCard::Problem(
-                    "Eqho did not hear anything. Please try again.".to_owned(),
-                ));
+                self.show_problem("Eqho did not hear anything.".to_owned());
                 return true;
             };
             self.show_card(NoteCard::Writing);
             let (hooks, events, job) = (Arc::clone(&self.hooks), self.events.clone(), self.job);
-            let app = self.card_app.clone();
+            let person = Some(self.source.person.as_str()).filter(|p| !p.is_empty());
+            let name = note_name(person, Some(&self.source.place), &app_name(&self.program));
             let _ = std::thread::Builder::new()
                 .name("eqho-voice-note-text".to_owned())
                 .spawn(move || {
-                    let _ = events.send(Event::Written(job, (hooks.transcribe)(samples, &app)));
+                    let _ = events.send(Event::Written(job, (hooks.transcribe)(samples, &name)));
                 });
             true
         }
 
+        /// Who the chat with this note is with.
+        fn person(&self, note: &VoiceNote) -> Option<String> {
+            let chat = chat_on(&note.host)?;
+            if chat.name_in_title {
+                return person_in_title(&self.finder.page_title(note)?, chat);
+            }
+            clean_name(&self.finder.line_above_chat(note)?)
+        }
+
+        /// Press the play button, which also pauses a note that plays.
+        fn press(&self, note: &mut VoiceNote, by_mouse: bool) -> windows::core::Result<()> {
+            if by_mouse {
+                self.finder.refresh(note);
+                if note.is_in_view() && !self.finder.is_covered(note) {
+                    return note.click();
+                }
+            }
+            note.press()
+        }
+
+        fn step(&mut self, start: Instant, what: &str) {
+            self.steps.push(format!("{:.1} s {what}", start.elapsed().as_secs_f32()));
+        }
+
         fn listen(&mut self, note: &mut VoiceNote) -> Heard {
+            /// A note that has to be loaded first can take a moment.
+            const TRY_THE_OTHER_WAY: Duration = Duration::from_secs(4);
+            const GIVE_UP: Duration = Duration::from_secs(10);
             let problem = |e: &dyn std::fmt::Display| Heard::Problem(format!("Eqho cannot listen here: {e}"));
             let Some(process) = note.process_id() else {
                 return Heard::Problem("The note is gone. Please try again.".to_owned());
@@ -496,14 +665,28 @@ mod watch {
             // An app that has not played anything yet cannot be turned down. Then the speakers are
             // muted for the moment until its sound appears.
             let mut speakers = hush.volumes().is_empty().then(MutedSpeakers::new);
-            if let Err(e) = note.press() {
+            let mut ear = Ear::default();
+            if !hush.volumes().is_empty() {
+                std::thread::sleep(Duration::from_millis(150));
+                ear.busy = peak(&lock(&sound)) > Ear::SILENCE;
+            }
+            let mut by_mouse = chat_on(&note.host).is_some_and(|c| c.needs_mouse);
+            let start = Instant::now();
+            if ear.busy {
+                self.step(start, "the app plays something else");
+            }
+            if let Err(e) = self.press(note, by_mouse) {
                 return problem(&e);
             }
+            self.step(start, if by_mouse { "clicked" } else { "pressed" });
 
-            let start = Instant::now();
             // When the app was turned down, and how much was recorded by then.
-            let mut hushed_at = (!hush.volumes().is_empty()).then(|| (Instant::now(), 0));
+            let mut hushed_at =
+                (!hush.volumes().is_empty()).then(|| (Instant::now(), lock(&sound).len()));
+            ear.restart(from(hushed_at));
             let mut started = false;
+            let mut heard = false;
+            let mut tried_both = false;
             let mut end = End::Finished;
             loop {
                 match self.inbox.recv_timeout(Duration::from_millis(50)) {
@@ -521,24 +704,55 @@ mod watch {
                 if hush.update().unwrap_or(false) {
                     self.note_volumes(&hush.volumes());
                 }
-                if !hush.volumes().is_empty() {
-                    hushed_at.get_or_insert_with(|| (Instant::now(), lock(&sound).len()));
+                if !hush.volumes().is_empty() && hushed_at.is_none() {
+                    let recorded = lock(&sound).len();
+                    hushed_at = Some((Instant::now(), recorded));
+                    ear.restart(recorded);
                 }
                 if hushed_at.is_some_and(|(t, _)| t.elapsed() > Duration::from_millis(150))
                     || start.elapsed() > Duration::from_secs(4)
                 {
                     speakers = None;
                 }
+                ear.listen(&lock(&sound));
+                if !heard && ear.hears_the_note() {
+                    heard = true;
+                    self.step(start, "sound");
+                }
                 match self.finder.refresh(note) {
-                    NoteState::Playing => started = true,
+                    NoteState::Playing => {
+                        if !started {
+                            self.step(start, "plays");
+                        }
+                        started = true;
+                    }
                     NoteState::Idle if started => break,
-                    NoteState::Idle if start.elapsed() > Duration::from_secs(6) => {
+                    // The button never changes, but the note can be heard.
+                    NoteState::Idle if heard => {
+                        if ear.is_quiet(&lock(&sound), 3) {
+                            break;
+                        }
+                    }
+                    NoteState::Idle if !tried_both && start.elapsed() > TRY_THE_OTHER_WAY => {
+                        tried_both = true;
+                        by_mouse = !by_mouse;
+                        let result = self.press(note, by_mouse);
+                        self.step(start, if by_mouse { "clicked" } else { "pressed" });
+                        if let Err(e) = result {
+                            self.step(start, &e.to_string());
+                        }
+                    }
+                    NoteState::Idle if start.elapsed() > GIVE_UP => {
+                        self.step(start, "gave up");
                         end = End::NeverStarted;
                         break;
                     }
                     NoteState::Idle => {}
                     // Another chat was opened, but the note can go on. It ends when it is quiet.
-                    NoteState::Gone if is_quiet(&lock(&sound)[from(hushed_at)..], 3) => break,
+                    NoteState::Gone if ear.is_quiet(&lock(&sound), 3) => {
+                        self.step(start, "out of sight and quiet");
+                        break;
+                    }
                     NoteState::Gone => {}
                 }
                 if start.elapsed() > LONGEST_NOTE {
@@ -546,13 +760,16 @@ mod watch {
                 }
             }
             match end {
-                End::Stopped | End::Quit if self.finder.refresh(note) == NoteState::Playing => {
-                    let _ = note.press();
+                End::Stopped | End::Quit
+                    if self.finder.refresh(note) == NoteState::Playing || (heard && !started) =>
+                {
+                    let _ = self.press(note, by_mouse);
                     std::thread::sleep(Duration::from_millis(150));
                 }
-                End::Finished => self.stop_next_note(note.id),
+                End::Finished => self.stop_next_note(note.id, by_mouse),
                 _ => {}
             }
+            self.step(start, "ended");
             drop(recording);
             drop(speakers);
             drop(hush);
@@ -561,7 +778,7 @@ mod watch {
                 End::Quit => Heard::Quit,
                 End::Stopped => Heard::Stopped,
                 End::NeverStarted => {
-                    Heard::Problem("The note did not start to play. Please try again.".to_owned())
+                    Heard::Problem("The note did not start to play.".to_owned())
                 }
                 End::Finished => {
                     Heard::Sound(restored(&lock(&sound), from(hushed_at), HUSHED_VOLUME))
@@ -570,12 +787,13 @@ mod watch {
         }
 
         /// Chats like to go on with the next note. Nobody asked for that one, so pause it.
-        fn stop_next_note(&mut self, played: u64) {
+        fn stop_next_note(&mut self, played: u64, by_mouse: bool) {
             let end = Instant::now() + Duration::from_millis(900);
             while Instant::now() < end {
-                for note in self.notes.iter_mut().filter(|n| n.id != played) {
-                    if self.finder.refresh(note) == NoteState::Playing {
-                        let _ = note.press();
+                for i in 0..self.notes.len() {
+                    let mut note = self.notes[i].clone();
+                    if note.id != played && self.finder.refresh(&mut note) == NoteState::Playing {
+                        let _ = self.press(&mut note, by_mouse);
                         std::thread::sleep(Duration::from_millis(150));
                         return;
                     }
@@ -656,13 +874,28 @@ mod watch {
         }
     }
 
-    fn spot(note: &VoiceNote) -> NoteSpot {
-        NoteSpot {
-            id: note.id,
-            bubble: to_rect(note.bubble),
-            row: to_rect(note.row),
-            others: note.others.iter().copied().map(to_rect).collect(),
+    fn to_box(r: RECT) -> [i32; 4] {
+        [r.left, r.top, r.right, r.bottom]
+    }
+
+    fn mouse() -> Option<POINT> {
+        let mut at = POINT::default();
+        // SAFETY: the out-pointer is valid for the call.
+        unsafe { GetCursorPos(&mut at) }.is_ok().then_some(at)
+    }
+
+    /// The chat a note is in: a known name, the address of its website, or the program.
+    fn place(note: &VoiceNote, program: &str) -> String {
+        match chat_on(&note.host) {
+            Some(chat) => chat.name.to_owned(),
+            None if note.host.is_empty() => app_name(program),
+            None => note.host.trim_start_matches("www.").to_owned(),
         }
+    }
+
+    /// What is saved to hide the button there. In a browser that is only the chat.
+    fn hide_key(note: &VoiceNote, program: &str) -> String {
+        if note.host.is_empty() { program.to_owned() } else { place(note, program).to_lowercase() }
     }
 
     fn read_volumes(config_dir: &Path) -> Vec<AppVolume> {
@@ -769,12 +1002,37 @@ mod tests {
 
     #[test]
     fn a_note_that_went_out_of_sight_ends_with_silence() {
+        let mut ear = Ear::default();
         let mut raw = vec![1e-5; 20_000];
-        assert!(!is_quiet(&raw, 3));
+        ear.listen(&raw);
+        assert!(ear.hears_the_note() && !ear.is_quiet(&raw, 3));
         raw.extend(vec![1e-9; 47_000]);
-        assert!(!is_quiet(&raw, 3), "not three seconds yet");
+        ear.listen(&raw);
+        assert!(!ear.is_quiet(&raw, 3), "not three seconds yet");
         raw.extend(vec![1e-9; 1_000]);
-        assert!(is_quiet(&raw, 3));
+        ear.listen(&raw);
+        assert!(ear.is_quiet(&raw, 3));
+    }
+
+    #[test]
+    fn a_note_is_heard_when_its_button_does_not_change() {
+        let mut ear = Ear::default();
+        ear.listen(&[0.0; 16_000]);
+        assert!(!ear.hears_the_note());
+        // Speech at the square of the lowered volume.
+        ear.listen(&[[0.0; 16_000], [1.5e-8; 16_000]].concat());
+        assert!(ear.hears_the_note());
+        // What was loud before the app was turned down does not make the rest quiet.
+        let raw = [vec![0.5; 1_000], vec![1.5e-8; 64_000]].concat();
+        let mut ear = Ear::default();
+        ear.listen(&raw[..1_000]);
+        ear.restart(1_000);
+        ear.listen(&raw);
+        assert!(!ear.is_quiet(&raw, 3));
+        // Music in another tab of the same browser is not the note.
+        let mut ear = Ear { busy: true, ..Ear::default() };
+        ear.listen(&raw);
+        assert!(!ear.hears_the_note());
     }
 
     #[test]

@@ -61,18 +61,32 @@ pub fn normalize_target_format(raw: &str) -> &'static str {
 /// A link that opens a new email with `text` in it, or `None` when the text is too long for one.
 #[must_use]
 pub fn email_link(text: &str) -> Option<String> {
-    let mut link = String::from("mailto:?body=");
-    for byte in text.trim().replace("\r\n", "\n").replace('\n', "\r\n").bytes() {
+    let text = text.trim().replace("\r\n", "\n").replace('\n', "\r\n");
+    if text.len() > MAX_LINK_LEN {
+        return None;
+    }
+    let link = format!("mailto:?body={}", encoded(&text));
+    (link.len() <= MAX_LINK_LEN).then_some(link)
+}
+
+/// A link that opens a new public issue for Eqho with this title and text. Nothing is sent before
+/// the user presses the button there.
+#[must_use]
+pub fn issue_link(title: &str, text: &str) -> String {
+    let (title, text) = (encoded(title), encoded(text));
+    format!("https://github.com/damt-xyz/eqho/issues/new?title={title}&body={text}")
+}
+
+/// Text as it can stand in a link.
+fn encoded(text: &str) -> String {
+    text.bytes().fold(String::with_capacity(text.len()), |mut link, byte| {
         if byte.is_ascii_alphanumeric() || b"-_.~".contains(&byte) {
             link.push(char::from(byte));
         } else {
             link.push_str(&format!("%{byte:02X}"));
         }
-        if link.len() > MAX_LINK_LEN {
-            return None;
-        }
-    }
-    Some(link)
+        link
+    })
 }
 
 #[cfg(test)]
@@ -91,6 +105,14 @@ mod tests {
         for special in ["\"", "<", ">", "#", "+", " ", "&"] {
             assert!(!link.contains(special), "{special} must be encoded");
         }
+    }
+
+    #[test]
+    fn an_issue_link_has_title_and_text() {
+        assert_eq!(
+            issue_link("No text", "Where: Instagram & more\nEqho 1"),
+            "https://github.com/damt-xyz/eqho/issues/new?title=No%20text&body=Where%3A%20Instagram%20%26%20more%0AEqho%201"
+        );
     }
 
     #[test]

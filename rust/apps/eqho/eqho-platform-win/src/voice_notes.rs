@@ -1,7 +1,8 @@
 //! Finds voice notes in the windows of other apps through UI Automation, the interface Windows
 //! offers to screen readers.
 //!
-//! Only the names and positions of buttons and sliders are read, never the messages around them.
+//! The search only reads the names and positions of buttons and sliders, never the messages around
+//! them. For a note the user clicks on, it also reads who the chat is with.
 
 use std::cell::Cell;
 use std::time::{Duration, Instant};
@@ -14,14 +15,22 @@ use windows::Win32::UI::Accessibility::{
     CUIAutomation, IUIAutomation, IUIAutomationCacheRequest, IUIAutomationCondition,
     IUIAutomationElement, IUIAutomationInvokePattern, IUIAutomationTreeWalker,
     TreeScope_Descendants, UIA_BoundingRectanglePropertyId, UIA_ButtonControlTypeId,
-    UIA_CONTROLTYPE_ID, UIA_ControlTypePropertyId,
-    UIA_InvokePatternId, UIA_IsOffscreenPropertyId, UIA_NamePropertyId,
-    UIA_NativeWindowHandlePropertyId, UIA_SliderControlTypeId,
+    UIA_CONTROLTYPE_ID, UIA_ControlTypePropertyId, UIA_DocumentControlTypeId, UIA_InvokePatternId,
+    UIA_IsOffscreenPropertyId, UIA_NamePropertyId, UIA_NativeWindowHandlePropertyId,
+    UIA_SliderControlTypeId, UIA_TextControlTypeId, UIA_ValueValuePropertyId,
+};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    GetAsyncKeyState, INPUT, INPUT_0, INPUT_MOUSE, MOUSE_EVENT_FLAGS, MOUSEEVENTF_LEFTDOWN,
+    MOUSEEVENTF_LEFTUP, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEINPUT, SendInput,
+    VK_LBUTTON, VK_RBUTTON,
+};
+use windows::Win32::UI::WindowsAndMessaging::{
+    GetCursorPos, GetSystemMetrics, SM_SWAPBUTTON, SetCursorPos,
 };
 
 use crate::com::ComGuard;
 use crate::focus::WinFocusTracker;
-use crate::voice_labels::{Label, is_beside, is_sound_bar, label, message_around};
+use crate::voice_labels::{Label, host_of, is_beside, is_sound_bar, label, message_around};
 
 /// A voice note that is visible in another app. All positions are screen pixels.
 #[derive(Debug, Clone)]
@@ -39,6 +48,9 @@ pub struct VoiceNote {
     pub others: Vec<RECT>,
     /// The name of the play button while nothing plays.
     name: String,
+    /// The web address of the page it is on, such as `web.whatsapp.com`. Empty in apps.
+    pub host: String,
+    page: Option<IUIAutomationElement>,
     /// The window it was found in.
     window: WindowHandle,
     element: IUIAutomationElement,
@@ -69,6 +81,42 @@ impl VoiceNote {
         }
         self.keep_in_front(front);
         Ok(())
+    }
+
+    /// Click the play button with the mouse and put the mouse back, for apps that ignore
+    /// [`press`](Self::press). The button must be visible with nothing on top of it.
+    pub fn click(&self) -> windows::core::Result<()> {
+        let b = self.play_button;
+        let pause = |ms| std::thread::sleep(Duration::from_millis(ms));
+        // SAFETY: only reads the state of the mouse, moves it and presses its main button. The
+        // out-pointer is valid for the call.
+        unsafe {
+            // The click on Eqho's own button may not be over yet.
+            for _ in 0..50 {
+                if GetAsyncKeyState(i32::from(VK_LBUTTON.0)) >= 0
+                    && GetAsyncKeyState(i32::from(VK_RBUTTON.0)) >= 0
+                {
+                    break;
+                }
+                pause(20);
+            }
+            let swapped = GetSystemMetrics(SM_SWAPBUTTON) != 0;
+            let (down, up) = if swapped {
+                (MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP)
+            } else {
+                (MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP)
+            };
+            let mut before = POINT::default();
+            GetCursorPos(&mut before)?;
+            SetCursorPos(i32::midpoint(b.left, b.right), i32::midpoint(b.top, b.bottom))?;
+            pause(60);
+            let sent = send_mouse(down);
+            pause(40);
+            let sent = send_mouse(up) && sent;
+            pause(40);
+            let _ = SetCursorPos(before.x, before.y);
+            if sent { Ok(()) } else { Err(windows::core::Error::from_thread()) }
+        }
     }
 
     /// Browsers come to the front when one of their buttons is pressed, even when the user works
@@ -258,6 +306,7 @@ impl VoiceNoteFinder {
     ) -> VoiceNote {
         let mut boxes = Vec::new();
         let mut current = element.clone();
+        let (mut page, mut host) = (None, String::new());
         // SAFETY: walks up from a valid element on the thread that created the interfaces.
         unsafe {
             while boxes.len() < 40
@@ -270,6 +319,13 @@ impl VoiceNoteFinder {
                         .ok()
                         .filter(|r| r.right > r.left && r.bottom > r.top),
                 );
+                if parent.CachedControlType().is_ok_and(|t| t == UIA_DocumentControlTypeId)
+                    && let Ok(address) = parent.GetCurrentPropertyValue(UIA_ValueValuePropertyId)
+                    && let Some(found) = host_of(&address.to_string())
+                {
+                    host = found;
+                    page = Some(parent.clone());
+                }
                 // Above the window is the desktop, which is only as large as the main screen. It
                 // would cut off everything on the other screens.
                 if parent.CachedNativeWindowHandle().is_ok_and(|handle| handle == window) {
@@ -290,6 +346,8 @@ impl VoiceNoteFinder {
             view,
             others: Vec::new(),
             name,
+            host,
+            page,
             window: WindowHandle(window.0 as usize),
             element,
         }
@@ -319,6 +377,55 @@ impl VoiceNoteFinder {
         true
     }
 
+    /// The title of the web page a note is on.
+    #[must_use]
+    pub fn page_title(&self, note: &VoiceNote) -> Option<String> {
+        // SAFETY: a valid element on the thread that created the interfaces.
+        let title = unsafe { note.page.as_ref()?.CurrentName() }.ok()?.to_string();
+        Some(title).filter(|t| !t.is_empty())
+    }
+
+    /// The first line of text above the messages, where chats show who the chat is with.
+    #[must_use]
+    pub fn line_above_chat(&self, note: &VoiceNote) -> Option<String> {
+        // SAFETY: valid elements on the thread that created the interfaces.
+        unsafe {
+            let page = note.page.as_ref()?;
+            let top = page.CurrentBoundingRectangle().ok()?.top;
+            let text = VARIANT::from(UIA_TextControlTypeId.0);
+            let texts =
+                self.automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &text).ok()?;
+            let details = self.automation.CreateCacheRequest().ok()?;
+            details.AddProperty(UIA_NamePropertyId).ok()?;
+            details.AddProperty(UIA_BoundingRectanglePropertyId).ok()?;
+            // Text inside a button is only part of the raw view.
+            details.SetTreeFilter(&self.automation.RawViewCondition().ok()?).ok()?;
+            let found = page.FindAllBuildCache(TreeScope_Descendants, &texts, &details).ok()?;
+            let mut first: Option<(RECT, String)> = None;
+            for i in 0..found.Length().ok()? {
+                let Ok(element) = found.GetElement(i) else { continue };
+                let Ok(r) = element.CachedBoundingRectangle() else { continue };
+                let is_above = r.top >= top
+                    && r.bottom <= note.view.top
+                    && r.left >= note.view.left
+                    && r.right <= note.view.right
+                    && r.right > r.left;
+                // Texts of one line do not always start at exactly the same height.
+                let is_first = first.as_ref().is_none_or(|(f, _)| {
+                    if r.top.abs_diff(f.top) < 6 { r.left < f.left } else { r.top < f.top }
+                });
+                if is_above
+                    && is_first
+                    && let Ok(name) = element.CachedName()
+                    && name.to_string().chars().any(char::is_alphanumeric)
+                {
+                    first = Some((r, name.to_string()));
+                }
+            }
+            first.map(|(_, name)| name)
+        }
+    }
+
     /// Look at one note again, which is much cheaper than a search. Moves it when it was scrolled.
     pub fn refresh(&self, note: &mut VoiceNote) -> NoteState {
         // SAFETY: a valid element on the thread that created the interfaces.
@@ -335,6 +442,16 @@ impl VoiceNoteFinder {
             if name == note.name { NoteState::Idle } else { NoteState::Playing }
         }
     }
+}
+
+/// Press or release a mouse button where the mouse is.
+fn send_mouse(what: MOUSE_EVENT_FLAGS) -> bool {
+    let input = INPUT {
+        r#type: INPUT_MOUSE,
+        Anonymous: INPUT_0 { mi: MOUSEINPUT { dwFlags: what, ..Default::default() } },
+    };
+    // SAFETY: one complete `INPUT` with its size.
+    unsafe { SendInput(&[input], size_of::<INPUT>() as i32) == 1 }
 }
 
 fn to_box(r: RECT) -> [i32; 4] {

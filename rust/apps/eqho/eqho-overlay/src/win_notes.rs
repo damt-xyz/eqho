@@ -9,8 +9,8 @@ use std::time::Instant;
 
 use windows::Win32::Foundation::{HINSTANCE, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Gdi::{
-    DRAW_TEXT_FORMAT, DT_CENTER, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_RTLREADING, DT_WORDBREAK,
-    DeleteObject, HFONT, HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorFromPoint,
+    DRAW_TEXT_FORMAT, DT_CENTER, DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_RIGHT, DT_RTLREADING,
+    DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, DeleteObject, HFONT, HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorFromPoint,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::HiDpi::{GetDpiForMonitor, MDT_EFFECTIVE_DPI};
@@ -32,16 +32,24 @@ use crate::note_layout::{
     BadgePlace, CARD_RADIUS, NoteCardButton, NoteCardKind, NoteCardLayout, open_badge, place_badge,
     place_card, scaled,
 };
-use crate::notes::{DEFAULT_FONT, NoteAction, NoteCard, NoteSpot, reads_right_to_left, windows_font_for};
+use crate::notes::{
+    DEFAULT_FONT, NoteAction, NoteCard, NoteSource, NoteSpot, reads_right_to_left, windows_font_for,
+};
 use crate::pure::{OverlayRect, WorkArea};
 use crate::underbar::{LocalRect, Rgba, UnderbarTheme};
-use crate::win::{LayeredDib, create_pixel_font, create_pixel_font_named, monitor_work_area};
+use crate::win::{LayeredDib, TEXT_DETAIL, create_pixel_font_named, monitor_work_area};
 
 const WM_COMMANDS: u32 = WM_APP + 1;
 const WM_MOUSELEAVE: u32 = 0x02A3;
 const TIMER_ID: usize = 1;
 const FRAME_MS: u32 = 80;
+/// Closes the card a moment after "Copied".
+const COPIED_TIMER_ID: usize = 2;
+const COPIED_MS: u32 = 700;
 const CLASS_NAME: PCWSTR = w!("EqhoVoiceNotes");
+/// Flags for headings and buttons.
+const ONE_LINE: DRAW_TEXT_FORMAT =
+    DRAW_TEXT_FORMAT(DT_SINGLELINE.0 | DT_VCENTER.0 | DT_NOPREFIX.0 | DT_END_ELLIPSIS.0);
 /// More buttons than this at once would only clutter the chat.
 const MAX_BADGES: usize = 12;
 
@@ -49,7 +57,7 @@ pub(crate) type NoteActionCallback = Arc<dyn Fn(NoteAction) + Send + Sync>;
 
 pub(crate) enum NoteCmd {
     Spots(Vec<NoteSpot>),
-    ShowCard { bubble: OverlayRect, app: String, card: NoteCard },
+    ShowCard { bubble: OverlayRect, source: NoteSource, card: NoteCard },
     HideCard,
     Dark(bool),
     Shutdown,
@@ -95,18 +103,29 @@ impl Drop for WinNotesClient {
 /// Fonts for one screen scaling.
 struct Fonts {
     scale: f32,
-    small: HFONT,
-    /// For the text of a note, and the name of this font.
+    /// For buttons.
+    label: HFONT,
+    subtitle: HFONT,
+    /// For the heading, which can be a name in any script.
+    title: HFONT,
+    title_name: &'static str,
+    /// For the text of a note.
     text: HFONT,
     text_name: &'static str,
 }
 
 impl Fonts {
-    fn new(scale: f32, text_name: &'static str) -> Self {
+    fn new(scale: f32, title_name: &'static str, text_name: &'static str) -> Self {
+        let font = |name, size: f32, weight| {
+            create_pixel_font_named(name, (size * scale * TEXT_DETAIL as f32).round() as i32, weight)
+        };
         Self {
             scale,
-            small: create_pixel_font(scaled(12, scale), 400),
-            text: create_pixel_font_named(text_name, scaled(14, scale), 400),
+            label: font(DEFAULT_FONT, 14.0, 400),
+            subtitle: font(DEFAULT_FONT, 13.0, 400),
+            title: font(title_name, 15.0, 600),
+            title_name,
+            text: font(text_name, 16.0, 400),
             text_name,
         }
     }
@@ -114,10 +133,9 @@ impl Fonts {
 
 impl Drop for Fonts {
     fn drop(&mut self) {
-        // SAFETY: both fonts are owned and selected nowhere.
-        unsafe {
-            let _ = DeleteObject(self.small.into());
-            let _ = DeleteObject(self.text.into());
+        for font in [self.label, self.subtitle, self.title, self.text] {
+            // SAFETY: the font is owned and selected nowhere.
+            let _ = unsafe { DeleteObject(font.into()) };
         }
     }
 }
@@ -134,7 +152,7 @@ struct Badge {
 
 struct Card {
     bubble: OverlayRect,
-    app: String,
+    source: NoteSource,
     content: NoteCard,
     layout: NoteCardLayout,
     rect: OverlayRect,
@@ -222,14 +240,15 @@ fn screen_of(bubble: OverlayRect) -> (f32, WorkArea) {
 }
 
 impl State {
-    fn use_fonts(&mut self, scale: f32, text_name: &'static str) {
-        if self.fonts.scale != scale || self.fonts.text_name != text_name {
-            self.fonts = Fonts::new(scale, text_name);
+    fn use_fonts(&mut self, scale: f32, title_name: &'static str, text_name: &'static str) {
+        let f = &self.fonts;
+        if f.scale != scale || f.title_name != title_name || f.text_name != text_name {
+            self.fonts = Fonts::new(scale, title_name, text_name);
         }
     }
 
     fn use_scale(&mut self, scale: f32) {
-        self.use_fonts(scale, self.fonts.text_name);
+        self.use_fonts(scale, self.fonts.title_name, self.fonts.text_name);
     }
 
     fn set_spots(&mut self, mut spots: Vec<NoteSpot>) {
@@ -238,7 +257,7 @@ impl State {
         let mut old = std::mem::take(&mut self.badges);
         for spot in spots {
             let (scale, _) = screen_of(spot.bubble);
-            let place = place_badge(spot.bubble, spot.row, &spot.others, scale);
+            let place = place_badge(spot.bubble, spot.row, &spot.others, spot.own_buttons, scale);
             let badge = match old.iter().position(|b| b.id == spot.id) {
                 Some(i) => {
                     let mut badge = old.swap_remove(i);
@@ -296,39 +315,40 @@ impl State {
         let label_width = rect.width - size;
         // The icon stays next to the message, the label opens away from it.
         let (icon_x, label_x) =
-            if badge.place.grows_left { (label_width as i32, scaled(12, badge.scale)) } else { (0, size as i32) };
+            if badge.place.grows_left { (label_width as i32, scaled(18, badge.scale)) } else { (0, size as i32) };
         let color = if badge.hovered { theme.accent_text } else { theme.text_primary };
         let half = size as f32 / 2.0;
-        draw_wave(&mut self.canvas, icon_x as f32 + half, half, badge.scale, None, color);
+        draw_wave(&mut self.canvas, icon_x as f32 + half, half, 1.5 * badge.scale, None, color);
         if badge.hovered {
-            self.text_mask.draw_text_into_canvas(
+            self.text_mask.draw_text_smooth(
                 &mut self.canvas,
-                "Read",
-                LocalRect::new(label_x, 0, label_width.saturating_sub(scaled(10, badge.scale) as u32), size),
-                self.fonts.small,
+                "Transcribe",
+                LocalRect::new(label_x, 0, label_width.saturating_sub(scaled(14, badge.scale) as u32), size),
+                self.fonts.label,
                 theme.text_primary,
-                DT_LEFT,
+                ONE_LINE | DT_LEFT,
             );
         }
         badge.dib.present(badge.hwnd, rect, &self.canvas.pixels, 255);
     }
 
-    fn show_card(&mut self, bubble: OverlayRect, app: String, content: NoteCard) {
+    fn show_card(&mut self, bubble: OverlayRect, source: NoteSource, content: NoteCard) {
         let (scale, area) = screen_of(bubble);
         let body = content.body();
-        self.use_fonts(scale, windows_font_for(body));
+        let title_font = windows_font_for(&content.title(&source, 0));
+        self.use_fonts(scale, title_font, windows_font_for(body));
         let theme = UnderbarTheme::for_theme(self.dark);
         let width = NoteCardLayout::text_width(scale);
         let direction = if reads_right_to_left(body) { DT_RIGHT | DT_RTLREADING } else { DT_LEFT };
         let flags = DT_WORDBREAK | DT_NOPREFIX | direction;
         let height = self.text_mask.text_height(body, width, self.fonts.text, flags);
-        let mut text = PremulCanvas::new(width, height);
-        self.text_mask.draw_text_with_flags(
+        let mut text = PremulCanvas::new(width, height.max(1));
+        self.text_mask.draw_text_smooth(
             &mut text,
             body,
             LocalRect::new(0, 0, width, height),
             self.fonts.text,
-            if content.kind() == NoteCardKind::Working { theme.text_muted } else { theme.text_primary },
+            theme.text_primary,
             flags,
         );
         let layout = NoteCardLayout::compute(content.kind(), height, scale);
@@ -341,7 +361,7 @@ impl State {
         let animated = content.kind() == NoteCardKind::Working;
         self.card = Some(Card {
             bubble,
-            app,
+            source,
             content,
             layout,
             rect,
@@ -356,6 +376,7 @@ impl State {
         show(self.card_hwnd);
         // SAFETY: the timer belongs to the card window, which lives as long as this thread.
         unsafe {
+            let _ = KillTimer(Some(self.card_hwnd), COPIED_TIMER_ID);
             if animated {
                 SetTimer(Some(self.card_hwnd), TIMER_ID, FRAME_MS, None);
             } else {
@@ -369,6 +390,7 @@ impl State {
             // SAFETY: the timer and window belong to this thread.
             unsafe {
                 let _ = KillTimer(Some(self.card_hwnd), TIMER_ID);
+                let _ = KillTimer(Some(self.card_hwnd), COPIED_TIMER_ID);
                 let _ = ShowWindow(self.card_hwnd, SW_HIDE);
             }
         }
@@ -390,23 +412,22 @@ impl State {
         let time = card.since.elapsed();
         draw_wave(
             canvas,
-            (layout.title.x - scaled(17, scale)) as f32,
-            layout.title.y as f32 + layout.title.height as f32 / 2.0,
-            scale,
+            (layout.title.x - scaled(20, scale)) as f32,
+            (layout.title.y + layout.subtitle.bottom()) as f32 / 2.0,
+            1.3 * scale,
             working.then_some(time.as_secs_f32()),
             theme.accent_text,
         );
-        self.text_mask.draw_text_into_canvas(
-            canvas,
-            &card.content.title(time.as_secs()),
-            layout.title,
-            self.fonts.small,
-            theme.text_muted,
-            DT_LEFT,
-        );
+        let fonts = &self.fonts;
+        for (line, rect, font, color) in [
+            (card.content.title(&card.source, time.as_secs()), layout.title, fonts.title, theme.text_primary),
+            (card.content.subtitle(&card.source), layout.subtitle, fonts.subtitle, theme.text_muted),
+        ] {
+            self.text_mask.draw_text_smooth(canvas, &line, rect, font, color, ONE_LINE | DT_LEFT);
+        }
         draw_part(canvas, &card.text, layout.text, card.scroll);
         let hidden = card.text.height as i32 - layout.text.height as i32;
-        if hidden > 0 {
+        if hidden > 0 && layout.text.height > 0 {
             let track = layout.text.height as f32;
             let thumb = (track * track / card.text.height as f32).max(24.0 * scale);
             let y = layout.text.y as f32 + (track - thumb) * card.scroll as f32 / hidden as f32;
@@ -431,7 +452,7 @@ impl State {
                 canvas.draw_icon_x(
                     rect.x as f32 + rect.width as f32 / 2.0,
                     rect.y as f32 + rect.height as f32 / 2.0,
-                    4.0 * scale,
+                    4.5 * scale,
                     1.4 * scale,
                     if hovered { theme.text_primary } else { theme.text_muted },
                 );
@@ -443,8 +464,10 @@ impl State {
                 NoteCardButton::Copy => "Copy",
                 NoteCardButton::OpenEqho => "Open in Eqho",
                 NoteCardButton::Stop => "Stop",
+                NoteCardButton::Retry => "Try again",
+                NoteCardButton::Report => "Report issue",
                 _ => {
-                    hide_label = format!("Not in {}", card.app);
+                    hide_label = card.source.hide_label();
                     &hide_label
                 }
             };
@@ -454,13 +477,18 @@ impl State {
             } else {
                 canvas.fill_rounded_rect(
                     rect,
-                    9.0 * scale,
+                    10.0 * scale,
                     if hovered { theme.chip_hover_bg } else { theme.chip_bg },
                     Some(theme.bar_border),
                 );
                 (DT_CENTER, theme.text_primary)
             };
-            self.text_mask.draw_text_into_canvas(canvas, label, rect, self.fonts.small, color, align);
+            let (font, flags) = if button == NoteCardButton::HideHere {
+                (fonts.subtitle, ONE_LINE | align)
+            } else {
+                (fonts.label, ONE_LINE | align)
+            };
+            self.text_mask.draw_text_smooth(canvas, label, rect, font, color, flags);
         }
         self.card_dib.present(self.card_hwnd, card.rect, &canvas.pixels, 255);
     }
@@ -532,6 +560,8 @@ impl State {
             if button == NoteCardButton::Copy {
                 card.copied = true;
                 self.draw_card();
+                // SAFETY: the timer belongs to the card window, which lives as long as this thread.
+                unsafe { SetTimer(Some(self.card_hwnd), COPIED_TIMER_ID, COPIED_MS, None) };
             }
             return Some(NoteAction::Card(button));
         }
@@ -543,7 +573,7 @@ impl State {
         while let Ok(cmd) = self.rx.try_recv() {
             match cmd {
                 NoteCmd::Spots(spots) => self.set_spots(spots),
-                NoteCmd::ShowCard { bubble, app, card } => self.show_card(bubble, app, card),
+                NoteCmd::ShowCard { bubble, source, card } => self.show_card(bubble, source, card),
                 NoteCmd::HideCard => self.hide_card(),
                 NoteCmd::Dark(dark) if dark != self.dark => {
                     self.dark = dark;
@@ -554,7 +584,7 @@ impl State {
                     self.badges = badges;
                     // The text is drawn in the old color, so build the card again.
                     if let Some(card) = self.card.take() {
-                        self.show_card(card.bubble, card.app, card.content);
+                        self.show_card(card.bubble, card.source, card.content);
                         show(self.card_hwnd);
                     }
                 }
@@ -623,7 +653,7 @@ fn run(
                 card_dib: LayeredDib::new(),
                 canvas: PremulCanvas::new(1, 1),
                 text_mask: LayeredDib::new(),
-                fonts: Fonts::new(1.0, DEFAULT_FONT),
+                fonts: Fonts::new(1.0, DEFAULT_FONT, DEFAULT_FONT),
                 mouse_inside: None,
             });
         });
@@ -684,6 +714,15 @@ unsafe extern "system" fn window_proc(
         WM_MOUSEWHEEL => {
             with_state(|s| s.scroll(f32::from((wparam.0 >> 16) as i16) / 120.0));
         }
+        WM_TIMER if wparam.0 == COPIED_TIMER_ID => {
+            // The text is copied, so the card has done its job.
+            if let Some(report) = with_state(|s| {
+                s.hide_card();
+                Arc::clone(&s.on_action)
+            }) {
+                report(NoteAction::Card(NoteCardButton::Close));
+            }
+        }
         WM_TIMER => {
             // Pressing play brings the chat to the front. When it is a window that is always on
             // top, it would cover the card.
@@ -708,10 +747,14 @@ unsafe extern "system" fn window_proc(
 }
 
 impl LayeredDib {
-    /// How high `text` gets when it is broken into lines of `width`.
+    /// How high `text` gets when [`draw_text_smooth`](Self::draw_text_smooth) breaks it into lines
+    /// of `width`.
     fn text_height(&mut self, text: &str, width: u32, font: HFONT, flags: DRAW_TEXT_FORMAT) -> u32 {
-        let mut rect = RECT { left: 0, top: 0, right: width as i32, bottom: 0 };
+        if text.is_empty() {
+            return 0;
+        }
+        let mut rect = RECT { left: 0, top: 0, right: width as i32 * TEXT_DETAIL, bottom: 0 };
         self.measure(text, &mut rect, font, flags);
-        rect.bottom.max(1) as u32
+        (rect.bottom + TEXT_DETAIL - 1) as u32 / TEXT_DETAIL as u32
     }
 }

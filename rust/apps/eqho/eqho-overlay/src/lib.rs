@@ -658,9 +658,9 @@ impl VoiceNoteOverlay {
         self.0.send(win_notes::NoteCmd::Spots(spots));
     }
 
-    /// Show the card next to the message `bubble`. `app` is the name for "Not in ...".
-    pub fn show_card(&self, bubble: OverlayRect, app: &str, card: notes::NoteCard) {
-        self.0.send(win_notes::NoteCmd::ShowCard { bubble, app: app.to_owned(), card });
+    /// Show the card next to the message `bubble`.
+    pub fn show_card(&self, bubble: OverlayRect, source: &notes::NoteSource, card: notes::NoteCard) {
+        self.0.send(win_notes::NoteCmd::ShowCard { bubble, source: source.clone(), card });
     }
 
     pub fn hide_card(&self) {

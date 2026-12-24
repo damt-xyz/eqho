@@ -849,24 +849,31 @@ export component ModelsTab inherits Rectangle {
 
                     // The language is the title. One line says what there is to choose.
                     VerticalLayout {
-                        padding-top: 2px * Theme.scale;
                         padding-bottom: 2px * Theme.scale;
-                        spacing: 2px * Theme.scale;
+                        spacing: 8px * Theme.scale;
 
+                        // As high as a capital letter. The empty room fonts keep above and below
+                        // would make the card look heavier at the top than at the bottom.
                         HorizontalLayout {
                             spacing: 8px * Theme.scale;
                             alignment: start;
 
-                            Text {
-                                text: root.lang-own-name;
-                                font-size: 20px * Theme.scale;
-                                font-weight: 600;
-                                color: Theme.text;
+                            Rectangle {
+                                width: own-name.preferred-width;
+                                height: 15px * Theme.scale;
+                                own-name := Text {
+                                    y: (parent.height - self.height) / 2;
+                                    text: root.lang-own-name;
+                                    font-size: 20px * Theme.scale;
+                                    font-weight: 600;
+                                    color: Theme.text;
+                                }
                             }
-                            if root.lang-english-name != "" : VerticalLayout {
-                                alignment: end;
-                                padding-bottom: 3px * Theme.scale;
-                                Text {
+                            if root.lang-english-name != "" : Rectangle {
+                                width: english-name.preferred-width;
+                                // Both names stand on the same line.
+                                english-name := Text {
+                                    y: parent.height - self.height + 3px * Theme.scale;
                                     text: root.lang-english-name;
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
