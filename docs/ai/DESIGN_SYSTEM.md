@@ -15,6 +15,7 @@
 - **Cards:** `RADIUS_LG`, `border_width=1`, `border_color=colors.border_subtle`. Hairline-bordered panels, no shadows (customtkinter can't).
 - **Buttons** (recipes in `src/ui/widgets.py`): `primary_button` (accent fill, `on_accent` text), `secondary_button` (bg_tertiary + 1px border), `ghost_button` (transparent + hover). Height 28, `RADIUS_SM`, `font("sm")`.
 - **ThemedDropdown** (`src/ui/widgets.py`): closed state = 1px-bordered frame, value left, chevron `▾` pinned right; popup = `RADIUS_MD` + 1px border + DWM rounding, ≤8 items visible then scrolls; keyboard: Up/Down/Enter/Escape, selected item scrolled into view.
+- **Voice note button and card (Windows):** button 46 px round, opens to 136 px with "Transcribe" on hover, stands beside the message and never on the chat's own buttons. Card 372 px wide, radius 18, two-line heading (name 15 px semibold, place and language 13 px muted), text 16 px, buttons 34 px high. Only the bars of the logo are blue. All sizes grow with the scaling of the screen.
 - **Overlay:** frameless, `overlay_*` slots, DWM-rounded, pulsing accent dot (650 ms), alpha fade in/out.
 
 ## Layout laws

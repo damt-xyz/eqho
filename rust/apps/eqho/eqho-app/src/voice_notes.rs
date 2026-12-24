@@ -623,15 +623,16 @@ mod watch {
             clean_name(&self.finder.line_above_chat(note)?)
         }
 
-        /// Press the play button, which also pauses a note that plays.
-        fn press(&self, note: &mut VoiceNote, by_mouse: bool) -> windows::core::Result<()> {
+        /// Press the play button, which also pauses a note that plays. Returns whether the mouse
+        /// was used, which only works while nothing covers the button.
+        fn press(&self, note: &mut VoiceNote, by_mouse: bool) -> windows::core::Result<bool> {
             if by_mouse {
                 self.finder.refresh(note);
                 if note.is_in_view() && !self.finder.is_covered(note) {
-                    return note.click();
+                    return note.click().map(|()| true);
                 }
             }
-            note.press()
+            note.press().map(|()| false)
         }
 
         fn step(&mut self, start: Instant, what: &str) {
@@ -675,9 +676,10 @@ mod watch {
             if ear.busy {
                 self.step(start, "the app plays something else");
             }
-            if let Err(e) = self.press(note, by_mouse) {
-                return problem(&e);
-            }
+            by_mouse = match self.press(note, by_mouse) {
+                Ok(by_mouse) => by_mouse,
+                Err(e) => return problem(&e),
+            };
             self.step(start, if by_mouse { "clicked" } else { "pressed" });
 
             // When the app was turned down, and how much was recorded by then.
@@ -735,11 +737,12 @@ mod watch {
                     }
                     NoteState::Idle if !tried_both && start.elapsed() > TRY_THE_OTHER_WAY => {
                         tried_both = true;
-                        by_mouse = !by_mouse;
-                        let result = self.press(note, by_mouse);
-                        self.step(start, if by_mouse { "clicked" } else { "pressed" });
-                        if let Err(e) = result {
-                            self.step(start, &e.to_string());
+                        match self.press(note, !by_mouse) {
+                            Ok(way) => {
+                                by_mouse = way;
+                                self.step(start, if way { "clicked" } else { "pressed" });
+                            }
+                            Err(e) => self.step(start, &e.to_string()),
                         }
                     }
                     NoteState::Idle if start.elapsed() > GIVE_UP => {

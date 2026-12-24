@@ -396,33 +396,31 @@ impl VoiceNoteFinder {
             let texts =
                 self.automation.CreatePropertyCondition(UIA_ControlTypePropertyId, &text).ok()?;
             let details = self.automation.CreateCacheRequest().ok()?;
-            details.AddProperty(UIA_NamePropertyId).ok()?;
+            // Only positions, so that no message is read.
             details.AddProperty(UIA_BoundingRectanglePropertyId).ok()?;
             // Text inside a button is only part of the raw view.
             details.SetTreeFilter(&self.automation.RawViewCondition().ok()?).ok()?;
             let found = page.FindAllBuildCache(TreeScope_Descendants, &texts, &details).ok()?;
-            let mut first: Option<(RECT, String)> = None;
+            let mut above = Vec::new();
             for i in 0..found.Length().ok()? {
                 let Ok(element) = found.GetElement(i) else { continue };
                 let Ok(r) = element.CachedBoundingRectangle() else { continue };
-                let is_above = r.top >= top
+                if r.top >= top
                     && r.bottom <= note.view.top
                     && r.left >= note.view.left
                     && r.right <= note.view.right
-                    && r.right > r.left;
-                // Texts of one line do not always start at exactly the same height.
-                let is_first = first.as_ref().is_none_or(|(f, _)| {
-                    if r.top.abs_diff(f.top) < 6 { r.left < f.left } else { r.top < f.top }
-                });
-                if is_above
-                    && is_first
-                    && let Ok(name) = element.CachedName()
-                    && name.to_string().chars().any(char::is_alphanumeric)
+                    && r.right > r.left
                 {
-                    first = Some((r, name.to_string()));
+                    above.push((r, element));
                 }
             }
-            first.map(|(_, name)| name)
+            let highest = above.iter().map(|(r, _)| r.top).min()?;
+            // Texts of one line do not always start at exactly the same height.
+            above.sort_by_key(|(r, _)| ((r.top - highest) / 6, r.left));
+            above.into_iter().take(8).find_map(|(_, element)| {
+                let name = element.CurrentName().ok()?.to_string();
+                name.chars().any(char::is_alphanumeric).then_some(name)
+            })
         }
     }
 
