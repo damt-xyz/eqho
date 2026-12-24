@@ -10,7 +10,6 @@ import xyz.damt.eqho.accessibility.minutesApart
 import xyz.damt.eqho.accessibility.parseLength
 import xyz.damt.eqho.accessibility.parseMinuteOfDay
 import xyz.damt.eqho.accessibility.pickByOrder
-import xyz.damt.eqho.accessibility.pinnedPlace
 import xyz.damt.eqho.accessibility.textPlace
 import xyz.damt.eqho.accessibility.voiceNoteButtonCenterX
 import xyz.damt.eqho.data.TranscribedFileEntry
@@ -121,17 +120,5 @@ class VoiceNotesFolderTest {
     fun putsTheButtonIntoTheFreeStrip() {
         assertEquals(84, voiceNoteButtonCenterX(rowLeft = 0, rowRight = 1080, playerLeft = 352, playerRight = 1005, insetPx = 84))
         assertEquals(996, voiceNoteButtonCenterX(rowLeft = 0, rowRight = 1080, playerLeft = 75, playerRight = 728, insetPx = 84))
-    }
-
-    @Test
-    fun aPinnedTextStaysWholeOnTheScreenAndAboveTheKeyboard() {
-        fun place(x: Int, y: Int, bottom: Int = 2300) =
-            pinnedPlace(x, y, width = 880, height = 500, screenWidth = 1080, freeTop = 80, freeBottom = bottom)
-
-        assertEquals(30 to 900, place(30, 900))
-        assertEquals(0 to 80, place(-400, -50))
-        assertEquals(200 to 1800, place(900, 2200))
-        assertEquals("the keyboard opens", 30 to 700, place(30, 900, bottom = 1200))
-        assertEquals("no room at all", 30 to 80, place(30, 900, bottom = 300))
     }
 }

@@ -8,7 +8,7 @@ val eqhoVersionCode = 46
 val eqhoVersionName = "0.2.0"
 
 // Raise together with the version code. Only debug builds show it, as 0.2.0.23.
-val eqhoInternalBuild = 47
+val eqhoInternalBuild = 48
 
 base {
     archivesName.set("eqho-android-v$eqhoVersionName")

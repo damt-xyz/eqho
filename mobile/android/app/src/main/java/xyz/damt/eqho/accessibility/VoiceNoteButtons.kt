@@ -85,7 +85,13 @@ internal class VoiceNoteButtons(
 
     private fun placeNextTo(note: VoiceNoteOnScreen): WindowManager.LayoutParams {
         val size = (TOUCH_DP * density).toInt()
-        val centerX = buttonCenterX(note, density)
+        val centerX = voiceNoteButtonCenterX(
+            rowLeft = note.row.left,
+            rowRight = note.row.right,
+            playerLeft = note.player.left,
+            playerRight = note.player.right,
+            insetPx = (EDGE_TO_MIDDLE_DP * density).toInt()
+        )
         return overlayLayout(size, size).apply {
             gravity = Gravity.TOP or Gravity.LEFT
             x = centerX - size / 2
@@ -96,19 +102,10 @@ internal class VoiceNoteButtons(
 
     private companion object {
         const val TOUCH_DP = 48
+        const val EDGE_TO_MIDDLE_DP = 28
         const val APPEAR_MS = 140L
     }
 }
-
-private const val EDGE_TO_MIDDLE_DP = 28
-
-internal fun buttonCenterX(note: VoiceNoteOnScreen, density: Float): Int = voiceNoteButtonCenterX(
-    rowLeft = note.row.left,
-    rowRight = note.row.right,
-    playerLeft = note.player.left,
-    playerRight = note.player.right,
-    insetPx = (EDGE_TO_MIDDLE_DP * density).toInt()
-)
 
 /** A window over the chat that never takes the keyboard away from it. */
 internal fun overlayLayout(width: Int, height: Int) = WindowManager.LayoutParams(
