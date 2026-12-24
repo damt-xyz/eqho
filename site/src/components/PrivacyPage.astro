@@ -5,11 +5,10 @@ import UsageAnalytics from './UsageAnalytics.astro';
 import { t, tRich } from '../lib/i18n';
 interface Props { lang: string }
 const { lang } = Astro.props;
-// Named links the policy text can use as {link}, {hf}, {github}, {gp}, {repo}.
+// Named links the policy text can use as {link}, {hf}, {gp}, {repo}.
 const links = {
   link: { href: `mailto:${SUPPORT_EMAIL}`, text: SUPPORT_EMAIL },
   hf: { href: 'https://huggingface.co/privacy', text: 'privacy policy' },
-  github: { href: 'https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement', text: 'privacy statement' },
   gp: { href: 'https://policies.google.com/privacy', text: "Google's privacy policy" },
   repo: { href: REPO_URL, text: 'source repository' },
 };
@@ -17,7 +16,10 @@ const links = {
 type Block = ['p', string] | ['ul', string[]];
 type Section = { id: string; key: string; blocks: Block[] };
 // i18n-keys: privacy.mic.title privacy.mic.p1 privacy.mic.p2
-// i18n-keys: privacy.files.title privacy.files.p1 privacy.files.li1 privacy.files.li2 privacy.files.li3 privacy.files.li4 privacy.files.li5 privacy.files.p2
+// i18n-keys: privacy.voice.title privacy.voice.p1 privacy.voice.p2 privacy.voice.p3
+// i18n-keys: privacy.crash.title privacy.crash.p1 privacy.crash.p2 privacy.crash.p3 privacy.network.crash privacy.nav.crash
+// i18n-keys: privacy.android.whatsapp.title privacy.android.whatsapp.p1 privacy.android.whatsapp.p2 privacy.android.whatsapp.p3
+// i18n-keys: privacy.files.title privacy.files.p1 privacy.files.li1 privacy.files.li2 privacy.files.li3 privacy.files.li4 privacy.files.li5 privacy.files.li6 privacy.files.p2
 // i18n-keys: privacy.network.title privacy.network.intro privacy.network.introNoAnalytics privacy.network.li1 privacy.network.li2 privacy.network.analytics privacy.network.analyticsLink
 // i18n-keys: privacy.clipboard.title privacy.clipboard.p1 privacy.ai.title privacy.ai.p1 privacy.ai.p2 privacy.ai.p3
 // i18n-keys: privacy.lede privacy.ledeAnalytics privacy.scope privacy.updated
@@ -26,32 +28,36 @@ type Section = { id: string; key: string; blocks: Block[] };
 // i18n-keys: privacy.android.mic.title privacy.android.mic.p1 privacy.android.mic.p2 privacy.android.mic.p3
 // i18n-keys: privacy.android.perms.title privacy.android.perms.p1 privacy.android.perms.li1 privacy.android.perms.li2 privacy.android.perms.li3 privacy.android.perms.li4 privacy.android.perms.li5 privacy.android.perms.p2
 // i18n-keys: privacy.android.access.title privacy.android.access.p1 privacy.android.access.p2 privacy.android.access.p3
-// i18n-keys: privacy.android.ime.title privacy.android.ime.p1 privacy.android.clip.title privacy.android.clip.p1 privacy.android.clip.p2
-// i18n-keys: privacy.android.files.title privacy.android.files.p1 privacy.android.files.li1 privacy.android.files.li2 privacy.android.files.li3 privacy.android.files.li4 privacy.android.files.li5 privacy.android.files.li6 privacy.android.files.p2
+// i18n-keys: privacy.android.ime.title privacy.android.ime.p1 privacy.android.ime.p2 privacy.android.clip.title privacy.android.clip.p1 privacy.android.clip.p2
+// i18n-keys: privacy.android.files.title privacy.android.files.p1 privacy.android.files.li1 privacy.android.files.li2 privacy.android.files.li3 privacy.android.files.li4 privacy.android.files.li5 privacy.android.files.li6 privacy.android.files.li7 privacy.android.files.p2
 // i18n-keys: privacy.android.network.title privacy.android.network.p1 privacy.android.network.li1 privacy.android.network.li2 privacy.android.network.li3
 // i18n-keys: privacy.android.billing.title privacy.android.billing.p1 privacy.android.delete.title privacy.android.delete.p1 privacy.android.delete.p2
 // i18n-keys: privacy.children.title privacy.children.p1 privacy.changes.title privacy.changes.p1
 // i18n-keys: privacy.site.title privacy.site.dev privacy.site.p1 privacy.site.p2
 const desktop: Section[] = [
   { id: 'mic', key: 'mic', blocks: [['p', 'p1'], ['p', 'p2']] },
-  { id: 'files', key: 'files', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5']], ['p', 'p2']] },
+  { id: 'voice-notes', key: 'voice', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
+  { id: 'files', key: 'files', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5', 'li6']], ['p', 'p2']] },
   {
     id: 'network',
     key: 'network',
     blocks: [
       ['p', ANALYTICS_OPT_IN ? 'intro' : 'introNoAnalytics'],
-      ['ul', ANALYTICS_OPT_IN ? ['li1', 'li2', 'analytics'] : ['li1', 'li2']],
+      ['ul', ANALYTICS_OPT_IN ? ['li1', 'li2', 'analytics', 'crash'] : ['li1', 'li2', 'crash']],
     ],
   },
+  // The app links to #crash-reports.
+  { id: 'crash-reports', key: 'crash', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
   { id: 'clipboard', key: 'clipboard', blocks: [['p', 'p1']] },
 ];
 const android: Section[] = [
   { id: 'android-mic', key: 'android.mic', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
   { id: 'android-perms', key: 'android.perms', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5']], ['p', 'p2']] },
   { id: 'android-access', key: 'android.access', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
-  { id: 'android-ime', key: 'android.ime', blocks: [['p', 'p1']] },
+  { id: 'android-whatsapp', key: 'android.whatsapp', blocks: [['p', 'p1'], ['p', 'p2'], ['p', 'p3']] },
+  { id: 'android-ime', key: 'android.ime', blocks: [['p', 'p1'], ['p', 'p2']] },
   { id: 'android-clipboard', key: 'android.clip', blocks: [['p', 'p1'], ['p', 'p2']] },
-  { id: 'android-files', key: 'android.files', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5', 'li6']], ['p', 'p2']] },
+  { id: 'android-files', key: 'android.files', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3', 'li4', 'li5', 'li6', 'li7']], ['p', 'p2']] },
   { id: 'android-network', key: 'android.network', blocks: [['p', 'p1'], ['ul', ['li1', 'li2', 'li3']]] },
   { id: 'android-billing', key: 'android.billing', blocks: [['p', 'p1']] },
   { id: 'android-delete', key: 'android.delete', blocks: [['p', 'p1'], ['p', 'p2']] },
@@ -78,6 +84,7 @@ const r = (key: string, k: string) => tRich(lang, `privacy.${key}.${k}`, links);
     <nav class="jump" aria-label={t(lang, 'privacy.nav.label')}>
       <ul>
         {ANALYTICS_OPT_IN && <li><a href="#usage-analytics">{t(lang, 'privacy.nav.analytics')}</a></li>}
+        <li><a href="#crash-reports">{t(lang, 'privacy.nav.crash')}</a></li>
         <li><a href="#desktop">{t(lang, 'privacy.nav.desktop')}</a></li>
         <li><a href="#android">{t(lang, 'privacy.nav.android')}</a></li>
         <li><a href="#site">{t(lang, 'privacy.nav.contact')}</a></li>
