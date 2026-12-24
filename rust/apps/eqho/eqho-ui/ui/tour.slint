@@ -105,7 +105,7 @@ export component TourRing inherits Rectangle {
 
 // Floating walkthrough card with deep frosted-glass styling. The window places it on the side
 // that does not cover the highlighted section:
-// - Dark mode: low-opacity deep obsidian glass (#121215) over ultra-high live backdrop blur + solid opaque dark rim
+// - Dark mode: low-opacity deep obsidian glass (#121212) over ultra-high live backdrop blur + solid opaque dark rim
 // - Light mode: low-opacity crystal white glass (#FFFFFF) over ultra-high live backdrop blur + solid opaque white rim
 export component TourCard inherits Rectangle {
     in property <image> backdrop-image;
@@ -162,9 +162,9 @@ export component TourCard inherits Rectangle {
             border-radius: 14px;
             background: root.light-card
                 ? (root.backdrop-image.width > 0 ? #FFFFFF5C : #FFFFFF)
-                : (root.backdrop-image.width > 0 ? #12121562 : #121215);
+                : (root.backdrop-image.width > 0 ? #12121262 : #121212);
             border-width: 1.5px;
-            border-color: root.light-card ? #2C2C35 : #383844;
+            border-color: root.light-card ? #2D2D2D : #393939;
         }
     }
 
@@ -206,7 +206,7 @@ export component TourCard inherits Rectangle {
                 height: 24px;
                 border-radius: 7px;
                 background: x-touch.has-hover
-                    ? (root.light-card ? #12121514 : #FFFFFF1A)
+                    ? (root.light-card ? #12121214 : #FFFFFF1A)
                     : transparent;
                 accessible-role: button;
                 accessible-label: "Dismiss guide";
@@ -305,7 +305,7 @@ export component TourCard inherits Rectangle {
                 min-width: 72px;
                 border-radius: 15px;
                 background: root.light-card
-                    ? (next-touch.pressed ? #0C0C0E : next-touch.has-hover ? #25252D : #17171B)
+                    ? (next-touch.pressed ? #0C0C0C : next-touch.has-hover ? #262626 : #171717)
                     : (next-touch.pressed ? #D4D4D8 : next-touch.has-hover ? #ECEEF2 : #FFFFFF);
                 accessible-role: button;
                 accessible-label: root.step + 1 >= root.total-steps ? "Done" : "Next";
@@ -317,7 +317,7 @@ export component TourCard inherits Rectangle {
                         text: root.step + 1 >= root.total-steps ? "Done" : "Next";
                         font-size: Theme.font-size-sm;
                         font-weight: 600;
-                        color: root.light-card ? #F4F4F6 : #121215;
+                        color: root.light-card ? #F4F4F6 : #121212;
                         horizontal-alignment: center;
                         vertical-alignment: center;
                         accessible-role: none;

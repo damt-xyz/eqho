@@ -9,7 +9,7 @@ Eqho 0.9.0 is a **Rust 1.95 + Slint 1.19 (`renderer-software`) + `whisper.cpp 1.
 - **Key docs to read for 0.9.x work:**
   - [`docs/rust/PLAN.md`](../rust/PLAN.md) — Rust workspace architecture, measured budgets (~3.4 MB idle RAM, ~38 ms tray startup, ~13 MB installer, ~0.25–0.38 s RTX 3060 Vulkan), and parity checklist
   - [`docs/rust/RELEASE.md`](../rust/RELEASE.md) — building `Eqho.exe`, clean-PC `whisper.cpp` DLLs, Inno Setup installer, and **Microsoft Store MSIX packaging & Partner Center submission**
-  - [`docs/ai/BRAND_STYLE_GUIDE.md`](BRAND_STYLE_GUIDE.md) — mandatory UI visual rules (Deep Navy Blend `#1A489B` + `#58A6FF` accents, strict accent-only semantic rails/dots, 4× HiDPI SVG flags, Store compliance)
+  - [`docs/ai/BRAND_STYLE_GUIDE.md`](BRAND_STYLE_GUIDE.md): mandatory UI visual rules (neutral surfaces, one filled blue `#0078D4`, strict accent-only semantic rails/dots, 4× HiDPI SVG flags, Store compliance)
 - **Workspace crates (`rust/`):**
   - `rust/crates/damt-*` — shared `damt.xyz` kit (`damt-app`, `damt-build`, `damt-platform`, `damt-platform-win`, `damt-theme`, `damt-ui`)
   - `rust/apps/eqho/`: `eqho-core` (pure logic: settings, history, textproc, adaptive VAD, pillfx, modelpick/modelstore), `eqho-platform` + `eqho-platform-win` (WASAPI, COM volume, `WH_KEYBOARD_LL`, clipboard/injector, DXGI), `eqho-host` (`--model-host` child + WinHTTP GGML downloader), `eqho-engine` (coordinator), `eqho-overlay` (native Win32 layered pill, under-pill micro-bar, live text panel), `eqho-ui` (Slint 1.19 Dashboard & 5-page Onboarding), `eqho-app` (`Eqho.exe` binary + optional `--features store` 15-day trial licensing)

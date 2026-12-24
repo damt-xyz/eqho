@@ -109,14 +109,14 @@ export component DownloadButton inherits Rectangle {
             PhIcon {
                 glyph: Icons.download;
                 size: 13px;
-                icon-color: #17171B;
+                icon-color: #171717;
             }
         }
         Text {
             text: root.text;
             font-size: Theme.font-size-sm;
             font-weight: 600;
-            color: #17171B;
+            color: #171717;
             vertical-alignment: center;
             accessible-role: none;
         }
@@ -176,12 +176,12 @@ export component DesktopQualityTile inherits Rectangle {
     border-radius: 10px * Theme.scale;
     border-width: root.card.chosen ? 1.5px : 1px;
     border-color: root.card.chosen
-        ? (Theme.dark ? #85858F : #74747E)
+        ? Theme.selected-outline
         : tile-touch.has-hover ? Theme.border
         : Theme.border-subtle;
     background: tile-touch.has-hover
         ? Theme.surface-hover
-        : (Theme.dark ? #17171B : Theme.bg);
+        : (Theme.dark ? #171717 : Theme.bg);
     opacity: root.card.kind == "unavailable" ? 0.68 : 1.0;
 
     accessible-role: button;
@@ -331,7 +331,7 @@ export component ModelNoticeBubble inherits Rectangle {
 
     property <length> tip-w: 24px * Theme.scale;
     property <length> tip-h: 10px * Theme.scale;
-    property <color> bubble-bg: Theme.dark ? #26262E : Theme.surface-tertiary;
+    property <color> bubble-bg: Theme.dark ? #272727 : Theme.surface-tertiary;
 
     min-height: lay.preferred-height + root.tip-h;
 
@@ -502,7 +502,7 @@ export component ModelNoticeBubble inherits Rectangle {
                 width: parent.width * Math.clamp(root.notice.progress, 0.02, 1.0);
                 height: parent.height;
                 border-radius: parent.border-radius;
-                background: Theme.accent-line;
+                background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-bright 100%);
             }
         }
     }
@@ -705,7 +705,7 @@ export component DownloadedModelRow inherits VerticalLayout {
     // Expanded (i) details drawer: underlying upstream model credit + license + "More details" link
     if root.details-open && root.item.source_credit != "" : Rectangle {
         border-radius: 7px * Theme.scale;
-        background: Theme.dark ? #151519 : Theme.bg;
+        background: Theme.dark ? #151515 : Theme.bg;
         border-width: 1px;
         border-color: Theme.border-subtle;
         min-height: det-lay.preferred-height;
@@ -919,9 +919,9 @@ export component ModelsTab inherits Rectangle {
                             Rectangle {
                                 height: 32px * Theme.scale;
                                 border-radius: 16px * Theme.scale;
-                                background: Theme.dark ? #121215 : Theme.bg;
+                                background: Theme.nav-bg;
                                 border-width: 1px;
-                                border-color: Theme.border-subtle;
+                                border-color: Theme.nav-border;
 
                                 HorizontalLayout {
                                     padding: 2px * Theme.scale;
@@ -931,7 +931,7 @@ export component ModelsTab inherits Rectangle {
                                         horizontal-stretch: 1;
                                         border-radius: 14px * Theme.scale;
                                         background: opt.selected
-                                            ? Theme.accent
+                                            ? Theme.nav-selected
                                             : opt-touch.has-hover ? Theme.surface-hover
                                             : transparent;
 
@@ -943,8 +943,7 @@ export component ModelsTab inherits Rectangle {
                                             text: opt.label;
                                             font-size: Theme.font-size-sm;
                                             font-weight: opt.selected ? 600 : 500;
-                                            color: opt.selected ? #FFFFFF
-                                                : opt-touch.has-hover ? Theme.text
+                                            color: opt.selected || opt-touch.has-hover ? Theme.text
                                                 : Theme.text-muted;
                                             horizontal-alignment: center;
                                             vertical-alignment: center;

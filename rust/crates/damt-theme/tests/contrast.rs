@@ -4,8 +4,7 @@
 //! - `accent-line` thin strokes, focus rings, selected outlines, and progress leading edge on bg,
 //!   surface, and progress track (>= 3.0:1)
 //! - `on-accent` toggle knob on `accent` track (>= 3.0:1)
-//! - `accent` fill on bg and surface (>= 3.0:1 in light; >= 2.0:1 for dark Deep Navy Blend `#1A489B`
-//!   which pairs borderless deep navy fills with bright `#58A6FF` `accent-line` strokes).
+//! - `accent` fill on bg and surface (>= 3.0:1 in both modes).
 
 use damt_theme::{Rgba, Tokens};
 
@@ -66,7 +65,6 @@ fn accent_roles_meet_aa_in_both_themes() {
         let line = get(&t, "accent-line", dark);
         let label = get(&t, "on-accent", dark);
         let track = over(get(&t, "progress-track", dark), surface);
-        let fill_min = if dark { 2.0 } else { 3.0 };
         let checks = [
             ("on-accent on accent (rest)", label, fill, 4.5),
             (
@@ -81,8 +79,8 @@ fn accent_roles_meet_aa_in_both_themes() {
                 get(&t, "button-accent-pressed", dark),
                 4.5,
             ),
-            ("accent fill on bg", fill, bg, fill_min),
-            ("accent fill on surface", fill, surface, fill_min),
+            ("accent fill on bg", fill, bg, 3.0),
+            ("accent fill on surface", fill, surface, 3.0),
             ("accent-line on bg", line, bg, 3.0),
             ("accent-line on surface", line, surface, 3.0),
             ("accent-line on progress track", line, track, 3.0),
@@ -118,10 +116,10 @@ fn eqho_accent_is_brand_blue() {
         let c = get(&t, name, dark);
         format!("#{:02X}{:02X}{:02X}", c.r, c.g, c.b)
     };
-    assert_eq!(hex("accent", true), "#1A489B");
+    assert_eq!(hex("accent", true), "#0078D4");
     assert_eq!(hex("on-accent", true), "#FFFFFF");
     assert_eq!(hex("accent-line", true), "#58A6FF");
-    assert_eq!(hex("accent", false), "#0969DA");
+    assert_eq!(hex("accent", false), "#0078D4");
     assert_eq!(hex("on-accent", false), "#FFFFFF");
     assert_eq!(hex("accent-line", false), "#0969DA");
 }

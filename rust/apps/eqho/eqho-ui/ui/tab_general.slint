@@ -291,6 +291,7 @@ export component GeneralTab inherits Rectangle {
                             minimum: 50;
                             maximum: 200;
                             step: 10;
+                            default-value: 100;
                             edited(v) => { root.vad-sensitivity-changed(v); }
                         }
                     }
@@ -578,6 +579,7 @@ export component GeneralTab inherits Rectangle {
                     minimum: 50;
                     maximum: 200;
                     step: 10;
+                    default-value: 100;
                     edited(v) => { root.vad-sensitivity-changed(v); }
                 }
             }

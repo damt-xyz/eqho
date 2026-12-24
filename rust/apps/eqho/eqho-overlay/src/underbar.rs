@@ -100,9 +100,9 @@ impl Rgba {
 /// Resolved color palette for the under-pill bar and searchable language popup.
 ///
 /// Matches Eqho's brand tokens:
-/// - Dark: neutral `#151517` + `#2A2A30` hairline, Deep Navy Blend `#1A489B` filled primary,
+/// - Dark: neutral `#151515` + `#2A2A2A` hairline, `#0078D4` filled primary,
 ///   Bright Accent `#58A6FF` for thin accents, active pin icon, and selected language text.
-/// - Light: `#FFFFFF` + `#D4D6DC` hairline, Eqho Brand Blue `#0969DA` primary/accent.
+/// - Light: `#FFFFFF` + `#D4D6DC` hairline, `#0078D4` filled primary, `#0969DA` accent.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct UnderbarTheme {
     pub bar_bg: Rgba,
@@ -138,30 +138,30 @@ impl UnderbarTheme {
     pub const fn for_theme(dark: bool) -> Self {
         if dark {
             Self {
-                bar_bg: Rgba::new(0x16, 0x16, 0x1A, 228),
-                bar_border: Rgba::new(0x3E, 0x3E, 0x48, 225),
-                divider: Rgba::new(0x3A, 0x3A, 0x42, 210),
+                bar_bg: Rgba::new(0x16, 0x16, 0x16, 228),
+                bar_border: Rgba::new(0x3F, 0x3F, 0x3F, 225),
+                divider: Rgba::new(0x3B, 0x3B, 0x3B, 210),
                 text_primary: Rgba::rgb(0xF5, 0xF6, 0xF8),
-                text_muted: Rgba::rgb(0x98, 0x98, 0xA2),
-                hover_bg: Rgba::new(0x26, 0x26, 0x2D, 220),
-                chip_bg: Rgba::new(0x1E, 0x1E, 0x24, 240),
-                chip_hover_bg: Rgba::new(0x28, 0x28, 0x31, 245),
+                text_muted: Rgba::rgb(0x99, 0x99, 0x99),
+                hover_bg: Rgba::new(0x27, 0x27, 0x27, 220),
+                chip_bg: Rgba::new(0x1E, 0x1E, 0x1E, 240),
+                chip_hover_bg: Rgba::new(0x29, 0x29, 0x29, 245),
                 accent_text: Rgba::rgb(0x58, 0xA6, 0xFF),
-                pin_inactive: Rgba::rgb(0x8E, 0x8E, 0x98),
+                pin_inactive: Rgba::rgb(0x8F, 0x8F, 0x8F),
                 pin_active: Rgba::rgb(0x58, 0xA6, 0xFF),
-                done_bg: Rgba::rgb(0x1A, 0x48, 0x9B),
-                done_hover_bg: Rgba::rgb(0x22, 0x58, 0xB8),
+                done_bg: Rgba::rgb(0x00, 0x78, 0xD4),
+                done_hover_bg: Rgba::rgb(0x00, 0x6C, 0xBE),
                 done_fg: Rgba::rgb(0xFF, 0xFF, 0xFF),
-                popup_bg: Rgba::new(0x15, 0x15, 0x17, 244),
-                popup_border: Rgba::rgb(0x2A, 0x2A, 0x30),
-                search_bg: Rgba::rgb(0x1C, 0x1C, 0x21),
-                search_border: Rgba::rgb(0x2A, 0x2A, 0x30),
-                row_hover_bg: Rgba::rgb(0x22, 0x22, 0x29),
+                popup_bg: Rgba::new(0x15, 0x15, 0x15, 244),
+                popup_border: Rgba::rgb(0x2A, 0x2A, 0x2A),
+                search_bg: Rgba::rgb(0x1C, 0x1C, 0x1C),
+                search_border: Rgba::rgb(0x2A, 0x2A, 0x2A),
+                row_hover_bg: Rgba::rgb(0x23, 0x23, 0x23),
                 selected_row_bg: Rgba::new(0x58, 0xA6, 0xFF, 32),
                 selected_text: Rgba::rgb(0x79, 0xBA, 0xFF),
                 star_active: Rgba::rgb(0xFB, 0xBF, 0x24),
-                star_inactive: Rgba::new(0x98, 0x98, 0xA2, 165),
-                scrollbar_thumb: Rgba::new(0x6E, 0x6E, 0x78, 170),
+                star_inactive: Rgba::new(0x99, 0x99, 0x99, 165),
+                scrollbar_thumb: Rgba::new(0x6F, 0x6F, 0x6F, 170),
                 flag_rim: Rgba::new(0xFF, 0xFF, 0xFF, 38),
             }
         } else {
@@ -177,8 +177,8 @@ impl UnderbarTheme {
                 accent_text: Rgba::rgb(0x09, 0x69, 0xDA),
                 pin_inactive: Rgba::rgb(0x68, 0x6A, 0x74),
                 pin_active: Rgba::rgb(0x09, 0x69, 0xDA),
-                done_bg: Rgba::rgb(0x09, 0x69, 0xDA),
-                done_hover_bg: Rgba::rgb(0x05, 0x50, 0xAE),
+                done_bg: Rgba::rgb(0x00, 0x78, 0xD4),
+                done_hover_bg: Rgba::rgb(0x00, 0x6C, 0xBE),
                 done_fg: Rgba::rgb(0xFF, 0xFF, 0xFF),
                 popup_bg: Rgba::new(0xFF, 0xFF, 0xFF, 252),
                 popup_border: Rgba::rgb(0xC8, 0xCC, 0xD4),

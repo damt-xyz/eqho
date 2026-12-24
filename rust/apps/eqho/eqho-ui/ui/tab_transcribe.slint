@@ -75,7 +75,7 @@ component SmallIconAction inherits Rectangle {
 
 /// Covers the window while audio files are held over it.
 export component FileDropOverlay inherits Rectangle {
-    background: Theme.dark ? #0B0B0DF7 : #F4F5F7F7;
+    background: Theme.dark ? #0B0B0BF7 : #F4F5F7F7;
 
     Rectangle {
         x: 14px * Theme.scale;
@@ -84,7 +84,7 @@ export component FileDropOverlay inherits Rectangle {
         height: parent.height - 28px * Theme.scale;
         border-radius: 14px * Theme.scale;
         border-width: 1.5px;
-        border-color: Theme.dark ? #85858F : #74747E;
+        border-color: Theme.dark ? #888888 : #74747E;
 
         VerticalLayout {
             alignment: center;
@@ -246,8 +246,8 @@ export component TranscribeTab inherits Rectangle {
                                 border-radius: 10px * Theme.scale;
                                 background: root.transcribing-file
                                     ? Theme.accent-muted
-                                    : cta-touch.pressed ? Theme.accent.darker(0.10)
-                                    : cta-touch.has-hover ? Theme.accent.brighter(0.08)
+                                    : cta-touch.pressed ? Theme.button-accent-pressed
+                                    : cta-touch.has-hover ? Theme.button-accent-hover
                                     : Theme.accent;
                                 border-width: root.transcribing-file ? 1px : 0px;
                                 border-color: Theme.accent;
@@ -362,7 +362,7 @@ export component TranscribeTab inherits Rectangle {
                         if root.transcribing-file : Rectangle {
                             height: 4px * Theme.scale;
                             border-radius: 2px * Theme.scale;
-                            background: Theme.dark ? #FFFFFF18 : #2563EB20;
+                            background: Theme.progress-track;
                             clip: true;
 
                             property <float> t: Math.mod(animation-tick() / 1ms, 1400) / 1400.0;
@@ -372,7 +372,7 @@ export component TranscribeTab inherits Rectangle {
                                 height: parent.height;
                                 x: (parent.width + self.width) * parent.t - self.width;
                                 border-radius: parent.border-radius;
-                                background: Theme.accent;
+                                background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-bright 100%);
                             }
                         }
 

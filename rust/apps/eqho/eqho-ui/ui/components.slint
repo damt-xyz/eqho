@@ -695,7 +695,7 @@ export component ThemedTextEdit inherits Rectangle {
 // zero bitmap downscaling or pixelation at any zoom 100% to 200%).
 export component EqhoWordmark inherits Rectangle {
     // One color for all letters. Same as `logo.rs`.
-    property <color> ink: Theme.dark ? #029cff : #0062b1;
+    property <color> ink: Theme.logo;
 
     width: 62px * Theme.scale;
     height: 26.5px * Theme.scale;
@@ -1037,12 +1037,9 @@ export component TopBar inherits Rectangle {
 
                 height: self.pill-h + self.pad-outer * 2;
                 border-radius: self.height / 2;
-                background: Theme.surface;
+                background: Theme.nav-bg;
                 border-width: 1px;
-                border-color: Theme.dark ? Theme.border : Theme.border-subtle;
-                drop-shadow-blur: 14px;
-                drop-shadow-offset-y: 3px;
-                drop-shadow-color: Theme.dark ? #00000050 : #00000014;
+                border-color: Theme.nav-border;
 
                 HorizontalLayout {
                     padding: nav-bar.pad-outer;
@@ -1058,7 +1055,7 @@ export component TopBar inherits Rectangle {
                         width: pill-row.preferred-width;
                         height: nav-bar.pill-h;
                         border-radius: self.height / 2;
-                        background: pill.is-active ? Theme.accent
+                        background: pill.is-active ? Theme.nav-selected
                             : nav-touch.pressed ? Theme.button-outline-pressed
                             : nav-touch.has-hover ? Theme.surface-hover
                             : transparent;
@@ -1087,7 +1084,7 @@ export component TopBar inherits Rectangle {
                                         : nav-item.id == "transcribe" ? Icons.waveform
                                         : Icons.history;
                                     size: nav-bar.compact ? 12px : 14px;
-                                    icon-color: Theme.on-accent;
+                                    icon-color: Theme.text;
                                 }
                             }
 
@@ -1095,7 +1092,7 @@ export component TopBar inherits Rectangle {
                                 text: nav-item.label;
                                 font-size: nav-bar.compact ? 11px * Math.min(1.3, Theme.scale) : Theme.font-size-base;
                                 font-weight: pill.is-active ? 600 : 500;
-                                color: pill.is-active ? Theme.on-accent : (nav-touch.has-hover ? Theme.text : Theme.text-muted);
+                                color: pill.is-active || nav-touch.has-hover ? Theme.text : Theme.text-muted;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                                 accessible-role: none;
@@ -1285,7 +1282,7 @@ export component FlagDropdown inherits Rectangle {
     background: !root.enabled ? Theme.surface-tertiary
         : touch.pressed ? Theme.button-outline-pressed
         : touch.has-hover ? Theme.surface-hover
-        : Theme.dark ? #25252C : Theme.surface;
+        : Theme.dark ? #262626 : Theme.surface;
     opacity: root.enabled ? 1.0 : 0.45;
 
     accessible-role: combobox;
@@ -1562,7 +1559,7 @@ export component FlagDropdown inherits Rectangle {
                                             text: item.label;
                                             font-size: Theme.font-size-label;
                                             font-weight: i == root.current-index ? 700 : 400;
-                                            color: i == root.current-index ? Theme.accent-text : Theme.text;
+                                            color: Theme.text;
                                             vertical-alignment: center;
                                             overflow: elide;
                                             horizontal-stretch: 1;
@@ -1706,7 +1703,7 @@ component QualityDownloadGlyph inherits Rectangle {
     if !root.is-downloading : PhIcon {
         glyph: Icons.download;
         size: 13px;
-        icon-color: root.accented ? Theme.accent-text : (Theme.dark ? #7E7E8C : #8E95A2);
+        icon-color: root.accented ? Theme.accent-text : (Theme.dark ? #7F7F7F : #8E95A2);
     }
 }
 
@@ -1752,7 +1749,7 @@ export component QualityDropdown inherits Rectangle {
     background: !root.enabled ? Theme.surface-tertiary
         : touch.pressed ? Theme.button-outline-pressed
         : touch.has-hover ? Theme.surface-hover
-        : Theme.dark ? #25252C : Theme.surface;
+        : Theme.dark ? #262626 : Theme.surface;
     opacity: root.enabled ? 1.0 : 0.45;
 
     accessible-role: combobox;
@@ -1991,7 +1988,7 @@ export component QualityDropdown inherits Rectangle {
                         border-radius: 6px;
                         background: row.has-hover || i == root.hl
                             ? Theme.surface-hover
-                            : (i == root.current-index ? Theme.accent-muted : transparent);
+                            : (i == root.current-index ? Theme.nav-selected : transparent);
 
                         HorizontalLayout {
                             padding-left: 10px;
@@ -2008,7 +2005,7 @@ export component QualityDropdown inherits Rectangle {
                                     text: item.label;
                                     font-size: Theme.font-size-label;
                                     font-weight: i == root.current-index ? 600 : 400;
-                                    color: i == root.current-index ? Theme.accent-text : Theme.text;
+                                    color: Theme.text;
                                     vertical-alignment: center;
                                     horizontal-stretch: 0;
                                     accessible-role: none;

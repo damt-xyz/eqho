@@ -177,6 +177,7 @@ Date format: `YYYY-MM-DD`.
 
 ### Changed
 - **One-color logo:** The Eqho logo and the app icon now have one blue instead of two: the bright one in dark mode, the dark one in light mode.
+- **Calmer look, the same as on Android:** Neutral dark greys, a neutral tab bar, and blue only where it means "on" or "do this". Switches that are off are grey, sliders and progress bars share one gradient, and "Mic sensitivity" has a small "Reset" when it is not at its default.
 - **Tray icon:** The icon in the taskbar now uses the bright blue on a dark taskbar and the dark blue on a light one. It was the other way round.
 - **Faster dictation with small Whisper models:** `base`, `small` and `small.en` now process only as much audio as you spoke instead of a fixed 30 seconds. On an Intel UHD 620 laptop, English phrases with `small-q5` went from 6.9 s to 2.5 s (60 clips, word errors 6.7% to 7.1%), and `small.en` on the CPU from 14.0 s to 7.4 s (word errors unchanged). `medium.en`, `large` and `turbo` keep the full window because they lose accuracy without it.
 - **Filler words are found in every language:** "um", "ähm", "euh", "эм", "えーと" and similar sounds go in all 32 languages, not only in English. Each language has its own list, because a filler in one language is a word in another. The rules were checked against 4.9 million correct sentences.

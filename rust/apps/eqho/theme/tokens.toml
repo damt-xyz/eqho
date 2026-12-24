@@ -7,19 +7,19 @@
 
 [color.bg]
 light = "#F5F6F8"          # light gray canvas
-dark = "#121215"           # rich obsidian-charcoal canvas (unified with Settings modal)
+dark = "#121212"           # neutral, no violet in it (same as on Android)
 
 [color.surface]
 light = "#FFFFFF"          # white cards, sidebar
-dark = "#17171B"           # elevated cards, TopBar capsule, Settings modal pane
+dark = "#171717"           # cards, Settings modal pane
 
 [color.surface-tertiary]
 light = "#ECEDF0"          # inputs, nested surfaces
-dark = "#202026"           # nested cards (ModelCard, SettingsGroup), inputs
+dark = "#212121"           # nested cards (SettingsGroup), inputs
 
 [color.surface-hover]
 light = "#E2E4E8"
-dark = "#282830"
+dark = "#2A2A2A"
 
 [color.text]
 light = "#1A1C1F"          # primary text
@@ -27,15 +27,15 @@ dark = "#F5F6F8"
 
 [color.text-muted]
 light = "#4B4F58"          # secondary text (AA on Surface)
-dark = "#A1A1AA"
+dark = "#A3A3A3"
 
 [color.text-subtle]
 light = "#74747E"          # hints, disabled text
-dark = "#85858F"
+dark = "#888888"
 
 [color.accent]
-light = "#0969DA"          # Eqho light blue (5.19:1 with white on-accent, >3:1 on bg/surface)
-dark = "#1A489B"           # Eqho dark Deep Navy Blend (8.59:1 AAA with white on-accent; borderless fills)
+light = "#0078D4"          # filled blue for switches and main buttons (4.53:1 with white)
+dark = "#0078D4"           # the same blue in both modes
 
 [color.accent-line]
 light = "#0969DA"          # thin accent strokes, focus rings, selected outlines, progress bar tip
@@ -51,15 +51,15 @@ dark = "#79B8FF"
 
 [color.accent-muted]
 light = "#DBEAFE"
-dark = "#16283F"
+dark = "#132A40"
 
 [color.accent-selected]
 light = "#B3D1F5"
-dark = "#2258B8"
+dark = "#1F4E79"
 
 [color.on-accent]
-light = "#FFFFFF"          # white on deep light-mode blue
-dark = "#FFFFFF"           # crisp white on Deep Navy Blend (8.59:1 AAA)
+light = "#FFFFFF"          # white on the filled blue
+dark = "#FFFFFF"           # white on the filled blue
 
 [color.success]
 light = "#1A7F37"
@@ -89,11 +89,11 @@ dark = "#D29922"
 
 [color.border]
 light = "#D4D6DC"
-dark = "#303039"
+dark = "#313131"
 
 [color.border-subtle]
 light = "#E4E6EA"
-dark = "#26262E"
+dark = "#272727"
 
 [color.input-border]
 ref = "text-muted"
@@ -117,37 +117,63 @@ alpha = 0.12
 
 [color.overlay-bg]
 light = "#FFFFFF"
-dark = "#17171B"
+dark = "#171717"
 
 [color.overlay-fg]
 light = "#1A1C1F"
 dark = "#F5F6F8"
 
+# --- Tab bar, segmented choices and chosen cards (neutral, blue stays rare) -------------------
+
+[color.nav-bg]
+light = "#ECEDF0"
+dark = "#202020"
+
+[color.nav-border]
+light = "#D4D6DC"
+dark = "#3C3C3C"
+
+[color.nav-selected]
+light = "#FFFFFF"          # the open tab, the chosen segment
+dark = "#373737"
+
+[color.selected-outline]
+light = "#9CA1AD"          # around a chosen card
+dark = "#888888"
+
+# --- Logo, and the bright end of sliders and progress bars ------------------------------------
+
+[color.logo]
+light = "#0078D4"
+dark = "#3DB2FF"
+
+[color.accent-bright]
+light = "#3DB2FF"          # gradients run from accent to this in both modes
+dark = "#3DB2FF"
+
 # --- Accent ramp & button states (all AA-verified against on-accent) ------------------------
 
 [color.system-accent]
-light = "#0969DA"
-dark = "#1A489B"
+light = "#0078D4"
+dark = "#0078D4"
 
 [color.system-accent-light-1]
-light = "#218BFF"
-dark = "#2258B8"
+light = "#1A86D9"
+dark = "#1A86D9"
 
 [color.system-accent-dark-1]
-light = "#0550AE"
-dark = "#13377A"
+light = "#006CBE"
+dark = "#006CBE"
 
 [color.system-accent-dark-2]
-light = "#033D8B"
-dark = "#0E2A5E"
+light = "#005A9E"
+dark = "#005A9E"
 
 [color.button-accent-hover]
-light = { ref = "system-accent-dark-1" }
-dark = { ref = "system-accent-light-1" }
+ref = "system-accent-dark-1"
 
 [color.button-accent-pressed]
-light = { ref = "system-accent-dark-2" }
-dark = { ref = "system-accent-dark-1" }
+ref = "system-accent-dark-2"
 
 # --- Corner radii (px) ----------------------------------------------------------------------
 

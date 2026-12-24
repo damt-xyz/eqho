@@ -6,10 +6,15 @@
 
 ## 1. Visual Identity & Tone
 
-- **Aesthetic:** Calm, monochrome precision instrument (dark near-black `#0A0A0B` / `#151517` or crisp light `#F5F6F8` / `#FFFFFF`), subtle neutral hairline `1px` borders (`#2A2A30` dark / `#D4D6DC` light), generous whitespace, and a cohesive two-tier **Eqho Blue** system:
-  - **Dark mode:** **Deep Navy Blend (`#1A489B`)** with crisp white (`#FFFFFF`) text for borderless filled buttons, active nav pills, active tab segments, and ON toggles; **Bright Accent (`#58A6FF`)** (`accent-line` / `accent-text`) for `1px–2px` thin accent strokes, inset focus rings, focused inputs, selected card borders, off-toggle rings, links, and the right leading edge of download/progress gradients (`#1A489B → #58A6FF`). Hover changes color only — never font weight.
-  - **Light mode:** **Eqho Brand Blue (`#0969DA`)** with white (`#FFFFFF`) text.
-- **Logo colors (locked by the owner, 2026-12-24):** The wordmark and the icon have one color for all their parts: **`#029CFF` on dark** and **`#0062B1` on light**. Never two blues in one logo, no gradient, no other color. An icon file that is shown on every background (`eqho.ico`, `eqho.icns`) uses `#029CFF`. Vector files: `logo/eqho_wordmark_{dark,light}.svg` and `logo/eqho_icon_{dark,light}.svg`. The PNG, ICO and ICNS files come from `tools/make_icons.py`.
+- **Aesthetic:** Calm, neutral precision instrument with generous whitespace and `1px` hairlines. The same look on desktop and Android.
+- **Neutral surfaces (dark / light):** page `#121212` / `#F5F6F8`, card `#171717` / `#FFFFFF`, nested surface `#212121` / `#ECEDF0`, border `#313131` / `#D4D6DC`, quiet border `#272727` / `#E4E6EA`. Dark greys have the same red, green and blue: greys with more blue look purple on many screens.
+- **Blue is rare.** It means "on" or "do this":
+  - **Filled blue `#0078D4` in both modes** with white text: switches that are on, main buttons, check marks. Hover `#006CBE`, pressed `#005A9E`.
+  - **Accent `#58A6FF` / `#0969DA`** for thin things: status dot, links, small icons, focus rings, today's bar.
+  - **Sliders and progress bars** run from `#0078D4` to `#3DB2FF` in both modes. The slider knob is white.
+- **Choices are neutral, never blue:** the tab bar and segmented choices are `#202020` / `#ECEDF0` with a `#3C3C3C` / `#D4D6DC` border, the open one is `#373737` / `#FFFFFF`. A chosen card has a `#888888` / `#9CA1AD` outline. A switch that is off is grey.
+- Hover changes color only, never font weight.
+- **Logo colors:** The wordmark and the icon have one color for all their parts: **`#3DB2FF` on dark** and **`#0078D4` on light**. Never two blues in one logo, no gradient, no other color. An icon file that is shown on every background (`eqho.ico`, `eqho.icns`) uses `#3DB2FF`. The status dot beside it uses the accent color, not the logo color. Vector files: `logo/eqho_wordmark_{dark,light}.svg` and `logo/eqho_icon_{dark,light}.svg`. The PNG, ICO and ICNS files come from `tools/make_icons.py`.
 - **Copy tone:** Quiet, direct, never alarmist or nagging. State what happened and give one clear action.
 
 ---
@@ -33,7 +38,7 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 3. **Inline Field Hints** (e.g. English-only model warning, mic blocked message):
    - Plain `Theme.warning` / `Theme.error` text directly below the control—no colored background box around it.
 4. **Primary Brand Accent (`Theme.accent` blue):**
-   - Reserved for active navigation pills, primary action buttons (`ButtonKind.accent`), toggles, slider tracks, selected checkmarks, selected favorite stars, the ring of the interactive guide, and interactive links.
+   - Reserved for primary action buttons (`ButtonKind.accent`), toggles that are on, slider tracks, selected checkmarks, selected favorite stars, the ring of the interactive guide, and interactive links. Tabs and segmented choices are neutral.
 5. **Model cards (Language):**
    - Neutral in every state: gray border, a brighter neutral border when selected, and a small blue check only on the model in use. No blue fills or blue titles.
    - **Download** is a neutral button: white on dark, light gray on light.
