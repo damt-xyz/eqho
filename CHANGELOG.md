@@ -19,6 +19,8 @@
 - The free version card is lower, with the minutes right under the title.
 - The unlock card shows long prices in full.
 - The app shows the real thin logo at the top, and logo and app icon have one lighter blue instead of two.
+- Pause length and Mic sensitivity have a Reset, shown only when they differ from the default.
+- Dark mode is a neutral dark without the purple tint. Switches and main buttons have one blue in both modes, and choices like Tap or Hold are neutral.
 - Download bars and sliders run from the light to the dark logo blue in both modes. On light they had no gradient before.
 - Pressing a filter in History now shows only inside the button.
 - A tap beside a text field now leaves it and closes the keyboard.

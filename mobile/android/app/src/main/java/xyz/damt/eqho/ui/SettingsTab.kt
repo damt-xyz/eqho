@@ -805,6 +805,15 @@ private fun DictationSection(
     val idleOptions = listOf(1, 3, 5, 15, 30)
     val pauseMs = settings.effectiveVadSilenceTimeoutMs
     val sensitivity = settings.vadSensitivity.coerceIn(0.5f, 2.0f)
+    val defaults = remember { EqhoSettings() }
+    val resetPause = {
+        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+        onUpdateSettings { it.copy(vadSilenceTimeoutMs = defaults.vadSilenceTimeoutMs) }
+    }
+    val resetSensitivity = {
+        EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+        onUpdateSettings { it.copy(vadSensitivity = defaults.vadSensitivity) }
+    }
     var showIdleSelect by remember { mutableStateOf(false) }
 
     SettingsSectionLabel("How it listens")
@@ -865,7 +874,8 @@ private fun DictationSection(
             valueText = formatSliderSeconds(pauseMs / 1000f),
             endStart = "Quick",
             endEnd = "Patient",
-            steps = 19
+            steps = 19,
+            onReset = resetPause.takeIf { formatSliderSeconds(pauseMs / 1000f) != formatSliderSeconds(defaults.vadSilenceTimeoutMs / 1000f) }
         )
         SettingsRowDivider()
         EqhoSliderRow(
@@ -879,7 +889,8 @@ private fun DictationSection(
             valueText = formatSliderPercent(micSensitivityPercent(sensitivity)),
             endStart = "Low",
             endEnd = "High",
-            steps = 14
+            steps = 14,
+            onReset = resetSensitivity.takeIf { micSensitivityPercent(sensitivity) != micSensitivityPercent(defaults.vadSensitivity) }
         )
     }
 

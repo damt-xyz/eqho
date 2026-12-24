@@ -538,7 +538,7 @@ internal fun EqhoCapsuleTabBar(
                         .weight(1f)
                         .fillMaxHeight()
                         .clip(innerShape)
-                        .background(if (selected) colors.accentFill else Color.Transparent)
+                        .background(if (selected) colors.navSelected else Color.Transparent)
                         .clickable {
                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                             onSelected(idx)
@@ -548,7 +548,7 @@ internal fun EqhoCapsuleTabBar(
                 ) {
                     Text(
                         text = label,
-                        color = if (selected) Color.White else colors.textMuted,
+                        color = if (selected) colors.text else colors.textMuted,
                         fontSize = 13.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1
@@ -592,7 +592,7 @@ internal fun EqhoSegmentedTrack(
                     .weight(1f)
                     .height(40.dp)
                     .clip(itemShape)
-                    .background(if (selected) colors.accentFill else Color.Transparent)
+                    .background(if (selected) colors.navSelected else Color.Transparent)
                     .clickable {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                         onSelected(idx)
@@ -602,7 +602,7 @@ internal fun EqhoSegmentedTrack(
             ) {
                 Text(
                     text = label,
-                    color = if (selected) Color.White else colors.textMuted,
+                    color = if (selected) colors.text else colors.textMuted,
                     fontSize = 13.sp,
                     fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
                     maxLines = 1

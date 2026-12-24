@@ -6,7 +6,7 @@ of font size). The Android code lives in `mobile/android/app/src/main/java/xyz/d
 
 ## Hard rules for every screen
 - **Base:** keep the current app look (dark theme first, light theme must also work). Only change what this spec says.
-- **No green, no yellow, anywhere.** Blue family (`accentFill` 0xFF1A489B, `accentLine` 0xFF58A6FF), greys, and red (`error`) only for real problems.
+- **No green, no yellow, anywhere.** Blue family (`accentFill` 0xFF0078D4 in both modes, `accentLine` 0xFF58A6FF on dark and 0xFF0969DA on light; navy 0xFF1A489B is gone since 2026-12-24), greys, and red (`error`) only for real problems.
 - **No full-width big blue buttons.** Buttons are compact (34 dp high, 30 dp small), radius 10. Exceptions: the two equal-width buttons in the bottom sheet / onboarding bar (44 dp high, equal width, 10 dp gap).
 - **Icons are Phosphor** (`res/font/phosphor.ttf`). The glyphs are in `ui/EqhoIcons.kt` (`PhosphorGlyph`). The font also supports
   ligatures, so an icon can be drawn by its name (for example `Text("palette", fontFamily = Phosphor)`); test it on a real device. Add new
@@ -47,7 +47,7 @@ Layout: wordmark `eqho` (30 sp light, accentLine) + **status dot** (10 dp) right
 - Motion (only when not reduce-motion): idle is completely still. One slow slide of the line colors when status becomes READY after launch/setup and when a dictation ends. LISTENING/WORKING may move. Never loop while idle.
 
 ## 2. Bottom navigation (floating pill, as today)
-Tabs: **Dictate** (microphone), **Models** (stack), **Audio** (waveform), **History** (clock-counter-clockwise). The selected tab is a neutral `navSelected` pill (`#34373F` on dark, white on light; no blue since 2026-12-24) with icon + label; the others show label only. The old name "General" is replaced by "Dictate" everywhere (code, strings, analytics keys stay as they are).
+Tabs: **Dictate** (microphone), **Models** (stack), **Audio** (waveform), **History** (clock-counter-clockwise). The selected tab is a neutral `navSelected` pill (`#373737` on dark, white on light; no blue since 2026-12-24) with icon + label; the others show label only. The old name "General" is replaced by "Dictate" everywhere (code, strings, analytics keys stay as they are).
 
 ## 3. Dictate tab (was General)
 Order, top to bottom:
