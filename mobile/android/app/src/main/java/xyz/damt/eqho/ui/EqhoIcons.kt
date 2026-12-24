@@ -695,9 +695,9 @@ internal fun EqhoIconTile(glyph: String, tint: Color, modifier: Modifier = Modif
     }
 }
 
-/** Filled, but without blue: white on dark, light grey on light. For the one action of a card. */
+/** Filled, but without blue: white on dark, light grey on light. For the one action of a card. [grey] looks done. */
 @Composable
-internal fun EqhoNeutralButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun EqhoNeutralButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, grey: Boolean = false) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
@@ -710,8 +710,8 @@ internal fun EqhoNeutralButton(text: String, onClick: () -> Unit, modifier: Modi
         shape = RoundedCornerShape(8.dp),
         contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = if (colors.isDark) Color(0xFFE9EAEE) else Color(0xFFD8DCE3),
-            contentColor = Color(0xFF17171B)
+            containerColor = if (grey) colors.surfaceTertiary else if (colors.isDark) Color(0xFFE9EAEE) else Color(0xFFD8DCE3),
+            contentColor = if (grey) colors.textSubtle else Color(0xFF17171B)
         )
     ) {
         Text(text = text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)

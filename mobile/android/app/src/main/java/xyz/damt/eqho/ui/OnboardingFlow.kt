@@ -100,6 +100,7 @@ import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.overlay.EqhoOverlayService
+import xyz.damt.eqho.theme.EqhoBlueGradient
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.onboarding.FloatingButtonDemo
@@ -292,9 +293,7 @@ fun OnboardingFlow(
                         modifier = Modifier
                             .fillMaxWidth(animatedFraction)
                             .fillMaxHeight()
-                            .background(
-                                Brush.horizontalGradient(listOf(colors.accentFill, colors.accentLine))
-                            )
+                            .background(EqhoBlueGradient)
                     )
                 }
                 if (currentPage != OnboardingPage.MODEL) {

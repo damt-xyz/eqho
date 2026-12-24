@@ -373,13 +373,13 @@ internal fun LanguageDropdownMenu(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 46.dp)
+                    .heightIn(min = 40.dp)
                     .background(if (autoSelected) colors.surfaceTertiary.copy(alpha = 0.6f) else Color.Transparent)
                     .clickable(role = Role.Button) {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                         onSelectAutoDetect()
                     }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
@@ -411,17 +411,17 @@ internal fun LanguageDropdownMenu(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(min = 46.dp)
+                    .heightIn(min = 40.dp)
                     .background(if (isSelected) colors.surfaceTertiary.copy(alpha = 0.6f) else Color.Transparent)
                     .clickable(enabled = row.canRun, role = Role.Button) {
                         onSelectLanguage(row.code)
                     }
-                    .padding(start = 12.dp, end = 4.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 Column(
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(1f).padding(vertical = 4.dp),
                     verticalArrangement = Arrangement.spacedBy(1.dp)
                 ) {
                     Text(
@@ -459,7 +459,7 @@ internal fun LanguageDropdownMenu(
                 }
                 Box(
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(40.dp)
                         .clip(CircleShape)
                         .clickable(role = Role.Button) {
                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)

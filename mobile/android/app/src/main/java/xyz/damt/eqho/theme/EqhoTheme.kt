@@ -168,6 +168,9 @@ val LightEqhoColors = EqhoColors(
     info = Color(0xFF0969DA)
 )
 
+/** The one gradient of the app, for progress bars and sliders: from the light logo blue to the dark one, in both modes. */
+val EqhoBlueGradient = Brush.horizontalGradient(listOf(LightEqhoColors.logo, DarkEqhoColors.logo))
+
 val LocalEqhoColors = staticCompositionLocalOf { DarkEqhoColors }
 
 enum class EqhoSeverity {
@@ -499,11 +502,7 @@ fun EqhoGradientSlider(
                             modifier = Modifier
                                 .fillMaxWidth(fraction)
                                 .fillMaxHeight()
-                                .background(
-                                    Brush.horizontalGradient(
-                                        listOf(colors.accentFill, colors.accentLine)
-                                    )
-                                )
+                                .background(EqhoBlueGradient)
                         )
                     }
                 }
