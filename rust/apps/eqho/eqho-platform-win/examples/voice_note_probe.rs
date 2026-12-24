@@ -52,20 +52,20 @@ fn main() {
     };
     let mut notes = Vec::new();
     for _ in 0..12 {
-        notes = finder.find(chat, Vec::new()).unwrap_or_default();
+        notes = finder.find(chat, Vec::new(), true).unwrap_or_default();
         if !notes.is_empty() {
             break;
         }
         std::thread::sleep(Duration::from_millis(500));
     }
     let started = Instant::now();
-    let _ = finder.find(chat, Vec::new());
+    let _ = finder.find(chat, Vec::new(), true);
     println!("{} voice notes visible, one search takes {:?}", notes.len(), started.elapsed());
     let mut area = RECT::default();
     // SAFETY: `chat` is a window and `area` is valid for the call.
     let _ = unsafe { GetWindowRect(chat, &mut area) };
     for n in &notes {
-        println!("  at {:?} in window {area:?}", n.play_button);
+        println!("  at {:?}, message {:?}, row {:?}, in view {}, covered {}, window {area:?}", n.play_button, n.bubble, n.row, n.is_in_view(), finder.is_covered(n));
     }
     let [note] = notes.as_slice() else {
         return println!("not exactly one, nothing pressed");
@@ -117,7 +117,7 @@ fn main() {
         {
             println!("turned down after {:?}: {:?}", start.elapsed(), hush.volumes());
         }
-        let idle = finder.find(chat, Vec::new()).is_ok_and(|n| !n.is_empty());
+        let idle = finder.find(chat, Vec::new(), true).is_ok_and(|n| !n.is_empty());
         if playing && idle {
             break;
         }
