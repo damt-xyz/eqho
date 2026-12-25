@@ -10,7 +10,7 @@ use eqho_core::modelpick::{
     speech_model_language_warning, speech_model_suitability_warning,
 };
 use eqho_core::modelstore::{
-    MODELS, ModelEngine, PARAKEET_V3_LANGUAGES, is_parakeet_v3_language, model_info,
+    COHERE_KEY, MODELS, ModelEngine, PARAKEET_V3_LANGUAGES, is_parakeet_v3_language, model_info,
 };
 use eqho_core::tinypacks::tiny_pack;
 use eqho_core::settings::{
@@ -35,7 +35,7 @@ const THEME_MODES: [&str; 3] = ["light", "dark", "system"];
 pub const QUALITY_TIERS_EN: [(&str, &str, &str); 3] = [
     ("small.en-q5", "Compact", "181 MB · smallest English download for 2 GB GPUs"),
     ("large-v3-turbo-q5", "Balanced", "547 MB · fast everyday GPU dictation"),
-    ("parakeet-tdt-v2", "Best", "631 MB · top English accuracy"),
+    (COHERE_KEY, "Best", "1.5 GB · for graphics cards with 4 GB or more"),
 ];
 
 /// Ordered plain-English Quality mapping for English (`en`) on CPU-only PCs/engines.
@@ -169,7 +169,7 @@ pub fn model_quality_tier_for_hardware(model_key: &str, use_gpu: bool) -> &'stat
         "parakeet-110m-en" | "moonshine-base.en" => "Fast",
         "large-v3-turbo-q5" | "large-v3-turbo" => "Balanced",
         "medium.en" | "large-v3" | "parakeet-tdt-v2" | "canary-1b-v2"
-        | "cohere-transcribe-2.0-nano" | "kb-whisper-large-sv-q5" | "nb-whisper-large-no-q5"
+        | "cohere-transcribe-2.0-nano" | COHERE_KEY | "kb-whisper-large-sv-q5" | "nb-whisper-large-no-q5"
         | "buzzasr-macedonian-q5" | "cminja-serbian-q5" => "Best",
         "arabic-fastconformer" | "indicconformer-hi" | "reazonspeech-ja" => "Fast",
         _ if tiny_pack(model_key).is_some() => "Compact",
@@ -206,6 +206,7 @@ pub fn model_tagline(model_key: &str) -> &'static str {
         "small-q5" => "Compact 181 MB multilingual fallback · runs across curated languages",
         "canary-1b-v2" => "High-accuracy CPU European dictation (cs, hr, ro, sv, da, sl)",
         "cohere-transcribe-2.0-nano" => "Top accuracy & speed for Arabic, Greek, Japanese, Korean, and Vietnamese",
+        COHERE_KEY => "14 languages on a graphics card with 4 GB or more",
         "kb-whisper-large-sv-q5" => "National Library of Sweden specialist Swedish dictation (5.6% WER)",
         "nb-whisper-large-no-q5" => "National Library of Norway specialist Norwegian dictation (6.4% WER)",
         "buzzasr-macedonian-q5" => "Dedicated high-accuracy Macedonian dictation (6.5% WER)",
@@ -270,6 +271,10 @@ pub fn model_hardware_meta(model_key: &str) -> (bool, &'static str) {
         "cohere-transcribe-2.0-nano" => (
             false,
             "CPU model (Cohere Transcribe 2.0 Nano INT8 ONNX): fast ~0.10 RTF Arabic, Greek, Japanese, Korean & Vietnamese (912 MB)",
+        ),
+        COHERE_KEY => (
+            true,
+            "GPU model (Cohere Transcribe 2.0 Q5): 14 languages (1.6 GB)",
         ),
         "kb-whisper-large-sv-q5" => (
             true,
@@ -726,6 +731,7 @@ pub fn model_source_label(model_key: &str) -> &str {
         "small.en-q5" => "OpenAI Whisper Small English (5-bit quantized · whisper.cpp)",
         "canary-1b-v2" => "NVIDIA Canary-1B-v2 (INT8 ONNX · sherpa-onnx)",
         "cohere-transcribe-2.0-nano" => "Cohere Transcribe 2.0 Nano (INT8 ONNX · sherpa-onnx)",
+        COHERE_KEY => "Cohere Transcribe 2.0 (5-bit quantized · transcribe.cpp)",
         "kb-whisper-large-sv-q5" => "KBLab Whisper Large Swedish (5-bit quantized · whisper.cpp)",
         "nb-whisper-large-no-q5" => "NbAiLab Whisper Large Norwegian (5-bit quantized · whisper.cpp)",
         "buzzasr-macedonian-q5" => "BuzzASR Macedonian Whisper Large (5-bit quantized · whisper.cpp)",
@@ -1733,7 +1739,7 @@ pub fn build_onboarding_model_options_for_specs(
                 size_label: model_size_label(info.size_mb).into(),
                 tagline: match (opt.quality, opt.description) {
                     (crate::language_tab::DictationQuality::High, about) => {
-                        let on_card = use_gpu && info.engine == ModelEngine::WhisperCpp;
+                        let on_card = use_gpu && matches!(info.engine, ModelEngine::WhisperCpp | ModelEngine::TranscribeCpp);
                         match (about, on_card) {
                             ("Most accurate", true) => "Most accurate. Uses your graphics card.",
                             ("Most accurate", false) => "Most accurate, but a little slower.",
@@ -2362,7 +2368,7 @@ mod tests {
                 "en",
                 Some("parakeet-tdt-v2"),
                 "large-v3-turbo-q5",
-                "parakeet-tdt-v2",
+                COHERE_KEY,
             ),
             // 6 GB RTX 3060 Laptop reports ~5968 MiB dedicated VRAM and must still get GpuHigh recs.
             (
@@ -2376,7 +2382,7 @@ mod tests {
                 "en",
                 Some("parakeet-tdt-v2"),
                 "large-v3-turbo-q5",
-                "parakeet-tdt-v2",
+                COHERE_KEY,
             ),
             (
                 HardwareSpecs {
@@ -2389,7 +2395,7 @@ mod tests {
                 "en",
                 Some("parakeet-tdt-v2"),
                 "large-v3-turbo-q5",
-                "parakeet-tdt-v2",
+                COHERE_KEY,
             ),
             (
                 HardwareSpecs {
@@ -2432,8 +2438,8 @@ mod tests {
                 lang,
             );
             let (gpu_cards, cpu_cards) = split_model_cards(cards);
-            assert_eq!(gpu_cards.len(), 8);
-            assert_eq!(cpu_cards.len(), MODELS.len() - 8);
+            assert_eq!(gpu_cards.len(), 9);
+            assert_eq!(cpu_cards.len(), MODELS.len() - 9);
             let all_cards: Vec<_> = gpu_cards.iter().chain(cpu_cards.iter()).collect();
             let rec_en: Vec<_> = all_cards
                 .iter()
@@ -2536,7 +2542,7 @@ mod tests {
         };
         assert_eq!(quality_tier_model_key("en", 0), "small.en-q5");
         assert_eq!(quality_tier_model_key("en", 1), "large-v3-turbo-q5");
-        assert_eq!(quality_tier_model_key("en", 2), "parakeet-tdt-v2");
+        assert_eq!(quality_tier_model_key("en", 2), COHERE_KEY);
         // Multilingual GPU maps Compact -> Small Q5, Balanced -> Turbo Q5, Best -> Large v3
         assert_eq!(quality_tier_model_key_for_hardware("bg", 0, true), "small-q5");
         assert_eq!(quality_tier_model_key_for_hardware("bg", 1, true), "large-v3-turbo-q5");
@@ -2724,7 +2730,7 @@ mod tests {
         assert_eq!(match_ar.len(), MODELS.len() - 6);
         assert!(match_ar.iter().all(|c| !c.is_english_only && c.key != "parakeet-tdt-v3"));
 
-        // Compatible only on GPU + Arabic: the 6 verified Arabic models (3 Whisper GPU, Cohere Nano, Arabic FastConformer, TinyASR)
+        // Compatible only on GPU + Arabic: the 7 Arabic models (3 Whisper GPU, Cohere, Cohere Nano, Arabic FastConformer, TinyASR)
         let compat_ar = filter_speech_model_cards(
             cards.clone(),
             SpeechModelFilter {
@@ -2733,7 +2739,7 @@ mod tests {
             },
             "ar",
         );
-        assert_eq!(compat_ar.len(), 6);
+        assert_eq!(compat_ar.len(), 7);
 
         // Multi-check Quality (Balanced + Compact) + Downloaded only -> leaves the two cached models
         let multi = filter_speech_model_cards(
@@ -2857,13 +2863,13 @@ mod tests {
 
         // Audio Quality dropdown uses the public names (no raw model names).
         let en_opts =
-            build_transcribe_model_options_for_language("en", true, &["parakeet-tdt-v2"]);
+            build_transcribe_model_options_for_language("en", true, &[COHERE_KEY]);
         assert_eq!(en_opts, vec!["Light (Download)", "High quality"]);
         assert_eq!(
             transcribe_model_key_for_language("en", true, 0),
             "parakeet-110m-en"
         );
-        assert_eq!(transcribe_model_key_for_language("en", true, 1), "parakeet-tdt-v2");
+        assert_eq!(transcribe_model_key_for_language("en", true, 1), COHERE_KEY);
 
         let mk_opts = build_transcribe_model_options_for_language("mk", true, &[]);
         assert_eq!(mk_opts, vec!["Light (Download)", "High quality (Download)"]);

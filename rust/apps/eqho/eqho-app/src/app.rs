@@ -1385,6 +1385,15 @@ impl AppController {
                     threads,
                 ),
             ),
+            ModelEngine::TranscribeCpp => (
+                "transcribe.cpp 0.6.0".to_owned(),
+                format_active_driver_display(
+                    &backend,
+                    self.hw_class,
+                    self.gpu_name.as_deref(),
+                    threads,
+                ),
+            ),
             ModelEngine::TinyAsr => ("TinyASR (CPU)".to_owned(), format!("CPU ({threads} threads)")),
             _ => (
                 "sherpa-onnx 2.0.5-dev (ONNX CPU)".to_owned(),
@@ -5966,6 +5975,7 @@ pub fn run_desktop_app(
     let damt_platform = Arc::new(build_damt_platform(is_isolated, &error_log));
     let (hw_specs, gpu_name) = detect_hardware_specs(platform.as_ref());
     let hw_class = hw_specs.hardware_class();
+    eqho_ui::set_graphics_card(hw_specs);
     if is_first_run {
         settings.apply_first_run_hardware_defaults(hw_specs);
     } else {

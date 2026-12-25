@@ -9,6 +9,7 @@
 param(
     [string]$DllDir = "",
     [string]$OnnxDllDir = "",
+    [string]$TranscribeDllDir = "",
     [switch]$DevIsolated,
     [switch]$SkipBuild
 )
@@ -67,6 +68,16 @@ if ($OnnxDllDir -ne "") {
             throw "Required sherpa-onnx runtime library missing from ${OnnxBundleDir}: $requiredOnnx"
         }
     }
+}
+
+if ($TranscribeDllDir -ne "") {
+    # The last three are Microsoft's C++ runtime: a fresh Windows does not have it.
+    foreach ($requiredDll in @("transcribe.dll", "ggml-vulkan.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
+        if (-not (Test-Path (Join-Path $TranscribeDllDir $requiredDll))) { throw "$requiredDll is missing in -TranscribeDllDir: $TranscribeDllDir" }
+    }
+    $TranscribeBundleDir = Join-Path $BundleDir "transcribe"
+    New-Item -ItemType Directory -Force -Path $TranscribeBundleDir | Out-Null
+    Copy-Item -Force (Join-Path $TranscribeDllDir "*.dll") $TranscribeBundleDir
 }
 
 Write-Host "Running Eqho.exe --smoke gate..." -ForegroundColor Cyan

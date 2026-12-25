@@ -13,6 +13,7 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CARGO_TOML="$ROOT/rust/Cargo.toml"
 LIB_DIR=""
 ONNX_LIB_DIR=""
+TRANSCRIBE_LIB_DIR=""
 OUT_DIR="$ROOT/dist"
 RUST_TARGET=""
 SKIP_BUILD=0
@@ -21,6 +22,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --lib-dir) LIB_DIR="$2"; shift 2 ;;
     --onnx-lib-dir) ONNX_LIB_DIR="$2"; shift 2 ;;
+    --transcribe-lib-dir) TRANSCRIBE_LIB_DIR="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --target) RUST_TARGET="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
@@ -78,6 +80,16 @@ if [[ -n "$ONNX_LIB_DIR" && -d "$ONNX_LIB_DIR" ]]; then
   mkdir -p "$APP_BUNDLE/Contents/Frameworks/onnx"
   find "$ONNX_LIB_DIR" -maxdepth 2 -name '*.dylib' -exec cp -a {} "$APP_BUNDLE/Contents/Frameworks/onnx/" \;
   echo "[ok] Bundled sherpa-onnx libraries into Frameworks/onnx/"
+fi
+
+if [[ -n "$TRANSCRIBE_LIB_DIR" ]]; then
+  if [[ ! -f "$TRANSCRIBE_LIB_DIR/libtranscribe.dylib" ]]; then
+    echo "error: libtranscribe.dylib is missing in --transcribe-lib-dir: $TRANSCRIBE_LIB_DIR" >&2
+    exit 1
+  fi
+  mkdir -p "$APP_BUNDLE/Contents/Frameworks/transcribe"
+  cp -a "$TRANSCRIBE_LIB_DIR"/. "$APP_BUNDLE/Contents/Frameworks/transcribe/"
+  echo "[ok] Bundled transcribe.cpp libraries into Frameworks/transcribe/"
 fi
 
 # Add @executable_path/../Frameworks rpath if not already present.

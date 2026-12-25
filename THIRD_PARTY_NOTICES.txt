@@ -57,6 +57,12 @@ following third-party components:
      Original model by Cohere Labs
      (https://huggingface.co/CohereLabs/cohere-transcribe-03-2026)
      License: Apache License 2.0
+   - Cohere Transcribe 2.0 (Q5 GGUF)
+     Original model by Cohere Labs
+     (https://huggingface.co/CohereLabs/cohere-transcribe-2.0), converted by the
+     transcribe.cpp project
+     (https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf)
+     License: Apache License 2.0
    - KBLab Whisper Large Swedish (Q5 GGML)
      National Library of Sweden (KBLab)
      (https://huggingface.co/KBLab/kb-whisper-large)
@@ -90,7 +96,8 @@ following third-party components:
      (https://github.com/dkaraush/tinyasr,
      https://huggingface.co/TelegramMessenger/TinyASR)
      License: GNU General Public License v3.0 or later
-   - Silero VAD (speech detector, comes with every TinyASR language pack)
+   - Silero VAD (speech detector, comes with Cohere Transcribe 2.0 and with every
+     TinyASR language pack)
      Copyright (c) Silero Team
      (https://github.com/snakers4/silero-vad)
      License: MIT License
@@ -200,6 +207,21 @@ Full transitive dependency versions are locked in rust/Cargo.lock.
      comes with the Silero VAD speech detector (MIT License, https://github.com/snakers4/silero-vad).
    - Every downloaded file is verified against a pinned SHA-256 before use.
    - Attribution is shown in-app next to each language pack.
+
+13. transcribe.cpp (v0.6.0, runs Cohere Transcribe 2.0 on the graphics card, desktop only)
+   - License: MIT License
+   - Copyright (c) 2026 The transcribe.cpp authors
+   - Source: https://github.com/handy-computer/transcribe.cpp
+   - Bundled runtime libraries (isolated in transcribe/): transcribe, ggml, ggml-base,
+     ggml-cpu, ggml-vulkan (ggml-metal on Macs), unchanged from the project's release
+   - They contain:
+     ggml, MIT License, Copyright (c) 2023-2026 The ggml authors
+     Silero VAD, MIT License, Copyright (c) 2020-present Silero Team
+     miniz, MIT License, Copyright 2013-2014 RAD Game Tools and Valve Software,
+     Copyright 2010-2014 Rich Geldreich and Tenacious Software LLC
+   - Windows only: the Microsoft Visual C++ runtime (msvcp140.dll, vcruntime140.dll,
+     vcruntime140_1.dll), Copyright (c) Microsoft Corporation, redistributed under the
+     Visual Studio license terms
 
 FrequencyWords by Hermit Dave (2018 lists based on OpenSubtitles).
 https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018

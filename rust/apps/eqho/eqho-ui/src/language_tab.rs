@@ -4,9 +4,12 @@
 //! contextual NoticeBox, and grouped archive-style `Downloaded` list).
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use eqho_core::modelpick::{HardwareSpecs, HardwareTier};
-use eqho_core::modelstore::{MODELS, is_parakeet_v3_language, model_info};
+use eqho_core::modelstore::{
+    COHERE_KEY, MODELS, is_cohere_language, is_parakeet_v3_language, model_info,
+};
 use eqho_core::script::{resolve_script_for_language, script_options_for_language};
 use eqho_core::tinypacks::tiny_pack_for_language;
 use eqho_core::settings::{LANGUAGE_TIERS, Settings, language_own_name, supported_language_name};
@@ -132,6 +135,33 @@ pub fn quality_options_for_language_and_hardware(
     lang: &str,
     use_gpu: bool,
 ) -> Vec<DesktopQualityOption> {
+    options_for_card(lang, use_gpu, SMALL_GRAPHICS_CARD.load(Ordering::Relaxed))
+}
+
+/// Whether this PC's graphics card is too small for the big Cohere model. Set once at the start of the
+/// app, because a graphics card does not change while it runs.
+static SMALL_GRAPHICS_CARD: AtomicBool = AtomicBool::new(false);
+
+/// Tell the Language tab about the graphics card of this PC.
+pub fn set_graphics_card(specs: HardwareSpecs) {
+    SMALL_GRAPHICS_CARD.store(specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB, Ordering::Relaxed);
+}
+
+fn options_for_card(lang: &str, use_gpu: bool, small_card: bool) -> Vec<DesktopQualityOption> {
+    let mut options = options_without_cohere(lang, use_gpu);
+    // With a graphics card, High quality is the big Cohere model in its 14 languages. Light stays. A
+    // small card keeps the models that fit.
+    if use_gpu
+        && !small_card
+        && is_cohere_language(lang)
+        && let Some(high) = options.iter_mut().find(|o| o.quality == DictationQuality::High)
+    {
+        *high = option(COHERE_KEY, DictationQuality::High, "For your graphics card");
+    }
+    options
+}
+
+fn options_without_cohere(lang: &str, use_gpu: bool) -> Vec<DesktopQualityOption> {
     let code = lang.trim().to_ascii_lowercase();
     let specs: &[(&str, DictationQuality, &str)] = match code.as_str() {
         // The same with and without a graphics card: v2 made fewer mistakes than medium.en in all our
@@ -533,7 +563,7 @@ fn speech_hardware_constraint(
                 None
             }
         }
-        "medium.en" | "large-v3-turbo-q5" | "large-v3-turbo" => {
+        "medium.en" | "large-v3-turbo-q5" | "large-v3-turbo" | COHERE_KEY => {
             if !use_gpu {
                 Some(HardwareConstraint::SlowOnCpu)
             } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
@@ -1184,11 +1214,13 @@ pub fn keep_card_of_model_in_use(s: &mut Settings, cached_keys: &[&str], specs: 
 fn older_model_for(lang: &str, cached_keys: &[&str]) -> Option<&'static str> {
     let code = lang.trim().to_ascii_lowercase();
     let own: &[&'static str] = match code.as_str() {
-        "en" => &["medium.en"],
-        "da" | "no" | "mk" | "sr" | "sl" | "hi" | "el" => &[],
+        "en" => &["parakeet-tdt-v2", "medium.en"],
+        "da" | "no" | "mk" | "sr" | "sl" | "hi" => &[],
+        "el" => &["cohere-transcribe-2.0-nano"],
         "sv" => &["canary-1b-v2"],
-        "ar" => &["arabic-fastconformer"],
-        "ja" => &["reazonspeech-ja"],
+        "ar" => &["cohere-transcribe-2.0-nano", "arabic-fastconformer"],
+        "ja" => &["cohere-transcribe-2.0-nano", "reazonspeech-ja"],
+        "ko" | "vi" => &["cohere-transcribe-2.0-nano", "large-v3-turbo-q5"],
         _ if is_parakeet_v3_language(&code) => {
             &["parakeet-tdt-v3", "large-v3-turbo-q5", "large-v3", "small-q5"]
         }
@@ -1516,7 +1548,7 @@ mod tests {
         assert_eq!(en_gpu[0].quality, DictationQuality::Light);
         assert_eq!(en_gpu[0].model_key, "parakeet-110m-en");
         assert_eq!(en_gpu[1].quality, DictationQuality::High);
-        assert_eq!(en_gpu[1].model_key, "parakeet-tdt-v2");
+        assert_eq!(en_gpu[1].model_key, COHERE_KEY);
 
         let en_cpu = quality_options_for_language_and_hardware("en", false);
         assert_eq!(en_cpu.len(), 2);
@@ -1531,7 +1563,7 @@ mod tests {
         let ja_gpu = quality_options_for_language_and_hardware("ja", true);
         assert_eq!(ja_gpu.len(), 2);
         assert_eq!(ja_gpu[0].model_key, "tinyasr-ja");
-        assert_eq!(ja_gpu[1].model_key, "cohere-transcribe-2.0-nano");
+        assert_eq!(ja_gpu[1].model_key, COHERE_KEY);
 
         // The small pack is Light, and the bigger model from before stays High quality.
         for (code, high) in [
@@ -1539,7 +1571,7 @@ mod tests {
             ("mk", "buzzasr-macedonian-q5"),
             ("hi", "indicconformer-hi"),
             ("hr", "canary-1b-v2"),
-            ("ko", "cohere-transcribe-2.0-nano"),
+            ("ko", COHERE_KEY),
         ] {
             let options = quality_options_for_language_and_hardware(code, true);
             assert!(options[0].model_key.starts_with("tinyasr-"), "{code}");
@@ -1555,6 +1587,23 @@ mod tests {
         for (code, use_gpu) in [("sk", true), ("uk", true), ("sk", false), ("uk", false)] {
             let options = quality_options_for_language_and_hardware(code, use_gpu);
             assert_eq!(options[1].model_key, "parakeet-tdt-v3", "{code}");
+        }
+
+        // The big Cohere model is High quality in its languages, and only with a graphics card.
+        for entry in LANGUAGE_TIERS {
+            let has = |gpu| {
+                quality_options_for_language_and_hardware(entry.code, gpu)
+                    .iter()
+                    .any(|o| o.model_key == COHERE_KEY && o.quality == DictationQuality::High)
+            };
+            assert_eq!(has(true), is_cohere_language(entry.code), "{}", entry.code);
+            assert!(!has(false), "{}", entry.code);
+        }
+
+        // A small graphics card has no room for it and keeps what it had.
+        for (code, key) in [("en", "parakeet-tdt-v2"), ("ja", "cohere-transcribe-2.0-nano"), ("de", "large-v3")] {
+            assert_eq!(options_for_card(code, true, true)[1].model_key, key);
+            assert_eq!(options_for_card(code, true, false)[1].model_key, COHERE_KEY);
         }
 
         // Mandarin must NEVER route to Cohere Nano int8
@@ -1669,10 +1718,10 @@ mod tests {
             stored_quality: "high",
             active_model_key: "parakeet-110m-en",
             cached_keys: &["parakeet-110m-en"],
-            downloading_key: Some("parakeet-tdt-v2"),
+            downloading_key: Some(COHERE_KEY),
             loading_key: None,
             download_progress: 0.42,
-            download_detail: "265 MB of 631 MB",
+            download_detail: "666 MB of 1.5 GB",
             error_key: None,
             ready_key: None,
             free_storage_bytes: Some(20 * 1024 * BYTES_PER_MIB),
@@ -1896,7 +1945,7 @@ mod tests {
     }
 
     #[test]
-    fn english_keeps_medium_en_until_the_new_model_is_there() {
+    fn english_keeps_older_models_until_the_new_one_is_there() {
         let specs = HardwareSpecs::from_class(HardwareClass::Gpu);
         let mut s = Settings {
             language: "de".to_owned(),
@@ -1904,13 +1953,13 @@ mod tests {
             dictation_quality: "high".to_owned(),
             ..Settings::default()
         };
-        let mut cached = vec!["large-v3-turbo-q5", "medium.en"];
-        switch_speech_language(&mut s, "en", &cached, specs);
-        assert_eq!(s.model_size, "medium.en");
-        cached.push("parakeet-tdt-v2");
-        switch_speech_language(&mut s, "de", &cached, specs);
-        switch_speech_language(&mut s, "en", &cached, specs);
-        assert_eq!(s.model_size, "parakeet-tdt-v2");
+        let mut cached = vec!["large-v3-turbo-q5"];
+        for key in ["medium.en", "parakeet-tdt-v2", COHERE_KEY] {
+            cached.push(key);
+            switch_speech_language(&mut s, "en", &cached, specs);
+            assert_eq!(s.model_size, key);
+            switch_speech_language(&mut s, "mk", &cached, specs);
+        }
     }
 
     #[test]

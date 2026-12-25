@@ -101,12 +101,16 @@ jobs:
           find "$RUNNER_TEMP/sherpa-install" -name '*.dylib' -exec cp -a {} "$RUNNER_TEMP/onnx-libs/" \;
           ls -lh "$RUNNER_TEMP/onnx-libs"
 
+      - name: Get transcribe.cpp 0.6.0 for macOS (Cohere Transcribe 2.0 on the graphics card)
+        run: bash packaging/fetch-transcribe.sh "macos-${{ matrix.arch }}" "$RUNNER_TEMP/transcribe-libs"
+
       - name: Build & package Eqho.app + DMG
         run: |
           bash packaging/macos/build-rust.sh \
             --target "${{ matrix.target }}" \
             --lib-dir "$RUNNER_TEMP/whisper-libs" \
-            --onnx-lib-dir "$RUNNER_TEMP/onnx-libs"
+            --onnx-lib-dir "$RUNNER_TEMP/onnx-libs" \
+            --transcribe-lib-dir "$RUNNER_TEMP/transcribe-libs"
 
       - name: Upload macOS Rust artifacts
         uses: actions/upload-artifact@v4

@@ -321,7 +321,7 @@ fn top_probability(logits: &[f32]) -> Option<(usize, f32)> {
     prob.is_finite().then_some((top, prob))
 }
 
-unsafe fn load_sym<T: Copy>(lib: &Library, name: &'static str) -> Result<T, HostError> {
+pub(crate) unsafe fn load_sym<T: Copy>(lib: &Library, name: &'static str) -> Result<T, HostError> {
     let mut bytes = Vec::with_capacity(name.len() + 1);
     bytes.extend_from_slice(name.as_bytes());
     bytes.push(0);
@@ -552,7 +552,7 @@ fn load_whisper_library(dll_dir: &Path) -> Result<Library, HostError> {
     })
 }
 
-fn cstr_to_string(ptr: *const c_char) -> String {
+pub(crate) fn cstr_to_string(ptr: *const c_char) -> String {
     if ptr.is_null() {
         return String::new();
     }

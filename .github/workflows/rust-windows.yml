@@ -119,10 +119,23 @@ jobs:
           if not exist "%RUNNER_TEMP%\onnx-dlls\onnxruntime.dll" exit /b 1
           dir "%RUNNER_TEMP%\onnx-dlls"
 
+      - name: Get transcribe.cpp 0.6.0 for Windows x64 (Cohere Transcribe 2.0 on the graphics card)
+        shell: bash
+        run: bash packaging/fetch-transcribe.sh windows-x64 "$(cygpath -u "$RUNNER_TEMP")/transcribe-dlls"
+
+      - name: Add the Microsoft C++ runtime that transcribe.cpp needs (a fresh Windows does not have it)
+        shell: cmd
+        run: |
+          call "C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat" || exit /b 1
+          for %%F in (msvcp140.dll vcruntime140.dll vcruntime140_1.dll) do (
+            copy /Y "%VCToolsRedistDir%x64\Microsoft.VC143.CRT\%%F" "%RUNNER_TEMP%\transcribe-dlls\" || exit /b 1
+          )
+          dir "%RUNNER_TEMP%\transcribe-dlls"
+
       - name: Build Eqho.exe + portable zip + Inno Setup installer
         shell: pwsh
         run: |
-          $argsList = @("-DllDir", "$env:RUNNER_TEMP\whisper-dlls", "-OnnxDllDir", "$env:RUNNER_TEMP\onnx-dlls")
+          $argsList = @("-DllDir", "$env:RUNNER_TEMP\whisper-dlls", "-OnnxDllDir", "$env:RUNNER_TEMP\onnx-dlls", "-TranscribeDllDir", "$env:RUNNER_TEMP\transcribe-dlls")
           if ("${{ inputs.dev_isolated }}" -eq "true") {
             $argsList += "-DevIsolated"
           }

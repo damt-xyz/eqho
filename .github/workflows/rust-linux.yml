@@ -91,8 +91,11 @@ jobs:
           find "$RUNNER_TEMP/sherpa-install" -name '*.so*' -exec cp -a {} "$RUNNER_TEMP/onnx-libs/" \;
           ls -lh "$RUNNER_TEMP/onnx-libs"
 
+      - name: Get transcribe.cpp 0.6.0 for Linux x64 (Cohere Transcribe 2.0 on the graphics card)
+        run: bash packaging/fetch-transcribe.sh linux-x64 "$RUNNER_TEMP/transcribe-libs"
+
       - name: Build & package Eqho Linux x64 (tar.gz + AppImage + deb)
-        run: bash packaging/linux/build-rust.sh --lib-dir "$RUNNER_TEMP/whisper-libs" --onnx-lib-dir "$RUNNER_TEMP/onnx-libs"
+        run: bash packaging/linux/build-rust.sh --lib-dir "$RUNNER_TEMP/whisper-libs" --onnx-lib-dir "$RUNNER_TEMP/onnx-libs" --transcribe-lib-dir "$RUNNER_TEMP/transcribe-libs"
 
       - name: Upload Linux Rust artifacts
         uses: actions/upload-artifact@v4

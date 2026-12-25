@@ -34,6 +34,8 @@ pub enum ModelEngine {
     SherpaZipformer,
     /// TinyASR language pack (`crate::tinypacks`), pure Rust on the CPU via the crate `eqho-tiny`.
     TinyAsr,
+    /// Cohere Transcribe 2.0 as a GGUF file via `transcribe.cpp`, on the graphics card.
+    TranscribeCpp,
 }
 
 /// One downloadable file inside a multi-file ONNX speech model directory.
@@ -396,6 +398,25 @@ const REAZONSPEECH_JA_FILES: &[ModelFile] = &[
     },
 ];
 
+/// Name of the model file of [`COHERE_KEY`].
+pub const COHERE_GGUF_FILE: &str = "cohere-transcribe-2.0-Q5_K_M.gguf";
+/// The big Cohere model for graphics cards.
+pub const COHERE_KEY: &str = "cohere-transcribe-2.0-q5";
+
+const COHERE_FILES: &[ModelFile] = &[
+    ModelFile {
+        filename: COHERE_GGUF_FILE,
+        download_url: "https://huggingface.co/handy-computer/cohere-transcribe-2.0-gguf/resolve/c5ee570b152bafdede71a08da15a10526d889209/cohere-transcribe-2.0-Q5_K_M.gguf",
+        fallback_url: "",
+        sha256: "dc4636fdfaee6f073eedc9f596277571b0d8ae978d5cb350aea1b68f9b1d6c72",
+        fallback_sha256: "",
+        size_mb: 1584,
+        min_bytes: 1_600_000_000,
+    },
+    // The speech detector, the same file as in every TinyASR language pack.
+    crate::tinypacks::TINY_PACKS[0].files[1],
+];
+
 /// ISO 639-1 codes empirically verified on NVIDIA Parakeet TDT 0.6B v3 (`<= 14%` WER).
 pub const PARAKEET_V3_LANGUAGES: &[&str] = &[
     "bg", "cs", "de", "en", "es", "fi", "fr", "hr", "it", "nl", "pl", "pt", "ro", "ru", "sk", "uk",
@@ -407,6 +428,20 @@ pub const CANARY_V2_LANGUAGES: &[&str] = &["cs", "da", "hr", "ro", "sl", "sv"];
 /// ISO 639-1 codes empirically verified on Cohere Transcribe 2.0 Nano `int8` (`<= 9%` WER/CER;
 /// Mandarin `zh` is explicitly excluded due to an `int8` decoder repetition bug).
 pub const COHERE_NANO_LANGUAGES: &[&str] = &["ar", "el", "ja", "ko", "vi"];
+
+/// The languages of Cohere Transcribe 2.0 ([`COHERE_KEY`]).
+pub const COHERE_LANGUAGES: &[&str] = &[
+    "ar", "de", "el", "en", "es", "fr", "it", "ja", "ko", "nl", "pl", "pt", "vi", "zh",
+];
+
+/// Whether Cohere Transcribe 2.0 knows `lang`.
+#[must_use]
+pub fn is_cohere_language(lang: &str) -> bool {
+    let norm = lang.trim();
+    COHERE_LANGUAGES
+        .iter()
+        .any(|code| code.eq_ignore_ascii_case(norm))
+}
 
 /// Returns `true` when `lang` is one of the 16 empirically verified European languages for Parakeet TDT v3.
 #[must_use]
@@ -646,6 +681,23 @@ pub const MODELS: &[ModelInfo] = &[
         quantized: true,
     },
     ModelInfo {
+        key: COHERE_KEY,
+        label: "Global High for graphics cards (1.6 GB, 14 languages)",
+        size_mb: 1586,
+        engine: ModelEngine::TranscribeCpp,
+        ggml_name: "",
+        ggml_filename: "",
+        download_url: COHERE_FILES[0].download_url,
+        fallback_url: "",
+        sha256: "",
+        browse_repo_url: "https://huggingface.co/CohereLabs/cohere-transcribe-2.0",
+        source_name: "Cohere Transcribe 2.0 (Q5)",
+        license: "Apache-2.0",
+        onnx_files: COHERE_FILES,
+        english_only: false,
+        quantized: true,
+    },
+    ModelInfo {
         key: "kb-whisper-large-sv-q5",
         label: "Swedish High (1.0 GB, KBLab National Library Swedish)",
         size_mb: 1031,
@@ -816,7 +868,7 @@ const fn tiny_model(key: &'static str, label: &'static str) -> ModelInfo {
     }
 }
 
-pub const MODEL_SIZES_MB: [(&str, u64); 19] = [
+pub const MODEL_SIZES_MB: [(&str, u64); 20] = [
     ("medium.en", 1462),
     ("parakeet-tdt-v2", 631),
     ("parakeet-110m-en", 130),
@@ -829,6 +881,7 @@ pub const MODEL_SIZES_MB: [(&str, u64); 19] = [
     ("small-q5", 181),
     ("canary-1b-v2", 1352),
     ("cohere-transcribe-2.0-nano", 912),
+    (COHERE_KEY, 1586),
     ("kb-whisper-large-sv-q5", 1031),
     ("nb-whisper-large-no-q5", 1031),
     ("buzzasr-macedonian-q5", 1031),
@@ -868,8 +921,8 @@ pub fn model_engine(model_key: &str) -> ModelEngine {
         .unwrap_or(ModelEngine::WhisperCpp)
 }
 
-/// Returns `true` when `model_key` is a folder with several files (`sherpa-onnx` and TinyASR), and
-/// not one Whisper file.
+/// Returns `true` when `model_key` is a folder with several files (everything except Whisper, which
+/// is one file).
 #[must_use]
 pub fn is_onnx_speech_model(model_key: &str) -> bool {
     !matches!(model_engine(model_key), ModelEngine::WhisperCpp)
@@ -988,9 +1041,9 @@ mod tests {
 
     #[test]
     fn model_table_and_paths() {
-        assert_eq!(MODEL_SIZES_MB.len(), 19);
+        assert_eq!(MODEL_SIZES_MB.len(), 20);
         let packs = MODELS.iter().filter(|m| m.engine == ModelEngine::TinyAsr);
-        assert_eq!(MODELS.len(), 19 + packs.count());
+        assert_eq!(MODELS.len(), 20 + packs.count());
         for (k, sz) in MODEL_SIZES_MB {
             assert_eq!(model_info(k).unwrap().size_mb, sz);
         }
@@ -1039,6 +1092,7 @@ mod tests {
             .iter()
             .chain(CANARY_V2_LANGUAGES.iter())
             .chain(COHERE_NANO_LANGUAGES.iter())
+            .chain(COHERE_LANGUAGES.iter())
         {
             assert!(
                 crate::settings::supported_language_name(code).is_some(),

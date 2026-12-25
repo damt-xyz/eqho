@@ -3,7 +3,8 @@
 //! and available physical RAM) plus target language.
 
 use crate::modelstore::{
-    is_canary_v2_language, is_cohere_nano_language, is_parakeet_v3_language,
+    COHERE_KEY, is_canary_v2_language, is_cohere_language, is_cohere_nano_language,
+    is_parakeet_v3_language,
 };
 use crate::tinypacks::{tiny_pack, tiny_pack_for_language};
 
@@ -167,6 +168,12 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
                 _ => small_model_for(&code),
             };
         }
+        // The big Cohere model where High quality is the first choice with a graphics card.
+        "en" | "ar" | "ja" | "el" | "ko" | "vi"
+            if matches!(specs.tier(), HardwareTier::GpuHigh | HardwareTier::GpuMid) =>
+        {
+            return COHERE_KEY;
+        }
         // These run fast on any normal processor.
         "da" | "sl" | "hi" | "ar" | "ja" | "el" | "ko" | "vi" => {
             return match (specs.tier(), code.as_str()) {
@@ -248,6 +255,15 @@ pub fn speech_model_hardware_warning(
                 ""
             }
         }
+        COHERE_KEY => {
+            if !use_gpu {
+                "Built for 4 GB+ GPUs: expect noticeable lag on CPU. A smaller model is much faster."
+            } else if specs.gpu_vram_mb < GPU_MID_MIN_VRAM_MB {
+                "Built for 4 GB+ GPUs: may feel tight on VRAM. A smaller model uses much less memory."
+            } else {
+                ""
+            }
+        }
         "kb-whisper-large-sv-q5" | "nb-whisper-large-no-q5" | "buzzasr-macedonian-q5"
             if !use_gpu && matches!(tier, HardwareTier::CpuLight) =>
         {
@@ -290,6 +306,9 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
     }
 
     match model_key {
+        COHERE_KEY if !is_cohere_language(&code) => format!(
+            "This model does not know {lang_name}. Choose {lang_name} in the Language tab for the right one."
+        ),
         "cohere-transcribe-2.0-nano" => {
             if code == "zh" {
                 "Cohere Transcribe 2.0 Nano int8 is disabled for Mandarin. Pick Whisper in Eqho -> Language.".to_owned()
@@ -475,7 +494,8 @@ mod tests {
 
     #[test]
     fn recommends_expected_models() {
-        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "parakeet-tdt-v2");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), COHERE_KEY);
+        assert_eq!(recommend_model(HardwareClass::Gpu, "ko"), COHERE_KEY);
         assert_eq!(recommend_model(HardwareClass::Gpu, "uk"), "parakeet-tdt-v3");
         assert_eq!(recommend_model(HardwareClass::Gpu, "de"), "large-v3-turbo-q5");
         assert_eq!(recommend_model(HardwareClass::Cpu, "en"), "parakeet-tdt-v2");
@@ -519,7 +539,7 @@ mod tests {
         };
         assert_eq!(high_gpu.tier(), HardwareTier::GpuHigh);
         assert_eq!(high_gpu.hardware_class(), HardwareClass::Gpu);
-        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "parakeet-tdt-v2");
+        assert_eq!(recommend_model_for_specs(high_gpu, "en"), COHERE_KEY);
         assert_eq!(recommend_model_for_specs(high_gpu, "bg"), "tinyasr-bg-sr-hr-bs-sl-mk");
         assert_eq!(recommend_model_for_specs(high_gpu, "pl"), "large-v3-turbo-q5");
 
@@ -533,7 +553,7 @@ mod tests {
         };
         assert_eq!(mid_gpu.tier(), HardwareTier::GpuMid);
         assert_eq!(mid_gpu.hardware_class(), HardwareClass::Gpu);
-        assert_eq!(recommend_model_for_specs(mid_gpu, "en"), "parakeet-tdt-v2");
+        assert_eq!(recommend_model_for_specs(mid_gpu, "en"), COHERE_KEY);
         assert_eq!(recommend_model_for_specs(mid_gpu, "de"), "large-v3-turbo-q5");
 
         // Entry 2 GB GPU (MX450 / GT 1030)
@@ -566,6 +586,12 @@ mod tests {
         assert!(!speech_model_hardware_warning("large-v3-turbo", fast_cpu, false).is_empty());
         assert!(!speech_model_hardware_warning("large-v3-turbo-q5", fast_cpu, false).is_empty());
         assert!(speech_model_hardware_warning("parakeet-tdt-v2", fast_cpu, false).is_empty());
+
+        assert!(!speech_model_hardware_warning(COHERE_KEY, fast_cpu, false).is_empty());
+        assert!(!speech_model_hardware_warning(COHERE_KEY, entry_gpu, true).is_empty());
+        assert!(speech_model_hardware_warning(COHERE_KEY, mid_gpu, true).is_empty());
+        assert!(speech_model_language_warning(COHERE_KEY, "zh").is_empty());
+        assert!(speech_model_language_warning(COHERE_KEY, "hr").contains("Croatian"));
 
         // Per-(model, language) accuracy warnings match our empirical matrix
         assert!(speech_model_language_warning("small-q5", "es").is_empty());

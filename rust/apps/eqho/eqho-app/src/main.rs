@@ -34,6 +34,19 @@ fn main() -> ExitCode {
         let file = std::path::PathBuf::from(args.next().unwrap_or_default());
         return ExitCode::from(eqho_engine::audio_reader::run_reader(&file));
     }
+    if let Some(at) = std::env::args_os().position(|a| a == eqho_host::cohere::PROBE_ARG) {
+        let dir = std::path::PathBuf::from(std::env::args_os().nth(at + 1).unwrap_or_default());
+        return match eqho_host::cohere::probe(&dir) {
+            Ok(found) => {
+                println!("{found}");
+                ExitCode::SUCCESS
+            }
+            Err(e) => {
+                println!("{e}");
+                ExitCode::FAILURE
+            }
+        };
+    }
     if std::env::args_os().any(|a| a == "--model-host") {
         let code = eqho_host::run_child_stdio_loop();
         return ExitCode::from(u8::try_from(code).unwrap_or(1));

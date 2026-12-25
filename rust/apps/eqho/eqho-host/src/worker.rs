@@ -8,6 +8,7 @@ use std::path::Path;
 
 use eqho_core::modelstore::{ModelEngine, looks_like_memory_error, model_engine};
 
+use crate::cohere::{self, CohereEngine};
 use crate::downloader;
 use crate::protocol::{self, HostRequest, HostResponse};
 use crate::sherpa_ffi::SherpaEngine;
@@ -18,6 +19,7 @@ enum LoadedSpeechEngine {
     Whisper(WhisperEngine),
     Sherpa(SherpaEngine),
     Tiny(Box<eqho_tiny::TinyEngine>),
+    Cohere(Box<CohereEngine>),
 }
 
 /// Run the child model-host IPC loop on stdin/stdout. Returns process exit code.
@@ -114,6 +116,10 @@ pub fn run_child_stdio_loop() -> i32 {
                     ModelEngine::SherpaNemoCtc => "loading NeMo CTC model (cpu)".into(),
                     ModelEngine::SherpaZipformer => "loading Zipformer model (cpu)".into(),
                     ModelEngine::TinyAsr => "loading TinyASR language pack (cpu)".into(),
+                    ModelEngine::TranscribeCpp => format!(
+                        "loading Cohere Transcribe 2.0 model ({})",
+                        if use_gpu { "gpu" } else { "cpu" }
+                    ),
                 };
                 if protocol::write_response(
                     &mut writer,
@@ -169,6 +175,30 @@ pub fn run_child_stdio_loop() -> i32 {
                             )
                         })
                     }
+                    ModelEngine::TranscribeCpp => CohereEngine::load(
+                        &cohere::library_dir(Path::new(&dll_dir), Path::new(&onnx_dll_dir)),
+                        &model_path,
+                        use_gpu,
+                        loaded_threads,
+                    )
+                    .map(|mut eng| {
+                        eng.warm_up(|| {
+                            let _ = protocol::write_response(
+                                &mut writer,
+                                &HostResponse::Progress {
+                                    message: "preparing the graphics card".into(),
+                                    fraction: None,
+                                },
+                            );
+                        });
+                        let (device, version) = (eng.device().to_owned(), eng.version());
+                        (
+                            LoadedSpeechEngine::Cohere(Box::new(eng)),
+                            cohere::BACKEND_NAME.to_owned(),
+                            device,
+                            version,
+                        )
+                    }),
                     ModelEngine::TinyAsr => tiny::load(&model_path, loaded_threads).map(|eng| {
                         (
                             LoadedSpeechEngine::Tiny(Box::new(eng)),
@@ -247,6 +277,7 @@ pub fn run_child_stdio_loop() -> i32 {
                     LoadedSpeechEngine::Tiny(t) => {
                         (tiny::transcribe(t, &audio, &language, &initial_prompt), None)
                     }
+                    LoadedSpeechEngine::Cohere(c) => (c.transcribe(&audio, &language), None),
                 };
                 match res {
                     Ok(segments) => {

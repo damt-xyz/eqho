@@ -279,6 +279,33 @@ fn check_live_model_host(cfg: &ModelHostConfig) -> SmokeCheck {
     }
 }
 
+/// The library for Cohere Transcribe 2.0, tried in a process of its own.
+fn check_transcribe_library(cfg: &ModelHostConfig) -> SmokeCheck {
+    let dir = eqho_host::cohere::library_dir(&cfg.dll_dir, &cfg.onnx_dll_dir);
+    let (ok, detail) = if dir.is_dir() {
+        match std::process::Command::new(&cfg.child_exe)
+            .arg(eqho_host::cohere::PROBE_ARG)
+            .arg(&dir)
+            .stdin(std::process::Stdio::null())
+            .output()
+        {
+            Ok(out) => {
+                let said = String::from_utf8_lossy(&out.stdout).trim().to_owned();
+                let said = if said.is_empty() { out.status.to_string() } else { said };
+                (out.status.success(), said)
+            }
+            Err(e) => (false, format!("could not be started: {e}")),
+        }
+    } else {
+        (true, "skipped (transcribe.cpp library absent)".to_owned())
+    };
+    SmokeCheck {
+        name: "transcribe_library".into(),
+        ok,
+        detail,
+    }
+}
+
 /// Run the headless `--smoke` self-check suite.
 pub fn run_smoke(
     platform: &dyn EqhoPlatform,
@@ -293,6 +320,7 @@ pub fn run_smoke(
     ];
     if let Some(cfg) = model_host_cfg {
         checks.push(check_live_model_host(cfg));
+        checks.push(check_transcribe_library(cfg));
     }
     let ok = checks.iter().all(|c| c.ok);
     SmokeReport { ok, checks }

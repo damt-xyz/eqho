@@ -207,14 +207,14 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
     let dl_card = cards.iter().find(|c| c.key == "small.en-q5").unwrap();
     assert_eq!(dl_card.download_detail.as_str(), "Downloading 42% · 12.4 MB/s");
     let (gpu_cards, cpu_cards) = split_model_cards(cards);
-    assert_eq!(gpu_cards.len(), 8);
-    let cpu_count = eqho_core::modelstore::MODELS.len() - 8;
+    assert_eq!(gpu_cards.len(), 9);
+    let cpu_count = eqho_core::modelstore::MODELS.len() - 9;
     assert_eq!(cpu_cards.len(), cpu_count);
 
     win.set_prefer_cpu_models(false);
     win.set_gpu_models(ModelRc::new(VecModel::from(gpu_cards)));
     win.set_cpu_models(ModelRc::new(VecModel::from(cpu_cards)));
-    assert_eq!(win.get_gpu_models().row_count(), 8);
+    assert_eq!(win.get_gpu_models().row_count(), 9);
     assert_eq!(win.get_cpu_models().row_count(), cpu_count);
 
     let selected_model = Rc::new(RefCell::new(String::new()));

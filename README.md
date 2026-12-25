@@ -23,7 +23,7 @@
   </picture>
 </p>
 
-Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Speech recognition runs strictly on your own graphics card or processor via `whisper.cpp`, `sherpa-onnx` and TinyASR, so your voice never leaves your computer. There is no account, no cloud service, and no word limit.
+Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Speech recognition runs strictly on your own graphics card or processor via `whisper.cpp`, `sherpa-onnx`, `transcribe.cpp` and TinyASR, so your voice never leaves your computer. There is no account, no cloud service, and no word limit.
 
 ## What you get
 
@@ -81,10 +81,10 @@ Your audio and your text are never uploaded. Eqho goes online only to download a
 
 Eqho is designed, directed, tested on real hardware, and maintained by [damt.xyz](https://damt.xyz) with extensive use of generative AI tools from start to finish: including application code, tests, documentation, packaging and CI automation, the website, store listing and marketing materials, and ongoing maintenance. Throughout, a real person steers the work and decides what is released.
 
-At **runtime**, Eqho never connects to any cloud AI service. Speech recognition runs strictly offline via `whisper.cpp`, `sherpa-onnx` and TinyASR on your own GPU or CPU, and text cleanup uses fixed rules, also on your computer.
+At **runtime**, Eqho never connects to any cloud AI service. Speech recognition runs strictly offline via `whisper.cpp`, `sherpa-onnx`, `transcribe.cpp` and TinyASR on your own GPU or CPU, and text cleanup uses fixed rules, also on your computer.
 
 ## License
 
-Licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`); see [NOTICE](NOTICE). Third-party components shipped with the compiled binaries, including `whisper.cpp`, `sherpa-onnx`, TinyASR, Slint, and Phosphor Icons, keep their own licenses; see [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Provided "as is", without warranty of any kind.
+Licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`); see [NOTICE](NOTICE). Third-party components shipped with the compiled binaries, including `whisper.cpp`, `sherpa-onnx`, `transcribe.cpp`, TinyASR, Slint, and Phosphor Icons, keep their own licenses; see [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Provided "as is", without warranty of any kind.
 
 Copyright © 2026 [damt.xyz](https://damt.xyz) and contributors. The license covers the code. It doesn't cover the Eqho and damt.xyz names and logos, so forks should use their own.

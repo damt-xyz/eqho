@@ -667,7 +667,7 @@ impl SherpaEngine {
                 cfg.model_config.moonshine.cached_decoder = cac.as_ptr();
                 owned.extend([pre, enc, unc, cac]);
             }
-            ModelEngine::WhisperCpp | ModelEngine::TinyAsr => {
+            ModelEngine::WhisperCpp | ModelEngine::TinyAsr | ModelEngine::TranscribeCpp => {
                 return Err(HostError::InitModelFailed(
                     "this model does not run on sherpa-onnx".into(),
                 ));

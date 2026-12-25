@@ -9,7 +9,7 @@ use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
 use std::thread::{self, JoinHandle};
 use std::time::{Duration, Instant};
 
-use eqho_core::modelstore::looks_like_memory_error;
+use eqho_core::modelstore::{ModelEngine, looks_like_memory_error, model_engine};
 
 use crate::error::ModelHostError;
 use crate::protocol::{self, HostRequest, HostResponse, HostSegment};
@@ -67,12 +67,15 @@ struct ChildSession {
 }
 
 impl ChildSession {
-    fn spawn(config: &ModelHostConfig) -> Result<Self, ModelHostError> {
+    fn spawn(config: &ModelHostConfig, model_key: &str) -> Result<Self, ModelHostError> {
         let mut cmd = Command::new(&config.child_exe);
         cmd.args(&config.child_args)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit());
+        if model_engine(model_key) == ModelEngine::TranscribeCpp {
+            cmd.envs(crate::cohere::CHILD_ENV);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -233,7 +236,7 @@ impl ModelHost {
         self.last_load_error = None;
         self.kill_child();
 
-        let mut sess = ChildSession::spawn(&self.config)?;
+        let mut sess = ChildSession::spawn(&self.config, model_key)?;
         let req = HostRequest::Load {
             model_key: model_key.to_owned(),
             model_dir: model_dir.to_string_lossy().into_owned(),

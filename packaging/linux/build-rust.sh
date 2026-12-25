@@ -7,13 +7,14 @@
 #     and dist/SHA256SUMS-<version>-linux-x64.txt
 #
 # Usage:
-#   bash packaging/linux/build-rust.sh [--lib-dir <path>] [--out-dir <path>] [--skip-build]
+#   bash packaging/linux/build-rust.sh [--lib-dir <path>] [--onnx-lib-dir <path>] [--transcribe-lib-dir <path>] [--out-dir <path>] [--skip-build]
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 CARGO_TOML="$ROOT/rust/Cargo.toml"
 LIB_DIR=""
 ONNX_LIB_DIR=""
+TRANSCRIBE_LIB_DIR=""
 OUT_DIR="$ROOT/dist"
 SKIP_BUILD=0
 
@@ -21,6 +22,7 @@ while [[ $# -gt 0 ]]; do
   case "$1" in
     --lib-dir) LIB_DIR="$2"; shift 2 ;;
     --onnx-lib-dir) ONNX_LIB_DIR="$2"; shift 2 ;;
+    --transcribe-lib-dir) TRANSCRIBE_LIB_DIR="$2"; shift 2 ;;
     --out-dir) OUT_DIR="$2"; shift 2 ;;
     --skip-build) SKIP_BUILD=1; shift ;;
     *) echo "Unknown argument: $1" >&2; exit 2 ;;
@@ -80,6 +82,16 @@ if [[ -n "$ONNX_LIB_DIR" ]]; then
   mkdir -p "$BUNDLE_DIR/lib/onnx"
   find "$ONNX_LIB_DIR" -maxdepth 2 -name '*.so*' -exec cp -a {} "$BUNDLE_DIR/lib/onnx/" \;
   echo "[ok] Bundled $(ls "$BUNDLE_DIR/lib/onnx"/*.so* | wc -l) sherpa-onnx shared libraries into lib/onnx/"
+fi
+
+if [[ -n "$TRANSCRIBE_LIB_DIR" ]]; then
+  if [[ ! -f "$TRANSCRIBE_LIB_DIR/libtranscribe.so" ]]; then
+    echo "error: libtranscribe.so is missing in --transcribe-lib-dir: $TRANSCRIBE_LIB_DIR" >&2
+    exit 1
+  fi
+  mkdir -p "$BUNDLE_DIR/lib/transcribe"
+  cp -a "$TRANSCRIBE_LIB_DIR"/*.so* "$BUNDLE_DIR/lib/transcribe/"
+  echo "[ok] Bundled transcribe.cpp shared libraries into lib/transcribe/"
 fi
 
 # Smoke gate in isolated temp config dir

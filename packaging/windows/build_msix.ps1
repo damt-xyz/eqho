@@ -13,6 +13,7 @@ param(
     [string]$ExePath,
     [string]$DllDir,
     [string]$OnnxDllDir,
+    [string]$TranscribeDllDir,
     [string]$SignForSideload,
     [string]$CertPassword,
     [switch]$Store,
@@ -174,6 +175,24 @@ try {
             Copy-Item $dll.FullName (Join-Path $onnxStageDir $dll.Name)
         }
         Write-Host "[ok] Staged $($onnxDlls.Count) sherpa-onnx DLL(s) into onnx/" -ForegroundColor Green
+    }
+
+    # Stage the optional isolated transcribe.cpp (transcribe/) runtime
+    $effectiveTranscribeDir = $TranscribeDllDir
+    if (-not $effectiveTranscribeDir -and (Test-Path (Join-Path $effectiveDllDir "transcribe\transcribe.dll"))) {
+        $effectiveTranscribeDir = Join-Path $effectiveDllDir "transcribe"
+    }
+    if ($effectiveTranscribeDir) {
+        # The last three are Microsoft's C++ runtime: a fresh Windows does not have it.
+        foreach ($requiredDll in @("transcribe.dll", "ggml-vulkan.dll", "msvcp140.dll", "vcruntime140.dll", "vcruntime140_1.dll")) {
+            if (-not (Test-Path (Join-Path $effectiveTranscribeDir $requiredDll))) {
+                Write-Error "$requiredDll is missing in $effectiveTranscribeDir"
+            }
+        }
+        $transcribeStageDir = Join-Path $stageDir "transcribe"
+        New-Item -ItemType Directory -Path $transcribeStageDir -Force | Out-Null
+        Copy-Item (Join-Path $effectiveTranscribeDir "*.dll") $transcribeStageDir
+        Write-Host "[ok] Staged transcribe.cpp DLL(s) into transcribe/" -ForegroundColor Green
     }
 
     $licenseSrc = Join-Path $root "LICENSE"

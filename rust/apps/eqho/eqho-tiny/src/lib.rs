@@ -11,6 +11,10 @@ use std::path::{Path, PathBuf};
 
 use flate2::read::GzDecoder;
 
+mod detector;
+
+pub use detector::SpeechDetector;
+
 /// The speech detector that comes with every language pack.
 pub const VAD_FILE: &str = "silero_vad.onnx.gz";
 /// All audio is mono, 16,000 samples per second.

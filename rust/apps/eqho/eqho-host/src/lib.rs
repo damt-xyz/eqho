@@ -2,6 +2,7 @@
 #![deny(clippy::unwrap_used, clippy::expect_used)]
 
 pub mod client;
+pub mod cohere;
 pub mod downloader;
 pub mod error;
 mod ggml_devices;

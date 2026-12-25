@@ -58,6 +58,7 @@ Name: "autostart"; Description: "Start {#AppName} automatically when you sign in
 Source: "{#DistDir}\Eqho.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\onnx\*.dll"; DestDir: "{app}\onnx"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "{#DistDir}\transcribe\*.dll"; DestDir: "{app}\transcribe"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "{#DistDir}\THIRD_PARTY_NOTICES.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#DistDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 

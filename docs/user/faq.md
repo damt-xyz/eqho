@@ -1,6 +1,6 @@
 # FAQ
 
-**Is my audio uploaded anywhere?** No. Speech recognition (`whisper.cpp`, `sherpa-onnx` and TinyASR) and text cleanup run 100% locally on your GPU or CPU. Eqho goes online only to download a model you select, and, only if you opt in, to send anonymous usage stats that never include audio or text. See [Privacy](privacy.md).
+**Is my audio uploaded anywhere?** No. Speech recognition (`whisper.cpp`, `sherpa-onnx`, `transcribe.cpp` and TinyASR) and text cleanup run 100% locally on your GPU or CPU. Eqho goes online only to download a model you select, and, only if you opt in, to send anonymous usage stats that never include audio or text. See [Privacy](privacy.md).
 
 **Does it cost anything?** The GitHub downloads, winget, and source builds are free and open source under AGPL-3.0, with no trial, no word limits, and no licensing code. The Microsoft Store version is a one-time purchase after a 15-day free trial, with no subscription; it is signed, updates itself, and supports development.
 
