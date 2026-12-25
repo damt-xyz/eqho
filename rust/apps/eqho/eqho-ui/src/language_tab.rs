@@ -155,64 +155,37 @@ pub fn quality_options_for_language_and_hardware(
                     ("large-v3", DictationQuality::High, "Most accurate"),
                 ]
             } else {
-                return vec![
-                    tiny_option(&code, DictationQuality::Light, "Small download"),
-                    option("parakeet-tdt-v3", DictationQuality::High, "Most accurate"),
-                ];
+                return tiny_and(&code, "parakeet-tdt-v3", "Bigger model");
             }
         }
-        // TinyASR makes fewer mistakes than everything else here, on any PC (December 2026 tests).
-        // In Korean and Vietnamese that is true for real recordings; read sentences are a tie.
-        "cs" | "hr" | "sl" | "sr" | "mk" | "hi" | "ko" | "vi" => {
-            return vec![tiny_option(&code, DictationQuality::High, "Small and most accurate")];
+        // Everywhere below, Light is the small TinyASR pack and High quality the bigger model that Eqho
+        // had before. In our tests the small one often won, but only real use can decide that, so both
+        // stay and neither is called the most accurate.
+        "cs" | "hr" | "sl" | "ro" | "da" => {
+            return tiny_and(&code, "canary-1b-v2", "Accurate offline");
         }
-        // It also beats Turbo and Parakeet here. Only the 3 GB model was not compared yet.
+        "mk" => return tiny_and(&code, "buzzasr-macedonian-q5", "Dedicated Macedonian"),
+        "sr" => return tiny_and(&code, "cminja-serbian-q5", "Dedicated Serbian"),
+        "hi" => return tiny_and(&code, "indicconformer-hi", "Dedicated Hindi"),
+        "no" => return tiny_and(&code, "nb-whisper-large-no-q5", "Dedicated Norwegian"),
+        "sv" => {
+            let mut options = tiny_and(&code, "kb-whisper-large-sv-q5", "Dedicated Swedish");
+            if use_gpu {
+                options[0] = option("large-v3-turbo-q5", DictationQuality::Light, "Fast everyday");
+            }
+            return options;
+        }
+        "ar" | "ja" | "el" | "ko" | "vi" => {
+            return tiny_and(&code, "cohere-transcribe-2.0-nano", "Bigger model");
+        }
         "sk" | "bg" | "uk" | "fi" | "tr" | "id" | "ms" => {
             return if use_gpu {
-                vec![
-                    tiny_option(&code, DictationQuality::Light, "Small and accurate"),
-                    option("large-v3", DictationQuality::High, "For a strong graphics card"),
-                ]
+                tiny_and(&code, "large-v3", "For a strong graphics card")
+            } else if is_parakeet_v3_language(&code) {
+                tiny_and(&code, "parakeet-tdt-v3", "Bigger model")
             } else {
-                vec![tiny_option(&code, DictationQuality::High, "Small and most accurate")]
+                tiny_and(&code, "large-v3-turbo-q5", "Bigger and slower")
             };
-        }
-        "ro" => {
-            return vec![
-                tiny_option(&code, DictationQuality::Light, "Fast and small"),
-                option("canary-1b-v2", DictationQuality::High, "Most accurate"),
-            ];
-        }
-        "no" => {
-            return vec![
-                tiny_option(&code, DictationQuality::Light, "Fast and small"),
-                option("nb-whisper-large-no-q5", DictationQuality::High, "Most accurate"),
-            ];
-        }
-        // KBLab's model is far ahead in Swedish. The small pack makes fewer mistakes than Canary on
-        // recordings from home microphones (8 against 15 of 100 words), more on read sentences.
-        "sv" => {
-            let light = if use_gpu {
-                option("large-v3-turbo-q5", DictationQuality::Light, "Fast everyday")
-            } else {
-                tiny_option(&code, DictationQuality::Light, "Fast and small")
-            };
-            let high = option("kb-whisper-large-sv-q5", DictationQuality::High, "Most accurate");
-            return vec![light, high];
-        }
-        // The same tie in Danish: 10 against 15 at home microphones, 15 against 12 read.
-        "da" => {
-            return vec![
-                tiny_option(&code, DictationQuality::Light, "Fast and small"),
-                option("canary-1b-v2", DictationQuality::High, "Accurate offline"),
-            ];
-        }
-        // Cohere Transcribe 2.0 Nano is a little more accurate, TinyASR is close and 25 times smaller.
-        "ar" | "ja" | "el" => {
-            return vec![
-                tiny_option(&code, DictationQuality::Light, "Fast and small"),
-                option("cohere-transcribe-2.0-nano", DictationQuality::High, "Most accurate"),
-            ];
         }
         // Mandarin. The small Cohere Nano is left out, because it repeats itself there.
         _ => {
@@ -222,10 +195,7 @@ pub fn quality_options_for_language_and_hardware(
                     ("large-v3", DictationQuality::High, "Most accurate"),
                 ]
             } else {
-                return vec![
-                    tiny_option(&code, DictationQuality::Light, "Fast and small"),
-                    option("large-v3-turbo-q5", DictationQuality::High, "Most accurate"),
-                ];
+                return tiny_and(&code, "large-v3-turbo-q5", "Bigger and slower");
             }
         }
     };
@@ -247,6 +217,18 @@ fn option(
         description,
         size_mb: model_info(model_key).map_or(0, |m| m.size_mb),
     }
+}
+
+/// The small language pack as Light, and the bigger model `high` as High quality.
+fn tiny_and(
+    code: &str,
+    high: &'static str,
+    description: &'static str,
+) -> Vec<DesktopQualityOption> {
+    vec![
+        tiny_option(code, DictationQuality::Light, "Fast and small"),
+        option(high, DictationQuality::High, description),
+    ]
 }
 
 /// The TinyASR language pack for `code` (every language of the app has one).
@@ -305,18 +287,13 @@ pub fn default_quality_for_language_and_specs(
     let options = quality_options_for_language_and_hardware(&code, use_gpu);
     let desired = if use_gpu {
         match specs.tier() {
-            HardwareTier::GpuHigh => {
+            HardwareTier::GpuHigh | HardwareTier::GpuMid => {
+                let strong = specs.tier() == HardwareTier::GpuHigh;
                 if matches!(
                     code.as_str(),
-                    "en" | "sv" | "da" | "no" | "ar" | "ja" | "el"
-                ) {
-                    DictationQuality::High
-                } else {
-                    DictationQuality::Light
-                }
-            }
-            HardwareTier::GpuMid => {
-                if matches!(code.as_str(), "da" | "ar" | "ja" | "el") {
+                    "no" | "mk" | "sr" | "ar" | "ja" | "ko" | "vi" | "el" | "da" | "sl" | "hi"
+                ) || strong && matches!(code.as_str(), "en" | "sv")
+                {
                     DictationQuality::High
                 } else {
                     DictationQuality::Light
@@ -328,6 +305,7 @@ pub fn default_quality_for_language_and_specs(
         match specs.tier() {
             HardwareTier::CpuLight => DictationQuality::Light,
             _ => {
+                // Not where High quality is a big Whisper model: that is slow without a graphics card.
                 if matches!(
                     code.as_str(),
                     "en" | "es"
@@ -338,9 +316,17 @@ pub fn default_quality_for_language_and_specs(
                         | "nl"
                         | "pl"
                         | "ru"
+                        | "uk"
+                        | "bg"
+                        | "sk"
+                        | "fi"
                         | "da"
+                        | "sl"
+                        | "hi"
                         | "ar"
                         | "ja"
+                        | "ko"
+                        | "vi"
                         | "el"
                 ) {
                     DictationQuality::High
@@ -1170,22 +1156,30 @@ pub fn switch_speech_language(
     switch_speech_card(s, opt, cached_keys)
 }
 
+/// After an update: a model that was Light can be High quality now. The card of the model that is
+/// in use stays the chosen one, unless the chosen card's own model is there too.
+pub fn keep_card_of_model_in_use(s: &mut Settings, cached_keys: &[&str], specs: HardwareSpecs) {
+    let use_gpu = effective_uses_gpu(&s.engine_backend, specs);
+    let options = quality_options_for_language_and_hardware(&s.language, use_gpu);
+    let chosen = DictationQuality::parse(&s.dictation_quality);
+    let there = |o: &DesktopQualityOption| cached_keys.contains(&o.model_key);
+    if options.iter().any(|o| Some(o.quality) == chosen && there(o)) {
+        return;
+    }
+    if let Some(used) = options.iter().find(|o| o.model_key == s.model_size && there(o)) {
+        s.dictation_quality = used.quality.id().to_owned();
+    }
+}
+
 /// A downloaded model that earlier versions offered for `lang`, best first. It is not on a card any
 /// more, but nobody should have to download something new to keep a language they already had.
 fn older_model_for(lang: &str, cached_keys: &[&str]) -> Option<&'static str> {
     let code = lang.trim().to_ascii_lowercase();
     let own: &[&'static str] = match code.as_str() {
-        "en" | "da" | "no" => return None,
+        "en" | "da" | "no" | "mk" | "sr" | "sl" | "hi" | "el" => &[],
         "sv" => &["canary-1b-v2"],
-        "mk" => &["buzzasr-macedonian-q5"],
-        "sr" => &["cminja-serbian-q5"],
-        "sl" => &["canary-1b-v2"],
-        "hi" => &["indicconformer-hi"],
         "ar" => &["arabic-fastconformer"],
         "ja" => &["reazonspeech-ja"],
-        "ko" | "vi" => &["cohere-transcribe-2.0-nano", "large-v3-turbo-q5"],
-        "cs" | "hr" => &["canary-1b-v2", "parakeet-tdt-v3", "large-v3-turbo-q5"],
-        "el" => &[],
         _ if is_parakeet_v3_language(&code) => {
             &["parakeet-tdt-v3", "large-v3-turbo-q5", "large-v3", "small-q5"]
         }
@@ -1484,15 +1478,15 @@ pub fn resolve_header_status(input: &HeaderStatusInput<'_>) -> HeaderStatusState
     }
 }
 
-/// Ensure all 32 curated languages have 1 or 2 valid options on both GPU and CPU hardware.
+/// Ensure all 32 curated languages have 2 valid options on both GPU and CPU hardware.
 #[must_use]
 pub fn all_curated_languages_have_options() -> bool {
     LANGUAGE_TIERS.len() == 32
         && LANGUAGE_TIERS.iter().all(|l| {
             let g = quality_options_for_language_and_hardware(l.code, true);
             let c = quality_options_for_language_and_hardware(l.code, false);
-            (1..=2).contains(&g.len())
-                && (1..=2).contains(&c.len())
+            g.len() == 2
+                && c.len() == 2
                 && g.iter().all(|o| model_info(o.model_key).is_some())
                 && c.iter().all(|o| model_info(o.model_key).is_some())
         })
@@ -1530,17 +1524,20 @@ mod tests {
         assert_eq!(ja_gpu[0].model_key, "tinyasr-ja");
         assert_eq!(ja_gpu[1].model_key, "cohere-transcribe-2.0-nano");
 
-        let sr = quality_options_for_language_and_hardware("sr", true);
-        assert_eq!(sr.len(), 1);
-        assert_eq!(sr[0].model_key, "tinyasr-bg-sr-hr-bs-sl-mk");
-
-        let mk = quality_options_for_language_and_hardware("mk", true);
-        assert_eq!(mk.len(), 1);
-        assert_eq!(mk[0].model_key, sr[0].model_key);
-
-        let hi = quality_options_for_language_and_hardware("hi", false);
-        assert_eq!(hi.len(), 1);
-        assert_eq!(hi[0].model_key, "tinyasr-hi-mr-ur");
+        // The small pack is Light, and the bigger model from before stays High quality.
+        for (code, high) in [
+            ("sr", "cminja-serbian-q5"),
+            ("mk", "buzzasr-macedonian-q5"),
+            ("hi", "indicconformer-hi"),
+            ("hr", "canary-1b-v2"),
+            ("ko", "cohere-transcribe-2.0-nano"),
+        ] {
+            let options = quality_options_for_language_and_hardware(code, true);
+            assert!(options[0].model_key.starts_with("tinyasr-"), "{code}");
+            assert_eq!(options[0].quality, DictationQuality::Light);
+            assert_eq!(options[1].model_key, high);
+            assert_eq!(options[1].quality, DictationQuality::High);
+        }
 
         let el = quality_options_for_language_and_hardware("el", false);
         assert_eq!(el.len(), 2);
@@ -1793,8 +1790,8 @@ mod tests {
                 .unwrap()
         };
         let german = info("de", "High quality");
-        assert!(german.contains("works for 8:"), "{german}");
-        assert!(german.contains("Dutch, French, German"), "{german}");
+        assert!(german.contains("works for 12:"), "{german}");
+        assert!(german.contains("Finnish, French, German"), "{german}");
         assert!(!german.contains("Croatian"));
         // Small, or made for one language.
         assert_eq!(info("en", "Light"), "");
@@ -1867,7 +1864,7 @@ mod tests {
         assert!(switch_speech_language(&mut s, "mk", &cached, specs).loads_model);
         assert_eq!(s.model_size, "buzzasr-macedonian-q5");
 
-        // The small pack is better, so it is used as soon as it is there.
+        // Without a graphics card the small pack is the first choice, so it is used once it is there.
         cached.push("tinyasr-bg-sr-hr-bs-sl-mk");
         switch_speech_language(&mut s, "en", &cached, specs);
         switch_speech_language(&mut s, "mk", &cached, specs);
@@ -1882,6 +1879,23 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn an_update_keeps_the_card_of_the_model_in_use() {
+        let specs = HardwareSpecs::from_class(HardwareClass::Cpu);
+        // Parakeet was the Light model for Polish, now it is High quality.
+        let mut s = Settings {
+            language: "pl".to_owned(),
+            model_size: "parakeet-tdt-v3".to_owned(),
+            dictation_quality: "light".to_owned(),
+            ..Settings::default()
+        };
+        keep_card_of_model_in_use(&mut s, &["parakeet-tdt-v3"], specs);
+        assert_eq!(s.dictation_quality, "high");
+        s.dictation_quality = "light".to_owned();
+        keep_card_of_model_in_use(&mut s, &["parakeet-tdt-v3", "tinyasr-pl-cs-sk"], specs);
+        assert_eq!(s.dictation_quality, "light");
     }
 
     #[test]

@@ -10,7 +10,7 @@ use eqho_core::modelpick::{
     speech_model_language_warning, speech_model_suitability_warning,
 };
 use eqho_core::modelstore::{
-    MODELS, PARAKEET_V3_LANGUAGES, is_parakeet_v3_language, model_info,
+    MODELS, ModelEngine, PARAKEET_V3_LANGUAGES, is_parakeet_v3_language, model_info,
 };
 use eqho_core::tinypacks::tiny_pack;
 use eqho_core::settings::{
@@ -1732,11 +1732,14 @@ pub fn build_onboarding_model_options_for_specs(
                 name: opt.title().into(),
                 size_label: model_size_label(info.size_mb).into(),
                 tagline: match (opt.quality, opt.description) {
-                    (crate::language_tab::DictationQuality::High, _) if use_gpu => {
-                        "Most accurate. Uses your graphics card."
-                    }
-                    (crate::language_tab::DictationQuality::High, _) => {
-                        "Most accurate, but a little slower."
+                    (crate::language_tab::DictationQuality::High, about) => {
+                        let on_card = use_gpu && info.engine == ModelEngine::WhisperCpp;
+                        match (about, on_card) {
+                            ("Most accurate", true) => "Most accurate. Uses your graphics card.",
+                            ("Most accurate", false) => "Most accurate, but a little slower.",
+                            (_, true) => "Bigger model. Uses your graphics card.",
+                            (_, false) => "Bigger model. A little slower.",
+                        }
                     }
                     (_, "Fast and small" | "Small download") => {
                         "Fast and small. Runs well on any computer."
@@ -2863,7 +2866,7 @@ mod tests {
         assert_eq!(transcribe_model_key_for_language("en", true, 1), "medium.en");
 
         let mk_opts = build_transcribe_model_options_for_language("mk", true, &[]);
-        assert_eq!(mk_opts, vec!["High quality (Download)"]);
+        assert_eq!(mk_opts, vec!["Light (Download)", "High quality (Download)"]);
         assert_eq!(
             transcribe_model_key_for_language("mk", true, 0),
             "tinyasr-bg-sr-hr-bs-sl-mk"
