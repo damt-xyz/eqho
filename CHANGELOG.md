@@ -259,6 +259,7 @@ Date format: `YYYY-MM-DD`.
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
 
 ### Fixed
+- **"Chinese" finds Mandarin.** The search in the language list only knew the name "Mandarin".
 - **Clearer letters for Japanese, Chinese, Korean, Hindi and other scripts (Windows).** The live text box used rough fallback letters for them. It now uses the font Windows has for each script.
 - **No more endless "still writing".** When the speech model failed on the last words of a dictation, Eqho stayed on "still writing" and took no new dictation until it was restarted.
 
