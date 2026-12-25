@@ -20,6 +20,11 @@ pub const SAMPLE_RATE: usize = tinyasr::SAMPLE_RATE as usize;
 const MAX_UNPACKED_BYTES: u64 = 256 * 1024 * 1024;
 /// More threads than this do not make it faster.
 const MAX_THREADS: usize = 8;
+/// A recording with less speech than this may come back empty: a cough is not a sentence.
+const MIN_SPEECH_SECS: f32 = 0.6;
+/// Silence added around a recording for the second try.
+const PAD_FRONT: usize = SAMPLE_RATE / 2;
+const PAD_BACK: usize = SAMPLE_RATE;
 /// The user's own words, at most this many: more would make common words worse.
 const MAX_OWN_WORDS: usize = 200;
 
@@ -51,6 +56,8 @@ pub struct TinySegment {
 /// A loaded language pack.
 pub struct TinyEngine {
     models: tinyasr::Models,
+    /// Tells whether an empty result is right: see [`Self::hears_speech`].
+    vad: tinyasr::Vad,
 }
 
 impl std::fmt::Debug for TinyEngine {
@@ -72,7 +79,8 @@ impl TinyEngine {
         })
         .map_err(|e| TinyError::Load(e.to_owned()))?;
         models.set_threads(threads.clamp(1, MAX_THREADS));
-        Ok(Self { models })
+        let vad = tinyasr::Vad::from_onnx(&vad).map_err(|e| TinyError::Load(e.to_owned()))?;
+        Ok(Self { models, vad })
     }
 
     /// The language codes of this pack, as the model names them.
@@ -104,12 +112,39 @@ impl TinyEngine {
         own_words: &str,
         mut on_piece: impl FnMut(&TinySegment) -> bool,
     ) -> Result<Vec<TinySegment>, TinyError> {
-        let code = self.model_language(language);
-        let mut run = tinyasr::Transcription::new(&self.models, code, tinyasr::DEFAULT_BEAM)
-            .map_err(TinyError::Language)?;
         let words = split_own_words(own_words);
-        if !words.is_empty() {
-            run.set_context_phrases(&words, tinyasr::DEFAULT_CONTEXT_SCORE);
+        let pieces = self.run(samples, language, &words, tinyasr::DEFAULT_BEAM, &mut on_piece)?;
+        if !pieces.is_empty() || !self.hears_speech(samples) {
+            return Ok(pieces);
+        }
+
+        // About 4 of 1,000 clear recordings come back empty. A little silence around them helps, and
+        // if not, the simplest search does (tested on 34 of them: 28 were written down after this).
+        let mut padded = vec![0.0; PAD_FRONT + samples.len() + PAD_BACK];
+        padded[PAD_FRONT..PAD_FRONT + samples.len()].copy_from_slice(samples);
+        let mut on_padded = |piece: &TinySegment| on_piece(&without_padding(piece));
+        for beam in [tinyasr::DEFAULT_BEAM, 1] {
+            let pieces = self.run(&padded, language, &words, beam, &mut on_padded)?;
+            if !pieces.is_empty() {
+                return Ok(pieces.iter().map(without_padding).collect());
+            }
+        }
+        Ok(Vec::new())
+    }
+
+    fn run(
+        &self,
+        samples: &[f32],
+        language: &str,
+        own_words: &[&str],
+        beam: usize,
+        on_piece: &mut dyn FnMut(&TinySegment) -> bool,
+    ) -> Result<Vec<TinySegment>, TinyError> {
+        let code = self.model_language(language);
+        let mut run =
+            tinyasr::Transcription::new(&self.models, code, beam).map_err(TinyError::Language)?;
+        if !own_words.is_empty() {
+            run.set_context_phrases(own_words, tinyasr::DEFAULT_CONTEXT_SCORE);
         }
         run.push(samples);
         run.finish();
@@ -125,6 +160,22 @@ impl TinyEngine {
             }
         }
         Ok(pieces)
+    }
+
+    /// Whether there is enough speech in `samples` that something should have been written down.
+    fn hears_speech(&self, samples: &[f32]) -> bool {
+        const CHUNK: usize = 512;
+        let mut state = tinyasr::VadState::new();
+        let mut speech = 0;
+        for chunk in samples.chunks_exact(CHUNK) {
+            if self.vad.chunk(&mut state, chunk) > 0.5 {
+                speech += CHUNK;
+            }
+            if speech as f32 >= MIN_SPEECH_SECS * SAMPLE_RATE as f32 {
+                return true;
+            }
+        }
+        false
     }
 
     /// The model's own name for `language`: Serbian and Norwegian have two written forms in it.
@@ -191,6 +242,16 @@ fn unpack(path: &Path) -> Result<Vec<u8>, TinyError> {
         return Err(TinyError::TooBig(name));
     }
     Ok(out)
+}
+
+/// The times of `piece` in the recording without the silence that was added in front.
+fn without_padding(piece: &TinySegment) -> TinySegment {
+    let front_ms = (PAD_FRONT * 1000 / SAMPLE_RATE) as u64;
+    TinySegment {
+        text: piece.text.clone(),
+        start_ms: piece.start_ms.saturating_sub(front_ms),
+        end_ms: piece.end_ms.saturating_sub(front_ms),
+    }
 }
 
 fn split_own_words(raw: &str) -> Vec<&str> {
@@ -271,6 +332,17 @@ mod tests {
         );
         assert_eq!(plain_text(&[], "hr"), "");
         assert_eq!(samples_from_i16(&[0, 16384, i16::MIN]), [0.0, 0.5, -1.0]);
+    }
+
+    #[test]
+    fn times_do_not_count_the_added_silence() {
+        let piece = |start_ms, end_ms| TinySegment {
+            text: "Dobar dan.".to_owned(),
+            start_ms,
+            end_ms,
+        };
+        assert_eq!(without_padding(&piece(700, 1900)), piece(200, 1400));
+        assert_eq!(without_padding(&piece(300, 1900)), piece(0, 1400));
     }
 
     #[test]
