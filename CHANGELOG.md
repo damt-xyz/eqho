@@ -1,6 +1,6 @@
 # Changelog
 
-## Android 0.2.0 (47)
+## Android 0.2.1 (47)
 
 - Eqho now speaks your language: menus, buttons, the guide, the keyboard's own texts and Android's screens about Eqho come in the same 21 languages you can dictate in. It follows the language of your phone. To choose another one, go to Settings, Appearance, App language.
 - Dates, numbers and language names follow the app's language too.
@@ -8,8 +8,11 @@
 - New small speech models of about 40 MB, made with TinyASR. Every language but English now has one, called "Light".
 - The European languages have a choice: "Light", or "High quality" with the 640 MB model. In Bulgarian, Croatian, Czech, Finnish, Polish, Romanian, Russian, Slovak and Ukrainian, Light made no more mistakes in our tests, so Eqho starts with it there. Try both and keep the better one.
 - Chinese, Japanese, Korean, Vietnamese and Indonesian are back, with the small models.
+- The language search finds Chinese under that name too, not only as Mandarin, and says so when nothing matches.
+- When you change the language, Eqho uses the model that is already on the phone. Before, the Language tab could ask for the big download although a small model was ready.
 - Chinese and Japanese text no longer gets a space between two phrases.
 - Phones with less than 6 GB of memory can now dictate in every language, not just in English.
+- The Copy button of a shared voice note is white. It turns blue when the text is copied and stays that way until you close the card.
 - Quiet voice notes and recordings are transcribed now. Before, the quietest ones ended with "No speech detected".
 
 ## Android 0.2.0 (46) — 2026-12-24
@@ -257,6 +260,7 @@ Date format: `YYYY-MM-DD`.
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
 
 ### Fixed
+- **"Chinese" finds Mandarin.** The search in the language list only knew the name "Mandarin".
 - **Clearer letters for Japanese, Chinese, Korean, Hindi and other scripts (Windows).** The live text box used rough fallback letters for them. It now uses the font Windows has for each script.
 - **No more endless "still writing".** When the speech model failed on the last words of a dictation, Eqho stayed on "still writing" and took no new dictation until it was restarted.
 

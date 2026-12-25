@@ -503,6 +503,8 @@ pub fn build_language_sheet_rows_for_specs(
             if !q.is_empty() {
                 let matches = own.to_lowercase().contains(&q)
                     || entry.name.to_lowercase().contains(&q)
+                    // The list says "Mandarin", most people look for "Chinese".
+                    || (entry.code == "zh" && "chinese".starts_with(q.as_str()))
                     || entry.code.to_ascii_lowercase().contains(&q);
                 if !matches {
                     return None;
@@ -1775,6 +1777,9 @@ mod tests {
         assert_eq!(filtered[0].code.as_str(), "mk");
         assert_eq!(filtered[0].english_name.as_str(), "Macedonian");
         assert_eq!(filtered[0].spec_warning.as_str(), "");
+        let chinese = build_language_sheet_rows("en", &favs, "Chinese");
+        assert_eq!(chinese.len(), 1);
+        assert_eq!(chinese[0].code.as_str(), "zh");
 
         // On an integrated-GPU PC (0 GB dedicated VRAM) under Vulkan mode, VRAM-only languages
         // surface a direct spec warning in the language sheet, languages with a small model do not.
