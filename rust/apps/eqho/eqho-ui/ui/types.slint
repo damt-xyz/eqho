@@ -109,9 +109,17 @@ export struct QualityCardItem {
     chosen: bool,
     bottom_text: string,
     progress: float,
-    indeterminate: bool,
+    // How far a running download is, e.g. "76 MB / 181 MB".
+    detail: string,
     // As in `OnboardingModelOption`.
     info: string,
+    // Bottom line of the card: "download", "other" (a second model that is not there either),
+    // "choose" (shows a warning first), "progress", "done" or "off".
+    foot_kind: string,
+    foot_text: string,
+    // This card needs the line, or a card beside it does.
+    foot_open: bool,
+    row_open: bool,
 }
 
 export struct LanguageNoticeState {

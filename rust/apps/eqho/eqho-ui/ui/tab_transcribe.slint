@@ -73,20 +73,23 @@ component SmallIconAction inherits Rectangle {
     }
 }
 
-// The main button of the Audio tab: grey, and white under the mouse.
+// The main button of the Audio tab: grey. Under the mouse white on dark, and a darker grey on the
+// white card of the light theme.
 export component SelectAudioButton inherits Rectangle {
     in property <bool> busy;
     in property <bool> lit: !root.busy && (touch.has-hover || touch.pressed);
     callback clicked();
 
-    property <color> ink: root.busy ? Theme.text-muted : root.lit ? #1A1C1F : Theme.text;
+    property <color> ink: root.busy ? Theme.text-muted : root.lit && Theme.dark ? #1A1C1F : Theme.text;
 
     min-width: lay.preferred-width;
     height: 40px * Theme.scale;
     border-radius: 10px * Theme.scale;
     border-width: 1px;
     border-color: !root.lit ? Theme.nav-border : Theme.dark ? #FFFFFF : Theme.selected-outline;
-    background: root.lit ? #FFFFFF : Theme.dark && !root.busy ? Theme.nav-selected : Theme.nav-bg;
+    background: root.lit
+        ? (Theme.dark ? #FFFFFF : touch.pressed ? #CBD0D9 : Theme.choice-selected)
+        : Theme.dark && !root.busy ? Theme.nav-selected : Theme.nav-bg;
 
     accessible-role: button;
     accessible-enabled: !root.busy;

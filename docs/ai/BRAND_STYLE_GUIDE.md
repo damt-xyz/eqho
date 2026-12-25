@@ -9,10 +9,11 @@
 - **Aesthetic:** Calm, neutral precision instrument with generous whitespace and `1px` hairlines. The same look on desktop and Android.
 - **Neutral surfaces (dark / light):** page `#121212` / `#F5F6F8`, card `#171717` / `#FFFFFF`, nested surface `#212121` / `#ECEDF0`, border `#313131` / `#D4D6DC`, quiet border `#272727` / `#E4E6EA`. Dark greys have the same red, green and blue: greys with more blue look purple on many screens.
 - **Blue is rare.** It means "on" or "do this":
-  - **Filled blue `#0078D4` in both modes** with white text: switches that are on, main buttons, check marks. Exception (owner, 2026-12-24): "Select audio" is grey, and white under the mouse. Hover `#006CBE`, pressed `#005A9E`.
+  - **Filled blue `#0078D4` in both modes** with white text: switches that are on, main buttons, check marks. Exception (owner, 2026-12-24): "Select audio" is grey, and under the mouse white on dark or a darker grey on light. Hover `#006CBE`, pressed `#005A9E`.
   - **Accent `#58A6FF` / `#0969DA`** for thin things: status dot, links, small icons, focus rings, today's bar.
   - **Sliders and progress bars** run from `#0078D4` to `#3DB2FF` in both modes. The slider knob is white.
 - **Choices are neutral, never blue:** the tab bar and segmented choices are `#202020` / `#ECEDF0` with a `#3C3C3C` / `#D4D6DC` border, the open one is `#373737` / `#FFFFFF`. A chosen card has a `#888888` / `#9CA1AD` outline. A switch that is off is grey.
+  - **White marks a choice only inside a grey tray** (tab bar, segmented choices). A chosen or pressed button that stands on a card or on the page is `choice-selected` (`#D8DCE3` / `#373737`): white on white does not show in the light theme (owner, 2026-12-25).
 - Hover changes color only, never font weight.
 - **Logo colors:** The wordmark and the icon have one color for all their parts: **`#3DB2FF` on dark** and **`#0078D4` on light**. Never two blues in one logo, no gradient, no other color. An icon file that is shown on every background (`eqho.ico`, `eqho.icns`) uses `#3DB2FF`. The status dot beside it uses the accent color, not the logo color. Vector files: `logo/eqho_wordmark_{dark,light}.svg` and `logo/eqho_icon_{dark,light}.svg`. The PNG, ICO and ICNS files come from `tools/make_icons.py`.
 - **Copy tone:** Quiet, direct, never alarmist or nagging. State what happened and give one clear action.
@@ -43,7 +44,8 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
    - Neutral in every state: gray border, a brighter neutral border when selected, and a small blue check only on the model in use. No blue fills or blue titles.
    - **Download** is a neutral button: white on dark, light gray on light.
    - The language is the title of the card. No extra icon, label or divider above the model cards.
-   - Notices about a card are a speech bubble (`ModelNoticeBubble`) whose tip points at that card.
+   - **Download stands at the bottom of the card, below its content** (owner, 2026-12-25), never in a corner. Choosing a card whose model is missing opens that line, and a card beside it grows with it: "Downloaded" in grey, or an outlined Download if that model is missing too. Progress and Cancel take the same place.
+   - Problems with a card (no space, too slow, download stopped) are a speech bubble (`ModelNoticeBubble`) whose tip points at that card.
 6. **Selected rows in lists (languages, settings sections):** neutral gray background and bold text. No blue text, border or fill.
 7. **Favorite stars (`StarIcon`):** outline with rounded corners, muted when off and blue when on. Never filled and never yellow.
 

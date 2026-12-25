@@ -16,107 +16,48 @@ import { InfoHoverBadge, ScrollArea, SectionCard } from "components.slint";
 import { LanguageListPanel } from "language_list.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
-// 18px clockwise progress ring for active downloads inside compact Desktop quality tiles.
-component DownloadRing inherits Rectangle {
-    in property <float> progress: 0.0;
-    in property <bool> indeterminate: false;
-
-    property <float> spin-deg: root.indeterminate
-        ? Math.mod(animation-tick() / 1ms, 1000) * 0.36
-        : 0.0;
-    property <float> clamped: Math.clamp(root.progress, 0.03, 0.995);
-    property <angle> start-a: -90deg + root.spin-deg * 1deg;
-    property <angle> sweep-a: root.indeterminate ? 105deg : (root.clamped * 360deg);
-    property <angle> end-a: root.start-a + root.sweep-a;
-    property <float> r: 7.0;
-    property <float> cx: 9.0;
-    property <float> cy: 9.0;
-    property <float> x1: root.cx + root.r * Math.cos(root.start-a);
-    property <float> y1: root.cy + root.r * Math.sin(root.start-a);
-    property <float> x2: root.cx + root.r * Math.cos(root.end-a);
-    property <float> y2: root.cy + root.r * Math.sin(root.end-a);
-
-    width: 18px * Theme.scale;
-    height: 18px * Theme.scale;
-    background: transparent;
-
-    Rectangle {
-        width: parent.width;
-        height: parent.height;
-        border-radius: self.width / 2;
-        border-width: 2px * Theme.scale;
-        border-color: Theme.border;
-        background: transparent;
-    }
-
-    Path {
-        width: parent.width;
-        height: parent.height;
-        viewbox-width: 18;
-        viewbox-height: 18;
-        stroke: Theme.text;
-        stroke-width: 2px * Theme.scale;
-        stroke-line-cap: round;
-        fill: transparent;
-
-        MoveTo {
-            x: root.x1;
-            y: root.y1;
-        }
-        ArcTo {
-            radius-x: root.r;
-            radius-y: root.r;
-            x-rotation: 0;
-            large-arc: root.sweep-a > 180deg;
-            sweep: true;
-            x: root.x2;
-            y: root.y2;
-        }
-    }
-}
-
-// Filled gray / white button for model downloads: strong contrast without another blue area.
+// Neutral download button: white on dark, gray on light. `quiet` is for the card beside the chosen one.
 export component DownloadButton inherits Rectangle {
     in property <string> text: "Download";
     in property <string> accessible-name: root.text;
-    // Set when the button sits on a gray surface, where only white stands out in the light theme.
-    in property <bool> on-gray: false;
+    in property <bool> quiet: false;
     callback clicked();
 
-    min-width: dl-lay.preferred-width;
-    max-width: self.min-width;
-    height: 26px * Theme.scale;
-    border-radius: 7px * Theme.scale;
-    background: Theme.dark
-        ? (dl-touch.pressed ? #C9CBD2 : dl-touch.has-hover ? #FFFFFF : #E9EAEE)
-        : root.on-gray
-            ? (dl-touch.pressed ? #E4E6EB : dl-touch.has-hover ? #F3F4F7 : #FFFFFF)
-            : (dl-touch.pressed ? #BDC2CC : dl-touch.has-hover ? #CBD0D9 : #D8DCE3);
-    border-width: Theme.dark ? 0px : 1px;
-    border-color: #BCC1CC;
+    property <color> ink: Theme.dark && !root.quiet ? #171717 : Theme.text;
+
+    height: 32px * Theme.scale;
+    border-radius: 8px * Theme.scale;
+    background: root.quiet
+        ? (dl-touch.pressed ? Theme.button-outline-pressed
+            : dl-touch.has-hover ? Theme.button-outline-hover : transparent)
+        : Theme.dark
+            ? (dl-touch.pressed ? #C9CBD2 : dl-touch.has-hover ? #FFFFFF : #E9EAEE)
+            : (dl-touch.pressed ? #BDC2CC : dl-touch.has-hover ? #CBD0D9 : Theme.choice-selected);
+    border-width: Theme.dark && !root.quiet ? 0px : 1px;
+    border-color: root.quiet ? Theme.border : #BCC1CC;
     accessible-role: button;
     accessible-label: root.accessible-name;
     accessible-action-default => { root.clicked(); }
 
-    dl-lay := HorizontalLayout {
-        padding-left: 9px * Theme.scale;
-        padding-right: 10px * Theme.scale;
-        spacing: 5px * Theme.scale;
+    HorizontalLayout {
+        padding-left: 10px * Theme.scale;
+        padding-right: 12px * Theme.scale;
+        spacing: 6px * Theme.scale;
         alignment: center;
 
         VerticalLayout {
             alignment: center;
             PhIcon {
                 glyph: Icons.download;
-                size: 13px;
-                icon-color: #171717;
+                size: 14px;
+                icon-color: root.ink;
             }
         }
         Text {
             text: root.text;
             font-size: Theme.font-size-sm;
             font-weight: 600;
-            color: #171717;
+            color: root.ink;
             vertical-alignment: center;
             accessible-role: none;
         }
@@ -147,20 +88,131 @@ export component DownloadButton inherits Rectangle {
     }
 }
 
+// Stands where the download button would be when there is nothing to press.
+component QuietFootLabel inherits Rectangle {
+    in property <string> text;
+    in property <bool> done: false;
+
+    height: 32px * Theme.scale;
+    border-radius: 8px * Theme.scale;
+    background: Theme.surface-tertiary;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+
+    HorizontalLayout {
+        padding-left: 10px * Theme.scale;
+        padding-right: 12px * Theme.scale;
+        spacing: 6px * Theme.scale;
+        alignment: center;
+
+        if root.done : VerticalLayout {
+            alignment: center;
+            PhIcon {
+                glyph: Icons.check;
+                size: 13px;
+                icon-color: Theme.text-muted;
+            }
+        }
+        Text {
+            text: root.text;
+            font-size: Theme.font-size-sm;
+            font-weight: 500;
+            color: Theme.text-muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+}
+
+// Progress of a running download, with its Cancel.
+component DownloadProgressFoot inherits Rectangle {
+    in property <string> text;
+    in property <float> progress;
+    in property <string> accessible-name;
+    callback cancel-clicked();
+
+    height: 32px * Theme.scale;
+
+    HorizontalLayout {
+        height: 24px * Theme.scale;
+        y: 0px;
+        spacing: 8px * Theme.scale;
+
+        Text {
+            horizontal-stretch: 1;
+            min-width: 0px;
+            text: root.text;
+            font-size: Theme.font-size-sm;
+            font-weight: 600;
+            color: Theme.text;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            horizontal-stretch: 0;
+            min-width: cancel-text.preferred-width + 16px * Theme.scale;
+            accessible-role: button;
+            accessible-label: root.accessible-name;
+            accessible-action-default => { root.cancel-clicked(); }
+
+            cancel-text := Text {
+                // Ends where the bar below ends.
+                x: parent.width - self.width;
+                text: "Cancel";
+                font-size: Theme.font-size-sm;
+                font-weight: 500;
+                color: cancel-touch.has-hover ? Theme.text : Theme.text-muted;
+                accessible-role: none;
+            }
+            cancel-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.cancel-clicked(); }
+            }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - self.height - 1px;
+        width: parent.width;
+        height: 4px * Theme.scale;
+        border-radius: self.height / 2;
+        background: Theme.progress-track;
+        clip: true;
+
+        Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width * Math.clamp(root.progress, 0.02, 1.0);
+            height: parent.height;
+            border-radius: parent.border-radius;
+            background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-bright 100%);
+        }
+    }
+}
+
 // Compact model card (`Light` / `High quality`):
 // icon on the left, name and state on the first line, what it is good at and its size below.
+// A card that needs a download grows by one line for its button. Cards beside it grow with it.
 export component DesktopQualityTile inherits Rectangle {
     in property <QualityCardItem> card;
+    // Set for cards that stand side by side: they keep one height.
+    in property <bool> in-row: false;
     callback choose-clicked(string);
     callback download-clicked(string);
+    callback cancel-clicked(string);
 
     property <bool> is-active-ready: root.card.kind == "active_ready";
     property <bool> is-downloading: root.card.kind == "downloading";
-    property <bool> is-chosen-need-dl: root.card.kind == "chosen_needs_download";
     property <bool> is-dimmed: root.card.kind == "error" || root.card.kind == "unavailable";
+    property <bool> foot-open: root.card.foot_open || (root.in-row && root.card.row_open);
+    // The open foot says it already, so the first line does not say it again.
+    property <bool> foot-tells-state: root.is-downloading || (root.foot-open && !root.is-active-ready
+        && root.card.error_kind != "ram" && root.card.error_kind != "slow");
+    property <length> head-h: 62px * Theme.scale;
     // While a card shows its size as its state, the size is not repeated below.
-    property <string> facts: root.card.size_label == ""
-            || (root.card.bottom_text == root.card.size_label && !root.is-chosen-need-dl)
+    property <string> facts: root.is-downloading && root.card.detail != "" ? root.card.detail
+        : root.card.size_label == ""
+            || (root.card.bottom_text == root.card.size_label && !root.foot-tells-state)
         ? root.card.description
         : root.card.description + "  ·  " + root.card.size_label;
     property <string> tier-glyph: root.card.icon_key == "feather" ? Icons.feather
@@ -170,7 +222,8 @@ export component DesktopQualityTile inherits Rectangle {
 
     min-width: 0px;
     preferred-width: 0px;
-    height: 62px * Theme.scale;
+    height: root.head-h + (root.foot-open ? 44px * Theme.scale : 0px);
+    animate height { duration: 160ms; easing: ease-out; }
     horizontal-stretch: 1;
     clip: true;
     border-radius: 10px * Theme.scale;
@@ -179,7 +232,7 @@ export component DesktopQualityTile inherits Rectangle {
         ? Theme.selected-outline
         : tile-touch.has-hover ? Theme.border
         : Theme.border-subtle;
-    background: tile-touch.has-hover
+    background: tile-touch.has-hover && !root.card.chosen
         ? Theme.surface-hover
         : (Theme.dark ? #171717 : Theme.bg);
     opacity: root.card.kind == "unavailable" ? 0.68 : 1.0;
@@ -194,6 +247,8 @@ export component DesktopQualityTile inherits Rectangle {
     }
 
     HorizontalLayout {
+        y: 0px;
+        height: root.head-h;
         padding-left: 12px * Theme.scale;
         padding-right: 12px * Theme.scale;
         spacing: 11px * Theme.scale;
@@ -255,16 +310,7 @@ export component DesktopQualityTile inherits Rectangle {
                     }
                 }
 
-                if root.is-downloading : VerticalLayout {
-                    alignment: center;
-                    horizontal-stretch: 0;
-                    DownloadRing {
-                        progress: root.card.progress;
-                        indeterminate: root.card.indeterminate;
-                    }
-                }
-
-                if root.card.kind == "idle" || root.is-dimmed : VerticalLayout {
+                if !root.foot-tells-state && (root.card.kind == "idle" || root.is-dimmed) : VerticalLayout {
                     alignment: center;
                     horizontal-stretch: 0;
                     PhIcon {
@@ -277,7 +323,7 @@ export component DesktopQualityTile inherits Rectangle {
                 }
 
                 // On narrow cards the check mark alone says "In use", instead of "I...".
-                if !root.is-chosen-need-dl
+                if !root.foot-tells-state
                         && !(root.is-active-ready && root.width < 232px * Theme.scale) : Text {
                     horizontal-stretch: 0;
                     min-width: 0px;
@@ -289,15 +335,6 @@ export component DesktopQualityTile inherits Rectangle {
                     overflow: elide;
                 }
 
-                if root.is-chosen-need-dl : VerticalLayout {
-                    horizontal-stretch: 0;
-                    alignment: center;
-                    DownloadButton {
-                        height: 24px * Theme.scale;
-                        accessible-name: "Download " + root.card.title;
-                        clicked => { root.download-clicked(root.card.model_key); }
-                    }
-                }
             }
 
             Text {
@@ -309,10 +346,46 @@ export component DesktopQualityTile inherits Rectangle {
             }
         }
     }
+
+    if root.foot-open : HorizontalLayout {
+        y: root.head-h;
+        height: 32px * Theme.scale;
+        padding-left: 12px * Theme.scale;
+        padding-right: 12px * Theme.scale;
+
+        if root.card.foot_kind == "download" || root.card.foot_kind == "other"
+                || root.card.foot_kind == "choose" : DownloadButton {
+            text: root.card.foot_text;
+            quiet: root.card.foot_kind != "download";
+            accessible-name: root.card.foot_text + ", " + root.card.title;
+            clicked => {
+                // Read first: choosing a card can change what this card shows.
+                let kind = root.card.foot_kind;
+                let key = root.card.model_key;
+                if (kind != "download") {
+                    root.choose-clicked(root.card.quality_id);
+                }
+                // A model this computer may be too slow for shows its warning first.
+                if (kind != "choose") {
+                    root.download-clicked(key);
+                }
+            }
+        }
+        if root.card.foot_kind == "done" || root.card.foot_kind == "off" : QuietFootLabel {
+            text: root.card.foot_text;
+            done: root.card.foot_kind == "done";
+        }
+        if root.card.foot_kind == "progress" : DownloadProgressFoot {
+            text: root.card.foot_text;
+            progress: root.card.progress;
+            accessible-name: "Cancel download, " + root.card.title;
+            cancel-clicked => { root.cancel-clicked(root.card.model_key); }
+        }
+    }
 }
 
 // Speech bubble below the model cards. Its pointer aims at the card the message is about
-// (downloading, download needed, low disk, VRAM, error, ready).
+// (low disk, VRAM, slow, error, ready). Buttons for a download are on the card itself.
 export component ModelNoticeBubble inherits Rectangle {
     in property <LanguageNoticeState> notice;
     // Center of the card the bubble talks about, measured from the left edge of the bubble.
@@ -320,9 +393,7 @@ export component ModelNoticeBubble inherits Rectangle {
     callback action-clicked(string);
     callback close-clicked();
 
-    property <string> icon-glyph: root.notice.kind == "need_download" ? Icons.cloud-arrow-down
-        : root.notice.kind == "downloading" ? Icons.download
-        : root.notice.kind == "storage" ? Icons.hard-drives
+    property <string> icon-glyph: root.notice.kind == "storage" ? Icons.hard-drives
         : root.notice.kind == "ram" ? Icons.memory
         : root.notice.kind == "slow" ? Icons.gauge
         : root.notice.kind == "ready" ? Icons.check-circle
@@ -446,16 +517,7 @@ export component ModelNoticeBubble inherits Rectangle {
                 spacing: 6px * Theme.scale;
                 alignment: end;
 
-                if root.notice.action_label != "" && root.notice.action_kind == "download" : VerticalLayout {
-                    alignment: center;
-                    DownloadButton {
-                        text: root.notice.action_label;
-                        on-gray: true;
-                        clicked => { root.action-clicked(root.notice.action_kind); }
-                    }
-                }
-
-                if root.notice.action_label != "" && root.notice.action_kind != "download" : VerticalLayout {
+                if root.notice.action_label != "" : VerticalLayout {
                     alignment: center;
                     Button {
                         text: root.notice.action_label;
@@ -487,22 +549,6 @@ export component ModelNoticeBubble inherits Rectangle {
                         }
                     }
                 }
-            }
-        }
-
-        if root.notice.kind == "downloading" : Rectangle {
-            height: 4px * Theme.scale;
-            border-radius: 2px * Theme.scale;
-            background: Theme.progress-track;
-            clip: true;
-
-            Rectangle {
-                x: 0px;
-                y: 0px;
-                width: parent.width * Math.clamp(root.notice.progress, 0.02, 1.0);
-                height: parent.height;
-                border-radius: parent.border-radius;
-                background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-bright 100%);
             }
         }
     }
@@ -975,8 +1021,10 @@ export component ModelsTab inherits Rectangle {
                                         / root.speech-quality-cards.length
                                     : speech-cards-row.width;
                                 card: card;
+                                in-row: true;
                                 choose-clicked(qid) => { root.choose-speech-quality(qid); }
                                 download-clicked(mk) => { root.download-model(mk); }
+                                cancel-clicked(mk) => { root.cancel-download-model(mk); }
                             }
                         }
 
@@ -998,6 +1046,7 @@ export component ModelsTab inherits Rectangle {
                                     card: card;
                                     choose-clicked(qid) => { root.choose-speech-quality(qid); }
                                     download-clicked(mk) => { root.download-model(mk); }
+                                    cancel-clicked(mk) => { root.cancel-download-model(mk); }
                                 }
                                 if root.speech-notice.visible && root.speech-notice.card_index == idx : ModelNoticeBubble {
                                     notice: root.speech-notice;

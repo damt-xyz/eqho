@@ -131,7 +131,7 @@ component PresetButton inherits Rectangle {
         ? Theme.selected-outline
         : (touch.has-hover && root.enabled ? Theme.text-muted : Theme.border);
     background: root.active
-        ? Theme.nav-selected
+        ? Theme.choice-selected
         : touch.pressed && root.enabled ? Theme.button-outline-pressed
         : touch.has-hover && root.enabled ? Theme.surface-hover
         : Theme.dark ? #FFFFFF08 : Theme.surface;

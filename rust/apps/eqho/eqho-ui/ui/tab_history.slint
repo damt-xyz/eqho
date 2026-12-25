@@ -33,7 +33,7 @@ component ToolbarIconButton inherits Rectangle {
     background: !root.enabled
         ? (Theme.dark ? #FFFFFF04 : #00000004)
         : touch.pressed ? Theme.button-outline-pressed
-        : root.active ? Theme.nav-selected
+        : root.active ? Theme.choice-selected
         : root.emphasized
             ? (touch.has-hover
                 ? (Theme.dark ? #393939 : #DCE1EB)
@@ -118,7 +118,7 @@ export component PlusTargetButton inherits Rectangle {
         ? Theme.selected-outline
         : (Theme.dark ? #4D4D4D : #BFC6D4);
     background: root.active
-        ? Theme.nav-selected
+        ? Theme.choice-selected
         : touch.pressed
             ? Theme.button-outline-pressed
             : touch.has-hover

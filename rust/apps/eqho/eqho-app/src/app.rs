@@ -62,7 +62,7 @@ use eqho_ui::{
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text,
     remove_speech_card, resolve_header_status,
-    resolve_speech_language_tab, split_model_cards,
+    resolve_speech_language_tab, show_speech_quality_cards, split_model_cards,
     status_summary_title, switch_speech_language, switch_speech_quality, sync_activity_to_window,
     sync_export_targets_with_icons, sync_overlay_settings_to_window,
     theme_mode_key, transcribe_language_code_for_index, transcribe_language_hint_for_quality,
@@ -386,7 +386,7 @@ fn sync_language_tab_to_dash(
     dash.set_lang_english_name(speech_state.english_name.into());
     dash.set_language_script_options(ModelRc::new(VecModel::from(speech_state.script_options)));
     dash.set_general_quality_summary(speech_state.general_summary_quality.into());
-    dash.set_speech_quality_cards(ModelRc::new(VecModel::from(speech_state.cards)));
+    show_speech_quality_cards(dash, speech_state.cards);
     dash.set_speech_notice(speech_state.notice);
     dash.set_downloaded_speech_items(ModelRc::new(VecModel::from(speech_state.downloaded)));
 
@@ -3348,47 +3348,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
-        dash.on_speech_notice_action(move |action_kind| match action_kind.as_str() {
-            "download" | "retry" => {
-                let target_key = {
-                    let c = ctrl_w.borrow();
-                    let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
-                    let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
-                    let eff_specs = if use_gpu {
-                        c.hw_specs
-                    } else {
-                        HardwareSpecs {
-                            gpu_vram_mb: 0,
-                            ..c.hw_specs
-                        }
-                    };
-                    chosen_speech_option(
-                        &s.language,
-                        &s.dictation_quality,
-                        &s.model_size,
-                        eff_specs,
-                        use_gpu,
-                    )
-                    .map(|o| o.model_key.to_owned())
-                };
-                if let Some(k) = target_key {
-                    {
-                        let c = ctrl_w.borrow();
-                        let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
-                        snap.dismissed_speech_notice_key = None;
-                    }
-                    ctrl_w.borrow_mut().start_download(k);
-                }
-            }
-            "cancel" => {
-                let key = {
-                    let c = ctrl_w.borrow();
-                    let snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
-                    snap.downloading_key.clone().unwrap_or_default()
-                };
-                ctrl_w.borrow_mut().cancel_download(&key);
-            }
-            "open_folder" => {
+        // "Open folder" is the only button a message has. Downloads start on the cards.
+        dash.on_speech_notice_action(move |action_kind| {
+            if action_kind.as_str() == "open_folder" {
                 let model_dir = ctrl_w
                     .borrow()
                     .settings
@@ -3398,7 +3360,6 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let _ = std::fs::create_dir_all(&model_dir);
                 open_folder(&model_dir);
             }
-            _ => {}
         });
     }
     {
@@ -3544,6 +3505,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     {
         let ctrl_w = Rc::clone(ctrl);
         dash.on_download_model(move |key| {
+            {
+                // Trying again shows the message again, also when the last one was closed.
+                let c = ctrl_w.borrow();
+                let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                snap.dismissed_speech_notice_key = None;
+            }
             ctrl_w.borrow_mut().start_download(key.to_string());
         });
     }

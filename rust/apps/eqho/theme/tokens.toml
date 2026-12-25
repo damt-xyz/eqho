@@ -137,6 +137,10 @@ dark = "#3C3C3C"
 light = "#FFFFFF"          # the open tab, the chosen segment
 dark = "#373737"
 
+[color.choice-selected]
+light = "#D8DCE3"          # a chosen button without a gray tray behind it, where white would not show
+dark = "#373737"
+
 [color.selected-outline]
 light = "#9CA1AD"          # around a chosen card
 dark = "#888888"
