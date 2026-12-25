@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ime
 
+import xyz.damt.eqho.script.needsSpaceBetween
 import xyz.damt.eqho.i18n.tr
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -19,6 +20,7 @@ import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.EqhoStreamingSegmenter
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
+import xyz.damt.eqho.engine.FolderModels
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.engine.SpeechPart
 import xyz.damt.eqho.engine.transcribe
@@ -136,7 +138,8 @@ class DictationSessionController(
                 } else {
                     lowercaseMidSentenceContinuation(cleaned[i])
                 }
-                sb.append(' ').append(nextClause)
+                if (needsSpaceBetween(sb, nextClause)) sb.append(' ')
+                sb.append(nextClause)
             }
             return sb.toString()
         }
@@ -353,7 +356,7 @@ class DictationSessionController(
 
         // Whisper models are too slow to read a phrase again and again.
         val myLiveWords = if (streamingClausesEnabled &&
-            SherpaOnnxCatalog.isSherpaModelKey(modelKey) &&
+            FolderModels.isFolderModelKey(modelKey) &&
             textSink.supportsPendingWords()
         ) {
             LiveWords(
@@ -525,8 +528,9 @@ class DictationSessionController(
                                 if (liveInsertedClauseCount == 0) {
                                     liveDeltaToInsert = preview
                                 } else if (preview.startsWith(previousInserted)) {
-                                    liveDeltaToInsert = preview.removePrefix(previousInserted).trimStart()
-                                    livePrependSpace = previousInserted.isNotEmpty() && !previousInserted.last().isWhitespace()
+                                    val delta = preview.removePrefix(previousInserted).trimStart()
+                                    liveDeltaToInsert = delta
+                                    livePrependSpace = needsSpaceBetween(previousInserted, delta)
                                 }
                             }
                         }
@@ -537,7 +541,7 @@ class DictationSessionController(
                             val delta = liveDeltaToInsert!!
                             val effectivePrependSpace = if (liveInsertedClauseCount == 0) {
                                 val before = runCatching { textSink.textBeforeCursor() }.getOrDefault("")
-                                before.isNotEmpty() && !before.last().isWhitespace() && !delta.startsWith(" ")
+                                needsSpaceBetween(before, delta)
                             } else {
                                 livePrependSpace
                             }
@@ -787,7 +791,7 @@ class DictationSessionController(
         val pending = joined.removePrefix(inserted).trim().trimEnd('.', ',')
         if (pending.isEmpty()) return ""
         val before = inserted.ifEmpty { runCatching { textSink.textBeforeCursor() }.getOrDefault("") }
-        return if (before.isNotEmpty() && !before.last().isWhitespace()) " $pending" else pending
+        return if (needsSpaceBetween(before, pending)) " $pending" else pending
     }
 
     fun stopAndTranscribe() {
@@ -957,7 +961,7 @@ class DictationSessionController(
                     historyTextToRecord = rawText
                     undoCharCount = alreadyInsertedChars
                 } else {
-                    val tailNeedsSpace = !alreadyInsertedJoined.last().isWhitespace()
+                    val tailNeedsSpace = needsSpaceBetween(alreadyInsertedJoined, remainingTail)
                     val tailDirectOk = if (textSink.supportsLiveStreamingInsert()) {
                         runCatching { textSink.commitLiveClause(remainingTail, tailNeedsSpace) }.getOrDefault(false)
                     } else {
@@ -979,14 +983,7 @@ class DictationSessionController(
             } else {
                 // Standard single-shot commit (context-aware leading space)
                 val beforeCursor = textSink.textBeforeCursor()
-                val textToCommit = if (beforeCursor.isNotEmpty() &&
-                    !beforeCursor.last().isWhitespace() &&
-                    !rawText.startsWith(" ")
-                ) {
-                    " $rawText"
-                } else {
-                    rawText
-                }
+                val textToCommit = if (needsSpaceBetween(beforeCursor, rawText)) " $rawText" else rawText
                 commitSuccess = textSink.commitText(textToCommit)
                 sinkLabel = if (commitSuccess) "committed" else "clipboard_recovery"
                 historyTextToRecord = textToCommit

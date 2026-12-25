@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import androidx.compose.animation.core.LinearEasing
@@ -85,9 +86,11 @@ internal fun QualityTitle(label: String, quality: DictationQuality?, color: Colo
 }
 
 /** What a quality is good at, for the cards here and on the Dictate tab. */
-internal fun qualityDescription(high: Boolean, isEnglish: Boolean): String = when {
+internal fun qualityDescription(high: Boolean, languageCode: String): String = when {
+    // Only said where our recordings show it.
+    high && TinyAsrCatalog.isFirstChoice(languageCode) -> tr("Larger file")
     high -> tr("Most accurate")
-    isEnglish -> tr("Fast and small")
+    languageCode.trim().equals("en", ignoreCase = true) -> tr("Fast and small")
     else -> tr("Smaller file")
 }
 

@@ -194,6 +194,13 @@ Full transitive dependency versions are locked in rust/Cargo.lock.
    - Every downloaded file is verified against a pinned SHA-256 before use.
    - Attribution is shown in-app next to each Parakeet model.
 
+12. TinyASR on Android (engine and models: sections 6 and 7)
+   - The engine is compiled into libeqho_mobile_ffi.so.
+   - Language packs: https://huggingface.co/TelegramMessenger/TinyASR, GPL-3.0-or-later. Each one
+     comes with the Silero VAD speech detector (MIT License, https://github.com/snakers4/silero-vad).
+   - Every downloaded file is verified against a pinned SHA-256 before use.
+   - Attribution is shown in-app next to each language pack.
+
 FrequencyWords by Hermit Dave (2018 lists based on OpenSubtitles).
 https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018
 The word lists in mobile/android/app/src/main/assets/typing are adapted under CC BY-SA 4.0.

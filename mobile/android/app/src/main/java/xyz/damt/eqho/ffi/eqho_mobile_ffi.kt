@@ -793,6 +793,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_func_render_pill_rgba_frame(
     ): Int
+    external fun uniffi_eqho_mobile_ffi_checksum_func_tiny_load(
+    ): Int
+    external fun uniffi_eqho_mobile_ffi_checksum_func_tiny_transcribe(
+    ): Int
+    external fun uniffi_eqho_mobile_ffi_checksum_func_tiny_unload(
+    ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_feed_voice(
     ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_render_rgba(
@@ -936,6 +942,12 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_eqho_mobile_ffi_fn_func_render_pill_rgba_frame(`width`: Int,`height`: Int,`timeS`: Float,`level`: Float,`light`: Float,`opacity`: Float,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_eqho_mobile_ffi_fn_func_tiny_load(`packDir`: RustBuffer.ByValue,`threads`: Int,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_eqho_mobile_ffi_fn_func_tiny_transcribe(`pcm16LeBytes`: RustBuffer.ByValue,`language`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_eqho_mobile_ffi_fn_func_tiny_unload(uniffi_out_err: Pointer, 
+    ): Unit
     external fun ffi_eqho_mobile_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_eqho_mobile_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
@@ -1140,6 +1152,15 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_eqho_mobile_ffi_checksum_func_render_pill_rgba_frame() and 0xFFFF) != 17696) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_eqho_mobile_ffi_checksum_func_tiny_load() and 0xFFFF) != 18077) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_eqho_mobile_ffi_checksum_func_tiny_transcribe() and 0xFFFF) != 64923) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_eqho_mobile_ffi_checksum_func_tiny_unload() and 0xFFFF) != 43666) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_eqho_mobile_ffi_checksum_method_mobilepillrenderer_feed_voice() and 0xFFFF) != 42461) {
@@ -3024,6 +3045,52 @@ public object FfiConverterTypeStreamChunkUpdate: FfiConverterRustBuffer<StreamCh
 
 
 /**
+ * One sentence or part of it, with its place in the recording.
+ */
+data class TinyPiece (
+    var `text`: kotlin.String
+    , 
+    var `startMs`: kotlin.ULong
+    , 
+    var `endMs`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeTinyPiece: FfiConverterRustBuffer<TinyPiece> {
+    override fun read(buf: ByteBuffer): TinyPiece {
+        return TinyPiece(
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: TinyPiece) = (
+            FfiConverterString.allocationSize(value.`text`) +
+            FfiConverterULong.allocationSize(value.`startMs`) +
+            FfiConverterULong.allocationSize(value.`endMs`)
+    )
+
+    override fun write(value: TinyPiece, buf: ByteBuffer) {
+            FfiConverterString.write(value.`text`, buf)
+            FfiConverterULong.write(value.`startMs`, buf)
+            FfiConverterULong.write(value.`endMs`, buf)
+    }
+}
+
+
+
+/**
  * Completed transcription output with raw Whisper text, deterministic formatted
  * text, and elapsed wall-clock inference duration.
  */
@@ -3534,6 +3601,34 @@ public object FfiConverterSequenceTypeMobileModelSpec: FfiConverterRustBuffer<Li
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeTinyPiece: FfiConverterRustBuffer<List<TinyPiece>> {
+    override fun read(buf: ByteBuffer): List<TinyPiece> {
+        val len = buf.getInt()
+        return List<TinyPiece>(len) {
+            FfiConverterTypeTinyPiece.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<TinyPiece>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeTinyPiece.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<TinyPiece>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeTinyPiece.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.String, kotlin.String>> {
     override fun read(buf: ByteBuffer): Map<kotlin.String, kotlin.String> {
         val len = buf.getInt()
@@ -4030,6 +4125,49 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
 }
     )
     }
+    
+
+        /**
+         * Open the language pack in the folder `pack_dir` and let go of the one before.
+         */
+    @Throws(MobileFfiException::class) fun `tinyLoad`(`packDir`: kotlin.String, `threads`: kotlin.UInt)
+        = 
+    uniffiRustCallWithError(MobileFfiException) { _status ->
+    UniffiLib.uniffi_eqho_mobile_ffi_fn_func_tiny_load(
+    
+        
+        FfiConverterString.lower(`packDir`),
+        FfiConverterUInt.lower(`threads`),_status)
+}
+    
+    
+
+        /**
+         * Write down 16 kHz mono PCM16 (little endian) in `language`. A leftover odd byte is ignored.
+         */
+    @Throws(MobileFfiException::class) fun `tinyTranscribe`(`pcm16LeBytes`: kotlin.ByteArray, `language`: kotlin.String): List<TinyPiece> {
+            return FfiConverterSequenceTypeTinyPiece.lift(
+    uniffiRustCallWithError(MobileFfiException) { _status ->
+    UniffiLib.uniffi_eqho_mobile_ffi_fn_func_tiny_transcribe(
+    
+        
+        FfiConverterByteArray.lower(`pcm16LeBytes`),
+        FfiConverterString.lower(`language`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * Free the memory of the loaded language pack.
+         */ fun `tinyUnload`()
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_eqho_mobile_ffi_fn_func_tiny_unload(
+    
+        _status)
+}
+    
     
 
 

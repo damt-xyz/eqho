@@ -60,6 +60,7 @@ import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.EqhoTextStyles
@@ -103,16 +104,8 @@ internal fun transcribeAutoModelLabel(modelKey: String): String =
         SherpaOnnxCatalog.PARAKEET_TDT_V3 ->
             trCount(SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.size, "High quality ({0} language)", "High quality ({0} languages)")
         GLOBAL_MINI_KEY -> tr("Light (Multilingual)")
-        else -> qualityForModel(modelKey)
-    }
-
-private fun dictationQualityForModelKey(modelKey: String): DictationQuality =
-    if (modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V2, ignoreCase = true) ||
-        modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
-    ) {
-        DictationQuality.HIGH
-    } else {
-        DictationQuality.STANDARD
+        else -> TinyAsrCatalog.packForKey(modelKey)?.let { "${qualityForModel(it.key)} (${packLanguageNames(it)})" }
+            ?: qualityForModel(modelKey)
     }
 
 /**
@@ -169,7 +162,7 @@ fun TranscribeTab(
     var selectedModelKey by remember(settings.transcribeModelKey, settings.activeModelKey, installedModels) {
         mutableStateOf(
             initialTranscribeModelKey(
-                savedKey = settings.transcribeModelKey.ifBlank { settings.activeModelKey },
+                savedKey = TinyAsrCatalog.recordingModelKey(settings.transcribeModelKey, settings.activeModelKey, installedKeys),
                 defaultKey = settings.activeModelKey.ifBlank { recommendedModelKey },
                 installedKeys = installedKeys,
                 catalogKeys = curatedModels.map { it.key }.toSet()
@@ -198,6 +191,10 @@ fun TranscribeTab(
             ?: curatedModels.firstOrNull()
     }
     val hasInstalledModel = installedModels.isNotEmpty()
+    // The model on this phone that recognises the language by itself, the active one if it can.
+    val detectingModel = (listOfNotNull(activeModel).filter { it.key in installedKeys } + installedModels).firstOrNull {
+        !EqhoVerifiedCatalog.isEnglishOnlyModelKey(it.key) && !TinyAsrCatalog.isTinyModelKey(it.key)
+    }
     val isEnglishOnly = activeModel?.let { EqhoVerifiedCatalog.isEnglishOnlyModelKey(it.key) } ?: false
 
     val whatsAppInstalled = remember { isWhatsAppInstalled(context) }
@@ -218,7 +215,8 @@ fun TranscribeTab(
         phone
     ) {
         if (selectedLanguageCode.equals("auto", ignoreCase = true)) {
-            curatedModels.map { model ->
+            // A language pack cannot tell which language it hears, so only the ones on the phone are listed.
+            curatedModels.filter { !TinyAsrCatalog.isTinyModelKey(it.key) || it.key in installedKeys }.map { model ->
                 val blocked = modelBlockedReason(model.key, model.ramRequirementMb, phone)
                 val isInstalled = model.key in installedKeys
                 val isActive = blocked == null && isInstalled &&
@@ -319,9 +317,11 @@ fun TranscribeTab(
         archive.sortedByDescending { it.createdAtMs }
     }
 
-    val languageHint = remember(isEnglishOnly, selectedLanguageCode) {
+    val languageHint = remember(isEnglishOnly, selectedLanguageCode, activeModel) {
         when {
-            !isEnglishOnly -> null
+            !isEnglishOnly -> evaluateModelLanguageSuitability(
+                curatedLanguages.firstOrNull { it.code == selectedLanguageCode }, activeModel, availableKeys
+            )?.body
             selectedLanguageCode == "auto" ->
                 tr("English-only model active. Switch to a Multilingual model for Auto-detect.")
             selectedLanguageCode != "en" ->
@@ -429,11 +429,17 @@ fun TranscribeTab(
                             }
                         },
                         languageChip = {
-                            val langDisplay = if (selectedLanguageCode == "auto") {
+                            // A language pack cannot detect the language: name the one it will write.
+                            val usedLanguageCode = if (selectedLanguageCode == "auto") {
+                                TinyAsrCatalog.languageFor(activeModel?.key.orEmpty(), "auto", settings.selectedLanguageCode)
+                            } else {
+                                selectedLanguageCode
+                            }
+                            val langDisplay = if (usedLanguageCode == "auto") {
                                 tr("Auto-detect")
                             } else {
                                 curatedLanguages.firstOrNull {
-                                    it.code.equals(selectedLanguageCode, ignoreCase = true)
+                                    it.code.equals(usedLanguageCode, ignoreCase = true)
                                 }?.let { languageName(it.code, it.name) } ?: selectedLanguageCode.uppercase()
                             }
                             Box(propagateMinConstraints = true) {
@@ -449,19 +455,14 @@ fun TranscribeTab(
                                 LanguageDropdownMenu(
                                     expanded = showLanguageMenu,
                                     rows = languageRows,
-                                    selectedCode = selectedLanguageCode,
+                                    selectedCode = usedLanguageCode,
                                     favoriteLanguageCodes = settings.favoriteLanguageCodes,
-                                    includeAutoDetect = true,
+                                    includeAutoDetect = activeModel == null || detectingModel != null,
                                     onSelectAutoDetect = {
                                         selectedLanguageCode = "auto"
-                                        if (activeModel != null && EqhoVerifiedCatalog.isEnglishOnlyModelKey(activeModel.key)) {
-                                            val multilingualInstalled = installedModels.firstOrNull {
-                                                !EqhoVerifiedCatalog.isEnglishOnlyModelKey(it.key)
-                                            }
-                                            if (multilingualInstalled != null) {
-                                                selectedModelKey = multilingualInstalled.key
-                                                onPersistSelectedModel(multilingualInstalled.key)
-                                            }
+                                        if (detectingModel != null && detectingModel.key != activeModel?.key) {
+                                            selectedModelKey = detectingModel.key
+                                            onPersistSelectedModel(detectingModel.key)
                                         }
                                         showLanguageMenu = false
                                     },

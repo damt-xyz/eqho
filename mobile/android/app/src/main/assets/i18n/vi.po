@@ -1166,6 +1166,10 @@ msgid "Script"
 msgstr "Chữ viết"
 
 #: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Tệp lớn hơn"
+
+#: LanguageTabCards.kt
 msgid "Most accurate"
 msgstr "Chính xác nhất"
 

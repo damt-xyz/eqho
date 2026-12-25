@@ -1,5 +1,6 @@
 package xyz.damt.eqho.audio
 
+import xyz.damt.eqho.script.joinPhrases
 import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.net.Uri
@@ -24,6 +25,7 @@ import xyz.damt.eqho.diagnostics.DiagnosticLevel
 import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
 import xyz.damt.eqho.ime.EngineRuntimeManager
@@ -214,7 +216,11 @@ class AudioFileTranscriber(
                 }
 
                 val isEnglishOnly = EqhoVerifiedCatalog.isEnglishOnlyModelKey(resolvedKey)
-                val requestedLang = selectedLanguageCode.trim().lowercase().ifBlank { "auto" }
+                val requestedLang = TinyAsrCatalog.languageFor(
+                    modelKey = resolvedKey,
+                    requested = selectedLanguageCode.trim().lowercase().ifBlank { "auto" },
+                    dictationLanguage = settings.selectedLanguageCode
+                )
                 val autoMode = !isEnglishOnly && requestedLang == "auto"
                 var lockedLang: String? = when {
                     isEnglishOnly -> "en"
@@ -263,7 +269,7 @@ class AudioFileTranscriber(
                     val piece = transcript.text.trim()
                     if (piece.isNotEmpty()) {
                         parts += piece
-                        _state.value = _state.value.copy(partialText = parts.joinToString(" "))
+                        _state.value = _state.value.copy(partialText = joinPhrases(parts))
                     }
                 }
 
@@ -279,7 +285,7 @@ class AudioFileTranscriber(
                     autoMode = autoMode,
                     requestedLang = requestedLang
                 )
-                val mergedRaw = parts.joinToString(" ").trim()
+                val mergedRaw = joinPhrases(parts)
                 val normalized = if (mergedRaw.isNotEmpty()) {
                     EngineRuntimeManager.engine.formatTranscript(
                         rawText = mergedRaw,

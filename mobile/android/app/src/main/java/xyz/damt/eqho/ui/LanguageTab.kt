@@ -311,7 +311,7 @@ fun LanguageTab(
                     title = nameOf(card),
                     description = qualityDescription(
                         high = card.option.quality == DictationQuality.HIGH,
-                        isEnglish = settings.selectedLanguageCode.equals("en", ignoreCase = true)
+                        languageCode = settings.selectedLanguageCode
                     ),
                     animationsOn = animationsOn,
                     onChoose = { chooseCard(card) },

@@ -26,7 +26,7 @@ import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.EqhoEngineFactory
 import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
-import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.FolderModels
 import xyz.damt.eqho.models.UsableModelPath
 import xyz.damt.eqho.ui.recommendedModelKeyForLanguage
 import xyz.damt.eqho.ui.resolveDictationModelKeyForLanguage
@@ -151,9 +151,9 @@ object EngineRuntimeManager {
 
     /**
      * Resolve active model key and absolute model path from user settings + device RAM.
-     * Whisper models resolve to their ggml file; sherpa-onnx models resolve to their
+     * Whisper models resolve to their ggml file; sherpa-onnx models and TinyASR packs resolve to their
      * model directory (`filesDir/models/onnx/<key>/`), which [xyz.damt.eqho.engine.RoutingEqhoEngine]
-     * routes to the sherpa engine.
+     * routes to the right engine.
      */
     fun resolveActiveModelPath(
         context: Context,
@@ -161,7 +161,7 @@ object EngineRuntimeManager {
         deviceRamMb: Long
     ): Pair<String, String> {
         val effectiveKey = activeModelKey.ifBlank { engine.recommendedModelKey(deviceRamMb) }
-        if (SherpaOnnxCatalog.isSherpaModelKey(effectiveKey)) {
+        if (FolderModels.isFolderModelKey(effectiveKey)) {
             val modelDir = onnxModelDir(context, effectiveKey)
             return effectiveKey to modelDir.absolutePath
         }

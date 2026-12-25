@@ -7,7 +7,7 @@ private val technicalNames = listOf(
     "Global Mini" to "Light", "small-q5" to "Light"
 )
 private val privatePath = Regex("/(?:data|storage|sdcard|mnt)/[^\\s,;)]*")
-private val technicalName = Regex("(?i)\\b(?:lib)?(?:parakeet|moonshine|whisper|sherpa)[a-z0-9._-]*")
+private val technicalName = Regex("(?i)\\b(?:lib)?(?:parakeet|moonshine|whisper|sherpa|tinyasr)[a-z0-9._-]*")
 private val technicalFields = Regex("(?i)\\b(?:backend|provider|load_ms|infer_ms|rtf|rss_mb)\\s*[=:]\\s*[^\\s,;]+")
 private val technicalTiming = Regex("(?i)\\b(?:load(?:ed in)?|infer(?:ence)?|decode)\\s*[=:]?\\s*\\d+(?:\\.\\d+)?\\s*(?:ms|seconds?|s)\\b")
 private val technicalBackend = Regex("(?i)\\b(?:CPU|GPU|NNAPI|XNNPACK|Vulkan|CUDA)\\b")

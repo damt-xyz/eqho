@@ -79,13 +79,15 @@ fun allSharedLanguageNamesForCard(card: DownloadedCard, ownedCards: List<Downloa
         .distinct()
         .sorted()
 
-fun qualityForModel(key: String): String =
-    if (key.equals(SherpaOnnxCatalog.PARAKEET_TDT_V2, ignoreCase = true) ||
-        key.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
+fun qualityForModel(key: String): String = qualityLabel(dictationQualityForModelKey(key))
+
+internal fun dictationQualityForModelKey(modelKey: String): DictationQuality =
+    if (modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V2, ignoreCase = true) ||
+        modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
     ) {
-        trIn("quality", "High quality")
+        DictationQuality.HIGH
     } else {
-        trIn("quality", "Light")
+        DictationQuality.STANDARD
     }
 
 fun ownedSelectionMissing(settings: xyz.damt.eqho.data.EqhoSettings, available: List<String>, resolvedKey: String? = null): Boolean {

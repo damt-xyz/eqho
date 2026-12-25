@@ -18,6 +18,7 @@ import xyz.damt.eqho.data.HistoryEntry
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.data.historyFile
 import xyz.damt.eqho.engine.LanguageInfo
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.entitlement.EqhoEntitlementRuntime
 import xyz.damt.eqho.ime.EngineRuntimeManager
 import xyz.damt.eqho.models.UsableModelPath
@@ -101,7 +102,11 @@ internal class NoteReader(private val app: Application, private val preferences:
         }
         val current = preferences.settings.value
         val modelKey = sharedAudioModelKey(
-            preferred = listOf(current.transcribeModelKey, current.activeModelKey, engine.recommendedModelKey(deviceRamMb)),
+            preferred = listOf(
+                current.transcribeModelKey.takeIf { it in installed }.orEmpty(),
+                TinyAsrCatalog.recordingModelKey("", current.activeModelKey, installed),
+                engine.recommendedModelKey(deviceRamMb)
+            ),
             installedKeys = installed
         )
         if (modelKey == null) return CardBlock.NO_MODEL

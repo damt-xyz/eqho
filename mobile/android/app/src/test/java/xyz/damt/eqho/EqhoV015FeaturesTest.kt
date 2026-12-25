@@ -9,7 +9,9 @@ import org.junit.Test
 import xyz.damt.eqho.accessibility.shouldShowFloatingBubbleForTypingContext
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.FolderModels
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.theme.EqhoSeverity
 import xyz.damt.eqho.ui.EqhoVerifiedCatalog
 import xyz.damt.eqho.ui.LanguageQualityTier
@@ -184,10 +186,10 @@ class EqhoV015FeaturesTest {
     }
 
     @Test
-    fun curatedModels_areTheExactFourVerifiedModels() {
+    fun curatedModels_areExactlyTheVerifiedModels() {
         val curated = curateVerifiedMobileModels(emptyList(), deviceRamMb = 12288L, includeSherpaModels = true)
-        // Global Mini (Whisper) plus the three sherpa Parakeet models.
-        val whisperModels = curated.filter { !SherpaOnnxCatalog.isSherpaModelKey(it.key) }
+        // Global Mini (Whisper), the three sherpa Parakeet models and the TinyASR packs.
+        val whisperModels = curated.filter { !FolderModels.isFolderModelKey(it.key) }
         assertEquals(listOf("small-q5"), whisperModels.map { it.key })
         assertEquals(listOf("Global Mini"), whisperModels.map { it.name })
         assertEquals(listOf(181L), whisperModels.map { it.sizeMb })
@@ -199,7 +201,8 @@ class EqhoV015FeaturesTest {
             ),
             curated.filter { SherpaOnnxCatalog.isSherpaModelKey(it.key) }.map { it.key }.toSet()
         )
-        assertEquals(4, curated.size)
+        assertEquals(TinyAsrCatalog.PACKS.map { it.key }, curated.map { it.key }.filter(TinyAsrCatalog::isTinyModelKey))
+        assertEquals(4 + TinyAsrCatalog.PACKS.size, curated.size)
         // The default-recommended flag follows the sold memory (EQ-H7): on this 12 GB phone English
         // Turbo carries it, English Flash and Global Mini do not.
         assertTrue(curated.first { it.key == SherpaOnnxCatalog.PARAKEET_TDT_V2 }.recommended)

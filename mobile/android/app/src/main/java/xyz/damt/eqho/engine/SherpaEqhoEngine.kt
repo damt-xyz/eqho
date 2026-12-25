@@ -10,7 +10,6 @@ import xyz.damt.eqho.diagnostics.DiagnosticLevel
 import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.models.SherpaModelFiles
 import java.io.File
-import kotlin.math.sqrt
 
 /**
  * Offline recognizer engine backed by sherpa-onnx (`libsherpa-onnx-jni.so` + `libonnxruntime.so`),
@@ -38,15 +37,6 @@ class SherpaEqhoEngine(
     companion object {
         private const val SAMPLE_RATE = 16000
         private const val DEFAULT_NUM_THREADS = 4
-
-        /**
-         * Near-silence gate before decoding, mirroring `eqho-core`'s
-         * `SILENCE_THRESHOLD * NEAR_SILENCE_FACTOR` (0.003 * 1.5): a buffer whose loudest
-         * 100 ms block stays under this RMS produces no text, so silence and pure noise
-         * never reach Parakeet (Whisper filters this on its own path).
-         */
-        private const val NEAR_SILENCE_RMS_GATE = 0.0045f
-        private const val SILENCE_GATE_BLOCK_SAMPLES = 1600 // 100 ms at 16 kHz
 
         /** VAD/hallucination-free CPU backend label surfaced in telemetry and diagnostics. */
         const val BACKEND_LABEL = "Sherpa ONNX (CPU)"
@@ -191,7 +181,7 @@ class SherpaEqhoEngine(
         if (samples.isEmpty()) {
             return Result.success(TranscriptResult("", 0L, language))
         }
-        if (peakBlockRms(samples) < NEAR_SILENCE_RMS_GATE) {
+        if (isNearSilence(samples)) {
             return Result.success(TranscriptResult("", 0L, language))
         }
         return recognize(samples, language).map { (heard, inferenceMs) ->
@@ -216,7 +206,7 @@ class SherpaEqhoEngine(
         voiceCommands: Boolean
     ): Result<PartTranscript> {
         val samples = pcm16LeToShortArray(part.pcm16Le)
-        if (samples.isEmpty() || peakBlockRms(samples) < NEAR_SILENCE_RMS_GATE) {
+        if (isNearSilence(samples)) {
             return Result.success(PartTranscript("", "", 0L))
         }
         // The clean-up starts every text with a capital, which is wrong for one that goes on.
@@ -299,23 +289,5 @@ class SherpaEqhoEngine(
             floats[i] = normalized.coerceIn(-1.0f, 1.0f)
         }
         return floats
-    }
-
-    /** Loudest RMS over 100 ms blocks of 16 kHz PCM16, normalized to [-1, 1]. */
-    private fun peakBlockRms(samples: ShortArray): Float {
-        var peak = 0.0
-        var i = 0
-        while (i < samples.size) {
-            val end = minOf(i + SILENCE_GATE_BLOCK_SAMPLES, samples.size)
-            var sum = 0.0
-            for (j in i until end) {
-                val normalized = samples[j] / 32768.0
-                sum += normalized * normalized
-            }
-            val rms = sqrt(sum / (end - i))
-            if (rms > peak) peak = rms
-            i = end
-        }
-        return peak.toFloat()
     }
 }

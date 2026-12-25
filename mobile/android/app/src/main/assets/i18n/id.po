@@ -1166,6 +1166,10 @@ msgid "Script"
 msgstr "Aksara"
 
 #: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "File lebih besar"
+
+#: LanguageTabCards.kt
 msgid "Most accurate"
 msgstr "Paling akurat"
 

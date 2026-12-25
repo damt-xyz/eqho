@@ -5,6 +5,12 @@
 - Eqho now speaks your language: menus, buttons, the guide, the keyboard's own texts and Android's screens about Eqho come in the same 21 languages you can dictate in. It follows the language of your phone. To choose another one, go to Settings, Appearance, App language.
 - Dates, numbers and language names follow the app's language too.
 - The message for a missing speech model names the right tab, Language.
+- New small speech models of about 40 MB, made with TinyASR. Every language but English now has one, called "Light".
+- The European languages have a choice: "Light", or "High quality" with the 640 MB model. In Bulgarian, Croatian, Czech, Finnish, Polish, Romanian, Russian, Slovak and Ukrainian, Light made no more mistakes in our tests, so Eqho starts with it there. Try both and keep the better one.
+- Chinese, Japanese, Korean, Vietnamese and Indonesian are back, with the small models.
+- Chinese and Japanese text no longer gets a space between two phrases.
+- Phones with less than 6 GB of memory can now dictate in every language, not just in English.
+- Quiet voice notes and recordings are transcribed now. Before, the quietest ones ended with "No speech detected".
 
 ## Android 0.2.0 (46) — 2026-12-24
 
