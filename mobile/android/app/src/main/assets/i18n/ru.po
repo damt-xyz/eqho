@@ -1369,11 +1369,11 @@ msgstr "Далее"
 
 #: OnboardingFlow.kt
 msgid "Speak anywhere."
-msgstr "Говорите где угодно."
+msgstr "Говорите везде."
 
 #: OnboardingFlow.kt
 msgid "100% offline."
-msgstr "100 % без интернета."
+msgstr "100 % офлайн."
 
 #: OnboardingFlow.kt
 msgid "Tap the Eqho button above"
@@ -1389,7 +1389,7 @@ msgstr "Или клавиатура Eqho"
 
 #: OnboardingFlow.kt
 msgid "A keyboard like the one you know,"
-msgstr "Клавиатура, к которой вы привыкли,"
+msgstr "Привычная клавиатура"
 
 #: OnboardingFlow.kt
 msgid "with a talk button built in."
@@ -1397,7 +1397,7 @@ msgstr "с кнопкой для речи."
 
 #: OnboardingFlow.kt
 msgid "Read your voice notes"
-msgstr "Читайте голосовые сообщения"
+msgstr "Читайте голосовые"
 
 #: OnboardingFlow.kt
 msgid "Share one from your chat app,"
@@ -1566,6 +1566,10 @@ msgstr "Речевая модель скачивается. Попробуйте
 #: OnboardingFlow.kt
 msgid "Download your chosen quality first."
 msgstr "Сначала скачайте выбранное качество."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Черновик"
 
 #: OnboardingFlow.kt
 msgid "Tap to test dictation…"

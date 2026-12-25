@@ -1568,6 +1568,10 @@ msgid "Download your chosen quality first."
 msgstr "Prvo preuzmi odabranu kvalitetu."
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Bilješke"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "Dodirni za probu diktiranja…"
 

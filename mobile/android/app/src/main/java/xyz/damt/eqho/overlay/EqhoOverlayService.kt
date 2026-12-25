@@ -31,6 +31,7 @@ import android.view.animation.DecelerateInterpolator
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.platform.ComposeView
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
@@ -77,6 +78,7 @@ import xyz.damt.eqho.data.historyFile
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.EqhoEntitlementRuntime
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
+import xyz.damt.eqho.i18n.AppLanguage
 import xyz.damt.eqho.ui.EqhoHaptics
 import xyz.damt.eqho.ime.DictationSessionController
 import xyz.damt.eqho.ime.DictationSessionGate
@@ -382,12 +384,17 @@ class EqhoOverlayService : Service(),
             }
         }
 
-        // The notification says so while the microphone is on.
+        // The notification says so while the microphone is on, and changes with the app's language.
         serviceScope.launch {
-            dictationController.uiState.map { it is DictationUiState.Listening }.distinctUntilChanged().drop(1).collect { listening ->
-                if (foregroundStarted) {
-                    getSystemService(NotificationManager::class.java)
-                        ?.notify(NOTIFICATION_ID, buildForegroundNotification(listening))
+            combine(
+                dictationController.uiState.map { it is DictationUiState.Listening },
+                snapshotFlow { AppLanguage.code },
+                ::Pair
+            ).distinctUntilChanged().drop(1).collect { (listening, _) ->
+                val manager = getSystemService(NotificationManager::class.java)
+                if (foregroundStarted && manager != null) {
+                    manager.createNotificationChannel(floatingButtonChannel())
+                    manager.notify(NOTIFICATION_ID, buildForegroundNotification(listening))
                 }
             }
         }
@@ -531,17 +538,7 @@ class EqhoOverlayService : Service(),
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             ?: return false
 
-        val channel = NotificationChannel(
-            NOTIFICATION_CHANNEL_ID,
-            tr("Eqho Floating Dictation"),
-            NotificationManager.IMPORTANCE_LOW
-        ).apply {
-            description = tr("Floating Eqho bubble for offline voice-to-text dictation")
-            setSound(null, null)
-            enableVibration(false)
-            setShowBadge(false)
-        }
-        nm.createNotificationChannel(channel)
+        nm.createNotificationChannel(floatingButtonChannel())
 
         val notification = buildForegroundNotification()
 
@@ -560,6 +557,18 @@ class EqhoOverlayService : Service(),
         } catch (_: Throwable) {
             false
         }
+    }
+
+    /** Creating it again only renames it in Android's settings, in the app's language now. */
+    private fun floatingButtonChannel() = NotificationChannel(
+        NOTIFICATION_CHANNEL_ID,
+        tr("Eqho Floating Dictation"),
+        NotificationManager.IMPORTANCE_LOW
+    ).apply {
+        description = tr("Floating Eqho bubble for offline voice-to-text dictation")
+        setSound(null, null)
+        enableVibration(false)
+        setShowBadge(false)
     }
 
     private fun buildForegroundNotification(listening: Boolean = false): Notification {

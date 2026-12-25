@@ -1362,11 +1362,11 @@ msgstr "Continuar"
 
 #: OnboardingFlow.kt
 msgid "Speak anywhere."
-msgstr "Habla donde quieras."
+msgstr "Habla donde sea."
 
 #: OnboardingFlow.kt
 msgid "100% offline."
-msgstr "100 % sin conexión."
+msgstr "Sin conexión."
 
 #: OnboardingFlow.kt
 msgid "Tap the Eqho button above"
@@ -1559,6 +1559,10 @@ msgstr "El modelo de voz se está descargando. Pruébalo cuando termine."
 #: OnboardingFlow.kt
 msgid "Download your chosen quality first."
 msgstr "Descarga primero la calidad elegida."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Bloc de notas"
 
 #: OnboardingFlow.kt
 msgid "Tap to test dictation…"

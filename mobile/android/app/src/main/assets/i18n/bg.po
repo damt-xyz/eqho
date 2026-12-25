@@ -1382,7 +1382,7 @@ msgstr "Или клавиатурата Eqho"
 
 #: OnboardingFlow.kt
 msgid "A keyboard like the one you know,"
-msgstr "Клавиатура като тази, която познаваш,"
+msgstr "Клавиатура като познатата,"
 
 #: OnboardingFlow.kt
 msgid "with a talk button built in."
@@ -1559,6 +1559,10 @@ msgstr "Гласовият модел се изтегля. Пробвай, ко�
 #: OnboardingFlow.kt
 msgid "Download your chosen quality first."
 msgstr "Първо изтегли избраното качество."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Чернова"
 
 #: OnboardingFlow.kt
 msgid "Tap to test dictation…"

@@ -1554,6 +1554,10 @@ msgid "Download your chosen quality first."
 msgstr "请先下载所选质量。"
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "草稿"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "点按即可试用听写…"
 

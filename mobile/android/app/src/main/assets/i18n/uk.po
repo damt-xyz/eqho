@@ -1485,7 +1485,7 @@ msgstr "Виберіть модель"
 
 #: OnboardingFlow.kt
 msgid "Downloaded once over Wi-Fi."
-msgstr "Завантажується один раз через Wi-Fi."
+msgstr "Завантажується раз через Wi-Fi."
 
 #: OnboardingFlow.kt
 msgid "After that, dictation works offline."
@@ -1566,6 +1566,10 @@ msgstr "Мовна модель завантажується. Спробуйте
 #: OnboardingFlow.kt
 msgid "Download your chosen quality first."
 msgstr "Спершу завантажте вибрану якість."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Чернетка"
 
 #: OnboardingFlow.kt
 msgid "Tap to test dictation…"

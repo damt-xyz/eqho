@@ -1,10 +1,13 @@
 package xyz.damt.eqho.i18n
 
+import android.content.ComponentCallbacks
 import android.content.Context
+import android.content.res.Configuration
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicBoolean
 
 /**
  * The language of the app's own texts. It has nothing to do with the language you dictate in.
@@ -34,9 +37,25 @@ object AppLanguage {
 
     /** Shows the language [choice], or with an empty [choice] the first language of the phone that Eqho has. */
     fun show(context: Context, choice: String) {
+        this.choice = choice
+        followPhone(context.applicationContext)
         val code = resolve(choice, phoneLanguages(context))
         if (code == table.code) return
         table = load(context, code)
+    }
+
+    private var choice = ""
+    private val following = AtomicBoolean(false)
+
+    /** The floating button and the keyboard live on in the background, so a new phone language must reach them there. */
+    private fun followPhone(app: Context) {
+        if (!following.compareAndSet(false, true)) return
+        app.registerComponentCallbacks(object : ComponentCallbacks {
+            override fun onConfigurationChanged(newConfig: Configuration) = show(app, choice)
+
+            @Deprecated("Deprecated in Java")
+            override fun onLowMemory() = Unit
+        })
     }
 
     internal fun resolve(choice: String, phone: List<String>): String =

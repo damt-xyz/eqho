@@ -11,6 +11,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -25,6 +26,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,11 +50,13 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
@@ -416,57 +420,66 @@ private data class DemoStepItem(val glyph: String, val label: String)
 @Composable
 private fun DemoSteps(items: List<DemoStepItem>, captions: List<List<String>>, step: Int) {
     val colors = LocalEqhoColors.current
+    val measurer = rememberTextMeasurer()
+    val labelStyle = LocalTextStyle.current.copy(fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            items.forEachIndexed { index, item ->
-                if (index > 0) {
-                    PhIcon(
-                        glyph = PhosphorGlyph.CARET_RIGHT,
-                        tint = colors.textSubtle,
-                        size = 12.dp
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            // Long words in other languages: first the icons go, then the text gets a little smaller.
+            val words = with(LocalDensity.current) { items.sumOf { measurer.measure(it.label, labelStyle, softWrap = false).size.width }.toDp() }
+            val aroundWords = 16.dp * items.size + 20.dp * (items.size - 1) + 2.dp
+            val showIcons = words + aroundWords + 18.dp * items.size <= maxWidth
+            val scale = ((maxWidth - aroundWords) / words).coerceIn(0.7f, 1f)
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                items.forEachIndexed { index, item ->
+                    if (index > 0) {
+                        PhIcon(
+                            glyph = PhosphorGlyph.CARET_RIGHT,
+                            tint = colors.textSubtle,
+                            size = 12.dp
+                        )
+                    }
+                    val active = index == step
+                    val bg by animateColorAsState(
+                        targetValue = if (active) colors.accentFill else colors.surface,
+                        animationSpec = tween(320),
+                        label = "demoStepBg"
                     )
-                }
-                val active = index == step
-                val bg by animateColorAsState(
-                    targetValue = if (active) colors.accentFill else colors.surface,
-                    animationSpec = tween(320),
-                    label = "demoStepBg"
-                )
-                val fg by animateColorAsState(
-                    targetValue = if (active) Color.White else colors.textMuted,
-                    animationSpec = tween(320),
-                    label = "demoStepFg"
-                )
-                val border by animateColorAsState(
-                    targetValue = if (active) colors.accentFill else colors.border,
-                    animationSpec = tween(320),
-                    label = "demoStepBorder"
-                )
-                Row(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(999.dp))
-                        .background(bg)
-                        .border(0.8.dp, border, RoundedCornerShape(999.dp))
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = item.label,
-                        color = fg,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        softWrap = false
+                    val fg by animateColorAsState(
+                        targetValue = if (active) Color.White else colors.textMuted,
+                        animationSpec = tween(320),
+                        label = "demoStepFg"
                     )
-                    PhIcon(glyph = item.glyph, tint = fg, size = 14.dp)
+                    val border by animateColorAsState(
+                        targetValue = if (active) colors.accentFill else colors.border,
+                        animationSpec = tween(320),
+                        label = "demoStepBorder"
+                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(999.dp))
+                            .background(bg)
+                            .border(0.8.dp, border, RoundedCornerShape(999.dp))
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = item.label,
+                            color = fg,
+                            fontSize = 12.sp * scale,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            softWrap = false
+                        )
+                        if (showIcons) PhIcon(glyph = item.glyph, tint = fg, size = 14.dp)
+                    }
                 }
             }
         }

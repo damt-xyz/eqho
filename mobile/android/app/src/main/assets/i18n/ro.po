@@ -1568,6 +1568,10 @@ msgid "Download your chosen quality first."
 msgstr "Descarcă mai întâi calitatea aleasă."
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Ciornă"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "Atinge pentru a încerca dictarea…"
 
@@ -1577,7 +1581,7 @@ msgstr "Configurează"
 
 #: OnboardingFlow.kt
 msgid "Help make Eqho better"
-msgstr "Ajută la îmbunătățirea Eqho"
+msgstr "Ajută Eqho să fie mai bun"
 
 #: OnboardingFlow.kt
 msgid "Optional, anonymous, and"

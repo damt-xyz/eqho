@@ -1382,7 +1382,7 @@ msgstr "Ou use o teclado Eqho"
 
 #: OnboardingFlow.kt
 msgid "A keyboard like the one you know,"
-msgstr "Um teclado como o que você já conhece,"
+msgstr "Um teclado como o seu,"
 
 #: OnboardingFlow.kt
 msgid "with a talk button built in."
@@ -1559,6 +1559,10 @@ msgstr "O modelo de voz está baixando. Teste quando terminar."
 #: OnboardingFlow.kt
 msgid "Download your chosen quality first."
 msgstr "Primeiro baixe a qualidade escolhida."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Bloco de notas"
 
 #: OnboardingFlow.kt
 msgid "Tap to test dictation…"

@@ -1554,6 +1554,10 @@ msgid "Download your chosen quality first."
 msgstr "先に選んだ品質をダウンロードしてください。"
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "メモ"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "タップして音声入力を試す…"
 

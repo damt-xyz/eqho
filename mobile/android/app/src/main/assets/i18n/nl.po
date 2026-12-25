@@ -1561,6 +1561,10 @@ msgid "Download your chosen quality first."
 msgstr "Download eerst de gekozen kwaliteit."
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Kladblok"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "Tik om het dicteren te testen…"
 

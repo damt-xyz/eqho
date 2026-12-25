@@ -1382,7 +1382,7 @@ msgstr "Ou utilisez le clavier Eqho"
 
 #: OnboardingFlow.kt
 msgid "A keyboard like the one you know,"
-msgstr "Un clavier comme celui que vous connaissez,"
+msgstr "Un clavier comme le vôtre,"
 
 #: OnboardingFlow.kt
 msgid "with a talk button built in."
@@ -1394,7 +1394,7 @@ msgstr "Lisez vos messages vocaux"
 
 #: OnboardingFlow.kt
 msgid "Share one from your chat app,"
-msgstr "Partagez-en un depuis votre messagerie"
+msgstr "Partagez-en un depuis le chat"
 
 #: OnboardingFlow.kt
 msgid "and Eqho writes it down."
@@ -1561,6 +1561,10 @@ msgid "Download your chosen quality first."
 msgstr "Téléchargez d’abord la qualité choisie."
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Bloc-notes"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "Touchez pour tester la dictée…"
 
@@ -1578,7 +1582,7 @@ msgstr "Facultatif, anonyme et"
 
 #: OnboardingFlow.kt
 msgid "off until you say yes."
-msgstr "désactivé tant que vous n’acceptez pas."
+msgstr "désactivé sans votre accord."
 
 #: OnboardingFlow.kt
 msgid "Shared"

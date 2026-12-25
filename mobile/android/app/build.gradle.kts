@@ -4,11 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val eqhoVersionCode = 46
+val eqhoVersionCode = 47
 val eqhoVersionName = "0.2.0"
 
 // Raise together with the version code. Only debug builds show it, as 0.2.0.23.
-val eqhoInternalBuild = 52
+val eqhoInternalBuild = 53
 
 base {
     archivesName.set("eqho-android-v$eqhoVersionName")

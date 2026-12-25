@@ -1554,6 +1554,10 @@ msgid "Download your chosen quality first."
 msgstr "Unduh dulu kualitas yang dipilih."
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Catatan"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "Ketuk untuk mencoba dikte…"
 
@@ -1563,7 +1567,7 @@ msgstr "Siapkan"
 
 #: OnboardingFlow.kt
 msgid "Help make Eqho better"
-msgstr "Bantu sempurnakan Eqho"
+msgstr "Bantu Eqho jadi lebih baik"
 
 #: OnboardingFlow.kt
 msgid "Optional, anonymous, and"

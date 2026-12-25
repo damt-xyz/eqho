@@ -56,6 +56,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -88,6 +89,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,6 +111,7 @@ import xyz.damt.eqho.ui.onboarding.FloatingButtonDemo
 import xyz.damt.eqho.ui.onboarding.KeyboardDemo
 import xyz.damt.eqho.ui.onboarding.VoiceNoteDemo
 import java.util.Locale
+import xyz.damt.eqho.i18n.AppLanguage
 
 /** The onboarding pages in order. STATS exists only in the play flavor. */
 internal enum class OnboardingPage { HOW, KEYBOARD, AUDIO, PERMISSIONS, MODEL, TRY, STATS }
@@ -581,6 +584,21 @@ private object OnboardingHeadingType {
     val subtitleLineHeight = 26.sp
 }
 
+internal class FittedTitle(val sentences: List<String>, val scale: Float)
+
+/**
+ * Keeps long words whole: "Sprachnachrichten" does not fit a small screen at full size, and Android then breaks it
+ * anywhere. Words tied together by a non-breaking space may part first; what is still too wide makes the title smaller.
+ */
+internal fun fitTitle(sentences: List<String>, maxWidth: Int, canBreakAnywhere: Boolean, widthOf: (String) -> Int): FittedTitle {
+    if (canBreakAnywhere || maxWidth <= 0) return FittedTitle(sentences, 1f)
+    val loose = sentences.map { sentence ->
+        if (sentence.split(' ').all { widthOf(it) <= maxWidth }) sentence else sentence.replace('\u00A0', ' ')
+    }
+    val widest = loose.flatMap { it.split(' ') }.maxOf(widthOf)
+    return FittedTitle(loose, if (widest <= maxWidth) 1f else maxWidth * 0.99f / widest)
+}
+
 /**
  * Centered page title with a muted subtitle. Each sentence is its own Text, stacked with a 4 dp gap,
  * so no sentence is ever wrapped across another one. Wraps by itself, never cut.
@@ -597,20 +615,30 @@ private fun OnboardingPageHeader(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
-            title.forEach { sentence ->
-                Text(
-                    text = sentence,
-                    color = colors.text,
-                    fontSize = OnboardingHeadingType.titleFontSize,
-                    lineHeight = OnboardingHeadingType.titleLineHeight,
-                    fontWeight = FontWeight.SemiBold,
-                    textAlign = TextAlign.Center,
-                    style = EqhoTextStyles.Heading
-                )
+        val measurer = rememberTextMeasurer()
+        val titleStyle = LocalTextStyle.current.merge(EqhoTextStyles.Heading).copy(
+            fontSize = OnboardingHeadingType.titleFontSize,
+            fontWeight = FontWeight.SemiBold
+        )
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+            val fitted = fitTitle(title, constraints.maxWidth, canBreakAnywhere = AppLanguage.code in setOf("zh", "ja")) {
+                measurer.measure(it, titleStyle, softWrap = false).size.width
+            }
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                fitted.sentences.forEach { sentence ->
+                    Text(
+                        text = sentence,
+                        color = colors.text,
+                        fontSize = OnboardingHeadingType.titleFontSize * fitted.scale,
+                        lineHeight = OnboardingHeadingType.titleLineHeight * fitted.scale,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = TextAlign.Center,
+                        style = EqhoTextStyles.Heading
+                    )
+                }
             }
         }
         if (subtitle.isNotEmpty()) {
@@ -1487,7 +1515,7 @@ private fun PageTryLiveSandbox(
             ) {
                 EqhoNotePencilIcon(tint = colors.accentLine, size = 15.dp)
                 Text(
-                    text = "SCRATCHPAD",
+                    text = tr("Scratchpad").uppercase(AppLanguage.locale),
                     color = colors.textMuted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,

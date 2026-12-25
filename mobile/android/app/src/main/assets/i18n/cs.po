@@ -1568,6 +1568,10 @@ msgid "Download your chosen quality first."
 msgstr "Nejdřív stáhněte vybranou kvalitu."
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Zápisník"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "Klepnutím vyzkoušejte diktování…"
 

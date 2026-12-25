@@ -1554,6 +1554,10 @@ msgid "Download your chosen quality first."
 msgstr "먼저 선택한 품질을 다운로드하세요."
 
 #: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "메모장"
+
+#: OnboardingFlow.kt
 msgid "Tap to test dictation…"
 msgstr "탭하여 받아쓰기 테스트…"
 
