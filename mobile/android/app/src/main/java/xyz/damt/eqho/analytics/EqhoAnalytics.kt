@@ -9,12 +9,6 @@ import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 
-/**
- * Default GDPR-friendly PostHog EU Cloud ingest host.
- * Strictly matches desktop rust/crates/damt-app/src/analytics.rs.
- */
-const val DEFAULT_POSTHOG_EU_HOST = "https://eu.i.posthog.com"
-
 sealed class AnalyticsProp {
     data class Str(val value: String) : AnalyticsProp()
     data class IntVal(val value: Long) : AnalyticsProp()
@@ -30,7 +24,8 @@ sealed class AnalyticsProp {
 
 data class AnalyticsConfig(
     val apiKey: String? = null,
-    val host: String = DEFAULT_POSTHOG_EU_HOST,
+    /** The EU host in the Play edition, empty in the FOSS edition, which then can never send. */
+    val host: String = BuildConfig.ANALYTICS_HOST,
     val appName: String = "eqho",
     val appVersion: String = BuildConfig.VERSION_NAME,
     val edition: String = "direct",

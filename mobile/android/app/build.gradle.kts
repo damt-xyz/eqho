@@ -41,6 +41,7 @@ android {
             buildConfigField("boolean", "HAS_GPU", "false")
             buildConfigField("String", "EDITION", "\"${esc(playEdition)}\"")
             buildConfigField("String", "POSTHOG_KEY", "\"${esc(posthogKey)}\"")
+            buildConfigField("String", "ANALYTICS_HOST", "\"https://eu.i.posthog.com\"")
         }
         create("foss") {
             dimension = "distribution"
@@ -48,6 +49,8 @@ android {
             buildConfigField("boolean", "HAS_GPU", "true")
             buildConfigField("String", "EDITION", "\"foss\"")
             buildConfigField("String", "POSTHOG_KEY", "\"\"")
+            // No address either: this edition has nowhere to send anything.
+            buildConfigField("String", "ANALYTICS_HOST", "\"\"")
         }
     }
 
