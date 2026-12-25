@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/pt.po -->
+<resources>
+    <string name="share_target_label">Transcrever</string>
+    <string name="ime_name">Teclado Eqho</string>
+    <string name="qs_tile_label">Ditar com o Eqho</string>
+    <string name="accessibility_service_description">Mostra o microfone flutuante do Eqho só enquanto o teclado está aberto e escreve o que você dita, 100% offline, na caixa de texto que você está usando. Se você ativar, também mostra um botão ao lado das mensagens de voz no WhatsApp. Ele verifica se há um teclado ou o WhatsApp aberto e qual caixa está ativa, e lê o texto dessa caixa para colocar suas palavras, só na memória. No WhatsApp ele procura só mensagens de voz, a duração e a hora delas, nunca o que você escreve. Ignora campos de senha e PIN. O texto lido nunca é salvo nem enviado.</string>
+    <string name="ime_subtype_keyboard">Voz e digitação</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/pl.po -->
+<resources>
+    <string name="share_target_label">Przepisz</string>
+    <string name="ime_name">Klawiatura Eqho</string>
+    <string name="qs_tile_label">Dyktowanie Eqho</string>
+    <string name="accessibility_service_description">Pokazuje pływający mikrofon Eqho tylko przy otwartej klawiaturze i wpisuje dyktowany tekst, w 100% offline, w pole tekstowe, którego używasz. Jeśli to włączysz, pokazuje też przycisk obok wiadomości głosowych w WhatsApp. Sprawdza, czy otwarta jest klawiatura lub WhatsApp i które pole jest aktywne, oraz odczytuje tekst tego pola, aby umieścić twoje słowa, wyłącznie w pamięci. W WhatsApp szuka tylko wiadomości głosowych, ich długości i godziny, nigdy treści rozmów. Pomija pola haseł i kodów PIN. Odczytany tekst nigdy nie jest zapisywany ani wysyłany.</string>
+    <string name="ime_subtype_keyboard">Głos i pisanie</string>
+</resources>

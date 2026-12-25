@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/fr.po -->
+<resources>
+    <string name="share_target_label">Transcrire</string>
+    <string name="ime_name">Clavier Eqho</string>
+    <string name="qs_tile_label">Dicter avec Eqho</string>
+    <string name="accessibility_service_description">Affiche le micro flottant d’Eqho seulement quand votre clavier est ouvert et écrit votre dictée, 100 % hors ligne, dans le champ de texte que vous utilisez. Si vous l’activez, il affiche aussi un bouton à côté des messages vocaux de WhatsApp. Il note si un clavier ou WhatsApp est ouvert et quel champ est actif, et lit le texte de ce champ pour placer vos mots, uniquement en mémoire. Dans WhatsApp, il cherche uniquement les messages vocaux, leur durée et leur heure, jamais vos messages écrits. Il ignore les champs de mot de passe et de code PIN. Le texte lu n’est jamais enregistré ni envoyé.</string>
+    <string name="ime_subtype_keyboard">Voix et saisie</string>
+</resources>
