@@ -1356,6 +1356,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "eqho-tiny"
+version = "0.10.0"
+dependencies = [
+ "flate2",
+ "thiserror 2.0.21",
+ "tinyasr",
+]
+
+[[package]]
 name = "eqho-ui"
 version = "0.10.0"
 dependencies = [
@@ -5054,6 +5063,10 @@ dependencies = [
  "pkg-config",
  "tracing",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinystr"

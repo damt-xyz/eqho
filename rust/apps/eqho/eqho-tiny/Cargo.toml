@@ -1,0 +1,16 @@
+[package]
+name = "eqho-tiny"
+description = "TinyASR speech engine shared by Eqho on the desktop and on Android: loads a language pack and writes down recorded speech."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+authors.workspace = true
+
+[dependencies]
+flate2.workspace = true
+thiserror.workspace = true
+tinyasr = { path = "../../../vendor/tinyasr" }
+
+[lints]
+workspace = true
