@@ -152,6 +152,19 @@ object TinyAsrCatalog {
             ?: pack.languages.first()
     }
 
+    /**
+     * The model for recordings when none was chosen for them. They come in any language, which European
+     * Turbo recognises by itself and a pack does not, so it goes before a pack when it is on the phone.
+     */
+    fun recordingModelKey(chosenKey: String, dictationKey: String, installedKeys: Collection<String>): String {
+        val turbo = SherpaOnnxCatalog.PARAKEET_TDT_V3
+        return when {
+            chosenKey.isNotBlank() -> chosenKey
+            isTinyModelKey(dictationKey) && turbo in installedKeys -> turbo
+            else -> dictationKey
+        }
+    }
+
     fun modelSpecs(): List<MobileModelInfo> = PACKS.map { pack ->
         MobileModelInfo(
             key = pack.key,

@@ -103,4 +103,16 @@ class TinyAsrCatalogTest {
         assertEquals("auto", TinyAsrCatalog.languageFor(SherpaOnnxCatalog.PARAKEET_TDT_V3, "auto", "hr"))
         assertFalse(TinyAsrCatalog.isTinyModelKey("tiny-q5"))
     }
+
+    @Test
+    fun recordingsGoToTheModelThatRecognisesTheLanguage() {
+        val pack = requireNotNull(TinyAsrCatalog.packForLanguage("hr")).key
+        val turbo = SherpaOnnxCatalog.PARAKEET_TDT_V3
+        val flash = SherpaOnnxCatalog.PARAKEET_110M_EN
+        assertEquals(turbo, TinyAsrCatalog.recordingModelKey("", pack, listOf(pack, turbo)))
+        assertEquals(pack, TinyAsrCatalog.recordingModelKey("", pack, listOf(pack, flash)))
+        // The own choice on the Audio tab and an English dictation model stay as they are.
+        assertEquals(pack, TinyAsrCatalog.recordingModelKey(pack, pack, listOf(pack, turbo)))
+        assertEquals(flash, TinyAsrCatalog.recordingModelKey("", flash, listOf(flash, turbo)))
+    }
 }
