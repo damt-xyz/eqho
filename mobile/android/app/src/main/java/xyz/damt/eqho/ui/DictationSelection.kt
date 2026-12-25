@@ -1,7 +1,11 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.languageName
 import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.engine.FolderModels
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.TinyAsrCatalog
+import xyz.damt.eqho.engine.TinyPack
 import java.util.Locale
 
 /**
@@ -9,8 +13,8 @@ import java.util.Locale
  * qualities exist for a language on this phone, which one is the default, and
  * which model file the choice resolves to. No Compose, no Android classes.
  *
- * Model facts come from the verified catalog: sizes and RAM needs of the three
- * sherpa models from [SherpaOnnxCatalog], Global Mini's from the curated
+ * Model facts come from the verified catalog: sizes and RAM needs of the
+ * sherpa models and TinyASR packs from [FolderModels], Global Mini's from the curated
  * mobile catalog (`curateVerifiedMobileModels`). A model whose key is not in
  * `availableModelKeys` (a build without the sherpa native library, e.g.
  * `--no-sherpa` builds) is never offered; `deviceRamMb <= 0` means unknown
@@ -66,9 +70,10 @@ private data class QualityCandidate(
  * The models a language can use, best-first within each quality.
  *
  * Build with sherpa models (Play): English gets English Flash (Light) and English Turbo
- * (High); the non-English European languages of European Turbo (`EUROPEAN_TURBO_LANGUAGE_CODES`)
- * get it as their High quality option; every other language has no model yet. Global Mini is
- * never a candidate there.
+ * (High). Every other language gets its TinyASR pack: as High quality where it makes fewer
+ * mistakes than European Turbo ([TinyAsrCatalog], European Turbo then only steps in when a build
+ * has no pack), otherwise as Light next to European Turbo (High), or alone when European Turbo does
+ * not know the language. Global Mini is never a candidate there.
  *
  * Build without sherpa models (F-Droid): the old candidates, Global Mini first. English falls
  * back to Global Mini because `migrateSavedModelKey` already lands English users on it.
@@ -84,10 +89,17 @@ private fun qualityCandidatesForLanguage(
                 QualityCandidate(DictationQuality.STANDARD, SherpaOnnxCatalog.PARAKEET_110M_EN),
                 QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V2)
             )
-            code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES -> listOf(
-                QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V3)
-            )
-            else -> emptyList()
+            else -> {
+                val tiny = TinyAsrCatalog.packForLanguage(code)
+                val turbo = QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V3)
+                    .takeIf { code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES }
+                when {
+                    tiny == null -> listOfNotNull(turbo)
+                    // A big download that makes more mistakes is no choice worth showing.
+                    tiny.mostAccurate -> listOfNotNull(QualityCandidate(DictationQuality.HIGH, tiny.key), turbo)
+                    else -> listOfNotNull(QualityCandidate(DictationQuality.STANDARD, tiny.key), turbo)
+                }
+            }
         }
     }
     return when {
@@ -112,14 +124,14 @@ private fun modelSizeMb(modelKey: String): Int =
     if (modelKey == GLOBAL_MINI_KEY) {
         GLOBAL_MINI_SIZE_MB
     } else {
-        SherpaOnnxCatalog.specForKey(modelKey)?.sizeMb?.toInt() ?: 0
+        FolderModels.specForKey(modelKey)?.sizeMb?.toInt() ?: 0
     }
 
 private fun modelRamRequirementMb(modelKey: String): Long =
     if (modelKey == GLOBAL_MINI_KEY) {
         EqhoVerifiedCatalog.MULTILINGUAL_MIN_RAM_MB
     } else {
-        SherpaOnnxCatalog.specForKey(modelKey)?.ramRequirementMb ?: 0L
+        FolderModels.specForKey(modelKey)?.ramRequirementMb ?: 0L
     }
 
 private fun fitsInRam(modelKey: String, deviceRamMb: Long): Boolean =
@@ -130,8 +142,7 @@ private fun fitsInRam(modelKey: String, deviceRamMb: Long): Boolean =
  * is in [availableModelKeys] and whose RAM need fits [deviceRamMb] (unknown
  * RAM fits), STANDARD first. A single remaining option is returned alone (the
  * UI then hides the quality control); when nothing fits the list is empty. In a build with
- * sherpa models a language that has no Parakeet model (ko, zh, ja, vi, id) has no option, so the
- * language sheet does not list it.
+ * sherpa models a language without any model has no option, so the language sheet does not list it.
  */
 fun qualityOptionsForLanguage(
     languageCode: String,
@@ -239,5 +250,9 @@ fun installedModelLabel(modelKey: String): String = when (modelKey.trim().lowerc
     SherpaOnnxCatalog.PARAKEET_TDT_V2 -> INSTALLED_MODEL_LABEL_ENGLISH_HIGH
     GLOBAL_MINI_KEY -> INSTALLED_MODEL_LABEL_MANY_STANDARD
     SherpaOnnxCatalog.PARAKEET_TDT_V3 -> INSTALLED_MODEL_LABEL_EUROPEAN_HIGH
-    else -> modelKey
+    else -> TinyAsrCatalog.packForKey(modelKey)?.let { "${packLanguageNames(it)}, ${qualityForModel(it.key)}" } ?: modelKey
 }
+
+/** The languages of a pack for people: "Croatian, Bulgarian". */
+internal fun packLanguageNames(pack: TinyPack): String =
+    pack.languages.map { languageName(it, EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[it] ?: it) }.sorted().joinToString(", ")

@@ -28,6 +28,7 @@ import androidx.core.net.toUri
 import java.util.Locale
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.languageTabColors
 
@@ -55,6 +56,10 @@ internal fun modelSource(model: MobileModelInfo): ModelSource {
             realModelName = "NVIDIA Parakeet TDT 0.6B v3",
             huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
         )
+    }
+
+    if (TinyAsrCatalog.isTinyModelKey(key)) {
+        return ModelSource("TinyASR", "https://huggingface.co/TelegramMessenger/TinyASR", "GPL-3.0")
     }
 
     val browseUrl = "https://huggingface.co/ggerganov/whisper.cpp/blob/main/${model.ggmlFilename}"

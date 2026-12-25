@@ -19,6 +19,7 @@ import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.EqhoNativeEngine
 import xyz.damt.eqho.engine.EqhoStreamingSegmenter
 import xyz.damt.eqho.engine.ProcessMemorySnapshot
+import xyz.damt.eqho.engine.FolderModels
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import xyz.damt.eqho.engine.SpeechPart
 import xyz.damt.eqho.engine.transcribe
@@ -353,7 +354,7 @@ class DictationSessionController(
 
         // Whisper models are too slow to read a phrase again and again.
         val myLiveWords = if (streamingClausesEnabled &&
-            SherpaOnnxCatalog.isSherpaModelKey(modelKey) &&
+            FolderModels.isFolderModelKey(modelKey) &&
             textSink.supportsPendingWords()
         ) {
             LiveWords(

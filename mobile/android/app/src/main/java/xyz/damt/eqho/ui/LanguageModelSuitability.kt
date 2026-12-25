@@ -6,7 +6,9 @@ import xyz.damt.eqho.i18n.tr
 import xyz.damt.eqho.i18n.trIn
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.FolderModels
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.theme.EqhoSeverity
 import java.util.Locale
 
@@ -114,7 +116,7 @@ object EqhoVerifiedCatalog {
         val norm = modelKey.trim().lowercase(Locale.ROOT)
         // English-only comes from the catalog's englishOnly flag first (the Parakeet
         // English models carry no ".en" in their keys), then the Whisper key rule.
-        SherpaOnnxCatalog.specForKey(norm)?.let { return it.englishOnly }
+        FolderModels.specForKey(norm)?.let { return it.englishOnly }
         return norm.contains(".en")
     }
 }
@@ -129,8 +131,8 @@ fun supportedLanguagesForModel(
     val curated = curateUltraCleanLanguages(allLanguages)
     val key = modelKey.trim().lowercase(Locale.ROOT)
     return when {
-        SherpaOnnxCatalog.isSherpaModelKey(key) -> {
-            val spec = SherpaOnnxCatalog.specForKey(key)
+        FolderModels.isFolderModelKey(key) -> {
+            val spec = FolderModels.specForKey(key)
             when {
                 spec != null && spec.languages.isNotEmpty() ->
                     curated.filter { it.code in spec.languages }
@@ -194,6 +196,7 @@ fun isGlobalMiniOffered(availableModelKeys: Collection<String>): Boolean =
 
 fun modelLanguageCountLabel(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
+    TinyAsrCatalog.packForKey(key)?.let { return trCount(it.languages.size, "{0} language", "{0} languages") }
     if (SherpaOnnxCatalog.isSherpaModelKey(key)) {
         return when (key) {
             SherpaOnnxCatalog.PARAKEET_TDT_V3 ->
@@ -212,6 +215,7 @@ fun modelLanguageCountLabel(modelKey: String): String {
  */
 fun modelCompactLanguageLabel(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
+    TinyAsrCatalog.packForKey(key)?.let { return "${it.languages.size} lang" }
     if (SherpaOnnxCatalog.isSherpaModelKey(key)) {
         return when (key) {
             SherpaOnnxCatalog.PARAKEET_TDT_V3 ->
@@ -248,9 +252,10 @@ private fun sherpaEnglishRecommendation(deviceRamMb: Long): String {
 
 /**
  * The model to recommend for a language. [availableModelKeys] is what the build offers: with
- * sherpa models in it (Play) the answer is always a Parakeet model (English: Flash under 6 GB
- * sold memory, Turbo from 6 GB; a European language: European Turbo; a language without a
- * model yet: the English recommendation, since the language is not offered either). Without
+ * sherpa models in it (Play) the answer is a Parakeet model for English (Flash under 6 GB sold
+ * memory, Turbo from 6 GB). Another language gets its TinyASR pack when that is the better one
+ * ([TinyAsrCatalog.isFirstChoice]), when European Turbo does not know the language, or when the
+ * phone has less than 6 GB; otherwise European Turbo. Without
  * them (F-Droid, or the default empty list) the old rule holds and Global Mini is the fallback.
  */
 fun recommendedModelKeyForLanguage(
@@ -260,10 +265,12 @@ fun recommendedModelKeyForLanguage(
 ): String {
     val code = languageCode.trim().lowercase(Locale.ROOT)
     if (buildHasSherpaModels(availableModelKeys)) {
-        return if (code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES) {
-            SherpaOnnxCatalog.PARAKEET_TDT_V3
-        } else {
-            sherpaEnglishRecommendation(deviceRamMb)
+        val tiny = TinyAsrCatalog.packForLanguage(code)?.key?.takeIf { it in availableModelKeys }
+        val turboFits = fitsSoldMemory(soldMemoryGb(deviceRamMb), EqhoVerifiedCatalog.EUROPEAN_TURBO_MIN_RAM_MB)
+        return when {
+            tiny != null && (TinyAsrCatalog.isFirstChoice(code) || !turboFits) -> tiny
+            code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES -> SherpaOnnxCatalog.PARAKEET_TDT_V3
+            else -> tiny ?: sherpaEnglishRecommendation(deviceRamMb)
         }
     }
     return when {
@@ -337,6 +344,8 @@ fun resolveDictationModelKeyForLanguage(
     ) {
         compatibleNorms.add(GLOBAL_MINI_KEY)
     }
+    // No longer offered where a small pack is better, but a phone that has it keeps working.
+    if (code in SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES) compatibleNorms.add(SherpaOnnxCatalog.PARAKEET_TDT_V3)
 
     if (activeNorm.isNotEmpty() && activeNorm in compatibleNorms) {
         installedByNorm[activeNorm]?.let { return it }
@@ -356,8 +365,8 @@ fun resolveDictationModelKeyForLanguage(
         }
     }
 
-    if (GLOBAL_MINI_KEY in compatibleNorms) {
-        installedByNorm[GLOBAL_MINI_KEY]?.let { return it }
+    for (last in listOf(SherpaOnnxCatalog.PARAKEET_TDT_V3, GLOBAL_MINI_KEY)) {
+        if (last in compatibleNorms) installedByNorm[last]?.let { return it }
     }
 
     return null
@@ -446,7 +455,7 @@ fun curateVerifiedMobileModels(
     // builds). English Flash is the default-recommended model, so its curated copy
     // carries the recommended flag.
     val sherpaSpecs = if (includeSherpaModels) {
-        SherpaOnnxCatalog.modelSpecs().map { it.copy(recommended = it.key == recKey) }
+        FolderModels.modelSpecs().map { it.copy(recommended = it.key == recKey) }
     } else {
         emptyList()
     }
@@ -455,7 +464,7 @@ fun curateVerifiedMobileModels(
 
 fun friendlyModelNameForKey(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
-    SherpaOnnxCatalog.specForKey(key)?.let { return it.name }
+    FolderModels.specForKey(key)?.let { return it.name }
     return when (key) {
         "small-q5" -> "Global Mini"
         else -> modelKey.ifBlank {
@@ -548,11 +557,11 @@ fun LanguageInfo.qualityTier(): LanguageQualityTier {
  *
  * - Always restricts to the verified dictation languages (the 18 Global Mini ones, plus cs, hr
  *   and ro in a build with sherpa models).
- * - On `< 4 GB` RAM phones, enforces English-only (`en`) so users on low-RAM phones never
- *   get pushed into heavy multilingual models or weak accuracy.
  * - With [availableModelKeys] of a build with sherpa models (Play), only the languages that
- *   have a model in that build are listed (Global Mini is gone, so ko, zh, ja, vi and id are
- *   not). Without sherpa models in it (F-Droid, or the default null) nothing more is removed.
+ *   have a model in that build which fits this phone's memory are listed. The TinyASR packs need
+ *   2 GB, so that is every language on nearly every phone.
+ * - Without sherpa models, or with the default null: English only on `< 4 GB` RAM phones, because
+ *   Global Mini is too heavy for them.
  */
 fun filterLanguagesForPicker(
     languages: List<LanguageInfo>,
@@ -561,15 +570,15 @@ fun filterLanguagesForPicker(
     availableModelKeys: Collection<String>? = null
 ): List<LanguageInfo> {
     val curated = curateUltraCleanLanguages(languages)
-    val hasModel = if (availableModelKeys != null && buildHasSherpaModels(availableModelKeys)) {
-        curated.filter { qualityOptionsForLanguage(it.code, 0L, availableModelKeys).isNotEmpty() }
+    val eligiblePool = if (availableModelKeys != null && buildHasSherpaModels(availableModelKeys)) {
+        curated.filter { language ->
+            val options = qualityOptionsForLanguage(language.code, 0L, availableModelKeys)
+            options.isNotEmpty() && (language.code == "en" || deviceRamMb <= 0L ||
+                options.any { fitsSoldMemory(soldMemoryGb(deviceRamMb), FolderModels.specForKey(it.modelKey)?.ramRequirementMb ?: 0L) })
+        }
     } else {
         curated.filter { it.code in EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_SET }
-    }
-    val eligiblePool = if (isMultilingualRamEligible(deviceRamMb)) {
-        hasModel
-    } else {
-        hasModel.filter { it.code.equals("en", ignoreCase = true) }
+            .filter { isMultilingualRamEligible(deviceRamMb) || it.code.equals("en", ignoreCase = true) }
     }
 
     val q = query.trim().lowercase(Locale.ROOT)
@@ -602,8 +611,7 @@ fun evaluateModelLanguageSuitability(
     // In a build with sherpa models (Play) Global Mini does not exist as a way out: point to the
     // model the language really has, or to nothing when it has none yet.
     val sherpaBuild = buildHasSherpaModels(availableModelKeys)
-    val languageModelName = qualityOptionsForLanguage(code, 0L, availableModelKeys)
-        .firstOrNull()?.let { qualityForModel(it.modelKey) }
+    val languageModelName = adviceQualityName(code, availableModelKeys)
 
     // 1. English-only model paired with a non-English language
     if (model.englishOnly && !isEnglish) {
@@ -645,8 +653,10 @@ fun evaluateModelLanguageSuitability(
         )
     }
 
-    // 4. Parakeet v3 active with a language outside its 16 languages
-    if (modelKey == SherpaOnnxCatalog.PARAKEET_TDT_V3 && code !in SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES) {
+    // 4. Parakeet v3 or a language pack active with a language it does not know
+    val known = TinyAsrCatalog.packForKey(modelKey)?.languages
+        ?: SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.takeIf { modelKey == SherpaOnnxCatalog.PARAKEET_TDT_V3 }
+    if (known != null && code !in known) {
         val way = if (sherpaBuild) languageModelName else trIn("quality", "Light")
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
@@ -663,6 +673,13 @@ fun evaluateModelLanguageSuitability(
     return null
 }
 
+/** The quality to point people to: the most accurate one of a language, for English the small one as before. */
+private fun adviceQualityName(code: String, availableModelKeys: Collection<String>): String? {
+    val options = qualityOptionsForLanguage(code, 0L, availableModelKeys)
+    val option = if (code == "en") options.firstOrNull() else options.lastOrNull()
+    return option?.let { qualityForModel(it.modelKey) }
+}
+
 /**
  * One-line note for the onboarding model page: names the model the language really uses
  * (through [friendlyModelNameForKey]) when the shown model is a poor fit, else null.
@@ -674,9 +691,7 @@ fun onboardingSuitabilityNote(
 ): String? {
     if (language == null || model == null) return null
     if (evaluateModelLanguageSuitability(language, model, availableModelKeys) == null) return null
-    val betterName = qualityOptionsForLanguage(language.code.trim().lowercase(Locale.ROOT), 0L, availableModelKeys)
-        .firstOrNull()?.let { qualityForModel(it.modelKey) }
-        ?: return null
+    val betterName = adviceQualityName(language.code.trim().lowercase(Locale.ROOT), availableModelKeys) ?: return null
     return tr("{0} gives cleaner results for {1}.", betterName, languageName(language.code, language.name))
 }
 

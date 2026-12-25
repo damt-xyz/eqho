@@ -9,6 +9,9 @@ import xyz.damt.eqho.ffi.computeRmsLevelsLe as ffiComputeRmsLevelsLe
 import xyz.damt.eqho.ffi.decodeWavPcm16 as ffiDecodeWavPcm16
 import xyz.damt.eqho.ffi.eqhoCoreVersion as ffiEqhoCoreVersion
 import xyz.damt.eqho.ffi.formatTranscript as ffiFormatTranscript
+import xyz.damt.eqho.ffi.tinyLoad as ffiTinyLoad
+import xyz.damt.eqho.ffi.tinyTranscribe as ffiTinyTranscribe
+import xyz.damt.eqho.ffi.tinyUnload as ffiTinyUnload
 import xyz.damt.eqho.ffi.getEngineInfo as ffiGetEngineInfo
 import xyz.damt.eqho.ffi.getProcessMemoryMb as ffiGetProcessMemoryMb
 import xyz.damt.eqho.ffi.initEngine as ffiInitEngine
@@ -330,11 +333,19 @@ class UniFfiEqhoEngine(
         }
 }
 
+/** The shared Rust engine for TinyASR language packs. */
+object UniFfiTinyAsr : TinyAsrNative {
+    override fun load(packDir: String, threads: Int) = ffiTinyLoad(packDir, threads.toUInt())
+    override fun unload() = ffiTinyUnload()
+    override fun transcribe(pcm16Le: ByteArray, language: String): List<String> =
+        ffiTinyTranscribe(pcm16Le, language).map { it.text }
+}
+
 object EqhoEngineFactory {
     /**
      * Load the real Rust UniFFI engine when running on Android with native libraries packaged;
      * gracefully falls back to [FallbackEqhoEngine] in Compose previews or pure-JVM tests.
-     * The engine is wrapped in [RoutingEqhoEngine] so sherpa-onnx model directories load
+     * The engine is wrapped in [RoutingEqhoEngine] so model folders (sherpa-onnx, TinyASR) load
      * through the same [EqhoNativeEngine] contract as Whisper ggml files.
      */
     fun create(nativeLibDir: String = ""): EqhoNativeEngine {

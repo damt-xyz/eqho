@@ -1,10 +1,11 @@
 package xyz.damt.eqho.engine
 
+import xyz.damt.eqho.audio.shortArrayToPcm16Le
 import java.io.File
 
 /**
- * Routing engine: picks Whisper (ggml file path, delegated to the wrapped engine) or
- * sherpa-onnx (model directory path) purely from the model path being loaded, so the
+ * Routing engine: picks Whisper (ggml file path, delegated to the wrapped engine), TinyASR (folder
+ * of a language pack) or sherpa-onnx (any other model folder) purely from the model path being loaded, so the
  * keyboard, floating button, scratchpad and Audio tab keep working unchanged through
  * [xyz.damt.eqho.ime.EngineRuntimeManager].
  *
@@ -16,10 +17,11 @@ import java.io.File
  * observed half-applied while another thread is decoding.
  */
 class RoutingEqhoEngine(
-    private val whisperEngine: EqhoNativeEngine
+    private val whisperEngine: EqhoNativeEngine,
+    tinyNative: TinyAsrNative = UniFfiTinyAsr
 ) : EqhoNativeEngine by whisperEngine, SpeechPartEngine {
 
-    private enum class ActiveBackend { NONE, WHISPER, SHERPA }
+    private enum class ActiveBackend { NONE, WHISPER, SHERPA, TINY }
 
     @Volatile
     private var active = ActiveBackend.NONE
@@ -32,6 +34,8 @@ class RoutingEqhoEngine(
     private var whisperLoaded = false
     private val sherpaEngine = SherpaEqhoEngine(whisperEngine)
     private var sherpaLoadMs: Long = 0L
+    private val tinyEngine = TinyAsrEngine(whisperEngine, tinyNative)
+    private var tinyLoadMs: Long = 0L
 
     companion object {
         fun isSherpaModelPath(modelPath: String): Boolean =
@@ -47,12 +51,38 @@ class RoutingEqhoEngine(
             if (modelPath.isBlank() || File(modelPath).exists()) return false
             return SherpaOnnxCatalog.isSherpaModelKey(File(modelPath).name)
         }
+
+        /** Also true when the folder is gone, so the user gets a clear message about the pack. */
+        fun isTinyModelPath(modelPath: String): Boolean =
+            modelPath.isNotBlank() && TinyAsrCatalog.isTinyModelKey(File(modelPath).name)
     }
+
+    /** Loads a language pack; the engine used before gives its memory back first. */
+    private fun loadTiny(packDirPath: String, threads: Int): Result<EngineBackendInfo> = sherpaEngine.withNativeLock {
+        unloadEngine()
+        active = ActiveBackend.TINY
+        val startMs = System.currentTimeMillis()
+        val result = tinyEngine.load(packDirPath, threads)
+        tinyLoadMs = (System.currentTimeMillis() - startMs).coerceAtLeast(0L)
+        if (result.isFailure) active = ActiveBackend.NONE
+        result.map { tinyInfo() }
+    }
+
+    private fun tinyInfo() = EngineBackendInfo(
+        version = "TinyASR ${TinyAsrCatalog.REVISION.take(7)}",
+        activeBackend = TinyAsrEngine.BACKEND_LABEL,
+        cpuVariant = "",
+        gpuActive = false,
+        loadMs = tinyLoadMs,
+        rssMb = runCatching { whisperEngine.getProcessMemoryMb() }.getOrDefault(ProcessMemorySnapshot(0L, 0L)).rssMb
+    )
 
     private fun routesToSherpa(modelPath: String): Boolean =
         isSherpaModelPath(modelPath) || isMissingSherpaModelPath(modelPath)
 
     override fun initEngine(modelPath: String, threads: Int, useGpu: Boolean): Boolean {
+        if (isTinyModelPath(modelPath)) return loadTiny(modelPath, threads).isSuccess
+        tinyEngine.unload()
         if (routesToSherpa(modelPath)) {
             return sherpaEngine.withNativeLock {
                 active = ActiveBackend.SHERPA
@@ -87,6 +117,8 @@ class RoutingEqhoEngine(
         threads: Int,
         useGpu: Boolean
     ): Result<EngineBackendInfo> {
+        if (isTinyModelPath(modelPath)) return loadTiny(modelPath, threads)
+        tinyEngine.unload()
         if (routesToSherpa(modelPath)) {
             return sherpaEngine.withNativeLock {
                 active = ActiveBackend.SHERPA
@@ -130,6 +162,7 @@ class RoutingEqhoEngine(
     /** Safe on the main thread: never waits for a running load or decode. */
     override fun isEngineLoaded(): Boolean = when (active) {
         ActiveBackend.SHERPA -> sherpaEngine.isLoaded()
+        ActiveBackend.TINY -> tinyEngine.isLoaded()
         ActiveBackend.WHISPER -> whisperLoaded
         ActiveBackend.NONE -> whisperEngine.isEngineLoaded()
     }
@@ -138,6 +171,10 @@ class RoutingEqhoEngine(
         when (active) {
             ActiveBackend.SHERPA -> sherpaEngine.withNativeLock {
                 sherpaEngine.unload()
+                active = ActiveBackend.NONE
+            }
+            ActiveBackend.TINY -> {
+                tinyEngine.unload()
                 active = ActiveBackend.NONE
             }
             else -> {
@@ -159,6 +196,7 @@ class RoutingEqhoEngine(
             loadMs = sherpaLoadMs,
             rssMb = whisperEngine.getProcessMemoryMb().rssMb
         )
+        ActiveBackend.TINY -> tinyInfo()
         else -> whisperEngine.getEngineInfo()
     }
 
@@ -172,6 +210,13 @@ class RoutingEqhoEngine(
         ActiveBackend.SHERPA ->
             sherpaEngine.transcribePcm16(
                 samples = samples,
+                language = language,
+                removeFillers = removeFillers,
+                voiceCommands = voiceCommands
+            )
+        ActiveBackend.TINY ->
+            tinyEngine.transcribePcm16Le(
+                pcm16Le = shortArrayToPcm16Le(samples),
                 language = language,
                 removeFillers = removeFillers,
                 voiceCommands = voiceCommands
@@ -213,6 +258,13 @@ class RoutingEqhoEngine(
     ): Result<TranscriptResult> = when (active) {
         ActiveBackend.SHERPA ->
             sherpaEngine.transcribePcm16Le(
+                pcm16Le = pcm16Le,
+                language = language,
+                removeFillers = removeFillers,
+                voiceCommands = voiceCommands
+            )
+        ActiveBackend.TINY ->
+            tinyEngine.transcribePcm16Le(
                 pcm16Le = pcm16Le,
                 language = language,
                 removeFillers = removeFillers,

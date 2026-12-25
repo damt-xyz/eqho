@@ -8,6 +8,7 @@ import org.junit.Test
 import xyz.damt.eqho.engine.FallbackEqhoEngine
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import java.util.Locale
 
 class SherpaModelsCatalogTest {
@@ -21,10 +22,10 @@ class SherpaModelsCatalogTest {
     fun catalogContainsTheThreeSherpaModelsNextToWhisper() {
         val models = models()
         val keys = models.map { it.key }
-        // Global Mini (Whisper) plus the three sherpa Parakeet models
+        // Global Mini (Whisper), the three sherpa Parakeet models and the TinyASR packs
         assertTrue(keys.contains("small-q5"))
         assertTrue(keys.containsAll(SherpaOnnxCatalog.SHERPA_MODEL_KEYS))
-        assertEquals(4, models.size)
+        assertEquals(4 + TinyAsrCatalog.PACKS.size, models.size)
         assertEquals(3, SherpaOnnxCatalog.SHERPA_MODEL_KEYS.size)
     }
 
