@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.languageName
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
@@ -100,7 +101,7 @@ fun buildLanguageRows(
     LanguageRow(
         code = language.code,
         ownName = ownName,
-        englishName = language.name.trim().takeIf { it.isNotEmpty() && !it.equals(ownName, ignoreCase = true) },
+        englishName = languageName(language.code, language.name).trim().takeIf { it.isNotEmpty() && !it.equals(ownName, ignoreCase = true) },
         canRun = fitsSoldMemory(soldGb, needMb),
         ramNeedGb = soldGbForRequirementMb(needMb)
     )
@@ -507,11 +508,11 @@ fun autoActivateKey(
 
 // ---------------------------------------------------------- notification title
 
-/** Splits a title template around its `%1$s` card-name placeholder (prefix, suffix). */
+/** Splits a title template around its `{0}` card-name placeholder (prefix, suffix). */
 fun splitTitleTemplate(template: String): Pair<String, String> {
-    val index = template.indexOf("%1\$s")
+    val index = template.indexOf("{0}")
     if (index < 0) return template to ""
-    return template.substring(0, index) to template.substring(index + 4)
+    return template.substring(0, index) to template.substring(index + 3)
 }
 
 /** Animations run only when the system animation scale is above zero ("remove animations" = 0). */

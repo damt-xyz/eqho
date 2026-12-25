@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ime
 
+import xyz.damt.eqho.i18n.tr
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
@@ -446,7 +447,7 @@ class DictationSessionController(
                 synchronized(uiStateLock) {
                     if (sessionRunEpoch == myRunEpoch) {
                         _uiState.value = DictationUiState.Error(
-                            rawErr.ifEmpty { "Failed to load offline speech engine" }
+                            rawErr.ifEmpty { tr("Failed to load offline speech engine") }
                         )
                     }
                 }
@@ -571,7 +572,7 @@ class DictationSessionController(
                     val rawErr = result.exceptionOrNull()?.message.orEmpty()
                         .removePrefix("detail=")
                         .trim()
-                    firstTranscriptionError = rawErr.ifEmpty { "Transcription failed" }
+                    firstTranscriptionError = rawErr.ifEmpty { tr("Transcription failed") }
                 }
                 myLiveWords?.onFinalText(asPendingWords(result.getOrNull()?.after.orEmpty(), scriptChoices))
             }
@@ -646,7 +647,7 @@ class DictationSessionController(
             closeSegmenter()
             synchronized(uiStateLock) {
                 if (_uiState.value !is DictationUiState.Error) {
-                    _uiState.value = DictationUiState.Error("Failed to initialize audio capture")
+                    _uiState.value = DictationUiState.Error(tr("Failed to initialize audio capture"))
                 }
             }
             return
@@ -863,7 +864,7 @@ class DictationSessionController(
                             .removePrefix("detail=")
                             .trim()
                         _uiState.value = DictationUiState.Error(
-                            rawErr.ifEmpty { "Failed to load offline speech engine" }
+                            rawErr.ifEmpty { tr("Failed to load offline speech engine") }
                         )
                     }
                 }

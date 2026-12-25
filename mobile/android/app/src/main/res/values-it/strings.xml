@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/it.po -->
+<resources>
+    <string name="share_target_label">Trascrivi</string>
+    <string name="ime_name">Tastiera Eqho</string>
+    <string name="qs_tile_label">Detta con Eqho</string>
+    <string name="accessibility_service_description">Mostra il microfono mobile di Eqho solo quando la tastiera è aperta e scrive ciò che detti, 100% offline, nella casella di testo che stai usando. Se lo attivi, mostra anche un pulsante accanto alle note vocali di WhatsApp. Controlla se è aperta una tastiera o WhatsApp e quale casella è attiva, e legge il testo di quella casella per inserire le tue parole, solo in memoria. In WhatsApp cerca solo le note vocali, la loro durata e l’ora, mai i tuoi messaggi. Salta i campi password e PIN. Il testo letto non viene mai salvato né inviato.</string>
+    <string name="ime_subtype_keyboard">Voce e scrittura</string>
+</resources>

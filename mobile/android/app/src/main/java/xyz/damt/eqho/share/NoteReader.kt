@@ -1,5 +1,7 @@
 package xyz.damt.eqho.share
 
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.tr
 import android.app.Application
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
@@ -82,7 +84,7 @@ internal class NoteReader(private val app: Application, private val preferences:
         text = saved.text,
         durationSeconds = saved.durationSeconds,
         languageName = saved.languageCode.takeUnless { HistoryEntry.isUnknownLang(it) }
-            ?.let { code -> languages.firstOrNull { it.code.equals(code, ignoreCase = true) }?.name },
+            ?.let { code -> languages.firstOrNull { it.code.equals(code, ignoreCase = true) }?.let { languageName(it.code, it.name) } },
         done = true
     )
 
@@ -120,7 +122,7 @@ internal class NoteReader(private val app: Application, private val preferences:
                 val note = when {
                     now.isTranscribing -> SharedNote(text = now.partialText)
                     saved != null -> finishedNote(saved, languages)
-                    else -> SharedNote(error = now.errorMessage ?: "Could not transcribe this audio file.", done = true)
+                    else -> SharedNote(error = now.errorMessage ?: tr("Could not transcribe this audio file."), done = true)
                 }
                 onUpdate(index, note, now.progressFraction.takeIf { now.isTranscribing })
             }

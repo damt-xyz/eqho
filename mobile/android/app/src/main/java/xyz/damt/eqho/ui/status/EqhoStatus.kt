@@ -1,5 +1,7 @@
 package xyz.damt.eqho.ui.status
 
+import xyz.damt.eqho.i18n.tr
+
 /**
  * Single header status shown by the dot + gradient line on every main screen
  * (android redesign spec, section 1).
@@ -62,9 +64,9 @@ fun deriveEqhoStatus(
 ): EqhoStatus {
     if (activeModelDownloadFailed || (anyDownloadFailed && !anyModelInstalled)) {
         return EqhoStatus.Problem(
-            title = "Download stopped",
-            detail = "The offline model did not finish downloading. Your progress is kept.",
-            actionLabel = "Retry"
+            title = tr("Download stopped"),
+            detail = tr("The offline model did not finish downloading. Your progress is kept."),
+            actionLabel = tr("Retry")
         )
     }
 
@@ -90,30 +92,30 @@ fun deriveEqhoStatus(
 
 /** Spoken label for semantics/contentDescription, e.g. "Eqho status: ready". */
 fun eqhoStatusAccessibilityLabel(status: EqhoStatus): String = when (status) {
-    is EqhoStatus.Ready -> "Eqho status: ready"
-    is EqhoStatus.Listening -> "Eqho status: listening"
-    is EqhoStatus.Working -> "Eqho status: working"
-    is EqhoStatus.SetupNeeded -> "Eqho status: setup needed, ${status.stepsDone} of ${status.stepsTotal} steps done"
-    is EqhoStatus.Problem -> "Eqho status: problem, ${status.title}"
+    is EqhoStatus.Ready -> tr("Eqho status: ready")
+    is EqhoStatus.Listening -> tr("Eqho status: listening")
+    is EqhoStatus.Working -> tr("Eqho status: working")
+    is EqhoStatus.SetupNeeded -> tr("Eqho status: setup needed, {0} of {1} steps done", status.stepsDone, status.stepsTotal)
+    is EqhoStatus.Problem -> tr("Eqho status: problem, {0}", status.title)
 }
 
 /** Bold first line of the status popup. */
 fun eqhoStatusPopupTitle(status: EqhoStatus): String = when (status) {
-    is EqhoStatus.Ready -> "Ready"
-    is EqhoStatus.Listening -> "Listening"
+    is EqhoStatus.Ready -> tr("Ready")
+    is EqhoStatus.Listening -> tr("Listening")
     is EqhoStatus.Working -> {
         val percent = status.progress?.let { (it * 100f).toInt().coerceIn(0, 100) }
-        if (percent != null) "Working · $percent%" else "Working"
+        if (percent != null) tr("Working · {0}%", percent) else tr("Working")
     }
-    is EqhoStatus.SetupNeeded -> "Setup needed · ${status.stepsDone} of ${status.stepsTotal}"
+    is EqhoStatus.SetupNeeded -> tr("Setup needed · {0} of {1}", status.stepsDone, status.stepsTotal)
     is EqhoStatus.Problem -> status.title
 }
 
 /** Muted second line of the status popup. */
 fun eqhoStatusPopupDetail(status: EqhoStatus): String = when (status) {
-    is EqhoStatus.Ready -> "Dictation works offline on this phone."
-    is EqhoStatus.Listening -> "Eqho is turning your speech into text."
-    is EqhoStatus.Working -> "A download or transcription is running."
-    is EqhoStatus.SetupNeeded -> "Microphone and the offline model get you started."
+    is EqhoStatus.Ready -> tr("Dictation works offline on this phone.")
+    is EqhoStatus.Listening -> tr("Eqho is turning your speech into text.")
+    is EqhoStatus.Working -> tr("A download or transcription is running.")
+    is EqhoStatus.SetupNeeded -> tr("Microphone and the offline model get you started.")
     is EqhoStatus.Problem -> status.detail
 }

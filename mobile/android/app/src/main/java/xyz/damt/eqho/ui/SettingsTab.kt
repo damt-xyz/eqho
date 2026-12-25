@@ -1,5 +1,9 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.AppLanguage
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.trKey
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -61,7 +65,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -78,7 +81,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import xyz.damt.eqho.BuildConfig
-import xyz.damt.eqho.R
 import xyz.damt.eqho.analytics.DeletionRequest
 import xyz.damt.eqho.data.DictationTriggerMode
 import xyz.damt.eqho.data.EqhoSettings
@@ -98,15 +100,18 @@ import kotlin.math.roundToInt
 
 /** The five Settings sections (redesign spec section 7), in list and menu-pill order. */
 private enum class SettingsSection(
-    val title: String,
-    val pillLabel: String,
+    private val titleText: String,
+    private val pillText: String,
     val glyph: String
 ) {
-    APPEARANCE("Appearance", "Appearance", PhosphorGlyph.PALETTE),
-    DICTATION("Dictation", "Dictation", PhosphorGlyph.MICROPHONE),
-    KEYBOARD("Keyboard", "Keyboard", PhosphorGlyph.KEYBOARD),
-    DATA("Data and privacy", "Privacy", PhosphorGlyph.SHIELD_CHECK),
-    HELP("About", "About", PhosphorGlyph.INFO)
+    APPEARANCE(trKey("Appearance"), trKey("Appearance"), PhosphorGlyph.PALETTE),
+    DICTATION(trKey("Dictation"), trKey("Dictation"), PhosphorGlyph.MICROPHONE),
+    KEYBOARD(trKey("Keyboard"), trKey("Keyboard"), PhosphorGlyph.KEYBOARD),
+    DATA(trKey("Data and privacy"), trKey("Privacy"), PhosphorGlyph.SHIELD_CHECK),
+    HELP(trKey("About"), trKey("About"), PhosphorGlyph.INFO);
+
+    val title: String get() = tr(titleText)
+    val pillLabel: String get() = tr(pillText)
 }
 
 /**
@@ -183,7 +188,7 @@ fun SettingsTab(
                 ) {
                     RoundBackButton(onClick = onClose)
                     Text(
-                        text = "Settings",
+                        text = tr("Settings"),
                         color = colors.text,
                         fontSize = 18.sp,
                         fontWeight = FontWeight.SemiBold
@@ -307,18 +312,18 @@ private fun SettingsListCard(onOpen: (SettingsSection) -> Unit) {
         SettingsSection.entries.forEachIndexed { index, section ->
             if (index > 0) SettingsRowDivider()
             val summary = when (section) {
-                SettingsSection.APPEARANCE -> "Theme, touch feedback, floating button"
-                SettingsSection.DICTATION -> "Mic button, pauses, filler words, speed"
-                SettingsSection.KEYBOARD -> "Auto-Insert, Eqho keyboard"
+                SettingsSection.APPEARANCE -> tr("Language, theme, floating button")
+                SettingsSection.DICTATION -> tr("Mic button, pauses, filler words, speed")
+                SettingsSection.KEYBOARD -> tr("Auto-Insert, Eqho keyboard")
                 SettingsSection.DATA -> if (BuildConfig.IS_FOSS) {
-                    "Deleted items, models"
+                    tr("Deleted items, models")
                 } else {
-                    "Deleted items, models, anonymous stats"
+                    tr("Deleted items, models, anonymous stats")
                 }
                 SettingsSection.HELP -> if (BuildConfig.IS_FOSS) {
-                    "Setup guide, version"
+                    tr("Setup guide, version")
                 } else {
-                    "Setup guide, license, version"
+                    tr("Setup guide, license, version")
                 }
             }
             Row(
@@ -380,7 +385,7 @@ internal fun RoundBackButton(onClick: () -> Unit) {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 onClick()
             }
-            .semantics { contentDescription = "Back" },
+            .semantics { contentDescription = tr("Back") },
         contentAlignment = Alignment.Center
     ) {
         Box(
@@ -588,6 +593,7 @@ private fun AppearanceSection(
 ) {
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
+    val hapticsEnabled = LocalEqhoHapticsEnabled.current
     val (readiness, refreshReadiness) = rememberSystemReadiness()
     val isOverlayRunning by EqhoOverlayService.isRunning.collectAsState()
     val micPermissionLauncher = rememberLauncherForActivityResult(
@@ -599,13 +605,27 @@ private fun AppearanceSection(
         }
     }
 
-    SettingsSectionLabel("Look")
+    var showLanguageSelect by remember { mutableStateOf(false) }
+    val languageCodes = listOf("") + AppLanguage.NAMES.keys
+    fun languageLabel(code: String) = AppLanguage.NAMES[code] ?: tr("Same as phone")
+
+    SettingsSectionLabel(tr("Look"))
     SettingsCard {
         SettingsRow(
-            title = "Theme",
+            title = tr("App language"),
+            helper = tr("For menus and buttons"),
+            onClick = {
+                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
+                showLanguageSelect = true
+            },
+            trailing = { SettingsSelectChip(languageLabel(settings.appLanguage)) }
+        )
+        SettingsRowDivider()
+        SettingsRow(
+            title = tr("Theme"),
             trailing = {
                 EqhoSegmentedControl(
-                    options = listOf("System", "Light", "Dark"),
+                    options = listOf(tr("System"), tr("Light"), tr("Dark")),
                     selectedIndex = when (settings.themeMode) {
                         ThemeMode.SYSTEM -> 0
                         ThemeMode.LIGHT -> 1
@@ -625,8 +645,8 @@ private fun AppearanceSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Touch feedback",
-            helper = "Vibrate lightly when you tap",
+            title = tr("Touch feedback"),
+            helper = tr("Vibrate lightly when you tap"),
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.hapticsEnabled,
@@ -645,12 +665,12 @@ private fun AppearanceSection(
                         verticalArrangement = Arrangement.spacedBy(2.dp)
                     ) {
                         Text(
-                            text = "Vibration is off in Android.",
+                            text = tr("Vibration is off in Android."),
                             color = colors.textMuted,
                             fontSize = 12.sp
                         )
                         SettingsLink(
-                            text = "Open Android settings",
+                            text = tr("Open Android settings"),
                             onClick = { EqhoHaptics.openSoundAndVibrationSettings(context) }
                         )
                     }
@@ -664,11 +684,11 @@ private fun AppearanceSection(
     val floatingChecked = isOverlayRunning ||
         (settings.floatingPillEnabled && readiness.canDrawOverlays && readiness.isAccessibilityEnabled)
 
-    SettingsSectionLabel("Floating button")
+    SettingsSectionLabel(tr("Floating button"))
     SettingsCard {
         SettingsRow(
-            title = "Show floating button",
-            helper = "Appears over other apps",
+            title = tr("Show floating button"),
+            helper = tr("Appears over other apps"),
             trailing = {
                 EqhoSwitchControl(
                     checked = floatingChecked,
@@ -698,8 +718,8 @@ private fun AppearanceSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Only while I am typing",
-            helper = "Hides when the keyboard is closed",
+            title = tr("Only while I am typing"),
+            helper = tr("Hides when the keyboard is closed"),
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.floatingBubbleOnlyWhenTyping,
@@ -708,6 +728,16 @@ private fun AppearanceSection(
                     }
                 )
             }
+        )
+    }
+
+    if (showLanguageSelect) {
+        SettingsOptionDialog(
+            title = tr("App language"),
+            options = languageCodes.map(::languageLabel),
+            selectedIndex = languageCodes.indexOf(settings.appLanguage).coerceAtLeast(0),
+            onSelect = { index -> onUpdateSettings { it.copy(appLanguage = languageCodes[index]) } },
+            onDismiss = { showLanguageSelect = false }
         )
     }
 }
@@ -724,19 +754,19 @@ private fun KeyboardSection(
 
     SettingsCard {
         SettingsRow(
-            title = "Auto-Insert",
-            helper = "Types straight into the text box",
+            title = tr("Auto-Insert"),
+            helper = tr("Types straight into the text box"),
             trailing = {
                 if (readiness.isAccessibilityEnabled) {
                     // Plain bold "On"; still opens the Android page so it can be turned off.
                     Text(
-                        text = "On",
+                        text = tr("On"),
                         color = colors.text,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .clickable(role = Role.Button, onClickLabel = "Open Auto-Insert settings") {
+                            .clickable(role = Role.Button, onClickLabel = tr("Open Auto-Insert settings")) {
                                 openAccessibilitySettings(context)
                             }
                             .heightIn(min = 48.dp)
@@ -744,7 +774,7 @@ private fun KeyboardSection(
                     )
                 } else {
                     EqhoSecondaryButton(
-                        text = "Enable",
+                        text = tr("Enable"),
                         compact = true,
                         onClick = onShowAccessibilityDisclosure
                     )
@@ -753,11 +783,11 @@ private fun KeyboardSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Eqho keyboard",
-            helper = if (readiness.isImeEnabled) "Enabled in Android" else "Not enabled in Android yet",
+            title = tr("Eqho keyboard"),
+            helper = if (readiness.isImeEnabled) tr("Enabled in Android") else tr("Not enabled in Android yet"),
             trailing = {
                 EqhoSecondaryButton(
-                    text = "Switch keyboard",
+                    text = tr("Switch keyboard"),
                     compact = true,
                     // Dead end fix: the picker can only switch between enabled IMEs,
                     // so when Eqho is not enabled yet, send the user to the Android
@@ -774,8 +804,8 @@ private fun KeyboardSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Switch back after dictating",
-            helper = "Return to your usual keyboard",
+            title = tr("Switch back after dictating"),
+            helper = tr("Return to your usual keyboard"),
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.autoSwitchBack,
@@ -787,10 +817,10 @@ private fun KeyboardSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Input settings",
-            helper = "Choose and manage your keyboards",
+            title = tr("Input settings"),
+            helper = tr("Choose and manage your keyboards"),
             onClick = { openInputMethodSettings(context) },
-            trailing = { SettingsLeavesEqho("Opens Android settings") }
+            trailing = { SettingsLeavesEqho(tr("Opens Android settings")) }
         )
     }
 }
@@ -816,14 +846,14 @@ private fun DictationSection(
     }
     var showIdleSelect by remember { mutableStateOf(false) }
 
-    SettingsSectionLabel("How it listens")
+    SettingsSectionLabel(tr("How it listens"))
     SettingsCard {
         SettingsRow(
-            title = "Mic button",
-            helper = "Tap to start and stop, or hold to talk",
+            title = tr("Mic button"),
+            helper = tr("Tap to start and stop, or hold to talk"),
             trailing = {
                 EqhoSegmentedControl(
-                    options = listOf("Tap", "Hold"),
+                    options = listOf(tr("Tap"), tr("Hold")),
                     selectedIndex = if (settings.triggerMode == DictationTriggerMode.TAP) 0 else 1,
                     onSelect = { idx ->
                         onUpdateSettings {
@@ -838,8 +868,8 @@ private fun DictationSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Live streaming",
-            helper = "Words appear as you speak",
+            title = tr("Live streaming"),
+            helper = tr("Words appear as you speak"),
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.streamingClausesEnabled,
@@ -851,8 +881,8 @@ private fun DictationSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Stop when I pause",
-            helper = "Ends dictation after a short silence",
+            title = tr("Stop when I pause"),
+            helper = tr("Ends dictation after a short silence"),
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.vadAutoStopEnabled,
@@ -864,22 +894,22 @@ private fun DictationSection(
         )
         SettingsRowDivider()
         EqhoSliderRow(
-            title = "Pause length",
-            helper = "How long a pause counts",
+            title = tr("Pause length"),
+            helper = tr("How long a pause counts"),
             value = pauseMs.toFloat(),
             onValueChange = { ms ->
                 onUpdateSettings { it.copy(vadSilenceTimeoutMs = ms.roundToInt()) }
             },
             valueRange = 500f..2500f,
             valueText = formatSliderSeconds(pauseMs / 1000f),
-            endStart = "Quick",
-            endEnd = "Patient",
+            endStart = tr("Quick"),
+            endEnd = tr("Patient"),
             steps = 19,
             onReset = resetPause.takeIf { formatSliderSeconds(pauseMs / 1000f) != formatSliderSeconds(defaults.vadSilenceTimeoutMs / 1000f) }
         )
         SettingsRowDivider()
         EqhoSliderRow(
-            title = "Mic sensitivity",
+            title = tr("Mic sensitivity"),
             value = sensitivity,
             onValueChange = { raw ->
                 val stepped = ((raw * 10f).roundToInt() / 10f).coerceIn(0.5f, 2.0f)
@@ -887,18 +917,18 @@ private fun DictationSection(
             },
             valueRange = 0.5f..2.0f,
             valueText = formatSliderPercent(micSensitivityPercent(sensitivity)),
-            endStart = "Low",
-            endEnd = "High",
+            endStart = tr("Low"),
+            endEnd = tr("High"),
             steps = 14,
             onReset = resetSensitivity.takeIf { micSensitivityPercent(sensitivity) != micSensitivityPercent(defaults.vadSensitivity) }
         )
     }
 
-    SettingsSectionLabel("Clean-up")
+    SettingsSectionLabel(tr("Clean-up"))
     SettingsCard {
         SettingsRow(
-            title = "Remove filler words",
-            helper = "Drops \"um\", \"uh\" and doubled words",
+            title = tr("Remove filler words"),
+            helper = tr("Drops \"um\", \"uh\" and doubled words"),
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.removeFillers,
@@ -910,8 +940,8 @@ private fun DictationSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Voice commands",
-            helper = "Say \"new paragraph\" or \"period\"",
+            title = tr("Voice commands"),
+            helper = tr("Say \"new paragraph\" or \"period\""),
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.voiceCommands,
@@ -923,10 +953,10 @@ private fun DictationSection(
         )
     }
 
-    SettingsSectionLabel("Advanced")
+    SettingsSectionLabel(tr("Advanced"))
     SettingsCard {
         SettingsRow(
-            title = "Free memory when idle",
+            title = tr("Free memory when idle"),
             helper = idleHelper(settings.effectiveIdleUnloadMinutes),
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
@@ -937,8 +967,8 @@ private fun DictationSection(
         if (BuildConfig.HAS_GPU) {
             SettingsRowDivider()
             SettingsRow(
-                title = "GPU acceleration",
-                helper = "Vulkan, experimental",
+                title = tr("GPU acceleration"),
+                helper = tr("Vulkan, experimental"),
                 trailing = {
                     EqhoSwitchControl(
                         checked = settings.useGpuAcceleration,
@@ -953,7 +983,7 @@ private fun DictationSection(
 
     if (showIdleSelect) {
         SettingsOptionDialog(
-            title = "Free memory when idle",
+            title = tr("Free memory when idle"),
             options = idleOptions.map { idleLabel(it) },
             selectedIndex = idleOptions.indexOf(settings.effectiveIdleUnloadMinutes).coerceAtLeast(0),
             onSelect = { idx ->
@@ -965,10 +995,10 @@ private fun DictationSection(
 }
 
 private fun idleLabel(minutes: Int): String =
-    if (minutes == 1) "1 min" else "$minutes min"
+    tr("{0} min", minutes)
 
 private fun idleHelper(minutes: Int): String =
-    if (minutes == 1) "After 1 minute of no use" else "After $minutes minutes of no use"
+    trCount(minutes, "After {0} minute of no use", "After {0} minutes of no use")
 
 @Composable
 private fun DataSection(
@@ -984,11 +1014,11 @@ private fun DataSection(
     val trashOptions = listOf(7, 14, 30, 90, 0)
     var showTrashSelect by remember { mutableStateOf(false) }
 
-    SettingsSectionLabel("History")
+    SettingsSectionLabel(tr("History"))
     SettingsCard {
         SettingsRow(
-            title = "Show last dictation",
-            helper = "On the Dictate screen, with a Copy button",
+            title = tr("Show last dictation"),
+            helper = tr("On the Dictate screen, with a Copy button"),
             trailing = {
                 EqhoSwitchControl(
                     checked = settings.showLastDictation,
@@ -998,7 +1028,7 @@ private fun DataSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Deleted dictations",
+            title = tr("Deleted dictations"),
             helper = trashHelper(settings.historyTrashDays),
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
@@ -1008,23 +1038,23 @@ private fun DataSection(
         )
     }
 
-    SettingsSectionLabel("Models")
+    SettingsSectionLabel(tr("Models"))
     SettingsCard {
         SettingsRow(
-            title = "Offline models",
-            helper = "${formatBytesMb(offlineStorageBytes)} used",
+            title = tr("Offline models"),
+            helper = tr("{0} used", formatBytesMb(offlineStorageBytes)),
             trailing = {
-                EqhoSecondaryButton(text = "Manage", compact = true, onClick = onOpenModelsTab)
+                EqhoSecondaryButton(text = tr("Manage"), compact = true, onClick = onOpenModelsTab)
             }
         )
     }
 
     if (!BuildConfig.IS_FOSS) {
-        SettingsSectionLabel("Anonymous stats")
+        SettingsSectionLabel(tr("Anonymous stats"))
         SettingsCard {
             SettingsRow(
-                title = "Share anonymous stats",
-                helper = "Never audio or text. See what is sent in the privacy policy.",
+                title = tr("Share anonymous stats"),
+                helper = tr("Never audio or text. See what is sent in the privacy policy."),
                 trailing = {
                     EqhoSwitchControl(
                         checked = settings.analyticsEnabled,
@@ -1041,7 +1071,7 @@ private fun DataSection(
 
     if (showTrashSelect) {
         SettingsOptionDialog(
-            title = "Deleted dictations",
+            title = tr("Deleted dictations"),
             options = trashOptions.map { trashLabel(it) },
             // Unknown stored values fall back to Never (0).
             selectedIndex = trashOptions.indexOfFirst { it == settings.historyTrashDays }
@@ -1053,13 +1083,13 @@ private fun DataSection(
 }
 
 private fun trashLabel(days: Int): String =
-    if (days == 0) "Never" else "$days days"
+    if (days == 0) tr("Never") else trCount(days, "{0} day", "{0} days")
 
 private fun trashHelper(days: Int): String =
     if (days == 0) {
-        "Kept until you erase them"
+        tr("Kept until you erase them")
     } else {
-        "Kept for $days days, then erased"
+        trCount(days, "Kept for {0} day, then erased", "Kept for {0} days, then erased")
     }
 
 /**
@@ -1083,7 +1113,7 @@ private fun AnonymousIdBlock(anonymousId: String) {
             val clipboard =
                 context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
             clipboard.setPrimaryClip(
-                ClipData.newPlainText("Eqho anonymous ID", anonymousId)
+                ClipData.newPlainText(tr("Eqho anonymous ID"), anonymousId)
             )
         }.isSuccess.also { if (it) idCopied = true }
     }
@@ -1094,7 +1124,7 @@ private fun AnonymousIdBlock(anonymousId: String) {
             .padding(horizontal = 14.dp, vertical = 11.dp)
     ) {
         Text(
-            text = "Your anonymous ID",
+            text = tr("Your anonymous ID"),
             color = colors.text,
             fontSize = 13.sp,
             fontWeight = FontWeight.Medium
@@ -1116,12 +1146,12 @@ private fun AnonymousIdBlock(anonymousId: String) {
                 modifier = Modifier
                     .size(48.dp)
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(role = Role.Button, onClickLabel = "Copy anonymous ID") {
+                    .clickable(role = Role.Button, onClickLabel = tr("Copy anonymous ID")) {
                         copyIdToClipboard()
                     }
                     .semantics {
                         contentDescription =
-                            if (idCopied) "Copied" else "Copy anonymous ID"
+                            if (idCopied) tr("Copied") else tr("Copy anonymous ID")
                     },
                 contentAlignment = Alignment.Center
             ) {
@@ -1151,7 +1181,7 @@ private fun AnonymousIdBlock(anonymousId: String) {
         }
         Spacer(modifier = Modifier.height(11.dp))
         EqhoSecondaryButton(
-            text = "Request deletion",
+            text = tr("Request deletion"),
             compact = true,
             onClick = {
                 val mailto = DeletionRequest.mailtoUri(anonymousId)
@@ -1168,7 +1198,7 @@ private fun AnonymousIdBlock(anonymousId: String) {
                     val copied = copyIdToClipboard()
                     Toast.makeText(
                         context,
-                        if (copied) "No email app found. ID copied." else "No email app found.",
+                        if (copied) tr("No email app found. ID copied.") else tr("No email app found."),
                         Toast.LENGTH_SHORT
                     ).show()
                 }
@@ -1176,7 +1206,7 @@ private fun AnonymousIdBlock(anonymousId: String) {
         )
         Spacer(modifier = Modifier.height(9.dp))
         Text(
-            text = "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it.",
+            text = tr("A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."),
             color = colors.textMuted,
             fontSize = 12.sp,
             lineHeight = 17.sp,
@@ -1243,7 +1273,7 @@ private fun SettingsOptionDialog(
             )
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 options.forEachIndexed { index, option ->
                     Row(
                         modifier = Modifier
@@ -1301,11 +1331,11 @@ private fun HelpSection(
     var diagnosticsUnlocked by rememberSaveable { mutableStateOf(false) }
     var showLicenses by remember { mutableStateOf(false) }
 
-    SettingsSectionLabel("Help")
+    SettingsSectionLabel(tr("Help"))
     SettingsCard {
         SettingsRow(
-            title = "Setup guide",
-            helper = "Run the first-time setup again",
+            title = tr("Setup guide"),
+            helper = tr("Run the first-time setup again"),
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 onRerunOnboarding()
@@ -1314,8 +1344,8 @@ private fun HelpSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Voice test",
-            helper = "Check your microphone and model",
+            title = tr("Voice test"),
+            helper = tr("Check your microphone and model"),
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 onOpenDiagnostics()
@@ -1330,7 +1360,7 @@ private fun HelpSection(
             if (isPro) {
                 SettingsRow(
                     title = "Eqho Unlimited",
-                    helper = "One-time purchase · unlimited dictation",
+                    helper = tr("One-time purchase · unlimited dictation"),
                     trailing = { EqhoCheckIcon(tint = colors.accentLine, size = 16.dp) }
                 )
             } else {
@@ -1340,11 +1370,11 @@ private fun HelpSection(
                 )
                 SettingsRowDivider()
                 SettingsRow(
-                    title = "Restore purchase",
-                    helper = "Already bought it? Get it back here",
+                    title = tr("Restore purchase"),
+                    helper = tr("Already bought it? Get it back here"),
                     trailing = {
                         SettingsLink(
-                            text = "Restore",
+                            text = tr("Restore"),
                             onClick = {
                                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                                 onRestorePurchase()
@@ -1367,15 +1397,15 @@ private fun HelpSection(
         }
     }
 
-    SettingsSectionLabel("About")
+    SettingsSectionLabel(tr("About"))
     SettingsCard {
         val remaining = (5 - aboutVersionTapCount).coerceAtLeast(0)
         SettingsRow(
-            title = "Version",
+            title = tr("Version"),
             helper = when {
-                diagnosticsUnlocked -> "Diagnostics unlocked · tap to open"
+                diagnosticsUnlocked -> tr("Diagnostics unlocked · tap to open")
                 aboutVersionTapCount >= 3 ->
-                    "$remaining more ${if (remaining == 1) "tap" else "taps"} for Diagnostics"
+                    trCount(remaining, "{0} more tap for Diagnostics", "{0} more taps for Diagnostics")
                 else -> BuildConfig.VERSION_NAME.substringBefore("-")
             },
             onClick = {
@@ -1397,8 +1427,8 @@ private fun HelpSection(
         if (BuildConfig.IS_FOSS) {
             SettingsRowDivider()
             SettingsRow(
-                title = "Open Source (FOSS)",
-                helper = "Free and unlimited · GNU AGPL-3.0",
+                title = tr("Open Source (FOSS)"),
+                helper = tr("Free and unlimited · GNU AGPL-3.0"),
                 trailing = { EqhoCheckIcon(tint = colors.accentLine, size = 16.dp) }
             )
         }
@@ -1406,7 +1436,7 @@ private fun HelpSection(
         // Whole row is the tap target, so these link rows stay the same compact
         // 48 dp height as the other About rows.
         SettingsRow(
-            title = "Privacy policy",
+            title = tr("Privacy policy"),
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 runCatching {
@@ -1415,11 +1445,11 @@ private fun HelpSection(
                     )
                 }
             },
-            trailing = { SettingsLeavesEqho("Opens in your browser") }
+            trailing = { SettingsLeavesEqho(tr("Opens in your browser")) }
         )
         SettingsRowDivider()
         SettingsRow(
-            title = "Open-source licenses",
+            title = tr("Open-source licenses"),
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 showLicenses = true
@@ -1428,7 +1458,7 @@ private fun HelpSection(
         )
         SettingsRowDivider()
         SettingsRow(
-            title = stringResource(R.string.made_by),
+            title = tr("Made by damt.xyz"),
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                 runCatching {
@@ -1437,7 +1467,7 @@ private fun HelpSection(
                     )
                 }
             },
-            trailing = { SettingsLeavesEqho("Opens in your browser") }
+            trailing = { SettingsLeavesEqho(tr("Opens in your browser")) }
         )
     }
 
@@ -1470,7 +1500,7 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
         textContentColor = colors.textMuted,
         title = {
             Text(
-                text = "Open-source licenses",
+                text = tr("Open-source licenses"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -1504,7 +1534,7 @@ private fun OpenSourceLicensesDialog(onDismiss: () -> Unit) {
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = "Close",
+                    text = tr("Close"),
                     color = colors.text,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -1519,9 +1549,9 @@ internal fun WeeklyQuotaSnapshot.usedMinutesShown(): Int =
 /** What is used of the free minutes, or that they are used up and when they come back. */
 internal fun freeAllowanceText(quota: WeeklyQuotaSnapshot, nowMs: Long): String =
     if (quota.isLimitReached) {
-        "You used your ${quota.limitMinutes} free minutes.\n${quota.formatResetLabel(nowMs)}"
+        tr("You used your {0} free minutes.\n{1}", quota.limitMinutes, quota.formatResetLabel(nowMs))
     } else {
-        "${quota.usedMinutesShown()} of ${quota.limitMinutes} min used this week"
+        tr("{0} of {1} min used this week", quota.usedMinutesShown(), quota.limitMinutes)
     }
 
 /**
@@ -1546,7 +1576,7 @@ internal fun FreeVersionAllowance(
                 verticalArrangement = Arrangement.spacedBy(2.dp)
             ) {
                 Text(
-                    text = "Free version",
+                    text = tr("Free version"),
                     color = colors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
@@ -1561,9 +1591,9 @@ internal fun FreeVersionAllowance(
             }
             // Quiet while minutes are left; the one filled button once they are used up.
             if (quota.isLimitReached) {
-                EqhoNeutralButton(text = "Unlock", onClick = onUnlock)
+                EqhoNeutralButton(text = tr("Unlock"), onClick = onUnlock)
             } else {
-                EqhoSecondaryButton(text = "Unlock", onClick = onUnlock, compact = true)
+                EqhoSecondaryButton(text = tr("Unlock"), onClick = onUnlock, compact = true)
             }
         }
         Spacer(modifier = Modifier.height(4.dp))

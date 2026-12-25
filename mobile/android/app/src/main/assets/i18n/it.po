@@ -1,0 +1,2578 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: it\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho sta trascrivendo"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "Nascondi il testo"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "Mostra il testo"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Trascrivi con Eqho"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "Chiudi"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "In ascolto"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "Copiato"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "Copia"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho non riesce ad aprire questo file. Prova con Scegli file."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "Registrazione audio"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "Scarica prima un modello vocale nella scheda Lingua."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "Trascrizione annullata."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "Lettura del file audio…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Il file audio sembra vuoto."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Caricamento del modello vocale…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Impossibile caricare il modello vocale."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "{0} rilevato · trascrizione ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Trascrizione audio ({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "Rilevo la lingua e trascrivo…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "Trascrizione audio…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "La trascrizione offline non è riuscita."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "Nessuna voce rilevata in {0}."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "Fatto · salvato in Cronologia"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "Impossibile trascrivere questo file audio."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "{0} / {1} min usati"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "Limite settimanale raggiunto"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "{0} min gratis / 7 giorni"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "{0} min rimasti"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "Parte al primo utilizzo"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "Si rinnova ora"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "Si rinnova tra {0} g {1} h"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "Si rinnova tra {0} g"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "Si rinnova tra {0} h {1} min"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "Si rinnova tra {0} h"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "Si rinnova tra {0} min"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "Impossibile caricare il motore vocale"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "Trascrizione non riuscita"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "Impossibile avviare la registrazione audio"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "Parole personali"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "Anteprima · {0} voce"
+msgstr[1] "Anteprima · {0} voci"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "Parola o frase"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "Abbreviazione (facoltativa)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "Aggiungi"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "Importa"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "Cancella tutto"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "Le parole personali valgono per tutte le lingue di scrittura."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "Scegli un file di testo o uno ZIP di Gboard fino a 512 KiB."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "Fonti del dizionario"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "Conferma cancellazione"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "Annulla"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "Impossibile leggere questo dizionario."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "Conferma importazione"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "Superato il limite di 3.000 voci."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "Rimuovi"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "Annulla dettatura"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "Termina dettatura"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "Trascrizione…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "Caricamento modello…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "Serve l’autorizzazione al microfono"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Apri Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "Serve un modello vocale"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "Limite settimanale gratuito raggiunto"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "Sblocca"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "Ignora"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "Salvato e copiato. Incolla per inserirlo."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "Strumenti della tastiera"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Detta con Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Maiuscole"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Maiuscole attive"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Blocco maiuscole"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "Cancella"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "Emoji"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "Lingua successiva. Tieni premuto per cambiare tastiera."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "Spazio. Tieni premuto per cambiare tastiera."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "Numeri e simboli"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "Altri simboli"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "Lettere"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "Chiocciola. Tieni premuto per le emoji."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "Virgola. Tieni premuto per le emoji."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "Cambia tastiera"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "Apri emoji"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "Inserisci {0}"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "Mostra varianti"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Invio"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "Vai"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "Cerca"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "Invia"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "Avanti"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "Fine"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "Indietro"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "Lingue di scrittura"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "Correzione del testo"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Lingue di Android"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "Nessuna disponibile"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "Usa i layout Android supportati"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "Sposta in cima"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "Suggerimenti"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "Correzione automatica"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Parole condivise di Android"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "Ricorda le emoji recenti"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "Parole personali e importazione"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "Lingue"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "Impostazioni"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "Recenti"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "Faccine"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "Persone"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "Natura"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "Cibo"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "Luoghi"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "Attività"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "Oggetti"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "Simboli"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "Bandiere"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "Cancella lettera di ricerca"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "Emoji recente"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "Predefinito"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "Chiaro"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "Medio chiaro"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "Medio"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "Medio scuro"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "Scuro"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "Tono della pelle: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "Non disponibile su questo dispositivo"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "Nessuna parola condivisa trovata"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "Parole condivise disponibili"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Dettatura mobile Eqho"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "Pulsante mobile di Eqho per dettare offline"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "Tocca il pulsante mobile in qualsiasi app per dettare"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "Nascondi"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "Detta"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "Scarica modello"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "Consenti microfono"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "Limite 60 min · Sblocca"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "Riprova"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "Pulsante mobile"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "Trascrivi"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "Completa prima la configurazione"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "Minuti gratuiti esauriti"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "Trascrizione {0} di {1}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "Trascrizione in corso"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "Trascrizione"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "A Eqho serve un modello vocale per leggere le note vocali."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Sblocca Eqho una volta sola o aspetta che tornino i minuti gratuiti."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "Vedi opzioni"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "Torna alle note vocali"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "Quale nota vocale?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "Le più recenti da WhatsApp"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho non ha trovato note vocali."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "Condividi"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "Nota vocale di WhatsApp"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "Oggi"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "Ieri"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "Scegli la cartella WhatsApp Voice Notes."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "Pulsante in WhatsApp"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "Appare accanto a ogni nota vocale in chat"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "Consentilo sopra le altre app"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "Attiva Inserimento automatico per vederlo"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "Questo telefono non ha la schermata delle cartelle."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "Leggi le note vocali di WhatsApp"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Android ora mostra la cartella delle note vocali di WhatsApp."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "Tocca Usa questa cartella, poi Consenti."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho trascrive una nota vocale solo quando la tocchi."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "Non legge mai i tuoi messaggi e niente lascia il telefono."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "Scegli cartella"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "Non ora"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Attiva l’inserimento automatico di Eqho"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho usa il servizio facoltativo di accessibilità di Android per tre funzioni:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. Mostrare il pulsante mobile di Eqho solo quando la tastiera è aperta e nasconderlo quando non scrivi."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. Scrivere ciò che detti, 100% offline, direttamente nella casella di testo attiva (o copiarlo negli appunti se un’app lo blocca)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. Mostrare un pulsante accanto alle note vocali di WhatsApp, se lo attivi nella scheda Audio."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "Privacy: Eqho salta i campi password e PIN. Per mostrare il pulsante al momento giusto controlla se è aperta una tastiera o WhatsApp e quale casella è attiva. In WhatsApp cerca solo le note vocali, la loro durata e l’ora, mai i tuoi messaggi. Per inserire le tue parole legge il testo di quella casella, tutto in memoria. Il testo letto non viene mai salvato né inviato."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "Passo successivo: tocca App scaricate → Eqho e attiva Usa Eqho (puoi lasciare disattivata la scorciatoia)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "Apri impostazioni"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "Lingua"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "Audio"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "Cronologia"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "I tuoi numeri"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Servono {0} GB di RAM"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "Troppo lento su questo telefono"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "In uso · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "Scaricato · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "Download in corso…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "Download {0}%"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "Scarica · {0} MB"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "Rilevamento automatico"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "Non fissare più {0}"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "Fissa {0} in alto"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Servono {0} GB di RAM"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "Gestisci download…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "Disponibile dopo la configurazione."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "Parla o scrivi"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "Prova a dettare qui"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "Cancella"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "Download, {0}%"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "Scegli un modello"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "Cambia lingua o modello"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "Inglese, Leggera"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "Inglese, Alta qualità"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "Molte lingue, Leggera"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "Lingue europee, Alta qualità"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "Alta qualità"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "Leggera"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "Sempre"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "Questa settimana"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "Questo mese"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "Scegli le date"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "Tutto"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "Inserito in automatico"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "Solo copiato"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "Dettatura"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "File audio"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "Qualsiasi"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "Meno di 10 s"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "Da 10 s a 1 min"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "Oltre 1 min"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "Più recenti"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "Meno recenti"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "Più lunghi"
+
+#: HistoryTab.kt
+msgid "{0} s"
+msgstr "{0} s"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "File audio"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "In totale"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "Ancora nessuna dettatura."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "Nessuna trascrizione corrispondente."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "Nessun risultato."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "Rimuovi filtri"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "Salvato solo su questo telefono"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "Eliminati di recente ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "Indietro"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "Svuota cestino"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "Si svuota dopo {0} giorno"
+msgstr[1] "Si svuota dopo {0} giorni"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "Svuotamento automatico disattivato"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "Il cestino è vuoto."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "Svuotare il cestino?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "Eliminare per sempre {0} elemento?"
+msgstr[1] "Eliminare per sempre {0} elementi?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "Elimina per sempre"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "Cerca nelle dettature"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "Cancella ricerca"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "Filtri"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "Data"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "Origine"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "Tutte le lingue"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "Durata"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "Ordina per"
+
+#: HistoryTab.kt
+msgid "Reset"
+msgstr "Reimposta"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "Mostra {0} risultato"
+msgstr[1] "Mostra {0} risultati"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "Mostra meno"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "Mostra altro"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "Elimina"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "Ripristina"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} lingua"
+msgstr[1] "{0} lingue"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "Solo inglese"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "Multilingue"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "Veloce · Buona precisione per ogni giorno"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "Modello vocale offline"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "Modello solo inglese attivo"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "Questa qualità trascrive solo l’inglese. Passa a {0} per {1}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "Questa qualità trascrive solo l’inglese."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "Modello obsoleto attivo"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "Questa qualità è stata ritirata dopo i test di precisione. Passa a {0} per risultati puliti."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "Questa qualità è stata ritirata dopo i test di precisione."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "Scegli la qualità per {0}"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "Scegli in Lingua la qualità consigliata per una dettatura migliore in {0}."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "Lingua non supportata da questo modello"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "Questa qualità trascrive solo le lingue supportate. Passa a {0} per {1}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "Questa qualità trascrive solo le lingue supportate."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "{0} dà risultati migliori per {1}."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "Lingua di dettatura"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "Qualità"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "Scaricati"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "Vecchio download"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "Rimuovere {0}?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "Libera {0} MB."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "Download condiviso"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} MB · usato da {0} lingua"
+msgstr[1] "{1} MB · usato da {0} lingue"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "Il file resta finché non rimuovi l’ultima lingua."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "Altre lingue usano ancora questo download."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "Lingua di dettatura: {0}. Tocca per cambiarla."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "Dettagli di {0}"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "Rimuovi {0}"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "Usato anche da {0} altra lingua"
+msgstr[1] "Usato anche da altre {0} lingue"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. Tocca per vedere tutte le lingue che usano questo download."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "Cerca lingue"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, servono {1} GB di RAM"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, lingua attuale"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "Alfabeto"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "La più precisa"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Veloce e piccola"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "File più piccolo"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, in uso"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, download in corso, {1} per cento"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, scaricato"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, scelto, non scaricato, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, non scaricato, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, troppo lento su questo telefono"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, spazio insufficiente"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, download interrotto"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "Scarica {0}"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "Scarica"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "In uso"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} GB di RAM"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0}: da scaricare"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "Tocca il pulsante di download sulla scheda."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "Oppure tocca Scarica qui sotto."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "Download di {0}"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0} MB di {1} MB"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "Continua anche se esci dall’app."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0}: spazio insufficiente"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "Servono {0} MB liberi."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "Questo telefono ha {0} MB liberi."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "Libera spazio"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0}: RAM insufficiente"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "Serve un telefono con {0} GB di RAM."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "Questo telefono ha {0} GB di RAM."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0}: pronto"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "Funziona offline."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0}: lento su questo telefono"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "Questo telefono è troppo lento."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0} qui funziona bene."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: download interrotto"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "Controlla la connessione."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "Riprova"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "Ultima dettatura · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "Altri dettagli"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "Passo {0} di {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "Salta"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "Download del modello vocale…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "Download del modello vocale · {0}%"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "Inizia"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "No, grazie"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "Condividi in modo anonimo"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Inizia a usare Eqho"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "Continua"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "Parla ovunque."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100% offline."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "Tocca il pulsante Eqho sopra"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "la tastiera e parla."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Oppure usa la tastiera Eqho"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "Una tastiera come quella che conosci,"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "con un pulsante per parlare."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "Leggi le tue note vocali"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "Condividine una dalla chat"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "ed Eqho la scrive."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "La tastiera Eqho è in uso"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "Aggiunta"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "Aggiungi tastiera"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "Facoltativo"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0}: attivo"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "Attivo"
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "Consenti tre cose"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "Consentile una volta,"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "cambiale quando vuoi."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "Necessario"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "Microfono"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "Sente la tua voce quando parli."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "Consenti"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "Pulsante mobile"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "Mostra il pulsante per parlare sopra ogni app."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "Inserimento automatico"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "Scrive le tue parole direttamente nella casella di testo."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "Attiva"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "Scegli un modello"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Si scarica una volta con il Wi-Fi."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "Poi detti offline."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "Scegli un’altra lingua di dettatura."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0} richiede almeno {1} GB di RAM."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "Annulla il download di {0}"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "Nascondi altre qualità"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "Scegli un’altra qualità"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "Consigliata"
+
+#: OnboardingFlow.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "Installato"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "Usa"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "Seleziona"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "Avvio del download…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1} MB"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "Provalo"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "Tre passi veloci."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "Tocca la casella qui sotto"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Tocca il pulsante mobile di Eqho"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "Di’ una frase, poi tocca il segno di spunta"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "Il pulsante mobile ha prima bisogno delle autorizzazioni."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "Il modello vocale si sta scaricando. Provalo quando ha finito."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "Scarica prima la qualità scelta."
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "Tocca per provare la dettatura…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "Configura"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Aiutaci a migliorare Eqho"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "Facoltativo, anonimo e"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "disattivato finché non dici sì."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "Condiviso"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "Versione dell’app, fascia del telefono, modelli e lingue usati, durate e sblocchi."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "Mai raccolto"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "Audio, testo, password o app."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "Vedi esattamente cosa viene inviato"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} lingua verificata · {1} MB"
+msgstr[1] "{0} lingue verificate · {1} MB"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} lingua verificata"
+msgstr[1] "{0} lingue verificate"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "Cerca…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "Aspetto"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "Tastiera"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "Dati e privacy"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "Privacy"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "Informazioni"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "Lingua, tema, pulsante mobile"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "Pulsante microfono, pause, intercalari, velocità"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "Inserimento automatico, tastiera Eqho"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "Elementi eliminati, modelli"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "Elementi eliminati, modelli, statistiche anonime"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "Guida iniziale, versione"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "Guida iniziale, licenza, versione"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "Come il telefono"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "Aspetto"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "Lingua dell’app"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "Per menu e pulsanti"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "Tema"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "Sistema"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "Feedback tattile"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "Vibra leggermente al tocco"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "La vibrazione è disattivata in Android."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Apri le impostazioni di Android"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "Mostra pulsante mobile"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "Appare sopra le altre app"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "Solo mentre scrivo"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "Si nasconde quando la tastiera è chiusa"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "Scrive direttamente nella casella di testo"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "Apri le impostazioni dell’inserimento automatico"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Tastiera Eqho"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Attiva in Android"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Non ancora attiva in Android"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "Torna indietro dopo la dettatura"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "Ritorna alla tua tastiera abituale"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "Impostazioni di immissione"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "Scegli e gestisci le tastiere"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Apre le impostazioni di Android"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "Come ascolta"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "Pulsante microfono"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "Tocca per avviare e fermare, o tieni premuto per parlare"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "Tocca"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "Tieni premuto"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "Testo in diretta"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "Le parole appaiono mentre parli"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "Ferma quando faccio una pausa"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "Termina la dettatura dopo un breve silenzio"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "Durata della pausa"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "Quanto deve durare una pausa"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "Breve"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "Lunga"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "Sensibilità del microfono"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "Bassa"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "Alta"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "Pulizia"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "Rimuovi gli intercalari"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "Toglie «ehm», «uhm» e le parole ripetute"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "Comandi vocali"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "Di’ in inglese «new paragraph» o «period»"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "Avanzate"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "Libera memoria quando inattivo"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "Accelerazione GPU"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, sperimentale"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} min"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "Dopo {0} minuto di inattività"
+msgstr[1] "Dopo {0} minuti di inattività"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "Mostra l’ultima dettatura"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "Nella schermata Detta, con un pulsante Copia"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "Dettature eliminate"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "Modelli"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "Modelli offline"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "{0} usati"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "Gestisci"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "Statistiche anonime"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "Condividi statistiche anonime"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "Mai audio o testo. Vedi cosa viene inviato nell’informativa sulla privacy."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "Mai"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} giorno"
+msgstr[1] "{0} giorni"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "Conservate finché non le elimini"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "Conservate per {0} giorno, poi eliminate"
+msgstr[1] "Conservate per {0} giorni, poi eliminate"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "ID anonimo di Eqho"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "Il tuo ID anonimo"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "Copia ID anonimo"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "Richiedi eliminazione"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "Nessuna app email trovata. ID copiato."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "Nessuna app email trovata."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "Un numero casuale, non collegato a te. Ci permette di eliminare i tuoi dati se lo chiedi. Se smetti di condividere, viene cancellato."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "Aiuto"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "Guida iniziale"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "Ripeti la configurazione iniziale"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "Prova vocale"
+
+#: SettingsTab.kt
+msgid "Check your microphone and model"
+msgstr "Controlla microfono e modello"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "Acquisto unico · dettatura illimitata"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "Ripristina acquisto"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "L’hai già comprato? Recuperalo qui"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "Versione"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "Diagnostica sbloccata · tocca per aprire"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "Ancora {0} tocco per la diagnostica"
+msgstr[1] "Ancora {0} tocchi per la diagnostica"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "Open source (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "Gratis e illimitato · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "Informativa sulla privacy"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "Si apre nel browser"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "Licenze open source"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "Creato da damt.xyz"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "Hai usato i tuoi {0} minuti gratuiti.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "{0} di {1} min usati questa settimana"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "Versione gratuita"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "Impossibile condividere il testo. Prova con Copia."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "Leggera (inglese)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "Alta qualità (inglese)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "Alta qualità ({0} lingua)"
+msgstr[1] "Alta qualità ({0} lingue)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "Leggera (multilingue)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "Scarica prima un modello vocale."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "Trascrizione salvata (.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "Impossibile esportare la trascrizione."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "È attivo un modello solo inglese. Passa a uno multilingue per il rilevamento automatico."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "È attivo un modello solo inglese. Passa a uno multilingue per questa lingua."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "Trascrivi file audio"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "Note vocali e registrazioni, offline."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "Scegli qualità"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "Scegli file"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "Oppure tieni premuta una nota vocale in un’altra app, tocca Condividi e scegli Eqho."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "File trascritti"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "Ancora nessun file trascritto"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "Nessun file corrispondente"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "Il loro testo apparirà qui."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "Prova un’altra ricerca."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "Esporta"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "Si rinnovano presto."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "Si rinnovano tra {0} giorno."
+msgstr[1] "Si rinnovano tra {0} giorni."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "Hai usato i tuoi {0} minuti gratuiti di questa settimana.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Thank you for supporting private offline voice typing."
+msgstr "Grazie per sostenere la dettatura privata e offline."
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate as much as you like.\nPay once and keep it."
+msgstr "Detta quanto vuoi.\nPaghi una volta ed è tua."
+
+#: UpgradeUnlockDialog.kt
+msgid "Unlimited dictation, paid once"
+msgstr "Dettatura illimitata, paghi una volta"
+
+#: UpgradeUnlockDialog.kt
+msgid "No subscription, no ads"
+msgstr "Nessun abbonamento, niente pubblicità"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Apertura di Google Play…"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "Acquisto in attesa…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Acquisto unico tramite Google Play"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "Prezzo di lancio, per poco tempo"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "Prima {0}. Prezzo di lancio, per poco tempo."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} h"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} h {1} min"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "parola"
+msgstr[1] "parole"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "Risparmiato"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "Parole"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "Parlato"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "risparmiati"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "parlati"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "a {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "dal {0} al {1}"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "oggi"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "il {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "in 7 giorni"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "in 30 giorni"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "in 13 settimane"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "in 12 mesi"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "Mostra i tuoi numeri"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "Risparmiato in 7 giorni"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "parola in 7 giorni"
+msgstr[1] "parole in 7 giorni"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "Ultimi 7 giorni"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "Hai risparmiato {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} risparmiati"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "{1} parola in 7 giorni"
+msgstr[1] "{1} parole in 7 giorni"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "Parlando"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "Scrivendo lo stesso"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "Settimana"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "Mese"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "Trimestre"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "Anno"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "Numero grande"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "Grafico settimanale"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "Parlare o scrivere"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "Scheda blu"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "Una riga"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "Perché risparmi tempo"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "Calcolato su {0} parole scritte al minuto, la media sui telefoni."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "Note vocali lette"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "Prima del {0} veniva salvato solo il totale."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "Cambia il periodo"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "Scheda in Detta"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "Scegli come appaiono lì i tuoi numeri."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "Arrivo con dieci minuti di ritardo, iniziate senza di me."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "Possiamo spostare la chiamata alle tre?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "Le chiavi sono sotto il vaso di fiori blu."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "Tocca il pulsante Eqho sopra la tastiera."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "Parla e le tue parole appaiono subito."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "Tocca il segno di spunta."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "Il testo viene inserito."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "Tocca il pulsante per parlare nella riga in alto."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "Parla e le tue parole appaiono subito."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "Tocca il pulsante blu e hai finito."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "Tieni premuta una nota vocale nella chat."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "Tocca Condividi e scegli Eqho."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "Leggila invece di ascoltarla."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "Funziona anche con le registrazioni sul telefono."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "Parla"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "Conferma"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "Animazione: si apre una tastiera, tocchi il pulsante Eqho, parli e tocchi il segno di spunta per inserire il testo."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "Animazione: sulla tastiera Eqho tocchi il pulsante per parlare, parli e tocchi di nuovo per inserire il testo."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "Dove sono le chiavi?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "Animazione: in una chat tieni premuta una nota vocale, la condividi con Eqho e la leggi come testo."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "Leggi"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "Condividi con"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "Cambia tema"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "Completa configurazione >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "Download interrotto"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "Il modello offline non è stato scaricato del tutto. I tuoi progressi sono salvi."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Stato di Eqho: pronto"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Stato di Eqho: in ascolto"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Stato di Eqho: al lavoro"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Stato di Eqho: da configurare, {0} di {1} passi completati"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Stato di Eqho: problema, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "Pronto"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "Al lavoro · {0}%"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "Al lavoro"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "Da configurare · {0} di {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "La dettatura funziona offline su questo telefono."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho sta trasformando la tua voce in testo."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "È in corso un download o una trascrizione."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "Bastano il microfono e il modello offline per iniziare."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "Completa configurazione"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} di {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "Chiudi promemoria configurazione"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "Consentito"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "Per sentire ciò che detti"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "Detta in qualsiasi app"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "Modello offline"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "Questa lingua richiede {0} GB di RAM."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "Scegli una lingua supportata."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{0}% di {1} MB"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} MB · resta sul tuo telefono"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "Scegli lingua"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "Scegli un altro modello"
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Tastiera Eqho"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Detta con Eqho"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "Mostra il microfono mobile di Eqho solo quando la tastiera è aperta e scrive ciò che detti, 100% offline, nella casella di testo che stai usando. Se lo attivi, mostra anche un pulsante accanto alle note vocali di WhatsApp. Controlla se è aperta una tastiera o WhatsApp e quale casella è attiva, e legge il testo di quella casella per inserire le tue parole, solo in memoria. In WhatsApp cerca solo le note vocali, la loro durata e l’ora, mai i tuoi messaggi. Salta i campi password e PIN. Il testo letto non viene mai salvato né inviato."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "Voce e scrittura"

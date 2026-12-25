@@ -1,5 +1,6 @@
 package xyz.damt.eqho.accessibility
 
+import xyz.damt.eqho.i18n.tr
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
@@ -164,10 +165,10 @@ private class NoteButtonView(context: Context, val colors: EqhoColors) : View(co
             }
             field = value
             contentDescription = when {
-                value.working -> "Eqho is transcribing"
-                value.open -> "Hide the text"
-                value.read -> "Show the text"
-                else -> "Transcribe with Eqho"
+                value.working -> tr("Eqho is transcribing")
+                value.open -> tr("Hide the text")
+                value.read -> tr("Show the text")
+                else -> tr("Transcribe with Eqho")
             }
             invalidate()
         }

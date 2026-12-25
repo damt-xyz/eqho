@@ -1,5 +1,7 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.tr
 import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -68,7 +70,6 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -161,7 +162,7 @@ fun DictateTab(
             it.code.equals(settings.selectedLanguageCode, ignoreCase = true)
         }
     }
-    val selectedLanguageName = selectedLanguage?.name ?: settings.selectedLanguageCode.uppercase(Locale.ROOT)
+    val selectedLanguageName = selectedLanguage?.let { languageName(it.code, it.name) } ?: settings.selectedLanguageCode.uppercase(Locale.ROOT)
     val suitabilityWarning = remember(selectedLanguage, activeModel, models) {
         evaluateModelLanguageSuitability(selectedLanguage, activeModel, models.map { it.key })
     }
@@ -315,14 +316,14 @@ internal fun qualityDropdownSubtitle(
     blockedError: CardError?,
     ramNeedGb: Int
 ): String = when {
-    blockedError == CardError.RAM -> "Needs $ramNeedGb GB RAM"
-    blockedError == CardError.SLOW -> "Too slow for this phone"
-    isInstalled && isActive -> "In use · $sizeMb MB"
-    isInstalled -> "Downloaded · $sizeMb MB"
-    downloadProgress?.status == ModelDownloadStatus.QUEUED -> "Downloading…"
+    blockedError == CardError.RAM -> tr("Needs {0} GB RAM", ramNeedGb)
+    blockedError == CardError.SLOW -> tr("Too slow for this phone")
+    isInstalled && isActive -> tr("In use · {0} MB", sizeMb)
+    isInstalled -> tr("Downloaded · {0} MB", sizeMb)
+    downloadProgress?.status == ModelDownloadStatus.QUEUED -> tr("Downloading…")
     downloadProgress?.status == ModelDownloadStatus.DOWNLOADING ->
-        "Downloading ${downloadProgress.progressPercent}%"
-    else -> "Download · $sizeMb MB"
+        tr("Downloading {0}%", downloadProgress.progressPercent)
+    else -> tr("Download · {0} MB", sizeMb)
 }
 
 @Composable
@@ -381,7 +382,7 @@ internal fun LanguageDropdownMenu(
             ) {
                 EqhoGlobeIcon(tint = if (autoSelected) colors.text else colors.textMuted, size = 16.dp)
                 Text(
-                    text = "Auto-detect",
+                    text = tr("Auto-detect"),
                     color = colors.text,
                     fontSize = 14.sp,
                     fontWeight = if (autoSelected) FontWeight.SemiBold else FontWeight.Medium,
@@ -403,7 +404,7 @@ internal fun LanguageDropdownMenu(
             val isFavorite = row.code.trim().lowercase(Locale.ROOT) in normalizedFavorites
             val nameColor = if (row.canRun) colors.text else colors.textSubtle
             val secondaryColor = if (row.canRun) colors.textMuted else colors.textSubtle
-            val starCd = if (isFavorite) "Unpin ${row.ownName}" else "Pin ${row.ownName} to top"
+            val starCd = if (isFavorite) tr("Unpin {0}", row.ownName) else tr("Pin {0} to top", row.ownName)
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -444,7 +445,7 @@ internal fun LanguageDropdownMenu(
                     )
                     if (!row.canRun) {
                         Text(
-                            text = "Needs ${row.ramNeedGb}\u00A0GB RAM",
+                            text = tr("Needs {0}\u00A0GB RAM", row.ramNeedGb),
                             color = colors.textSubtle,
                             fontSize = 12.sp
                         )
@@ -567,7 +568,7 @@ internal fun QualityDropdownMenu(
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
             Text(
-                text = "Manage downloads…",
+                text = tr("Manage downloads…"),
                 color = colors.textMuted,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
@@ -630,9 +631,9 @@ private fun Scratchpad(
                 EqhoMicIcon(tint = colors.textMuted, size = 20.dp, modifier = Modifier.size(20.dp))
                 Box(modifier = Modifier.weight(1f)) {
                     val hint = when {
-                        !enabled -> "Available after setup."
-                        focused -> "Speak or type"
-                        else -> "Try dictation here"
+                        !enabled -> tr("Available after setup.")
+                        focused -> tr("Speak or type")
+                        else -> tr("Try dictation here")
                     }
                     if (value.text.isEmpty()) {
                         Text(
@@ -666,9 +667,9 @@ private fun Scratchpad(
                     horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.End),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    HeaderLink(text = "Clear", color = colors.textMuted, onClick = onClear)
+                    HeaderLink(text = tr("Clear"), color = colors.textMuted, onClick = onClear)
                     EqhoSecondaryButton(
-                        text = if (copied) "Copied" else "Copy",
+                        text = if (copied) tr("Copied") else tr("Copy"),
                         compact = true,
                         onClick = onCopy,
                         leadingIcon = {
@@ -692,8 +693,8 @@ private const val SCRATCHPAD_LINES = 4
 
 /** Second line of [SpeechCard]: what the model is good at, or what still has to happen. */
 internal fun speechCardLine(quality: String?, description: String, downloadPercent: Int?, warning: String?): String = when {
-    downloadPercent != null -> "Downloading, $downloadPercent%"
-    quality == null -> "Choose a model"
+    downloadPercent != null -> tr("Downloading, {0}%", downloadPercent)
+    quality == null -> tr("Choose a model")
     warning != null -> warning
     else -> "$quality · $description"
 }
@@ -717,7 +718,7 @@ private fun SpeechCard(
             .clip(shape)
             .background(colors.surface)
             .border(0.8.dp, colors.borderSubtle, shape)
-            .clickable(onClickLabel = "Change language or model", role = Role.Button, onClick = onClick)
+            .clickable(onClickLabel = tr("Change language or model"), role = Role.Button, onClick = onClick)
             .padding(start = 12.dp, end = 14.dp, top = 12.dp, bottom = 12.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -728,7 +729,7 @@ private fun SpeechCard(
             Text(
                 text = speechCardLine(
                     quality = quality?.let(::qualityLabel),
-                    description = stringResource(qualityDescription(high, isEnglish)),
+                    description = qualityDescription(high, isEnglish),
                     downloadPercent = downloadPercent,
                     warning = warning
                 ),

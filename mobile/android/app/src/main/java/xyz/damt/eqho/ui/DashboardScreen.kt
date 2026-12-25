@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,12 +39,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.damt.eqho.R
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.DictationStats
@@ -65,19 +64,19 @@ import xyz.damt.eqho.ui.status.deriveEqhoStatus
 import xyz.damt.eqho.theme.LocalEqhoColors
 
 enum class DashboardTab(val label: String) {
-    DICTATE("Dictate"),
+    DICTATE(tr("Dictate")),
 
     /**
      * The Language tab (it replaced the Models tab). The constant keeps its old name because
      * `MainActivity` (`initial_tab` extra "models") and other tabs still navigate to it.
      */
-    MODELS("Language"),
-    TRANSCRIBE("Audio"),
-    HISTORY("History"),
-    SETTINGS("Settings"),
+    MODELS(tr("Language")),
+    TRANSCRIBE(tr("Audio")),
+    HISTORY(tr("History")),
+    SETTINGS(tr("Settings")),
 
     /** The details behind the usage card on the Dictate tab. */
-    NUMBERS("Your numbers")
+    NUMBERS(tr("Your numbers"))
 }
 
 private val PrimaryDesktopTabs = listOf(
@@ -531,7 +530,7 @@ fun DashboardScreen(
                                     }
                                     Text(
                                         text = if (tab == DashboardTab.MODELS) {
-                                            stringResource(R.string.tab_language)
+                                            tr("Language")
                                         } else {
                                             tab.label
                                         },

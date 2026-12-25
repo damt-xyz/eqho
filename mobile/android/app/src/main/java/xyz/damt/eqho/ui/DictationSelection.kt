@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.tr
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import java.util.Locale
 
@@ -35,10 +36,10 @@ data class QualityOption(
 )
 
 /** Plain-words labels for the "On this phone" list (a later task moves them to resources). */
-const val INSTALLED_MODEL_LABEL_ENGLISH_STANDARD = "English, Light"
-const val INSTALLED_MODEL_LABEL_ENGLISH_HIGH = "English, High quality"
-const val INSTALLED_MODEL_LABEL_MANY_STANDARD = "Many languages, Light"
-const val INSTALLED_MODEL_LABEL_EUROPEAN_HIGH = "European languages, High quality"
+val INSTALLED_MODEL_LABEL_ENGLISH_STANDARD: String get() = tr("English, Light")
+val INSTALLED_MODEL_LABEL_ENGLISH_HIGH: String get() = tr("English, High quality")
+val INSTALLED_MODEL_LABEL_MANY_STANDARD: String get() = tr("Many languages, Light")
+val INSTALLED_MODEL_LABEL_EUROPEAN_HIGH: String get() = tr("European languages, High quality")
 
 /** Global Mini (Whisper small) model key; the only non-sherpa verified model. */
 internal const val GLOBAL_MINI_KEY = "small-q5"

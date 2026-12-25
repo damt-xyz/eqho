@@ -1,5 +1,6 @@
 package xyz.damt.eqho.share
 
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ShortcutInfo
@@ -20,7 +21,7 @@ internal fun publishTranscribeShortcut(context: Context) {
         val manager = context.getSystemService(ShortcutManager::class.java) ?: return
         manager.dynamicShortcuts = listOf(
             ShortcutInfo.Builder(context, "transcribe")
-                .setShortLabel(context.getString(R.string.share_target_label))
+                .setShortLabel(tr("Transcribe"))
                 .setIcon(Icon.createWithResource(context, R.mipmap.ic_launcher))
                 .setCategories(setOf(TRANSCRIBE_CATEGORY))
                 .setLongLived(true)

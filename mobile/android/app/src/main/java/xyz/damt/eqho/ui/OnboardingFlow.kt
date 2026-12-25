@@ -1,5 +1,9 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.trIn
 import android.Manifest
 import android.content.Intent
 import androidx.activity.compose.BackHandler
@@ -79,7 +83,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalWindowInfo
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -92,7 +95,6 @@ import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import kotlinx.coroutines.launch
 import xyz.damt.eqho.BuildConfig
-import xyz.damt.eqho.R
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.toggleFavoriteLanguageCode
 import xyz.damt.eqho.engine.LanguageInfo
@@ -220,7 +222,7 @@ fun OnboardingFlow(
         ) {
             Row(
                 modifier = Modifier.semantics {
-                    contentDescription = "Step ${pagerState.currentPage + 1} of $totalPages"
+                    contentDescription = tr("Step {0} of {1}", pagerState.currentPage + 1, totalPages)
                 },
                 horizontalArrangement = Arrangement.spacedBy(5.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -259,7 +261,7 @@ fun OnboardingFlow(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = "Skip",
+                    text = tr("Skip"),
                     color = colors.textMuted,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
@@ -299,9 +301,9 @@ fun OnboardingFlow(
                 if (currentPage != OnboardingPage.MODEL) {
                     Text(
                         text = if (isQueued) {
-                            "Downloading voice model…"
+                            tr("Downloading voice model…")
                         } else {
-                            "Downloading voice model · ${activeDownload.progressPercent}%"
+                            tr("Downloading voice model · {0}%", activeDownload.progressPercent)
                         },
                         color = colors.textMuted,
                         fontSize = 12.sp,
@@ -428,7 +430,7 @@ fun OnboardingFlow(
             when {
                 currentPage == OnboardingPage.HOW -> {
                     OnboardingBottomButton(
-                        text = "Get started",
+                        text = tr("Get started"),
                         primary = true,
                         onClick = {
                             scope.launch { pagerState.animateScrollToPage(1.coerceAtMost(totalPages - 1)) }
@@ -441,7 +443,7 @@ fun OnboardingFlow(
 
                 currentPage == OnboardingPage.STATS -> {
                     OnboardingBottomButton(
-                        text = "No thanks",
+                        text = tr("No thanks"),
                         primary = false,
                         onClick = {
                             onAnalyticsOptInChanged(false)
@@ -452,7 +454,7 @@ fun OnboardingFlow(
                             .height(44.dp)
                     )
                     OnboardingBottomButton(
-                        text = "Share anonymously",
+                        text = tr("Share anonymously"),
                         primary = true,
                         onClick = {
                             onAnalyticsOptInChanged(true)
@@ -466,7 +468,7 @@ fun OnboardingFlow(
 
                 else -> {
                     OnboardingBottomButton(
-                        text = "Back",
+                        text = tr("Back"),
                         primary = false,
                         onClick = goBack,
                         modifier = Modifier
@@ -474,7 +476,7 @@ fun OnboardingFlow(
                             .height(44.dp)
                     )
                     OnboardingBottomButton(
-                        text = if (isLastPage) "Start using Eqho" else "Continue",
+                        text = if (isLastPage) tr("Start using Eqho") else tr("Continue"),
                         enabled = currentPage != OnboardingPage.MODEL || choices.selected != null,
                         primary = true,
                         onClick = {
@@ -638,16 +640,16 @@ private fun ColumnScope.PageHowItWorks(isActive: Boolean) {
         modifier = Modifier
             .align(Alignment.CenterHorizontally)
             .height(30.dp),
-        contentDescription = stringResource(R.string.app_name)
+        contentDescription = "Eqho"
     )
     OnboardingPageHeader(
         title = listOf(
-            stringResource(R.string.onboarding_how_title_1),
-            stringResource(R.string.onboarding_how_title_2)
+            tr("Speak anywhere."),
+            tr("100%\u00A0offline.")
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_how_subtitle_1),
-            stringResource(R.string.onboarding_how_subtitle_2)
+            tr("Tap the Eqho button\u00A0above"),
+            tr("your keyboard, then\u00A0talk.")
         )
     )
     Spacer(modifier = Modifier.height(4.dp))
@@ -662,11 +664,11 @@ private fun ColumnScope.PageEqhoKeyboard(
 ) {
     OnboardingPageHeader(
         title = listOf(
-            stringResource(R.string.onboarding_keyboard_title_1)
+            tr("Or use the Eqho\u00A0keyboard")
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_keyboard_subtitle_1),
-            stringResource(R.string.onboarding_keyboard_subtitle_2)
+            tr("A keyboard like the one you\u00A0know,"),
+            tr("with a talk button built\u00A0in.")
         )
     )
     Spacer(modifier = Modifier.height(4.dp))
@@ -679,11 +681,11 @@ private fun ColumnScope.PageEqhoKeyboard(
 private fun ColumnScope.PageAudioFiles(isActive: Boolean) {
     OnboardingPageHeader(
         title = listOf(
-            stringResource(R.string.onboarding_audio_title_1)
+            tr("Read your voice\u00A0notes")
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_audio_subtitle_1),
-            stringResource(R.string.onboarding_audio_subtitle_2)
+            tr("Share one from your chat\u00A0app,"),
+            tr("and Eqho writes it\u00A0down.")
         )
     )
     Spacer(modifier = Modifier.height(4.dp))
@@ -708,7 +710,7 @@ internal fun OnboardingKeyboardActions(
             readiness.isImeSelected -> {
                 DoneCheckCircle(size = 18.dp)
                 Text(
-                    text = "Eqho keyboard is in use",
+                    text = tr("Eqho keyboard is in use"),
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )
@@ -720,10 +722,10 @@ internal fun OnboardingKeyboardActions(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     DoneCheckCircle(size = 18.dp)
-                    Text(text = "Added", color = colors.textMuted, fontSize = 12.sp)
+                    Text(text = tr("Added"), color = colors.textMuted, fontSize = 12.sp)
                 }
                 EqhoSecondaryButton(
-                    text = "Switch keyboard",
+                    text = tr("Switch keyboard"),
                     compact = true,
                     onClick = { showInputMethodPicker(context) }
                 )
@@ -731,12 +733,12 @@ internal fun OnboardingKeyboardActions(
 
             else -> {
                 EqhoSecondaryButton(
-                    text = "Add keyboard",
+                    text = tr("Add keyboard"),
                     compact = true,
                     onClick = { openInputMethodSettings(context) }
                 )
                 Text(
-                    text = "Optional",
+                    text = tr("Optional"),
                     color = colors.textSubtle,
                     fontSize = 12.sp
                 )
@@ -837,12 +839,12 @@ private fun PermissionRow(
         }
         if (granted) {
             Row(
-                modifier = Modifier.semantics { contentDescription = "$title is on" },
+                modifier = Modifier.semantics { contentDescription = tr("{0} is on", title) },
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "On",
+                    text = tr("On"),
                     color = colors.text,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold
@@ -883,24 +885,24 @@ private fun PagePermissions(
 
     OnboardingPageHeader(
         title = listOf(
-            stringResource(R.string.onboarding_permissions_title_1)
+            tr("Allow three\u00A0things")
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_permissions_subtitle_1),
-            stringResource(R.string.onboarding_permissions_subtitle_2)
+            tr("Allow them\u00A0once,"),
+            tr("and change them\u00A0later.")
         ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        OnboardingGroupLabel("Required")
+        OnboardingGroupLabel(tr("Required"))
         OnboardingCard {
             PermissionRow(
                 glyph = PhosphorGlyph.MICROPHONE,
-                title = "Microphone",
-                helper = "Hears your voice when you speak.",
+                title = tr("Microphone"),
+                helper = tr("Hears your voice when you speak."),
                 granted = readiness.hasMicPermission,
-                actionLabel = "Allow",
+                actionLabel = tr("Allow"),
                 primaryAction = true,
                 onAction = {
                     if (readiness.hasMicPermission) {
@@ -912,24 +914,24 @@ private fun PagePermissions(
             )
         }
 
-        OnboardingGroupLabel("Optional")
+        OnboardingGroupLabel(tr("Optional"))
         OnboardingCard {
             PermissionRow(
                 glyph = PhosphorGlyph.BROWSERS,
-                title = "Floating button",
-                helper = "Shows the talk button over any app.",
+                title = tr("Floating button"),
+                helper = tr("Shows the talk button over any app."),
                 granted = readiness.canDrawOverlays,
-                actionLabel = "Open Settings",
+                actionLabel = tr("Open settings"),
                 primaryAction = false,
                 onAction = { openOverlayPermissionSettings(context) }
             )
             HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
             PermissionRow(
                 glyph = PhosphorGlyph.TEXTBOX,
-                title = "Auto-Insert",
-                helper = "Types your words straight into the text box.",
+                title = tr("Auto-Insert"),
+                helper = tr("Types your words straight into the text box."),
                 granted = readiness.isAccessibilityEnabled,
-                actionLabel = "Enable",
+                actionLabel = tr("Enable"),
                 primaryAction = false,
                 onAction = {
                     if (readiness.isAccessibilityEnabled) {
@@ -989,7 +991,7 @@ private fun PageLanguageAndModel(
     val selectedLanguage = remember(selectedLanguageCode, languages) {
         languages.firstOrNull { it.code.equals(selectedLanguageCode, ignoreCase = true) }
     }
-    val selectedLanguageName = selectedLanguage?.name ?: selectedLanguageCode.uppercase(Locale.ROOT)
+    val selectedLanguageName = selectedLanguage?.let { languageName(it.code, it.name) } ?: selectedLanguageCode.uppercase(Locale.ROOT)
     val availableKeys = remember(models) { models.map { it.key } }
     val recommendedForLang = remember(selectedLanguageCode, deviceRamMb, availableKeys) {
         recommendedModelKeyForLanguage(selectedLanguageCode, deviceRamMb, availableKeys)
@@ -1000,11 +1002,11 @@ private fun PageLanguageAndModel(
 
     OnboardingPageHeader(
         title = listOf(
-            stringResource(R.string.onboarding_model_title_1)
+            tr("Choose a\u00A0model")
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_model_subtitle_1),
-            stringResource(R.string.onboarding_model_subtitle_2)
+            tr("Downloaded once over Wi-Fi."),
+            tr("After that, dictation works\u00A0offline.")
         ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
@@ -1020,7 +1022,7 @@ private fun PageLanguageAndModel(
         ) {
             EqhoGlobeIcon(tint = colors.accentLine, size = 24.dp)
             Text(
-                text = "Language",
+                text = tr("Language"),
                 color = colors.text,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium,
@@ -1062,8 +1064,8 @@ private fun PageLanguageAndModel(
         if (selectedModel == null) {
             val need = choices.minimumGb
             Text(
-                text = if (need == null) "Choose another dictation language."
-                    else "$selectedLanguageName needs at least $need GB of RAM.",
+                text = if (need == null) tr("Choose another dictation language.")
+                    else tr("{0} needs at least {1} GB of RAM.", selectedLanguageName, need),
                 color = colors.text
             )
         } else {
@@ -1088,7 +1090,7 @@ private fun PageLanguageAndModel(
                 downloadStates[model.key]?.status in listOf(ModelDownloadStatus.QUEUED, ModelDownloadStatus.DOWNLOADING)
         }.forEach { model ->
             TextButton(onClick = { onCancelDownload(model) }) {
-                Text("Cancel download of ${installedModelLabel(model.key)}")
+                Text(tr("Cancel download of {0}", installedModelLabel(model.key)))
             }
         }
 
@@ -1120,7 +1122,7 @@ private fun PageLanguageAndModel(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = if (showOtherModels) "Hide other qualities" else "Choose another quality",
+                text = if (showOtherModels) tr("Hide other qualities") else tr("Choose another quality"),
                 color = colors.accentLine,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -1215,7 +1217,7 @@ private fun OnboardingModelRow(
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (qualityTitle == "High quality") {
+                        if (qualityTitle == trIn("quality", "High quality")) {
                             EqhoDiamondIcon(tint = colors.text, size = 16.dp)
                         } else {
                             EqhoFeatherIcon(tint = colors.text, size = 16.dp)
@@ -1233,7 +1235,7 @@ private fun OnboardingModelRow(
                         Box(
                             modifier = Modifier
                                 .align(Alignment.CenterVertically)
-                                .semantics { contentDescription = "Recommended" }
+                                .semantics { contentDescription = tr("Recommended") }
                         ) {
                             EqhoSealCheckIcon(tint = colors.accentLine, size = 14.dp)
                         }
@@ -1273,7 +1275,7 @@ private fun OnboardingModelRow(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = "${model.sizeMb} MB",
+                    text = tr("{0} MB", model.sizeMb),
                     color = colors.textSubtle,
                     fontSize = 11.sp
                 )
@@ -1287,7 +1289,7 @@ private fun OnboardingModelRow(
                     ) {
                         DoneCheckCircle(size = 18.dp)
                         Text(
-                            text = "Installed",
+                            text = tr("Installed"),
                             color = colors.textMuted,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
@@ -1295,7 +1297,7 @@ private fun OnboardingModelRow(
                     }
                 } else {
                     Text(
-                        text = "Use",
+                        text = tr("Use"),
                         color = colors.accentLine,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.Medium
@@ -1303,13 +1305,13 @@ private fun OnboardingModelRow(
                 }
 
                 isDownloading -> EqhoSecondaryButton(
-                    text = "Cancel",
+                    text = tr("Cancel"),
                     compact = true,
                     onClick = onCancel
                 )
 
                 isSelected -> EqhoPrimaryButton(
-                    text = if (progress.status == ModelDownloadStatus.FAILED) "Retry" else "Download",
+                    text = if (progress.status == ModelDownloadStatus.FAILED) tr("Retry") else tr("Download"),
                     compact = true,
                     leadingIcon = if (progress.status == ModelDownloadStatus.FAILED) null else {
                         { EqhoDownloadIcon(tint = Color.White, size = 14.dp) }
@@ -1318,7 +1320,7 @@ private fun OnboardingModelRow(
                 )
 
                 else -> Text(
-                    text = "Select",
+                    text = tr("Select"),
                     color = colors.accentLine,
                     fontSize = 13.sp,
                     fontWeight = FontWeight.Medium
@@ -1356,7 +1358,7 @@ private fun OnboardingModelRow(
             ) {
                 Text(
                     text = if (progress.status == ModelDownloadStatus.QUEUED) {
-                        "Starting download…"
+                        tr("Starting download…")
                     } else {
                         "${progress.progressPercent}%"
                     },
@@ -1366,7 +1368,7 @@ private fun OnboardingModelRow(
                 )
                 if (progress.status != ModelDownloadStatus.QUEUED) {
                     Text(
-                        text = "$downloadedMb / $totalMb MB",
+                        text = tr("{0} / {1} MB", downloadedMb, totalMb),
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         style = tabularStyle
@@ -1384,7 +1386,7 @@ private fun OnboardingModelRow(
 private fun modelLanguageTagLabel(modelKey: String): String {
     val compact = modelCompactLanguageLabel(modelKey)
     return if (compact.endsWith(" lang")) {
-        "${compact.removeSuffix(" lang")} languages"
+        trCount(compact.removeSuffix(" lang").toInt(), "{0} language", "{0} languages")
     } else {
         compact
     }
@@ -1426,10 +1428,10 @@ private fun PageTryLiveSandbox(
 
     OnboardingPageHeader(
         title = listOf(
-            stringResource(R.string.onboarding_try_title_1)
+            tr("Try\u00A0it")
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_try_subtitle_1)
+            tr("Three quick\u00A0steps.")
         )
     )
 
@@ -1441,17 +1443,17 @@ private fun PageTryLiveSandbox(
     ) {
         SandboxStepRow(
             number = "1",
-            text = "Tap the box below",
+            text = tr("Tap the box below"),
             icon = { EqhoTextboxIcon(tint = colors.accentLine, size = 20.dp) }
         )
         SandboxStepRow(
             number = "2",
-            text = "Tap the floating Eqho button",
+            text = tr("Tap the floating Eqho button"),
             icon = { EqhoBrandMark(modifier = Modifier.size(20.dp), contentDescription = null) }
         )
         SandboxStepRow(
             number = "3",
-            text = "Say a sentence, then tap the check",
+            text = tr("Say a sentence, then tap the check"),
             icon = { EqhoMicIcon(tint = colors.accentLine, size = 20.dp) }
         )
     }
@@ -1459,11 +1461,11 @@ private fun PageTryLiveSandbox(
     // Quiet pointer back to setup when the floating button cannot work yet (no warning colors).
     val setupHint: Pair<String, (() -> Unit)?>? = when {
         !readiness.hasMicPermission || !readiness.canDrawOverlays || !isOverlayRunning ->
-            "The floating button needs the permissions first." to onJumpToPermissions
+            tr("The floating button needs the permissions first.") to onJumpToPermissions
         selectedDownloading ->
-            "Voice model is downloading — try it once it finishes." to null
+            tr("Voice model is downloading. Try it once it finishes.") to null
         !selectedInstalled ->
-            "Download your chosen quality first." to onJumpToModel
+            tr("Download your chosen quality first.") to onJumpToModel
         else -> null
     }
 
@@ -1493,7 +1495,7 @@ private fun PageTryLiveSandbox(
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "Clear",
+                    text = tr("Clear"),
                     color = colors.accentLine,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -1518,7 +1520,7 @@ private fun PageTryLiveSandbox(
             ) {
                 if (testTextState.value.text.isEmpty()) {
                     Text(
-                        text = "Tap to test dictation…",
+                        text = tr("Tap to test dictation…"),
                         color = colors.textSubtle,
                         fontSize = 14.sp,
                         lineHeight = 20.sp
@@ -1553,7 +1555,7 @@ private fun PageTryLiveSandbox(
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (action != null) {
                 Text(
-                    text = setupHint.first + "  Set up",
+                    text = setupHint.first + "  " + tr("Set up"),
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,
@@ -1631,11 +1633,11 @@ private fun PageAnalyticsOptIn() {
 
     OnboardingPageHeader(
         title = listOf(
-            stringResource(R.string.onboarding_stats_title_1)
+            tr("Help make Eqho\u00A0better")
         ),
         subtitle = listOf(
-            stringResource(R.string.onboarding_stats_subtitle_1),
-            stringResource(R.string.onboarding_stats_subtitle_2)
+            tr("Optional, anonymous,\u00A0and"),
+            tr("off until you say\u00A0yes.")
         ),
         modifier = Modifier.padding(bottom = 6.dp)
     )
@@ -1643,14 +1645,14 @@ private fun PageAnalyticsOptIn() {
     OnboardingCard {
         StatsRow(
             glyph = PhosphorGlyph.LIST_CHECKS,
-            title = "Shared",
-            body = "App version, phone tier, models and languages used, lengths, and unlock events."
+            title = tr("Shared"),
+            body = tr("App version, phone tier, models and languages used, lengths, and unlock events.")
         )
         HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
         StatsRow(
             glyph = PhosphorGlyph.SHIELD_CHECK,
-            title = "Never collected",
-            body = "Audio, text, passwords, or apps."
+            title = tr("Never collected"),
+            body = tr("Audio, text, passwords, or apps.")
         )
     }
 
@@ -1673,7 +1675,7 @@ private fun PageAnalyticsOptIn() {
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text = "See exactly what is sent",
+                text = tr("See exactly what is sent"),
                 color = colors.accentLine,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold
@@ -1767,7 +1769,7 @@ internal fun ModelSupportedLanguagesDialog(
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = "${languages.size} verified languages · ${model.sizeMb} MB",
+                    text = trCount(languages.size, "{0} verified language · {1} MB", "{0} verified languages · {1} MB", model.sizeMb),
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )
@@ -1804,7 +1806,7 @@ internal fun ModelSupportedLanguagesDialog(
                                 modifier = Modifier.width(30.dp)
                             )
                             Text(
-                                text = lang.name,
+                                text = languageName(lang.code, lang.name),
                                 color = colors.text,
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Medium
@@ -1829,7 +1831,7 @@ internal fun ModelSupportedLanguagesDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.accentLine, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                Text(tr("Close"), color = colors.accentLine, fontSize = 14.sp, fontWeight = FontWeight.Medium)
             }
         }
     )
@@ -1880,13 +1882,13 @@ private fun OnboardingLanguagePickerDialog(
         title = {
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
-                    text = "Dictation Language",
+                    text = tr("Dictation language"),
                     color = colors.text,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
-                    text = if (offeredLanguageCount == 1) "1 verified language" else "$offeredLanguageCount verified languages",
+                    text = trCount(offeredLanguageCount, "{0} verified language", "{0} verified languages"),
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )
@@ -1913,7 +1915,7 @@ private fun OnboardingLanguagePickerDialog(
                             Spacer(modifier = Modifier.width(8.dp))
                             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                                 if (query.isEmpty()) {
-                                    Text("Search…", color = colors.textSubtle, fontSize = 14.sp)
+                                    Text(tr("Search…"), color = colors.textSubtle, fontSize = 14.sp)
                                 }
                                 BasicTextField(
                                     value = query,
@@ -1967,7 +1969,7 @@ private fun OnboardingLanguagePickerDialog(
                                     modifier = Modifier.width(30.dp)
                                 )
                                 Text(
-                                    text = lang.name,
+                                    text = languageName(lang.code, lang.name),
                                     color = colors.text,
                                     fontSize = 14.sp,
                                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
@@ -1979,7 +1981,7 @@ private fun OnboardingLanguagePickerDialog(
                                     EqhoCheckIcon(tint = colors.accentLine, size = 16.dp)
                                 }
                                 if (onToggleFavorite != null) {
-                                    val starCd = if (isFavorite) "Unpin ${lang.name}" else "Pin ${lang.name} to top"
+                                    val starCd = if (isFavorite) tr("Unpin {0}", languageName(lang.code, lang.name)) else tr("Pin {0} to top", languageName(lang.code, lang.name))
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
@@ -2025,7 +2027,7 @@ private fun OnboardingLanguagePickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.textMuted, fontSize = 14.sp)
+                Text(tr("Close"), color = colors.textMuted, fontSize = 14.sp)
             }
         }
     )

@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -35,7 +36,6 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.damt.eqho.R
 import xyz.damt.eqho.theme.EqhoBlueGradient
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LanguageTabColors
@@ -86,10 +85,10 @@ internal fun QualityTitle(label: String, quality: DictationQuality?, color: Colo
 }
 
 /** What a quality is good at, for the cards here and on the Dictate tab. */
-internal fun qualityDescription(high: Boolean, isEnglish: Boolean): Int = when {
-    high -> R.string.lt_desc_high
-    isEnglish -> R.string.lt_desc_standard_english
-    else -> R.string.lt_desc_standard_other
+internal fun qualityDescription(high: Boolean, isEnglish: Boolean): String = when {
+    high -> tr("Most accurate")
+    isEnglish -> tr("Fast and small")
+    else -> tr("Smaller file")
 }
 
 /**
@@ -122,22 +121,22 @@ internal fun QualityCard(
     val sizeMb = card.option.sizeMb
 
     val cardCd = when (kind) {
-        CardKind.ACTIVE_READY -> stringResource(R.string.lt_card_cd_in_use, title)
-        CardKind.DOWNLOADING -> stringResource(R.string.lt_card_cd_downloading, title, card.progressPercent)
-        CardKind.IDLE_DOWNLOADED -> stringResource(R.string.lt_card_cd_downloaded, title)
-        CardKind.CHOSEN_NEEDS_DOWNLOAD -> stringResource(R.string.lt_card_cd_chosen_not_downloaded, title, sizeMb)
-        CardKind.IDLE -> stringResource(R.string.lt_card_cd_not_downloaded, title, sizeMb)
+        CardKind.ACTIVE_READY -> tr("{0}, in use", title)
+        CardKind.DOWNLOADING -> tr("{0}, downloading, {1} percent", title, card.progressPercent)
+        CardKind.IDLE_DOWNLOADED -> tr("{0}, downloaded", title)
+        CardKind.CHOSEN_NEEDS_DOWNLOAD -> tr("{0}, chosen, not downloaded, {1}\u00A0MB", title, sizeMb)
+        CardKind.IDLE -> tr("{0}, not downloaded, {1}\u00A0MB", title, sizeMb)
         CardKind.UNAVAILABLE ->
             if (card.error == CardError.SLOW) {
-                stringResource(R.string.lt_card_cd_slow, title)
+                tr("{0}, too slow for this phone", title)
             } else {
-                stringResource(R.string.lt_card_cd_needs_ram, title, card.ramNeedGb)
+                tr("{0}, needs {1}\u00A0GB of RAM", title, card.ramNeedGb)
             }
         CardKind.ERROR -> when (card.error) {
-            CardError.RAM -> stringResource(R.string.lt_card_cd_needs_ram, title, card.ramNeedGb)
-            CardError.SLOW -> stringResource(R.string.lt_card_cd_slow, title)
-            CardError.STORAGE -> stringResource(R.string.lt_card_cd_no_storage, title)
-            else -> stringResource(R.string.lt_card_cd_stopped, title)
+            CardError.RAM -> tr("{0}, needs {1}\u00A0GB of RAM", title, card.ramNeedGb)
+            CardError.SLOW -> tr("{0}, too slow for this phone", title)
+            CardError.STORAGE -> tr("{0}, not enough storage", title)
+            else -> tr("{0}, download stopped", title)
         }
     }
 
@@ -163,7 +162,7 @@ internal fun QualityCard(
     val line = @Composable { value: String ->
         Text(value, color = descriptionColor, fontSize = 12.sp, lineHeight = 16.sp, style = BodyTextStyle)
     }
-    val size = stringResource(R.string.lt_size_mb, sizeMb)
+    val size = tr("{0}\u00A0MB", sizeMb)
     val needsDownload = kind == CardKind.CHOSEN_NEEDS_DOWNLOAD
     val downloadedButton = besideDownload && kind == CardKind.IDLE_DOWNLOADED
 
@@ -190,7 +189,7 @@ internal fun QualityCard(
             } else if (downloadedButton) {
                 // More a label than a button: a tap on it chooses the card like everywhere else on it.
                 EqhoNeutralButton(
-                    text = stringResource(R.string.lt_card_downloaded),
+                    text = tr("Downloaded"),
                     onClick = onChoose,
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics {},
                     grey = true
@@ -219,9 +218,9 @@ internal fun QualityCard(
 
 @Composable
 private fun CardDownloadButton(cardName: String, onDownload: () -> Unit, modifier: Modifier = Modifier) {
-    val spoken = stringResource(R.string.lt_card_download_action, cardName)
+    val spoken = tr("Download {0}", cardName)
     EqhoNeutralButton(
-        text = stringResource(R.string.lt_notice_need_action),
+        text = tr("Download"),
         onClick = onDownload,
         modifier = modifier.semantics { contentDescription = spoken }
     )
@@ -244,7 +243,7 @@ private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors)
         when (card.kind) {
             CardKind.ACTIVE_READY -> {
                 PhIcon(glyph = PhosphorGlyph.CHECK_CIRCLE, tint = c.blue, size = 16.dp)
-                text(stringResource(R.string.lt_card_in_use), c.text, true)
+                text(tr("In use"), c.text, true)
             }
             CardKind.DOWNLOADING -> DownloadRing(
                 percent = card.progressPercent,
@@ -253,7 +252,7 @@ private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors)
                 color = c.blue,
                 track = c.ringTrack
             )
-            CardKind.IDLE_DOWNLOADED -> text(stringResource(R.string.lt_card_downloaded), c.muted, false)
+            CardKind.IDLE_DOWNLOADED -> text(tr("Downloaded"), c.muted, false)
             CardKind.IDLE -> PhIcon(glyph = PhosphorGlyph.DOWNLOAD_SIMPLE, tint = c.muted, size = 18.dp)
             else -> {
                 PhIcon(
@@ -265,7 +264,7 @@ private fun CardState(card: CardUi, animationsOn: Boolean, c: LanguageTabColors)
                     tint = c.dim,
                     size = 16.dp
                 )
-                if (card.error == CardError.RAM) text("${card.ramNeedGb} GB RAM", c.dim, false)
+                if (card.error == CardError.RAM) text(tr("{0} GB RAM", card.ramNeedGb), c.dim, false)
             }
         }
     }
@@ -368,60 +367,60 @@ internal fun NoticeBox(
     val parts = when (kind) {
         NoticeKind.NEED_DOWNLOAD -> NoticeParts(
             PhosphorGlyph.CLOUD_ARROW_DOWN,
-            stringResource(R.string.lt_notice_need_title),
+            tr("{0} needs a download"),
             listOf(
-                stringResource(R.string.lt_notice_need_body1),
-                stringResource(R.string.lt_notice_need_body2)
+                tr("Tap the download button on the card."),
+                tr("Or tap Download below.")
             ),
-            stringResource(R.string.lt_notice_need_action)
+            tr("Download")
         )
         NoticeKind.DOWNLOADING -> NoticeParts(
             PhosphorGlyph.DOWNLOAD_SIMPLE,
-            stringResource(R.string.lt_notice_busy_title),
+            tr("Downloading {0}"),
             listOf(
-                stringResource(R.string.lt_notice_busy_body1, data.downloadedMb, data.totalMb),
-                stringResource(R.string.lt_notice_busy_body2)
+                tr("{0}\u00A0MB of {1}\u00A0MB", data.downloadedMb, data.totalMb),
+                tr("Keeps going if you leave the app.")
             ),
-            stringResource(R.string.lt_notice_busy_action)
+            tr("Cancel")
         )
         NoticeKind.STORAGE -> NoticeParts(
             PhosphorGlyph.HARD_DRIVES,
-            stringResource(R.string.lt_notice_space_title),
+            tr("{0} needs storage"),
             listOf(
-                stringResource(R.string.lt_notice_space_body1, data.needMb),
-                stringResource(R.string.lt_notice_space_body2, data.freeMb)
+                tr("It needs {0}\u00A0MB of free storage.", data.needMb),
+                tr("This phone has {0}\u00A0MB free.", data.freeMb)
             ),
-            stringResource(R.string.lt_notice_space_action)
+            tr("Free up space")
         )
         NoticeKind.RAM -> NoticeParts(
             PhosphorGlyph.MEMORY,
-            stringResource(R.string.lt_notice_ram_title),
+            tr("{0} needs more RAM"),
             listOf(
-                stringResource(R.string.lt_notice_ram_body1, data.needGb),
-                stringResource(R.string.lt_notice_ram_body2, data.haveGb)
+                tr("It needs a phone with {0}\u00A0GB of RAM.", data.needGb),
+                tr("This phone has {0}\u00A0GB of RAM.", data.haveGb)
             ),
             null
         )
         NoticeKind.READY -> NoticeParts(
             PhosphorGlyph.CHECK_CIRCLE,
-            stringResource(R.string.lt_notice_ready_title),
-            listOf(stringResource(R.string.lt_notice_ready_body)),
+            tr("{0} is ready"),
+            listOf(tr("Works offline.")),
             null
         )
         NoticeKind.SLOW -> NoticeParts(
             PhosphorGlyph.GAUGE,
-            stringResource(R.string.lt_notice_slow_title),
+            tr("{0} is slow on this phone"),
             buildList {
-                add(stringResource(R.string.lt_notice_slow_body1))
-                if (data.standardAvailable) add(stringResource(R.string.lt_notice_slow_body2, standardName))
+                add(tr("This phone is too slow for it."))
+                if (data.standardAvailable) add(tr("{0} works well here.", standardName))
             },
             null
         )
         NoticeKind.STOPPED -> NoticeParts(
             PhosphorGlyph.WIFI_SLASH,
-            stringResource(R.string.lt_notice_stopped_title),
-            listOf(stringResource(R.string.lt_notice_stopped_body)),
-            stringResource(R.string.lt_notice_stopped_action)
+            tr("{0} download stopped"),
+            listOf(tr("Check the connection.")),
+            tr("Try again")
         )
     }
     val (prefix, suffix) = splitTitleTemplate(parts.titleTemplate)
@@ -502,7 +501,7 @@ internal fun NoticeBox(
                     }
                 }
             }
-            val closeCd = stringResource(R.string.lt_notice_close)
+            val closeCd = tr("Close")
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)

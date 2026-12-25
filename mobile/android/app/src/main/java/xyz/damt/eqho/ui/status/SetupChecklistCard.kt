@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui.status
 
+import xyz.damt.eqho.i18n.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -73,14 +74,14 @@ fun SetupChecklistCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Finish setup",
+                    text = tr("Finish setup"),
                     color = colors.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.weight(1f)
                 )
                 Text(
-                    text = "${reminder.done} of ${SetupStep.entries.size}",
+                    text = tr("{0} of {1}", reminder.done, SetupStep.entries.size),
                     color = colors.textMuted,
                     fontSize = 12.sp
                 )
@@ -91,10 +92,10 @@ fun SetupChecklistCard(
                             .clip(CircleShape)
                             .clickable(
                                 role = Role.Button,
-                                onClickLabel = "Close",
+                                onClickLabel = tr("Close"),
                                 onClick = onClose
                             )
-                            .semantics { contentDescription = "Close setup reminder" },
+                            .semantics { contentDescription = tr("Close setup reminder") },
                         contentAlignment = Alignment.Center
                     ) {
                         EqhoCloseIcon(tint = colors.textMuted, size = 14.dp)
@@ -108,10 +109,10 @@ fun SetupChecklistCard(
                 when (step) {
                     SetupStep.MICROPHONE -> SetupStepRow(
                         done = done,
-                        title = "Microphone",
-                        subtitle = if (done) "Allowed" else "To hear you dictate"
+                        title = tr("Microphone"),
+                        subtitle = if (done) tr("Allowed") else tr("To hear you dictate")
                     ) {
-                        if (!done) EqhoNeutralButton(text = "Allow", onClick = onAllowMic)
+                        if (!done) EqhoNeutralButton(text = tr("Allow"), onClick = onAllowMic)
                     }
 
                     SetupStep.MODEL -> ModelStep(
@@ -125,18 +126,18 @@ fun SetupChecklistCard(
 
                     SetupStep.FLOATING_BUTTON -> SetupStepRow(
                         done = done,
-                        title = "Floating button",
-                        subtitle = if (done) "Allowed" else "Dictate in any app"
+                        title = tr("Floating button"),
+                        subtitle = if (done) tr("Allowed") else tr("Dictate in any app")
                     ) {
-                        if (!done) RecommendedButton("Allow", reminder.canClose, onEnableFloatingButton)
+                        if (!done) RecommendedButton(tr("Allow"), reminder.canClose, onEnableFloatingButton)
                     }
 
                     SetupStep.AUTO_INSERT -> SetupStepRow(
                         done = done,
-                        title = "Auto-Insert",
-                        subtitle = if (done) "On" else "Types straight into the text box"
+                        title = tr("Auto-Insert"),
+                        subtitle = if (done) tr("On") else tr("Types straight into the text box")
                     ) {
-                        if (!done) RecommendedButton("Enable", reminder.canClose, onEnableAutoInsert)
+                        if (!done) RecommendedButton(tr("Enable"), reminder.canClose, onEnableAutoInsert)
                     }
                 }
             }
@@ -167,18 +168,18 @@ private fun ModelStep(
     val colors = LocalEqhoColors.current
     SetupStepRow(
         done = done,
-        title = "Offline model",
+        title = tr("Offline model"),
         subtitle = when {
-            modelSizeMb == null -> minimumGb?.let { "This language needs $it GB of RAM." }
-                ?: "Choose a supported language."
-            done -> "Installed"
-            downloadingPercent != null -> "$downloadingPercent% of $modelSizeMb MB"
-            else -> "$modelSizeMb MB · stays on your phone"
+            modelSizeMb == null -> minimumGb?.let { tr("This language needs {0} GB of RAM.", it) }
+                ?: tr("Choose a supported language.")
+            done -> tr("Installed")
+            downloadingPercent != null -> tr("{0}% of {1} MB", downloadingPercent, modelSizeMb)
+            else -> tr("{0} MB · stays on your phone", modelSizeMb)
         }
     ) {
         if (!done && downloadingPercent == null) {
             EqhoNeutralButton(
-                text = if (modelSizeMb == null) "Choose language" else "Download",
+                text = if (modelSizeMb == null) tr("Choose language") else tr("Download"),
                 onClick = if (modelSizeMb == null) onChooseAnotherModel else onDownloadModel
             )
         }
@@ -194,7 +195,7 @@ private fun ModelStep(
         }
 
         !done && modelSizeMb != null -> Text(
-            text = "Choose another model",
+            text = tr("Choose another model"),
             color = colors.textMuted,
             fontSize = 13.sp,
             fontWeight = FontWeight.SemiBold,

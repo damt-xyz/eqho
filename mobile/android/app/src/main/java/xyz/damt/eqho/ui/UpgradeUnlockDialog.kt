@@ -1,5 +1,7 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.tr
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
@@ -72,11 +74,10 @@ internal fun limitReachedMessage(quota: WeeklyQuotaSnapshot, nowMs: Long): Strin
         0L
     }
     val resetLine = when (days) {
-        0L -> "They reset soon."
-        1L -> "They reset in 1 day."
-        else -> "They reset in $days days."
+        0L -> tr("They reset soon.")
+                else -> trCount(days, "They reset in {0} day.", "They reset in {0} days.")
     }
-    return "You used your ${quota.limitMinutes} free minutes this week.\n$resetLine"
+    return tr("You used your {0} free minutes this week.\n{1}", quota.limitMinutes, resetLine)
 }
 
 /**
@@ -157,11 +158,11 @@ fun UpgradeUnlockDialog(
             Spacer(modifier = Modifier.height(8.dp))
 
             val message = if (isPro) {
-                "Thank you for supporting private offline voice typing."
+                tr("Thank you for supporting private offline voice typing.")
             } else if (weeklyQuota.isLimitReached) {
                 limitReachedMessage(weeklyQuota, System.currentTimeMillis())
             } else {
-                "Dictate as much as you like.\nPay once and keep it."
+                tr("Dictate as much as you like.\nPay once and keep it.")
             }
             Text(
                 text = message,
@@ -198,8 +199,8 @@ fun UpgradeUnlockDialog(
                     modifier = Modifier.padding(top = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    UnlockCheckLine(text = "Unlimited dictation, paid once")
-                    UnlockCheckLine(text = "No subscription, no ads")
+                    UnlockCheckLine(text = tr("Unlimited dictation, paid once"))
+                    UnlockCheckLine(text = tr("No subscription, no ads"))
                 }
 
                 // Two equal-width buttons
@@ -210,7 +211,7 @@ fun UpgradeUnlockDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     EqhoSecondaryButton(
-                        text = "Not now",
+                        text = tr("Not now"),
                         onClick = onDismiss,
                         enabled = !offer.isPurchaseInProgress,
                         modifier = Modifier
@@ -219,10 +220,10 @@ fun UpgradeUnlockDialog(
                     )
                     EqhoPrimaryButton(
                         text = when {
-                            offer.isPurchaseInProgress -> "Opening Google Play…"
-                            offer.isPendingPurchase -> "Purchase pending…"
+                            offer.isPurchaseInProgress -> tr("Opening Google Play…")
+                            offer.isPendingPurchase -> tr("Purchase pending…")
                             // The price stands above in full; here it would be cut off.
-                            else -> "Unlock"
+                            else -> tr("Unlock")
                         },
                         enabled = !offer.isPurchaseInProgress && !offer.isPendingPurchase,
                         onClick = {
@@ -244,7 +245,7 @@ fun UpgradeUnlockDialog(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        text = "One-time purchase through Google Play",
+                        text = tr("One-time purchase through Google Play"),
                         color = colors.textSubtle,
                         fontSize = 12.sp,
                         lineHeight = 18.sp,
@@ -261,7 +262,7 @@ fun UpgradeUnlockDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Restore purchase",
+                            text = tr("Restore purchase"),
                             color = colors.textMuted,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
@@ -270,7 +271,7 @@ fun UpgradeUnlockDialog(
                 }
             } else {
                 EqhoPrimaryButton(
-                    text = "Done",
+                    text = tr("Done"),
                     onClick = onDismiss,
                     modifier = Modifier
                         .fillMaxWidth()
@@ -300,7 +301,7 @@ private fun LaunchPriceNote(fullPrice: String, modifier: Modifier = Modifier) {
     val colors = LocalEqhoColors.current
     val note = buildAnnotatedString {
         withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { append(fullPrice) }
-        append("  Launch price, for a limited time")
+        append("  " + tr("Launch price, for a limited time"))
     }
     Text(
         text = note,
@@ -309,7 +310,7 @@ private fun LaunchPriceNote(fullPrice: String, modifier: Modifier = Modifier) {
         lineHeight = 18.sp,
         textAlign = TextAlign.Center,
         modifier = modifier.semantics {
-            contentDescription = "Was $fullPrice. Launch price, for a limited time."
+            contentDescription = tr("Was {0}. Launch price, for a limited time.", fullPrice)
         }
     )
 }

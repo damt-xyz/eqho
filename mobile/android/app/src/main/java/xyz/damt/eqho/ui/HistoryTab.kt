@@ -1,5 +1,10 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.dateLocale
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.datePattern
+import xyz.damt.eqho.i18n.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -92,7 +97,7 @@ private fun formatShortClockTime(entry: HistoryEntry): String {
     val ms = (entry.ts * 1000.0).toLong()
     if (ms <= 0L) return entry.formattedTime
     return runCatching {
-        SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).format(Date(ms))
+        SimpleDateFormat(datePattern("MMMdHHmm", "MMM d, HH:mm"), dateLocale()).format(Date(ms))
     }.getOrDefault(entry.formattedTime)
 }
 
@@ -107,10 +112,10 @@ private fun formatHistoryClockTime(entry: HistoryEntry): String {
 
 /** Duration label for the History meta line (`6 s`). */
 private fun formatHistoryDuration(entry: HistoryEntry): String =
-    "${Math.round(entry.durationSeconds)} s"
+    tr("{0} s", Math.round(entry.durationSeconds))
 
 private fun historyLanguageName(code: String): String =
-    EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code.trim().lowercase(Locale.ROOT)]
+    EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code.trim().lowercase(Locale.ROOT)]?.let { languageName(code.trim(), it) }
         ?: languageCodeTag(code)
 
 /**
@@ -146,9 +151,9 @@ internal fun historyEntrySource(entry: HistoryEntry, archive: List<TranscribedFi
  * entries transcribed from audio files, otherwise the paste outcome.
  */
 internal fun historyDeliveryLabel(entry: HistoryEntry, isFromAudioFile: Boolean): String = when {
-    isFromAudioFile -> "Audio file"
-    entry.pasteFailed -> "Copied"
-    else -> "Auto-inserted"
+    isFromAudioFile -> tr("Audio file")
+    entry.pasteFailed -> tr("Copied")
+    else -> tr("Auto-inserted")
 }
 
 @Composable
@@ -301,7 +306,7 @@ fun HistoryTab(
                     }
                 )
                 HistoryQuickChip(
-                    label = "Today",
+                    label = tr("Today"),
                     selected = filterState.date == HistoryDateFilter.TODAY,
                     onClick = {
                         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
@@ -319,8 +324,8 @@ fun HistoryTab(
                     }
                 )
                 listOf(
-                    "Dictation" to HistorySourceFilter.DICTATION,
-                    "Audio" to HistorySourceFilter.AUDIO_FILES
+                    tr("Dictation") to HistorySourceFilter.DICTATION,
+                    tr("Audio") to HistorySourceFilter.AUDIO_FILES
                 ).forEach { (label, source) ->
                     val selected = filterState.source == source
                     HistoryQuickChip(
@@ -344,7 +349,7 @@ fun HistoryTab(
                 item(key = "history_section_label") {
                     EqhoSectionLabel(
                         text = if (filterState.date == HistoryDateFilter.ANY_TIME) {
-                            "All time"
+                            tr("All time")
                         } else {
                             filterState.date.label
                         },
@@ -356,11 +361,11 @@ fun HistoryTab(
                     item(key = "history_empty") {
                         EmptyHistoryCard(
                             message = when {
-                                allActiveEntries.isEmpty() -> "No dictations yet."
-                                filterState.hasActiveFilters && searchQuery.isBlank() -> "No matching transcripts."
-                                else -> "No matches found."
+                                allActiveEntries.isEmpty() -> tr("No dictations yet.")
+                                filterState.hasActiveFilters && searchQuery.isBlank() -> tr("No matching transcripts.")
+                                else -> tr("No matches found.")
                             },
-                            actionLabel = if (filterState.hasActiveFilters) "Clear filters" else null,
+                            actionLabel = if (filterState.hasActiveFilters) tr("Clear filters") else null,
                             onAction = if (filterState.hasActiveFilters) {
                                 { applyFilterState(HistoryFilterState()) }
                             } else {
@@ -423,7 +428,7 @@ fun HistoryTab(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Stored only on this phone",
+                            text = tr("Stored only on this phone"),
                             color = colors.textSubtle,
                             fontSize = 12.sp
                         )
@@ -438,7 +443,7 @@ fun HistoryTab(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Recently deleted (${trashEntries.size})",
+                                text = tr("Recently deleted ({0})", trashEntries.size),
                                 color = colors.textMuted,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.SemiBold
@@ -459,7 +464,7 @@ fun HistoryTab(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 EqhoSecondaryButton(
-                    text = "Back",
+                    text = tr("Back"),
                     onClick = { showingTrash = false },
                     leadingIcon = {
                         PhIcon(glyph = PhosphorGlyph.CARET_LEFT, tint = colors.text, size = 13.dp)
@@ -467,7 +472,7 @@ fun HistoryTab(
                 )
                 if (trashEntries.isNotEmpty()) {
                     EqhoSecondaryButton(
-                        text = "Empty Trash",
+                        text = tr("Empty Trash"),
                         onClick = { showEmptyTrashDialog = true },
                         textColor = colors.error
                     )
@@ -475,13 +480,13 @@ fun HistoryTab(
             }
 
             Text(
-                text = if (historyTrashDays > 0) "Auto-clears after $historyTrashDays days" else "Auto-clear off",
+                text = if (historyTrashDays > 0) trCount(historyTrashDays, "Auto-clears after {0} day", "Auto-clears after {0} days") else tr("Auto-clear off"),
                 color = colors.textSubtle,
                 fontSize = 11.sp
             )
 
             if (trashEntries.isEmpty()) {
-                EmptyHistoryCard(message = "Trash is empty.")
+                EmptyHistoryCard(message = tr("Trash is empty."))
             } else {
                 LazyColumn(
                     modifier = Modifier
@@ -542,7 +547,7 @@ fun HistoryTab(
             shape = RoundedCornerShape(12.dp),
             title = {
                 Text(
-                    text = "Empty Trash?",
+                    text = tr("Empty Trash?"),
                     color = colors.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
@@ -550,14 +555,14 @@ fun HistoryTab(
             },
             text = {
                 Text(
-                    text = "Delete ${trashEntries.size} item(s) permanently?",
+                    text = trCount(trashEntries.size, "Delete {0} item permanently?", "Delete {0} items permanently?"),
                     color = colors.textMuted,
                     fontSize = 13.sp
                 )
             },
             dismissButton = {
                 TextButton(onClick = { showEmptyTrashDialog = false }) {
-                    Text("Cancel", color = colors.textMuted, fontSize = 13.sp)
+                    Text(tr("Cancel"), color = colors.textMuted, fontSize = 13.sp)
                 }
             },
             confirmButton = {
@@ -573,7 +578,7 @@ fun HistoryTab(
                     }
                 ) {
                     Text(
-                        text = "Delete forever",
+                        text = tr("Delete forever"),
                         color = colors.error,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
@@ -611,7 +616,7 @@ private fun HistorySearchField(
             Box(modifier = Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                 if (searchQuery.isEmpty()) {
                     Text(
-                        text = "Search your dictations",
+                        text = tr("Search your dictations"),
                         color = colors.textSubtle,
                         fontSize = 14.sp,
                         maxLines = 1,
@@ -636,7 +641,7 @@ private fun HistorySearchField(
                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                             onSearchQueryChange("")
                         }
-                        .semantics { contentDescription = "Clear search" },
+                        .semantics { contentDescription = tr("Clear search") },
                     contentAlignment = Alignment.Center
                 ) {
                     EqhoCloseIcon(tint = colors.textMuted, size = 14.dp)
@@ -669,7 +674,7 @@ private fun HistoryFiltersButton(
         ) {
             EqhoFilterIcon(tint = colors.text, size = 15.dp)
             Text(
-                text = "Filters",
+                text = tr("Filters"),
                 color = colors.text,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -847,7 +852,7 @@ private fun HistoryFiltersSheet(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Filters",
+                    text = tr("Filters"),
                     color = colors.text,
                     fontSize = 18.sp,
                     fontWeight = FontWeight.SemiBold
@@ -864,7 +869,7 @@ private fun HistoryFiltersSheet(
             ) {
                 // Date
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    FilterSectionHeading("Date")
+                    FilterSectionHeading(tr("Date"))
                     // 5 chips, 3 per row: 3 + 2, never a lone chip on the last row.
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -893,7 +898,7 @@ private fun HistoryFiltersSheet(
 
                 // Source
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    FilterSectionHeading("Source")
+                    FilterSectionHeading(tr("Source"))
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalArrangement = Arrangement.spacedBy(0.dp)
@@ -921,7 +926,7 @@ private fun HistoryFiltersSheet(
 
                 // Language (select)
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterSectionHeading("Language")
+                    FilterSectionHeading(tr("Language"))
                     val selectedLanguageName = draft.languages
                         .singleOrNull()
                         ?.let { code ->
@@ -946,7 +951,7 @@ private fun HistoryFiltersSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = selectedLanguageName ?: "All languages",
+                                text = selectedLanguageName ?: tr("All languages"),
                                 color = colors.text,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Medium,
@@ -964,7 +969,7 @@ private fun HistoryFiltersSheet(
 
                 // Length
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    FilterSectionHeading("Length")
+                    FilterSectionHeading(tr("Length"))
                     // 4 chips, 2 per row: 2 + 2, never a lone chip on the last row.
                     FlowRow(
                         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -983,7 +988,7 @@ private fun HistoryFiltersSheet(
 
                 // Sort by
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    FilterSectionHeading("Sort by")
+                    FilterSectionHeading(tr("Sort by"))
                     EqhoSegmentedControl(
                         options = HistorySortOrder.entries.map { it.label },
                         selectedIndex = draft.sort.ordinal,
@@ -1003,15 +1008,12 @@ private fun HistoryFiltersSheet(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 EqhoSecondaryButton(
-                    text = "Reset",
+                    text = tr("Reset"),
                     onClick = { draft = HistoryFilterState() },
                     modifier = Modifier.weight(1f)
                 )
                 EqhoPrimaryButton(
-                    text = when (matchingCount) {
-                        1 -> "Show 1 result"
-                        else -> "Show $matchingCount results"
-                    },
+                    text = trCount(matchingCount, "Show {0} result", "Show {0} results"),
                     onClick = { onApply(draft) },
                     modifier = Modifier.weight(1f)
                 )
@@ -1046,11 +1048,11 @@ private fun HistoryFiltersSheet(
                         showStartDatePicker = false
                         showEndDatePicker = true
                     }
-                ) { Text("Next", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text(tr("Next"), color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showStartDatePicker = false }) {
-                    Text("Cancel", color = colors.textMuted, fontSize = 13.sp)
+                    Text(tr("Cancel"), color = colors.textMuted, fontSize = 13.sp)
                 }
             },
             colors = DatePickerDefaults.colors(containerColor = colors.surface)
@@ -1079,11 +1081,11 @@ private fun HistoryFiltersSheet(
                         }
                         showEndDatePicker = false
                     }
-                ) { Text("Done", color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
+                ) { Text(tr("Done"), color = colors.text, fontSize = 13.sp, fontWeight = FontWeight.SemiBold) }
             },
             dismissButton = {
                 TextButton(onClick = { showEndDatePicker = false }) {
-                    Text("Cancel", color = colors.textMuted, fontSize = 13.sp)
+                    Text(tr("Cancel"), color = colors.textMuted, fontSize = 13.sp)
                 }
             },
             colors = DatePickerDefaults.colors(containerColor = colors.surface)
@@ -1125,7 +1127,7 @@ private fun HistoryLanguagePickerDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Language",
+                        text = tr("Language"),
                         color = colors.text,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
@@ -1135,7 +1137,7 @@ private fun HistoryLanguagePickerDialog(
                             .size(32.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(onClick = onDismiss)
-                            .semantics { contentDescription = "Close" },
+                            .semantics { contentDescription = tr("Close") },
                         contentAlignment = Alignment.Center
                     ) {
                         EqhoCloseIcon(tint = colors.textMuted, size = 16.dp)
@@ -1151,7 +1153,7 @@ private fun HistoryLanguagePickerDialog(
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     HistoryLanguageOptionRow(
-                        title = "All languages",
+                        title = tr("All languages"),
                         selected = selectedCode == null,
                         onClick = { onSelect(null) }
                     )
@@ -1271,7 +1273,7 @@ private fun HistoryListItem(
             modifier = Modifier
                 .padding(end = 6.dp)
                 .clickable(
-                    onClickLabel = if (expanded) "Show less" else "Show more",
+                    onClickLabel = if (expanded) tr("Show less") else tr("Show more"),
                     onClick = { expanded = !expanded }
                 )
         )
@@ -1282,11 +1284,11 @@ private fun HistoryListItem(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            HistoryTextAction(text = "Delete", onClick = onMoveToTrash)
-            HistoryTextAction(text = "Share", onClick = onShare)
+            HistoryTextAction(text = tr("Delete"), onClick = onMoveToTrash)
+            HistoryTextAction(text = tr("Share"), onClick = onShare)
             Spacer(modifier = Modifier.width(4.dp))
             EqhoSecondaryButton(
-                text = if (isCopied) "Copied" else "Copy",
+                text = if (isCopied) tr("Copied") else tr("Copy"),
                 onClick = onCopy,
                 compact = true
             )
@@ -1397,13 +1399,13 @@ private fun TrashHistoryCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 EqhoSecondaryButton(
-                    text = "Restore",
+                    text = tr("Restore"),
                     onClick = onRestore,
                     leadingIcon = { EqhoRestoreIcon(tint = colors.text, size = 13.dp) }
                 )
                 Spacer(modifier = Modifier.weight(1f))
                 EqhoSecondaryButton(
-                    text = "Delete",
+                    text = tr("Delete"),
                     onClick = onDeletePermanently,
                     textColor = colors.error
                 )

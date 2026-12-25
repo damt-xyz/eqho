@@ -1,5 +1,8 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -95,11 +98,11 @@ internal fun initialTranscribeModelKey(
  */
 internal fun transcribeAutoModelLabel(modelKey: String): String =
     when (modelKey.trim().lowercase(Locale.ROOT)) {
-        SherpaOnnxCatalog.PARAKEET_110M_EN -> "Light (English)"
-        SherpaOnnxCatalog.PARAKEET_TDT_V2 -> "High quality (English)"
+        SherpaOnnxCatalog.PARAKEET_110M_EN -> tr("Light (English)")
+        SherpaOnnxCatalog.PARAKEET_TDT_V2 -> tr("High quality (English)")
         SherpaOnnxCatalog.PARAKEET_TDT_V3 ->
-            "High quality (${SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.size} languages)"
-        GLOBAL_MINI_KEY -> "Light (Multilingual)"
+            trCount(SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.size, "High quality ({0} language)", "High quality ({0} languages)")
+        GLOBAL_MINI_KEY -> tr("Light (Multilingual)")
         else -> qualityForModel(modelKey)
     }
 
@@ -271,7 +274,7 @@ fun TranscribeTab(
 
     fun startTranscriptionForUri(uri: Uri) {
         if (!hasInstalledModel) {
-            Toast.makeText(context, "Download a speech model first.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, tr("Download a speech model first."), Toast.LENGTH_SHORT).show()
             onNavigateToModels()
             return
         }
@@ -305,9 +308,9 @@ fun TranscribeTab(
                     out.write(entry.text.toByteArray(Charsets.UTF_8))
                 }
             }.onSuccess {
-                Toast.makeText(context, "Saved transcript (.txt)", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr("Saved transcript (.txt)"), Toast.LENGTH_SHORT).show()
             }.onFailure {
-                Toast.makeText(context, "Could not export transcript.", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, tr("Could not export transcript."), Toast.LENGTH_SHORT).show()
             }
         }
     }
@@ -320,9 +323,9 @@ fun TranscribeTab(
         when {
             !isEnglishOnly -> null
             selectedLanguageCode == "auto" ->
-                "English-only model active. Switch to a Multilingual model for Auto-detect."
+                tr("English-only model active. Switch to a Multilingual model for Auto-detect.")
             selectedLanguageCode != "en" ->
-                "English-only model active. Switch to a Multilingual model for this language."
+                tr("English-only model active. Switch to a Multilingual model for this language.")
             else -> null
         }
     }
@@ -363,14 +366,14 @@ fun TranscribeTab(
                             verticalArrangement = Arrangement.spacedBy(1.dp)
                         ) {
                             Text(
-                                text = "Transcribe audio files",
+                                text = tr("Transcribe audio files"),
                                 color = colors.text,
                                 fontSize = 16.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1
                             )
                             Text(
-                                text = "Voice notes and recordings, offline.",
+                                text = tr("Voice notes and recordings, offline."),
                                 color = colors.textMuted,
                                 fontSize = 12.sp,
                                 maxLines = 1,
@@ -384,10 +387,10 @@ fun TranscribeTab(
                     ModelLanguageChipRow(
                         modelChip = {
                             val modelLabel = activeModel?.let { qualityForModel(it.key) }
-                                ?: "Choose quality"
+                                ?: tr("Choose quality")
                             Box(propagateMinConstraints = true) {
                                 TranscribeSelectorChip(
-                                    label = "Quality",
+                                    label = tr("Quality"),
                                     value = modelLabel,
                                     enabled = !state.isTranscribing,
                                     onClick = {
@@ -427,15 +430,15 @@ fun TranscribeTab(
                         },
                         languageChip = {
                             val langDisplay = if (selectedLanguageCode == "auto") {
-                                "Auto-detect"
+                                tr("Auto-detect")
                             } else {
                                 curatedLanguages.firstOrNull {
                                     it.code.equals(selectedLanguageCode, ignoreCase = true)
-                                }?.name ?: selectedLanguageCode.uppercase()
+                                }?.let { languageName(it.code, it.name) } ?: selectedLanguageCode.uppercase()
                             }
                             Box(propagateMinConstraints = true) {
                                 TranscribeSelectorChip(
-                                    label = "Language",
+                                    label = tr("Language"),
                                     value = langDisplay,
                                     enabled = !state.isTranscribing,
                                     onClick = {
@@ -539,14 +542,14 @@ fun TranscribeTab(
                                         )
                                     }
                                     Text(
-                                        text = state.statusText.ifBlank { "Transcribing audio…" },
+                                        text = state.statusText.ifBlank { tr("Transcribing audio…") },
                                         color = colors.textMuted,
                                         fontSize = 12.sp,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
                                 EqhoSecondaryButton(
-                                    text = "Cancel",
+                                    text = tr("Cancel"),
                                     onClick = { transcriber.cancel() },
                                     compact = true
                                 )
@@ -568,7 +571,7 @@ fun TranscribeTab(
                                 modifier = Modifier.weight(1f)
                             )
                             EqhoNeutralButton(
-                                text = if (hasInstalledModel) "Choose file" else "Choose quality",
+                                text = if (hasInstalledModel) tr("Choose file") else tr("Choose quality"),
                                 onClick = {
                                     transcriber.clearBanner()
                                     if (!hasInstalledModel) {
@@ -580,7 +583,7 @@ fun TranscribeTab(
                             )
                         }
                         Text(
-                            text = "Or hold a voice note in another app, tap Share and choose\u00A0Eqho.",
+                            text = tr("Or hold a voice note in another app, tap Share and choose\u00A0Eqho."),
                             color = colors.textMuted,
                             fontSize = 12.sp,
                             lineHeight = 17.sp,
@@ -616,7 +619,7 @@ fun TranscribeTab(
 
         item(key = "archive_header") {
             EqhoSectionLabel(
-                text = "Transcribed files",
+                text = tr("Transcribed files"),
                 glyph = PhosphorGlyph.FILE_AUDIO,
                 modifier = Modifier.padding(top = 6.dp, bottom = 0.dp)
             )
@@ -639,16 +642,16 @@ fun TranscribeTab(
                         verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         Text(
-                            text = if (archive.isEmpty()) "No transcribed files yet" else "No matching files",
+                            text = if (archive.isEmpty()) tr("No transcribed files yet") else tr("No matching files"),
                             color = colors.text,
                             fontSize = 14.sp,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = if (archive.isEmpty()) {
-                                "Their text will show up here."
+                                tr("Their text will show up here.")
                             } else {
-                                "Try a different search."
+                                tr("Try a different search.")
                             },
                             color = colors.textMuted,
                             fontSize = 12.sp,
@@ -932,7 +935,7 @@ private fun TranscribedFileCard(
                 .then(
                     if (canExpand) {
                         Modifier.clickable(
-                            onClickLabel = if (expanded) "Show less" else "Show more",
+                            onClickLabel = if (expanded) tr("Show less") else tr("Show more"),
                             onClick = onToggleExpand
                         )
                     } else {
@@ -962,12 +965,12 @@ private fun TranscribedFileCard(
             horizontalArrangement = Arrangement.End,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            TranscribeTextAction(text = "Delete", onClick = onDelete)
-            TranscribeTextAction(text = "Export", onClick = onExportTxt)
-            TranscribeTextAction(text = "Share", onClick = onShare)
+            TranscribeTextAction(text = tr("Delete"), onClick = onDelete)
+            TranscribeTextAction(text = tr("Export"), onClick = onExportTxt)
+            TranscribeTextAction(text = tr("Share"), onClick = onShare)
             Spacer(modifier = Modifier.width(4.dp))
             EqhoSecondaryButton(
-                text = if (isCopied) "Copied" else "Copy",
+                text = if (isCopied) tr("Copied") else tr("Copy"),
                 onClick = onCopy,
                 compact = true
             )

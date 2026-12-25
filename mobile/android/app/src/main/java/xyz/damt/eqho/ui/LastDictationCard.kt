@@ -1,5 +1,8 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.dateLocale
+import xyz.damt.eqho.i18n.datePattern
+import xyz.damt.eqho.i18n.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -61,8 +64,8 @@ internal fun lastDictationTime(ts: Double, today: LocalDate, zone: ZoneId, local
     val time = Instant.ofEpochMilli((ts * 1000.0).toLong()).atZone(zone)
     return when (time.toLocalDate()) {
         today -> time.format(DateTimeFormatter.ofPattern("HH:mm", locale))
-        today.minusDays(1) -> "Yesterday"
-        else -> time.format(DateTimeFormatter.ofPattern("MMM d", locale))
+        today.minusDays(1) -> tr("Yesterday")
+        else -> time.format(DateTimeFormatter.ofPattern(datePattern("MMMd", "MMM d"), locale))
     }
 }
 
@@ -128,7 +131,7 @@ internal fun LastDictationRow(entry: HistoryEntry) {
     }
     val copyButton = @Composable {
         EqhoSecondaryButton(
-            text = if (copied) "Copied" else "Copy",
+            text = if (copied) tr("Copied") else tr("Copy"),
             compact = true,
             onClick = {
                 EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CLICK)
@@ -139,7 +142,7 @@ internal fun LastDictationRow(entry: HistoryEntry) {
         )
     }
 
-    val time = lastDictationTime(entry.ts, LocalDate.now(), ZoneId.systemDefault(), Locale.getDefault())
+    val time = lastDictationTime(entry.ts, LocalDate.now(), ZoneId.systemDefault(), dateLocale())
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -147,7 +150,7 @@ internal fun LastDictationRow(entry: HistoryEntry) {
             .onSizeChanged { size = it }
             .clickable(
                 enabled = isLong,
-                onClickLabel = if (expanded) "Show less" else "Show more",
+                onClickLabel = if (expanded) tr("Show less") else tr("Show more"),
                 role = Role.Button
             ) { expanded = !expanded }
             .padding(horizontal = 14.dp, vertical = 12.dp),
@@ -160,7 +163,7 @@ internal fun LastDictationRow(entry: HistoryEntry) {
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(
-                    text = "Last dictation · $time",
+                    text = tr("Last dictation · {0}", time),
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 16.sp,

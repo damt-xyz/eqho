@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.tr
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -32,7 +33,7 @@ fun AccessibilityDisclosureDialog(
         textContentColor = colors.textMuted,
         title = {
             Text(
-                text = "Enable Eqho Auto-Insert",
+                text = tr("Enable Eqho Auto-Insert"),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold
             )
@@ -40,39 +41,39 @@ fun AccessibilityDisclosureDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Eqho uses Android's optional Accessibility service for three features:",
+                    text = tr("Eqho uses Android's optional Accessibility service for three features:"),
                     color = colors.text,
                     fontSize = 13.sp,
                     lineHeight = 18.sp
                 )
                 Text(
-                    text = "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing.",
+                    text = tr("1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."),
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
                 Text(
-                    text = "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input).",
+                    text = tr("2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."),
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
                 Text(
-                    text = "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab.",
+                    text = tr("3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."),
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere.",
+                    text = tr("Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."),
                     color = colors.text,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     fontWeight = FontWeight.Medium
                 )
                 Text(
-                    text = "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off).",
+                    text = tr("Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."),
                     color = colors.textSubtle,
                     fontSize = 11.sp,
                     lineHeight = 16.sp
@@ -82,7 +83,7 @@ fun AccessibilityDisclosureDialog(
         confirmButton = {
             TextButton(onClick = onConfirmOpenSettings) {
                 Text(
-                    text = "Open Settings",
+                    text = tr("Open settings"),
                     color = colors.accentLine,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -91,7 +92,7 @@ fun AccessibilityDisclosureDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = "Not Now",
+                    text = tr("Not now"),
                     color = colors.textMuted
                 )
             }

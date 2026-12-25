@@ -1,5 +1,7 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.trIn
+import xyz.damt.eqho.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -75,19 +77,19 @@ import xyz.damt.eqho.theme.LocalEqhoColors
 
 private val StatsPeriod.label: String
     get() = when (this) {
-        StatsPeriod.WEEK -> "Week"
-        StatsPeriod.MONTH -> "Month"
-        StatsPeriod.QUARTER -> "Quarter"
-        StatsPeriod.YEAR -> "Year"
+        StatsPeriod.WEEK -> tr("Week")
+        StatsPeriod.MONTH -> tr("Month")
+        StatsPeriod.QUARTER -> tr("Quarter")
+        StatsPeriod.YEAR -> tr("Year")
     }
 
 private val UsageCardStyle.label: String
     get() = when (this) {
-        UsageCardStyle.NUMBER -> "Big number"
-        UsageCardStyle.WEEK -> "Week chart"
-        UsageCardStyle.COMPARE -> "Speaking or typing"
-        UsageCardStyle.BLUE -> "Blue card"
-        UsageCardStyle.LINE -> "One line"
+        UsageCardStyle.NUMBER -> tr("Big number")
+        UsageCardStyle.WEEK -> tr("Week chart")
+        UsageCardStyle.COMPARE -> tr("Speaking or typing")
+        UsageCardStyle.BLUE -> tr("Blue card")
+        UsageCardStyle.LINE -> tr("One line")
     }
 
 /** Everything Eqho counted, and the place to choose how it looks on the Dictate tab. */
@@ -112,7 +114,7 @@ internal fun YourNumbersScreen(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             RoundBackButton(onClick = onClose)
-            Text(text = "Your numbers", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = tr("Your numbers"), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         }
         Column(
             modifier = Modifier
@@ -125,19 +127,19 @@ internal fun YourNumbersScreen(
             PeriodCard(stats, period, onPeriod = { period = it })
             val total = stats.total(period)
             if (total.savedMs > 0L) {
-                NumbersCard("Why you save time") {
+                NumbersCard(tr("Why you save time")) {
                     SpeakingAndTyping(total)
                     SmallNote(
-                        "Based on typing ${DictationAmount.TYPED_WORDS_PER_MINUTE} words a minute, the average on phones.",
+                        tr("Based on typing {0} words a minute, the average on phones.", DictationAmount.TYPED_WORDS_PER_MINUTE),
                         Modifier.padding(top = 12.dp)
                     )
                 }
             }
-            NumbersCard("All time") {
-                AllTimeRow("Saved", formatStatsTime(stats.allTime.savedMs))
-                AllTimeRow("Words", formatStatsWords(stats.allTime.words))
-                AllTimeRow("Spoken", formatStatsTime(stats.allTime.audioMs))
-                if (stats.voiceNotes > 0L) AllTimeRow("Voice notes read", formatStatsWords(stats.voiceNotes))
+            NumbersCard(tr("All time")) {
+                AllTimeRow(tr("Saved"), formatStatsTime(stats.allTime.savedMs))
+                AllTimeRow(tr("Words"), formatStatsWords(stats.allTime.words))
+                AllTimeRow(tr("Spoken"), formatStatsTime(stats.allTime.audioMs))
+                if (stats.voiceNotes > 0L) AllTimeRow(tr("Voice notes read"), formatStatsWords(stats.voiceNotes))
             }
             CardChoice(stats, cardStyle, onCardStyle)
             Spacer(modifier = Modifier.navigationBarsPadding().height(16.dp))
@@ -176,7 +178,7 @@ private fun PeriodCard(stats: DictationStats, period: StatsPeriod, onPeriod: (St
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 BigFigure(metric.format(value), colors.text)
-                Text(text = "${metric.unit(value)} $time", color = colors.textMuted, fontSize = 13.sp, lineHeight = 18.sp)
+                Text(text = trIn("unit and time", "{0} {1}", metric.unit(value), time), color = colors.textMuted, fontSize = 13.sp, lineHeight = 18.sp)
             }
             PeriodChoice(period, onPeriod)
         }
@@ -214,7 +216,7 @@ private fun PeriodCard(stats: DictationStats, period: StatsPeriod, onPeriod: (St
                             .fillMaxHeight()
                             .semantics {
                                 contentDescription =
-                                    "${metric.format(amount)} ${metric.unit(amount)} ${barTime(period, bar, stats.today)}"
+                                    metric.format(amount) + " " + trIn("unit and time", "{0} {1}", metric.unit(amount), barTime(period, bar, stats.today))
                                 role = Role.Button
                                 selected = index == picked
                                 onClick {
@@ -227,7 +229,7 @@ private fun PeriodCard(stats: DictationStats, period: StatsPeriod, onPeriod: (St
             }
         }
         stats.daysKnownSince?.takeIf { it > bars.first().lastDay }?.let { since ->
-            SmallNote("Before ${dayText(since, DayMonthShort)}, only the all time total was kept.", Modifier.padding(top = 10.dp))
+            SmallNote(tr("Before {0}, only the all time total was kept.", dayText(since, DayMonthShort)), Modifier.padding(top = 10.dp))
         }
     }
 }
@@ -243,7 +245,7 @@ private fun PeriodChoice(period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {
             shape = RoundedCornerShape(8.dp),
             onClick = { open = true },
             role = Role.DropdownList,
-            onClickLabel = "Change the time span"
+            onClickLabel = tr("Change the time span")
         ) {
             ValueChip(text = period.label)
         }
@@ -328,8 +330,8 @@ private fun CardChoice(stats: DictationStats, chosen: UsageCardStyle, onChoose: 
     val colors = LocalEqhoColors.current
     val context = LocalContext.current
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
-    NumbersCard("Card on Dictate", sidePadding = false) {
-        SmallNote("Pick how your numbers look there.", Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp))
+    NumbersCard(tr("Card on Dictate"), sidePadding = false) {
+        SmallNote(tr("Pick how your numbers look there."), Modifier.padding(start = 16.dp, end = 16.dp, top = 2.dp, bottom = 12.dp))
         LazyRow(
             state = rememberLazyListState(initialFirstVisibleItemIndex = chosen.ordinal),
             contentPadding = PaddingValues(horizontal = 16.dp),

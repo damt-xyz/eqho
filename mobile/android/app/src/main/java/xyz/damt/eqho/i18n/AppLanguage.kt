@@ -92,3 +92,25 @@ private fun fill(text: String, args: Array<out Any?>): String {
     }
     return out.toString()
 }
+
+/** Marks a text as translatable where it is only stored. [tr] translates it when it is shown. */
+fun trKey(text: String): String = text
+
+/** Name of the language [code] in the app's language. [english] is what English shows. */
+fun languageName(code: String, english: String): String {
+    if (AppLanguage.code == "en" || code.isBlank()) return english
+    val name = Locale.forLanguageTag(code).getDisplayLanguage(AppLanguage.locale)
+    if (name.isBlank() || name.equals(code, ignoreCase = true)) return english
+    return name.replaceFirstChar { it.titlecase(AppLanguage.locale) }
+}
+
+/**
+ * Pattern for a date in the app's language: [english] as it is for English, else the usual order
+ * of that language for the same parts ([skeleton], such as `MMMd`).
+ */
+fun datePattern(skeleton: String, english: String): String =
+    if (AppLanguage.code == "en") english
+    else android.text.format.DateFormat.getBestDateTimePattern(AppLanguage.locale, skeleton) ?: english
+
+/** English keeps the phone's own locale for dates, as before. Any other language uses its own. */
+fun dateLocale(): Locale = if (AppLanguage.code == "en") Locale.getDefault() else AppLanguage.locale

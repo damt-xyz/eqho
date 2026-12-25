@@ -1,5 +1,7 @@
 package xyz.damt.eqho.ime
 
+import xyz.damt.eqho.i18n.trKey
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.graphics.Paint
 import kotlinx.coroutines.Dispatchers
@@ -58,9 +60,9 @@ internal fun KeyboardPanel(
         Row(verticalAlignment = Alignment.CenterVertically) {
             TextButton(onClick = { show("") }) { Text("ABC") }
             Text(when (panel) {
-                "languages" -> "Typing languages"
-                "correction" -> "Text correction"
-                else -> "Keyboard tools"
+                "languages" -> tr("Typing languages")
+                "correction" -> tr("Text correction")
+                else -> tr("Keyboard tools")
             }, color = colors.text)
         }
         key(panel) {
@@ -72,10 +74,10 @@ internal fun KeyboardPanel(
                         val names = device.joinToString { code ->
                             typingLayouts[code]?.name ?: java.util.Locale.forLanguageTag(code).displayLanguage
                         }
-                        Text("Android languages · " + names.ifEmpty { "None exposed" }, color = colors.textMuted)
+                        Text(tr("Android languages") + " · " + names.ifEmpty { tr("None exposed") }, color = colors.textMuted)
                         if (supported.isNotEmpty()) TextButton(onClick = {
                             typing.select(supported, supported.first())
-                        }) { Text("Use supported Android layouts") }
+                        }) { Text(tr("Use supported Android layouts")) }
                         val selected = typing.languages
                         val codes = selected + (typingLayouts.keys - selected.toSet()).sortedByDescending { it in device }
                         codes.forEach { code ->
@@ -92,13 +94,13 @@ internal fun KeyboardPanel(
                                     color = if (typing.language == code) colors.accentLine else colors.text)
                                 if (selected.indexOf(code) > 0) TextButton(onClick = {
                                     typing.select(listOf(code) + (selected - code), typing.language)
-                                }) { Text("Move first") }
+                                }) { Text(tr("Move first")) }
                             }
                         }
                     }
                     "correction" -> {
-                        listOf("suggest" to "Suggestions", "auto" to "Autocorrect",
-                            "shared" to "Android shared words", "recent" to "Remember recent emoji").forEach { (id, label) ->
+                        listOf("suggest" to tr("Suggestions"), "auto" to tr("Autocorrect"),
+                            "shared" to tr("Android shared words"), "recent" to tr("Remember recent emoji")).forEach { (id, label) ->
                             var enabled by remember(id) { mutableStateOf(typing.prefs.getBoolean(id, id in listOf("suggest","auto"))) }
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Text(label, Modifier.weight(1f), color = colors.text)
@@ -114,13 +116,13 @@ internal fun KeyboardPanel(
                         }
                         TextButton(onClick = {
                             context.startActivity(Intent(context, DictionaryActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                        }) { Text("Personal words and import") }
+                        }) { Text(tr("Personal words and import")) }
                     }
                     else -> {
-                        Tool(PhosphorGlyph.KEYBOARD, "Switch keyboard", picker)
-                        Tool(PhosphorGlyph.GLOBE, "Languages") { show("languages") }
-                        Tool(PhosphorGlyph.SLIDERS_HORIZONTAL, "Text correction") { show("correction") }
-                        Tool(PhosphorGlyph.GEAR_SIX, "Settings", settings)
+                        Tool(PhosphorGlyph.KEYBOARD, tr("Switch keyboard"), picker)
+                        Tool(PhosphorGlyph.GLOBE, tr("Languages")) { show("languages") }
+                        Tool(PhosphorGlyph.SLIDERS_HORIZONTAL, tr("Text correction")) { show("correction") }
+                        Tool(PhosphorGlyph.GEAR_SIX, tr("Settings"), settings)
                     }
                 }
             }
@@ -137,6 +139,15 @@ private fun Tool(icon: String, label: String, action: () -> Unit) {
         Text(label, Modifier.padding(start = 16.dp), color = colors.text)
     }
 }
+
+private val RECENT = trKey("Recent")
+
+/** The groups in `emoji.tsv`, named here so that they get translated. */
+@Suppress("unused")
+private val EMOJI_GROUPS = listOf(
+    trKey("Faces"), trKey("People"), trKey("Nature"), trKey("Food"), trKey("Places"),
+    trKey("Activities"), trKey("Objects"), trKey("Symbols"), trKey("Flags")
+)
 
 private data class Emoji(val category: String, val symbol: String, val tone: Boolean, val name: String)
 
@@ -164,24 +175,24 @@ private fun ColumnScope.EmojiPanel(typing: TypingSession, close: () -> Unit, pre
     val groups = remember(emoji) { emoji.map { it.category }.distinct() }
     val save = typing.allowed && typing.prefs.getBoolean("recent", false)
     var recent by remember { mutableStateOf(if (save) typing.prefs.getString("recents", "")!!.split(" ").filter(String::isNotEmpty) else emptyList()) }
-    var category by remember { mutableStateOf(if (recent.isEmpty()) "Faces" else "Recent") }
+    var category by remember { mutableStateOf(if (recent.isEmpty()) "Faces" else RECENT) }
     var tone by remember { mutableStateOf("") }
     var query by remember { mutableStateOf("") }
     var search by remember { mutableStateOf(false) }
     Row(verticalAlignment = Alignment.CenterVertically) {
         TextButton(onClick = close) { Text("ABC", fontSize = with(density) { 15.dp.toSp() }) }
         Row(Modifier.weight(1f).horizontalScroll(rememberScrollState()), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = { search = !search; query = "" }) { Text(if (search) "Done" else "Search", fontSize = with(density) { 15.dp.toSp() }) }
+            TextButton(onClick = { search = !search; query = "" }) { Text(if (search) tr("Done") else tr("Search"), fontSize = with(density) { 15.dp.toSp() }) }
             if (search) Text(query, color = colors.text, fontSize = with(density) { 16.dp.toSp() })
-            else (listOf("Recent").filter { recent.isNotEmpty() } + groups).forEach { name ->
-                Text(name, Modifier.clickable(role = Role.Tab) { category = name }
+            else (listOf(RECENT).filter { recent.isNotEmpty() } + groups).forEach { name ->
+                Text(tr(name), Modifier.clickable(role = Role.Tab) { category = name }
                     .semantics { selected = name == category }.padding(10.dp),
                     fontSize = with(density) { 15.dp.toSp() },
                     color = if (name == category) colors.accentLine else colors.text)
             }
         }
         IconButton(modifier = Modifier.semantics {
-            contentDescription = if (search) "Delete search letter" else "Backspace"
+            contentDescription = if (search) tr("Delete search letter") else tr("Backspace")
         }, onClick = {
             if (search) query = query.dropLast(1)
             else press(KeyDef("delete", "", "", 1f, KeyType.BACKSPACE))
@@ -190,17 +201,17 @@ private fun ColumnScope.EmojiPanel(typing: TypingSession, close: () -> Unit, pre
     val entries = remember(emoji, category, query, recent, search) {
         when {
             search -> emoji.filter { query in it.name || aliases[query]?.let { term -> term in it.name } == true }
-            category == "Recent" -> recent.map { Emoji(category, it, false, "Recent emoji") }
+            category == RECENT -> recent.map { Emoji(category, it, false, tr("Recent emoji")) }
             else -> emoji.filter { it.category == category }
         }
     }
     if (category == "People" && !search) Row {
-        val tones = listOf("Default", "Light", "Medium light", "Medium", "Medium dark", "Dark")
+        val tones = listOf(tr("Default"), tr("Light"), tr("Medium light"), tr("Medium"), tr("Medium dark"), tr("Dark"))
         listOf("", "🏻","🏼","🏽","🏾","🏿").forEachIndexed { index, suffix ->
             Box(Modifier.weight(1f).height(42.dp)
                 .clickable(role = Role.RadioButton) { tone = suffix }
                 .semantics {
-                    contentDescription = tones[index] + " skin tone"
+                    contentDescription = tr("Skin tone: {0}", tones[index])
                     selected = tone == suffix
                 }
                 .background(if (tone == suffix) colors.surfaceTertiary else colors.canvas, RoundedCornerShape(8.dp)),

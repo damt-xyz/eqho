@@ -1,5 +1,6 @@
 package xyz.damt.eqho.accessibility
 
+import xyz.damt.eqho.i18n.tr
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -163,7 +164,7 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
         setColorFilter(colors.textMuted.toArgb())
         background = null
         scaleType = ImageView.ScaleType.FIT_CENTER
-        contentDescription = "Close"
+        contentDescription = tr("Close")
     }
     private val scroll = object : ScrollView(context) {
         var most = Int.MAX_VALUE
@@ -218,13 +219,13 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
         val text = note.error ?: note.text
         if (words.text.toString() != text) words.text = text
         words.setTextColor((if (note.error != null) colors.error else colors.text).toArgb())
-        details.text = if (note.done) noteDetails(note).orEmpty() else "Listening"
+        details.text = if (note.done) noteDetails(note).orEmpty() else tr("Listening")
         copyable = note.text.takeIf { note.done && note.error == null }
         showAction()
     }
 
     private fun showAction() {
-        action.text = if (copyable == null) "" else if (copied) "Copied" else "Copy"
+        action.text = if (copyable == null) "" else if (copied) tr("Copied") else tr("Copy")
         action.setTextColor((if (copied) colors.accentLine else colors.text).toArgb())
     }
 

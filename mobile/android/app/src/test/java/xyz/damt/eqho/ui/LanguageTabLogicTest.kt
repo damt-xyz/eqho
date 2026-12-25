@@ -577,8 +577,8 @@ class LanguageTabLogicTest {
 
     @Test
     fun titleTemplateSplitsAroundTheCardName() {
-        assertEquals("" to " needs a download", splitTitleTemplate("%1\$s needs a download"))
-        assertEquals("Downloading " to "", splitTitleTemplate("Downloading %1\$s"))
+        assertEquals("" to " needs a download", splitTitleTemplate("{0} needs a download"))
+        assertEquals("Downloading " to "", splitTitleTemplate("Downloading {0}"))
         assertEquals("plain" to "", splitTitleTemplate("plain"))
     }
 

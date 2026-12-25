@@ -1,5 +1,6 @@
 package xyz.damt.eqho.overlay
 
+import xyz.damt.eqho.i18n.tr
 import android.animation.ValueAnimator
 import android.Manifest
 import android.app.Notification
@@ -532,10 +533,10 @@ class EqhoOverlayService : Service(),
 
         val channel = NotificationChannel(
             NOTIFICATION_CHANNEL_ID,
-            "Eqho Floating Dictation",
+            tr("Eqho Floating Dictation"),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Floating Eqho bubble for offline voice-to-text dictation"
+            description = tr("Floating Eqho bubble for offline voice-to-text dictation")
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
@@ -584,14 +585,14 @@ class EqhoOverlayService : Service(),
 
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_eqho_mic_tile)
-            .setContentTitle("Eqho Floating Dictation")
-            .setContentText(if (listening) "Listening" else "Tap the floating button in any app to dictate")
+            .setContentTitle(tr("Eqho Floating Dictation"))
+            .setContentText(if (listening) tr("Listening") else tr("Tap the floating button in any app to dictate"))
             .setOngoing(true)
             .setSilent(true)
             .setPriority(NotificationCompat.PRIORITY_LOW)
             .setCategory(NotificationCompat.CATEGORY_SERVICE)
             .setContentIntent(openAppPendingIntent)
-            .addAction(0, "Hide", hidePendingIntent)
+            .addAction(0, tr("Hide"), hidePendingIntent)
             .build()
     }
 

@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ime
 
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.provider.UserDictionary
 import android.text.InputType
@@ -115,9 +116,9 @@ class TypingSession(private val context: Context, private val scope: CoroutineSc
                 }.getOrNull()
             }
             sharedStatus = when {
-                shared == null -> "Unavailable on this device"
-                shared.isEmpty() -> "No shared words found"
-                else -> "Shared words available"
+                shared == null -> tr("Unavailable on this device")
+                shared.isEmpty() -> tr("No shared words found")
+                else -> tr("Shared words available")
             }
             personal = shared.orEmpty() + local
             update()

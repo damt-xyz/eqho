@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ime
 
+import xyz.damt.eqho.i18n.tr
 import android.view.inputmethod.EditorInfo
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -59,7 +60,6 @@ import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -75,7 +75,6 @@ import java.util.Locale
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
-import xyz.damt.eqho.R
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.ime.keyboard.EditorActionMapper
 import xyz.damt.eqho.ime.keyboard.EnterBehavior
@@ -293,7 +292,7 @@ private fun ToolbarRow(
         when (uiState) {
             is DictationUiState.Listening -> {
                 Text(
-                    text = stringResource(R.string.kb_listening) + " · " + languageCode.uppercase(Locale.ROOT),
+                    text = tr("Listening") + " · " + languageCode.uppercase(Locale.ROOT),
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Medium,
@@ -302,7 +301,7 @@ private fun ToolbarRow(
                 Spacer(modifier = Modifier.weight(1f))
                 CircleAction(
                     glyph = PhosphorGlyph.X,
-                    description = stringResource(R.string.kb_cancel_dictation),
+                    description = tr("Cancel dictation"),
                     onClick = {
                         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onCancelListening()
@@ -310,7 +309,7 @@ private fun ToolbarRow(
                 )
                 ListeningCapsule(
                     bars = uiState.waveformBars,
-                    description = stringResource(R.string.kb_finish_dictation),
+                    description = tr("Finish dictation"),
                     onClick = {
                         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         onStopListening()
@@ -318,31 +317,31 @@ private fun ToolbarRow(
                 )
             }
             is DictationUiState.Transcribing -> {
-                StatusText(stringResource(R.string.kb_transcribing))
+                StatusText(tr("Transcribing…"))
                 Spacer(modifier = Modifier.weight(1f))
                 DisabledEqhoCapsule()
             }
             is DictationUiState.LoadingModel -> {
-                StatusText(stringResource(R.string.kb_loading_model))
+                StatusText(tr("Loading model…"))
                 Spacer(modifier = Modifier.weight(1f))
                 DisabledEqhoCapsule()
             }
             is DictationUiState.NeedsSetup -> {
-                val (messageRes, actionRes, action) = when (uiState.reason) {
+                val (message, label, action) = when (uiState.reason) {
                     SetupRequirement.MIC_PERMISSION -> Triple(
-                        R.string.kb_setup_mic, R.string.kb_open_eqho, onOpenSettings
+                        tr("Microphone permission required"), tr("Open Eqho"), onOpenSettings
                     )
                     SetupRequirement.MODEL_MISSING -> Triple(
-                        R.string.kb_setup_model, R.string.kb_open_eqho, onOpenModels
+                        tr("Speech model required"), tr("Open Eqho"), onOpenModels
                     )
                     SetupRequirement.WEEKLY_QUOTA_REACHED -> Triple(
-                        R.string.kb_setup_quota, R.string.kb_unlock, onOpenUpgrade
+                        tr("Weekly free limit reached"), tr("Unlock"), onOpenUpgrade
                     )
                 }
-                StatusText(stringResource(messageRes))
+                StatusText(message)
                 Spacer(modifier = Modifier.weight(1f))
                 CompactActionButton(
-                    label = stringResource(actionRes),
+                    label = label,
                     onClick = action
                 )
             }
@@ -351,18 +350,18 @@ private fun ToolbarRow(
                 Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismissNotice) {
                     Text(
-                        text = stringResource(R.string.kb_dismiss),
+                        text = tr("Dismiss"),
                         color = colors.accentLine,
                         fontSize = 12.sp
                     )
                 }
             }
             is DictationUiState.RecoveryCopied -> {
-                StatusText(stringResource(R.string.kb_saved_copied))
+                StatusText(tr("Saved & copied. Paste to insert."))
                 Spacer(modifier = Modifier.weight(1f))
                 TextButton(onClick = onDismissNotice) {
                     Text(
-                        text = stringResource(R.string.kb_dismiss),
+                        text = tr("Dismiss"),
                         color = colors.accentLine,
                         fontSize = 12.sp
                     )
@@ -372,7 +371,7 @@ private fun ToolbarRow(
                 ToolbarIconAction(
                     glyph = PhosphorGlyph.SQUARES_FOUR,
                     tint = if (panelOpen) colors.accentLine else colors.text,
-                    description = stringResource(R.string.kb_tools),
+                    description = tr("Keyboard tools"),
                     onClick = onMenu
                 )
                 if (accents.isNotEmpty()) {
@@ -453,7 +452,7 @@ private fun ToolbarRow(
                     }
                 }
                 EqhoCapsule(
-                    description = stringResource(R.string.kb_eqho_button),
+                    description = tr("Dictate with Eqho"),
                     enabled = true,
                     onClick = {
                         if (hapticsEnabled) haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
@@ -543,7 +542,7 @@ private fun EqhoCapsule(
 @Composable
 private fun DisabledEqhoCapsule() {
     EqhoCapsule(
-        description = stringResource(R.string.kb_eqho_button),
+        description = tr("Dictate with Eqho"),
         enabled = false,
         onClick = {}
     )
@@ -704,27 +703,23 @@ private fun RowScope.KeySlot(
     }
 
     val description: String? = when {
-        key.type == KeyType.SHIFT -> stringResource(
-            when (shiftMode) {
-                ShiftMode.OFF -> R.string.kb_shift
-                ShiftMode.ONE_SHOT -> R.string.kb_shift_on
-                ShiftMode.CAPS_LOCK -> R.string.kb_caps_lock
-            }
-        )
-        key.type == KeyType.BACKSPACE -> stringResource(R.string.kb_backspace)
-        key.type == KeyType.ENTER -> enterVisual(imeOptions).let { stringResource(it.descriptionRes) }
-        key.type == KeyType.EMOJI -> stringResource(R.string.kb_emoji)
-        key.type == KeyType.GLOBE -> stringResource(R.string.kb_globe)
-        key.type == KeyType.SPACE -> stringResource(R.string.kb_space_key) + ", " + languageName
-        key.type == KeyType.LAYER_SWITCH -> stringResource(
-            when (key.id) {
-                KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1 -> R.string.kb_layer_symbols
-                KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_2 -> R.string.kb_layer_more_symbols
-                else -> R.string.kb_layer_letters
-            }
-        )
-        key.id == "letter_at" -> stringResource(R.string.kb_at_emoji)
-        isCommaOrAt -> stringResource(R.string.kb_comma_emoji)
+        key.type == KeyType.SHIFT -> when (shiftMode) {
+            ShiftMode.OFF -> tr("Shift")
+            ShiftMode.ONE_SHOT -> tr("Shift on")
+            ShiftMode.CAPS_LOCK -> tr("Caps lock")
+        }
+        key.type == KeyType.BACKSPACE -> tr("Backspace")
+        key.type == KeyType.ENTER -> enterVisual(imeOptions).let { it.description }
+        key.type == KeyType.EMOJI -> tr("Emoji")
+        key.type == KeyType.GLOBE -> tr("Next language. Touch and hold to switch keyboards.")
+        key.type == KeyType.SPACE -> tr("Space. Touch and hold to switch keyboards.") + ", " + languageName
+        key.type == KeyType.LAYER_SWITCH -> when (key.id) {
+            KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_1 -> tr("Numbers and symbols")
+            KeyboardLayouts.KEY_ID_LAYER_SYMBOLS_2 -> tr("More symbols")
+            else -> tr("Letters")
+        }
+        key.id == "letter_at" -> tr("At sign. Touch and hold for emoji.")
+        isCommaOrAt -> tr("Comma. Touch and hold for emoji.")
         else -> null
     }
 
@@ -829,27 +824,27 @@ private fun RowScope.KeySlot(
                 if (!dimmed) {
                     when {
                         key.type == KeyType.SPACE || key.type == KeyType.GLOBE ->
-                            onLongClick("Switch keyboard") {
+                            onLongClick(tr("Switch keyboard")) {
                                 currentOnShowKeyboardPicker()
                                 true
                             }
                         key.type == KeyType.SHIFT ->
-                            onLongClick("Caps lock") {
+                            onLongClick(tr("Caps lock")) {
                                 currentOnShiftLongPress()
                                 true
                             }
                         isCommaOrAt ->
-                            onLongClick("Open emoji") {
+                            onLongClick(tr("Open emoji")) {
                                 currentOnOpenEmoji()
                                 true
                             }
                         longPressOptions.length == 1 ->
-                            onLongClick("Insert $longPressOptions") {
+                            onLongClick(tr("Insert {0}", longPressOptions)) {
                                 currentOnKeyPress(textKey(longPressOptions))
                                 true
                             }
                         longPressOptions.length > 1 ->
-                            onLongClick("Show variants") {
+                            onLongClick(tr("Show variants")) {
                                 currentOnVariants(longPressOptions)
                                 true
                             }
@@ -1045,25 +1040,25 @@ private const val LONG_PRESS_MS = 400L
 
 private data class EnterVisual(
     val glyph: String,
-    val descriptionRes: Int
+    val description: String
 )
 
 private fun enterVisual(imeOptions: Int): EnterVisual {
     val mapped = EditorActionMapper.mapEnterKey(imeOptions)
     if (mapped.behavior == EnterBehavior.INSERT_NEWLINE) {
-        return EnterVisual(PhosphorGlyph.KEY_RETURN, R.string.kb_enter)
+        return EnterVisual(PhosphorGlyph.KEY_RETURN, tr("Enter"))
     }
     return when (mapped.editorActionId) {
-        EditorInfo.IME_ACTION_GO -> EnterVisual(PhosphorGlyph.ARROW_RIGHT, R.string.kb_action_go)
+        EditorInfo.IME_ACTION_GO -> EnterVisual(PhosphorGlyph.ARROW_RIGHT, tr("Go"))
         EditorInfo.IME_ACTION_SEARCH ->
-            EnterVisual(PhosphorGlyph.MAGNIFYING_GLASS, R.string.kb_action_search)
+            EnterVisual(PhosphorGlyph.MAGNIFYING_GLASS, tr("Search"))
         EditorInfo.IME_ACTION_SEND ->
-            EnterVisual(PhosphorGlyph.PAPER_PLANE_RIGHT, R.string.kb_action_send)
-        EditorInfo.IME_ACTION_NEXT -> EnterVisual(PhosphorGlyph.ARROW_RIGHT, R.string.kb_action_next)
-        EditorInfo.IME_ACTION_DONE -> EnterVisual(PhosphorGlyph.CHECK, R.string.kb_action_done)
+            EnterVisual(PhosphorGlyph.PAPER_PLANE_RIGHT, tr("Send"))
+        EditorInfo.IME_ACTION_NEXT -> EnterVisual(PhosphorGlyph.ARROW_RIGHT, tr("Next"))
+        EditorInfo.IME_ACTION_DONE -> EnterVisual(PhosphorGlyph.CHECK, tr("Done"))
         EditorInfo.IME_ACTION_PREVIOUS ->
-            EnterVisual(PhosphorGlyph.ARROW_LEFT, R.string.kb_action_previous)
-        else -> EnterVisual(PhosphorGlyph.KEY_RETURN, R.string.kb_enter)
+            EnterVisual(PhosphorGlyph.ARROW_LEFT, tr("Previous"))
+        else -> EnterVisual(PhosphorGlyph.KEY_RETURN, tr("Enter"))
     }
 }
 

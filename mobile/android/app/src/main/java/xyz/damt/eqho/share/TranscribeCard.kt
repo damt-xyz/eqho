@@ -1,5 +1,6 @@
 package xyz.damt.eqho.share
 
+import xyz.damt.eqho.i18n.tr
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -79,12 +80,12 @@ internal class VoiceNotePicker(
 )
 
 internal fun cardTitle(state: TranscribeCardState): String = when {
-    state.blocked == CardBlock.NO_MODEL -> "Finish setup first"
-    state.blocked == CardBlock.QUOTA -> "Free minutes used up"
+    state.blocked == CardBlock.NO_MODEL -> tr("Finish setup first")
+    state.blocked == CardBlock.QUOTA -> tr("Free minutes used up")
     state.working && state.notes.size > 1 ->
-        "Transcribing ${state.notes.count { it.done } + 1} of ${state.notes.size}"
-    state.working -> "Transcribing"
-    else -> "Transcript"
+        tr("Transcribing {0} of {1}", state.notes.count { it.done } + 1, state.notes.size)
+    state.working -> tr("Transcribing")
+    else -> tr("Transcript")
 }
 
 /** Length and language, once Eqho knows them: "0:32 · Croatian". */
@@ -183,8 +184,8 @@ private fun CardContent(
         state.blocked?.let { block ->
             Text(
                 text = when (block) {
-                    CardBlock.NO_MODEL -> "Eqho needs a speech model before it can read voice notes."
-                    CardBlock.QUOTA -> "Unlock Eqho once, or wait until your free minutes come back."
+                    CardBlock.NO_MODEL -> tr("Eqho needs a speech model before it can read voice notes.")
+                    CardBlock.QUOTA -> tr("Unlock Eqho once, or wait until your free minutes come back.")
                 },
                 color = colors.textMuted,
                 fontSize = 14.sp,
@@ -192,7 +193,7 @@ private fun CardContent(
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
             )
             EqhoPrimaryButton(
-                text = if (block == CardBlock.NO_MODEL) "Open Eqho" else "See options",
+                text = if (block == CardBlock.NO_MODEL) tr("Open Eqho") else tr("See options"),
                 onClick = { onOpenApp(block) },
                 modifier = Modifier.padding(horizontal = 20.dp).fillMaxWidth()
             )
@@ -215,7 +216,7 @@ private fun CardHeader(title: String, caption: String?, onBack: (() -> Unit)?, o
         verticalAlignment = Alignment.CenterVertically
     ) {
         if (onBack != null) {
-            HeaderCircleButton(contentDescription = "Back to voice notes", onClick = onBack) {
+            HeaderCircleButton(contentDescription = tr("Back to voice notes"), onClick = onBack) {
                 EqhoChevronIcon(tint = colors.textMuted, direction = ChevronDirection.LEFT, size = 18.dp)
             }
         }
@@ -232,7 +233,7 @@ private fun CardHeader(title: String, caption: String?, onBack: (() -> Unit)?, o
             )
             caption?.let { CardCaption(it) }
         }
-        HeaderCircleButton(contentDescription = "Close", onClick = onClose) {
+        HeaderCircleButton(contentDescription = tr("Close"), onClick = onClose) {
             EqhoCloseIcon(tint = colors.textMuted)
         }
     }
@@ -242,11 +243,11 @@ private fun CardHeader(title: String, caption: String?, onBack: (() -> Unit)?, o
 private fun VoiceNoteList(rows: List<VoiceNoteRow>?, onOpen: (VoiceNoteRow) -> Unit, onClose: () -> Unit) {
     val colors = LocalEqhoColors.current
     Column(modifier = Modifier.animateContentSize().padding(bottom = 10.dp)) {
-        CardHeader(title = "Which voice note?", caption = "Newest from WhatsApp", onBack = null, onClose = onClose)
+        CardHeader(title = tr("Which voice note?"), caption = tr("Newest from WhatsApp"), onBack = null, onClose = onClose)
         if (rows == null) return@Column
         if (rows.isEmpty()) {
             Text(
-                text = "Eqho found no voice notes.",
+                text = tr("Eqho found no voice notes."),
                 color = colors.textMuted,
                 fontSize = 14.sp,
                 modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
@@ -343,12 +344,12 @@ private fun CardActions(text: String) {
         horizontalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         EqhoSecondaryButton(
-            text = "Share",
+            text = tr("Share"),
             onClick = { shareTranscript(context, text) },
             modifier = Modifier.weight(1f)
         )
         EqhoPrimaryButton(
-            text = if (copied) "Copied" else "Copy",
+            text = if (copied) tr("Copied") else tr("Copy"),
             onClick = {
                 EqhoHaptics.perform(context, haptics, EqhoHaptics.Pattern.CONFIRM)
                 val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager

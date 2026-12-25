@@ -1,5 +1,9 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.trIn
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
@@ -193,13 +197,13 @@ fun modelLanguageCountLabel(modelKey: String): String {
     if (SherpaOnnxCatalog.isSherpaModelKey(key)) {
         return when (key) {
             SherpaOnnxCatalog.PARAKEET_TDT_V3 ->
-                "${SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.size} languages"
-            else -> "English only"
+                trCount(SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.size, "{0} language", "{0} languages")
+            else -> tr("English only")
         }
     }
     return when (key) {
-        "small-q5" -> "${EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size} languages"
-        else -> "Multilingual"
+        "small-q5" -> trCount(EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size, "{0} language", "{0} languages")
+        else -> tr("Multilingual")
     }
 }
 
@@ -222,8 +226,8 @@ fun modelCompactLanguageLabel(modelKey: String): String {
 }
 
 fun modelShortPerformanceCopy(modelKey: String): String = when (modelKey.trim().lowercase(Locale.ROOT)) {
-    "small-q5" -> "Fast · Great everyday accuracy"
-    else -> "Offline speech model"
+    "small-q5" -> tr("Fast · Great everyday accuracy")
+    else -> tr("Offline speech model")
 }
 
 /**
@@ -574,6 +578,7 @@ fun filterLanguagesForPicker(
     return eligiblePool.filter { lang ->
         lang.code.lowercase(Locale.ROOT).contains(q) ||
             lang.name.lowercase(Locale.ROOT).contains(q) ||
+                languageName(lang.code, lang.name).lowercase(Locale.ROOT).contains(q) ||
             lang.tier.lowercase(Locale.ROOT).contains(q)
     }
 }
@@ -602,14 +607,14 @@ fun evaluateModelLanguageSuitability(
 
     // 1. English-only model paired with a non-English language
     if (model.englishOnly && !isEnglish) {
-        val way = if (sherpaBuild) languageModelName else "Light"
+        val way = if (sherpaBuild) languageModelName else trIn("quality", "Light")
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
-            title = "English-only model active",
+            title = tr("English-only model active"),
             body = if (way != null) {
-                "This quality only transcribes English. Switch to $way for ${language.name}."
+                tr("This quality only transcribes English. Switch to {0} for {1}.", way, languageName(language.code, language.name))
             } else {
-                "This quality only transcribes English."
+                tr("This quality only transcribes English.")
             },
             suggestSwitchModel = way != null
         )
@@ -617,14 +622,14 @@ fun evaluateModelLanguageSuitability(
 
     // 2. Legacy pruned tiny/base multilingual models still cached on upgrading phones
     if (modelKey == "tiny-q5" || modelKey == "base-q5") {
-        val way = if (sherpaBuild) languageModelName else "Light"
+        val way = if (sherpaBuild) languageModelName else trIn("quality", "Light")
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
-            title = "Legacy model active",
+            title = tr("Legacy model active"),
             body = if (way != null) {
-                "This quality was retired after accuracy testing. Switch to $way for clean results."
+                tr("This quality was retired after accuracy testing. Switch to {0} for clean results.", way)
             } else {
-                "This quality was retired after accuracy testing."
+                tr("This quality was retired after accuracy testing.")
             },
             suggestSwitchModel = way != null
         )
@@ -634,22 +639,22 @@ fun evaluateModelLanguageSuitability(
     if (modelKey == "small-q5" && code in EqhoVerifiedCatalog.SMALL_Q5_WARN_CODES) {
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
-            title = "Choose quality for ${language.name}",
-            body = "Choose the recommended quality in Language for cleaner ${language.name} dictation.",
+            title = tr("Choose quality for {0}", languageName(language.code, language.name)),
+            body = tr("Choose the recommended quality in Language for cleaner {0} dictation.", languageName(language.code, language.name)),
             suggestSwitchModel = true
         )
     }
 
     // 4. Parakeet v3 active with a language outside its 16 languages
     if (modelKey == SherpaOnnxCatalog.PARAKEET_TDT_V3 && code !in SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES) {
-        val way = if (sherpaBuild) languageModelName else "Light"
+        val way = if (sherpaBuild) languageModelName else trIn("quality", "Light")
         return ModelLanguageWarning(
             severity = EqhoSeverity.WARNING,
-            title = "Language not supported by this model",
+            title = tr("Language not supported by this model"),
             body = if (way != null) {
-                "This quality only transcribes its supported languages. Switch to $way for ${language.name}."
+                tr("This quality only transcribes its supported languages. Switch to {0} for {1}.", way, languageName(language.code, language.name))
             } else {
-                "This quality only transcribes its supported languages."
+                tr("This quality only transcribes its supported languages.")
             },
             suggestSwitchModel = way != null
         )
@@ -672,7 +677,7 @@ fun onboardingSuitabilityNote(
     val betterName = qualityOptionsForLanguage(language.code.trim().lowercase(Locale.ROOT), 0L, availableModelKeys)
         .firstOrNull()?.let { qualityForModel(it.modelKey) }
         ?: return null
-    return "$betterName gives cleaner results for ${language.name}."
+    return tr("{0} gives cleaner results for {1}.", betterName, languageName(language.code, language.name))
 }
 
 /**

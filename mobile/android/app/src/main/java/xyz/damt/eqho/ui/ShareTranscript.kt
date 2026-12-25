@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.content.Intent
 import android.widget.Toast
@@ -16,6 +17,6 @@ internal fun shareTranscript(context: Context, text: String) {
         context.startActivity(Intent.createChooser(transcriptShareIntent(text), null))
     }.onFailure {
         // Android limits how much text one app can hand to another.
-        Toast.makeText(context, "Could not share this text. Try Copy.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, tr("Could not share this text. Try Copy."), Toast.LENGTH_SHORT).show()
     }
 }
