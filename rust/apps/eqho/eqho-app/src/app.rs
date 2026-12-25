@@ -21,7 +21,7 @@ use eqho_core::docx::{
 use eqho_core::history::{TranscriptEntry, TranscriptHistory};
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
 use eqho_core::modelstore::{
-    MODELS, is_onnx_speech_model, is_speech_model_cached, remove_speech_model_files,
+    MODELS, ModelEngine, is_speech_model_cached, model_engine, remove_speech_model_files,
 };
 use eqho_core::settings::{
     CrashReportsConsent, ExportTarget, MAX_EXPORT_TARGETS, Settings, is_english_only_model,
@@ -1375,13 +1375,8 @@ impl AppController {
             (s.engine_backend.clone(), s.model_size.clone())
         };
         let threads = eqho_core::modelpick::optimal_cpu_inference_threads();
-        let (engine_label, driver) = if is_onnx_speech_model(&model_size) {
-            (
-                "sherpa-onnx 2.0.5-dev (ONNX CPU)".to_owned(),
-                format!("ONNX CPU ({threads} threads)"),
-            )
-        } else {
-            (
+        let (engine_label, driver) = match model_engine(&model_size) {
+            ModelEngine::WhisperCpp => (
                 "whisper.cpp 1.9.6".to_owned(),
                 format_active_driver_display(
                     &backend,
@@ -1389,7 +1384,12 @@ impl AppController {
                     self.gpu_name.as_deref(),
                     threads,
                 ),
-            )
+            ),
+            ModelEngine::TinyAsr => ("TinyASR (CPU)".to_owned(), format!("CPU ({threads} threads)")),
+            _ => (
+                "sherpa-onnx 2.0.5-dev (ONNX CPU)".to_owned(),
+                format!("ONNX CPU ({threads} threads)"),
+            ),
         };
         dash.set_active_engine_display(engine_label.into());
         dash.set_active_driver_display(driver.into());

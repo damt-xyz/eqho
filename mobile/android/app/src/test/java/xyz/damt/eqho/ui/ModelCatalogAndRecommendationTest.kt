@@ -328,7 +328,7 @@ class ModelCatalogAndRecommendationTest {
         // Korean has its pack, and European Turbo does not know Korean.
         val koWarning = evaluateModelLanguageSuitability(korean, models.getValue("parakeet-tdt-v3"), catalogKeys)!!
         assertFalse(koWarning.body.contains("Global Mini"))
-        assertTrue(koWarning.body.contains("Light"))
+        assertTrue(koWarning.body.contains("High quality"))
         assertTrue(koWarning.suggestSwitchModel)
         // A pack warns for a language outside of it, and is quiet for its own.
         val koreanPack = models.getValue(packFor("ko"))

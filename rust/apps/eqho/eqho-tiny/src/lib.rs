@@ -41,7 +41,7 @@ pub enum TinyError {
     TooBig(String),
     #[error("the language pack could not be opened: {0}")]
     Load(String),
-    #[error("{0}")]
+    #[error("this language pack does not know \"{0}\"")]
     Language(String),
 }
 
@@ -141,8 +141,8 @@ impl TinyEngine {
         on_piece: &mut dyn FnMut(&TinySegment) -> bool,
     ) -> Result<Vec<TinySegment>, TinyError> {
         let code = self.model_language(language);
-        let mut run =
-            tinyasr::Transcription::new(&self.models, code, beam).map_err(TinyError::Language)?;
+        let mut run = tinyasr::Transcription::new(&self.models, code, beam)
+            .map_err(|_| TinyError::Language(language.to_owned()))?;
         if !own_words.is_empty() {
             run.set_context_phrases(own_words, tinyasr::DEFAULT_CONTEXT_SCORE);
         }

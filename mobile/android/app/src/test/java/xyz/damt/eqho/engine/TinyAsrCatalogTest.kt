@@ -77,7 +77,11 @@ class TinyAsrCatalogTest {
     fun asianLanguagesAndSmallPhonesGetSpeech() {
         val engine = FallbackEqhoEngine()
         for (code in listOf("zh", "ja", "ko", "vi", "id")) {
-            assertTrue(code, qualityOptionsForLanguage(code, 0L, allKeys).single().modelKey in packKeys)
+            val option = qualityOptionsForLanguage(code, 0L, allKeys).single()
+            assertTrue(code, option.modelKey in packKeys)
+            // The desktop app has something better for Chinese and Japanese, so it is Light there and here.
+            val quality = if (code == "zh" || code == "ja") DictationQuality.STANDARD else DictationQuality.HIGH
+            assertEquals(code, quality, option.quality)
         }
         val onSmallPhone = filterLanguagesForPicker(engine.listLanguages(), "", 2_800L, allKeys).map { it.code }
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, onSmallPhone)

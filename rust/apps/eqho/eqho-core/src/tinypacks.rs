@@ -222,8 +222,31 @@ pub const TINY_PACKS: &[TinyPack] = &[
 
 /// The pack whose Eqho key is `key`.
 #[must_use]
-pub fn tiny_pack(key: &str) -> Option<&'static TinyPack> {
-    TINY_PACKS.iter().find(|p| p.key == key)
+pub const fn tiny_pack(key: &str) -> Option<&'static TinyPack> {
+    let mut i = 0;
+    while i < TINY_PACKS.len() {
+        if same_text(TINY_PACKS[i].key, key) {
+            return Some(&TINY_PACKS[i]);
+        }
+        i += 1;
+    }
+    None
+}
+
+/// `a == b`, also while the program is being built.
+const fn same_text(a: &str, b: &str) -> bool {
+    let (a, b) = (a.as_bytes(), b.as_bytes());
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut i = 0;
+    while i < a.len() {
+        if a[i] != b[i] {
+            return false;
+        }
+        i += 1;
+    }
+    true
 }
 
 /// The pack that can write `lang`. English is in two packs; the one with Spanish, Italian and
@@ -234,6 +257,17 @@ pub fn tiny_pack_for_language(lang: &str) -> Option<&'static TinyPack> {
     TINY_PACKS
         .iter()
         .find(|p| p.languages.iter().any(|l| l.eq_ignore_ascii_case(code)))
+}
+
+/// `true` when `key` is a language pack that cannot write `lang`: this happens after a switch to a
+/// language whose own model is not downloaded yet.
+#[must_use]
+pub fn is_wrong_pack(key: &str, lang: &str) -> bool {
+    tiny_pack(key).is_some_and(|p| {
+        !p.languages
+            .iter()
+            .any(|l| l.eq_ignore_ascii_case(lang.trim()))
+    })
 }
 
 #[cfg(test)]
@@ -281,6 +315,9 @@ mod tests {
         }
         assert_eq!(tiny_pack_for_language("xx"), None);
         assert_eq!(tiny_pack("small-q5"), None);
+        assert!(is_wrong_pack("tinyasr-pl-cs-sk", "hr"));
+        assert!(!is_wrong_pack("tinyasr-pl-cs-sk", "cs"));
+        assert!(!is_wrong_pack("small-q5", "hr"));
     }
 
     /// Every language Eqho offers has a pack.

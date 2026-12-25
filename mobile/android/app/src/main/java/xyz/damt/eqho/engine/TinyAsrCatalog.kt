@@ -9,8 +9,9 @@ data class TinyPack(
     val modelBytes: Long,
     val sha256: String,
     /**
-     * True when it makes fewer mistakes than European Turbo, in quiet and in noise, in every language
-     * of [languages]. Then it is their only and best quality. Otherwise it is the Light one.
+     * True when nothing Eqho could offer makes fewer mistakes in the [languages]: not European Turbo, in
+     * quiet and in noise, and in Korean, Vietnamese and Indonesian not the big models of the desktop app.
+     * Then it is their only and best quality. Otherwise it is the Light one.
      */
     val mostAccurate: Boolean = false
 ) {
@@ -75,7 +76,8 @@ object TinyAsrCatalog {
             name = "id-ms",
             languages = listOf("id"),
             modelBytes = 31_307_736L,
-            sha256 = "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac"
+            sha256 = "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac",
+            mostAccurate = true
         ),
         TinyPack(
             name = "ja",
@@ -87,7 +89,8 @@ object TinyAsrCatalog {
             name = "ko",
             languages = listOf("ko"),
             modelBytes = 37_771_646L,
-            sha256 = "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0"
+            sha256 = "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0",
+            mostAccurate = true
         ),
         TinyPack(
             name = "nl-sv-no-da-is-af",
@@ -113,7 +116,8 @@ object TinyAsrCatalog {
             name = "vi",
             languages = listOf("vi"),
             modelBytes = 36_794_068L,
-            sha256 = "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe"
+            sha256 = "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe",
+            mostAccurate = true
         ),
         TinyPack(
             name = "zh",

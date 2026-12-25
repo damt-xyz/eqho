@@ -25,6 +25,7 @@ use eqho_core::settings::{
 use eqho_core::textproc::{
     apply_replacements, clean_text, is_delete_command, match_command, smart_join,
 };
+use eqho_core::tinypacks::is_wrong_pack;
 use eqho_core::vad::{
     AdaptiveVoiceEnvelope, BlockAssembler, FINE_CHUNK_SAMPLES, NEAR_SILENCE_FACTOR,
     PARTIAL_MAX_INFER_S, PhraseSegmenter, SAMPLE_RATE, Segment, VadEvent, filter_segments,
@@ -353,6 +354,11 @@ impl DictationCoordinator {
             settings.model_size = mk.to_owned();
         }
 
+        let wanted_lang = language_override.unwrap_or(&settings.language);
+        if is_wrong_pack(&settings.model_size, wanted_lang) {
+            return Err(language_not_ready_text(wanted_lang));
+        }
+
         on_progress("Loading speech model…");
         self.inner.ensure_model_loaded(&settings)?;
 
@@ -667,6 +673,11 @@ impl CoordinatorInner {
         let _guard = lock_unpoisoned(&self.session_lock);
 
         let settings = lock_unpoisoned(&self.settings).clone();
+        // Say it before anyone speaks, not after the words are lost.
+        if is_wrong_pack(&settings.model_size, &settings.language) {
+            self.ui.notify(&language_not_ready_text(&settings.language));
+            return;
+        }
         let use_gpu = has_discrete_gpu(self.platform.as_ref(), &settings.engine_backend);
 
         let model_ready = match self.speech.try_lock() {
@@ -1131,6 +1142,7 @@ impl CoordinatorInner {
                             || i.device == "gpu"
                             || i.device == "vulkan"
                             || i.backend == "sherpa-onnx"
+                            || i.backend == "tinyasr"
                     });
                     let last = lock_unpoisoned(&self.state).last_infer_s;
                     let ok = last.map_or(fast_backend, |s| s <= PARTIAL_MAX_INFER_S);
@@ -2305,6 +2317,12 @@ fn default_threads() -> u32 {
     eqho_core::modelpick::optimal_cpu_inference_threads()
 }
 
+/// The chosen language has no model on this PC yet.
+fn language_not_ready_text(lang: &str) -> String {
+    let name = supported_language_name(lang).unwrap_or("This language");
+    format!("{name} is not ready yet. Download it in Eqho -> Language.")
+}
+
 fn format_transcribe_error(err: &ModelHostError) -> String {
     match err {
         ModelHostError::LowMemory(_) => LOW_MEMORY_LOAD_TEXT.to_owned(),
@@ -3356,6 +3374,34 @@ mod tests {
 
         let persisted = Settings::load_from_path(&settings_path);
         assert_eq!(persisted.slow_hint_shown_for, "large-v3-turbo");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_language_without_its_model_says_so_before_recording() {
+        let dir = temp_dir("wrong_pack");
+        let ui = Arc::new(RecordingUi::new());
+        let coord = DictationCoordinator::new(
+            Settings {
+                model_size: "tinyasr-pl-cs-sk".to_owned(),
+                language: "hr".to_owned(),
+                ..Settings::default()
+            },
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            Arc::new(FakePlatform::new(WindowHandle(42))),
+            Box::new(FakeSpeech::with_responses(vec![])),
+            Arc::clone(&ui) as Arc<dyn UiEventSink>,
+        );
+        coord.activate();
+        assert!(!coord.is_running());
+        let want = "Croatian is not ready yet. Download it in Eqho -> Language.";
+        assert_eq!(*ui.notifications.lock().unwrap(), [want]);
+        let file = coord.transcribe_samples(&[0.1; 16_000], None, None, Some("hr"), None, |_| {});
+        assert_eq!(file.unwrap_err(), want);
+        // The pack's own languages work, whatever the dictation language is.
+        let file = coord.transcribe_samples(&[0.1; 16_000], None, None, Some("cs"), None, |_| {});
+        assert_ne!(file.unwrap_err(), want);
         let _ = fs::remove_dir_all(&dir);
     }
 
