@@ -7,6 +7,7 @@ pub mod error;
 mod ggml_devices;
 pub mod protocol;
 pub mod sherpa_ffi;
+mod tiny;
 pub mod whisper_ffi;
 pub mod worker;
 

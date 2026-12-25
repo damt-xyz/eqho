@@ -3,6 +3,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::tinypacks::tiny_pack;
+
 pub const LOW_MEMORY_LOAD_TEXT: &str = "Not enough free memory to load the speech model. Close some programs, or pick a smaller option in Eqho -> Language.";
 
 const MEMORY_ERROR_MARKERS: [&str; 5] = [
@@ -30,6 +32,8 @@ pub enum ModelEngine {
     SherpaNemoCtc,
     /// Multi-file k2-fsa Zipformer transducer ONNX model (`sherpa-onnx`, `feature_dim=80`).
     SherpaZipformer,
+    /// TinyASR language pack (`crate::tinypacks`), pure Rust on the CPU via the crate `eqho-tiny`.
+    TinyAsr,
 }
 
 /// One downloadable file inside a multi-file ONNX speech model directory.
@@ -760,7 +764,57 @@ pub const MODELS: &[ModelInfo] = &[
         english_only: false,
         quantized: true,
     },
+    tiny_model("tinyasr-ar", "TinyASR language pack: Arabic"),
+    tiny_model(
+        "tinyasr-bg-sr-hr-bs-sl-mk",
+        "TinyASR language pack: Bulgarian, Serbian, Croatian, Bosnian, Slovenian, Macedonian",
+    ),
+    tiny_model("tinyasr-el", "TinyASR language pack: Greek"),
+    tiny_model(
+        "tinyasr-en-es-it-pt",
+        "TinyASR language pack: English, Spanish, Italian, Portuguese",
+    ),
+    tiny_model("tinyasr-en-ru-uk", "TinyASR language pack: English, Russian, Ukrainian"),
+    tiny_model("tinyasr-fr-de", "TinyASR language pack: French, German"),
+    tiny_model("tinyasr-hi-mr-ur", "TinyASR language pack: Hindi, Marathi, Urdu"),
+    tiny_model("tinyasr-hu-fi-et", "TinyASR language pack: Hungarian, Finnish, Estonian"),
+    tiny_model("tinyasr-id-ms", "TinyASR language pack: Indonesian, Malay"),
+    tiny_model("tinyasr-ja", "TinyASR language pack: Japanese"),
+    tiny_model("tinyasr-ko", "TinyASR language pack: Korean"),
+    tiny_model(
+        "tinyasr-nl-sv-no-da-is-af",
+        "TinyASR language pack: Dutch, Swedish, Norwegian, Danish, Icelandic, Afrikaans",
+    ),
+    tiny_model("tinyasr-pl-cs-sk", "TinyASR language pack: Polish, Czech, Slovak"),
+    tiny_model("tinyasr-ro-sq", "TinyASR language pack: Romanian, Albanian"),
+    tiny_model("tinyasr-tr-az", "TinyASR language pack: Turkish, Azerbaijani"),
+    tiny_model("tinyasr-vi", "TinyASR language pack: Vietnamese"),
+    tiny_model("tinyasr-zh", "TinyASR language pack: Mandarin"),
 ];
+
+/// Catalog entry of a language pack. The build stops when `key` is not in [`crate::tinypacks`].
+const fn tiny_model(key: &'static str, label: &'static str) -> ModelInfo {
+    let Some(pack) = tiny_pack(key) else {
+        panic!("unknown language pack");
+    };
+    ModelInfo {
+        key: pack.key,
+        label,
+        size_mb: pack.download_bytes.div_ceil(1024 * 1024),
+        engine: ModelEngine::TinyAsr,
+        ggml_name: "",
+        ggml_filename: "",
+        download_url: pack.files[0].download_url,
+        fallback_url: pack.files[0].fallback_url,
+        sha256: pack.files[0].sha256,
+        browse_repo_url: "https://github.com/dkaraush/tinyasr",
+        source_name: "TinyASR",
+        license: "GPL-3.0-or-later",
+        onnx_files: pack.files,
+        english_only: false,
+        quantized: true,
+    }
+}
 
 pub const MODEL_SIZES_MB: [(&str, u64); 19] = [
     ("medium.en", 1462),
@@ -814,7 +868,8 @@ pub fn model_engine(model_key: &str) -> ModelEngine {
         .unwrap_or(ModelEngine::WhisperCpp)
 }
 
-/// Returns `true` when `model_key` runs on `sherpa-onnx`.
+/// Returns `true` when `model_key` is a folder with several files (`sherpa-onnx` and TinyASR), and
+/// not one Whisper file.
 #[must_use]
 pub fn is_onnx_speech_model(model_key: &str) -> bool {
     !matches!(model_engine(model_key), ModelEngine::WhisperCpp)
@@ -933,8 +988,9 @@ mod tests {
 
     #[test]
     fn model_table_and_paths() {
-        assert_eq!(MODELS.len(), 19);
         assert_eq!(MODEL_SIZES_MB.len(), 19);
+        let packs = MODELS.iter().filter(|m| m.engine == ModelEngine::TinyAsr);
+        assert_eq!(MODELS.len(), 19 + packs.count());
         for (k, sz) in MODEL_SIZES_MB {
             assert_eq!(model_info(k).unwrap().size_mb, sz);
         }
@@ -1016,6 +1072,20 @@ mod tests {
         }
         assert_eq!(normalize_speech_model_key("distil-large-v3"), "large-v3-turbo");
         assert_eq!(normalize_speech_model_key("tiny"), "small-q5");
+    }
+
+    /// The catalog has the packs for Eqho's languages, each with the list's own files and size.
+    #[test]
+    fn language_packs_are_models_like_the_others() {
+        for lang in crate::settings::LANGUAGE_TIERS {
+            let pack = crate::tinypacks::tiny_pack_for_language(lang.code).unwrap();
+            let model = model_info(pack.key).unwrap();
+            assert_eq!(model.engine, ModelEngine::TinyAsr);
+            assert_eq!(model.onnx_files, pack.files);
+            assert!(model.label.contains(lang.name), "{} in {}", lang.name, model.label);
+            assert!((31..=42).contains(&model.size_mb), "{}: {}", model.key, model.size_mb);
+            assert_eq!(normalize_speech_model_key(pack.key), pack.key);
+        }
     }
 
     #[test]

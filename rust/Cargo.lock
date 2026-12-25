@@ -1282,6 +1282,7 @@ name = "eqho-host"
 version = "0.10.0"
 dependencies = [
  "eqho-core",
+ "eqho-tiny",
  "libloading",
  "serde",
  "serde_json",

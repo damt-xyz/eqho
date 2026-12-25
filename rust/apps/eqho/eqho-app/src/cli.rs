@@ -22,6 +22,8 @@ pub enum CliCommand {
         dll_dir: Option<PathBuf>,
         model_dir: Option<PathBuf>,
         gpu: Option<bool>,
+        /// Language of the recording (default: English).
+        lang: Option<String>,
     },
     /// Run `<cycles>` rapid overlay/UI soak iterations and print JSON memory summary.
     Soak {
@@ -80,6 +82,7 @@ OPTIONS:
       --model <key>         Model key for --e2e-wav (default: large-v3-turbo-q5)
       --model-dir <dir>     Model cache directory override for --e2e-wav
       --gpu <true|false>    Force GPU on/off for --e2e-wav
+      --lang <code>         Language of the recording for --e2e-wav (default: en)
     --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations
     --toggle                Toggle dictation in a running Eqho instance
     --model-host            Internal: run out-of-process whisper.cpp worker loop
@@ -105,6 +108,7 @@ OPTIONS:
       --model <key>         Model key for --e2e-wav (default: large-v3-turbo-q5)
       --model-dir <dir>     Model cache directory override for --e2e-wav
       --gpu <true|false>    Force GPU on/off for --e2e-wav
+      --lang <code>         Language of the recording for --e2e-wav (default: en)
     --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations
     --toggle                Toggle dictation in a running Eqho instance (Wayland shortcut helper)
     --model-host            Internal: run out-of-process whisper.cpp worker loop
@@ -148,6 +152,7 @@ where
     let mut model: Option<String> = None;
     let mut model_dir: Option<PathBuf> = None;
     let mut gpu: Option<bool> = None;
+    let mut lang: Option<String> = None;
     let mut files: Vec<PathBuf> = Vec::new();
 
     let mut i = 0;
@@ -235,6 +240,13 @@ where
                     .ok_or_else(|| "--model-dir requires a directory path".to_owned())?;
                 model_dir = Some(PathBuf::from(val));
             }
+            "--lang" => {
+                i += 1;
+                let val = raw
+                    .get(i)
+                    .ok_or_else(|| "--lang requires a language code".to_owned())?;
+                lang = Some(val.clone());
+            }
             "--gpu" => {
                 i += 1;
                 let val = raw
@@ -314,6 +326,7 @@ where
             dll_dir,
             model_dir,
             gpu,
+            lang,
         });
     }
     if let Some(cycles) = soak_cycles {
@@ -416,6 +429,8 @@ mod tests {
             "models",
             "--gpu",
             "false",
+            "--lang",
+            "mk",
         ])
         .unwrap();
         assert_eq!(
@@ -426,6 +441,7 @@ mod tests {
                 dll_dir: Some(PathBuf::from("dlls")),
                 model_dir: Some(PathBuf::from("models")),
                 gpu: Some(false),
+                lang: Some("mk".to_owned()),
             }
         );
     }

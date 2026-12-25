@@ -64,9 +64,10 @@ fn main() -> ExitCode {
             dll_dir,
             model_dir,
             gpu,
+            lang,
         }) => {
             attach_parent_console();
-            run_e2e_wav_cli(wav_path, model, dll_dir, model_dir, gpu)
+            run_e2e_wav_cli(wav_path, model, dll_dir, model_dir, gpu, lang.as_deref())
         }
         Ok(CliCommand::Soak { cycles, dll_dir }) => {
             attach_parent_console();

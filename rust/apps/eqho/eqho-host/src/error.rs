@@ -48,6 +48,9 @@ pub enum HostError {
     #[error("whisper_full failed with error code {0}")]
     InferenceFailed(i32),
 
+    #[error("could not write down the recording: {0}")]
+    TranscribeFailed(String),
+
     #[error("invalid HTTPS URL: {0}")]
     InvalidUrl(String),
 

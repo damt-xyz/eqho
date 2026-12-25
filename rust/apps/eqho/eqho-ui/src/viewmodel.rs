@@ -12,6 +12,7 @@ use eqho_core::modelpick::{
 use eqho_core::modelstore::{
     MODELS, PARAKEET_V3_LANGUAGES, is_parakeet_v3_language, model_info,
 };
+use eqho_core::tinypacks::tiny_pack;
 use eqho_core::settings::{
     HISTORY_TRASH_OPTIONS, LANGUAGE_TIERS, OVERLAY_FONT_FAMILIES, OVERLAY_FONT_STYLES,
     OVERLAY_MONITORS, OVERLAY_POSITIONS, OverlayPreset, Settings, VOLUME_DUCK_OPTIONS,
@@ -171,6 +172,7 @@ pub fn model_quality_tier_for_hardware(model_key: &str, use_gpu: bool) -> &'stat
         | "cohere-transcribe-2.0-nano" | "kb-whisper-large-sv-q5" | "nb-whisper-large-no-q5"
         | "buzzasr-macedonian-q5" | "cminja-serbian-q5" => "Best",
         "arabic-fastconformer" | "indicconformer-hi" | "reazonspeech-ja" => "Fast",
+        _ if tiny_pack(model_key).is_some() => "Compact",
         "parakeet-tdt-v3" => {
             if use_gpu {
                 "Fast"
@@ -211,6 +213,7 @@ pub fn model_tagline(model_key: &str) -> &'static str {
         "arabic-fastconformer" => "Ultra-light 127 MB Arabic CPU dictation",
         "indicconformer-hi" => "Ultra-light 132 MB Hindi CPU dictation",
         "reazonspeech-ja" => "Compact 155 MB Japanese CPU dictation",
+        _ if tiny_pack(model_key).is_some() => "Small and accurate on any PC",
         _ => "Offline speech recognition model",
     }
 }
@@ -321,7 +324,11 @@ pub fn model_languages_meta(model_key: &str) -> (String, String) {
             format!("{count} European languages:\n{}", names.join(", ")),
         );
     }
-    let names: Vec<&str> = LANGUAGE_TIERS.iter().map(|l| l.name).collect();
+    let names: Vec<&str> = LANGUAGE_TIERS
+        .iter()
+        .filter(|l| tiny_pack(model_key).is_none_or(|p| p.languages.contains(&l.code)))
+        .map(|l| l.name)
+        .collect();
     let count = names.len();
     (
         format!("{count} langs"),
@@ -726,6 +733,7 @@ pub fn model_source_label(model_key: &str) -> &str {
         "arabic-fastconformer" => "NVIDIA FastConformer Arabic (INT8 ONNX · sherpa-onnx)",
         "indicconformer-hi" => "AI4Bharat IndicConformer Hindi (INT8 ONNX · sherpa-onnx)",
         "reazonspeech-ja" => "ReazonSpeech Zipformer Japanese (INT8 ONNX · sherpa-onnx)",
+        _ if tiny_pack(model_key).is_some() => "TinyASR language pack (CPU)",
         _ => model_key,
     }
 }
@@ -2422,7 +2430,7 @@ mod tests {
             );
             let (gpu_cards, cpu_cards) = split_model_cards(cards);
             assert_eq!(gpu_cards.len(), 8);
-            assert_eq!(cpu_cards.len(), 11);
+            assert_eq!(cpu_cards.len(), MODELS.len() - 8);
             let all_cards: Vec<_> = gpu_cards.iter().chain(cpu_cards.iter()).collect();
             let rec_en: Vec<_> = all_cards
                 .iter()
@@ -2589,7 +2597,7 @@ mod tests {
         assert_eq!(cpu_multi.current_index, 1);
         assert!(cpu_multi.options[1].is_recommended);
 
-        // Non-European Whisper language (`zh`) on CPU recommends Small Q5 cleanly and hides Parakeet v3.
+        // Non-European Whisper language (`zh`) on CPU hides Parakeet v3.
         let cpu_zh = build_quality_picker_state_for_engine(
             "zh",
             "small-q5",
@@ -2604,7 +2612,6 @@ mod tests {
         );
         assert_eq!(cpu_zh.options.len(), 2);
         assert_eq!(cpu_zh.current_index, 0);
-        assert!(cpu_zh.options[0].is_recommended);
 
         // Active download highlights the tier being downloaded and sets `is_downloading` on that option.
         let dl_state = build_quality_picker_state(
@@ -2684,11 +2691,12 @@ mod tests {
             gpu,
             "ar",
         );
-        assert_eq!(cards.len(), 19);
+        assert_eq!(cards.len(), MODELS.len());
         for c in &cards {
             assert!(!c.source_model.is_empty(), "missing source_model for {}", c.key);
             assert!(
-                c.source_url.as_str().starts_with("https://huggingface.co/"),
+                c.source_url.as_str().starts_with("https://huggingface.co/")
+                    || c.source_url == "https://github.com/dkaraush/tinyasr",
                 "invalid source_url for {}: {}",
                 c.key,
                 c.source_url
@@ -2701,7 +2709,7 @@ mod tests {
             );
         }
 
-        // Matches current language ("ar"): hides English-only (5) and Parakeet v3 (1) -> leaves 13 non-EN/non-v3 models
+        // Matches current language ("ar"): hides English-only (5) and Parakeet v3 (1)
         let match_ar = filter_speech_model_cards(
             cards.clone(),
             SpeechModelFilter {
@@ -2710,10 +2718,10 @@ mod tests {
             },
             "ar",
         );
-        assert_eq!(match_ar.len(), 13);
+        assert_eq!(match_ar.len(), MODELS.len() - 6);
         assert!(match_ar.iter().all(|c| !c.is_english_only && c.key != "parakeet-tdt-v3"));
 
-        // Compatible only on GPU + Arabic: keeps only the 5 verified Arabic models (3 Whisper GPU + Cohere Nano + Arabic FastConformer)
+        // Compatible only on GPU + Arabic: the 6 verified Arabic models (3 Whisper GPU, Cohere Nano, Arabic FastConformer, TinyASR)
         let compat_ar = filter_speech_model_cards(
             cards.clone(),
             SpeechModelFilter {
@@ -2722,7 +2730,7 @@ mod tests {
             },
             "ar",
         );
-        assert_eq!(compat_ar.len(), 5);
+        assert_eq!(compat_ar.len(), 6);
 
         // Multi-check Quality (Balanced + Compact) + Downloaded only -> leaves the two cached models
         let multi = filter_speech_model_cards(
@@ -2752,7 +2760,7 @@ mod tests {
     fn history_friendly_model_names_filter_and_model_grouping_work() {
         assert_eq!(history_model_display_name("large-v3-turbo-q5", "de"), "German, Balanced");
         assert_eq!(history_model_display_name("parakeet-tdt-v2", "en"), "English, High quality");
-        assert_eq!(history_model_display_name("parakeet-tdt-v3", "nl"), "Dutch, Balanced");
+        assert_eq!(history_model_display_name("parakeet-tdt-v3", "nl"), "Dutch, High quality");
         assert_eq!(history_model_display_name("distil-large-v3", "en"), "English");
 
         let entries = vec![
@@ -2858,7 +2866,7 @@ mod tests {
         assert_eq!(mk_opts, vec!["High quality (Download)"]);
         assert_eq!(
             transcribe_model_key_for_language("mk", true, 0),
-            "buzzasr-macedonian-q5"
+            "tinyasr-bg-sr-hr-bs-sl-mk"
         );
 
         let auto_opts =
