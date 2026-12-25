@@ -543,10 +543,12 @@ fn global_send_now_wakes_sender_thread() {
     eqho_app::crash_sender::install(Arc::clone(&sender), handle);
     let start = Instant::now();
     assert_eq!(eqho_app::crash_sender::send_now(&[&report.report_id]), 1);
-    while server.count() < 1 && start.elapsed() < Duration::from_secs(3) {
+    // The server counts a report before the sender has read the answer and removed the file.
+    let sent = || server.count() >= 1 && !report_file(&dir, &report.report_id).exists();
+    while !sent() && start.elapsed() < Duration::from_secs(10) {
         thread::sleep(Duration::from_millis(25));
     }
-    assert!(server.count() >= 1);
+    assert!(sent());
     assert_eq!(eqho_app::crash_sender::discard(&[&report.report_id]), 0);
 
     let other = fixed_report("b5555555-5555-4555-8555-555555555555", NOW - 30);
