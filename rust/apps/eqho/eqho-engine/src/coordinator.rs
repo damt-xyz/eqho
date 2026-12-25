@@ -23,7 +23,8 @@ use eqho_core::settings::{
     volume_duck_level,
 };
 use eqho_core::textproc::{
-    apply_replacements, clean_text, is_delete_command, match_command, smart_join,
+    apply_replacements, clean_text, is_delete_command, match_command,
+    needs_space_between, smart_join,
 };
 use eqho_core::tinypacks::is_wrong_pack;
 use eqho_core::vad::{
@@ -2256,19 +2257,7 @@ fn format_phrase_parts(parts: &[String], settings: &Settings) -> String {
 }
 
 fn needs_leading_space(prior: &str, next: &str) -> bool {
-    if prior.is_empty() || next.is_empty() {
-        return false;
-    }
-    if prior.ends_with(char::is_whitespace) {
-        return false;
-    }
-    let Some(first) = next.chars().next() else {
-        return false;
-    };
-    !matches!(
-        first,
-        '.' | ',' | '?' | '!' | ':' | ';' | '\n' | '\r' | ' ' | '\t'
-    )
+    needs_space_between(prior, next) && !next.starts_with(['.', ',', '?', '!', ':', ';'])
 }
 
 fn prefix_for_continuation(prior_chunks: &[String], next: &str) -> String {
@@ -3375,6 +3364,24 @@ mod tests {
         let persisted = Settings::load_from_path(&settings_path);
         assert_eq!(persisted.slow_hint_shown_for, "large-v3-turbo");
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn chinese_and_japanese_phrases_get_no_space_between_them() {
+        let zh = Settings {
+            language: "zh".to_owned(),
+            ..Settings::default()
+        };
+        let parts = |a: &str, b: &str| [a.to_owned(), b.to_owned()];
+        assert_eq!(format_phrase_parts(&parts("你好。", "我们走吧。"), &zh), "你好。我们走吧。");
+        assert_eq!(
+            combine_display_text(&["你好。".to_owned()], &["我们走吧。".to_owned()]),
+            "你好。我们走吧。"
+        );
+        assert_eq!(
+            combine_display_text(&["안녕하세요.".to_owned()], &["반갑습니다.".to_owned()]),
+            "안녕하세요. 반갑습니다."
+        );
     }
 
     #[test]
