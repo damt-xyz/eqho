@@ -184,7 +184,7 @@ pub fn run_e2e_wav_cli(
 
     let vad_segs: Vec<Segment> = segments.iter().map(Segment::from).collect();
     let cleaned = filter_segments(&vad_segs, audio_sec, None, SILENCE_THRESHOLD)
-        .map(|filtered| clean_text(&filtered, "en", false))
+        .map(|filtered| clean_text(&filtered, lang.unwrap_or("en"), false))
         .unwrap_or_default();
 
     let report = E2eWavReport {
