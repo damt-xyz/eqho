@@ -134,19 +134,12 @@ pub fn quality_options_for_language_and_hardware(
 ) -> Vec<DesktopQualityOption> {
     let code = lang.trim().to_ascii_lowercase();
     let specs: &[(&str, DictationQuality, &str)] = match code.as_str() {
-        "en" => {
-            if use_gpu {
-                &[
-                    ("parakeet-110m-en", DictationQuality::Light, "Fast and small"),
-                    ("medium.en", DictationQuality::High, "Most accurate"),
-                ]
-            } else {
-                &[
-                    ("parakeet-110m-en", DictationQuality::Light, "Fast and small"),
-                    ("parakeet-tdt-v2", DictationQuality::High, "Most accurate"),
-                ]
-            }
-        }
+        // The same with and without a graphics card: v2 made fewer mistakes than medium.en in all our
+        // English tests, and is less than half the download.
+        "en" => &[
+            ("parakeet-110m-en", DictationQuality::Light, "Fast and small"),
+            ("parakeet-tdt-v2", DictationQuality::High, "Most accurate"),
+        ],
         // Major Western European languages: the bigger models stay clearly better.
         "es" | "de" | "it" | "pt" | "fr" | "nl" | "pl" | "ru" => {
             if use_gpu {
@@ -178,7 +171,10 @@ pub fn quality_options_for_language_and_hardware(
         "ar" | "ja" | "el" | "ko" | "vi" => {
             return tiny_and(&code, "cohere-transcribe-2.0-nano", "Bigger model");
         }
-        "sk" | "bg" | "uk" | "fi" | "tr" | "id" | "ms" => {
+        // v3 also with a graphics card: on recordings from home microphones the 3 GB model made more
+        // than twice as many mistakes.
+        "sk" | "uk" => return tiny_and(&code, "parakeet-tdt-v3", "Bigger model"),
+        "bg" | "fi" | "tr" | "id" | "ms" => {
             return if use_gpu {
                 tiny_and(&code, "large-v3", "For a strong graphics card")
             } else if is_parakeet_v3_language(&code) {
@@ -291,8 +287,20 @@ pub fn default_quality_for_language_and_specs(
                 let strong = specs.tier() == HardwareTier::GpuHigh;
                 if matches!(
                     code.as_str(),
-                    "no" | "mk" | "sr" | "ar" | "ja" | "ko" | "vi" | "el" | "da" | "sl" | "hi"
-                ) || strong && matches!(code.as_str(), "en" | "sv")
+                    "en" | "sk"
+                        | "uk"
+                        | "no"
+                        | "mk"
+                        | "sr"
+                        | "ar"
+                        | "ja"
+                        | "ko"
+                        | "vi"
+                        | "el"
+                        | "da"
+                        | "sl"
+                        | "hi"
+                ) || strong && code == "sv"
                 {
                     DictationQuality::High
                 } else {
@@ -1176,7 +1184,8 @@ pub fn keep_card_of_model_in_use(s: &mut Settings, cached_keys: &[&str], specs: 
 fn older_model_for(lang: &str, cached_keys: &[&str]) -> Option<&'static str> {
     let code = lang.trim().to_ascii_lowercase();
     let own: &[&'static str] = match code.as_str() {
-        "en" | "da" | "no" | "mk" | "sr" | "sl" | "hi" | "el" => &[],
+        "en" => &["medium.en"],
+        "da" | "no" | "mk" | "sr" | "sl" | "hi" | "el" => &[],
         "sv" => &["canary-1b-v2"],
         "ar" => &["arabic-fastconformer"],
         "ja" => &["reazonspeech-ja"],
@@ -1507,7 +1516,7 @@ mod tests {
         assert_eq!(en_gpu[0].quality, DictationQuality::Light);
         assert_eq!(en_gpu[0].model_key, "parakeet-110m-en");
         assert_eq!(en_gpu[1].quality, DictationQuality::High);
-        assert_eq!(en_gpu[1].model_key, "medium.en");
+        assert_eq!(en_gpu[1].model_key, "parakeet-tdt-v2");
 
         let en_cpu = quality_options_for_language_and_hardware("en", false);
         assert_eq!(en_cpu.len(), 2);
@@ -1542,6 +1551,11 @@ mod tests {
         let el = quality_options_for_language_and_hardware("el", false);
         assert_eq!(el.len(), 2);
         assert_eq!(el[1].model_key, "cohere-transcribe-2.0-nano");
+
+        for (code, use_gpu) in [("sk", true), ("uk", true), ("sk", false), ("uk", false)] {
+            let options = quality_options_for_language_and_hardware(code, use_gpu);
+            assert_eq!(options[1].model_key, "parakeet-tdt-v3", "{code}");
+        }
 
         // Mandarin must NEVER route to Cohere Nano int8
         for use_gpu in [true, false] {
@@ -1655,10 +1669,10 @@ mod tests {
             stored_quality: "high",
             active_model_key: "parakeet-110m-en",
             cached_keys: &["parakeet-110m-en"],
-            downloading_key: Some("medium.en"),
+            downloading_key: Some("parakeet-tdt-v2"),
             loading_key: None,
             download_progress: 0.42,
-            download_detail: "614 MB of 1.5 GB",
+            download_detail: "265 MB of 631 MB",
             error_key: None,
             ready_key: None,
             free_storage_bytes: Some(20 * 1024 * BYTES_PER_MIB),
@@ -1879,6 +1893,24 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn english_keeps_medium_en_until_the_new_model_is_there() {
+        let specs = HardwareSpecs::from_class(HardwareClass::Gpu);
+        let mut s = Settings {
+            language: "de".to_owned(),
+            model_size: "large-v3-turbo-q5".to_owned(),
+            dictation_quality: "high".to_owned(),
+            ..Settings::default()
+        };
+        let mut cached = vec!["large-v3-turbo-q5", "medium.en"];
+        switch_speech_language(&mut s, "en", &cached, specs);
+        assert_eq!(s.model_size, "medium.en");
+        cached.push("parakeet-tdt-v2");
+        switch_speech_language(&mut s, "de", &cached, specs);
+        switch_speech_language(&mut s, "en", &cached, specs);
+        assert_eq!(s.model_size, "parakeet-tdt-v2");
     }
 
     #[test]
