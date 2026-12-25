@@ -8,8 +8,11 @@
 - New small speech models of about 40 MB, made with TinyASR. Every language but English now has one, called "Light".
 - The European languages have a choice: "Light", or "High quality" with the 640 MB model. In Bulgarian, Croatian, Czech, Finnish, Polish, Romanian, Russian, Slovak and Ukrainian, Light made no more mistakes in our tests, so Eqho starts with it there. Try both and keep the better one.
 - Chinese, Japanese, Korean, Vietnamese and Indonesian are back, with the small models.
+- The language search finds Chinese under that name too, not only as Mandarin, and says so when nothing matches.
+- When you change the language, Eqho uses the model that is already on the phone. Before, the Language tab could ask for the big download although a small model was ready.
 - Chinese and Japanese text no longer gets a space between two phrases.
 - Phones with less than 6 GB of memory can now dictate in every language, not just in English.
+- The Copy button of a shared voice note is white. It turns blue when the text is copied and stays that way until you close the card.
 - Quiet voice notes and recordings are transcribed now. Before, the quietest ones ended with "No speech detected".
 
 ## Android 0.2.0 (46) — 2026-12-24
