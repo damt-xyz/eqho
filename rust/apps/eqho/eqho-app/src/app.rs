@@ -6473,13 +6473,13 @@ pub fn run_desktop_app(
     {
         let ctrl_w = Rc::clone(&ctrl);
         tray.on_quit_clicked(move || {
+            // The window goes first. Everything else is saved and stopped after the event loop,
+            // where a busy disk can not leave a window behind that does not answer.
             let mut c = ctrl_w.borrow_mut();
-            c.flush_dashboard_active_time();
             c.stop_mic_test();
-            c.coordinator.shutdown();
-            c.overlay.shutdown();
-            #[cfg(feature = "store")]
-            store_license::clear();
+            if let Some(dash) = &c.dashboard {
+                let _ = dash.hide();
+            }
             let _ = slint::quit_event_loop();
         });
     }

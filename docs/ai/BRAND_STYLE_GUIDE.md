@@ -43,6 +43,7 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 5. **Model cards (Language):**
    - Neutral in every state: gray border, a brighter neutral border when selected, and a small blue check only on the model in use. No blue fills or blue titles.
    - **Download** is a neutral button: white on dark, light gray on light.
+   - The square behind the icon is `icon-tile` (`#D8DCE3` / `#373737`), and `icon-tile-hover` (`#C6CBD6` / `#474747`) while the mouse is on the card. It has to stand out from the card in every state (owner, 2026-12-25); a test keeps it at 1.2:1 or more.
    - The language is the title of the card. No extra icon, label or divider above the model cards.
    - **Download stands at the bottom of the card, below its content** (owner, 2026-12-25), never in a corner. Choosing a card whose model is missing opens that line, and a card beside it grows with it: "Downloaded" in grey, or an outlined Download if that model is missing too. Progress and Cancel take the same place.
    - Problems with a card (no space, too slow, download stopped) are a speech bubble (`ModelNoticeBubble`) whose tip points at that card.
