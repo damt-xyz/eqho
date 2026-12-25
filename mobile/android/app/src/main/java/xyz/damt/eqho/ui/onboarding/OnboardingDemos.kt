@@ -82,21 +82,21 @@ internal val PAGE2_DEMO_PHRASE: String get() = tr("Can we move our call to three
 internal val PAGE3_DEMO_PHRASE: String get() = tr("The keys are under the blue flower pot.")
 
 /** Page 1 step captions. Each entry is one sentence, shown as its own line. */
-internal val PAGE1_CAPTIONS: List<List<String>> = listOf(
+internal val PAGE1_CAPTIONS: List<List<String>> get() = listOf(
     listOf(tr("Tap the Eqho button above your keyboard.")),
     listOf(tr("Speak, and your words appear as you talk.")),
     listOf(tr("Tap the check."), tr("The text is inserted."))
 )
 
 /** Page 2 step captions. Each entry is one sentence, shown as its own line. */
-internal val PAGE2_CAPTIONS: List<List<String>> = listOf(
+internal val PAGE2_CAPTIONS: List<List<String>> get() = listOf(
     listOf(tr("Tap the talk button in the top row.")),
     listOf(tr("Talk, and your words appear as you speak.")),
     listOf(tr("Tap the blue button, and you are done."))
 )
 
 /** Page 3 step captions. Each entry is one sentence, shown as its own line. */
-internal val PAGE3_CAPTIONS: List<List<String>> = listOf(
+internal val PAGE3_CAPTIONS: List<List<String>> get() = listOf(
     listOf(tr("Hold a voice note in your chat app.")),
     listOf(tr("Tap Share and choose Eqho.")),
     listOf(tr("Read it instead of listening."), tr("Recordings on your phone work too."))

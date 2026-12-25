@@ -19,7 +19,10 @@ data class TranscribedFileEntry(
     val modelKey: String,
     val languageCode: String,
     val text: String
-)
+) {
+    /** The date in the app's language now. [formattedTime] is in the language the app had back then. */
+    val shownTime: String get() = if (createdAtMs > 0L) formatTimestamp(createdAtMs) else formattedTime
+}
 
 /**
  * Lightweight local archive store for transcribed audio files shown in the Transcribe tab.
@@ -227,9 +230,9 @@ class TranscribedFileStore(
         }
         return out
     }
+}
 
-    private fun formatTimestamp(ms: Long): String {
-        val formatter = SimpleDateFormat(datePattern("MMMdHHmm", "MMM d · HH:mm"), dateLocale())
-        return formatter.format(Date(if (ms > 0L) ms else System.currentTimeMillis()))
-    }
+private fun formatTimestamp(ms: Long): String {
+    val formatter = SimpleDateFormat(datePattern("MMMdHHmm", "MMM d · HH:mm"), dateLocale())
+    return formatter.format(Date(if (ms > 0L) ms else System.currentTimeMillis()))
 }

@@ -1225,7 +1225,7 @@ msgstr "Завантажити"
 
 #: LanguageTabCards.kt
 msgid "In use"
-msgstr "Використовується"
+msgstr "Активно"
 
 #: LanguageTabCards.kt
 msgid "{0} GB RAM"

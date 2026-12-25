@@ -1,5 +1,12 @@
 # Changelog
 
+## Android 0.2.0 (47)
+
+- Eqho now speaks your language: menus, buttons, the guide, the keyboard's own texts and Android's screens about Eqho come in the same 21 languages you can dictate in. It follows the language of your phone. To choose another one, go to Settings, Appearance, App language.
+- Dates, numbers and language names follow the app's language too.
+- The message for a missing speech model names the right tab, Language.
+- F-Droid edition: the address of the anonymous statistics is no longer in the app. That edition never sent any; now it has nowhere to send them either.
+
 ## Android 0.2.0 (46) — 2026-12-24
 
 - Read voice notes without leaving the chat. Share one or several to Eqho and the text comes up in a small card over the app you are in. Copy it, share it or close it, and you are back where you were.

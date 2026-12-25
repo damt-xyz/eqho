@@ -4,6 +4,6 @@
     <string name="share_target_label">Prepísať</string>
     <string name="ime_name">Klávesnica Eqho</string>
     <string name="qs_tile_label">Diktovanie Eqho</string>
-    <string name="accessibility_service_description">Zobrazuje plávajúci mikrofón Eqho, len keď je otvorená klávesnica, a píše diktovaný text, 100 % offline, do textového poľa, ktoré používate. Ak to zapnete, zobrazuje aj tlačidlo vedľa hlasových správ vo WhatsAppe. Zisťuje, či je otvorená klávesnica alebo WhatsApp a ktoré pole je aktívne, a číta text tohto poľa, aby doň vložilo vaše slová, a to iba v pamäti. Vo WhatsAppe hľadá len hlasové správy, ich dĺžku a čas, nikdy nie písané správy. Vynecháva polia s heslom a PIN kódom. Prečítaný text sa nikdy neukladá ani neodosiela.</string>
+    <string name="accessibility_service_description" formatted="false">Zobrazuje plávajúci mikrofón Eqho, len keď je otvorená klávesnica, a píše diktovaný text, 100 % offline, do textového poľa, ktoré používate. Ak to zapnete, zobrazuje aj tlačidlo vedľa hlasových správ vo WhatsAppe. Zisťuje, či je otvorená klávesnica alebo WhatsApp a ktoré pole je aktívne, a číta text tohto poľa, aby doň vložilo vaše slová, a to iba v pamäti. Vo WhatsAppe hľadá len hlasové správy, ich dĺžku a čas, nikdy nie písané správy. Vynecháva polia s heslom a PIN kódom. Prečítaný text sa nikdy neukladá ani neodosiela.</string>
     <string name="ime_subtype_keyboard">Hlas a písanie</string>
 </resources>

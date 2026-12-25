@@ -678,12 +678,12 @@ fun TranscribeTab(
                                 }
                                 val isExpanded = entry.id in expandedIds
                                 val isCopied = copiedId == entry.id
-                                val languageName = curatedLanguages.firstOrNull {
+                                val shownLanguage = curatedLanguages.firstOrNull {
                                     it.code.equals(entry.languageCode, ignoreCase = true)
-                                }?.name
+                                }?.let { languageName(it.code, it.name) }
                                 TranscribedFileCard(
                                     entry = entry,
-                                    languageName = languageName,
+                                    languageName = shownLanguage,
                                     expanded = isExpanded,
                                     isCopied = isCopied,
                                     onToggleExpand = {
@@ -915,7 +915,7 @@ private fun TranscribedFileCard(
                 modifier = Modifier.weight(1f)
             )
             Text(
-                text = entry.formattedTime,
+                text = entry.shownTime,
                 color = colors.textSubtle,
                 fontSize = 12.sp,
                 maxLines = 1

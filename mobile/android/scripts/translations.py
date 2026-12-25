@@ -55,7 +55,7 @@ def texts_in_code():
 
 
 def android_text(xml, name):
-    text = re.search(r'<string name="%s">(.*?)</string>' % name, xml, re.S).group(1)
+    text = re.search(r'<string name="%s"[^>]*>(.*?)</string>' % name, xml, re.S).group(1)
     return text.replace("&amp;", "&").replace("\\'", "'")
 
 
@@ -109,7 +109,8 @@ def write_android(code, entries):
         text = (entries.get((None, android_text(xml, name), None)) or [""])[0]
         if text:
             text = text.replace("&", "&amp;").replace("<", "&lt;").replace("'", "\\'").replace('"', '\\"')
-            rows.append('    <string name="%s">%s</string>\n' % (name, text))
+            plain = ' formatted="false"' if "%" in text else ""
+            rows.append('    <string name="%s"%s>%s</string>\n' % (name, plain, text))
     folder = os.path.join(APP, "res", "values-" + ("in" if code == "id" else code))
     if rows:
         os.makedirs(folder, exist_ok=True)

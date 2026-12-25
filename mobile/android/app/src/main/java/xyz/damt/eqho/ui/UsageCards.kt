@@ -116,6 +116,9 @@ internal enum class UsageMetric(private val text: String) {
 }
 
 private val WeekdayShort get() = format("EEE")
+
+/** Not the first letter of the short name: in Chinese or Vietnamese that is the same for every day. */
+private val WeekdayLetter get() = format("EEEEE")
 private val WeekdayLong get() = format("EEEE")
 private val MonthShort get() = format("LLL")
 private val MonthLong get() = format("LLLL")
@@ -163,10 +166,12 @@ internal fun bigFigure(text: String): AnnotatedString = buildAnnotatedString {
     text.split(' ').forEachIndexed { index, part ->
         when {
             part.first().isLetter() -> withStyle(unit) { append("\u00A0$part") }
-            index == 0 -> append(part)
             else -> {
-                withStyle(unit) { append(" ") }
-                append(part)
+                if (index > 0) withStyle(unit) { append(" ") }
+                // Korean writes the unit right after the number.
+                val number = part.takeWhile { !it.isLetter() }
+                append(number)
+                if (number.length < part.length) withStyle(unit) { append(part.drop(number.length)) }
             }
         }
     }
@@ -402,7 +407,7 @@ private fun CompareLine(label: String, ms: Long, share: Float, color: Color) {
     }
 }
 
-private fun barLetters(bars: List<StatsBar>): List<String> = bars.map { dayText(it.lastDay, WeekdayShort).take(1) }
+private fun barLetters(bars: List<StatsBar>): List<String> = bars.map { dayText(it.lastDay, WeekdayLetter).uppercase(AppLanguage.locale) }
 
 /**
  * Bars on one baseline. [strong] is the bar in full blue. With [valueText], that bar and the

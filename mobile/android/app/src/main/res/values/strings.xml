@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Only texts that Android itself shows. All others are in the code as tr("...") and get translated in assets/i18n. -->
-    <string name="app_name">Eqho</string>
+    <string name="app_name" translatable="false">Eqho</string>
     <string name="share_target_label">Transcribe</string>
     <string name="ime_name">Eqho Keyboard</string>
     <string name="qs_tile_label">Eqho Dictate</string>
-    <string name="accessibility_service_label">Eqho</string>
-    <string name="accessibility_service_description">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box\'s text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent.</string>
+    <string name="accessibility_service_label" translatable="false">Eqho</string>
+    <string name="accessibility_service_description" formatted="false">Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box\'s text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent.</string>
     <string name="ime_subtype_keyboard">Voice &amp; typing</string>
 </resources>

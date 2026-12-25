@@ -1,0 +1,2 @@
+- Eqho now speaks 21 languages itself: menus, buttons and the guide come in every language you can dictate in.
+- It follows the language of your phone. To choose another one, go to Settings, Appearance, App language.

@@ -4,6 +4,6 @@
     <string name="share_target_label">转写</string>
     <string name="ime_name">Eqho 键盘</string>
     <string name="qs_tile_label">Eqho 听写</string>
-    <string name="accessibility_service_description">仅在键盘打开时显示 Eqho 悬浮麦克风，并将你听写的内容写入正在使用的文本框，100% 离线。如果你开启此功能，它还会在 WhatsApp 语音消息旁显示按钮。它会查看键盘或 WhatsApp 是否打开、哪个输入框处于活动状态，并读取该输入框中的文字以放入你说的话，全部只在内存中进行。在 WhatsApp 中，它只查找语音消息及其时长和时间，从不查看你的文字消息。它会跳过密码和 PIN 码输入框。读取的文字绝不会被保存或发送。</string>
+    <string name="accessibility_service_description" formatted="false">仅在键盘打开时显示 Eqho 悬浮麦克风，并将你听写的内容写入正在使用的文本框，100% 离线。如果你开启此功能，它还会在 WhatsApp 语音消息旁显示按钮。它会查看键盘或 WhatsApp 是否打开、哪个输入框处于活动状态，并读取该输入框中的文字以放入你说的话，全部只在内存中进行。在 WhatsApp 中，它只查找语音消息及其时长和时间，从不查看你的文字消息。它会跳过密码和 PIN 码输入框。读取的文字绝不会被保存或发送。</string>
     <string name="ime_subtype_keyboard">语音和打字</string>
 </resources>

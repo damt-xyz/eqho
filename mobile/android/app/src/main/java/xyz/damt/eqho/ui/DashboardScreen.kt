@@ -1,6 +1,7 @@
 package xyz.damt.eqho.ui
 
 import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.trKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -63,20 +64,23 @@ import xyz.damt.eqho.ui.status.EqhoStatus
 import xyz.damt.eqho.ui.status.deriveEqhoStatus
 import xyz.damt.eqho.theme.LocalEqhoColors
 
-enum class DashboardTab(val label: String) {
-    DICTATE(tr("Dictate")),
+enum class DashboardTab(private val english: String) {
+    DICTATE(trKey("Dictate")),
 
     /**
      * The Language tab (it replaced the Models tab). The constant keeps its old name because
      * `MainActivity` (`initial_tab` extra "models") and other tabs still navigate to it.
      */
-    MODELS(tr("Language")),
-    TRANSCRIBE(tr("Audio")),
-    HISTORY(tr("History")),
-    SETTINGS(tr("Settings")),
+    MODELS(trKey("Language")),
+    TRANSCRIBE(trKey("Audio")),
+    HISTORY(trKey("History")),
+    SETTINGS(trKey("Settings")),
 
     /** The details behind the usage card on the Dictate tab. */
-    NUMBERS(tr("Your numbers"))
+    NUMBERS(trKey("Your numbers"));
+
+    /** In the app's language now, so the tabs change with it. */
+    val label: String get() = tr(english)
 }
 
 private val PrimaryDesktopTabs = listOf(

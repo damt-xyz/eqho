@@ -4,6 +4,6 @@
     <string name="share_target_label">Transcrie</string>
     <string name="ime_name">Tastatura Eqho</string>
     <string name="qs_tile_label">Dictare Eqho</string>
-    <string name="accessibility_service_description">Arată microfonul flotant Eqho doar cât timp tastatura este deschisă și scrie ce dictezi, 100% offline, în caseta de text pe care o folosești. Dacă îl activezi, arată și un buton lângă mesajele vocale din WhatsApp. Verifică dacă este deschisă o tastatură sau WhatsApp și ce casetă este activă și citește textul acelei casete ca să îți pună cuvintele la loc, numai în memorie. În WhatsApp caută doar mesajele vocale, durata și ora lor, niciodată mesajele scrise. Ignoră câmpurile pentru parole și PIN. Textul citit nu este niciodată salvat sau trimis.</string>
+    <string name="accessibility_service_description" formatted="false">Arată microfonul flotant Eqho doar cât timp tastatura este deschisă și scrie ce dictezi, 100% offline, în caseta de text pe care o folosești. Dacă îl activezi, arată și un buton lângă mesajele vocale din WhatsApp. Verifică dacă este deschisă o tastatură sau WhatsApp și ce casetă este activă și citește textul acelei casete ca să îți pună cuvintele la loc, numai în memorie. În WhatsApp caută doar mesajele vocale, durata și ora lor, niciodată mesajele scrise. Ignoră câmpurile pentru parole și PIN. Textul citit nu este niciodată salvat sau trimis.</string>
     <string name="ime_subtype_keyboard">Voce și tastare</string>
 </resources>
