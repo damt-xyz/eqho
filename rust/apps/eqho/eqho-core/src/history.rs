@@ -3,7 +3,7 @@
 use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use jiff::Timestamp;
@@ -67,11 +67,14 @@ pub enum HistoryError {
     Json(#[from] serde_json::Error),
 }
 
-#[derive(Debug)]
+/// The transcripts on disk. Clones share one lock, so a change in the window and a new dictation
+/// can not overwrite each other. Reading never waits for it: the file is always replaced as a
+/// whole, and a write can take seconds while the disk is busy.
+#[derive(Debug, Clone)]
 pub struct TranscriptHistory {
     path: PathBuf,
     max_entries: usize,
-    lock: Mutex<()>,
+    lock: Arc<Mutex<()>>,
 }
 
 impl TranscriptHistory {
@@ -79,7 +82,7 @@ impl TranscriptHistory {
         Self {
             path: path.into(),
             max_entries,
-            lock: Mutex::new(()),
+            lock: Arc::new(Mutex::new(())),
         }
     }
 
@@ -345,9 +348,8 @@ impl TranscriptHistory {
 
     /// Return all active (non-trashed) entries, newest first.
     pub fn read_all(&self) -> Vec<TranscriptEntry> {
-        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut entries: Vec<TranscriptEntry> = self
-            .read_locked()
+            .read_entries()
             .into_iter()
             .filter(|e| e.deleted_at.is_none())
             .collect();
@@ -357,9 +359,8 @@ impl TranscriptHistory {
 
     /// Return all trashed entries, most recently trashed first.
     pub fn read_trash(&self) -> Vec<TranscriptEntry> {
-        let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let mut entries: Vec<TranscriptEntry> = self
-            .read_locked()
+            .read_entries()
             .into_iter()
             .filter(|e| e.deleted_at.is_some())
             .collect();
@@ -381,7 +382,7 @@ impl TranscriptHistory {
 
     pub fn move_to_trash_at(&self, ts: f64, deleted_at: f64) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let mut entries = self.read_locked();
+        let mut entries = self.read_entries();
         for e in &mut entries {
             if ts_matches(e.ts, ts) && e.deleted_at.is_none() {
                 e.deleted_at = Some(deleted_at);
@@ -395,7 +396,7 @@ impl TranscriptHistory {
         let now = Timestamp::now();
         let now_s = now.as_second() as f64 + f64::from(now.subsec_nanosecond()) / 1_000_000_000.0;
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let mut entries = self.read_locked();
+        let mut entries = self.read_entries();
         for e in &mut entries {
             if e.deleted_at.is_none() {
                 e.deleted_at = Some(now_s);
@@ -407,7 +408,7 @@ impl TranscriptHistory {
     /// Restore a trashed entry back into active History.
     pub fn restore_from_trash(&self, ts: f64) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let mut entries = self.read_locked();
+        let mut entries = self.read_entries();
         for e in &mut entries {
             if ts_matches(e.ts, ts) {
                 e.deleted_at = None;
@@ -419,7 +420,7 @@ impl TranscriptHistory {
     /// Remember which voice note this entry was made from. Returns whether the entry was found.
     pub fn set_voice_note(&self, ts: f64, note: &str) -> Result<bool, HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let mut entries = self.read_locked();
+        let mut entries = self.read_entries();
         let Some(entry) = entries.iter_mut().rfind(|e| ts_matches(e.ts, ts)) else {
             return Ok(false);
         };
@@ -455,7 +456,7 @@ impl TranscriptHistory {
         }
         let parsed = key.parse::<f64>().ok();
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let mut entries = self.read_locked();
+        let mut entries = self.read_entries();
         let mut changed = false;
         for e in &mut entries {
             if e.deleted_at.is_none() && e.paste_failed {
@@ -482,7 +483,7 @@ impl TranscriptHistory {
             return Ok(false);
         }
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let mut entries = self.read_locked();
+        let mut entries = self.read_entries();
         let idx = entries.iter().rposition(|e| {
             if e.deleted_at.is_some() || !e.paste_failed {
                 return false;
@@ -501,7 +502,7 @@ impl TranscriptHistory {
     /// Permanently remove all trashed entries while leaving active History untouched.
     pub fn empty_trash(&self) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let all = self.read_locked();
+        let all = self.read_entries();
         let (kept, removed): (Vec<_>, Vec<_>) =
             all.into_iter().partition(|e| e.deleted_at.is_none());
         self.write_locked(&kept)?;
@@ -516,7 +517,7 @@ impl TranscriptHistory {
         }
         let cutoff = now_epoch_s - f64::from(retention_days) * 86_400.0;
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let entries = self.read_locked();
+        let entries = self.read_entries();
         let (kept, removed): (Vec<_>, Vec<_>) = entries.into_iter().partition(|e| match e.deleted_at {
             Some(del_ts) => del_ts > cutoff,
             None => true,
@@ -545,7 +546,7 @@ impl TranscriptHistory {
     pub fn delete(&self, ts: f64) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
         let (kept, removed): (Vec<_>, Vec<_>) = self
-            .read_locked()
+            .read_entries()
             .into_iter()
             .partition(|e| !ts_matches(e.ts, ts));
         self.write_locked(&kept)?;
@@ -555,7 +556,7 @@ impl TranscriptHistory {
 
     pub fn clear(&self) -> Result<(), HistoryError> {
         let _guard = self.lock.lock().unwrap_or_else(|e| e.into_inner());
-        let prev = self.read_locked();
+        let prev = self.read_entries();
         let res = match fs::remove_file(&self.path) {
             Ok(()) => Ok(()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -618,7 +619,7 @@ impl TranscriptHistory {
         Ok(entries.len())
     }
 
-    fn read_locked(&self) -> Vec<TranscriptEntry> {
+    fn read_entries(&self) -> Vec<TranscriptEntry> {
         let Ok(raw) = fs::read_to_string(&self.path) else {
             return Vec::new();
         };
@@ -636,7 +637,7 @@ impl TranscriptHistory {
     }
 
     fn prune_locked(&self) -> Result<(), HistoryError> {
-        let entries = self.read_locked();
+        let entries = self.read_entries();
         if entries.len() > self.max_entries {
             let start = entries.len() - self.max_entries;
             let removed = &entries[..start];
@@ -736,6 +737,29 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("eqho_core_hist_{name}_{nanos}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn the_window_and_a_dictation_can_change_the_history_together() {
+        let dir = temp_dir("together");
+        let window = TranscriptHistory::with_default_cap(dir.join("history.jsonl"));
+        let engine = window.clone();
+        for i in 0..40 {
+            window.append_with_ts(f64::from(i), &format!("old {i}"), 1.0, "m", "en").unwrap();
+        }
+        let dictating = std::thread::spawn(move || {
+            for i in 0..40 {
+                engine.append_with_ts(1000.0 + f64::from(i), &format!("new {i}"), 1.0, "m", "en").unwrap();
+            }
+        });
+        for i in 0..40 {
+            window.delete(f64::from(i)).unwrap();
+        }
+        dictating.join().unwrap();
+        let left = window.read_all();
+        assert_eq!(left.len(), 40, "every deleted entry is gone and no new one is lost");
+        assert!(left.iter().all(|e| e.text.starts_with("new ")));
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

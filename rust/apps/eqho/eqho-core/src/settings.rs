@@ -5,6 +5,7 @@ use std::fs::{self, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::Duration;
 
@@ -621,11 +622,67 @@ impl Default for Settings {
 
 static TMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
+/// Settings on their way to the disk. While the disk is busy (a model download, a backup) one write
+/// can take many seconds, and the window must not wait for it.
+#[derive(Default)]
+struct SaveQueue {
+    /// The newest settings per file. Older ones are never written after newer ones.
+    waiting: Vec<(PathBuf, Settings)>,
+    writing: Option<PathBuf>,
+    writer_runs: bool,
+}
+
+static SAVE_QUEUE: Mutex<SaveQueue> = Mutex::new(SaveQueue {
+    waiting: Vec::new(),
+    writing: None,
+    writer_runs: false,
+});
+static SAVE_DONE: Condvar = Condvar::new();
+type SaveErrorHandler = Box<dyn Fn(&SettingsError) + Send + Sync>;
+static ON_SAVE_ERROR: OnceLock<SaveErrorHandler> = OnceLock::new();
+
+fn save_queue() -> MutexGuard<'static, SaveQueue> {
+    SAVE_QUEUE.lock().unwrap_or_else(|e| e.into_inner())
+}
+
+/// Tell `handler` when [`Settings::save_soon`] could not write. Only the first handler counts.
+pub fn on_save_error(handler: impl Fn(&SettingsError) + Send + Sync + 'static) {
+    let _ = ON_SAVE_ERROR.set(Box::new(handler));
+}
+
+/// Wait until everything given to [`Settings::save_soon`] for `path` is on the disk.
+pub fn wait_for_saves(path: &Path) {
+    let mut queue = save_queue();
+    while queue.writing.as_deref() == Some(path) || queue.waiting.iter().any(|(p, _)| p == path) {
+        queue = SAVE_DONE.wait(queue).unwrap_or_else(|e| e.into_inner());
+    }
+}
+
+/// Writes until nothing waits any more, then the thread ends.
+fn write_waiting_settings() {
+    let mut queue = save_queue();
+    while !queue.waiting.is_empty() {
+        let (path, settings) = queue.waiting.remove(0);
+        queue.writing = Some(path.clone());
+        drop(queue);
+        if let Err(err) = settings.write_to(&path)
+            && let Some(handler) = ON_SAVE_ERROR.get()
+        {
+            handler(&err);
+        }
+        queue = save_queue();
+        queue.writing = None;
+        SAVE_DONE.notify_all();
+    }
+    queue.writer_runs = false;
+}
+
 impl Settings {
     /// Load settings from `path`, tolerating a UTF-8 BOM, coercing field types
     /// leniently, applying 0.8.11 upgrade defaults, and moving corrupt files to
     /// `<filename>.bad`.
     pub fn load_from_path(path: &Path) -> Self {
+        wait_for_saves(path);
         if !path.exists() {
             return Self::default();
         }
@@ -1101,9 +1158,39 @@ impl Settings {
         self.apply_overlay_preset(&OverlayPreset::default());
     }
 
+    /// Save in the background. The caller never waits for the disk, so this is the one to use
+    /// from the window and while a lock is held. Errors go to [`on_save_error`].
+    pub fn save_soon(&self, path: &Path) {
+        let mut queue = save_queue();
+        match queue.waiting.iter_mut().find(|(p, _)| p == path) {
+            Some((_, waiting)) => *waiting = self.clone(),
+            None => queue.waiting.push((path.to_owned(), self.clone())),
+        }
+        if queue.writer_runs {
+            return;
+        }
+        queue.writer_runs = true;
+        drop(queue);
+        if thread::Builder::new()
+            .name("eqho-settings-save".into())
+            .spawn(write_waiting_settings)
+            .is_err()
+        {
+            write_waiting_settings();
+        }
+    }
+
+    /// Save and wait until it is on the disk. Replaces anything [`Settings::save_soon`] still has
+    /// waiting for this file.
+    pub fn save_to_path(&self, path: &Path) -> Result<(), SettingsError> {
+        save_queue().waiting.retain(|(p, _)| p != path);
+        wait_for_saves(path);
+        self.write_to(path)
+    }
+
     /// Atomically save settings to `path` via a temp file in the same directory,
     /// `sync_all()`, and up to 10 rename retries.
-    pub fn save_to_path(&self, path: &Path) -> Result<(), SettingsError> {
+    fn write_to(&self, path: &Path) -> Result<(), SettingsError> {
         let dir = path.parent().unwrap_or_else(|| Path::new("."));
         fs::create_dir_all(dir)?;
 
@@ -1485,6 +1572,35 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("eqho_core_settings_{name}_{nanos}"));
         fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn saving_in_the_background_keeps_the_newest_settings() {
+        let dir = temp_dir("save_soon");
+        let (a, b) = (dir.join("a.json"), dir.join("b.json"));
+        for days in 1..=50 {
+            for (path, extra) in [(&a, 0), (&b, 100)] {
+                let settings = Settings { history_trash_days: days + extra, ..Settings::default() };
+                settings.save_soon(path);
+            }
+        }
+        // Loading waits for what is still on its way.
+        assert_eq!(Settings::load_from_path(&a).history_trash_days, 50);
+        assert_eq!(Settings::load_from_path(&b).history_trash_days, 150);
+
+        // Saving and waiting always comes last, whatever was still waiting.
+        for days in 1..=50 {
+            Settings { history_trash_days: days, ..Settings::default() }.save_soon(&a);
+        }
+        Settings { history_trash_days: 7, ..Settings::default() }.save_to_path(&a).unwrap();
+        wait_for_saves(&a);
+        assert_eq!(Settings::load_from_path(&a).history_trash_days, 7);
+
+        let mut files: Vec<_> =
+            fs::read_dir(&dir).unwrap().map(|f| f.unwrap().file_name().into_string().unwrap()).collect();
+        files.sort();
+        assert_eq!(files, ["a.json", "b.json"], "no half-written files stay behind");
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

@@ -743,12 +743,17 @@ component HeaderStatusDot inherits Rectangle {
         ? ((root.status.title != "" ? root.status.title : "Ready") + " · " + root.status.detail)
         : (root.status.title != "" ? root.status.title : "Ready");
 
-    property <float> pulse: root.is-listening
-        ? Math.mod(animation-tick() / 1ms, 1300) / 1300
-        : 0.0;
-    property <float> spin-deg: root.is-working
-        ? Math.mod(animation-tick() / 1ms, 1100) / 1100 * 360.0
-        : 0.0;
+    // 20 steps a second. animation-tick() would redraw on every display frame, which is a lot of
+    // work for a small dot, and it runs exactly when the computer is busy with something else.
+    property <int> step: 0;
+    Timer {
+        interval: 50ms;
+        running: root.is-listening || root.is-working;
+        // 26 steps for the pulse and 22 for a full turn: both fit into 286.
+        triggered => { root.step = Math.mod(root.step + 1, 286); }
+    }
+    property <float> pulse: root.is-listening ? Math.mod(root.step, 26) / 26 : 0.0;
+    property <float> spin-deg: root.is-working ? Math.mod(root.step, 22) / 22 * 360.0 : 0.0;
 
     property <angle> arc-start: -60deg + root.spin-deg * 1deg;
     property <angle> arc-end: root.arc-start + 300deg;
@@ -1641,9 +1646,14 @@ component QualityDownloadGlyph inherits Rectangle {
     in property <bool> is-downloading: false;
     in property <bool> accented: false;
 
-    property <float> dl-t: root.is-downloading
-        ? Math.mod(Math.mod(animation-tick() / 1ms, 1200) / 1200.0 + 0.45, 1.0)
-        : 0.45;
+    // 20 steps a second, not one for every display frame.
+    property <int> step: 0;
+    Timer {
+        interval: 50ms;
+        running: root.is-downloading;
+        triggered => { root.step = Math.mod(root.step + 1, 24); }
+    }
+    property <float> dl-t: root.is-downloading ? Math.mod(root.step / 24 + 0.45, 1.0) : 0.45;
     property <length> arrow-dy: (-4.5 + root.dl-t * 8.5) * 1px;
     property <float> arrow-alpha: root.dl-t < 0.18
         ? (root.dl-t / 0.18)

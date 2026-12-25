@@ -123,3 +123,19 @@ fn eqho_accent_is_brand_blue() {
     assert_eq!(hex("on-accent", false), "#FFFFFF");
     assert_eq!(hex("accent-line", false), "#0969DA");
 }
+
+/// The square behind the icon of a model card: at first it was so close to the card that nobody saw it.
+#[test]
+fn icon_square_stands_out_from_its_card() {
+    let t = tokens();
+    for dark in [false, true] {
+        let c = |name: &str| get(&t, name, dark);
+        let card = if dark { c("surface") } else { c("bg") };
+        for (tile, behind) in [("icon-tile", card), ("icon-tile-hover", c("surface-hover"))] {
+            let r = ratio(c(tile), behind);
+            assert!(r >= 1.2, "{tile} (dark: {dark}) is only {r:.2}:1 on its card");
+            let icon = ratio(c("text-muted"), c(tile));
+            assert!(icon >= 3.0, "the icon on {tile} (dark: {dark}) is only {icon:.2}:1");
+        }
+    }
+}

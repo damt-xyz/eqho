@@ -141,6 +141,14 @@ dark = "#373737"
 light = "#D8DCE3"          # a chosen button without a gray tray behind it, where white would not show
 dark = "#373737"
 
+[color.icon-tile]
+light = "#D8DCE3"          # the square behind an icon on a card: 1.28:1 on the card
+dark = "#373737"
+
+[color.icon-tile-hover]
+light = "#C6CBD6"          # the same square while the card is lit by the mouse (surface-hover)
+dark = "#474747"
+
 [color.selected-outline]
 light = "#9CA1AD"          # around a chosen card
 dark = "#888888"

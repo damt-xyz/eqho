@@ -369,7 +369,14 @@ export component TranscribeTab inherits Rectangle {
                             background: Theme.progress-track;
                             clip: true;
 
-                            property <float> t: Math.mod(animation-tick() / 1ms, 1400) / 1400.0;
+                            // 25 steps a second, not one for every display frame.
+                            property <int> step: 0;
+                            Timer {
+                                interval: 40ms;
+                                running: true;
+                                triggered => { step = Math.mod(step + 1, 35); }
+                            }
+                            property <float> t: step / 35;
 
                             Rectangle {
                                 width: parent.width * 0.34;

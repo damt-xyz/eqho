@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use eqho_core::modelstore::{
-    is_speech_model_cached, model_info, onnx_model_dir, whispercpp_model_path,
+    MODELS, is_speech_model_cached, model_info, onnx_model_dir, whispercpp_model_path,
 };
 
 use crate::error::HostError;
@@ -237,6 +237,47 @@ pub fn download_ggml_model_cancellable(
         on_progress,
     )?;
     Ok(target)
+}
+
+/// A download that is still running writes all the time. After this long it was cut off.
+const UNFINISHED_AFTER: std::time::Duration = std::time::Duration::from_secs(5 * 60);
+
+/// Delete what is left of downloads that were cut off, for example when Eqho was forced to quit.
+/// Such a file can be more than 1 GB and nothing else would ever remove it.
+pub fn remove_unfinished_downloads(model_dir: &Path) -> usize {
+    remove_downloads_older_than(model_dir, UNFINISHED_AFTER)
+}
+
+fn remove_downloads_older_than(model_dir: &Path, age: std::time::Duration) -> usize {
+    let targets: std::collections::BTreeSet<PathBuf> = MODELS
+        .iter()
+        .flat_map(|m| {
+            if m.onnx_files.is_empty() {
+                vec![whispercpp_model_path(model_dir, m.key)]
+            } else {
+                let dir = onnx_model_dir(model_dir, m.key);
+                m.onnx_files.iter().map(|f| dir.join(f.filename)).collect()
+            }
+        })
+        .collect();
+    let dirs: std::collections::BTreeSet<&Path> = targets.iter().filter_map(|t| t.parent()).collect();
+    let mut removed = 0;
+    for file in dirs.iter().filter_map(|d| std::fs::read_dir(d).ok()).flatten().flatten() {
+        let path = file.path();
+        let is_part = path.to_str().and_then(|p| p.rsplit_once(".tmp.")).is_some_and(|(model, pid)| {
+            !pid.is_empty()
+                && pid.bytes().all(|b| b.is_ascii_digit())
+                && targets.contains(Path::new(model))
+        });
+        let is_old = file
+            .metadata()
+            .and_then(|m| m.modified())
+            .is_ok_and(|t| t.elapsed().is_ok_and(|e| e >= age));
+        if is_part && is_old && std::fs::remove_file(&path).is_ok() {
+            removed += 1;
+        }
+    }
+    removed
 }
 
 /// Download from `primary_url` first, falling back to `fallback_url` on network/HTTP/checksum
@@ -766,6 +807,36 @@ impl Drop for UnixTempFileGuard {
     }
 }
 
+/// Copy the download into `file`. Every 32 MB the data goes to the disk, so a big model never
+/// builds up a pile of unwritten data that makes everything else wait.
+#[cfg(not(windows))]
+fn write_download(
+    mut pipe: impl std::io::Read,
+    mut file: std::fs::File,
+    written: &std::sync::atomic::AtomicU64,
+) -> std::io::Result<()> {
+    use std::io::Write;
+    const SYNC_EVERY: u64 = 32 * 1024 * 1024;
+    let mut chunk = vec![0u8; 256 * 1024];
+    let mut since_sync = 0u64;
+    loop {
+        let n = match pipe.read(&mut chunk) {
+            Ok(0) => break,
+            Ok(n) => n,
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(err),
+        };
+        file.write_all(&chunk[..n])?;
+        written.fetch_add(n as u64, Ordering::AcqRel);
+        since_sync += n as u64;
+        if since_sync >= SYNC_EVERY {
+            file.sync_data()?;
+            since_sync = 0;
+        }
+    }
+    file.sync_all()
+}
+
 #[cfg(not(windows))]
 fn download_https_to_file(
     url: &str,
@@ -806,6 +877,7 @@ fn download_https_to_file(
         return Err(HostError::DownloadCancelled);
     }
 
+    // The data comes through a pipe: when Eqho is gone, the download program stops as well.
     let mut child = Command::new("curl")
         .args([
             "--fail",
@@ -817,20 +889,19 @@ fn download_https_to_file(
             "--user-agent",
             "Eqho/0.9",
             "--output",
+            "-",
         ])
-        .arg(&tmp_path)
         .arg(url)
         .stdin(Stdio::null())
-        .stdout(Stdio::null())
+        .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
         .or_else(|_| {
             Command::new("wget")
-                .args(["-q", "--tries=2", "--timeout=20", "-O"])
-                .arg(&tmp_path)
+                .args(["-q", "--tries=2", "--timeout=20", "-O", "-"])
                 .arg(url)
                 .stdin(Stdio::null())
-                .stdout(Stdio::null())
+                .stdout(Stdio::piped())
                 .stderr(Stdio::piped())
                 .spawn()
         })
@@ -838,20 +909,46 @@ fn download_https_to_file(
             HostError::DownloadFailed(format!("Neither curl nor wget could be started: {e}"))
         })?;
 
+    let file = std::fs::File::create(&tmp_path);
+    let written = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(0));
+    let copier = match (file, child.stdout.take()) {
+        (Ok(file), Some(pipe)) => {
+            let written = std::sync::Arc::clone(&written);
+            std::thread::Builder::new()
+                .name("eqho-model-write".into())
+                .spawn(move || write_download(pipe, file, &written))
+        }
+        (Err(err), _) => Err(err),
+        (_, None) => Err(std::io::Error::other("the download has no output")),
+    };
+    let copier = match copier {
+        Ok(copier) => copier,
+        Err(err) => {
+            let _ = child.kill();
+            let _ = child.wait();
+            return Err(err.into());
+        }
+    };
+
     let started = Instant::now();
     let mut last_bytes = 0u64;
+    let mut last_report: Option<Instant> = None;
     let status = loop {
         if cancel.load(Ordering::Acquire) {
             let _ = child.kill();
             let _ = child.wait();
+            let _ = copier.join();
             return Err(HostError::DownloadCancelled);
         }
         match child.try_wait() {
             Ok(Some(st)) => break st,
             Ok(None) => {
-                let downloaded = std::fs::metadata(&tmp_path).map(|m| m.len()).unwrap_or(0);
-                if downloaded != last_bytes {
+                let downloaded = written.load(Ordering::Acquire);
+                if downloaded != last_bytes
+                    && last_report.is_none_or(|t| t.elapsed() >= Duration::from_millis(250))
+                {
                     last_bytes = downloaded;
+                    last_report = Some(Instant::now());
                     let frac = total_bytes
                         .filter(|&t| t > 0)
                         .map(|t| (downloaded as f64 / t as f64).clamp(0.0, 1.0) as f32);
@@ -862,17 +959,22 @@ fn download_https_to_file(
                     );
                     on_progress(&msg, frac);
                 }
-                std::thread::sleep(Duration::from_millis(120));
+                std::thread::sleep(Duration::from_millis(100));
             }
             Err(err) => {
                 let _ = child.kill();
                 let _ = child.wait();
+                let _ = copier.join();
                 return Err(HostError::DownloadFailed(format!(
                     "download wait failed: {err}"
                 )));
             }
         }
     };
+    // A full disk ends the download program too, so this reason comes first.
+    copier
+        .join()
+        .map_err(|_| HostError::DownloadFailed("the download could not be saved".into()))??;
 
     if cancel.load(Ordering::Acquire) {
         return Err(HostError::DownloadCancelled);
@@ -911,6 +1013,45 @@ fn download_https_to_file(
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn only_cut_off_model_downloads_are_removed() {
+        let dir = std::env::temp_dir().join(format!("eqho_dl_parts_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let model = whispercpp_model_path(&dir, "small-q5");
+        let onnx = MODELS.iter().find(|m| !m.onnx_files.is_empty()).unwrap();
+        let onnx_file = onnx_model_dir(&dir, onnx.key).join(onnx.onnx_files[0].filename);
+        let part = |path: &Path, end: &str| PathBuf::from(format!("{}{end}", path.display()));
+        let gone = [part(&model, ".tmp.123"), part(&onnx_file, ".tmp.9")];
+        let kept = [
+            model.clone(),
+            part(&model, ".tmp.mine"),
+            part(&model, ".tmp."),
+            model.with_file_name("notes.txt.tmp.123"),
+        ];
+        for file in gone.iter().chain(&kept) {
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, b"x").unwrap();
+        }
+        assert_eq!(remove_unfinished_downloads(&dir), 0, "a running download is left alone");
+        assert_eq!(remove_downloads_older_than(&dir, std::time::Duration::ZERO), 2);
+        assert!(gone.iter().all(|f| !f.exists()));
+        assert!(kept.iter().all(|f| f.exists()));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(not(windows))]
+    #[test]
+    fn a_download_is_copied_whole_and_counted() {
+        let path = std::env::temp_dir().join(format!("eqho_dl_copy_{}", std::process::id()));
+        // More than one step to the disk (32 MB), and not a round number.
+        let data: Vec<u8> = (0..33 * 1024 * 1024 + 77u32).map(|i| (i % 251) as u8).collect();
+        let written = std::sync::atomic::AtomicU64::new(0);
+        write_download(&data[..], std::fs::File::create(&path).unwrap(), &written).unwrap();
+        assert_eq!(written.load(Ordering::Acquire), data.len() as u64);
+        assert!(std::fs::read(&path).unwrap() == data);
+        let _ = std::fs::remove_file(&path);
+    }
 
     #[test]
     fn parse_https_url_valid_cases() {

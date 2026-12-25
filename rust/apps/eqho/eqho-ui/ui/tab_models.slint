@@ -260,7 +260,9 @@ export component DesktopQualityTile inherits Rectangle {
                 width: 34px * Theme.scale;
                 height: 34px * Theme.scale;
                 border-radius: 9px * Theme.scale;
-                background: Theme.surface-tertiary;
+                // It has to stand out from the card in every state, also while the card is lit.
+                background: tile-touch.has-hover && !root.card.chosen
+                    ? Theme.icon-tile-hover : Theme.icon-tile;
 
                 PhIcon {
                     glyph: root.tier-glyph;

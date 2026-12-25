@@ -21,7 +21,7 @@ use eqho_core::settings::{
 use eqho_core::share::ShareTarget;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::language_tab::speech_model_name;
+use crate::language_tab::{speech_model_name, update_rows};
 use crate::{
     DashboardWindow, ExportTargetItem, HistoryRowItem, LanguageOption, ModelCardItem,
     OnboardingModelOption, QualityOption, Theme,
@@ -606,7 +606,7 @@ pub fn sync_quality_picker_to_window_for_engine(
         specs,
         engine_backend,
     );
-    window.set_quality_options(ModelRc::new(VecModel::from(q.options)));
+    update_rows(&window.get_quality_options(), q.options, |rows| window.set_quality_options(rows));
     window.set_quality_index(q.current_index);
     window.set_quality_detail(q.detail_text.into());
     window.set_quality_warning(q.warning_text.into());

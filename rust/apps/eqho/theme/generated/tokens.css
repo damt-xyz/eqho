@@ -19,6 +19,8 @@
   --color-choice-selected: #D8DCE3FF;
   --color-divider: #1A1C1F14;
   --color-error: #CF222EFF;
+  --color-icon-tile: #D8DCE3FF;
+  --color-icon-tile-hover: #C6CBD6FF;
   --color-input-border: #4B4F58B3;
   --color-logo: #0078D4FF;
   --color-nav-bg: #ECEDF0FF;
@@ -90,6 +92,8 @@
     --color-choice-selected: #373737FF;
     --color-divider: #F5F6F814;
     --color-error: #F85149FF;
+    --color-icon-tile: #373737FF;
+    --color-icon-tile-hover: #474747FF;
     --color-input-border: #A3A3A399;
     --color-logo: #3DB2FFFF;
     --color-nav-bg: #202020FF;
@@ -135,6 +139,8 @@
   --color-choice-selected: #373737FF;
   --color-divider: #F5F6F814;
   --color-error: #F85149FF;
+  --color-icon-tile: #373737FF;
+  --color-icon-tile-hover: #474747FF;
   --color-input-border: #A3A3A399;
   --color-logo: #3DB2FFFF;
   --color-nav-bg: #202020FF;

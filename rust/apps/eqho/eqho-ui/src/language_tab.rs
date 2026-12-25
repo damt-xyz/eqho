@@ -622,21 +622,35 @@ fn download_amount(detail: &str) -> &str {
     }
 }
 
+/// Put `rows` on the screen. While the number of rows stays the same, only the changed ones are
+/// drawn again. A new list would build every row anew, which is far too much work for something
+/// that happens several times a second, like the progress of a download.
+pub fn update_rows<T: Clone + PartialEq + 'static>(
+    shown: &ModelRc<T>,
+    rows: Vec<T>,
+    replace: impl FnOnce(ModelRc<T>),
+) {
+    if shown.row_count() != rows.len() {
+        replace(ModelRc::new(VecModel::from(rows)));
+        return;
+    }
+    for (i, row) in rows.into_iter().enumerate() {
+        if shown.row_data(i).as_ref() != Some(&row) {
+            shown.set_row_data(i, row);
+        }
+    }
+}
+
 /// Show `cards`. Cards of the same models change in place, so they can grow smoothly and keep the
 /// pointer and the keyboard focus while a download runs.
 pub fn show_speech_quality_cards(dash: &DashboardWindow, cards: Vec<QualityCardItem>) {
     let shown = dash.get_speech_quality_cards();
-    let same_models = shown.row_count() == cards.len()
-        && shown
-            .iter()
-            .zip(&cards)
-            .all(|(a, b)| a.model_key == b.model_key && a.quality_id == b.quality_id);
+    let same_models = shown
+        .iter()
+        .zip(&cards)
+        .all(|(a, b)| a.model_key == b.model_key && a.quality_id == b.quality_id);
     if same_models {
-        for (i, card) in cards.into_iter().enumerate() {
-            if shown.row_data(i).as_ref() != Some(&card) {
-                shown.set_row_data(i, card);
-            }
-        }
+        update_rows(&shown, cards, |rows| dash.set_speech_quality_cards(rows));
     } else {
         dash.set_speech_quality_cards(ModelRc::new(VecModel::from(cards)));
     }
@@ -1465,6 +1479,17 @@ pub fn all_curated_languages_have_options() -> bool {
 mod tests {
     use super::*;
     use eqho_core::modelpick::HardwareClass;
+
+    #[test]
+    fn rows_change_in_place_until_their_number_changes() {
+        let shown = ModelRc::new(VecModel::from(vec![1, 2, 3]));
+        update_rows(&shown, vec![1, 5, 3], |_| panic!("the same number of rows needs no new list"));
+        assert_eq!(shown.iter().collect::<Vec<_>>(), [1, 5, 3]);
+        let mut new = None;
+        update_rows(&shown, vec![1], |rows| new = Some(rows));
+        assert_eq!(new.unwrap().iter().collect::<Vec<_>>(), [1]);
+        assert_eq!(shown.row_count(), 3);
+    }
 
     #[test]
     fn all_32_languages_use_two_cards_max_and_verified_models() {
