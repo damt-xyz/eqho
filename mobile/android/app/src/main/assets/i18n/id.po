@@ -153,6 +153,10 @@ msgid "Transcription failed"
 msgstr "Transkripsi gagal"
 
 #: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Periksa mikrofon dan model"
+
+#: DictationSessionController.kt
 msgid "Failed to initialize audio capture"
 msgstr "Rekaman audio tidak dapat dimulai"
 
@@ -665,6 +669,14 @@ msgstr "Pilih folder"
 msgid "Not now"
 msgstr "Nanti saja"
 
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} dtk"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Reset"
+
 #: AccessibilityDisclosureDialog.kt
 msgid "Enable Eqho Auto-Insert"
 msgstr "Aktifkan Sisipkan otomatis Eqho"
@@ -880,10 +892,6 @@ msgid "Longest"
 msgstr "Terpanjang"
 
 #: HistoryTab.kt
-msgid "{0} s"
-msgstr "{0} dtk"
-
-#: HistoryTab.kt
 msgid "Audio file"
 msgstr "File audio"
 
@@ -982,10 +990,6 @@ msgid "Sort by"
 msgstr "Urutkan menurut"
 
 #: HistoryTab.kt
-msgid "Reset"
-msgstr "Reset"
-
-#: HistoryTab.kt
 msgid "Show {0} result"
 msgid_plural "Show {0} results"
 msgstr[0] "Tampilkan {0} hasil"
@@ -1005,6 +1009,10 @@ msgstr "Hapus"
 #: HistoryTab.kt
 msgid "Restore"
 msgstr "Pulihkan"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
 
 #: LanguageModelSuitability.kt
 msgid "{0} language"
@@ -1494,10 +1502,6 @@ msgid "Recommended"
 msgstr "Disarankan"
 
 #: OnboardingFlow.kt
-msgid "{0} MB"
-msgstr "{0} MB"
-
-#: OnboardingFlow.kt
 msgid "Installed"
 msgstr "Terpasang"
 
@@ -1957,10 +1961,6 @@ msgstr "Ulangi penyiapan awal"
 #: SettingsTab.kt
 msgid "Voice test"
 msgstr "Tes suara"
-
-#: SettingsTab.kt
-msgid "Check your microphone and model"
-msgstr "Periksa mikrofon dan model"
 
 #: SettingsTab.kt
 msgid "One-time purchase · unlimited dictation"

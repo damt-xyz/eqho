@@ -153,6 +153,10 @@ msgid "Transcription failed"
 msgstr "Uitschrijven mislukt"
 
 #: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Controleer je microfoon en model"
+
+#: DictationSessionController.kt
 msgid "Failed to initialize audio capture"
 msgstr "De geluidsopname kon niet starten"
 
@@ -666,6 +670,14 @@ msgstr "Map kiezen"
 msgid "Not now"
 msgstr "Niet nu"
 
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} s"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Herstellen"
+
 #: AccessibilityDisclosureDialog.kt
 msgid "Enable Eqho Auto-Insert"
 msgstr "Automatisch invoegen van Eqho aanzetten"
@@ -881,10 +893,6 @@ msgid "Longest"
 msgstr "Langste"
 
 #: HistoryTab.kt
-msgid "{0} s"
-msgstr "{0} s"
-
-#: HistoryTab.kt
 msgid "Audio file"
 msgstr "Audiobestand"
 
@@ -985,10 +993,6 @@ msgid "Sort by"
 msgstr "Sorteren op"
 
 #: HistoryTab.kt
-msgid "Reset"
-msgstr "Herstellen"
-
-#: HistoryTab.kt
 msgid "Show {0} result"
 msgid_plural "Show {0} results"
 msgstr[0] "{0} resultaat tonen"
@@ -1009,6 +1013,10 @@ msgstr "Verwijderen"
 #: HistoryTab.kt
 msgid "Restore"
 msgstr "Terugzetten"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
 
 #: LanguageModelSuitability.kt
 msgid "{0} language"
@@ -1501,10 +1509,6 @@ msgid "Recommended"
 msgstr "Aanbevolen"
 
 #: OnboardingFlow.kt
-msgid "{0} MB"
-msgstr "{0} MB"
-
-#: OnboardingFlow.kt
 msgid "Installed"
 msgstr "Geïnstalleerd"
 
@@ -1969,10 +1973,6 @@ msgstr "Doorloop het instellen opnieuw"
 #: SettingsTab.kt
 msgid "Voice test"
 msgstr "Spraaktest"
-
-#: SettingsTab.kt
-msgid "Check your microphone and model"
-msgstr "Controleer je microfoon en model"
 
 #: SettingsTab.kt
 msgid "One-time purchase · unlimited dictation"

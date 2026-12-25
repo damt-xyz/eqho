@@ -153,6 +153,10 @@ msgid "Transcription failed"
 msgstr "변환에 실패했어요"
 
 #: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "마이크와 모델을 확인해요"
+
+#: DictationSessionController.kt
 msgid "Failed to initialize audio capture"
 msgstr "오디오 녹음을 시작할 수 없어요"
 
@@ -665,6 +669,14 @@ msgstr "폴더 선택"
 msgid "Not now"
 msgstr "나중에"
 
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0}초"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "초기화"
+
 #: AccessibilityDisclosureDialog.kt
 msgid "Enable Eqho Auto-Insert"
 msgstr "Eqho 자동 삽입 켜기"
@@ -880,10 +892,6 @@ msgid "Longest"
 msgstr "긴 순서"
 
 #: HistoryTab.kt
-msgid "{0} s"
-msgstr "{0}초"
-
-#: HistoryTab.kt
 msgid "Audio file"
 msgstr "오디오 파일"
 
@@ -982,10 +990,6 @@ msgid "Sort by"
 msgstr "정렬 기준"
 
 #: HistoryTab.kt
-msgid "Reset"
-msgstr "초기화"
-
-#: HistoryTab.kt
 msgid "Show {0} result"
 msgid_plural "Show {0} results"
 msgstr[0] "결과 {0}개 보기"
@@ -1005,6 +1009,10 @@ msgstr "삭제"
 #: HistoryTab.kt
 msgid "Restore"
 msgstr "복원"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0}MB"
 
 #: LanguageModelSuitability.kt
 msgid "{0} language"
@@ -1494,10 +1502,6 @@ msgid "Recommended"
 msgstr "추천"
 
 #: OnboardingFlow.kt
-msgid "{0} MB"
-msgstr "{0}MB"
-
-#: OnboardingFlow.kt
 msgid "Installed"
 msgstr "설치됨"
 
@@ -1765,7 +1769,7 @@ msgstr "탭"
 
 #: SettingsTab.kt
 msgid "Hold"
-msgstr "길게 누르기"
+msgstr "길게"
 
 #: SettingsTab.kt
 msgid "Live streaming"
@@ -1957,10 +1961,6 @@ msgstr "처음 설정을 다시 진행해요"
 #: SettingsTab.kt
 msgid "Voice test"
 msgstr "음성 테스트"
-
-#: SettingsTab.kt
-msgid "Check your microphone and model"
-msgstr "마이크와 모델을 확인해요"
 
 #: SettingsTab.kt
 msgid "One-time purchase · unlimited dictation"

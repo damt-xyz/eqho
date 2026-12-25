@@ -625,8 +625,9 @@ class DictationSessionController(
                 audioCapture.cancel()
                 closeSegmenter()
                 myLiveWords?.discard()
+                EqhoDiagnostics.record("AudioRecorder", errorMsg, DiagnosticLevel.ERROR)
                 synchronized(uiStateLock) {
-                    _uiState.value = DictationUiState.Error(errorMsg)
+                    _uiState.value = DictationUiState.Error(tr("Check your microphone and model"))
                 }
             }
         )

@@ -153,6 +153,10 @@ msgid "Transcription failed"
 msgstr "Prepis zlyhal"
 
 #: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Skontrolujte mikrofón a model"
+
+#: DictationSessionController.kt
 msgid "Failed to initialize audio capture"
 msgstr "Nahrávanie zvuku sa nepodarilo spustiť"
 
@@ -667,6 +671,14 @@ msgstr "Vybrať priečinok"
 msgid "Not now"
 msgstr "Teraz nie"
 
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} s"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Obnoviť"
+
 #: AccessibilityDisclosureDialog.kt
 msgid "Enable Eqho Auto-Insert"
 msgstr "Zapnúť Automatické vkladanie Eqho"
@@ -882,10 +894,6 @@ msgid "Longest"
 msgstr "Najdlhšie"
 
 #: HistoryTab.kt
-msgid "{0} s"
-msgstr "{0} s"
-
-#: HistoryTab.kt
 msgid "Audio file"
 msgstr "Zvukový súbor"
 
@@ -988,10 +996,6 @@ msgid "Sort by"
 msgstr "Zoradiť podľa"
 
 #: HistoryTab.kt
-msgid "Reset"
-msgstr "Obnoviť"
-
-#: HistoryTab.kt
 msgid "Show {0} result"
 msgid_plural "Show {0} results"
 msgstr[0] "Zobraziť {0} výsledok"
@@ -1013,6 +1017,10 @@ msgstr "Odstrániť"
 #: HistoryTab.kt
 msgid "Restore"
 msgstr "Obnoviť"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
 
 #: LanguageModelSuitability.kt
 msgid "{0} language"
@@ -1508,10 +1516,6 @@ msgid "Recommended"
 msgstr "Odporúčané"
 
 #: OnboardingFlow.kt
-msgid "{0} MB"
-msgstr "{0} MB"
-
-#: OnboardingFlow.kt
 msgid "Installed"
 msgstr "Nainštalované"
 
@@ -1981,10 +1985,6 @@ msgstr "Prejsť prvým nastavením znova"
 #: SettingsTab.kt
 msgid "Voice test"
 msgstr "Test hlasu"
-
-#: SettingsTab.kt
-msgid "Check your microphone and model"
-msgstr "Skontrolujte mikrofón a model"
 
 #: SettingsTab.kt
 msgid "One-time purchase · unlimited dictation"

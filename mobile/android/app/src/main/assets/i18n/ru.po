@@ -153,6 +153,10 @@ msgid "Transcription failed"
 msgstr "Не удалось расшифровать"
 
 #: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Проверьте микрофон и модель"
+
+#: DictationSessionController.kt
 msgid "Failed to initialize audio capture"
 msgstr "Не удалось начать запись звука"
 
@@ -667,6 +671,14 @@ msgstr "Выбрать папку"
 msgid "Not now"
 msgstr "Не сейчас"
 
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} с"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Сбросить"
+
 #: AccessibilityDisclosureDialog.kt
 msgid "Enable Eqho Auto-Insert"
 msgstr "Включить автовставку Eqho"
@@ -882,10 +894,6 @@ msgid "Longest"
 msgstr "Длинные"
 
 #: HistoryTab.kt
-msgid "{0} s"
-msgstr "{0} с"
-
-#: HistoryTab.kt
 msgid "Audio file"
 msgstr "Аудиофайл"
 
@@ -988,10 +996,6 @@ msgid "Sort by"
 msgstr "Сортировка"
 
 #: HistoryTab.kt
-msgid "Reset"
-msgstr "Сбросить"
-
-#: HistoryTab.kt
 msgid "Show {0} result"
 msgid_plural "Show {0} results"
 msgstr[0] "Показать {0} результат"
@@ -1013,6 +1017,10 @@ msgstr "Удалить"
 #: HistoryTab.kt
 msgid "Restore"
 msgstr "Восстановить"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} МБ"
 
 #: LanguageModelSuitability.kt
 msgid "{0} language"
@@ -1508,10 +1516,6 @@ msgid "Recommended"
 msgstr "Рекомендуется"
 
 #: OnboardingFlow.kt
-msgid "{0} MB"
-msgstr "{0} МБ"
-
-#: OnboardingFlow.kt
 msgid "Installed"
 msgstr "Установлено"
 
@@ -1981,10 +1985,6 @@ msgstr "Пройти первую настройку ещё раз"
 #: SettingsTab.kt
 msgid "Voice test"
 msgstr "Проверка голоса"
-
-#: SettingsTab.kt
-msgid "Check your microphone and model"
-msgstr "Проверьте микрофон и модель"
 
 #: SettingsTab.kt
 msgid "One-time purchase · unlimited dictation"

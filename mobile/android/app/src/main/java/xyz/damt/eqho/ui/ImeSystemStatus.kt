@@ -20,7 +20,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import xyz.damt.eqho.accessibility.EqhoAccessibilityService
-import java.util.Locale
+import xyz.damt.eqho.i18n.AppLanguage
+import xyz.damt.eqho.i18n.tr
 
 data class SystemReadiness(
     val hasMicPermission: Boolean,
@@ -134,13 +135,13 @@ fun showInputMethodPicker(context: Context) {
 }
 
 fun formatBytesMb(bytes: Long): String {
-    if (bytes <= 0L) return "0 MB"
+    if (bytes <= 0L) return tr("{0} MB", 0)
     val mib = 1024L * 1024L
     if (bytes % mib == 0L) {
-        return "${bytes / mib} MB"
+        return tr("{0} MB", bytes / mib)
     }
     val mb = bytes.toDouble() / mib.toDouble()
-    return String.format(Locale.US, "%.1f MB", mb)
+    return tr("{0} MB", "%.1f".format(AppLanguage.locale, mb))
 }
 
 fun hardwareTierForRam(ramMb: Long): String = when {

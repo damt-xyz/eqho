@@ -153,6 +153,10 @@ msgid "Transcription failed"
 msgstr "文字起こしに失敗しました"
 
 #: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "マイクとモデルを確認します"
+
+#: DictationSessionController.kt
 msgid "Failed to initialize audio capture"
 msgstr "録音を開始できませんでした"
 
@@ -665,6 +669,14 @@ msgstr "フォルダを選択"
 msgid "Not now"
 msgstr "後で"
 
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} 秒"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "リセット"
+
 #: AccessibilityDisclosureDialog.kt
 msgid "Enable Eqho Auto-Insert"
 msgstr "Eqho の自動挿入をオンにする"
@@ -880,10 +892,6 @@ msgid "Longest"
 msgstr "長い順"
 
 #: HistoryTab.kt
-msgid "{0} s"
-msgstr "{0} 秒"
-
-#: HistoryTab.kt
 msgid "Audio file"
 msgstr "音声ファイル"
 
@@ -982,10 +990,6 @@ msgid "Sort by"
 msgstr "並べ替え"
 
 #: HistoryTab.kt
-msgid "Reset"
-msgstr "リセット"
-
-#: HistoryTab.kt
 msgid "Show {0} result"
 msgid_plural "Show {0} results"
 msgstr[0] "{0} 件の結果を表示"
@@ -1005,6 +1009,10 @@ msgstr "削除"
 #: HistoryTab.kt
 msgid "Restore"
 msgstr "復元"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
 
 #: LanguageModelSuitability.kt
 msgid "{0} language"
@@ -1494,10 +1502,6 @@ msgid "Recommended"
 msgstr "おすすめ"
 
 #: OnboardingFlow.kt
-msgid "{0} MB"
-msgstr "{0} MB"
-
-#: OnboardingFlow.kt
 msgid "Installed"
 msgstr "インストール済み"
 
@@ -1957,10 +1961,6 @@ msgstr "初回の設定をもう一度行います"
 #: SettingsTab.kt
 msgid "Voice test"
 msgstr "音声テスト"
-
-#: SettingsTab.kt
-msgid "Check your microphone and model"
-msgstr "マイクとモデルを確認します"
 
 #: SettingsTab.kt
 msgid "One-time purchase · unlimited dictation"

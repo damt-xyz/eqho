@@ -153,6 +153,10 @@ msgid "Transcription failed"
 msgstr "Litterointi epäonnistui"
 
 #: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Tarkista mikrofoni ja malli"
+
+#: DictationSessionController.kt
 msgid "Failed to initialize audio capture"
 msgstr "Äänitystä ei voitu aloittaa"
 
@@ -666,6 +670,14 @@ msgstr "Valitse kansio"
 msgid "Not now"
 msgstr "Ei nyt"
 
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} s"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Palauta"
+
 #: AccessibilityDisclosureDialog.kt
 msgid "Enable Eqho Auto-Insert"
 msgstr "Ota Eqhon automaattinen lisäys käyttöön"
@@ -881,10 +893,6 @@ msgid "Longest"
 msgstr "Pisimmät"
 
 #: HistoryTab.kt
-msgid "{0} s"
-msgstr "{0} s"
-
-#: HistoryTab.kt
 msgid "Audio file"
 msgstr "Äänitiedosto"
 
@@ -985,10 +993,6 @@ msgid "Sort by"
 msgstr "Lajittelu"
 
 #: HistoryTab.kt
-msgid "Reset"
-msgstr "Palauta"
-
-#: HistoryTab.kt
 msgid "Show {0} result"
 msgid_plural "Show {0} results"
 msgstr[0] "Näytä {0} tulos"
@@ -1009,6 +1013,10 @@ msgstr "Poista"
 #: HistoryTab.kt
 msgid "Restore"
 msgstr "Palauta"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} Mt"
 
 #: LanguageModelSuitability.kt
 msgid "{0} language"
@@ -1501,10 +1509,6 @@ msgid "Recommended"
 msgstr "Suositeltu"
 
 #: OnboardingFlow.kt
-msgid "{0} MB"
-msgstr "{0} Mt"
-
-#: OnboardingFlow.kt
 msgid "Installed"
 msgstr "Asennettu"
 
@@ -1682,7 +1686,7 @@ msgstr "Teema"
 
 #: SettingsTab.kt
 msgid "System"
-msgstr "Järjestelmä"
+msgstr "Laite"
 
 #: SettingsTab.kt
 msgid "Touch feedback"
@@ -1969,10 +1973,6 @@ msgstr "Käy ensimmäinen käyttöönotto uudelleen läpi"
 #: SettingsTab.kt
 msgid "Voice test"
 msgstr "Puhetesti"
-
-#: SettingsTab.kt
-msgid "Check your microphone and model"
-msgstr "Tarkista mikrofoni ja malli"
 
 #: SettingsTab.kt
 msgid "One-time purchase · unlimited dictation"

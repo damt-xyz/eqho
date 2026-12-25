@@ -94,6 +94,7 @@ import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.theme.formatSliderPercent
 import xyz.damt.eqho.theme.formatSliderSeconds
+import xyz.damt.eqho.theme.segmentedWidth
 import xyz.damt.eqho.theme.micSensitivityPercent
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
@@ -639,7 +640,7 @@ private fun AppearanceSection(
                         }
                         onUpdateSettings { it.copy(themeMode = mode) }
                     },
-                    modifier = Modifier.width(196.dp)
+                    modifier = Modifier.segmentedWidth(196.dp)
                 )
             }
         )
@@ -862,7 +863,7 @@ private fun DictationSection(
                             )
                         }
                     },
-                    modifier = Modifier.width(128.dp)
+                    modifier = Modifier.segmentedWidth(128.dp)
                 )
             }
         )

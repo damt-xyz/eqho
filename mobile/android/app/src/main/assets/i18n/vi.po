@@ -153,6 +153,10 @@ msgid "Transcription failed"
 msgstr "Chép lời không thành công"
 
 #: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Kiểm tra micrô và mô hình"
+
+#: DictationSessionController.kt
 msgid "Failed to initialize audio capture"
 msgstr "Không bắt đầu ghi âm được"
 
@@ -665,6 +669,14 @@ msgstr "Chọn thư mục"
 msgid "Not now"
 msgstr "Để sau"
 
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} giây"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Đặt lại"
+
 #: AccessibilityDisclosureDialog.kt
 msgid "Enable Eqho Auto-Insert"
 msgstr "Bật Tự động chèn của Eqho"
@@ -880,10 +892,6 @@ msgid "Longest"
 msgstr "Dài nhất"
 
 #: HistoryTab.kt
-msgid "{0} s"
-msgstr "{0} giây"
-
-#: HistoryTab.kt
 msgid "Audio file"
 msgstr "Tệp âm thanh"
 
@@ -982,10 +990,6 @@ msgid "Sort by"
 msgstr "Sắp xếp theo"
 
 #: HistoryTab.kt
-msgid "Reset"
-msgstr "Đặt lại"
-
-#: HistoryTab.kt
 msgid "Show {0} result"
 msgid_plural "Show {0} results"
 msgstr[0] "Hiện {0} kết quả"
@@ -1005,6 +1009,10 @@ msgstr "Xóa"
 #: HistoryTab.kt
 msgid "Restore"
 msgstr "Khôi phục"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
 
 #: LanguageModelSuitability.kt
 msgid "{0} language"
@@ -1494,10 +1502,6 @@ msgid "Recommended"
 msgstr "Đề xuất"
 
 #: OnboardingFlow.kt
-msgid "{0} MB"
-msgstr "{0} MB"
-
-#: OnboardingFlow.kt
 msgid "Installed"
 msgstr "Đã cài đặt"
 
@@ -1957,10 +1961,6 @@ msgstr "Thực hiện lại thiết lập ban đầu"
 #: SettingsTab.kt
 msgid "Voice test"
 msgstr "Kiểm tra giọng nói"
-
-#: SettingsTab.kt
-msgid "Check your microphone and model"
-msgstr "Kiểm tra micrô và mô hình"
 
 #: SettingsTab.kt
 msgid "One-time purchase · unlimited dictation"
