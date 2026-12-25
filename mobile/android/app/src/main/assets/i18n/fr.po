@@ -1666,7 +1666,7 @@ msgstr "Guide de configuration, licence, version"
 
 #: SettingsTab.kt
 msgid "Same as phone"
-msgstr "Comme le téléphone"
+msgstr "Comme l’appareil"
 
 #: SettingsTab.kt
 msgid "Look"

@@ -1657,7 +1657,7 @@ msgstr "設定ガイド、ライセンス、バージョン"
 
 #: SettingsTab.kt
 msgid "Same as phone"
-msgstr "スマートフォンと同じ"
+msgstr "端末と同じ"
 
 #: SettingsTab.kt
 msgid "Look"

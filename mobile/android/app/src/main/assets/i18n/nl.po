@@ -1666,7 +1666,7 @@ msgstr "Installatiegids, licentie, versie"
 
 #: SettingsTab.kt
 msgid "Same as phone"
-msgstr "Zelfde als telefoon"
+msgstr "Zoals telefoon"
 
 #: SettingsTab.kt
 msgid "Look"

@@ -1657,7 +1657,7 @@ msgstr "Panduan penyiapan, lisensi, versi"
 
 #: SettingsTab.kt
 msgid "Same as phone"
-msgstr "Sama seperti ponsel"
+msgstr "Ikuti ponsel"
 
 #: SettingsTab.kt
 msgid "Look"

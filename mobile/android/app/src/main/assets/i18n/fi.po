@@ -1666,7 +1666,7 @@ msgstr "Käyttöönotto-opas, lisenssi, versio"
 
 #: SettingsTab.kt
 msgid "Same as phone"
-msgstr "Sama kuin puhelimessa"
+msgstr "Kuten puhelin"
 
 #: SettingsTab.kt
 msgid "Look"

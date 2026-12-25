@@ -60,6 +60,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
@@ -1274,7 +1276,23 @@ private fun SettingsOptionDialog(
             )
         },
         text = {
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            val scroll = rememberScrollState()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    // The last rows fade out while there is more below, as in the long list of languages.
+                    .drawWithContent {
+                        drawContent()
+                        if (scroll.canScrollForward) {
+                            val top = size.height - 56.dp.toPx()
+                            drawRect(
+                                brush = Brush.verticalGradient(listOf(colors.surface.copy(alpha = 0f), colors.surface), startY = top),
+                                topLeft = Offset(0f, top)
+                            )
+                        }
+                    }
+                    .verticalScroll(scroll)
+            ) {
                 options.forEachIndexed { index, option ->
                     Row(
                         modifier = Modifier
