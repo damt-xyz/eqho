@@ -1,6 +1,6 @@
 # Changelog
 
-## Android 0.2.0 (47)
+## Android 0.2.1 (47)
 
 - Eqho now speaks your language: menus, buttons, the guide, the keyboard's own texts and Android's screens about Eqho come in the same 21 languages you can dictate in. It follows the language of your phone. To choose another one, go to Settings, Appearance, App language.
 - Dates, numbers and language names follow the app's language too.
