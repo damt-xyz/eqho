@@ -158,33 +158,28 @@ pub fn recommend_multilingual_model_for_specs(specs: HardwareSpecs) -> &'static 
 pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static str {
     let code = lang.trim().to_ascii_lowercase();
     match code.as_str() {
-        "no" => {
-            return match specs.tier() {
-                HardwareTier::GpuHigh => "nb-whisper-large-no-q5",
+        // High quality is a big Whisper model here, which is slow without a graphics card.
+        "no" | "mk" | "sr" | "sv" => {
+            return match (specs.tier(), code.as_str()) {
+                (HardwareTier::GpuHigh | HardwareTier::GpuMid, "no") => "nb-whisper-large-no-q5",
+                (HardwareTier::GpuHigh | HardwareTier::GpuMid, "mk") => "buzzasr-macedonian-q5",
+                (HardwareTier::GpuHigh | HardwareTier::GpuMid, "sr") => "cminja-serbian-q5",
+                (HardwareTier::GpuHigh | HardwareTier::GpuMid, _) => "kb-whisper-large-sv-q5",
                 _ => small_model_for(&code),
             };
         }
-        "da" => {
-            return match specs.tier() {
-                HardwareTier::CpuLight | HardwareTier::GpuEntry => small_model_for(&code),
-                _ => "canary-1b-v2",
-            };
-        }
-        "cs" | "hr" | "sl" | "sr" | "mk" | "hi" | "ko" | "vi" | "sk" | "bg" | "uk" | "fi" | "tr"
-        | "id" | "ms" | "ro" => {
-            return small_model_for(&code);
-        }
-        "sv" => {
-            return match specs.tier() {
-                HardwareTier::GpuHigh | HardwareTier::GpuMid => "kb-whisper-large-sv-q5",
-                _ => small_model_for(&code),
-            };
-        }
-        "ar" | "ja" | "el" => {
-            return match specs.tier() {
-                HardwareTier::CpuLight | HardwareTier::GpuEntry => small_model_for(&code),
+        // These run fast on any normal processor.
+        "da" | "sl" | "hi" | "ar" | "ja" | "el" | "ko" | "vi" => {
+            return match (specs.tier(), code.as_str()) {
+                (HardwareTier::CpuLight | HardwareTier::GpuEntry, _) => small_model_for(&code),
+                (_, "da" | "sl") => "canary-1b-v2",
+                (_, "hi") => "indicconformer-hi",
                 _ => "cohere-transcribe-2.0-nano",
             };
+        }
+        "cs" | "hr" | "ro" | "tr" | "id" | "ms" => return small_model_for(&code),
+        "sk" | "bg" | "uk" | "fi" if specs.tier() != HardwareTier::CpuFast => {
+            return small_model_for(&code);
         }
         _ => {}
     }
@@ -363,8 +358,6 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
                 format!(
                     "Supports 16 European languages only: does not transcribe {lang_name}. Choose {lang_name} in the Language tab."
                 )
-            } else if code == "fi" {
-                "Finnish has more mistakes on this model (about 1 in 5 words). A graphics card allows a better one.".to_owned()
             } else {
                 String::new()
             }
@@ -515,7 +508,8 @@ mod tests {
         assert_eq!(recommend_model(HardwareClass::Gpu, "no"), "nb-whisper-large-no-q5");
         assert_eq!(recommend_model(HardwareClass::Gpu, "sv"), "kb-whisper-large-sv-q5");
         assert_eq!(recommend_model(HardwareClass::Cpu, "da"), "canary-1b-v2");
-        assert_eq!(recommend_model(HardwareClass::Cpu, "hi"), "tinyasr-hi-mr-ur");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "mk"), "buzzasr-macedonian-q5");
+        assert_eq!(recommend_model(HardwareClass::Cpu, "hi"), "indicconformer-hi");
         assert_eq!(recommend_model(HardwareClass::Cpu, "el"), "cohere-transcribe-2.0-nano");
     }
 
@@ -587,7 +581,7 @@ mod tests {
         assert_eq!(fast_cpu.hardware_class(), HardwareClass::Cpu);
         assert_eq!(recommend_model_for_specs(fast_cpu, "en"), "parakeet-tdt-v2");
         assert_eq!(recommend_model_for_specs(fast_cpu, "fr"), "parakeet-tdt-v3");
-        assert_eq!(recommend_model_for_specs(fast_cpu, "bg"), "tinyasr-bg-sr-hr-bs-sl-mk");
+        assert_eq!(recommend_model_for_specs(fast_cpu, "bg"), "parakeet-tdt-v3");
         assert_eq!(recommend_model_for_specs(fast_cpu, "ja"), "cohere-transcribe-2.0-nano");
         assert_eq!(recommend_model_for_specs(fast_cpu, "zh"), "tinyasr-zh");
         assert!(!speech_model_hardware_warning("large-v3-turbo", fast_cpu, false).is_empty());
@@ -600,7 +594,7 @@ mod tests {
         assert!(speech_model_language_warning("small-q5", "bg").contains("Bulgarian"));
         assert!(speech_model_language_warning("small-q5", "ar").contains("Arabic"));
         assert!(speech_model_language_warning("parakeet-tdt-v3", "de").is_empty());
-        assert!(speech_model_language_warning("parakeet-tdt-v3", "fi").contains("Finnish"));
+        assert!(speech_model_language_warning("parakeet-tdt-v3", "fi").is_empty());
         assert!(speech_model_language_warning("parakeet-tdt-v3", "ja").contains("16 European"));
         assert!(speech_model_language_warning("parakeet-tdt-v3", "cs").is_empty());
         assert!(speech_model_language_warning("parakeet-tdt-v3", "hr").is_empty());

@@ -56,7 +56,7 @@ use eqho_ui::{
     delivery_mode_index, delivery_mode_key,
     effective_uses_gpu, engine_backend_key, filter_history_entries_with_model,
     filter_speech_model_cards, format_active_driver_display, group_speech_model_cards,
-    history_trash_days_value, language_code_for_index_with_favorites,
+    history_trash_days_value, keep_card_of_model_in_use, language_code_for_index_with_favorites,
     language_index_for_code_with_favorites, language_warning_text,
     onboarding_pill_frames, overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
@@ -5968,6 +5968,9 @@ pub fn run_desktop_app(
     let hw_class = hw_specs.hardware_class();
     if is_first_run {
         settings.apply_first_run_hardware_defaults(hw_specs);
+    } else {
+        let cached = cached_model_keys(&settings.resolve_model_dir());
+        keep_card_of_model_in_use(&mut settings, &cached, hw_specs);
     }
 
     let app_clock: Arc<dyn Clock> = Arc::new(SystemClock);
