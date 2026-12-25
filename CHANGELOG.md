@@ -13,7 +13,7 @@
 - The scratchpad is one line until you use it, and grows with your text.
 - Calmer look: neutral cards and buttons, and blue only where it means something. The line under the header is gone; the dot next to the name shows the state.
 - Dictate fits on one screen. Language and model are one card right below your numbers, and it opens the Language tab. Live streaming, floating button, Auto-Insert and mic button are in Settings, where they already were.
-- Your last dictation is in the same card as the scratchpad, with a Copy button. You can turn it off in Settings, Data and privacy.
+- Your last dictation is in the same card as the scratchpad, with a Copy button. Tap it to read the whole text. You can turn it off in Settings, Data and privacy.
 - The two model cards on the Language tab sit next to each other and show name, size and state at a glance. Section titles have a small icon. Downloaded models take one line each, with the details behind the info button.
 - The open tab in the bar at the bottom, and in the bar inside Settings, is neutral instead of blue.
 - While one quality card shows Download, the other one shows Downloaded in the same place.

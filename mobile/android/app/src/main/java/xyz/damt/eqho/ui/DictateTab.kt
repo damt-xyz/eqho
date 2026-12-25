@@ -264,11 +264,7 @@ fun DictateTab(
                 InAppScratchpadBridge.unregister(scratchpadBridgeToken)
                 focusManager.clearFocus()
             },
-            last = lastEntry,
-            onOpenHistory = {
-                EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
-                onNavigateToTab(DashboardTab.HISTORY)
-            }
+            last = lastEntry
         )
 
         // 5. FREE ALLOWANCE (slim card; hidden entirely once Unlimited is unlocked)
@@ -600,8 +596,7 @@ private fun Scratchpad(
     copied: Boolean,
     onCopy: () -> Unit,
     onClear: () -> Unit,
-    last: HistoryEntry?,
-    onOpenHistory: () -> Unit
+    last: HistoryEntry?
 ) {
     val colors = LocalEqhoColors.current
     val shape = RoundedCornerShape(12.dp)
@@ -687,7 +682,7 @@ private fun Scratchpad(
                 }
             } else if (last != null && (!focused || keyboardHeight == 0)) {
                 HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle, modifier = Modifier.padding(horizontal = 14.dp))
-                LastDictationRow(entry = last, onOpenHistory = onOpenHistory)
+                LastDictationRow(last)
             }
         }
     }
