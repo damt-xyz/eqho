@@ -1,5 +1,6 @@
 package xyz.damt.eqho.accessibility
 
+import xyz.damt.eqho.script.needsSpaceBetween
 import android.accessibilityservice.AccessibilityService
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -125,12 +126,13 @@ internal fun shouldPrependSpaceForPaste(
     isEffectiveHint: Boolean,
     selectionStart: Int,
     selectionEnd: Int,
-    forceLeadingSpace: Boolean
+    forceLeadingSpace: Boolean,
+    insertText: String = "a"
 ): Boolean {
     if (isEffectiveHint || existingText.isEmpty()) return forceLeadingSpace
     if (selectionStart <= 0 && selectionEnd <= 0) return forceLeadingSpace
     val cursorPos = selectionStart.coerceIn(1, existingText.length)
-    return !existingText[cursorPos - 1].isWhitespace()
+    return needsSpaceBetween(existingText.substring(0, cursorPos), insertText)
 }
 
 /**
@@ -170,8 +172,8 @@ fun spliceTextAtSelection(
 
     val prefix = base.substring(0, start)
     val suffix = base.substring(end)
-    val needsLeadingSpace = if (prefix.isNotEmpty()) !prefix.last().isWhitespace() else forceLeadingSpace
-    val needsTrailingSpace = suffix.isNotEmpty() && !suffix.first().isWhitespace()
+    val needsLeadingSpace = if (prefix.isNotEmpty()) needsSpaceBetween(prefix, cleanInsert) else forceLeadingSpace
+    val needsTrailingSpace = needsSpaceBetween(cleanInsert, suffix)
 
     val injected = buildString {
         if (needsLeadingSpace) append(' ')
@@ -745,7 +747,8 @@ class EqhoAccessibilityService : AccessibilityService() {
             isEffectiveHint = isHint,
             selectionStart = selStart,
             selectionEnd = selEnd,
-            forceLeadingSpace = forceLeadingSpace
+            forceLeadingSpace = forceLeadingSpace,
+            insertText = clean
         )
         val pasteText = if (needsPasteLeadingSpace) " $clean" else clean
         val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return false

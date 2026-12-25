@@ -8,6 +8,7 @@
 - New small speech models of about 40 MB, made with TinyASR. For Bulgarian, Croatian, Czech, Finnish, Polish, Romanian and Slovak they make fewer mistakes than the 640 MB model and take its place. If you have the big one, it keeps working until you download the small one.
 - German, Spanish, French, Italian, Portuguese, Dutch, Russian and Ukrainian now have a choice: "Light" with the small model, or "High quality" with the big one.
 - Chinese, Japanese, Korean, Vietnamese and Indonesian are back, with the small models.
+- Chinese and Japanese text no longer gets a space between two phrases.
 - Phones with less than 6 GB of memory can now dictate in every language, not just in English.
 - Quiet voice notes and recordings are transcribed now. Before, the quietest ones ended with "No speech detected".
 

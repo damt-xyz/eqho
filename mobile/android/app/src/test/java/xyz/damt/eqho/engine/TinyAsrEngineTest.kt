@@ -31,7 +31,7 @@ class TinyAsrEngineTest {
 
         override fun transcribe(pcm16Le: ByteArray, language: String): List<String> {
             heardIn += language
-            return listOf("Dobar dan.", "Kako ste?")
+            return if (language == "zh") listOf("你好。", "你好吗？") else listOf("Dobar dan.", "Kako ste?")
         }
     }
 
@@ -100,6 +100,6 @@ class TinyAsrEngineTest {
     @Test
     fun chineseSentencesHaveNoSpaceBetweenThem() {
         engine.initEngine(pack("zh").path)
-        assertEquals("Dobar dan.Kako ste?", engine.transcribePcm16(speech, "zh").getOrThrow().text)
+        assertEquals("你好。你好吗？", engine.transcribePcm16(speech, "zh").getOrThrow().text)
     }
 }

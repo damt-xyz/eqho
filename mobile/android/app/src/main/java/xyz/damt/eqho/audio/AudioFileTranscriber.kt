@@ -1,5 +1,6 @@
 package xyz.damt.eqho.audio
 
+import xyz.damt.eqho.script.joinPhrases
 import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.net.Uri
@@ -268,7 +269,7 @@ class AudioFileTranscriber(
                     val piece = transcript.text.trim()
                     if (piece.isNotEmpty()) {
                         parts += piece
-                        _state.value = _state.value.copy(partialText = parts.joinToString(" "))
+                        _state.value = _state.value.copy(partialText = joinPhrases(parts))
                     }
                 }
 
@@ -284,7 +285,7 @@ class AudioFileTranscriber(
                     autoMode = autoMode,
                     requestedLang = requestedLang
                 )
-                val mergedRaw = parts.joinToString(" ").trim()
+                val mergedRaw = joinPhrases(parts)
                 val normalized = if (mergedRaw.isNotEmpty()) {
                     EngineRuntimeManager.engine.formatTranscript(
                         rawText = mergedRaw,

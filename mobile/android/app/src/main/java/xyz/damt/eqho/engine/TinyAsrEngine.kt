@@ -1,5 +1,6 @@
 package xyz.damt.eqho.engine
 
+import xyz.damt.eqho.script.joinPhrases
 import xyz.damt.eqho.models.SherpaModelFiles
 import java.io.File
 
@@ -25,7 +26,6 @@ class TinyAsrEngine(
     companion object {
         const val BACKEND_LABEL = "TinyASR (CPU)"
         private const val DEFAULT_NUM_THREADS = 4
-        private val NO_SPACE_LANGUAGES = setOf("zh", "ja")
     }
 
     private val nativeLock = Any()
@@ -76,7 +76,7 @@ class TinyAsrEngine(
         return sentences.map { heard ->
             TranscriptResult(
                 text = postProcessor.formatTranscript(
-                    rawText = heard.joinToString(if (language.trim().lowercase() in NO_SPACE_LANGUAGES) "" else " "),
+                    rawText = joinPhrases(heard),
                     language = language,
                     removeFillers = removeFillers,
                     voiceCommands = voiceCommands
