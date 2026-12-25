@@ -1297,7 +1297,7 @@ fn model_cards_grow_together_for_a_download() {
     let big = "medium.en";
     // Name, chosen quality, models that are there, running download, failed download, free GB.
     type Case<'a> = (&'a str, &'a str, &'a [&'a str], Option<&'a str>, Option<&'a str>, u64);
-    let cases: [Case; 7] = [
+    let cases: [Case; 8] = [
         ("closed", "light", &[small], None, None, 50),
         ("needed", "high", &[small], None, None, 50),
         ("neither", "light", &[], None, None, 50),
@@ -1305,14 +1305,17 @@ fn model_cards_grow_together_for_a_download() {
         ("running_behind", "light", &[small], Some(big), None, 50),
         ("stopped", "high", &[small], None, Some(big), 50),
         ("no_space", "high", &[small], None, None, 0),
+        // German on an old computer.
+        ("too_slow", "high", &["small-q5"], None, None, 50),
     ];
     let mut closed = Vec::new();
     for (name, quality, cached, downloading, failed, free_gb) in cases {
+        let weak = name == "too_slow";
         let state = resolve_speech_language_tab(&SpeechLanguageTabInput {
-            language_code: "en",
+            language_code: if weak { "de" } else { "en" },
             language_scripts: &BTreeMap::new(),
             stored_quality: quality,
-            active_model_key: small,
+            active_model_key: if weak { "small-q5" } else { small },
             cached_keys: cached,
             downloading_key: downloading,
             loading_key: None,
@@ -1321,12 +1324,24 @@ fn model_cards_grow_together_for_a_download() {
             error_key: failed,
             ready_key: None,
             free_storage_bytes: Some(free_gb << 30),
-            specs: HardwareSpecs::from_class(HardwareClass::Gpu),
+            specs: if weak {
+                HardwareSpecs {
+                    cpu_threads: 2,
+                    cpu_fast_simd: false,
+                    ..HardwareSpecs::from_class(HardwareClass::Cpu)
+                }
+            } else {
+                HardwareSpecs::from_class(HardwareClass::Gpu)
+            },
             engine_backend: "auto",
             owned_cards: &[],
             recent_languages: &[],
             dismissed_notice_key: None,
         });
+        if weak {
+            assert_eq!(state.cards[1].foot_text.as_str(), "Download anyway");
+            assert!(state.notice.visible && state.notice.action_label.is_empty());
+        }
         win.set_lang_own_name(state.own_name.into());
         win.set_speech_quality_cards(ModelRc::new(VecModel::from(state.cards)));
         win.set_speech_notice(state.notice);

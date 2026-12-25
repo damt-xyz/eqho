@@ -1684,17 +1684,26 @@ mod tests {
         assert!(other.cards.iter().all(|c| c.row_open));
 
         // Too slow for this computer: the warning stays, and the button is on the card.
+        let old_pc = HardwareSpecs {
+            cpu_threads: 2,
+            cpu_fast_simd: false,
+            ..HardwareSpecs::from_class(HardwareClass::Cpu)
+        };
         let slow = state(
             "high",
             &["parakeet-110m-en"],
             None,
-            HardwareSpecs::from_class(HardwareClass::Cpu),
+            old_pc,
         );
-        if slow.cards.len() > 1 && slow.cards[1].kind.as_str() == "error" {
-            assert_eq!(feet(&slow)[1], ("download", "Download anyway", true));
-            assert!(slow.notice.visible);
-            assert_eq!(slow.notice.action_label.as_str(), "");
-        }
+        assert_eq!(feet(&slow)[1], ("download", "Download anyway", true));
+        assert_eq!(slow.notice.kind.as_str(), "slow");
+        assert!(slow.notice.visible);
+        assert_eq!(slow.notice.action_label.as_str(), "");
+
+        // The same model beside a chosen card: its button chooses it first, which shows the warning.
+        let beside = state("light", &[], None, old_pc);
+        assert_eq!(feet(&beside), [("download", "Download", true), ("choose", "Download", false)]);
+        assert!(!beside.notice.visible);
     }
 
     #[test]
