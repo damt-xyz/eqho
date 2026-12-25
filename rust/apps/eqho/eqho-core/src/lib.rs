@@ -20,6 +20,7 @@ pub mod settings;
 pub mod share;
 pub mod spoken;
 pub mod textproc;
+pub mod tinypacks;
 pub mod vad;
 mod zh_script;
 

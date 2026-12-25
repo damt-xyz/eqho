@@ -206,9 +206,8 @@ pub fn download_ggml_model_cancellable(
                 on_progress(&label, combined_frac);
             };
             download_https_with_fallback(
-                file.download_url,
-                file.fallback_url,
-                file.sha256,
+                (file.download_url, file.sha256),
+                (file.fallback_url, file.sha256_at_fallback()),
                 &dest,
                 file.min_bytes,
                 cancel,
@@ -228,9 +227,8 @@ pub fn download_ggml_model_cancellable(
     }
 
     download_https_with_fallback(
-        info.download_url,
-        info.fallback_url,
-        info.sha256,
+        (info.download_url, info.sha256),
+        (info.fallback_url, info.sha256),
         &target,
         MIN_CACHED_MODEL_BYTES,
         cancel,
@@ -239,25 +237,25 @@ pub fn download_ggml_model_cancellable(
     Ok(target)
 }
 
-/// Download from `primary_url` first, falling back to `fallback_url` on network/HTTP/checksum
-/// failure (never when cancelled), and verify lowercase hex `expected_sha256` when non-empty.
+/// Download from `primary` first, falling back to `fallback` on network/HTTP/checksum failure (never
+/// when cancelled). Both are a URL and the lowercase hex SHA-256 of the file there, which is checked
+/// when it is not empty.
 fn download_https_with_fallback(
-    primary_url: &str,
-    fallback_url: &str,
-    expected_sha256: &str,
+    primary: (&str, &str),
+    fallback: (&str, &str),
     target: &Path,
     min_bytes: u64,
     cancel: &AtomicBool,
     on_progress: &mut dyn FnMut(&str, Option<f32>),
 ) -> Result<(), HostError> {
-    let mut urls = Vec::with_capacity(2);
-    urls.push(primary_url);
-    if !fallback_url.is_empty() && fallback_url != primary_url {
-        urls.push(fallback_url);
+    let mut sources = Vec::with_capacity(2);
+    sources.push(primary);
+    if !fallback.0.is_empty() && fallback.0 != primary.0 {
+        sources.push(fallback);
     }
 
     let mut last_err: Option<HostError> = None;
-    for (idx, url) in urls.iter().enumerate() {
+    for (idx, &(url, expected_sha256)) in sources.iter().enumerate() {
         if cancel.load(Ordering::Acquire) {
             return Err(HostError::DownloadCancelled);
         }
