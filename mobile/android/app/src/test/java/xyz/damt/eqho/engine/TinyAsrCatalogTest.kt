@@ -10,6 +10,8 @@ import xyz.damt.eqho.ui.DictationQuality
 import xyz.damt.eqho.ui.EqhoVerifiedCatalog
 import xyz.damt.eqho.ui.filterLanguagesForPicker
 import xyz.damt.eqho.ui.qualityForModel
+import xyz.damt.eqho.ui.defaultQualityForLanguage
+import xyz.damt.eqho.ui.qualityDescription
 import xyz.damt.eqho.ui.qualityOptionsForLanguage
 import xyz.damt.eqho.ui.recommendedModelKeyForLanguage
 import xyz.damt.eqho.ui.resolveDictationModelKeyForLanguage
@@ -48,29 +50,23 @@ class TinyAsrCatalogTest {
     }
 
     @Test
-    fun betterPackIsHighQualityAndTheOnlyChoice() {
-        for (code in listOf("hr", "cs", "sk", "bg", "fi", "ro", "pl")) {
-            val option = qualityOptionsForLanguage(code, 0L, allKeys).single()
-            assertEquals(code, DictationQuality.HIGH, option.quality)
-            assertTrue(code, option.modelKey in packKeys)
-            assertEquals("High quality", qualityForModel(option.modelKey))
-            assertEquals(option.modelKey, recommendedModelKeyForLanguage(code, 12_000L, allKeys))
-        }
-    }
-
-    @Test
-    fun otherLanguagesChooseBetweenSmallAndEuropeanTurbo() {
-        for (code in listOf("de", "es", "it", "pt", "fr", "nl", "ru", "uk")) {
+    fun europeanLanguagesOfferTheSmallAndTheBigModel() {
+        val smallFirst = listOf("bg", "cs", "fi", "hr", "pl", "ro", "ru", "sk", "uk")
+        for (code in smallFirst + listOf("de", "es", "it", "pt", "fr", "nl")) {
             val (light, high) = qualityOptionsForLanguage(code, 0L, allKeys)
             assertEquals(DictationQuality.STANDARD, light.quality)
             assertTrue(code, light.modelKey in packKeys)
+            assertEquals("Light", qualityForModel(light.modelKey))
+            assertEquals(DictationQuality.HIGH, high.quality)
             assertEquals(SherpaOnnxCatalog.PARAKEET_TDT_V3, high.modelKey)
+            // The big one is the default only where it made fewer mistakes, and only there it says so.
+            val first = if (code in smallFirst) light else high
+            assertEquals(code, first.modelKey, recommendedModelKeyForLanguage(code, 12_000L, allKeys))
+            assertEquals(code, first.quality, defaultQualityForLanguage(code, 12_000L, allKeys))
+            assertEquals(code, if (code in smallFirst) "Larger file" else "Most accurate", qualityDescription(true, code))
+            // A phone with 4 GB cannot run European Turbo.
+            assertEquals(code, light.modelKey, recommendedModelKeyForLanguage(code, 3_720L, allKeys))
         }
-        assertEquals(SherpaOnnxCatalog.PARAKEET_TDT_V3, recommendedModelKeyForLanguage("de", 12_000L, allKeys))
-        // Equally good, so the small one.
-        assertTrue(recommendedModelKeyForLanguage("uk", 12_000L, allKeys) in packKeys)
-        // A phone with 4 GB cannot run European Turbo.
-        assertTrue(recommendedModelKeyForLanguage("de", 3_720L, allKeys) in packKeys)
     }
 
     @Test
@@ -79,9 +75,7 @@ class TinyAsrCatalogTest {
         for (code in listOf("zh", "ja", "ko", "vi", "id")) {
             val option = qualityOptionsForLanguage(code, 0L, allKeys).single()
             assertTrue(code, option.modelKey in packKeys)
-            // The desktop app has something better for Chinese and Japanese, so it is Light there and here.
-            val quality = if (code == "zh" || code == "ja") DictationQuality.STANDARD else DictationQuality.HIGH
-            assertEquals(code, quality, option.quality)
+            assertEquals(code, DictationQuality.STANDARD, option.quality)
         }
         val onSmallPhone = filterLanguagesForPicker(engine.listLanguages(), "", 2_800L, allKeys).map { it.code }
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, onSmallPhone)

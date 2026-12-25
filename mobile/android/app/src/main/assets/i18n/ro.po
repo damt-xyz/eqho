@@ -1180,6 +1180,10 @@ msgid "Script"
 msgstr "Alfabet"
 
 #: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Fișier mai mare"
+
+#: LanguageTabCards.kt
 msgid "Most accurate"
 msgstr "Cea mai precisă"
 

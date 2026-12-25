@@ -7,13 +7,7 @@ data class TinyPack(
     /** The dictation languages Eqho offers with it. A pack may know more. */
     val languages: List<String>,
     val modelBytes: Long,
-    val sha256: String,
-    /**
-     * True when nothing Eqho could offer makes fewer mistakes in the [languages]: not European Turbo, in
-     * quiet and in noise, and in Korean, Vietnamese and Indonesian not the big models of the desktop app.
-     * Then it is their only and best quality. Otherwise it is the Light one.
-     */
-    val mostAccurate: Boolean = false
+    val sha256: String
 ) {
     /** Model key in Eqho, also the name of its folder. */
     val key: String get() = TinyAsrCatalog.KEY_PREFIX + name
@@ -44,8 +38,7 @@ object TinyAsrCatalog {
             name = "bg-sr-hr-bs-sl-mk",
             languages = listOf("bg", "hr"),
             modelBytes = 36_792_910L,
-            sha256 = "5a0818f88129b4ca15a6e5684901329a056661d9b8b8025d69ac8bb242d9d189",
-            mostAccurate = true
+            sha256 = "5a0818f88129b4ca15a6e5684901329a056661d9b8b8025d69ac8bb242d9d189"
         ),
         TinyPack(
             name = "en-es-it-pt",
@@ -69,15 +62,13 @@ object TinyAsrCatalog {
             name = "hu-fi-et",
             languages = listOf("fi"),
             modelBytes = 37_774_766L,
-            sha256 = "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353",
-            mostAccurate = true
+            sha256 = "1a9748a89206e1dd0d34111d36e9c26e6ce81118da9258287601adcaaebca353"
         ),
         TinyPack(
             name = "id-ms",
             languages = listOf("id"),
             modelBytes = 31_307_736L,
-            sha256 = "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac",
-            mostAccurate = true
+            sha256 = "5f4dc3a9a59b4ffbac3dfcef3cbd487c1859cb3967f38c1400e7a85230ae7eac"
         ),
         TinyPack(
             name = "ja",
@@ -89,8 +80,7 @@ object TinyAsrCatalog {
             name = "ko",
             languages = listOf("ko"),
             modelBytes = 37_771_646L,
-            sha256 = "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0",
-            mostAccurate = true
+            sha256 = "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0"
         ),
         TinyPack(
             name = "nl-sv-no-da-is-af",
@@ -102,22 +92,19 @@ object TinyAsrCatalog {
             name = "pl-cs-sk",
             languages = listOf("pl", "cs", "sk"),
             modelBytes = 31_813_763L,
-            sha256 = "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd",
-            mostAccurate = true
+            sha256 = "66ecf9a7b787e9dc77e8b1eb56357e38f309101ea8c531825b34961f8da891fd"
         ),
         TinyPack(
             name = "ro-sq",
             languages = listOf("ro"),
             modelBytes = 36_809_390L,
-            sha256 = "3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91",
-            mostAccurate = true
+            sha256 = "3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91"
         ),
         TinyPack(
             name = "vi",
             languages = listOf("vi"),
             modelBytes = 36_794_068L,
-            sha256 = "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe",
-            mostAccurate = true
+            sha256 = "57435cb0ccc03aabd571b15fe550dcb5474f7abc75d4e7f541aaa7d5cf6d25fe"
         ),
         TinyPack(
             name = "zh",
@@ -127,8 +114,11 @@ object TinyAsrCatalog {
         )
     )
 
-    /** Languages in which TinyASR is about as good as European Turbo, at a twentieth of the size. */
-    private val AS_GOOD_AS_TURBO = setOf("ru", "uk")
+    /**
+     * Languages in which our recordings gave the pack no more mistakes than European Turbo, at a
+     * twentieth of the size. Both are offered, the pack is the default (owner, 2026-12-25).
+     */
+    private val AS_GOOD_AS_TURBO = setOf("bg", "cs", "fi", "hr", "pl", "ro", "ru", "sk", "uk")
 
     fun isTinyModelKey(modelKey: String): Boolean = packForKey(modelKey) != null
 
@@ -141,10 +131,7 @@ object TinyAsrCatalog {
     }
 
     /** True when a language should start with its TinyASR pack even on a phone that can run a big model. */
-    fun isFirstChoice(languageCode: String): Boolean {
-        val pack = packForLanguage(languageCode) ?: return false
-        return pack.mostAccurate || languageCode.trim().lowercase() in AS_GOOD_AS_TURBO
-    }
+    fun isFirstChoice(languageCode: String): Boolean = languageCode.trim().lowercase() in AS_GOOD_AS_TURBO
 
     /**
      * The language to write a recording in. TinyASR has to be told, so "auto" becomes

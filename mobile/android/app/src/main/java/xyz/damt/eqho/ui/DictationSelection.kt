@@ -70,10 +70,9 @@ private data class QualityCandidate(
  * The models a language can use, best-first within each quality.
  *
  * Build with sherpa models (Play): English gets English Flash (Light) and English Turbo
- * (High). Every other language gets its TinyASR pack: as High quality where it makes fewer
- * mistakes than European Turbo ([TinyAsrCatalog], European Turbo then only steps in when a build
- * has no pack), otherwise as Light next to European Turbo (High), or alone when European Turbo does
- * not know the language. Global Mini is never a candidate there.
+ * (High). Every other language gets its TinyASR pack as Light and European Turbo as High where it
+ * knows the language. Which of the two is the default: [TinyAsrCatalog.isFirstChoice]. Global Mini
+ * is never a candidate there.
  *
  * Build without sherpa models (F-Droid): the old candidates, Global Mini first. English falls
  * back to Global Mini because `migrateSavedModelKey` already lands English users on it.
@@ -93,12 +92,7 @@ private fun qualityCandidatesForLanguage(
                 val tiny = TinyAsrCatalog.packForLanguage(code)
                 val turbo = QualityCandidate(DictationQuality.HIGH, SherpaOnnxCatalog.PARAKEET_TDT_V3)
                     .takeIf { code in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES }
-                when {
-                    tiny == null -> listOfNotNull(turbo)
-                    // A big download that makes more mistakes is no choice worth showing.
-                    tiny.mostAccurate -> listOfNotNull(QualityCandidate(DictationQuality.HIGH, tiny.key), turbo)
-                    else -> listOfNotNull(QualityCandidate(DictationQuality.STANDARD, tiny.key), turbo)
-                }
+                listOfNotNull(tiny?.let { QualityCandidate(DictationQuality.STANDARD, it.key) }, turbo)
             }
         }
     }

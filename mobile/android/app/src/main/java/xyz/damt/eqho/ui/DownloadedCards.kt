@@ -5,7 +5,6 @@ import xyz.damt.eqho.i18n.trIn
 import xyz.damt.eqho.data.canonicalCardIds
 import xyz.damt.eqho.data.canonicalQualities
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
-import xyz.damt.eqho.engine.TinyAsrCatalog
 
 /** Persisted ownership is independent of the shared files. */
 data class DownloadedCard(val language: String, val quality: DictationQuality, val modelKey: String) {
@@ -84,8 +83,7 @@ fun qualityForModel(key: String): String = qualityLabel(dictationQualityForModel
 
 internal fun dictationQualityForModelKey(modelKey: String): DictationQuality =
     if (modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V2, ignoreCase = true) ||
-        modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true) ||
-        TinyAsrCatalog.packForKey(modelKey)?.mostAccurate == true
+        modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
     ) {
         DictationQuality.HIGH
     } else {

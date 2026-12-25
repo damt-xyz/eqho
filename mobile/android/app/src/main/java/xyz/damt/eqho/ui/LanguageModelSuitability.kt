@@ -673,10 +673,10 @@ fun evaluateModelLanguageSuitability(
     return null
 }
 
-/** The quality to point people to: the most accurate one of a language, for English the small one as before. */
+/** The quality to point people to: the better one of a language, for English the small one as before. */
 private fun adviceQualityName(code: String, availableModelKeys: Collection<String>): String? {
     val options = qualityOptionsForLanguage(code, 0L, availableModelKeys)
-    val option = if (code == "en") options.firstOrNull() else options.lastOrNull()
+    val option = if (code == "en" || TinyAsrCatalog.isFirstChoice(code)) options.firstOrNull() else options.lastOrNull()
     return option?.let { qualityForModel(it.modelKey) }
 }
 

@@ -234,7 +234,7 @@ fun DictateTab(
         // 3. LANGUAGE AND MODEL (one card; both are chosen on the Language tab)
         SpeechCard(
             language = selectedLanguageName,
-            isEnglish = settings.selectedLanguageCode.equals("en", ignoreCase = true),
+            languageCode = settings.selectedLanguageCode,
             quality = quality,
             downloadPercent = setup.percent.takeIf { !setup.installed },
             warning = suitabilityWarning?.body,
@@ -703,7 +703,7 @@ internal fun speechCardLine(quality: String?, description: String, downloadPerce
 @Composable
 private fun SpeechCard(
     language: String,
-    isEnglish: Boolean,
+    languageCode: String,
     quality: DictationQuality?,
     downloadPercent: Int?,
     warning: String?,
@@ -729,7 +729,7 @@ private fun SpeechCard(
             Text(
                 text = speechCardLine(
                     quality = quality?.let(::qualityLabel),
-                    description = qualityDescription(high, isEnglish),
+                    description = qualityDescription(high, languageCode),
                     downloadPercent = downloadPercent,
                     warning = warning
                 ),
