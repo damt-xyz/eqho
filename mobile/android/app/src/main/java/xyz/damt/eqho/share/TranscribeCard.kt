@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -57,13 +58,13 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import kotlinx.coroutines.delay
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.ChevronDirection
 import xyz.damt.eqho.ui.EqhoChevronIcon
 import xyz.damt.eqho.ui.EqhoCloseIcon
 import xyz.damt.eqho.ui.EqhoHaptics
 import xyz.damt.eqho.ui.EqhoLinearProgressBar
+import xyz.damt.eqho.ui.EqhoNeutralButton
 import xyz.damt.eqho.ui.EqhoPrimaryButton
 import xyz.damt.eqho.ui.EqhoSecondaryButton
 import xyz.damt.eqho.ui.EqhoWaveformIcon
@@ -332,12 +333,13 @@ private fun NoteList(state: TranscribeCardState) {
 private fun CardActions(text: String) {
     val context = LocalContext.current
     val haptics = LocalEqhoHapticsEnabled.current
-    var copied by remember { mutableStateOf(false) }
-    LaunchedEffect(copied) {
-        if (copied) {
-            delay(1600L)
-            copied = false
-        }
+    // White until it is used, then blue. "Copied" stays for as long as this text is open.
+    var copied by remember(text) { mutableStateOf(false) }
+    val copy = {
+        EqhoHaptics.perform(context, haptics, EqhoHaptics.Pattern.CONFIRM)
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        clipboard?.setPrimaryClip(ClipData.newPlainText("Eqho transcript", text))
+        copied = true
     }
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 10.dp),
@@ -348,16 +350,12 @@ private fun CardActions(text: String) {
             onClick = { shareTranscript(context, text) },
             modifier = Modifier.weight(1f)
         )
-        EqhoPrimaryButton(
-            text = if (copied) tr("Copied") else tr("Copy"),
-            onClick = {
-                EqhoHaptics.perform(context, haptics, EqhoHaptics.Pattern.CONFIRM)
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                clipboard?.setPrimaryClip(ClipData.newPlainText("Eqho transcript", text))
-                copied = true
-            },
-            modifier = Modifier.weight(1f)
-        )
+        val size = Modifier.weight(1f).defaultMinSize(minHeight = 44.dp)
+        if (copied) {
+            EqhoPrimaryButton(text = tr("Copied"), onClick = copy, modifier = size)
+        } else {
+            EqhoNeutralButton(text = tr("Copy"), onClick = copy, modifier = size)
+        }
     }
 }
 

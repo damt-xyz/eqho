@@ -113,7 +113,9 @@ fun filterLanguageRows(rows: List<LanguageRow>, query: String): List<LanguageRow
     return rows.filter {
         it.ownName.lowercase(Locale.ROOT).contains(q) ||
             (it.englishName?.lowercase(Locale.ROOT)?.contains(q) == true) ||
-            it.code.lowercase(Locale.ROOT).contains(q)
+            it.code.lowercase(Locale.ROOT).contains(q) ||
+            // Listed as "Mandarin", but most people look for "Chinese".
+            (it.code == "zh" && "chinese".startsWith(q))
     }
 }
 
@@ -269,6 +271,27 @@ fun chosenOptionFor(
         }?.let { return it }
     }
     return defaultOption
+}
+
+/**
+ * The card a newly chosen language starts on: its default when that is on the phone, else one that
+ * is, so nobody is asked for a big download while a small model is ready. Default when none is.
+ */
+fun firstOptionForLanguage(
+    languageCode: String,
+    soldMemoryMb: Long,
+    availableModelKeys: Collection<String>,
+    installedModelKeys: Collection<String>,
+    ramNeedMbByKey: Map<String, Long>,
+    phone: PhoneProfile
+): QualityOption? {
+    val default = chosenOptionFor(languageCode, "", soldMemoryMb, availableModelKeys, ramNeedMbByKey, phone)
+    val installed = installedModelKeys.map(::norm).toSet()
+    if (default == null || norm(default.modelKey) in installed) return default
+    return qualityOptionsForLanguage(languageCode, 0L, availableModelKeys).firstOrNull {
+        norm(it.modelKey) in installed &&
+            modelBlockedReason(it.modelKey, ramNeedMbByKey[it.modelKey] ?: 0L, phone) == null
+    } ?: default
 }
 
 /**

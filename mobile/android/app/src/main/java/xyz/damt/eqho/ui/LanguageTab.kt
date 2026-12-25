@@ -239,8 +239,7 @@ fun LanguageTab(
         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
         onSelectLanguage(code)
         val options = qualityOptionsForLanguage(code, 0L, availableKeys)
-        // A language starts on its default quality.
-        val option = chosenOptionFor(code, "", soldGb * 1024L, availableKeys, ramNeedMbByKey, phone)
+        val option = firstOptionForLanguage(code, soldGb * 1024L, availableKeys, installedKeys, ramNeedMbByKey, phone)
         if (option != null) commitChoice(option, options, code) else dismissedNoticeKey = null
     }
 
@@ -775,6 +774,14 @@ private fun LanguageSheet(
         ) {
             LanguageSearchField(query = query, onQueryChange = { query = it })
             Spacer(modifier = Modifier.height(6.dp))
+            if (shown.isEmpty()) {
+                Text(
+                    text = tr("No matches found."),
+                    color = c.muted,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                )
+            }
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
                 itemsIndexed(shown, key = { _, row -> row.code }) { index, row ->
                     val isFavorite = row.code.trim().lowercase(java.util.Locale.ROOT) in normalizedFavorites
