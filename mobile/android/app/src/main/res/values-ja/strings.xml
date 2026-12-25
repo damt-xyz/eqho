@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/ja.po -->
+<resources>
+    <string name="share_target_label">文字起こし</string>
+    <string name="ime_name">Eqho キーボード</string>
+    <string name="qs_tile_label">Eqho 音声入力</string>
+    <string name="accessibility_service_description">キーボードが開いているときだけ Eqho のフローティングマイクを表示し、音声入力した内容を 100% オフラインで使用中のテキスト欄に書き込みます。オンにすると、WhatsApp のボイスメッセージの横にもボタンを表示します。キーボードや WhatsApp が開いているか、どの欄が使用中かを確認し、言葉を配置するためにその欄のテキストをメモリ内だけで読み取ります。WhatsApp ではボイスメッセージとその長さ、時刻だけを探し、文字のメッセージは見ません。パスワードと PIN の欄は無視します。読み取ったテキストが保存や送信されることはありません。</string>
+    <string name="ime_subtype_keyboard">音声と入力</string>
+</resources>

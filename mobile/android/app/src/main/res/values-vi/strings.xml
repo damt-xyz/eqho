@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/vi.po -->
+<resources>
+    <string name="share_target_label">Chép lời</string>
+    <string name="ime_name">Bàn phím Eqho</string>
+    <string name="qs_tile_label">Đọc bằng Eqho</string>
+    <string name="accessibility_service_description">Chỉ hiện micrô nổi của Eqho khi bàn phím đang mở và viết nội dung bạn đọc, 100% ngoại tuyến, vào ô văn bản bạn đang dùng. Nếu bạn bật, Eqho cũng hiện nút cạnh tin nhắn thoại trong WhatsApp. Eqho kiểm tra xem bàn phím hoặc WhatsApp có đang mở không, ô nào đang được dùng, và đọc văn bản trong ô đó để đặt lời của bạn, chỉ trong bộ nhớ. Trong WhatsApp, Eqho chỉ tìm tin nhắn thoại, độ dài và thời gian của chúng, không bao giờ xem tin nhắn chữ. Eqho bỏ qua ô mật khẩu và mã PIN. Văn bản đã đọc không bao giờ được lưu hay gửi đi.</string>
+    <string name="ime_subtype_keyboard">Giọng nói và gõ</string>
+</resources>
