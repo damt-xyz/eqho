@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 
 use eqho_core::modelpick::{HardwareSpecs, HardwareTier};
-use eqho_core::modelstore::{MODELS, model_info};
+use eqho_core::modelstore::{MODELS, is_parakeet_v3_language, model_info};
 use eqho_core::script::{resolve_script_for_language, script_options_for_language};
 use eqho_core::tinypacks::tiny_pack_for_language;
 use eqho_core::settings::{LANGUAGE_TIERS, Settings, language_own_name, supported_language_name};
@@ -1152,7 +1152,41 @@ pub fn switch_speech_language(
         .or_else(|| options.iter().find(is_cached))
         .copied();
     s.dictation_quality = opt.map_or(best, |o| o.quality).id().to_owned();
+    if opt.is_none()
+        && let Some(older) = older_model_for(lang, cached_keys)
+    {
+        // Its card shows the download, but until then dictation works with what is there.
+        let loads_model = s.model_size != older;
+        s.model_size = older.to_owned();
+        return SpeechSwitch {
+            loads_model,
+            reuses_model: false,
+        };
+    }
     switch_speech_card(s, opt, cached_keys)
+}
+
+/// A downloaded model that earlier versions offered for `lang`, best first. It is not on a card any
+/// more, but nobody should have to download something new to keep a language they already had.
+fn older_model_for(lang: &str, cached_keys: &[&str]) -> Option<&'static str> {
+    let code = lang.trim().to_ascii_lowercase();
+    let own: &[&'static str] = match code.as_str() {
+        "en" | "sv" | "da" | "no" => return None,
+        "mk" => &["buzzasr-macedonian-q5"],
+        "sr" => &["cminja-serbian-q5"],
+        "sl" => &["canary-1b-v2"],
+        "hi" => &["indicconformer-hi"],
+        "ar" => &["arabic-fastconformer"],
+        "ja" => &["reazonspeech-ja"],
+        "ko" | "vi" => &["cohere-transcribe-2.0-nano", "large-v3-turbo-q5"],
+        "cs" | "hr" => &["canary-1b-v2", "parakeet-tdt-v3", "large-v3-turbo-q5"],
+        "el" => &[],
+        _ if is_parakeet_v3_language(&code) => {
+            &["parakeet-tdt-v3", "large-v3-turbo-q5", "large-v3", "small-q5"]
+        }
+        _ => &["large-v3-turbo-q5", "large-v3", "small-q5"],
+    };
+    own.iter().copied().find(|key| cached_keys.contains(key))
 }
 
 /// Switch the current language to `quality`.
@@ -1812,6 +1846,37 @@ mod tests {
             rows[0].shared_note
         );
         assert_eq!(rows[0].row_id.as_str(), "tinyasr-en-es-it-pt");
+    }
+
+    #[test]
+    fn a_language_keeps_its_older_model_until_the_new_one_is_downloaded() {
+        let specs = HardwareSpecs::from_class(HardwareClass::Cpu);
+        let mut s = Settings {
+            language: "mk".to_owned(),
+            model_size: "buzzasr-macedonian-q5".to_owned(),
+            ..Settings::default()
+        };
+        let mut cached = vec!["buzzasr-macedonian-q5", "parakeet-tdt-v2"];
+        switch_speech_language(&mut s, "en", &cached, specs);
+        assert_eq!(s.model_size, "parakeet-tdt-v2");
+        assert!(switch_speech_language(&mut s, "mk", &cached, specs).loads_model);
+        assert_eq!(s.model_size, "buzzasr-macedonian-q5");
+
+        // The small pack is better, so it is used as soon as it is there.
+        cached.push("tinyasr-bg-sr-hr-bs-sl-mk");
+        switch_speech_language(&mut s, "en", &cached, specs);
+        switch_speech_language(&mut s, "mk", &cached, specs);
+        assert_eq!(s.model_size, "tinyasr-bg-sr-hr-bs-sl-mk");
+
+        // Every older model named here exists and knows its language.
+        for entry in LANGUAGE_TIERS {
+            for m in MODELS {
+                if let Some(key) = older_model_for(entry.code, &[m.key]) {
+                    let warning = eqho_core::modelpick::speech_model_language_warning(key, entry.code);
+                    assert!(!warning.contains("does not transcribe"), "{key} {}: {warning}", entry.code);
+                }
+            }
+        }
     }
 
     #[test]
