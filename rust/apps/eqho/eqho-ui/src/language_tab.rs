@@ -189,21 +189,24 @@ pub fn quality_options_for_language_and_hardware(
                 option("nb-whisper-large-no-q5", DictationQuality::High, "Most accurate"),
             ];
         }
-        // Swedish: KBLab 5.58% WER (High quality) + Canary-1B-v2 11.56% (Light on CPU) / Turbo (Light on GPU)
+        // KBLab's model is far ahead in Swedish. The small pack makes fewer mistakes than Canary on
+        // recordings from home microphones (8 against 15 of 100 words), more on read sentences.
         "sv" => {
-            if use_gpu {
-                &[
-                    ("large-v3-turbo-q5", DictationQuality::Light, "Fast everyday"),
-                    ("kb-whisper-large-sv-q5", DictationQuality::High, "Most accurate"),
-                ]
+            let light = if use_gpu {
+                option("large-v3-turbo-q5", DictationQuality::Light, "Fast everyday")
             } else {
-                &[
-                    ("canary-1b-v2", DictationQuality::Light, "Fast on CPU"),
-                    ("kb-whisper-large-sv-q5", DictationQuality::High, "Most accurate"),
-                ]
-            }
+                tiny_option(&code, DictationQuality::Light, "Fast and small")
+            };
+            let high = option("kb-whisper-large-sv-q5", DictationQuality::High, "Most accurate");
+            return vec![light, high];
         }
-        "da" => &[("canary-1b-v2", DictationQuality::High, "Accurate offline")],
+        // The same tie in Danish: 10 against 15 at home microphones, 15 against 12 read.
+        "da" => {
+            return vec![
+                tiny_option(&code, DictationQuality::Light, "Fast and small"),
+                option("canary-1b-v2", DictationQuality::High, "Accurate offline"),
+            ];
+        }
         // Cohere Transcribe 2.0 Nano is a little more accurate, TinyASR is close and 25 times smaller.
         "ar" | "ja" | "el" => {
             return vec![
@@ -305,7 +308,7 @@ pub fn default_quality_for_language_and_specs(
             HardwareTier::GpuHigh => {
                 if matches!(
                     code.as_str(),
-                    "en" | "sv" | "no" | "ar" | "ja" | "el"
+                    "en" | "sv" | "da" | "no" | "ar" | "ja" | "el"
                 ) {
                     DictationQuality::High
                 } else {
@@ -313,7 +316,7 @@ pub fn default_quality_for_language_and_specs(
                 }
             }
             HardwareTier::GpuMid => {
-                if matches!(code.as_str(), "ar" | "ja" | "el") {
+                if matches!(code.as_str(), "da" | "ar" | "ja" | "el") {
                     DictationQuality::High
                 } else {
                     DictationQuality::Light
@@ -335,6 +338,7 @@ pub fn default_quality_for_language_and_specs(
                         | "nl"
                         | "pl"
                         | "ru"
+                        | "da"
                         | "ar"
                         | "ja"
                         | "el"
@@ -1171,7 +1175,8 @@ pub fn switch_speech_language(
 fn older_model_for(lang: &str, cached_keys: &[&str]) -> Option<&'static str> {
     let code = lang.trim().to_ascii_lowercase();
     let own: &[&'static str] = match code.as_str() {
-        "en" | "sv" | "da" | "no" => return None,
+        "en" | "da" | "no" => return None,
+        "sv" => &["canary-1b-v2"],
         "mk" => &["buzzasr-macedonian-q5"],
         "sr" => &["cminja-serbian-q5"],
         "sl" => &["canary-1b-v2"],

@@ -76,6 +76,30 @@ pub fn apply_replacements(text: &str, replacements: &BTreeMap<String, String>) -
     out
 }
 
+/// Chinese and Japanese are written without spaces between words and sentences. Korean has them.
+fn is_written_without_spaces(ch: char) -> bool {
+    matches!(ch,
+        '\u{3000}'..='\u{30FF}'     // punctuation, Hiragana, Katakana
+        | '\u{31F0}'..='\u{31FF}'   // small Katakana
+        | '\u{3400}'..='\u{4DBF}'   // Han, extension A
+        | '\u{4E00}'..='\u{9FFF}'   // Han
+        | '\u{F900}'..='\u{FAFF}'   // Han, compatibility forms
+        | '\u{FF00}'..='\u{FFEF}'   // full-width forms and punctuation
+        | '\u{20000}'..='\u{3FFFF}' // Han, later extensions
+    )
+}
+
+/// Whether a space has to go between two pieces of text, one after the other. Android follows the
+/// same rule (`TextJoin.kt`).
+#[must_use]
+pub fn needs_space_between(before: &str, after: &str) -> bool {
+    let (Some(last), Some(first)) = (before.chars().next_back(), after.chars().next()) else {
+        return false;
+    };
+    let no_space = |c: char| c.is_whitespace() || is_written_without_spaces(c);
+    !no_space(last) && !no_space(first)
+}
+
 pub fn smart_join(parts: &[&str]) -> String {
     let mut out = String::new();
     for &raw_part in parts {
@@ -89,8 +113,7 @@ pub fn smart_join(parts: &[&str]) -> String {
         }
         if out.is_empty()
             || NO_LEADING_SPACE.contains(&part)
-            || part.starts_with('\n')
-            || out.ends_with('\n')
+            || !needs_space_between(&out, part)
         {
             out.push_str(part);
         } else {
@@ -218,6 +241,9 @@ mod tests {
 
         assert_eq!(smart_join(&["hello", ".", "world"]), "hello. world");
         assert_eq!(smart_join(&["one", "\n", "two"]), "one\ntwo");
+        assert_eq!(smart_join(&["你好。", "我们走吧。"]), "你好。我们走吧。");
+        assert_eq!(smart_join(&["今日は", "いい天気です"]), "今日はいい天気です");
+        assert_eq!(smart_join(&["안녕하세요.", "반갑습니다."]), "안녕하세요. 반갑습니다.");
 
         assert_eq!(clean_text("hello world", "en", false), "Hello world");
         assert_eq!(

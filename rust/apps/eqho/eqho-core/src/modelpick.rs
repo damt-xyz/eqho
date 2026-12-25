@@ -164,7 +164,12 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
                 _ => small_model_for(&code),
             };
         }
-        "da" => return "canary-1b-v2",
+        "da" => {
+            return match specs.tier() {
+                HardwareTier::CpuLight | HardwareTier::GpuEntry => small_model_for(&code),
+                _ => "canary-1b-v2",
+            };
+        }
         "cs" | "hr" | "sl" | "sr" | "mk" | "hi" | "ko" | "vi" | "sk" | "bg" | "uk" | "fi" | "tr"
         | "id" | "ms" | "ro" => {
             return small_model_for(&code);
@@ -172,7 +177,7 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
         "sv" => {
             return match specs.tier() {
                 HardwareTier::GpuHigh | HardwareTier::GpuMid => "kb-whisper-large-sv-q5",
-                _ => "canary-1b-v2",
+                _ => small_model_for(&code),
             };
         }
         "ar" | "ja" | "el" => {
