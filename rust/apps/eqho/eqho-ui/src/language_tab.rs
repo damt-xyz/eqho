@@ -167,7 +167,7 @@ pub fn quality_options_for_language_and_hardware(
             return vec![tiny_option(&code, DictationQuality::High, "Small and most accurate")];
         }
         // It also beats Turbo and Parakeet here. Only the 3 GB model was not compared yet.
-        "sk" | "bg" | "uk" | "fi" | "tr" => {
+        "sk" | "bg" | "uk" | "fi" | "tr" | "id" | "ms" => {
             return if use_gpu {
                 vec![
                     tiny_option(&code, DictationQuality::Light, "Small and accurate"),
@@ -211,8 +211,7 @@ pub fn quality_options_for_language_and_hardware(
                 option("cohere-transcribe-2.0-nano", DictationQuality::High, "Most accurate"),
             ];
         }
-        // Mandarin, Indonesian and Malay. Cohere Nano is left out for Mandarin: its small version
-        // repeats itself there.
+        // Mandarin. The small Cohere Nano is left out, because it repeats itself there.
         _ => {
             if use_gpu {
                 &[

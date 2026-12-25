@@ -166,7 +166,7 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
         }
         "da" => return "canary-1b-v2",
         "cs" | "hr" | "sl" | "sr" | "mk" | "hi" | "ko" | "vi" | "sk" | "bg" | "uk" | "fi" | "tr"
-        | "ro" => {
+        | "id" | "ms" | "ro" => {
             return small_model_for(&code);
         }
         "sv" => {
