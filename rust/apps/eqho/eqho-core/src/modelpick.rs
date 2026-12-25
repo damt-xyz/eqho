@@ -135,11 +135,10 @@ impl HardwareSpecs {
 #[must_use]
 pub fn recommend_english_model_for_specs(specs: HardwareSpecs) -> Option<&'static str> {
     match specs.tier() {
-        HardwareTier::GpuHigh => Some("medium.en"),
-        HardwareTier::GpuMid => None,
-        HardwareTier::GpuEntry => Some("parakeet-110m-en"),
-        HardwareTier::CpuFast => Some("parakeet-tdt-v2"),
-        HardwareTier::CpuLight => Some("parakeet-110m-en"),
+        HardwareTier::GpuHigh | HardwareTier::GpuMid | HardwareTier::CpuFast => {
+            Some("parakeet-tdt-v2")
+        }
+        HardwareTier::GpuEntry | HardwareTier::CpuLight => Some("parakeet-110m-en"),
     }
 }
 
@@ -178,44 +177,23 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
             };
         }
         "cs" | "hr" | "ro" | "tr" | "id" | "ms" => return small_model_for(&code),
+        "sk" | "uk" if matches!(specs.tier(), HardwareTier::GpuHigh | HardwareTier::GpuMid) => {
+            return "parakeet-tdt-v3";
+        }
         "sk" | "bg" | "uk" | "fi" if specs.tier() != HardwareTier::CpuFast => {
             return small_model_for(&code);
         }
         _ => {}
     }
 
-    let is_en = code == "en";
+    if code == "en" {
+        return recommend_english_model_for_specs(specs).unwrap_or("parakeet-tdt-v2");
+    }
     match specs.tier() {
-        HardwareTier::GpuHigh => {
-            if is_en {
-                "medium.en"
-            } else {
-                "large-v3-turbo-q5"
-            }
-        }
-        HardwareTier::GpuMid => "large-v3-turbo-q5",
-        HardwareTier::GpuEntry => {
-            if is_en {
-                "parakeet-110m-en"
-            } else {
-                small_model_for(&code)
-            }
-        }
-        HardwareTier::CpuFast => {
-            if is_en {
-                "parakeet-tdt-v2"
-            } else if is_parakeet_v3_language(&code) {
-                "parakeet-tdt-v3"
-            } else {
-                small_model_for(&code)
-            }
-        }
-        HardwareTier::CpuLight => {
-            if is_en {
-                "parakeet-110m-en"
-            } else {
-                small_model_for(&code)
-            }
+        HardwareTier::GpuHigh | HardwareTier::GpuMid => "large-v3-turbo-q5",
+        HardwareTier::CpuFast if is_parakeet_v3_language(&code) => "parakeet-tdt-v3",
+        HardwareTier::CpuFast | HardwareTier::GpuEntry | HardwareTier::CpuLight => {
+            small_model_for(&code)
         }
     }
 }
@@ -497,7 +475,8 @@ mod tests {
 
     #[test]
     fn recommends_expected_models() {
-        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "medium.en");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "parakeet-tdt-v2");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "uk"), "parakeet-tdt-v3");
         assert_eq!(recommend_model(HardwareClass::Gpu, "de"), "large-v3-turbo-q5");
         assert_eq!(recommend_model(HardwareClass::Cpu, "en"), "parakeet-tdt-v2");
         assert_eq!(recommend_model(HardwareClass::Cpu, "fr"), "parakeet-tdt-v3");
@@ -524,7 +503,7 @@ mod tests {
             total_ram_mb: Some(16 * 1024),
         };
         assert_eq!(rtx_3060_laptop.tier(), HardwareTier::GpuHigh);
-        assert_eq!(recommend_english_model_for_specs(rtx_3060_laptop), Some("medium.en"));
+        assert_eq!(recommend_english_model_for_specs(rtx_3060_laptop), Some("parakeet-tdt-v2"));
         assert_eq!(
             recommend_multilingual_model_for_specs(rtx_3060_laptop),
             "large-v3-turbo-q5"
@@ -540,7 +519,7 @@ mod tests {
         };
         assert_eq!(high_gpu.tier(), HardwareTier::GpuHigh);
         assert_eq!(high_gpu.hardware_class(), HardwareClass::Gpu);
-        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "medium.en");
+        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "parakeet-tdt-v2");
         assert_eq!(recommend_model_for_specs(high_gpu, "bg"), "tinyasr-bg-sr-hr-bs-sl-mk");
         assert_eq!(recommend_model_for_specs(high_gpu, "pl"), "large-v3-turbo-q5");
 
@@ -554,7 +533,7 @@ mod tests {
         };
         assert_eq!(mid_gpu.tier(), HardwareTier::GpuMid);
         assert_eq!(mid_gpu.hardware_class(), HardwareClass::Gpu);
-        assert_eq!(recommend_model_for_specs(mid_gpu, "en"), "large-v3-turbo-q5");
+        assert_eq!(recommend_model_for_specs(mid_gpu, "en"), "parakeet-tdt-v2");
         assert_eq!(recommend_model_for_specs(mid_gpu, "de"), "large-v3-turbo-q5");
 
         // Entry 2 GB GPU (MX450 / GT 1030)

@@ -35,7 +35,7 @@ const THEME_MODES: [&str; 3] = ["light", "dark", "system"];
 pub const QUALITY_TIERS_EN: [(&str, &str, &str); 3] = [
     ("small.en-q5", "Compact", "181 MB · smallest English download for 2 GB GPUs"),
     ("large-v3-turbo-q5", "Balanced", "547 MB · fast everyday GPU dictation"),
-    ("medium.en", "Best", "1.5 GB · dedicated 24-layer English GPU precision"),
+    ("parakeet-tdt-v2", "Best", "631 MB · top English accuracy"),
 ];
 
 /// Ordered plain-English Quality mapping for English (`en`) on CPU-only PCs/engines.
@@ -2360,9 +2360,9 @@ mod tests {
                     total_ram_mb: Some(32 * 1024),
                 },
                 "en",
-                Some("medium.en"),
+                Some("parakeet-tdt-v2"),
                 "large-v3-turbo-q5",
-                "medium.en",
+                "parakeet-tdt-v2",
             ),
             // 6 GB RTX 3060 Laptop reports ~5968 MiB dedicated VRAM and must still get GpuHigh recs.
             (
@@ -2374,9 +2374,9 @@ mod tests {
                     total_ram_mb: Some(16 * 1024),
                 },
                 "en",
-                Some("medium.en"),
+                Some("parakeet-tdt-v2"),
                 "large-v3-turbo-q5",
-                "medium.en",
+                "parakeet-tdt-v2",
             ),
             (
                 HardwareSpecs {
@@ -2387,9 +2387,9 @@ mod tests {
                     total_ram_mb: Some(16 * 1024),
                 },
                 "en",
-                None,
+                Some("parakeet-tdt-v2"),
                 "large-v3-turbo-q5",
-                "parakeet-110m-en",
+                "parakeet-tdt-v2",
             ),
             (
                 HardwareSpecs {
@@ -2536,7 +2536,7 @@ mod tests {
         };
         assert_eq!(quality_tier_model_key("en", 0), "small.en-q5");
         assert_eq!(quality_tier_model_key("en", 1), "large-v3-turbo-q5");
-        assert_eq!(quality_tier_model_key("en", 2), "medium.en");
+        assert_eq!(quality_tier_model_key("en", 2), "parakeet-tdt-v2");
         // Multilingual GPU maps Compact -> Small Q5, Balanced -> Turbo Q5, Best -> Large v3
         assert_eq!(quality_tier_model_key_for_hardware("bg", 0, true), "small-q5");
         assert_eq!(quality_tier_model_key_for_hardware("bg", 1, true), "large-v3-turbo-q5");
@@ -2857,13 +2857,13 @@ mod tests {
 
         // Audio Quality dropdown uses the public names (no raw model names).
         let en_opts =
-            build_transcribe_model_options_for_language("en", true, &["medium.en"]);
+            build_transcribe_model_options_for_language("en", true, &["parakeet-tdt-v2"]);
         assert_eq!(en_opts, vec!["Light (Download)", "High quality"]);
         assert_eq!(
             transcribe_model_key_for_language("en", true, 0),
             "parakeet-110m-en"
         );
-        assert_eq!(transcribe_model_key_for_language("en", true, 1), "medium.en");
+        assert_eq!(transcribe_model_key_for_language("en", true, 1), "parakeet-tdt-v2");
 
         let mk_opts = build_transcribe_model_options_for_language("mk", true, &[]);
         assert_eq!(mk_opts, vec!["Light (Download)", "High quality (Download)"]);
