@@ -32,6 +32,7 @@
 - With large text all four tabs stay in reach, and the numbers on the usage card no longer run into each other.
 - The notification of the floating button says "Listening" while the microphone is on.
 - Eqho no longer calls itself an accessibility tool towards Android, because Google allows that only for apps made for people with disabilities. Auto-Insert works as before.
+- F-Droid edition: the store page has its pictures, icon and texts, and the recipe points to version 46.
 
 ## Android 0.2.0 (45) — 2026-12-23
 
