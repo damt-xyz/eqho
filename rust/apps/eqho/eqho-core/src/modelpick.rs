@@ -164,17 +164,14 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
                 (HardwareTier::GpuHigh | HardwareTier::GpuMid, "mk") => "buzzasr-macedonian-q5",
                 (HardwareTier::GpuHigh | HardwareTier::GpuMid, "sr") => "cminja-serbian-q5",
                 (HardwareTier::GpuHigh | HardwareTier::GpuMid, _) => "kb-whisper-large-sv-q5",
-                (_, "sv") => "large-v3-turbo-q5",
                 _ => small_model_for(&code),
             };
         }
-        // No small model is good enough for Danish.
-        "da" => return "canary-1b-v2",
         // These run fast on any normal processor.
-        "sl" | "hi" | "ar" | "ja" | "el" | "ko" | "vi" => {
+        "da" | "sl" | "hi" | "ar" | "ja" | "el" | "ko" | "vi" => {
             return match (specs.tier(), code.as_str()) {
                 (HardwareTier::CpuLight | HardwareTier::GpuEntry, _) => small_model_for(&code),
-                (_, "sl") => "canary-1b-v2",
+                (_, "da" | "sl") => "canary-1b-v2",
                 (_, "hi") => "indicconformer-hi",
                 _ => "cohere-transcribe-2.0-nano",
             };
