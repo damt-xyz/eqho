@@ -5,12 +5,12 @@ import PageHead from '../components/PageHead.astro';
 import { ANDROID_GROUP, ANDROID_TEST, FILES, RELEASES_URL, REPO_URL, SUPPORT_EMAIL, VERSION, VERSION_DATE } from '../lib/site';
 
 const systems = [
-  { id: 'windows', name: 'Windows', needs: 'Windows 10 or 11, 64-bit', button: 'Download for Windows', href: FILES.windows, size: '14 MB',
+  { name: 'Windows', needs: 'Windows 10 or 11, 64-bit', button: 'Download for Windows', href: FILES.windows, size: '14 MB',
     more: [{ text: 'Without installing (.zip)', href: FILES.windowsZip, size: '28 MB' }] },
-  { id: 'mac', name: 'macOS', needs: 'Macs with an M1 chip or newer', button: 'Download for Mac', href: FILES.mac, size: '11 MB',
+  { name: 'macOS', needs: 'Macs with an M1 chip or newer', button: 'Download for Mac', href: FILES.mac, size: '11 MB',
     more: [{ text: 'For Macs with an Intel chip', href: FILES.macIntel, size: '18 MB' }],
     note: 'The Mac version is still in beta.' },
-  { id: 'linux', name: 'Linux', needs: '64-bit, runs without installing (AppImage)', button: 'Download for Linux', href: FILES.linux, size: '26 MB',
+  { name: 'Linux', needs: '64-bit, runs without installing (AppImage)', button: 'Download for Linux', href: FILES.linux, size: '26 MB',
     more: [{ text: 'For Ubuntu and Debian (.deb)', href: FILES.linuxDeb, size: '15 MB' }, { text: 'Archive (.tar.gz)', href: FILES.linuxTar, size: '31 MB' }] },
 ];
 const join = [
@@ -30,7 +30,7 @@ const good = [
   <section class="band" id="files">
     <div class="frame-row files">
       {systems.map((s) => (
-        <div class="file" data-system={s.id}>
+        <div class="file">
           <h2>{s.name}</h2>
           <p class="muted">{s.needs}</p>
           <a class="btn btn-line main" href={s.href}>{s.button}<span class="size">{s.size}</span></a>
@@ -77,14 +77,10 @@ const good = [
 </BaseLayout>
 
 <script is:inline>
-  // The button for the visitor's own computer is the strong one.
+  // On an Android phone the files for computers are of no use, so the beta comes first.
   (function () {
-    var a = navigator.userAgent, id = /Windows/.test(a) ? 'windows' : /Macintosh/.test(a) ? 'mac' : /Linux/.test(a) && !/Android/.test(a) ? 'linux' : '';
-    var button = id && document.querySelector('[data-system="' + id + '"] .main');
-    if (button) button.classList.replace('btn-line', 'btn-fill');
-    // On an Android phone the files for computers are of no use, so the beta comes first.
     var android = document.getElementById('android');
-    if (/Android/.test(a)) android.parentNode.insertBefore(android, document.getElementById('files'));
+    if (/Android/.test(navigator.userAgent)) android.parentNode.insertBefore(android, document.getElementById('files'));
   })();
 </script>
 
