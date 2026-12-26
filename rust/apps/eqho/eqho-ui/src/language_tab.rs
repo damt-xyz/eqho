@@ -1790,7 +1790,7 @@ mod tests {
             downloading_key: Some(COHERE_KEY),
             loading_key: None,
             download_progress: 0.42,
-            download_detail: "666 MB of 1.5 GB",
+            download_detail: "Downloading 42% · 265 MB / 631 MB · 14.2 MB/s",
             error_key: None,
             ready_key: None,
             free_storage_bytes: Some(20 * 1024 * BYTES_PER_MIB),
@@ -1804,7 +1804,7 @@ mod tests {
         assert!((dl.cards[1].progress - 0.42).abs() < 0.001);
         assert!(!dl.notice.visible);
         assert_eq!(feet(&dl), [("done", "Downloaded", false), ("progress", "Downloading 42%", true)]);
-        assert_eq!(dl.cards[1].detail.as_str(), "614 MB / 1.5 GB · 14.2 MB/s");
+        assert_eq!(dl.cards[1].detail.as_str(), "265 MB / 631 MB · 14.2 MB/s");
 
         let low_disk = resolve_speech_language_tab(&SpeechLanguageTabInput {
             language_code: "de",
@@ -1877,7 +1877,8 @@ mod tests {
         assert!(none.cards.iter().all(|c| c.row_open));
 
         // A download keeps running, and can be stopped, after going back to the other card.
-        let other = state("light", &["parakeet-110m-en"], Some("medium.en"), gpu);
+        let big = quality_options_for_language_and_hardware("en", true)[1].model_key;
+        let other = state("light", &["parakeet-110m-en"], Some(big), gpu);
         assert_eq!(feet(&other), [("done", "Downloaded", false), ("progress", "Downloading 0%", true)]);
         assert!(other.cards.iter().all(|c| c.row_open));
 
