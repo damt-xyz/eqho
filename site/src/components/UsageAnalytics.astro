@@ -171,9 +171,9 @@ const plat = (p: 'Desktop' | 'Android') => `${strong(t(lang, `privacy.usage.plat
             <tbody>
               {tb.rows.map(([f, ex, k]) => (
                 <tr>
-                  <th scope="row" data-label={cols.field}><span class="cell" set:html={codes(f)} /></th>
-                  <td data-label={cols.example}><span class="cell" set:html={codes(ex)} /></td>
-                  <td data-label={cols.meaning}><span class="cell">{t(lang, `privacy.usage.f.${k}`)}</span></td>
+                  <th scope="row" data-label={cols.field}><span class="tcell" set:html={codes(f)} /></th>
+                  <td data-label={cols.example}><span class="tcell" set:html={codes(ex)} /></td>
+                  <td data-label={cols.meaning}><span class="tcell">{t(lang, `privacy.usage.f.${k}`)}</span></td>
                 </tr>
               ))}
             </tbody>
@@ -249,7 +249,7 @@ const plat = (p: 'Desktop' | 'Android') => `${strong(t(lang, `privacy.usage.plat
   }
   .field-table tbody th { inline-size: 32%; }
   .field-table tbody td:nth-child(2) { inline-size: 20%; }
-  .field-table .cell { display: block; }
+  .field-table .tcell { display: block; }
   @media (max-width: 640px) {
     .field-table, .field-table tbody, .field-table tr, .field-table tbody th, .field-table td { display: block; inline-size: auto !important; }
     .field-table caption { display: block; }

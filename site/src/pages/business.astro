@@ -60,13 +60,15 @@ const faq = [
         <span class="label">For your IT</span>
         <h2 id="how-h">How it will work</h2>
       </div>
-      {steps.map((s, i) => (
-        <div class="cell">
-          <span class="num" aria-hidden="true">{i + 1}</span>
-          <h3>{s.title}</h3>
-          <p class="muted">{s.body}</p>
-        </div>
-      ))}
+      <ol class="points span-3">
+        {steps.map((s, i) => (
+          <li>
+            <span class="num" aria-hidden="true">{i + 1}</span>
+            <h3>{s.title}</h3>
+            <p class="muted">{s.body}</p>
+          </li>
+        ))}
+      </ol>
     </div>
   </section>
 
