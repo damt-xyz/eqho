@@ -20,11 +20,12 @@ use eqho_core::settings::CrashReportsConsent;
 use eqho_ui::{CrashPreviewItem, CrashReportCard, Theme};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
+use crate::corner_card::{
+    CardAction, CardPhase, CardSize, FIRST_LOOK_DELAY, HAS_SHADOW, POLL_INTERVAL, card_step,
+    place_card, present_card,
+};
 use crate::crash_reports::{CrashFrame, CrashKind, CrashReport};
 
-const POLL_INTERVAL: Duration = Duration::from_secs(2);
-const FIRST_LOOK_DELAY: Duration = Duration::from_secs(3);
-const CORNER_MARGIN_PX: i32 = 16;
 
 /// `--demo-crash-card[=card|preview]` demo mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -127,67 +128,6 @@ pub fn click_outcome(
     }
 }
 
-/// Lifecycle phase of the once-per-start crash card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CardPhase {
-    Waiting,
-    Shown,
-    HiddenForDictation,
-    Done,
-}
-
-/// Next UI action for the startup check timer.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum CardAction {
-    Wait,
-    Show,
-    Hide,
-    ReShow,
-    Stop,
-    Close,
-}
-
-/// Pure state transition ensuring the crash card never overlaps active dictation.
-#[must_use]
-pub const fn next_card_action(
-    phase: CardPhase,
-    dictation_active: bool,
-    card_open: bool,
-) -> (CardPhase, CardAction) {
-    match phase {
-        CardPhase::Waiting if dictation_active => (CardPhase::Waiting, CardAction::Wait),
-        CardPhase::Waiting => (CardPhase::Shown, CardAction::Show),
-        CardPhase::Shown | CardPhase::HiddenForDictation if !card_open => {
-            (CardPhase::Done, CardAction::Stop)
-        }
-        CardPhase::Shown if dictation_active => (CardPhase::HiddenForDictation, CardAction::Hide),
-        CardPhase::HiddenForDictation if !dictation_active => {
-            (CardPhase::Shown, CardAction::ReShow)
-        }
-        CardPhase::Shown | CardPhase::HiddenForDictation => (phase, CardAction::Wait),
-        CardPhase::Done => (CardPhase::Done, CardAction::Stop),
-    }
-}
-
-/// Combines [`next_card_action`] with live offer eligibility (closing immediately if consent changed).
-#[must_use]
-pub const fn card_step(
-    phase: CardPhase,
-    dictation_active: bool,
-    card_open: bool,
-    offered: bool,
-) -> (CardPhase, CardAction) {
-    if !offered && !matches!(phase, CardPhase::Done) {
-        let action = if card_open {
-            CardAction::Close
-        } else {
-            CardAction::Stop
-        };
-        return (CardPhase::Done, action);
-    }
-    next_card_action(phase, dictation_active, card_open)
-}
-
 /// Builds a scrubbed sample report for `--demo-crash-card`.
 #[must_use]
 pub fn demo_report() -> CrashReport {
@@ -270,6 +210,15 @@ impl std::fmt::Debug for CrashCardDeps {
 pub struct CrashCardScheduler {
     _timer: Rc<Timer>,
     _card: Rc<RefCell<Option<CrashReportCard>>>,
+    phase: Rc<Cell<CardPhase>>,
+}
+
+impl CrashCardScheduler {
+    /// Whether the card can no longer appear, so its corner is free.
+    #[must_use]
+    pub fn is_done(&self) -> bool {
+        self.phase.get() == CardPhase::Done
+    }
 }
 
 impl std::fmt::Debug for CrashCardScheduler {
@@ -288,6 +237,7 @@ pub fn start(deps: CrashCardDeps, demo: Option<DemoCrashCard>) -> CrashCardSched
     let screen: Rc<Cell<Option<ScreenRect>>> = Rc::new(Cell::new(None));
     let weak_timer = Rc::downgrade(&timer);
     let slot = Rc::clone(&card_slot);
+    let phase_out = Rc::clone(&phase);
 
     let delay = if demo.is_some() {
         Duration::from_millis(200)
@@ -359,7 +309,7 @@ pub fn start(deps: CrashCardDeps, demo: Option<DemoCrashCard>) -> CrashCardSched
                 screen.set(deps.damt_platform.active_screen().active_screen_bounds());
                 if let (Some(card), Some(pending)) = (slot.borrow().as_ref(), live) {
                     fill_card(card, &pending, (deps.is_dark)(), (deps.ui_scale)());
-                    present_card(card, screen.get(), &deps.error_log);
+                    present_card(card, card_size, screen.get(), &deps.error_log);
                 }
             }
         }
@@ -368,6 +318,7 @@ pub fn start(deps: CrashCardDeps, demo: Option<DemoCrashCard>) -> CrashCardSched
     CrashCardScheduler {
         _timer: timer,
         _card: card_slot,
+        phase: phase_out,
     }
 }
 
@@ -390,8 +341,9 @@ fn show_card(
     demo: bool,
 ) -> Result<CrashReportCard, slint::PlatformError> {
     let card = CrashReportCard::new()?;
-    #[cfg(target_os = "macos")]
-    card.set_card_inset(0.0);
+    if !HAS_SHADOW {
+        card.set_card_inset(0.0);
+    }
 
     fill_card(&card, &reports, (deps.is_dark)(), (deps.ui_scale)());
     card.set_show_preview(open_preview);
@@ -454,93 +406,22 @@ fn show_card(
             let screen = Rc::clone(&screen);
             Timer::single_shot(Duration::ZERO, move || {
                 if let Some(c) = weak.upgrade() {
-                    position_corner_card(&c, screen.get());
+                    place_card(&c, card_size(&c), screen.get());
                 }
             });
         });
     }
 
-    present_card(&card, screen.get(), &deps.error_log);
+    present_card(&card, card_size, screen.get(), &deps.error_log);
     Ok(card)
 }
 
-fn present_card(card: &CrashReportCard, screen: Option<ScreenRect>, error_log: &ErrorLog) {
-    position_corner_card(card, screen);
-    if let Err(err) = card.show() {
-        error_log.log_error("crash_card_show", &err);
-        return;
-    }
-    apply_non_activating_card_style(card.window());
-    position_corner_card(card, screen);
-}
-
-fn position_corner_card(card: &CrashReportCard, screen: Option<ScreenRect>) {
-    let inset = card.get_card_inset();
-    let logical_w = 368.0_f32 + 2.0 * inset;
-    let logical_h = card.get_content_height().max(160.0);
-    card.window()
-        .set_size(slint::LogicalSize::new(logical_w, logical_h));
-
-    if let Some(rect) = screen {
-        let scale = card.window().scale_factor().max(1.0);
-        let phys_w = (logical_w * scale).round() as i32;
-        let phys_h = (logical_h * scale).round() as i32;
-        let margin = (CORNER_MARGIN_PX as f32 * scale).round() as i32;
-        let x = rect.x + rect.width - phys_w - margin;
-        let y = rect.y + rect.height - phys_h - margin;
-        card.window()
-            .set_position(slint::PhysicalPosition::new(x, y));
+fn card_size(card: &CrashReportCard) -> CardSize {
+    CardSize {
+        inset: card.get_card_inset(),
+        content_height: card.get_content_height().max(160.0),
     }
 }
-
-#[cfg(windows)]
-fn apply_non_activating_card_style(window: &slint::Window) {
-    use std::ffi::c_void;
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    use slint::winit_030::WinitWindowAccessor;
-    use windows::Win32::Foundation::HWND;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongPtrW, HWND_TOPMOST, SWP_FRAMECHANGED, SWP_NOACTIVATE,
-        SWP_NOMOVE, SWP_NOSIZE, SetWindowLongPtrW, SetWindowPos, WS_EX_APPWINDOW,
-        WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW,
-    };
-
-    let hwnd = window
-        .with_winit_window(|winit_win| {
-            let raw = winit_win.window_handle().ok()?;
-            match raw.as_raw() {
-                RawWindowHandle::Win32(win32) => Some(HWND(win32.hwnd.get() as *mut c_void)),
-                _ => None,
-            }
-        })
-        .flatten();
-    let Some(hwnd) = hwnd else {
-        return;
-    };
-    // SAFETY: Updating extended style and topmost Z-order on our live Slint HWND with
-    // `SWP_NOACTIVATE` keeps the corner card off the taskbar and prevents focus stealing.
-    unsafe {
-        let current = GetWindowLongPtrW(hwnd, GWL_EXSTYLE) as usize;
-        let desired = (current & !(WS_EX_APPWINDOW.0 as usize))
-            | (WS_EX_TOOLWINDOW.0 as usize)
-            | (WS_EX_NOACTIVATE.0 as usize);
-        if desired != current {
-            SetWindowLongPtrW(hwnd, GWL_EXSTYLE, desired as isize);
-        }
-        let _ = SetWindowPos(
-            hwnd,
-            Some(HWND_TOPMOST),
-            0,
-            0,
-            0,
-            0,
-            SWP_NOACTIVATE | SWP_NOMOVE | SWP_NOSIZE | SWP_FRAMECHANGED,
-        );
-    }
-}
-
-#[cfg(not(windows))]
-fn apply_non_activating_card_style(_window: &slint::Window) {}
 
 #[cfg(test)]
 #[allow(clippy::unwrap_used, clippy::expect_used)]
@@ -594,30 +475,5 @@ mod tests {
         assert!(stale_decline.send.is_empty());
         assert_eq!(stale_decline.discard, ids);
         assert_eq!(stale_decline.save, None);
-    }
-
-    #[test]
-    fn state_machine_waits_and_hides_during_active_dictation() {
-        assert_eq!(
-            card_step(CardPhase::Waiting, true, false, true),
-            (CardPhase::Waiting, CardAction::Wait)
-        );
-        assert_eq!(
-            card_step(CardPhase::Waiting, false, false, true),
-            (CardPhase::Shown, CardAction::Show)
-        );
-        assert_eq!(
-            card_step(CardPhase::Shown, true, true, true),
-            (CardPhase::HiddenForDictation, CardAction::Hide)
-        );
-        assert_eq!(
-            card_step(CardPhase::HiddenForDictation, false, true, true),
-            (CardPhase::Shown, CardAction::ReShow)
-        );
-        // Consent changed while card open -> close immediately.
-        assert_eq!(
-            card_step(CardPhase::Shown, false, true, false),
-            (CardPhase::Done, CardAction::Close)
-        );
     }
 }

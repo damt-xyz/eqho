@@ -19,7 +19,7 @@ fn hesitation_sounds(lang: &str) -> &'static [&'static str] {
         "it" => &["ehm", "ehmm", "uhm", "ee"],
         "pl" => &["yy", "ee", "ehm", "em", "uhm"],
         "cs" | "sk" => &["ehm", "uhm", "ee", "éé"],
-        "hr" | "sl" => &["ehm", "uhm", "ee"],
+        "hr" | "sl" | "bs" => &["ehm", "uhm", "ee"],
         "sv" => &["eh", "ehh", "ehm", "öh", "öhh", "öhm"],
         "no" => &["eh", "ehh", "ehm", "øh", "øhh", "øhm"],
         "da" => &["øh", "øhh", "øhm", "øhmm"],
@@ -36,6 +36,15 @@ fn hesitation_sounds(lang: &str) -> &'static [&'static str] {
         "ar" => &["امم", "إمم"],
         "vi" => &["ờm", "ờmm"],
         "ko" => &["음", "음음", "흠"],
+        "lv" => &["ēē", "ēm", "ēmm", "ehm", "eem"],
+        "lt" => &["ėė", "ėm", "ėmm", "ehm", "eem"],
+        // "öö" is the night in Estonian.
+        "et" => &["ee", "eem", "ehm", "õõ", "ääm"],
+        "hu" => &["öö", "ööm", "őő", "őőm", "ehm"],
+        "sq" => &["ëë", "ëm", "ëmm", "ehm"],
+        "az" => &["ıı", "ıım", "əə", "əəm", "ehm"],
+        "fa" | "ur" => &["امم", "اممم"],
+        "th" => &["เอ่อ"],
         _ => &[],
     }
 }
@@ -132,7 +141,7 @@ fn stutter_words(lang: &str) -> (&'static str, &'static str) {
         "pl" => ("i w z na do się ja że o po za ale od", "to nie jest jak co czy mi go jestem mam ten ta dla tak"),
         "cs" => ("a v na do že já ale pro z s o k za po když jsem", "se si to je by jak co mi"),
         "sk" => ("a v na do že ja ale pre z s o k za po keď aby som", "sa si to je nie by ako mi"),
-        "hr" => ("i u na se ja za od ali smo s o ako", "da sam je to ne si mi ti bi"),
+        "hr" | "bs" => ("i u na se ja za od ali smo s o ako", "da sam je to ne si mi ti bi"),
         "sl" => ("in v na jaz ali ker z s", "je se da sem to ne bi si"),
         "sr" => (
             "и у на ја се али од за ако смо i u na ja se ali od za ako smo",
@@ -150,6 +159,14 @@ fn stutter_words(lang: &str) -> (&'static str, &'static str) {
         "ar" => ("في على إلى هذا هذه أنا", "من ما لا كان هو هي و"),
         "hi" => ("मैं में के की का को से ने और कि", "है हैं यह वह हम आप नहीं"),
         "ko" => ("나는 저는 제가 내가 우리는 그리고", ""),
+        "lv" => ("un es ka ar uz par no bet mēs man viņš viņa", "tas ir to tā jā kas lai vai nav"),
+        "lt" => ("ir aš kad į su iš ant bet mes jis ji man", "tai yra ne kaip kas ar to"),
+        "et" => ("ja ma et mina see aga kui me", "on ei ta kas siis mis oli"),
+        "hu" => ("a és én mi egy de ha mert", "az hogy nem is van meg ez azt"),
+        "sq" => ("dhe unë në një me për por ne ai ajo", "se është të e i u do ka nuk që"),
+        "az" => ("və mən ki biz amma üçün", "bir bu o da də"),
+        "fa" => ("و من که ما", "در به از را است یک با برای این"),
+        "ur" => ("کو سے نے کہ", "میں اور کے کی کا ہے ہیں یہ وہ"),
         _ => ("", ""),
     }
 }
@@ -405,6 +422,10 @@ fn drop_repeats(tokens: Vec<String>, lang: &str) -> Vec<String> {
             }
             // A stutter goes on afterwards. "Very good, very good." is meant that way.
             if end == i + n || end == tokens.len() || !trailing(&tokens[end - 1]).is_empty() {
+                continue;
+            }
+            // "and (and also)" starts something new.
+            if tokens[i + 1..end].iter().any(|t| t.starts_with(['(', '['])) {
                 continue;
             }
             let varied = keys[i..i + n].iter().collect::<HashSet<_>>().len() == n;
@@ -914,6 +935,25 @@ mod tests {
             ("hi", "मैं मैं रिपोर्ट शुक्रवार को भेजूँगा।", "मैं रिपोर्ट शुक्रवार को भेजूँगा।"),
             ("ko", "음, 회의를 옮겨야 할 것 같아요.", "회의를 옮겨야 할 것 같아요."),
             ("ko", "저는 저는 금요일까지 보고서가 필요해요.", "저는 금요일까지 보고서가 필요해요."),
+            ("lv", "Ēēē, manuprāt, mums jāpārceļ sapulce.", "Manuprāt, mums jāpārceļ sapulce."),
+            ("lv", "Es es gribu atskaiti līdz piektdienai.", "Es gribu atskaiti līdz piektdienai."),
+            ("lt", "Ėėė, manau, kad turėtume perkelti susitikimą.", "Manau, kad turėtume perkelti susitikimą."),
+            ("lt", "Aš aš noriu ataskaitos iki penktadienio.", "Aš noriu ataskaitos iki penktadienio."),
+            ("et", "Eee, ma arvan, et peaksime koosoleku edasi lükkama.", "Ma arvan, et peaksime koosoleku edasi lükkama."),
+            ("et", "Ma ma vajan aruannet reedeks.", "Ma vajan aruannet reedeks."),
+            ("hu", "Ööö, szerintem el kellene halasztanunk a megbeszélést.", "Szerintem el kellene halasztanunk a megbeszélést."),
+            ("hu", "A a jelentés péntekre kell.", "A jelentés péntekre kell."),
+            ("sq", "Ëëë, mendoj se duhet ta shtyjmë takimin.", "Mendoj se duhet ta shtyjmë takimin."),
+            ("sq", "Unë unë e dua raportin të premten.", "Unë e dua raportin të premten."),
+            ("bs", "Ehm, mislim da trebamo pomjeriti sastanak.", "Mislim da trebamo pomjeriti sastanak."),
+            ("bs", "Ja ja trebam izvještaj do petka.", "Ja trebam izvještaj do petka."),
+            ("az", "Əəə, məncə görüşü təxirə salmalıyıq.", "Məncə görüşü təxirə salmalıyıq."),
+            ("az", "Mən mən hesabatı cüməyə kimi istəyirəm.", "Mən hesabatı cüməyə kimi istəyirəm."),
+            ("fa", "اممم، فکر می‌کنم باید جلسه را عقب بیندازیم.", "فکر می‌کنم باید جلسه را عقب بیندازیم."),
+            ("fa", "من من گزارش را تا جمعه لازم دارم.", "من گزارش را تا جمعه لازم دارم."),
+            ("ur", "اممم، میرا خیال ہے کہ ہمیں انتظار کرنا چاہیے۔", "میرا خیال ہے کہ ہمیں انتظار کرنا چاہیے۔"),
+            ("ur", "اس نے نے رپورٹ بھیجی۔", "اس نے رپورٹ بھیجی۔"),
+            ("th", "เอ่อ ผมคิดว่าเราควรเลื่อนประชุม", "ผมคิดว่าเราควรเลื่อนประชุม"),
             ("ja", "えーと、会議を移動した方がいいと思います。", "会議を移動した方がいいと思います。"),
             ("ja", "あの、報告書は金曜日までに必要です。", "報告書は金曜日までに必要です。"),
             ("zh", "嗯，我觉得我们应该改一下会议时间。", "我觉得我们应该改一下会议时间。"),
@@ -957,6 +997,10 @@ mod tests {
             ("es", "El tren para para que suban."),
             ("pt", "Li a obra de de Saussure."),
             ("en", "Hmm?"),
+            ("fa", "پس از از دست دادن همسرش غمگین بود."),
+            ("ur", "اصل میں میں استاد ہوں۔"),
+            ("az", "O, qəbzləri və (və ya) sənədləri göndərdi."),
+            ("et", "Öö on pikk."),
         ];
         let changed: Vec<_> = sentences
             .into_iter()
@@ -995,5 +1039,27 @@ mod tests {
             assert_eq!(tidy(kept, "en"), kept);
         }
         assert_eq!(tidy("Morgen, nein, übermorgen.", "de"), "Übermorgen.");
+    }
+
+    /// Correct sentences must come out as they went in. Not part of the normal run: put one text file
+    /// per language (`hu.txt`, one sentence per line, for example from Tatoeba) into a folder and name
+    /// it in `EQHO_SENTENCES`. Read what is printed before new words go into the lists above.
+    #[test]
+    #[ignore = "needs a folder with sentences"]
+    fn correct_sentences_from_files_stay_as_they_are() {
+        let dir = std::env::var("EQHO_SENTENCES").expect("EQHO_SENTENCES names the folder");
+        for file in std::fs::read_dir(dir).unwrap().flatten() {
+            let lang = file.path().file_stem().unwrap().to_string_lossy().into_owned();
+            let text = std::fs::read_to_string(file.path()).unwrap();
+            let changed: Vec<_> = text
+                .lines()
+                .map(|l| l.split_whitespace().collect::<Vec<_>>().join(" "))
+                .filter_map(|l| Some((tidy_spoken_text(&l, &lang), l)).filter(|(t, l)| t != l))
+                .collect();
+            println!("{lang}: {} of {} changed", changed.len(), text.lines().count());
+            for (tidied, line) in changed.iter().take(12) {
+                println!("    {line}\n -> {tidied}");
+            }
+        }
     }
 }

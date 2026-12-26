@@ -17,7 +17,7 @@ use eqho_core::settings::{
     HISTORY_TRASH_OPTIONS, LANGUAGE_TIERS, OVERLAY_FONT_FAMILIES, OVERLAY_FONT_STYLES,
     OVERLAY_MONITORS, OVERLAY_POSITIONS, OverlayPreset, Settings, VOLUME_DUCK_OPTIONS,
     is_english_only_model, normalize_overlay_font_family, normalize_overlay_font_style,
-    normalize_overlay_subtitle_style, supported_language_name,
+    normalize_overlay_subtitle_style, has_one_small_model, supported_language_name,
 };
 use eqho_core::share::ShareTarget;
 use slint::{ComponentHandle, ModelRc, VecModel};
@@ -326,7 +326,10 @@ pub fn model_languages_meta(model_key: &str) -> (String, String) {
     }
     let names: Vec<&str> = LANGUAGE_TIERS
         .iter()
-        .filter(|l| tiny_pack(model_key).is_none_or(|p| p.languages.contains(&l.code)))
+        .filter(|l| {
+            // The bigger models are only offered where they are good enough.
+            tiny_pack(model_key).map_or(!has_one_small_model(l.code), |p| p.languages.contains(&l.code))
+        })
         .map(|l| l.name)
         .collect();
     let count = names.len();
@@ -1462,7 +1465,7 @@ pub const TRANSCRIBE_MODEL_KEYS: [&str; 10] = [
 ];
 
 /// Resolve the clean 2-tier (`Light` / `High quality`) quality options for the Audio tab given
-/// the selected audio language (`"auto"` or any of the 32 curated codes) and GPU/CPU mode.
+/// the selected audio language (`"auto"` or any language code of Eqho) and GPU/CPU mode.
 #[must_use]
 pub fn transcribe_quality_options(
     lang_code: &str,
@@ -1704,7 +1707,7 @@ pub fn onboarding_pill_frames(light_mix: f32) -> Vec<slint::SharedPixelBuffer<sl
 }
 
 /// Build curated `Light` / `High quality` model choices for Onboarding Step 4 tailored to
-/// all 32 supported languages & real PC specs.
+/// all supported languages & real PC specs.
 pub fn build_onboarding_model_options_for_specs(
     specs: HardwareSpecs,
     lang: &str,
