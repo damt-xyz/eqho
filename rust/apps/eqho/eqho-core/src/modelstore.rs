@@ -610,7 +610,7 @@ pub const MODELS: &[ModelInfo] = &[
         english_only: false,
         quantized: true,
     },
-    // New 0.10.0 verified high-accuracy multilingual & language-specialist models
+    // Verified high-accuracy multilingual & language-specialist models
     ModelInfo {
         key: "canary-1b-v2",
         label: "European High (1.4 GB, sharp European accuracy on CPU)",
@@ -1048,7 +1048,7 @@ mod tests {
                 "language {code} must exist in LANGUAGE_TIERS"
             );
         }
-        // Every mirrored 0.10.0 release must carry valid 64-char SHA-256 digests.
+        // Every mirrored release must carry valid 64-char SHA-256 digests.
         for key in [
             "canary-1b-v2",
             "cohere-transcribe-2.0-nano",

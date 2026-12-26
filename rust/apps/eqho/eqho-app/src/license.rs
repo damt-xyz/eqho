@@ -440,7 +440,7 @@ impl LicenseManager {
         self.state
     }
 
-    /// Applies the outcome of the `0.10.0+` Free + Durable Add-On (`eqho_unlimited_unlock`) query.
+    /// Applies the outcome of the `1.0.0+` Free + Durable Add-On (`eqho_unlimited_unlock`) query.
     ///
     /// - If the Durable Add-On is active OR this PC already had a cached `Full` license from an
     ///   earlier paid `0.9.x` Store install (`grandfathered_full`), grants [`LicenseState::Full`].

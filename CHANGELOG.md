@@ -257,9 +257,9 @@ Date format: `YYYY-MM-DD`.
 - **Android (EQ-G4):** Fixed the crash when opening the Audio tab (`IllegalStateException: measure() may not be called multiple times on the same Measurable` in `ModelLanguageChipRow`): the Model/Language chip row now reads natural widths via `maxIntrinsicWidth` and measures each child exactly once; audited every other custom layout in `ui/` (ModelsTab, SettingsTab, DictateTab, OnboardingFlow) — all measure each `Measurable` once. Added a unit test for the side-by-side vs stacked decision.
 - **Legacy Python (`src/`):** First-time model downloads no longer fail with `TqdmKeyError` when Hugging Face passes a named progress bar (#2, thanks `@cha0t1cnu3tral`).
 
-## [0.10.0] - 2026-12-21
+## [1.0.0] - not released yet
 
-32 verified offline languages (+8 newly unlocked: Swedish, Norwegian, Danish, Slovenian, Macedonian, Serbian, Hindi, Greek), cross-platform `Light` and `High quality` 2-card Language tab with conditional 3-option/2-option multi-script output (`Cyrillic` / `Latin` / `Greeklish` / `Simplified` / `Traditional`), upgraded `whisper.cpp 1.9.6` + post-2.0.4 `sherpa-onnx` runtimes with 9 newly mirrored commercial models (GitHub Releases primary + HF fallback + SHA-256 verification), top-bar live status dot & progress strip, and Microsoft Store Free (60 min / 7 days) + one-time `$9.99` Unlimited unlock.
+Eqho leaves the beta. 43 offline languages, each measured on recordings of real people with at most 14 wrong words per 100, and two clear choices, `Light` and `High quality`. Voice notes in WhatsApp, Messenger, Instagram and Telegram become text without playing them (Windows). A calmer look, a shorter setup, "Clean up speech" without AI, and a free Microsoft Store version with 60 minutes a week. (This version was called 0.10.0 while it was being made.)
 
 ### Added
 - **11 more languages, 43 in total:** Albanian, Azerbaijani, Bosnian, Estonian, Hungarian, Lao, Latvian, Lithuanian, Persian, Thai and Urdu. Each has one small model of about 37 MB that runs on any PC. A Whisper model you already have keeps working for them. Every language in Eqho has at most 14 wrong words per 100 in our tests.
