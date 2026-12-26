@@ -2,7 +2,7 @@
 // Every version in one place (English only for now). The files are the ones in src/lib/site.ts.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHead from '../components/PageHead.astro';
-import { FILES, RELEASES_URL, REPO_URL, SUPPORT_EMAIL, VERSION, VERSION_DATE } from '../lib/site';
+import { ANDROID_GROUP, ANDROID_TEST, FILES, RELEASES_URL, REPO_URL, SUPPORT_EMAIL, VERSION, VERSION_DATE } from '../lib/site';
 
 const systems = [
   { id: 'windows', name: 'Windows', needs: 'Windows 10 or 11, 64-bit', button: 'Download for Windows', href: FILES.windows, size: '14 MB',
@@ -13,16 +13,21 @@ const systems = [
   { id: 'linux', name: 'Linux', needs: '64-bit, runs without installing (AppImage)', button: 'Download for Linux', href: FILES.linux, size: '26 MB',
     more: [{ text: 'For Ubuntu and Debian (.deb)', href: FILES.linuxDeb, size: '15 MB' }, { text: 'Archive (.tar.gz)', href: FILES.linuxTar, size: '31 MB' }] },
 ];
+const join = [
+  { title: 'Join the group', body: 'Open the group Eqho Testers and join it. Google Play lets in everyone who is a member.', link: 'Open the group', href: ANDROID_GROUP },
+  { title: 'Become a tester', body: 'Open the test page with the same Google account and tap Become a tester.', link: 'Open the test page', href: ANDROID_TEST },
+  { title: 'Install Eqho', body: 'The test page takes you to Google Play. Please keep Eqho for at least 14 days and tell us what it got wrong.' },
+];
 const good = [
   { title: 'A warning at the first start', body: 'These files are not signed yet, so your computer may warn you once. On Windows, click More info and then Run anyway. On a Mac, open System Settings, go to Privacy & Security and choose Open Anyway.' },
   { title: 'Version 1.0 is coming soon', body: `Version ${VERSION} types what you say in any app, without the internet. The voice notes, the small language models and the new look come with version 1.0.` },
   { title: 'Updates', body: 'Eqho from this page does not update itself. When there is a new version, install it over the old one. Your settings and your texts stay.' },
 ];
 ---
-<BaseLayout lang="en" page="download" title="Download Eqho for Windows, macOS and Linux" description={`Download Eqho ${VERSION}, offline dictation for Windows, macOS and Linux. All files in one place.`}>
+<BaseLayout lang="en" page="download" title="Download Eqho for Windows, macOS and Linux" description={`Download Eqho ${VERSION}, offline dictation for Windows, macOS and Linux, or join the beta for Android. All files in one place.`}>
   <PageHead title="Download Eqho">Version {VERSION}, from {VERSION_DATE}. Pick your computer and start talking.</PageHead>
 
-  <section class="band">
+  <section class="band" id="files">
     <div class="frame-row files">
       {systems.map((s) => (
         <div class="file" data-system={s.id}>
@@ -38,9 +43,24 @@ const good = [
         <p class="muted">Updates come by themselves</p>
         <ul class="stores">
           <li><span>Microsoft Store</span><span class="size">Coming soon</span></li>
-          <li><span>Google Play, for Android</span><span class="size">Coming soon</span></li>
+          <li><span>Google Play, for Android</span><a href="#android">Beta</a></li>
         </ul>
       </div>
+    </div>
+  </section>
+
+  <section class="band" id="android" aria-labelledby="android-h">
+    <div class="frame-row">
+      <div class="cell head-cell"><h2 id="android-h">Android, in beta</h2>
+        <p class="sub">Eqho for Android is being tested on Google Play, and you can join. It takes about two minutes, and you need Android 10 or newer.</p>
+      </div>
+      <ul class="points span-3">{join.map((s, i) => (
+        <li>
+          <span class="num" aria-hidden="true">{i + 1}</span><h3>{s.title}</h3>
+          <p class="muted">{s.body}{!s.href && <> <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></>}</p>
+          {s.href && <p class="more"><a href={s.href}>{s.link}</a></p>}
+        </li>
+      ))}</ul>
     </div>
   </section>
 
@@ -62,6 +82,9 @@ const good = [
     var a = navigator.userAgent, id = /Windows/.test(a) ? 'windows' : /Macintosh/.test(a) ? 'mac' : /Linux/.test(a) && !/Android/.test(a) ? 'linux' : '';
     var button = id && document.querySelector('[data-system="' + id + '"] .main');
     if (button) button.classList.replace('btn-line', 'btn-fill');
+    // On an Android phone the files for computers are of no use, so the beta comes first.
+    var android = document.getElementById('android');
+    if (/Android/.test(a)) android.parentNode.insertBefore(android, document.getElementById('files'));
   })();
 </script>
 
