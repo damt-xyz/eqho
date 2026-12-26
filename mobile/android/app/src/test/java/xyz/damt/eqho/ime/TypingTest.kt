@@ -12,7 +12,7 @@ class TypingTest {
     private val english = typingLayouts.getValue("en")
 
     @Test fun layoutsAndCase() {
-        assertEquals(18, typingLayouts.size)
+        assertEquals(22, typingLayouts.size)
         typingLayouts.values.forEach {
             assertEquals(3, it.letters.size)
             val letters = it.letters.joinToString("")
@@ -25,6 +25,26 @@ class TypingTest {
         assertEquals("ЃЗЌČŠŽπ", KeyboardLayouts.applyShiftToLabel("ѓзќčšžπ"))
         assertTrue("љ" in typingLayouts.getValue("mk").letters.first())
         assertTrue("ž" in typingLayouts.getValue("sl").letters.joinToString(""))
+        // Serbian and Turkish have a key for every letter, Lithuanian and Latvian keep the usual
+        // keys and show their own letters on a long press.
+        fun keys(code: String) = typingLayouts.getValue(code).letters.joinToString("").toSet()
+        assertTrue(keys("sr").containsAll("čćđšž".toList()))
+        assertTrue(keys("tr").containsAll("çğıöşü".toList()))
+        fun held(code: String) = typingLayouts.getValue(code).let { layout ->
+            layout.letters.joinToString("").map { layout.key(it).ownLetters }.joinToString("").toSet()
+        }
+        assertEquals("ąčęėįšųūž".toSet(), held("lt"))
+        assertEquals("āčēģīķļņšūž".toSet(), held("lv"))
+        val a = typingLayouts.getValue("lv").key('a')
+        assertEquals("@āáàâäãåąăæ", KeyboardLayouts.longPressOptions(a.output, "@", a.ownLetters))
+    }
+
+    @Test fun turkishHasTwoLettersI() {
+        val turkish = typingLayouts.getValue("tr")
+        assertEquals("İ", KeyboardLayouts.shiftedLabel(turkish.key('i')))
+        assertEquals("I", KeyboardLayouts.shiftedLabel(turkish.key('ı')))
+        assertEquals("I", KeyboardLayouts.shiftedLabel(english.key('i')))
+        assertTrue("İyi" in turkish.suggestions("İy", emptyMap()))
     }
 
     @Test fun guardedCorrections() {
@@ -54,7 +74,11 @@ class TypingTest {
             Triple("de", "zusamen", "zusammen"),
             Triple("es", "graciias", "gracias"),
             Triple("fr", "bonjoour", "bonjour"),
-            Triple("uk", "сьогдні", "сьогодні")
+            Triple("uk", "сьогдні", "сьогодні"),
+            Triple("sr", "prijattelji", "prijatelji"),
+            Triple("lt", "susitikmas", "susitikimas"),
+            Triple("lv", "informācjia", "informācija"),
+            Triple("tr", "teşekürler", "teşekkürler")
         )
         examples.forEach { (code, typed, expected) ->
             val layout = typingLayouts.getValue(code)

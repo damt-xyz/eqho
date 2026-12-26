@@ -549,6 +549,22 @@ msgstr "再試行"
 msgid "Floating popup"
 msgstr "フローティングボタン"
 
+#: Script.kt
+msgid "Latin"
+msgstr "ラテン文字"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "キリル文字"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "簡体字"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "繁体字"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "文字起こし"
@@ -1174,12 +1190,12 @@ msgid "Most accurate"
 msgstr "最も正確"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "高速で小さい"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "小さいファイル"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "高速で小さい"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2550,6 +2566,38 @@ msgstr "言語を選択"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "別のモデルを選択"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "購入を確認しています…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Google Play に接続しています…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Google Play からインストールした Eqho でのみ購入できます。"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play に接続できません。インターネット接続を確認して、もう一度お試しください。"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play による購入の確認を待っています。"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "この Google アカウントに以前の購入は見つかりませんでした。"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Eqho Unlimited は購入済みです。少しお待ちください…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "購入が完了しませんでした。もう一度お試しください。"
 
 #: strings.xml
 msgid "Eqho Keyboard"

@@ -193,6 +193,9 @@ pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static s
         _ => {}
     }
 
+    if crate::settings::has_one_small_model(&code) {
+        return small_model_for(&code);
+    }
     if code == "en" {
         return recommend_english_model_for_specs(specs).unwrap_or("parakeet-tdt-v2");
     }

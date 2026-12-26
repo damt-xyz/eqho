@@ -632,7 +632,7 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
 }
 
 private const val TWO_COLUMNS_MIN_WIDTH_DP = 340
-private const val TWO_COLUMNS_MAX_FONT_SCALE = 1.15f
+private const val TWO_COLUMNS_MAX_FONT_SCALE = 1.3f
 
 @Composable
 private fun DownloadedRow(
@@ -977,7 +977,9 @@ private fun ScriptSelector(
         if (maxWidth < 100.dp * choices.size.toFloat() * scale) {
             Column { choices.forEach { segment(it, Modifier.fillMaxWidth()) } }
         } else {
-            Row(Modifier.fillMaxWidth()) { choices.forEach { segment(it, Modifier.weight(1f)) } }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                choices.forEach { segment(it, Modifier.weight(1f).fillMaxHeight()) }
+            }
         }
     }
 }

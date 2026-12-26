@@ -1,5 +1,5 @@
 //! Pure state resolution and view-model builders for the Language tab
-//! (cross-platform parity with Eqho Android: 32 curated languages, 2-card `Light` + `High quality`
+//! (cross-platform parity with Eqho Android: curated languages, 2-card `Light` + `High quality`
 //! model ladder, conditional 3-option/2-option `Script` toggle for multi-script languages,
 //! contextual NoticeBox, and grouped archive-style `Downloaded` list).
 
@@ -12,8 +12,11 @@ use eqho_core::modelstore::{
 };
 use eqho_core::script::{resolve_script_for_language, script_options_for_language};
 use eqho_core::tinypacks::tiny_pack_for_language;
-use eqho_core::settings::{LANGUAGE_TIERS, Settings, language_own_name, supported_language_name};
+use eqho_core::settings::{
+    LANGUAGE_TIERS, Settings, has_one_small_model, language_own_name, supported_language_name,
+};
 
+use crate::model_notice::{forget_card_model, own_speech_card};
 use crate::viewmodel::{
     effective_uses_gpu, model_size_label, ordered_languages_with_favorites,
 };
@@ -128,8 +131,8 @@ pub fn build_script_options_for_language(
         .collect()
 }
 
-/// Build the ordered speech quality options for all 32 curated languages (`Light` + `High quality`,
-/// max 2 cards; 1 card when only 1 verified model clears Eqho's `<= 14%` WER/CER bar).
+/// Build the ordered speech quality options for every language Eqho offers: `Light` and
+/// `High quality`, or only `Light` where no bigger model is good enough yet.
 #[must_use]
 pub fn quality_options_for_language_and_hardware(
     lang: &str,
@@ -163,6 +166,9 @@ fn options_for_card(lang: &str, use_gpu: bool, small_card: bool) -> Vec<DesktopQ
 
 fn options_without_cohere(lang: &str, use_gpu: bool) -> Vec<DesktopQualityOption> {
     let code = lang.trim().to_ascii_lowercase();
+    if has_one_small_model(&code) {
+        return vec![tiny_option(&code, DictationQuality::Light, "Fast and small")];
+    }
     let specs: &[(&str, DictationQuality, &str)] = match code.as_str() {
         // The same with and without a graphics card: v2 made fewer mistakes than medium.en in all our
         // English tests, and is less than half the download.
@@ -503,8 +509,9 @@ pub fn build_language_sheet_rows_for_specs(
             if !q.is_empty() {
                 let matches = own.to_lowercase().contains(&q)
                     || entry.name.to_lowercase().contains(&q)
-                    // The list says "Mandarin", most people look for "Chinese".
+                    // The list says "Mandarin" and "Persian", many people look for the other name.
                     || (entry.code == "zh" && "chinese".starts_with(q.as_str()))
+                    || (entry.code == "fa" && "farsi".starts_with(q.as_str()))
                     || entry.code.to_ascii_lowercase().contains(&q);
                 if !matches {
                     return None;
@@ -1047,6 +1054,9 @@ fn owned_speech_cards(
             continue;
         };
         let lang = lang_raw.trim().to_ascii_lowercase();
+        if supported_language_name(&lang).is_none() {
+            continue;
+        }
         let find = |gpu: bool| {
             quality_options_for_language_and_hardware(&lang, gpu)
                 .into_iter()
@@ -1113,6 +1123,7 @@ fn switch_speech_card(
     s: &mut Settings,
     opt: Option<DesktopQualityOption>,
     cached_keys: &[&str],
+    use_gpu: bool,
 ) -> SpeechSwitch {
     let Some(opt) = opt.filter(|o| cached_keys.contains(&o.model_key)) else {
         return SpeechSwitch {
@@ -1122,9 +1133,7 @@ fn switch_speech_card(
     };
     let card_id = format!("{}|{}", s.language, opt.quality.id());
     let reuses_model = !s.downloaded_cards.contains(&card_id);
-    if reuses_model {
-        s.downloaded_cards.push(card_id);
-    }
+    own_speech_card(s, card_id, opt.model_key, use_gpu);
     let loads_model = s.model_size != opt.model_key;
     if loads_model {
         s.model_size = opt.model_key.to_owned();
@@ -1136,7 +1145,7 @@ fn switch_speech_card(
 }
 
 /// Keep a row for each model the user already has, before the choice below changes who uses it.
-fn save_implied_speech_cards(s: &mut Settings, cached_keys: &[&str], use_gpu: bool) {
+pub(crate) fn save_implied_speech_cards(s: &mut Settings, cached_keys: &[&str], use_gpu: bool) {
     let owned = owned_speech_cards(&s.downloaded_cards, cached_keys, use_gpu);
     let implied = implied_speech_cards(
         &owned,
@@ -1147,7 +1156,7 @@ fn save_implied_speech_cards(s: &mut Settings, cached_keys: &[&str], use_gpu: bo
     );
     for card in implied {
         if !s.downloaded_cards.contains(&card.row_id) {
-            s.downloaded_cards.push(card.row_id);
+            own_speech_card(s, card.row_id, card.model_key, use_gpu);
         }
     }
 }
@@ -1171,6 +1180,7 @@ pub fn switch_speech_language(
     };
     save_implied_speech_cards(s, cached_keys, use_gpu);
     s.language = lang.to_owned();
+    s.removed_language.clear();
     s.record_recent_language(lang);
     let best = default_quality_for_language_and_specs(lang, specs, use_gpu);
     let options = quality_options_for_language_and_hardware(lang, use_gpu);
@@ -1193,7 +1203,7 @@ pub fn switch_speech_language(
             reuses_model: false,
         };
     }
-    switch_speech_card(s, opt, cached_keys)
+    switch_speech_card(s, opt, cached_keys, use_gpu)
 }
 
 /// After an update: a model that was Light can be High quality now. The card of the model that is
@@ -1244,7 +1254,7 @@ pub fn switch_speech_quality(
     let opt = quality_options_for_language_and_hardware(&s.language, use_gpu)
         .into_iter()
         .find(|o| o.quality == quality);
-    switch_speech_card(s, opt, cached_keys)
+    switch_speech_card(s, opt, cached_keys, use_gpu)
 }
 
 /// Remove one row of the downloaded list. Returns whether the model files can be deleted, which
@@ -1260,6 +1270,7 @@ pub fn remove_speech_card(
     save_implied_speech_cards(s, cached_keys, use_gpu);
     s.downloaded_cards
         .retain(|id| !id.eq_ignore_ascii_case(row_id));
+    forget_card_model(s, row_id);
     let still_used = owned_speech_cards(&s.downloaded_cards, cached_keys, use_gpu)
         .iter()
         .any(|c| c.model_key == model_key);
@@ -1279,7 +1290,7 @@ pub fn remove_speech_card(
 }
 
 /// "German", "German and French", "German, French and 2 more".
-fn join_language_names(names: &[&str]) -> String {
+pub(crate) fn join_language_names(names: &[&str]) -> String {
     match names {
         [] => String::new(),
         [one] => (*one).to_owned(),
@@ -1521,15 +1532,16 @@ pub fn resolve_header_status(input: &HeaderStatusInput<'_>) -> HeaderStatusState
     }
 }
 
-/// Ensure all 32 curated languages have 2 valid options on both GPU and CPU hardware.
+/// Every language has valid models with and without a graphics card: two, or one small one.
 #[must_use]
 pub fn all_curated_languages_have_options() -> bool {
-    LANGUAGE_TIERS.len() == 32
+    !LANGUAGE_TIERS.is_empty()
         && LANGUAGE_TIERS.iter().all(|l| {
             let g = quality_options_for_language_and_hardware(l.code, true);
             let c = quality_options_for_language_and_hardware(l.code, false);
-            g.len() == 2
-                && c.len() == 2
+            let models = if has_one_small_model(l.code) { 1 } else { 2 };
+            g.len() == models
+                && c.len() == models
                 && g.iter().all(|o| model_info(o.model_key).is_some())
                 && c.iter().all(|o| model_info(o.model_key).is_some())
         })
@@ -1542,7 +1554,7 @@ mod tests {
     use eqho_core::modelpick::HardwareClass;
 
     #[test]
-    fn all_32_languages_use_two_cards_max_and_verified_models() {
+    fn every_language_uses_two_cards_max_and_verified_models() {
         assert!(all_curated_languages_have_options());
 
         let en_gpu = quality_options_for_language_and_hardware("en", true);
@@ -1606,6 +1618,24 @@ mod tests {
         for (code, key) in [("en", "parakeet-tdt-v2"), ("ja", "cohere-transcribe-2.0-nano"), ("de", "large-v3")] {
             assert_eq!(options_for_card(code, true, true)[1].model_key, key);
             assert_eq!(options_for_card(code, true, false)[1].model_key, COHERE_KEY);
+        }
+
+        // Only a small model so far: one card, called Light, and no weak "High quality" next to it.
+        for (code, key) in [
+            ("lv", "tinyasr-lt-lv"),
+            ("lt", "tinyasr-lt-lv"),
+            ("et", "tinyasr-hu-fi-et"),
+            ("hu", "tinyasr-hu-fi-et"),
+            ("th", "tinyasr-th-lo"),
+            ("bs", "tinyasr-bg-sr-hr-bs-sl-mk"),
+            ("sq", "tinyasr-ro-sq"),
+            ("fa", "tinyasr-fa"),
+        ] {
+            for use_gpu in [true, false] {
+                let options = quality_options_for_language_and_hardware(code, use_gpu);
+                assert_eq!(options.len(), 1, "{code}");
+                assert_eq!((options[0].model_key, options[0].title()), (key, "Light"));
+            }
         }
 
         // Mandarin must NEVER route to Cohere Nano int8
@@ -1766,7 +1796,7 @@ mod tests {
     fn language_sheet_searches_native_english_and_code_and_pins_favorites() {
         let favs = vec!["de".to_owned()];
         let all = build_language_sheet_rows("en", &favs, "");
-        assert_eq!(all.len(), 32);
+        assert_eq!(all.len(), LANGUAGE_TIERS.len());
         assert_eq!(all[0].code.as_str(), "de");
         assert_eq!(all[0].own_name.as_str(), "Deutsch");
         assert_eq!(all[0].english_name.as_str(), "German");

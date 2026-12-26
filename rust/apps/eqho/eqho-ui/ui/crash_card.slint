@@ -120,6 +120,8 @@ export component CrashReportCard inherits Window {
         padding: root.card-inset;
         Card {
             shadow: root.card-inset > 0;
+            // Without a see-through edge the window itself has square corners.
+            border-radius: root.card-inset > 0 ? Theme.radius-card : 0px;
             VerticalLayout {
                 padding-left: 14px;
                 padding-right: 14px;

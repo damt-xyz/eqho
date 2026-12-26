@@ -551,6 +551,22 @@ msgstr "Повторити"
 msgid "Floating popup"
 msgstr "Плаваюча кнопка"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Латиниця"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Кирилиця"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Спрощене"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Традиційне"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Розшифрувати"
@@ -1188,12 +1204,12 @@ msgid "Most accurate"
 msgstr "Найточніша"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Швидка й невелика"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "Менший файл"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Швидка й невелика"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2586,6 +2602,38 @@ msgstr "Вибрати мову"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Вибрати іншу модель"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Перевіряємо покупки…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Підключаємося до Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Купити можна, лише якщо Eqho встановлено з Google Play."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play недоступний. Перевірте з’єднання з інтернетом і спробуйте ще раз."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play ще має підтвердити покупку."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "У цьому обліковому записі Google попередніх покупок не знайдено."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "У вас уже є Eqho Unlimited. Хвилинку…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Покупка не вдалася. Спробуйте ще раз."
 
 #: strings.xml
 msgid "Eqho Keyboard"

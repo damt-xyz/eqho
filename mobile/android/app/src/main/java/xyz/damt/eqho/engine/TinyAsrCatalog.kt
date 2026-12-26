@@ -36,7 +36,7 @@ object TinyAsrCatalog {
     val PACKS: List<TinyPack> = listOf(
         TinyPack(
             name = "bg-sr-hr-bs-sl-mk",
-            languages = listOf("bg", "hr"),
+            languages = listOf("bg", "sr", "hr", "sl", "mk"),
             modelBytes = 36_792_910L,
             sha256 = "5a0818f88129b4ca15a6e5684901329a056661d9b8b8025d69ac8bb242d9d189"
         ),
@@ -83,6 +83,12 @@ object TinyAsrCatalog {
             sha256 = "90628502ceb88b0d06f7d47a0d01f2a2c5be7ff5df940050c8a58837396a24f0"
         ),
         TinyPack(
+            name = "lt-lv",
+            languages = listOf("lt", "lv"),
+            modelBytes = 36_807_639L,
+            sha256 = "908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991"
+        ),
+        TinyPack(
             name = "nl-sv-no-da-is-af",
             languages = listOf("nl"),
             modelBytes = 38_278_216L,
@@ -99,6 +105,12 @@ object TinyAsrCatalog {
             languages = listOf("ro"),
             modelBytes = 36_809_390L,
             sha256 = "3ded1e7a2330cf38ebabbf1521d90f91ab6f3c32fbf01be009910fc190546d91"
+        ),
+        TinyPack(
+            name = "tr-az",
+            languages = listOf("tr"),
+            modelBytes = 31_313_496L,
+            sha256 = "8c24de3262e4615cb0734a32be7ebf9e48eaddf60d9a9bfd4f95d16bb0691a78"
         ),
         TinyPack(
             name = "vi",

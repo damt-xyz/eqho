@@ -283,9 +283,11 @@ pub struct LanguageEntry {
     pub tier: LanguageTier,
 }
 
-/// All 32 empirically verified languages (`<= 14%` clean WER/CER) across two hardware tiers:
+/// All languages Eqho offers. Each has a model with a word error rate of at most 14% on read sentences
+/// (characters instead of words in Chinese, Japanese, Korean, Thai and Lao):
 /// - Tuned: GPU + CPU ready (27)
 /// - Strong: GPU recommended (5)
+/// - Experimental: only one small model so far, see [`has_one_small_model`]
 pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
     // Tuned: GPU + CPU ready (27)
     LanguageEntry { code: "en", name: "English", tier: LanguageTier::Tuned },
@@ -321,13 +323,103 @@ pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
     LanguageEntry { code: "sr", name: "Serbian", tier: LanguageTier::Strong },
     LanguageEntry { code: "tr", name: "Turkish", tier: LanguageTier::Strong },
     LanguageEntry { code: "ms", name: "Malay", tier: LanguageTier::Strong },
+    // Experimental: one small model, no bigger one that is good enough yet
+    LanguageEntry { code: "lv", name: "Latvian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "lt", name: "Lithuanian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "et", name: "Estonian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "hu", name: "Hungarian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "th", name: "Thai", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "bs", name: "Bosnian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "sq", name: "Albanian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "az", name: "Azerbaijani", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "lo", name: "Lao", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "ur", name: "Urdu", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "fa", name: "Persian", tier: LanguageTier::Experimental },
 ];
+
+/// `true` for languages that only have their small TinyASR pack. A weak model would be worse than
+/// none, so there is no "High quality" until a good one exists.
+#[must_use]
+pub fn has_one_small_model(code: &str) -> bool {
+    LANGUAGE_TIERS
+        .iter()
+        .any(|entry| entry.code == code && entry.tier == LanguageTier::Experimental)
+}
 
 pub fn supported_language_name(code: &str) -> Option<&'static str> {
     LANGUAGE_TIERS
         .iter()
         .find(|entry| entry.code == code)
         .map(|entry| entry.name)
+}
+
+/// Languages an earlier version offered. When one leaves [`LANGUAGE_TIERS`] it belongs here, so
+/// people who used it are told by name.
+pub const RETIRED_LANGUAGES: &[(&str, &str)] = &[
+    ("af", "Afrikaans"),
+    ("am", "Amharic"),
+    ("hy", "Armenian"),
+    ("as", "Assamese"),
+    ("ba", "Bashkir"),
+    ("eu", "Basque"),
+    ("be", "Belarusian"),
+    ("bn", "Bengali"),
+    ("br", "Breton"),
+    ("my", "Burmese"),
+    ("ca", "Catalan"),
+    ("fo", "Faroese"),
+    ("gl", "Galician"),
+    ("ka", "Georgian"),
+    ("gu", "Gujarati"),
+    ("ht", "Haitian Creole"),
+    ("ha", "Hausa"),
+    ("haw", "Hawaiian"),
+    ("he", "Hebrew"),
+    ("is", "Icelandic"),
+    ("jw", "Javanese"),
+    ("kn", "Kannada"),
+    ("kk", "Kazakh"),
+    ("km", "Khmer"),
+    ("la", "Latin"),
+    ("ln", "Lingala"),
+    ("lb", "Luxembourgish"),
+    ("mg", "Malagasy"),
+    ("ml", "Malayalam"),
+    ("mt", "Maltese"),
+    ("mr", "Marathi"),
+    ("mn", "Mongolian"),
+    ("mi", "Māori"),
+    ("ne", "Nepali"),
+    ("nn", "Norwegian Nynorsk"),
+    ("oc", "Occitan"),
+    ("ps", "Pashto"),
+    ("pa", "Punjabi"),
+    ("sa", "Sanskrit"),
+    ("sn", "Shona"),
+    ("sd", "Sindhi"),
+    ("si", "Sinhala"),
+    ("so", "Somali"),
+    ("su", "Sundanese"),
+    ("sw", "Swahili"),
+    ("tl", "Tagalog"),
+    ("tg", "Tajik"),
+    ("ta", "Tamil"),
+    ("tt", "Tatar"),
+    ("te", "Telugu"),
+    ("bo", "Tibetan"),
+    ("tk", "Turkmen"),
+    ("uz", "Uzbek"),
+    ("cy", "Welsh"),
+    ("yi", "Yiddish"),
+    ("yo", "Yoruba"),
+];
+
+#[must_use]
+pub fn retired_language_name(code: &str) -> Option<&'static str> {
+    RETIRED_LANGUAGES
+        .iter()
+        .find(|(c, _)| *c == code)
+        .map(|(_, name)| *name)
 }
 
 /// Native (own) display name for each supported dictation language, matching Eqho Android.
@@ -366,6 +458,17 @@ pub fn language_own_name(code: &str) -> &'static str {
         "ar" => "العربية",
         "tr" => "Türkçe",
         "ms" => "Bahasa Melayu",
+        "lv" => "Latviešu",
+        "lt" => "Lietuvių",
+        "et" => "Eesti",
+        "hu" => "Magyar",
+        "th" => "ไทย",
+        "bs" => "Bosanski",
+        "sq" => "Shqip",
+        "az" => "Azərbaycanca",
+        "lo" => "ລາວ",
+        "ur" => "اردو",
+        "fa" => "فارسی",
         _ => supported_language_name(code).unwrap_or("English"),
     }
 }
@@ -555,6 +658,13 @@ pub struct Settings {
     /// Owned `language|quality` entries shown in the grouped Downloaded list (e.g. `"en|high"`).
     #[serde(default)]
     pub downloaded_cards: Vec<String>,
+    /// The model each owned card had, as `language|quality|gpu` or `...|cpu` and the model key. An
+    /// update that puts another model on the card is noticed by it.
+    #[serde(default)]
+    pub card_models: BTreeMap<String, String>,
+    /// The dictation language an update removed, until the user has seen the message about it.
+    #[serde(default)]
+    pub removed_language: String,
 }
 
 impl Default for Settings {
@@ -615,6 +725,8 @@ impl Default for Settings {
             dictation_quality: String::new(),
             language_scripts: BTreeMap::new(),
             downloaded_cards: Vec::new(),
+            card_models: BTreeMap::new(),
+            removed_language: String::new(),
         }
     }
 }
@@ -893,6 +1005,17 @@ impl Settings {
             }
             s.downloaded_cards = out;
         }
+        if let Some(v) = obj.get("card_models")
+            && let Some(map) = v.as_object()
+        {
+            s.card_models = map
+                .iter()
+                .filter_map(|(card, model)| Some((card.clone(), model.as_str()?.to_owned())))
+                .collect();
+        }
+        if let Some(v) = obj.get("removed_language") {
+            s.removed_language = coerce_string(v, &s.removed_language);
+        }
 
         s.clamp_ranges();
         s
@@ -983,7 +1106,13 @@ impl Settings {
         if supported_language_name(&norm_lang).is_some() {
             self.language = norm_lang;
         } else {
+            if retired_language_name(&norm_lang).is_some() {
+                self.removed_language = norm_lang;
+            }
             self.language = "en".to_owned();
+        }
+        if retired_language_name(&self.removed_language).is_none() {
+            self.removed_language.clear();
         }
         self.recent_languages
             .retain(|c| supported_language_name(c).is_some());
@@ -1489,7 +1618,7 @@ mod tests {
 
     #[test]
     fn language_tiers_have_exact_counts_and_unique_codes() {
-        assert_eq!(LANGUAGE_TIERS.len(), 32);
+        assert_eq!(LANGUAGE_TIERS.len(), 43);
         let tuned = LANGUAGE_TIERS
             .iter()
             .filter(|e| e.tier == LanguageTier::Tuned)
@@ -1504,10 +1633,19 @@ mod tests {
             .count();
         assert_eq!(tuned, 27);
         assert_eq!(strong, 5);
-        assert_eq!(exp, 0);
+        assert_eq!(exp, 11);
 
         let codes: HashSet<&str> = LANGUAGE_TIERS.iter().map(|e| e.code).collect();
-        assert_eq!(codes.len(), 32);
+        assert_eq!(codes.len(), 43);
+        // Everybody finds their language by its own name.
+        for entry in LANGUAGE_TIERS {
+            assert!(
+                entry.code == "en" || language_own_name(entry.code) != entry.name,
+                "{} has no name of its own",
+                entry.name
+            );
+        }
+        assert!(has_one_small_model("lv") && !has_one_small_model("mk") && !has_one_small_model("xx"));
         assert_eq!(supported_language_name("en"), Some("English"));
         assert_eq!(supported_language_name("cs"), Some("Czech"));
         assert_eq!(supported_language_name("hr"), Some("Croatian"));
@@ -1802,6 +1940,25 @@ mod tests {
     }
 
     #[test]
+    fn a_removed_language_is_remembered_until_the_message_was_seen() {
+        for (code, name) in RETIRED_LANGUAGES {
+            assert!(supported_language_name(code).is_none(), "{name} is offered again");
+        }
+        let load = |json: &str| {
+            let v: Value = serde_json::from_str(json).unwrap();
+            Settings::from_json_object(v.as_object().unwrap())
+        };
+        let s = load(r#"{"language": "cy"}"#);
+        assert_eq!((s.language.as_str(), s.removed_language.as_str()), ("en", "cy"));
+        // Still there after the next save and start, although the language is English by then.
+        let again = load(&serde_json::to_string(&s).unwrap());
+        assert_eq!(again.removed_language, "cy");
+        // Nonsense in the file and a language that came back need no message.
+        assert_eq!(load(r#"{"language": "qq"}"#).removed_language, "");
+        assert_eq!(load(r#"{"language": "de", "removed_language": "th"}"#).removed_language, "");
+    }
+
+    #[test]
     fn save_and_reload_roundtrip() {
         let dir = temp_dir("roundtrip");
         let path = dir.join("settings.json");
@@ -1809,6 +1966,7 @@ mod tests {
             language: "fr".to_owned(),
             onboarding_done: true,
             volume_duck: "25%".to_owned(),
+            card_models: BTreeMap::from([("fr|light|cpu".to_owned(), "tinyasr-fr-de".to_owned())]),
             ..Settings::default()
         };
         s.replacements.insert("eqho".to_owned(), "Eqho".to_owned());
