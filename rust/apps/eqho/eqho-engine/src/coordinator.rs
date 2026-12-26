@@ -15,7 +15,7 @@ use eqho_core::history::{TranscriptEntry, TranscriptHistory};
 use eqho_core::langdetect::detect_language_mismatch;
 use eqho_core::modelpick::{HardwareClass, recommend_model};
 use eqho_core::modelstore::{
-    LOW_MEMORY_LOAD_TEXT, low_memory_warning, model_info, required_memory_mb,
+    LOW_MEMORY_LOAD_TEXT, low_memory_warning, required_memory_mb, speech_model_size_mb,
 };
 use eqho_core::recovery::LastDictationBuffer;
 use eqho_core::settings::{
@@ -2209,8 +2209,8 @@ impl CoordinatorInner {
                 return;
             }
             let faster_key = recommend_model(HardwareClass::Cpu, &s.language);
-            let cur_size = model_info(&s.model_size).map(|m| m.size_mb).unwrap_or(0);
-            let faster_size = model_info(faster_key).map(|m| m.size_mb).unwrap_or(0);
+            let cur_size = speech_model_size_mb(&s.model_size);
+            let faster_size = speech_model_size_mb(faster_key);
             if faster_key == s.model_size || faster_size >= cur_size {
                 return;
             }

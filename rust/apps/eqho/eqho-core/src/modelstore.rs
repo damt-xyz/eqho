@@ -909,6 +909,15 @@ fn earlier_model(model_key: &str) -> Option<&'static (&'static str, &'static str
     EARLIER_MODELS.iter().find(|m| m.0 == model_key)
 }
 
+/// Download size of a model in MB, 0 for an unknown one.
+#[must_use]
+pub fn speech_model_size_mb(model_key: &str) -> u64 {
+    model_info(model_key)
+        .map(|m| m.size_mb)
+        .or_else(|| earlier_model(model_key).map(|m| m.2))
+        .unwrap_or(0)
+}
+
 /// `true` for a model of an earlier version that is not offered any more, but still on this PC.
 #[must_use]
 pub fn is_earlier_model_cached(model_dir: &Path, model_key: &str) -> bool {

@@ -1602,6 +1602,9 @@ pub fn audio_file_model_key(
         .unwrap_or_else(|| transcribe_model_key_for_language(lang_code, use_gpu, quality_idx))
 }
 
+/// Start of the one hint on the Audio tab that is good news, so it has no warning colour.
+pub const EARLIER_MODEL_HINT: &str = "Eqho uses the model you already have.";
+
 fn earlier_audio_model(lang_code: &str, use_gpu: bool, cached_keys: &[&str]) -> Option<&'static str> {
     let has_new_one = transcribe_quality_options(lang_code, use_gpu)
         .iter()
@@ -1628,7 +1631,7 @@ pub fn transcribe_language_hint_for_quality(
     let size = model_size_label(opt.size_mb);
     if earlier_audio_model(lang_code, use_gpu, cached_keys).is_some() {
         return format!(
-            "Eqho uses the model you already have. {} ({size}) is newer, you can download it in the Language tab.",
+            "{EARLIER_MODEL_HINT} {} ({size}) is newer, you can download it in the Language tab.",
             opt.title()
         );
     }
