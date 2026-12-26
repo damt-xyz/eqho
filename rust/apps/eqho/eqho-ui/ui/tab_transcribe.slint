@@ -1,7 +1,7 @@
 // Transcribe Tab: Featured offline audio-file transcription studio + ordered list of
 // previously transcribed audio files and saved voice recordings.
 import { Theme } from "@app-theme/theme.slint";
-import { Button, ButtonKind, Dropdown, LinkButton } from "@damt-ui/kit.slint";
+import { Button, ButtonKind, Dropdown, LinkButton, ProgressLine } from "@damt-ui/kit.slint";
 import { HistoryRowItem, ExportTargetItem } from "types.slint";
 import { ScrollArea, SectionCard, ThemedLineEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
@@ -190,6 +190,9 @@ export component TranscribeTab inherits Rectangle {
     in property <bool> hint-is-calm: false;
     in-out property <bool> transcribing-file: false;
     in-out property <string> transcribe-status: "";
+    // How far the file is, from 0 to 1. Below 0 when nobody can tell.
+    in property <float> transcribe-progress: -1;
+    in property <bool> can-stop-file: false;
     in property <int> files-waiting: 0;
     in-out property <string> transcribe-query: "";
     in-out property <bool> transcribe-oldest-first: false;
@@ -202,6 +205,7 @@ export component TranscribeTab inherits Rectangle {
 
     callback transcribe-audio-file();
     callback clear-waiting-files();
+    callback stop-audio-file();
     callback transcribe-filter-changed();
     callback model-selected(int);
     callback language-selected(int);
@@ -364,7 +368,12 @@ export component TranscribeTab inherits Rectangle {
                     if root.transcribing-file || root.transcribe-status != "" || root.files-waiting > 0 : VerticalLayout {
                         spacing: 6px * Theme.scale;
 
-                        if root.transcribing-file : Rectangle {
+                        if root.transcribing-file && root.transcribe-progress >= 0 : ProgressLine {
+                            height: 4px * Theme.scale;
+                            progress: root.transcribe-progress;
+                            accessible-name: "Transcribing";
+                        }
+                        if root.transcribing-file && root.transcribe-progress < 0 : Rectangle {
                             height: 4px * Theme.scale;
                             border-radius: 2px * Theme.scale;
                             background: Theme.progress-track;
@@ -388,12 +397,26 @@ export component TranscribeTab inherits Rectangle {
                             }
                         }
 
-                        if root.transcribe-status != "" : Text {
-                            text: root.transcribe-status;
-                            font-size: Theme.font-size-xs;
-                            font-weight: 500;
-                            color: Theme.text;
-                            wrap: word-wrap;
+                        if root.transcribe-status != "" : HorizontalLayout {
+                            spacing: 10px * Theme.scale;
+
+                            Text {
+                                text: root.transcribe-status;
+                                font-size: Theme.font-size-xs;
+                                font-weight: 500;
+                                color: Theme.text;
+                                wrap: word-wrap;
+                                horizontal-stretch: 1;
+                                vertical-alignment: center;
+                            }
+
+                            if root.can-stop-file : LinkButton {
+                                text: "Stop";
+                                font-size: Theme.font-size-xs;
+                                padding-y: 2px * Theme.scale;
+                                accessible-name: "Stop transcribing this file";
+                                clicked => { root.stop-audio-file(); }
+                            }
                         }
 
                         if root.files-waiting > 0 : HorizontalLayout {

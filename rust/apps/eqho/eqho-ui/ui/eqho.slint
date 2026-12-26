@@ -274,6 +274,8 @@ export component DashboardWindow inherits Window {
     in-out property <string> compare-ts-key: "";
     in-out property <bool> transcribing-file: false;
     in-out property <string> transcribe-status: "";
+    in property <float> transcribe-progress: -1;
+    in property <bool> can-stop-file: false;
     /// Audio files in line after the one that is being transcribed.
     in property <int> files-waiting: 0;
     /// Files are held over the window and can be let go.
@@ -296,6 +298,7 @@ export component DashboardWindow inherits Window {
     callback transcribe-language-selected(int);
     callback transcribe-audio-file();
     callback clear-waiting-files();
+    callback stop-audio-file();
     // Only called from Rust, to get back to the user interface thread.
     callback audio-files-arrived();
     callback audio-file-finished(name: string, error: string);
@@ -651,6 +654,8 @@ export component DashboardWindow inherits Window {
                 hint-is-calm: root.transcribe-hint-is-calm;
                 transcribing-file: root.transcribing-file;
                 transcribe-status <=> root.transcribe-status;
+                transcribe-progress: root.transcribe-progress;
+                can-stop-file: root.can-stop-file;
                 files-waiting: root.files-waiting;
                 transcribe-query <=> root.transcribe-query;
                 transcribe-oldest-first <=> root.transcribe-oldest-first;
@@ -663,6 +668,7 @@ export component DashboardWindow inherits Window {
 
                 transcribe-audio-file => { root.transcribe-audio-file(); }
                 clear-waiting-files => { root.clear-waiting-files(); }
+                stop-audio-file => { root.stop-audio-file(); }
                 transcribe-filter-changed => { root.transcribe-filter-changed(); }
                 model-selected(i) => { root.transcribe-model-selected(i); }
                 language-selected(i) => { root.transcribe-language-selected(i); }

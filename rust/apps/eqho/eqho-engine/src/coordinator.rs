@@ -98,7 +98,8 @@ impl FileProgress {
             None => "Transcribing ".to_owned(),
         };
         text.push_str(&clock_label(done_s));
-        let Some(total_s) = total_s else {
+        // The length of an MP3 is only an estimate, so the end can come later.
+        let Some(total_s) = total_s.filter(|total| done_s < *total) else {
             return Self { text, fraction: None };
         };
         text.push_str(&format!(" / {}", clock_label(total_s)));
@@ -134,6 +135,26 @@ fn time_left_label(secs: f64) -> String {
         0 | 1 => "less than a minute left".to_owned(),
         2..=90 => format!("about {mins} min left"),
         _ => format!("about {} h {:02} min left", mins / 60, mins % 60),
+    }
+}
+
+/// Someone who quits Eqho in the middle of a long file keeps the text so far. The speech model
+/// needs a moment to end its chunk.
+const FILE_SAVE_WAIT: Duration = Duration::from_secs(30);
+
+/// Marks a file as running for as long as it lives.
+struct FileRun<'a>(&'a AtomicBool);
+
+impl<'a> FileRun<'a> {
+    fn start(inner: &'a CoordinatorInner) -> Self {
+        inner.file_running.store(true, Ordering::Release);
+        Self(&inner.file_running)
+    }
+}
+
+impl Drop for FileRun<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
     }
 }
 
@@ -278,6 +299,8 @@ struct CoordinatorInner {
     audio_reader: OnceLock<PathBuf>,
     /// Asks the file that is being transcribed to end early.
     stop_file: AtomicBool,
+    /// A file is being transcribed. Held by [`FileRun`].
+    file_running: AtomicBool,
 }
 
 /// Pure-Rust dictation coordinator orchestrating audio capture, VAD,
@@ -333,6 +356,7 @@ impl DictationCoordinator {
                 dictation_suspended: AtomicBool::new(false),
                 audio_reader: OnceLock::new(),
                 stop_file: AtomicBool::new(false),
+                file_running: AtomicBool::new(false),
             }),
         }
     }
@@ -387,6 +411,7 @@ impl DictationCoordinator {
             return Err("Stop active dictation before transcribing an audio file.".to_owned());
         }
         self.inner.stop_file.store(false, Ordering::Release);
+        let _run = FileRun::start(&self.inner);
         on_progress(&FileProgress::text("Reading audio file…"));
         let helper = self.inner.audio_reader.get().map(PathBuf::as_path);
         let mut recording = AudioFile::open(helper, path)?;
@@ -2291,6 +2316,7 @@ impl CoordinatorInner {
 
     fn shutdown(&self) {
         self.unregister_hotkey();
+        self.stop_file.store(true, Ordering::Release);
 
         {
             let _guard = lock_unpoisoned(&self.session_lock);
@@ -2308,6 +2334,10 @@ impl CoordinatorInner {
         let _ = self.platform.set_mute(false);
         self.restore_volume();
 
+        let asked = Instant::now();
+        while self.file_running.load(Ordering::Acquire) && asked.elapsed() < FILE_SAVE_WAIT {
+            thread::sleep(Duration::from_millis(20));
+        }
         lock_unpoisoned(&self.speech).shutdown();
         let settings = lock_unpoisoned(&self.settings).clone();
         let _ = settings.save_to_path(&self.settings_path);
@@ -4761,6 +4791,8 @@ mod tests {
         assert_eq!(time_left_label(20.0), "less than a minute left");
         assert_eq!(time_left_label(61.0), "about 2 min left");
         assert_eq!(time_left_label(6_300.0), "about 1 h 45 min left");
+        let over = FileProgress::at(4_300.0, Some(4_200.0), Duration::ZERO, None, false);
+        assert_eq!(over, FileProgress::text("Transcribing 1:11:40"));
         let short = FileProgress::at(0.0, Some(12.0), Duration::ZERO, None, false);
         assert_eq!(short, FileProgress::text("Transcribing audio…"));
     }
