@@ -291,6 +291,8 @@ Eqho leaves the beta. 43 offline languages, each measured on recordings of real 
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
 
 ### Fixed
+- **The hotkey never downloads anything by itself.** Without a speech model on the PC it started to record and downloaded up to 1.6 GB in the background, while your words got lost. Now it says that the language is not ready and where to download it, before you speak.
+- **Models from version 0.9.5 keep working.** After an update, Medium, Small, Base and Tiny were not found any more, and the Audio tab started a new download although a working model was there. Eqho now uses what you have until you download something newer, says so, and lists old models under Downloaded models, so you can remove them.
 - **Thai and Lao: the vowel "am" is one letter again.** The model wrote it as two signs, so a search in History did not find words such as the ones for "water" or "work". Now it is written the way everybody types it.
 - **The open tab keeps its round end.** Moving the pointer over the next tab, most visibly from Dictation to Language, shaved off the end of the chip.
 - **"Chinese" finds Mandarin.** The search in the language list only knew the name "Mandarin".

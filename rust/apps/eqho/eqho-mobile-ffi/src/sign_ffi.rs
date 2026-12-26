@@ -21,6 +21,10 @@ const DOT_PRISM: f32 = 1.5;
 /// The dot's glass on the light theme.
 const DOT_BODY: [f32; 3] = [0.040, 0.215, 0.520];
 const DOT_TINT: [f32; 3] = [0.050, 0.320, 0.800];
+/// The colour of the dot's lit side.
+const DOT_LIT: [f32; 3] = [0.02, 0.40, 0.50];
+/// The rainbow line in the dot: place, width and strength of its red, green and blue part.
+const DOT_LINE: [(f32, f32, f32); 3] = [(-0.20, 0.10, 0.80), (-0.02, 0.17, 0.80), (0.10, 0.18, 0.60)];
 /// How far the glow reaches outside the shape, in pill heights.
 const GLOW_REACH: f32 = 0.42;
 
@@ -335,7 +339,7 @@ impl Scene {
 
         if self.ribbons < 1.0 {
             if self.is_dot {
-                self.add_crescents(&mut col, x, y, 1.0 - self.ribbons);
+                self.add_lit_side(&mut col, x, y, 1.0 - self.ribbons);
             } else {
                 self.add_pill_waves(&mut col, column, y, 1.0 - self.ribbons);
             }
@@ -415,16 +419,19 @@ impl Scene {
         }
     }
 
-    /// The same two lights in the dot, as crescents that circle in the ball. Bands across it would look
-    /// like a "no entry" sign.
-    fn add_crescents(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
-        for (ribbon, (speed, start, size)) in RIBBONS.iter().zip([(0.9, 0.6, 0.60), (-0.6, 3.4, 0.42)]) {
-            let (sin, cos) = (speed * self.time + start).sin_cos();
-            let (dx, dy) = (x / self.radius - 0.26 * cos, y / self.radius - 0.26 * sin);
-            let far = (dx * dx + dy * dy).sqrt();
-            let facing = (dx * cos + dy * sin) / far.max(1e-3);
-            let bright = (0.55 + 0.45 * facing) * ribbon.strength * 1.25 * strength;
-            self.paint(col, ribbon, far - size, bright);
+    /// The light in the dot: one side of the ball is lit, and a rainbow line runs along the edge of that
+    /// light, always over the middle. A light that circles around a dark middle looks like an eye.
+    /// Less blue under the warm end of the line keeps it gold, because red on blue glass turns pink.
+    fn add_lit_side(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
+        let (px, py) = (x / self.radius, y / self.radius);
+        let (sin, cos) = (0.9 * self.time + 0.6).sin_cos();
+        let lit = gauss((px - 0.75 * cos).hypot(py - 0.75 * sin), 0.62) * strength * mix(1.0, 0.72, self.light);
+        let off = (px - 1.25 * cos).hypot(py - 1.25 * sin) - 1.42;
+        col[2] *= 1.0 - 0.55 * gauss(off - DOT_LINE[0].0, DOT_LINE[0].1 * 1.15) * strength;
+        let power = strength * mix(1.0, 0.80, self.light);
+        for i in 0..3 {
+            let (at, width, amount) = DOT_LINE[i];
+            col[i] += DOT_LIT[i] * lit + amount * gauss(off - at, width) * power;
         }
     }
 
@@ -627,6 +634,26 @@ mod tests {
             }
             assert!(alpha(&sign, 0.55, 0.0) < 120, "the sign has a hole");
             assert!(alpha(&sign, 0.92, 0.0) > 230, "the sign has its full width");
+        }
+    }
+
+    #[test]
+    fn the_dot_does_not_look_like_an_eye_and_stays_blue() {
+        for light in [0.0, 1.0] {
+            for step in 0..24 {
+                let dot = render_unlimited_dot(W, H, UNIT, step as f32 * 0.3, 0.0, 0.3, light);
+                let at = |x: f32, y: f32| {
+                    let i = (((H as f32 / 2.0 + y * UNIT) as u32 * W + (W as f32 / 2.0 + x * UNIT) as u32) * 4) as usize;
+                    [dot[i] as i32, dot[i + 1] as i32, dot[i + 2] as i32]
+                };
+                let sum = |c: [i32; 3]| c.iter().sum::<i32>();
+                let around = (0..12).map(|k| (k as f32 * PI / 6.0).sin_cos()).map(|(s, c)| at(0.26 * c, 0.26 * s));
+                let darkest = around.clone().map(sum).min().unwrap();
+                assert!(sum(at(0.0, 0.0)) > darkest + 60, "dark middle at step {step}, light {light}");
+                for [r, g, b] in around.chain([at(0.0, 0.0)]) {
+                    assert!(g + 30 >= r.min(b), "purple at step {step}, light {light}: {r} {g} {b}");
+                }
+            }
         }
     }
 
