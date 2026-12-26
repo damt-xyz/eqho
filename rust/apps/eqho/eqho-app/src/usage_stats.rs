@@ -187,7 +187,7 @@ pub struct Environment {
     pub channel: &'static str,
     pub license: &'static str,
     pub ui_language: &'static str,
-    /// OS locale tag, e.g. `en-US` or `bg-BG`.
+    /// Language of the system, e.g. `en` or `bg`, without the country.
     pub locale: String,
 }
 
@@ -336,7 +336,7 @@ fn parse_major_minor(raw: &str) -> Option<String> {
     Some(format!("{major}.{minor}"))
 }
 
-/// OS locale tag (e.g. `en-US`, `bg-BG`).
+/// Language of the system (e.g. `en`, `bg`).
 fn os_locale() -> String {
     if cfg!(target_os = "windows")
         && let Some(tag) = windows_locale()
@@ -404,14 +404,15 @@ fn macos_locale() -> Option<String> {
     None
 }
 
-/// Normalizes a POSIX or OS locale (`bg_BG.UTF-8`, `sr_RS@latin`) into a BCP-47-like tag.
+/// The language of a POSIX or OS locale (`bg_BG.UTF-8`, `sr_RS@latin`). The country is left out,
+/// because Eqho promises never to send where you are.
 #[must_use]
 pub fn normalize_locale(raw: &str) -> Option<String> {
-    let core = raw.split(['.', '@']).next()?.trim().replace('_', "-");
-    if core.is_empty() || core == "C" || core == "POSIX" {
+    let language = raw.trim().split(['.', '@', '_', '-']).next()?;
+    if language.is_empty() || language == "C" || language == "POSIX" {
         return None;
     }
-    Some(core)
+    Some(language.to_ascii_lowercase())
 }
 
 /// Maps Store [`LicenseState`] to the coarse payload-safe tag.
@@ -1261,7 +1262,7 @@ mod tests {
             channel: "direct",
             license: "none",
             ui_language: "en",
-            locale: "en-US".to_owned(),
+            locale: "en".to_owned(),
         };
 
         let event = daily_event_json(
@@ -1290,7 +1291,7 @@ mod tests {
                 "channel": "direct",
                 "license": "none",
                 "ui_language": "en",
-                "locale": "en-US",
+                "locale": "en",
                 "dictations": 10,
                 "dictations_batch": 8,
                 "dictations_live": 2,
@@ -1367,7 +1368,7 @@ mod tests {
             channel: "appimage",
             license: "none",
             ui_language: "en",
-            locale: "en-GB".to_owned(),
+            locale: "en".to_owned(),
         };
 
         let event = enabled_event_json(&record, &environment);
@@ -1388,7 +1389,7 @@ mod tests {
                 "channel": "appimage",
                 "license": "none",
                 "ui_language": "en",
-                "locale": "en-GB"
+                "locale": "en"
               }
             }"#,
         )
@@ -1397,10 +1398,11 @@ mod tests {
     }
 
     #[test]
-    fn normalize_locale_strips_encoding_and_modifier() {
-        assert_eq!(normalize_locale("bg_BG.UTF-8").as_deref(), Some("bg-BG"));
-        assert_eq!(normalize_locale("sr_RS@latin").as_deref(), Some("sr-RS"));
-        assert_eq!(normalize_locale("en-US").as_deref(), Some("en-US"));
+    fn only_the_language_of_the_system_is_kept() {
+        assert_eq!(normalize_locale("bg_BG.UTF-8").as_deref(), Some("bg"));
+        assert_eq!(normalize_locale("sr_RS@latin").as_deref(), Some("sr"));
+        assert_eq!(normalize_locale("en-US").as_deref(), Some("en"));
+        assert_eq!(normalize_locale("zh-Hans-CN").as_deref(), Some("zh"));
         assert_eq!(normalize_locale("C.UTF-8"), None);
         assert_eq!(normalize_locale("POSIX"), None);
         assert_eq!(normalize_locale(""), None);

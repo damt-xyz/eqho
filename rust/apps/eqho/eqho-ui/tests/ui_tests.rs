@@ -107,6 +107,38 @@ fn onboarding_steps_and_callbacks_work() {
     assert!(*skipped.borrow());
 }
 
+/// One answer on the last page covers the daily stats and the crash reports.
+#[test]
+fn the_last_page_asks_once_for_stats_and_crash_reports() {
+    init_testing();
+    let win = DashboardWindow::new().unwrap();
+    win.set_onboarding_active(true);
+    win.set_telemetry_available(true);
+    win.set_onboarding_step(4);
+    win.show().unwrap();
+    win.window().set_size(slint::LogicalSize::new(940.0, 600.0));
+    let saved = Rc::new(RefCell::new((None, None)));
+    let (stats, crashes) = (Rc::clone(&saved), Rc::clone(&saved));
+    win.on_analytics_enabled_toggled(move |on| stats.borrow_mut().0 = Some(on));
+    win.on_crash_reports_changed(move |index| crashes.borrow_mut().1 = Some(index));
+    let press = |label: &str| {
+        let button: Vec<_> =
+            i_slint_backend_testing::ElementHandle::find_by_accessible_label(&win, label).collect();
+        assert!(!button.is_empty(), "no button {label}");
+        button[0].invoke_accessible_default_action();
+        saved.replace((None, None))
+    };
+    // 0 = ask first, 1 = always, 2 = never
+    assert_eq!(press("No thanks"), (None, None), "nothing was on, so nothing changes");
+    assert_eq!(press("Yes, share"), (Some(true), Some(1)));
+    assert_eq!(press("Yes, share"), (None, None));
+    assert_eq!(press("No thanks"), (Some(false), Some(0)));
+    // Someone who chose "Never" in Settings and says no again is not asked after a crash.
+    win.set_crash_reports_index(2);
+    assert_eq!(press("No thanks"), (None, None));
+    assert_eq!(win.get_crash_reports_index(), 2);
+}
+
 /// The title and the first choice stay in one place, so nothing jumps when moving on.
 #[test]
 fn onboarding_titles_stay_in_the_same_place() {

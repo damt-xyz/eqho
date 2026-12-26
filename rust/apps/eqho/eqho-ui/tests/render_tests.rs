@@ -1404,3 +1404,56 @@ fn a_running_download_changes_the_cards_in_place() {
     show_speech_quality_cards(&win, cards("de", "small-q5", 0.6));
     assert!(first != win.get_speech_quality_cards());
 }
+
+/// Moving the pointer over a tab draws only that tab again. Its neighbor has to stay whole.
+#[test]
+fn hovering_a_tab_leaves_the_others_untouched() {
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::ReusedBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    apply_settings_to_window(&win, &Settings::default(), HardwareClass::Gpu, true);
+    win.set_onboarding_active(false);
+    win.global::<Theme>().set_dark(true);
+    win.show().unwrap();
+    let (width, height) = (1180_u32, 90_u32);
+    window_adapter.set_size(PhysicalSize::new(width, height));
+    let mut buffer = vec![PremultipliedRgbaColor::default(); (width * height) as usize];
+    let whole = |buffer: &mut Vec<PremultipliedRgbaColor>| {
+        window_adapter.request_redraw();
+        window_adapter.draw_if_needed(|renderer| {
+            renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
+            renderer.render(buffer, width as usize);
+            renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+        });
+    };
+    let colors = |b: &[PremultipliedRgbaColor]| -> Vec<_> {
+        b.iter().map(|p| (p.red, p.green, p.blue)).collect()
+    };
+    for zoom in [0.88, 1.0, 1.12, 1.24, 1.38] {
+        win.global::<Theme>().set_scale(zoom);
+        for tab in ["general", "models", "transcribe", "history"] {
+            win.set_active_tab(tab.into());
+            let away = slint::LogicalPosition::new(4.0, 86.0);
+            win.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: away });
+            whole(&mut buffer);
+            // Over the whole bar and back, one tab after the other.
+            for x in (380..800).step_by(12) {
+                let position = slint::LogicalPosition::new(x as f32, 30.0);
+                win.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+                window_adapter.draw_if_needed(|renderer| {
+                    renderer.render(&mut buffer, width as usize);
+                });
+                let mut fresh = buffer.clone();
+                whole(&mut fresh);
+                let (now, right) = (colors(&buffer), colors(&fresh));
+                if let Some(i) = (0..now.len()).find(|&i| now[i] != right[i]) {
+                    let (px, py) = (i as u32 % width, i as u32 / width);
+                    panic!("{tab} at zoom {zoom}, pointer at {x}: pixel {px},{py} is {:?}, not {:?}", now[i], right[i]);
+                }
+            }
+        }
+    }
+}
