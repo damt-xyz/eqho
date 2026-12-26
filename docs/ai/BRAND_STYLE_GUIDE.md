@@ -68,9 +68,10 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 
 ---
 
-## 4. Icons, Flags & Imagery
+## 4. Icons & Imagery
 
-- **Vector-first:** All UI icons use Slint `Path` vectors; all 99 language flags render from vector SVG geometry via `resvg` at **4× HiDPI (`84×56` for `21×14` logical)** with rounded corners and a subtle hairline rim so white flags remain legible on light backgrounds.
+- **Vector-first:** All UI icons are vectors.
+- **No flags for languages:** A language is not a country. English, Spanish, Portuguese or Arabic belong to many countries, and no flag is right for everyone who speaks them. Show the language by its own name, with the translated name beside it.
 - **Never upscale tiny aliased bitmaps.**
 
 ---

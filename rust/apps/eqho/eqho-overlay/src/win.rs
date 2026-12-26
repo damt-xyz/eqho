@@ -59,7 +59,7 @@ use crate::underbar::{
     UnderbarLayout, UnderbarPlacement, UnderbarTheme, UnderbarVisibility,
 };
 use crate::win_glass::{BackdropCapture, set_capture_excluded};
-use crate::{FlagBitmapProvider, OverlayAction, OverlayActionCallback};
+use crate::{OverlayAction, OverlayActionCallback};
 
 const WM_APP_CMD: u32 = WM_APP + 1;
 const WM_APP_POPUP_VKEY: u32 = WM_APP + 2;
@@ -108,14 +108,13 @@ impl WinOverlayClient {
     pub(crate) fn start(
         config: OverlayConfig,
         on_action: Option<OverlayActionCallback>,
-        flag_provider: Option<FlagBitmapProvider>,
     ) -> Option<Self> {
         let (tx, rx) = mpsc::channel::<OverlayCmd>();
         let (ready_tx, ready_rx) = mpsc::sync_channel::<Result<isize, String>>(1);
 
         let handle = std::thread::Builder::new()
             .name("eqho-overlay".to_owned())
-            .spawn(move || run_overlay_thread(config, on_action, flag_provider, rx, ready_tx))
+            .spawn(move || run_overlay_thread(config, on_action, rx, ready_tx))
             .ok()?;
 
         match ready_rx.recv() {
@@ -3000,7 +2999,6 @@ fn query_primary_work_area() -> WorkArea {
 fn run_overlay_thread(
     config: OverlayConfig,
     on_action: Option<OverlayActionCallback>,
-    _flag_provider: Option<FlagBitmapProvider>,
     rx: mpsc::Receiver<OverlayCmd>,
     ready_tx: mpsc::SyncSender<Result<isize, String>>,
 ) {

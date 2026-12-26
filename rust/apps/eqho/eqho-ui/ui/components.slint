@@ -1185,7 +1185,7 @@ export component TopBar inherits Rectangle {
 }
 
 // Searchable language dropdown displaying clean text-only language names with starred favorites.
-export component FlagDropdown inherits Rectangle {
+export component LanguageDropdown inherits Rectangle {
     in property <[LanguageOption]> model: [];
     in-out property <int> current-index: 0;
     in property <bool> enabled: true;
