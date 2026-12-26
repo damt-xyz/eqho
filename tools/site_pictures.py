@@ -18,7 +18,7 @@ README = ROOT / "assets" / "readme"
 def main() -> None:
     shots = Path(sys.argv[1])
     for theme in ("dark", "light"):
-        for name in ("dictation", "language", "history"):
+        for name in ("dictation", "language", "audio", "history"):
             picture = Image.open(shots / f"site_{name}_{theme}.png").convert("RGB")
             picture.save(SITE / f"ui-{name}-{theme}.webp", quality=88, method=6)
             if name == "dictation":

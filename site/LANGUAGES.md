@@ -1,65 +1,41 @@
-# Eqho Website Languages Registry
+# Languages of the Eqho website
 
-This document tracks the exact language coverage published on `eqho.damt.xyz` and explains how to recall paused languages in future versions as local speech-to-text accuracy improves.
+Two separate lists. Neither is written down twice: the files below are the source.
 
-## Current Version (`v0.9.6`)
-
-- **Active dictation languages:** **21 verified languages** (`17 Tuned` + `4 Strong`), matching `LANGUAGE_TIERS` in `rust/apps/eqho/eqho-core/src/settings.rs`.
-- **Active website UI locales:** **21 matching locales** in `site/src/lib/i18n.ts` and `site/src/i18n/*.json`.
-- **Archived dictation languages:** **78 languages** (`12 paused Strong` + `66 paused Experimental`), preserved in `site/src/lib/languages.ts`.
-- **Archived website UI locales:** **14 locales**, preserved in `site/src/i18n/_archived/*.json` and `ARCHIVED_SITE_LANGS` in `site/src/lib/i18n.ts`.
-- **Flag assets:** All SVG flags remain untouched in `site/public/assets/flags/` and `site/public/assets/flags/x/` so re-enabling any language requires zero asset recreation.
-
-## Active 21 Languages (v0.9.6)
-
-### Tuned for Dictation (17)
-
-| Code | Endonym | Site Locale Tag |
+| What | Where | Now |
 | --- | --- | --- |
-| `en` | English | `en` |
-| `es` | Español | `es` |
-| `de` | Deutsch | `de` |
-| `it` | Italiano | `it` |
-| `pt` | Português | `pt-BR` |
-| `fr` | Français | `fr` |
-| `nl` | Nederlands | `nl` |
-| `pl` | Polski | `pl` |
-| `ru` | Русский | `ru` |
-| `uk` | Українська | `uk` |
-| `bg` | Български | `bg` |
-| `sk` | Slovenčina | `sk` |
-| `zh` | 中文 | `zh-Hans` |
-| `ja` | 日本語 | `ja` |
-| `ko` | 한국어 | `ko` |
-| `vi` | Tiếng Việt | `vi` |
-| `id` | Bahasa Indonesia | `id` |
+| Languages Eqho can dictate | `src/lib/languages.ts` | 43 (32 with two models, 11 with one), the same as `LANGUAGE_TIERS` in `rust/apps/eqho/eqho-core/src/settings.rs` |
+| Languages the website speaks | `SITE_LANGS` in `src/lib/i18n.ts`, texts in `src/i18n/*.json` | 21 |
+| Paused website translations | `ARCHIVED_SITE_LANGS`, `src/i18n/_archived/*.json` | 14 |
 
-### Strong (4)
+The rule for dictation languages is in `docs/user/languages.md`: at most 14 mistakes per 100 words.
 
-| Code | Endonym | Site Locale Tag |
-| --- | --- | --- |
-| `ar` | العربية | `ar` |
-| `tr` | Türkçe | `tr` |
-| `ms` | Bahasa Melayu | `ms` |
-| `fi` | Suomi | `fi` |
+## Pages
 
-## Archived Languages (Ready for Recall)
+`src/pages/[...path].astro` builds every page in every website language. The list of pages is `LOCALIZED_PAGES` in
+`src/lib/i18n.ts`. `/business/` and `/changelog/` are only in English, and so is `/privacy/` until
+`PRIVACY_TRANSLATED` in `src/lib/features.ts` is true.
 
-- **12 paused Strong languages** (in `ARCHIVED_STRONG_LANGUAGES` in `site/src/lib/languages.ts`): `sv, da, no, cs, ro, hu, el, hr, ca, hi, th, he`.
-- **66 paused Experimental languages** (in `ARCHIVED_EXPERIMENTAL_LANGUAGES` in `site/src/lib/languages.ts`): `af` through `yo`.
-- **14 paused website UI translations** (in `site/src/i18n/_archived/`): `sv, da, nb, cs, ro, hu, el, hr, ca, hi, th, he, mk, sr-Latn`.
+## Change a text
 
-## How to Recall a Language in a Future Release
+1. Change it in `src/i18n/en.json`, then in every other `src/i18n/<tag>.json`.
+2. `clean.before` and `clean.after` show what "Clean up speech" does. They have to be what the app really does:
+   `cargo test --manifest-path rust/Cargo.toml -p eqho-core --test website_example`.
+3. `npm run check-i18n && npm run build`
 
-When a future speech engine (e.g., newer Whisper, Parakeet, or Moonshine releases) achieves reliable real-world accuracy for a paused language:
+## Add a dictation language
 
-1. **App:** Re-add the language entry to `LANGUAGE_TIERS` in `rust/apps/eqho/eqho-core/src/settings.rs` (and `PARAKEET_V3_LANGUAGES` in `modelstore.rs` if applicable).
-2. **Website dictation list:** Move its `[code, endonym]` tuple in `site/src/lib/languages.ts` from `ARCHIVED_STRONG_LANGUAGES` or `ARCHIVED_EXPERIMENTAL_LANGUAGES` into `TUNED_LANGUAGES` or `STRONG_LANGUAGES`.
-   - Note: For languages formerly in `ARCHIVED_EXPERIMENTAL_LANGUAGES`, copy its flag SVG from `site/public/assets/flags/x/<code>.svg` to `site/public/assets/flags/<code>.svg` if not already present.
-3. **Website UI translation (optional):** Move `site/src/i18n/_archived/<tag>.json` back to `site/src/i18n/<tag>.json`, move its entry from `ARCHIVED_SITE_LANGS` back to `SITE_LANGS` in `site/src/lib/i18n.ts`, and sync any keys changed since `v0.9.6`.
-4. **Update counts and verify:** Update the count strings in `site/src/i18n/*.json`, `site/src/pages/llms.txt.ts`, and this file, then run:
-   ```bash
-   cd site
-   npm run check-i18n
-   npm run build
-   ```
+1. Add it to `LANGUAGE_TIERS` in the app.
+2. Move its line in `src/lib/languages.ts` out of `ARCHIVED_LANGUAGES`, and copy its flag from
+   `public/assets/flags/x/` to `public/assets/flags/`.
+3. Change the numbers in the texts (`43`, `32`, `11`) in all `src/i18n/*.json`, and in `docs/user/languages.md`.
+
+## Bring back a paused website language
+
+Move its file from `src/i18n/_archived/` to `src/i18n/` and its line from `ARCHIVED_SITE_LANGS` to `SITE_LANGS`, then
+translate everything that `npm run check-i18n` reports as missing.
+
+## Pictures
+
+The app pictures come from the UI tests: see `tools/site_pictures.py`. The icons in `src/icons/` are Phosphor's, the
+same set as in the app.

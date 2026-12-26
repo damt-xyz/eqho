@@ -254,9 +254,9 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   .half h2 { max-width: 18ch; }
 
   /* Short points, three in a row, on the frame's last three columns. Icons are Phosphor's. */
-  .points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-inline-start: 1px solid var(--line); }
-  .points > * { min-inline-size: 0; padding: var(--cell-y) var(--cell-x); }
-  .points > *:not(:nth-child(3n + 1)) { border-inline-start: 1px solid var(--line); }
+  .points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  /* The line belongs to each point, not to the list, so it falls on the same pixel as in the rows above and below. */
+  .points > * { min-inline-size: 0; padding: var(--cell-y) var(--cell-x); border-inline-start: 1px solid var(--line); }
   .points > *:nth-child(n + 4) { border-block-start: 1px solid var(--line); }
   .ic { display: block; color: var(--text); margin-block-end: clamp(16px, 2.4vw, 32px); }
   .ic svg { inline-size: 24px; block-size: 24px; display: block; }
@@ -265,12 +265,12 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   .with-points > .points { border-block-start: 1px solid var(--line); }
 
   /* Questions on the second column, answers on the last two. */
-  .qa { margin: 0; border-inline-start: 1px solid var(--line); }
+  .qa { margin: 0; }
   .qa > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
   .qa > div + div { border-block-start: 1px solid var(--line); }
-  .qa dt { padding: 20px var(--cell-x); font-weight: 600; }
+  .qa dt { padding: 20px var(--cell-x); font-weight: 600; border-inline-start: 1px solid var(--line); }
   .qa dd { margin: 0; padding: 20px var(--cell-x); color: var(--muted); border-inline-start: 1px solid var(--line); }
-  @media (max-width: 1023px) { .points, .qa { border-inline-start: 0; } .ic { margin-block-end: 14px; } }
+  @media (max-width: 1023px) { .points > *:nth-child(3n + 1), .qa dt { border-inline-start: 0; } .ic { margin-block-end: 14px; } }
   @media (max-width: 639px) {
     .points { grid-template-columns: minmax(0, 1fr); }
     .points > * { padding-block: 20px; }
@@ -278,7 +278,7 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
     .points > li > * { grid-column: 2; }
     .points > li > :is(.ic, .num) { grid-column: 1; grid-row: 1 / span 2; margin: 0; }
     .points > li > .num { line-height: 1.75; }
-    .points > *:not(:nth-child(3n + 1)) { border-inline-start: 0; }
+    .points > *:nth-child(n) { border-inline-start: 0; }
     .points > * + * { border-block-start: 1px solid var(--line); }
     .qa > div { grid-template-columns: minmax(0, 1fr); }
     .qa dt { padding-block-end: 8px; }

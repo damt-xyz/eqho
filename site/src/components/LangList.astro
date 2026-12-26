@@ -32,22 +32,20 @@ const groups = [
 </div>
 
 <style>
-  .langs { border-inline-start: 1px solid var(--line); }
-  .langs.span-3 h3 { padding: 14px var(--cell-x); font-size: 0.9375rem; background: var(--surface); }
+  .langs.span-3 h3 { border-inline-start: 1px solid var(--line); padding: 14px var(--cell-x); font-size: 0.9375rem; background: var(--surface); }
   .langs ul + h3 { border-block-start: 1px solid var(--line); }
   .count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
   li {
     display: flex; align-items: center; gap: 10px; min-inline-size: 0; min-block-size: 44px; padding: 8px var(--cell-x);
-    border-block-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.3;
+    border-block-start: 1px solid var(--line); border-inline-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.3;
   }
-  li:not(:nth-child(3n + 1)) { border-inline-start: 1px solid var(--line); }
   .flag { inline-size: 21px; block-size: 14px; flex: none; border-radius: 2px; }
   .local { margin-inline-start: auto; color: var(--muted); font-size: 0.8125rem; text-align: end; }
-  @media (max-width: 1023px) { .langs { border-inline-start: 0; } }
+  @media (max-width: 1023px) { .langs.span-3 h3, li:nth-child(3n + 1) { border-inline-start: 0; } }
   @media (max-width: 767px) {
     ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    li:not(:nth-child(3n + 1)) { border-inline-start: 0; }
+    li:nth-child(odd) { border-inline-start: 0; }
     li:nth-child(even) { border-inline-start: 1px solid var(--line); }
   }
   @media (max-width: 639px) { .local { display: none; } }

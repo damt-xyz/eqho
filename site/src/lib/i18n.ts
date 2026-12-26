@@ -2,7 +2,7 @@ import en from '../i18n/en.json';
 import { PRIVACY_TRANSLATED } from './features';
 
 /**
- * The 21 active site languages for Eqho v0.9.6 (matching the 21 verified dictation languages),
+ * The 21 languages of the website (Eqho itself dictates in 43, see languages.ts),
  * in menu order: tag, endonym, Open Graph locale.
  */
 export const SITE_LANGS: { tag: string; name: string; og: string }[] = [
@@ -15,7 +15,7 @@ export const SITE_LANGS: { tag: string; name: string; og: string }[] = [
 ].map(([tag, name, og]) => ({ tag, name, og }));
 
 /**
- * Archived site UI locales paused in v0.9.6 alongside their dictation languages.
+ * Website languages paused since v0.9.6.
  * Their translation JSON files are preserved in `src/i18n/_archived/<tag>.json`.
  * To recall a locale, move its JSON back to `src/i18n/` and move its tuple into `SITE_LANGS`.
  */
