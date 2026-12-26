@@ -1573,10 +1573,10 @@ fn hovering_a_tab_leaves_the_others_untouched() {
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
 }
 
-/// For buyers the "ready" dot is glass that melts into the infinity sign. It must not touch the
+/// For buyers the "ready" dot is alive and melts into the infinity sign. It must not touch the
 /// tabs beside it, and it must not draw anything while nobody can see it.
 #[test]
-fn the_dot_of_eqho_unlimited_is_glass_and_rests_when_nobody_looks() {
+fn the_dot_of_eqho_unlimited_is_alive_and_rests_when_nobody_looks() {
     let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
     let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
     slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
@@ -1637,7 +1637,7 @@ fn the_dot_of_eqho_unlimited_is_glass_and_rests_when_nobody_looks() {
     wait(40);
     wait(120);
     assert!(calls.get() > 0, "the window asks for the first picture by itself");
-    assert_ne!(picture(940, true), plain, "the dot is glass");
+    assert_ne!(picture(940, true), plain, "the dot is alive");
 
     // Behind other windows, behind Settings, and while Eqho works, nothing is drawn.
     let rests = |why: &str| {

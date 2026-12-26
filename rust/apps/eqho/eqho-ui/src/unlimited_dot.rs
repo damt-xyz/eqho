@@ -1,9 +1,9 @@
-//! The "ready" dot of someone who has Eqho Unlimited: a small ball of blue glass that melts into
-//! the infinity sign from time to time. Everyone else has the plain dot of `components.slint`.
+//! The "ready" dot of someone who has Eqho Unlimited: a small ball of flowing blues that melts
+//! into the infinity sign from time to time. Everyone else has the plain dot of `components.slint`.
 
 use std::time::{Duration, Instant};
 
-use eqho_core::signfx::render_unlimited_dot;
+use eqho_core::signfx::render_unlimited_sign;
 use slint::{Rgba8Pixel, SharedPixelBuffer};
 
 /// One unit of `signfx` in the top bar at 100%. It makes the dot 9 pixels wide, like the plain one,
@@ -12,7 +12,7 @@ const UNIT: f32 = 11.8;
 /// The open sign with room for its glow.
 const WIDTH: f32 = 34.0;
 const HEIGHT: f32 = 22.0;
-/// How strong the light in the glass is.
+/// How bright it is. This is the calm value.
 const LEVEL: f32 = 0.3;
 
 const FIRST_PAUSE_S: f32 = 0.9;
@@ -154,7 +154,7 @@ impl UnlimitedDot {
         let open = open.max(1e-4);
         let light = if look.dark { 0.0 } else { 1.0 };
         let pixels =
-            render_unlimited_dot(width, height, UNIT * scale, self.clock_s, open, LEVEL, light);
+            render_unlimited_sign(width, height, UNIT * scale, self.clock_s, open, LEVEL, light);
         SharedPixelBuffer::clone_from_slice(&pixels, width, height)
     }
 }

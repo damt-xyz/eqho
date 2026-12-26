@@ -726,7 +726,7 @@ export component EqhoWordmark inherits Rectangle {
     }
 }
 
-// A picture of the blue glass of Eqho Unlimited, drawn by `unlimited_dot.rs` in exact pixels.
+// A picture of the dot or the sign of Eqho Unlimited, drawn by `unlimited_dot.rs` in exact pixels.
 // The dot in it, or the left end of the sign it melts into, is in the middle of a square of `size`.
 component UnlimitedPicture inherits Rectangle {
     in property <image> picture;
@@ -761,7 +761,7 @@ component HeaderStatusDot inherits Rectangle {
     property <bool> is-working: root.effective-kind == "working";
     property <bool> is-setup: root.effective-kind == "setup";
     property <bool> is-problem: root.effective-kind == "problem";
-    property <bool> is-glass: root.unlimited
+    property <bool> is-alive: root.unlimited
         && root.effective-kind == "ready"
         && root.unlimited-picture.width > 0;
     property <string> hover-tip: root.status.detail != ""
@@ -791,8 +791,8 @@ component HeaderStatusDot inherits Rectangle {
     width: 18px * Theme.scale;
     height: 18px * Theme.scale;
     border-radius: 9px * Theme.scale;
-    // The glass is too wide for a round background when it is open.
-    background: !root.is-glass && (dot-touch.has-hover || root.popup-open) ? Theme.surface-hover : transparent;
+    // The sign is too wide for a round background when it is open.
+    background: !root.is-alive && (dot-touch.has-hover || root.popup-open) ? Theme.surface-hover : transparent;
 
     accessible-role: button;
     accessible-label: (root.status.spoken-label != "" ? root.status.spoken-label : "Eqho status: ready")
@@ -822,11 +822,11 @@ component HeaderStatusDot inherits Rectangle {
     }
 
     // Solid dot for Ready, Listening, or Problem
-    if root.is-glass : UnlimitedPicture {
+    if root.is-alive : UnlimitedPicture {
         size: root.width;
         picture: root.unlimited-picture;
     }
-    if !root.is-working && !root.is-setup && !root.is-glass : Rectangle {
+    if !root.is-working && !root.is-setup && !root.is-alive : Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         width: 9px * Theme.scale;

@@ -1,4 +1,4 @@
-//! Keeps the glass dot of Eqho Unlimited moving. `eqho_ui::unlimited_dot` knows how it looks, and
+//! Keeps the dot of Eqho Unlimited moving. `eqho_ui::unlimited_dot` knows how it looks, and
 //! the window asks for the next picture only while someone can see it.
 
 use std::cell::{Cell, RefCell};
