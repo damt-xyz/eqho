@@ -16,6 +16,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
@@ -25,9 +26,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.repeatOnLifecycle
 import java.nio.ByteBuffer
-import kotlin.math.PI
 import kotlin.math.roundToInt
-import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -45,7 +44,7 @@ private val PICTURE_WIDTH = 32.dp
 private val PICTURE_HEIGHT = 20.dp
 
 private const val FIRST_PAUSE_S = 0.9f
-private const val PAUSE_S = 25f
+private const val PAUSE_S = 15f
 
 /** Room for the dot and its glow. */
 private val DOT_PICTURE = 18.dp
@@ -53,39 +52,34 @@ private val DOT_PICTURE = 18.dp
 /** The light in the open sign needs 20 pictures a second. */
 private const val SIGN_PAUSE_MS = 45L
 
-/** The colours in the resting dot change slowly, 10 pictures a second are enough. */
-private const val REST_PAUSE_MS = 85L
+/** The colours in the resting dot move less than half a pixel in this time. More pictures only use the battery. */
+private const val REST_PAUSE_MS = 65L
 
-/** One round of the dot, in seconds: it opens into the infinity sign, stays for a moment and closes again. */
+/** One round of the dot, in seconds: it melts into the infinity sign, which stays for a moment and melts back. */
 internal object UnlimitedDotMotion {
-    const val OPEN_S = 0.6f
-    const val STAY_S = 1.7f
-    private const val CLOSE_S = 0.45f
-    const val TOTAL_S = OPEN_S + STAY_S + CLOSE_S
+    const val MELT_S = 1f
+    const val STAY_S = 1.8f
+    const val TOTAL_S = MELT_S + STAY_S + MELT_S
 
-    /** 0 = dot, 1 = infinity sign. Swings a little over 1 after opening. */
-    fun morph(t: Float): Float {
-        val open = smooth(share(t, 0f, OPEN_S)) - smooth(share(t, OPEN_S + STAY_S, TOTAL_S))
-        return open + 0.05f * sin(PI.toFloat() * share(t, OPEN_S, OPEN_S + 0.4f))
+    /** The `open` of `render_unlimited_dot`: 0 = the dot, 1 = the infinity sign. */
+    fun open(t: Float): Float {
+        val x = (minOf(t, TOTAL_S - t) / MELT_S).coerceIn(0f, 1f)
+        return x * x * (3f - 2f * x)
     }
 
-    /** Half the width of the shape, in the unit of `sign_ffi.rs`. Keeps its side next to the logo in place. */
-    fun reach(morph: Float): Float = 0.38f + (OPEN_REACH - 0.38f) * morph
+    /** Half the width of the shape in the picture, in the unit of `sign_ffi.rs`. Its side next to the logo stays in place. */
+    fun reach(open: Float): Float = if (open == 0f) 0.38f else OPEN_REACH
 
     /** The same for the open sign. */
     const val OPEN_REACH = 1.01f
-
-    private fun share(t: Float, from: Float, to: Float): Float = ((t - from) / (to - from)).coerceIn(0f, 1f)
-
-    private fun smooth(x: Float): Float = x * x * (3f - 2f * x)
 }
 
-private class DotPicture(val image: ImageBitmap, val morph: Float)
+private class DotPicture(val image: ImageBitmap, val open: Float)
 
 /**
  * The "ready" dot of someone who has Eqho Unlimited: a small ball of the same glass as the infinity sign
- * on the unlock screen. Random colours melt into each other in it, never the same twice, and from time to
- * time it opens into that sign.
+ * on the unlock screen. Random blues melt into each other in it, and from time to time it melts into
+ * that sign.
  *
  * With [staysOpen] it is the sign all the time. Without [motionAllowed] it is one still picture of it.
  */
@@ -111,14 +105,15 @@ internal fun UnlimitedDot(motionAllowed: Boolean, staysOpen: Boolean = false) {
             var last = 0L
             while (true) {
                 val isDot = !staysOpen && untilSign > 0f
-                val rests = staysOpen || isDot
+                // Only the melting needs every picture.
+                val rests = staysOpen || isDot || UnlimitedDotMotion.open(time) == 1f
                 if (rests && last != 0L) delay(if (isDot) REST_PAUSE_MS else SIGN_PAUSE_MS)
                 val now = withFrameNanos { it }
                 if (!rests && !OverlaySnapMath.shouldRenderPillFrame(last, now)) continue
                 val passed = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
                 last = now
                 clock.seconds += passed
-                if (rests) {
+                if (staysOpen || isDot) {
                     untilSign -= passed
                 } else {
                     time += passed
@@ -129,7 +124,7 @@ internal fun UnlimitedDot(motionAllowed: Boolean, staysOpen: Boolean = false) {
                 }
                 picture = when {
                     staysOpen -> painter.draw(clock.seconds, 1f, isDark)
-                    else -> painter.draw(clock.seconds, UnlimitedDotMotion.morph(time), isDark)
+                    else -> painter.draw(clock.seconds, UnlimitedDotMotion.open(time), isDark)
                 }
             }
         }
@@ -142,13 +137,16 @@ internal fun UnlimitedDot(motionAllowed: Boolean, staysOpen: Boolean = false) {
     ) {
         val shown = picture
         val radius = StatusPopupLayoutSpec.statusDotSize.toPx() / 2
-        val reach = shown?.let { UnlimitedDotMotion.reach(it.morph) * size.width / 2 / UnlimitedDotMotion.OPEN_REACH } ?: radius
+        val reach = shown?.let { UnlimitedDotMotion.reach(it.open) * size.width / 2 / UnlimitedDotMotion.OPEN_REACH } ?: radius
         val center = Offset(if (layoutDirection == LayoutDirection.Rtl) size.width - reach else reach, size.height / 2)
         if (shown == null) {
             // Until the first picture is there it is the dot everyone has.
             drawCircle(colors.accentLine, radius, center)
         } else {
-            drawImage(shown.image, center - Offset(shown.image.width / 2f, shown.image.height / 2f))
+            // Next to a logo on the right, the dot opens to the left.
+            scale(scaleX = if (layoutDirection == LayoutDirection.Rtl) -1f else 1f, scaleY = 1f, pivot = center) {
+                drawImage(shown.image, center - Offset(shown.image.width / 2f, shown.image.height / 2f))
+            }
         }
     }
 }
@@ -160,21 +158,21 @@ private class DotPainter(density: Density) {
     /** The dot is on screen as long as the app is, so it gets a smaller picture. */
     private val dot = with(density) { Pictures(DOT_PICTURE.toPx().roundToInt(), DOT_PICTURE.toPx().roundToInt()) }
 
-    suspend fun draw(clock: Float, morph: Float, isDark: Boolean): DotPicture? = withContext(Dispatchers.Default) {
-        val target = (if (morph == 0f) dot else sign).next()
+    suspend fun draw(clock: Float, open: Float, isDark: Boolean): DotPicture? = withContext(Dispatchers.Default) {
+        val target = (if (open == 0f) dot else sign).next()
         val drawn = runCatching {
             renderUnlimitedDot(
                 width = target.width.toUInt(),
                 height = target.height.toUInt(),
                 unit = unit,
                 timeS = clock,
-                morph = morph,
+                open = open,
                 level = UnlockMotion.energy(0f),
                 light = if (isDark) 0f else 1f
             )
         }.getOrNull()?.takeIf { it.size == target.byteCount } ?: return@withContext null
         target.copyPixelsFromBuffer(ByteBuffer.wrap(drawn))
-        DotPicture(target.asImageBitmap(), morph)
+        DotPicture(target.asImageBitmap(), open)
     }
 
     /** Three in turn, because the screen may still read the last two. */
