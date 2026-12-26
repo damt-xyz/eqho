@@ -2,7 +2,7 @@
 import PageHead from './PageHead.astro';
 import Points from './Points.astro';
 import SideHead from './SideHead.astro';
-import { DOWNLOAD_PAGE } from '../lib/site';
+import { DOWNLOAD_PAGE, STORE_URL } from '../lib/site';
 import { t } from '../lib/i18n';
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -29,8 +29,8 @@ const plans = ['gh', 'free', 'full', 'biz'].map((id) => ({
         </div>
         <ul>{p.lines.map((l) => <li>{l}</li>)}</ul>
         <div class:list={['act', { none: p.id === 'full' }]}>
-          {p.id === 'free' && <p class="muted">{t(lang, 'pricing.free.soon')}</p>}
-          {p.id === 'gh' && <a class="btn btn-fill" href={DOWNLOAD_PAGE}>{t(lang, 'pricing.gh.link')}</a>}
+          {p.id === 'free' && <a class="btn btn-line" href={STORE_URL}>{t(lang, 'pricing.free.link')}</a>}
+          {p.id === 'gh' && <a class="btn btn-line" href={DOWNLOAD_PAGE}>{t(lang, 'pricing.gh.link')}</a>}
           {p.id === 'biz' && <a class="btn btn-line" href="/business/" hreflang={lang === 'en' ? undefined : 'en'}>{t(lang, 'pricing.biz.link')}</a>}
         </div>
       </div>
@@ -56,7 +56,6 @@ const plans = ['gh', 'free', 'full', 'biz'].map((id) => ({
   li { padding: 12px var(--cell-x); border-block-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.45; }
   .act { padding: 20px var(--cell-x) var(--cell-y); border-block-start: 1px solid var(--line); }
   .act :global(.btn) { inline-size: 100%; }
-  .act .muted { font-size: 0.9375rem; line-height: 44px; }
   @media (max-width: 1023px) { .plan:nth-child(3) { border-inline-start: 0; } .band > .plans.frame-row > .plan:nth-child(2) { border-block-start: 0; } }
   @media (max-width: 639px) { .act.none { display: none; } .plan + .plan { border-inline-start: 0; } .band > .plans.frame-row > .plan:nth-child(2) { border-block-start: 1px solid var(--line); } }
 </style>

@@ -2,7 +2,7 @@
 // Every version in one place (English only for now). The files are the ones in src/lib/site.ts.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHead from '../components/PageHead.astro';
-import { ANDROID_GROUP, ANDROID_TEST, FILES, RELEASES_URL, REPO_URL, SUPPORT_EMAIL, VERSION, VERSION_DATE } from '../lib/site';
+import { ANDROID_GROUP, ANDROID_TEST, FILES, RELEASES_URL, REPO_URL, SUPPORT_EMAIL, STORE_URL, VERSION } from '../lib/site';
 
 const systems = [
   { name: 'Windows', needs: 'Windows 10 or 11, 64-bit', button: 'Download for Windows', href: FILES.windows, size: '14 MB',
@@ -19,13 +19,13 @@ const join = [
   { title: 'Install Eqho', body: 'The test page takes you to Google Play. Please keep Eqho for at least 14 days and tell us what it got wrong.' },
 ];
 const good = [
-  { title: 'A warning at the first start', body: 'These files are not signed yet, so your computer may warn you once. On Windows, click More info and then Run anyway. On a Mac, open System Settings, go to Privacy & Security and choose Open Anyway.' },
-  { title: 'Version 1.0 is coming soon', body: `Version ${VERSION} types what you say in any app, without the internet. The voice notes, the small language models and the new look come with version 1.0.` },
+  { title: 'A warning at the first start', body: 'The files from this page are not signed, so your computer may warn you once. On Windows, click More info and then Run anyway. On a Mac, open System Settings, go to Privacy & Security and choose Open Anyway.' },
+  { title: 'Your language', body: 'At the first start Eqho asks for your language and downloads it once. After that it types without the internet.' },
   { title: 'Updates', body: 'Eqho from this page does not update itself. When there is a new version, install it over the old one. Your settings and your texts stay.' },
 ];
 ---
-<BaseLayout lang="en" page="download" title="Download Eqho for Windows, macOS and Linux" description={`Download Eqho ${VERSION}, offline dictation for Windows, macOS and Linux, or join the beta for Android. All files in one place.`}>
-  <PageHead title="Download Eqho">Version {VERSION}, from {VERSION_DATE}. Pick your computer and start talking.</PageHead>
+<BaseLayout lang="en" page="download" title="Download Eqho for Windows, macOS and Linux" description="Download Eqho, offline dictation for Windows, macOS and Linux, or join the beta for Android. All files in one place.">
+  <PageHead title="Download Eqho">Pick your computer and start talking.</PageHead>
 
   <section class="band" id="files">
     <div class="frame-row files">
@@ -42,7 +42,7 @@ const good = [
         <h2>App stores</h2>
         <p class="muted">Updates come by themselves</p>
         <ul class="stores">
-          <li><span>Microsoft Store</span><span class="size">Coming soon</span></li>
+          <li><span>Microsoft Store</span><a href={STORE_URL}>Open</a></li>
           <li><span>Google Play, for Android</span><a href="#android">Beta</a></li>
         </ul>
       </div>

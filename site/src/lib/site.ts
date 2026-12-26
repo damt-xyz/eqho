@@ -1,10 +1,11 @@
-// Single source for every outbound link and the version on the site.
+// Single source for every outbound link and the release the downloads come from.
 export const REPO_URL = 'https://github.com/damt-xyz/eqho';
 export const RELEASES_URL = `${REPO_URL}/releases`;
 export const LEGACY_URL = `${REPO_URL}/releases/tag/v0.8.10`;
 export const SUPPORT_EMAIL = 'support@damt.xyz';
+// The release behind the download links. The pages do not name it.
 export const VERSION = '0.9.5';
-export const VERSION_DATE = 'December 1, 2026';
+export const STORE_URL = 'https://apps.microsoft.com/detail/9P9X5P0G0F3W';
 export const DOWNLOAD_PAGE = '/download/';
 // The Android app is in a closed test on Google Play. People join the group first, then the test.
 export const ANDROID_BETA = `${DOWNLOAD_PAGE}#android`;

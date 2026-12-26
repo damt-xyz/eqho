@@ -1,11 +1,11 @@
 import type { APIRoute } from 'astro';
-import { RELEASES_URL, REPO_URL, VERSION } from '../lib/site';
+import { RELEASES_URL, REPO_URL, STORE_URL } from '../lib/site';
 import { ACTIVE_LANGUAGE_COUNT, ONE_MODEL_LANGUAGES, TWO_MODEL_LANGUAGES } from '../lib/languages';
 
 // Generated so the Store link and active language counts stay in sync with src/lib/.
 const body = `# Eqho
 
-> Offline dictation for Windows: press Alt + Q in any app, talk, and your words appear at the cursor. Speech recognition runs locally on your graphics card or processor, in ${ACTIVE_LANGUAGE_COUNT} languages. No account and no subscription. This describes version 1.0, which is coming soon. The public version is ${VERSION}.
+> Offline dictation for Windows: press Alt + Q in any app, talk, and your words appear at the cursor. Speech recognition runs locally on your graphics card or processor, in ${ACTIVE_LANGUAGE_COUNT} languages. No account and no subscription.
 
 - Site: https://eqho.damt.xyz/
 - Features: https://eqho.damt.xyz/features/
@@ -16,7 +16,7 @@ const body = `# Eqho
 - Privacy: https://eqho.damt.xyz/privacy/
 - Download (Windows, Linux, macOS): https://eqho.damt.xyz/download/
 - Eqho for Android: in a closed beta on Google Play, how to join: https://eqho.damt.xyz/download/#android
-- Price: the versions on the download page have no limit. The Microsoft Store version comes with 1.0: 60 minutes every 7 days (dictation, voice notes and audio files), unlimited use is a one-time unlock ($9.99). No subscription, no ads.
+- Price: the versions on the download page have no limit. The Microsoft Store version (${STORE_URL}) has 60 minutes every 7 days (dictation, voice notes and audio files), unlimited use is a one-time unlock ($9.99). No subscription, no ads.
 - Source code: ${REPO_URL} (AGPL-3.0)
 - All releases: ${RELEASES_URL}
 - Support: support@damt.xyz
@@ -26,11 +26,11 @@ const body = `# Eqho
   who decides what is released. At runtime Eqho calls no cloud AI:
   speech recognition runs locally with whisper.cpp, sherpa-onnx and TinyASR.
 
-## Tech Stack (v${VERSION})
+## Tech Stack
 * Language & UI: Rust 1.95 + Slint 1.19 (\`renderer-software\`) + native Win32 per-pixel alpha overlay (\`Eqho.exe\`, static CRT, ~3.4 MB idle RAM, ~38 ms startup)
 * Engines, all in a separate child process (\`--model-host\`): \`whisper.cpp 1.9.6\` (OpenAI Whisper), \`sherpa-onnx\` (NVIDIA Parakeet and others) and TinyASR (language packs of 32 to 41 MB for the processor)
 * Hardware Acceleration: Cross-vendor Vulkan GPU (NVIDIA, AMD, Intel, no CUDA Toolkit required) plus clean-PC multi-threaded CPU inference (\`GGML_OPENMP=OFF\`, multi-ISA dispatch) and small models for PCs without a graphics card
-* Environments: native Rust ${VERSION} for 64-bit Windows 10/11 (Microsoft Store), Linux x64 (AppImage, .deb, tar.gz) and macOS (Apple silicon and Intel); no 32-bit build.
+* Environments: native Rust for 64-bit Windows 10/11 (Microsoft Store), Linux x64 (AppImage, .deb, tar.gz) and macOS (Apple silicon and Intel); no 32-bit build.
 
 ## Key Features & Differentiators
 * **Universal Dictation:** Types into any focused application (Word, browsers, Slack, IDEs) via private clipboard paste or simulated Unicode typing, with per-app paste rules and focus verification.
