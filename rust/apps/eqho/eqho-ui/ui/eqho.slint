@@ -113,6 +113,7 @@ export component DashboardWindow inherits Window {
     in property <image> unlimited-picture;
     in property <image> unlimited-sign;
     in property <bool> unlimited-dot-at-rest: true;
+    in-out property <bool> unlimited-sign-fits: true;
     // Behind other windows the dot stands still.
     in property <bool> window-in-front: true;
     property <duration> unlimited-pause: 16ms;
@@ -498,6 +499,7 @@ export component DashboardWindow inherits Window {
             header-status: root.header-status;
             unlimited: root.unlimited;
             unlimited-picture: root.unlimited-picture;
+            sign-fits <=> root.unlimited-sign-fits;
             status-popup-open <=> root.status-popup-open;
             tab-selected(t) => { root.tab-selected(t); }
             theme-toggled => { root.theme-toggled(); }

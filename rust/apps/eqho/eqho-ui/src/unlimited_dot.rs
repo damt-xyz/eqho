@@ -44,6 +44,8 @@ pub struct DotLook {
     pub dark: bool,
     /// False when the system asks for less motion. Then the sign stays open and stands still.
     pub moves: bool,
+    /// False when there is no room for the sign. Then it stays a dot.
+    pub opens: bool,
 }
 
 /// What to show, and when to ask again.
@@ -86,11 +88,15 @@ impl UnlimitedDot {
         if !look.moves {
             let changed = self.still != Some(look);
             self.still = Some(look);
-            let sign = (changed || with_sign).then(|| self.draw(1.0, look));
-            return DotFrame { dot: sign.clone(), sign, at_rest: true, pause: STILL_PAUSE };
+            return DotFrame {
+                dot: changed.then(|| self.draw(if look.opens { 1.0 } else { 0.0 }, look)),
+                sign: with_sign.then(|| self.draw(1.0, look)),
+                at_rest: true,
+                pause: STILL_PAUSE,
+            };
         }
         self.still = None;
-        let open = self.step(now);
+        let open = self.step(now, look.opens);
         DotFrame {
             dot: Some(self.draw(open, look)),
             sign: with_sign.then(|| self.draw(1.0, look)),
@@ -104,7 +110,7 @@ impl UnlimitedDot {
     }
 
     /// Moves on to `now`. 0 is the dot, 1 the open sign.
-    fn step(&mut self, now: Instant) -> f32 {
+    fn step(&mut self, now: Instant, opens: bool) -> f32 {
         let gone = self.last.map_or(0.0, |last| now.saturating_duration_since(last).as_secs_f32());
         self.last = Some(now);
         if gone > AWAY_S {
@@ -118,6 +124,11 @@ impl UnlimitedDot {
         // One late picture must not make the shape jump.
         let passed = gone.min(0.1);
         self.clock_s += passed;
+        if !opens {
+            self.round_s = None;
+            self.until_sign_s = FIRST_PAUSE_S;
+            return 0.0;
+        }
         match self.round_s.map(|round| round + passed) {
             Some(round) if round < ROUND_S => self.round_s = Some(round),
             Some(_) => {
@@ -159,7 +170,7 @@ fn opening(round: f32) -> f32 {
 mod tests {
     use super::*;
 
-    const LOOK: DotLook = DotLook { scale: 1.0, dark: true, moves: true };
+    const LOOK: DotLook = DotLook { scale: 1.0, dark: true, moves: true, opens: true };
 
     /// First and last column with something else than glow in it.
     fn sides(picture: &DotPicture) -> (usize, usize) {
@@ -242,6 +253,23 @@ mod tests {
         assert!(dot.frame(now + STILL_PAUSE, look, false).dot.is_none(), "nothing changed");
         let light = DotLook { dark: false, ..look };
         assert!(dot.frame(now + STILL_PAUSE * 2, light, false).dot.is_some());
+    }
+
+    #[test]
+    fn without_room_it_stays_a_dot() {
+        let start = Instant::now();
+        for moves in [true, false] {
+            let mut dot = UnlimitedDot::new(7);
+            let look = DotLook { opens: false, moves, ..LOOK };
+            for i in 0..60 {
+                let frame = dot.frame(start + Duration::from_millis(i * 65), look, false);
+                assert!(frame.at_rest);
+                if let Some(picture) = frame.dot {
+                    let (left, right) = sides(&picture);
+                    assert!(right - left < 11, "it opened");
+                }
+            }
+        }
     }
 
     #[test]

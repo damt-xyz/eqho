@@ -33,6 +33,7 @@ pub fn start(dash: &DashboardWindow, platform: Arc<dyn PlatformServices>) {
             scale: theme.get_scale() * dash.window().scale_factor(),
             dark: theme.get_dark(),
             moves: !still.load(Ordering::Relaxed),
+            opens: dash.get_unlimited_sign_fits(),
         };
         let frame = dot.borrow_mut().frame(now, look, with_sign);
         if let Some(picture) = frame.dot {

@@ -791,7 +791,8 @@ component HeaderStatusDot inherits Rectangle {
     width: 18px * Theme.scale;
     height: 18px * Theme.scale;
     border-radius: 9px * Theme.scale;
-    background: dot-touch.has-hover || root.popup-open ? Theme.surface-hover : transparent;
+    // The glass is too wide for a round background when it is open.
+    background: !root.is-glass && (dot-touch.has-hover || root.popup-open) ? Theme.surface-hover : transparent;
 
     accessible-role: button;
     accessible-label: (root.status.spoken-label != "" ? root.status.spoken-label : "Eqho status: ready")
@@ -1046,6 +1047,12 @@ export component TopBar inherits Rectangle {
     in property <HeaderStatusState> header-status;
     in property <bool> unlimited: false;
     in property <image> unlimited-picture;
+    // False when the tabs are too close for the open sign, in a small window with large text.
+    in-out property <bool> sign-fits: true;
+    // Logo 62, gap 2, half the room of the dot 9, and from there to the right end of the glow 24.
+    property <bool> has-room: tabs-column.x - logo-row.x >= 97px * Theme.scale;
+    changed has-room => { root.sign-fits = root.has-room; }
+    init => { root.sign-fits = root.has-room; }
     in-out property <bool> status-popup-open: false;
     callback tab-selected(string);
     callback theme-toggled();
@@ -1061,7 +1068,7 @@ export component TopBar inherits Rectangle {
         alignment: space-between;
 
         // Left: crisp pure-vector horizontal wordmark + snug hover/click status dot
-        HorizontalLayout {
+        logo-row := HorizontalLayout {
             spacing: 2px * Theme.scale;
             alignment: start;
             min-width: 82px * Theme.scale;
@@ -1092,7 +1099,7 @@ export component TopBar inherits Rectangle {
 
         // Center: compact floating capsule pill with content-fitted tab widths, so short tabs
         // ("Audio") never bloat and zoomed UIs (150%) never turn into squares.
-        VerticalLayout {
+        tabs-column := VerticalLayout {
             alignment: center;
             nav-bar := Rectangle {
                 property <bool> compact: root.width < 760px * Math.max(1.0, Theme.scale * 0.85);

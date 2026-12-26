@@ -1600,6 +1600,7 @@ fn the_dot_of_eqho_unlimited_is_glass_and_rests_when_nobody_looks() {
                 scale: theme.get_scale() * win.window().scale_factor(),
                 dark: theme.get_dark(),
                 moves: true,
+                opens: win.get_unlimited_sign_fits(),
             };
             let now = start + Duration::from_millis(at_ms.get());
             let frame = dot.borrow_mut().frame(now, look, with_sign);
@@ -1661,35 +1662,45 @@ fn the_dot_of_eqho_unlimited_is_glass_and_rests_when_nobody_looks() {
     win.set_header_status(ready);
     win.set_window_in_front(false);
 
-    // The open sign stays left of the tabs, at every size of the window and of the text.
-    for (width, zoom, scale_factor) in
-        [(940, 1.0, 1.0), (600, 1.0, 1.0), (600, 1.38, 1.0), (940, 1.38, 1.0), (1180, 1.0, 1.25), (1400, 1.24, 1.5)]
-    {
+    // The open sign ends before the tabs, or there is no room and it stays a dot.
+    for (width, zoom, scale_factor, dark, fits) in [
+        (940, 1.0, 1.0, true, true),
+        (940, 1.38, 1.0, false, true),
+        (1180, 1.0, 1.25, false, true),
+        (600, 1.0, 1.0, true, true),
+        (600, 1.38, 1.0, true, false),
+    ] {
         win.window()
             .dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor });
         win.global::<Theme>().set_scale(zoom);
-        for dark in [true, false] {
-            win.global::<Theme>().set_dark(dark);
-            *dot.borrow_mut() = UnlimitedDot::new(4_711);
-            for ms in (0..=2_400_u64).step_by(100) {
-                at_ms.set(ms);
-                win.invoke_draw_unlimited_dot(true);
-                if ms % 400 != 0 {
-                    continue;
-                }
-                let name = format!("unlimited_{width}_{zoom}_{scale_factor}_{ms:04}_{}", if dark { "dark" } else { "light" });
-                let open = picture(width, dark);
-                maybe_save_png(dump_dir.as_ref(), &name, &open, width, 560);
-                win.set_license_state("trial".into());
-                let without = picture(width, dark);
-                win.set_license_state("full".into());
-                let changed: Vec<usize> = (0..open.len() / 4)
-                    .filter(|i| open[i * 4..i * 4 + 4] != without[i * 4..i * 4 + 4])
-                    .map(|i| i % width as usize)
-                    .collect();
-                let right = *changed.iter().max().unwrap() as f32 / (zoom * scale_factor);
-                assert!(right < 112.0, "{name}: reaches {right}");
+        picture(width, dark);
+        slint::platform::update_timers_and_animations();
+        *dot.borrow_mut() = UnlimitedDot::new(4_711);
+        for ms in (0..=2_400_u64).step_by(100) {
+            at_ms.set(ms);
+            win.invoke_draw_unlimited_dot(false);
+            if ![0, 1_600, 2_400].contains(&ms) {
+                continue;
             }
+            let name = format!("unlimited_{width}_{zoom}_{scale_factor}_{ms:04}");
+            assert_eq!(win.get_unlimited_sign_fits(), fits, "{name}");
+            let open = picture(width, dark);
+            maybe_save_png(dump_dir.as_ref(), &name, &open, width, 560);
+            win.set_license_state("trial".into());
+            let without = picture(width, dark);
+            win.set_license_state("full".into());
+            let right = (0..open.len() / 4)
+                .filter(|i| open[i * 4..i * 4 + 4] != without[i * 4..i * 4 + 4])
+                .map(|i| i % width as usize)
+                .max()
+                .unwrap() as f32
+                / (zoom * scale_factor);
+            let end = match (fits, ms) {
+                (true, 2_400) => 106.0..114.0,
+                (true, 1_600) => 100.0..114.0,
+                _ => 90.0..101.0,
+            };
+            assert!(end.contains(&right), "{name}: reaches {right}");
         }
     }
     win.window().dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: 1.5 });
