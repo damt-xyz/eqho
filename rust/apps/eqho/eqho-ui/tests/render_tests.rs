@@ -1164,6 +1164,13 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
                 maybe_save_png(dump_dir.as_ref(), &format!("store3_{tab}_{theme}"), &picture, 2640, 1650);
             }
         }
+        win.set_history_query("friday".into());
+        let found = eqho_ui::filter_history_entries(&store_rows, "friday", 0, 1_797_940_000.0);
+        assert_eq!(found.len(), 1);
+        win.set_history_rows(ModelRc::new(VecModel::from(build_history_rows(&found))));
+        let picture = render_dashboard_rgba(&window_adapter, &win, 2640, 1650, false);
+        maybe_save_png(dump_dir.as_ref(), "store3_search_light", &picture, 2640, 1650);
+        win.set_history_query("".into());
 
         window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
             scale_factor: 1.0,
