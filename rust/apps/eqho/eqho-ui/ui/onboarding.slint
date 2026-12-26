@@ -116,13 +116,6 @@ component HelpText inherits Text {
     wrap: word-wrap;
 }
 
-component ChoiceTitle inherits Text {
-    font-size: Theme.font-size-base;
-    font-weight: 600;
-    color: Theme.text;
-    wrap: word-wrap;
-}
-
 component DownloadLine inherits VerticalLayout {
     in property <string> label;
     in property <float> progress;
@@ -157,7 +150,7 @@ component DownloadedLine inherits HorizontalLayout {
     VerticalLayout {
         horizontal-stretch: 0;
         alignment: center;
-        PhIcon { glyph: Icons.check-circle; size: 15px; icon-color: Theme.success; }
+        PhIcon { glyph: Icons.check-circle; size: 15px; icon-color: Theme.accent-text; }
     }
     Text {
         horizontal-stretch: 1;
@@ -234,7 +227,7 @@ component MicStage inherits MockWindow {
             if root.heard && !root.problem : VerticalLayout {
                 horizontal-stretch: 0;
                 alignment: center;
-                PhIcon { glyph: Icons.check-circle; size: 18px; icon-color: Theme.success; }
+                PhIcon { glyph: Icons.check-circle; size: 18px; icon-color: Theme.accent-text; }
             }
         }
 
@@ -268,7 +261,6 @@ struct Fact { glyph: string, text: string }
 component FactCard inherits Rectangle {
     in property <string> title;
     in property <string> glyph;
-    in property <color> glyph-color: Theme.text;
     in property <[Fact]> facts;
 
     vertical-stretch: 1;
@@ -290,7 +282,7 @@ component FactCard inherits Rectangle {
                 VerticalLayout {
                     horizontal-stretch: 0;
                     alignment: center;
-                    PhIcon { glyph: root.glyph; size: 15px; icon-color: root.glyph-color; }
+                    PhIcon { glyph: root.glyph; size: 15px; icon-color: Theme.text; }
                 }
                 Text {
                     horizontal-stretch: 1;
@@ -443,7 +435,7 @@ export component OnboardingView inherits Rectangle {
     property <bool> needs-download: root.step == 2 && !root.has-model && !root.model-downloading;
     property <string> primary-label: root.step == 0 ? "Get started"
         : root.needs-download ? "Download and continue"
-        : root.step == 4 ? "Share daily stats"
+        : root.step == 4 ? "Yes, share"
         : root.step == root.page-count - 1 ? "Start using Eqho"
         : "Continue";
     property <string> page-title: root.step == 0 ? "Talk instead of typing"
@@ -486,10 +478,18 @@ export component OnboardingView inherits Rectangle {
         root.demo-scene = index;
     }
 
+    // One answer for the daily stats and the crash reports. In Settings they are two choices.
     function finish(share: bool) {
-        if (root.telemetry-available && root.step == 4 && root.analytics-enabled != share) {
-            root.analytics-enabled = share;
-            root.analytics-enabled-toggled(share);
+        if (root.telemetry-available && root.step == 4) {
+            if (root.analytics-enabled != share) {
+                root.analytics-enabled = share;
+                root.analytics-enabled-toggled(share);
+            }
+            // "No thanks" goes back to asking after a crash. "Never" from Settings stays.
+            if (share ? root.crash-reports-index != 1 : root.crash-reports-index == 1) {
+                root.crash-reports-index = share ? 1 : 0;
+                root.crash-reports-changed(root.crash-reports-index);
+            }
         }
         root.finish-clicked();
     }
@@ -673,9 +673,8 @@ export component OnboardingView inherits Rectangle {
                     if root.step == 4 : VerticalLayout {
                         vertical-stretch: 0;
                         spacing: Theme.space-12;
-                        ChoiceTitle { text: "Daily stats"; }
                         HelpText {
-                            text: "One summary a day under a random ID, stored in the EU by PostHog, without a profile or IP address.";
+                            text: "Sent under a random ID and stored in the EU by PostHog, without a profile. You can change this any time in Settings.";
                         }
                         HorizontalLayout {
                             alignment: start;
@@ -685,18 +684,6 @@ export component OnboardingView inherits Rectangle {
                                 padding-y: 2px;
                                 clicked => { root.open-url("https://eqho.damt.xyz/privacy/#usage-stats"); }
                             }
-                        }
-                        // Its own choice: saying no to the stats does not decide about crashes.
-                        Rectangle { height: Theme.space-8; }
-                        ChoiceTitle { text: "If Eqho crashes, send a report?"; }
-                        TabList {
-                            items: ["Ask first", "Always", "Never"];
-                            selected <=> root.crash-reports-index;
-                            accessible-name: "Send a report if Eqho crashes";
-                            picked(i) => { root.crash-reports-changed(i); }
-                        }
-                        HelpText {
-                            text: "A report has the error and version numbers, never your voice or text. You can change both any time in Settings.";
                         }
                     }
 
@@ -863,22 +850,24 @@ export component OnboardingView inherits Rectangle {
                         y: (stage.height - self.height) / 2;
                         spacing: Theme.space-16;
                         FactCard {
-                            title: "Shared once a day, if you say yes";
+                            title: "Shared, if you say yes";
                             glyph: Icons.check-circle;
-                            glyph-color: Theme.success;
                             facts: [
+                                { glyph: Icons.desktop, text: "Eqho and system version, system language, PC speed" },
+                                { glyph: Icons.warning-circle, text: "Crash reports, if Eqho closes unexpectedly" },
                                 { glyph: Icons.chart-bar, text: "Daily totals, such as how many dictations" },
                                 { glyph: Icons.translate, text: "Languages, models and settings in use" },
-                                { glyph: Icons.desktop, text: "Eqho and system version, system language, PC speed" },
                             ];
                         }
                         FactCard {
-                            title: "Never sent";
+                            // Not "sent": every connection shows the server an IP address. It is not kept.
+                            title: "Never collected";
                             glyph: Icons.x;
                             facts: [
                                 { glyph: Icons.mic, text: "Your voice or any recording" },
-                                { glyph: Icons.pencil-line, text: "Anything you dictate or transcribe" },
-                                { glyph: Icons.folder, text: "File names, window titles or your clipboard" },
+                                { glyph: Icons.pencil-line, text: "Anything you dictate or transcribe, or your custom words" },
+                                { glyph: Icons.folder, text: "Files, clipboard, window titles or apps you use" },
+                                { glyph: Icons.user, text: "Your name, email, IP address or location" },
                             ];
                         }
                     }
