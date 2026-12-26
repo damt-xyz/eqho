@@ -187,6 +187,7 @@ export component TranscribeTab inherits Rectangle {
     in property <[string]> language-options: ["Auto-detect", "English"];
     in-out property <int> language-index: 1;
     in property <string> language-hint: "";
+    in property <bool> hint-is-calm: false;
     in-out property <bool> transcribing-file: false;
     in-out property <string> transcribe-status: "";
     in property <int> files-waiting: 0;
@@ -344,15 +345,15 @@ export component TranscribeTab inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             PhIcon {
-                                glyph: Icons.warning;
+                                glyph: root.hint-is-calm ? Icons.info : Icons.warning;
                                 size: 13px;
-                                icon-color: Theme.warning;
+                                icon-color: root.hint-is-calm ? Theme.text-muted : Theme.warning;
                             }
                         }
                         Text {
                             text: root.language-hint;
                             font-size: Theme.font-size-xs;
-                            color: Theme.warning;
+                            color: root.hint-is-calm ? Theme.text-muted : Theme.warning;
                             wrap: word-wrap;
                             horizontal-stretch: 1;
                             vertical-alignment: center;
