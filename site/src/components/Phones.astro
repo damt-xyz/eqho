@@ -1,0 +1,27 @@
+---
+// Two real screens of the Android app, as phones that come up from the bottom edge of their cell.
+// Only the files of the active theme load.
+interface Props { alt: string }
+const { alt } = Astro.props;
+const screens = ['phone-dictate', 'phone-voice-note'];
+---
+<div class="phones" role="img" aria-label={alt}>
+  {screens.map((name) => (
+    <div class="phone">
+      <img class="for-dark" src={`/assets/ui/${name}-dark.webp`} alt="" width="576" height="776" loading="lazy" decoding="async" />
+      <img class="for-light" src={`/assets/ui/${name}-light.webp`} alt="" width="576" height="776" loading="lazy" decoding="async" />
+    </div>
+  ))}
+</div>
+
+<style>
+  .phones { display: flex; justify-content: center; gap: clamp(14px, 2.4vw, 32px); align-self: end; }
+  .phone {
+    flex: 0 1 236px; min-inline-size: 0; overflow: hidden;
+    padding: 6px 6px 0; border: 1px solid var(--line); border-block-end: 0;
+    border-radius: 26px 26px 0 0; background: var(--panel); box-shadow: var(--shot-shadow);
+  }
+  .phone + .phone { margin-block-start: 28px; margin-block-end: -28px; }
+  .phone img { inline-size: 100%; border-radius: 20px 20px 0 0; }
+  @media (max-width: 639px) { .phone { border-radius: 18px 18px 0 0; padding: 4px 4px 0; } .phone img { border-radius: 14px 14px 0 0; } }
+</style>
