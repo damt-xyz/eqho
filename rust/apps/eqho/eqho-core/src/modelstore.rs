@@ -841,6 +841,27 @@ pub const MODEL_SIZES_MB: [(&str, u64); 19] = [
     ("reazonspeech-ja", 155),
 ];
 
+/// Whisper models of version 0.9.5 that Eqho does not offer any more: key, file name and size. One that
+/// is still on the PC keeps working until its owner downloads a newer one.
+pub const EARLIER_MODELS: &[(&str, &str, u64)] = &[
+    ("medium", "medium", 1460),
+    ("small", "small", 465),
+    ("distil-small.en", "small.en", 465),
+    ("base", "base", 141),
+    ("base-q5", "base-q5_1", 57),
+    ("tiny", "tiny", 74),
+];
+
+fn earlier_model(model_key: &str) -> Option<&'static (&'static str, &'static str, u64)> {
+    EARLIER_MODELS.iter().find(|m| m.0 == model_key)
+}
+
+/// `true` for a model of an earlier version that is not offered any more, but still on this PC.
+#[must_use]
+pub fn is_earlier_model_cached(model_dir: &Path, model_key: &str) -> bool {
+    earlier_model(model_key).is_some() && is_speech_model_cached(model_dir, model_key)
+}
+
 /// Map any current or legacy/removed speech model key onto a valid key in [`MODELS`].
 #[must_use]
 pub fn normalize_speech_model_key(raw: &str) -> &'static str {
@@ -897,6 +918,7 @@ pub fn whispercpp_name(model_key: &str) -> &'static str {
     model_info(model_key)
         .filter(|m| !m.ggml_name.is_empty())
         .map(|m| m.ggml_name)
+        .or_else(|| earlier_model(model_key).map(|m| m.1))
         .unwrap_or("small-q5_1")
 }
 
@@ -1075,6 +1097,17 @@ mod tests {
         }
         assert_eq!(normalize_speech_model_key("distil-large-v3"), "large-v3-turbo");
         assert_eq!(normalize_speech_model_key("tiny"), "small-q5");
+    }
+
+    #[test]
+    fn earlier_models_have_their_own_files() {
+        let mut names: Vec<_> = MODELS.iter().filter(|m| !m.ggml_name.is_empty()).map(|m| m.ggml_name).collect();
+        for (key, name, _) in EARLIER_MODELS {
+            assert!(model_info(key).is_none(), "{key}");
+            assert_eq!(whispercpp_name(key), *name);
+            assert!(!names.contains(name), "{key} would share the file of another model");
+            names.push(name);
+        }
     }
 
     /// The catalog has the packs for Eqho's languages, each with the list's own files and size.
