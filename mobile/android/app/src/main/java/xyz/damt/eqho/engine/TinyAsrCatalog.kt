@@ -174,6 +174,17 @@ object TinyAsrCatalog {
     }
 
     /**
+     * [modelKey], or the pack that knows [language] when [modelKey] is a pack that does not. Right after
+     * a language was changed or its pack arrived, the active model can still be the old one, and a pack
+     * hears nothing or nonsense in a language it was not made for.
+     */
+    fun keyForLanguage(modelKey: String, language: String): String {
+        val pack = packForKey(modelKey) ?: return modelKey
+        val code = language.trim().lowercase()
+        return if (code in pack.languages) modelKey else packForLanguage(code)?.key ?: modelKey
+    }
+
+    /**
      * The model for recordings when none was chosen for them. They come in any language, which European
      * Turbo recognises by itself and a pack does not, so it goes before a pack when it is on the phone.
      */

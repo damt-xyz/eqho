@@ -118,11 +118,13 @@ internal object StatusPopupLayoutSpec {
 /**
  * Shared main header: wordmark + status dot on the left, theme + settings circle buttons on the
  * right. The dot alone tells the state (tap it for the words); there is no line underneath.
+ * With [unlimited] the "ready" dot shows that Eqho Unlimited is bought ([UnlimitedDot]).
  */
 @Composable
 fun EqhoHeader(
     status: EqhoStatus,
     settingsOpen: Boolean,
+    unlimited: Boolean,
     onToggleTheme: () -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
@@ -155,6 +157,7 @@ fun EqhoHeader(
                 EqhoWordmark(modifier = Modifier.height(29.dp))
                 StatusDot(
                     status = status,
+                    unlimited = unlimited,
                     motionAllowed = motionAllowed,
                     popupVisible = popupVisible,
                     onTogglePopup = { popupVisible = !popupVisible },
@@ -230,6 +233,7 @@ internal fun HeaderCircleButton(
 @Composable
 private fun StatusDot(
     status: EqhoStatus,
+    unlimited: Boolean,
     motionAllowed: Boolean,
     popupVisible: Boolean,
     onTogglePopup: () -> Unit,
@@ -237,7 +241,7 @@ private fun StatusDot(
     onAction: (() -> Unit)?
 ) {
     val colors = LocalEqhoColors.current
-    val spokenLabel = eqhoStatusAccessibilityLabel(status)
+    val spokenLabel = eqhoStatusAccessibilityLabel(status) + if (unlimited) ", Eqho Unlimited" else ""
 
     Box(
         modifier = Modifier
@@ -254,7 +258,7 @@ private fun StatusDot(
         contentAlignment = Alignment.CenterStart
     ) {
         when (status) {
-            is EqhoStatus.Ready -> SolidDot(accent = colors.accentLine)
+            is EqhoStatus.Ready -> if (unlimited) UnlimitedDot(motionAllowed) else SolidDot(accent = colors.accentLine)
             is EqhoStatus.Listening -> ListeningDot(motionAllowed = motionAllowed)
             is EqhoStatus.Working -> WorkingDot(motionAllowed = motionAllowed)
             is EqhoStatus.SetupNeeded -> {
@@ -271,6 +275,7 @@ private fun StatusDot(
         if (popupVisible) {
             StatusPopup(
                 status = status,
+                unlimited = unlimited,
                 onAction = onAction,
                 onDismiss = onDismissPopup
             )
@@ -373,6 +378,7 @@ private fun WorkingDot(motionAllowed: Boolean) {
 @Composable
 private fun StatusPopup(
     status: EqhoStatus,
+    unlimited: Boolean,
     onAction: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
@@ -466,6 +472,21 @@ private fun StatusPopup(
                                 .fillMaxWidth()
                                 .padding(end = StatusPopupLayoutSpec.closeButtonTextEndPadding)
                         )
+                        if (unlimited) {
+                            Row(
+                                modifier = Modifier.padding(top = 10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                SmallUnlimitedSign()
+                                Text(
+                                    text = "Eqho Unlimited",
+                                    color = colors.text,
+                                    fontSize = 14.sp,
+                                    lineHeight = 20.sp
+                                )
+                            }
+                        }
                         if (actionLabel != null && onAction != null) {
                             Text(
                                 text = actionLabel,

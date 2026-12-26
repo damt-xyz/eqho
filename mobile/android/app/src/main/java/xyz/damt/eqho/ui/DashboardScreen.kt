@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.BuildConfig
 import xyz.damt.eqho.i18n.tr
 import xyz.damt.eqho.i18n.trKey
 import androidx.compose.foundation.background
@@ -313,6 +314,8 @@ fun DashboardScreen(
                     EqhoHeader(
                         status = headerStatus,
                         settingsOpen = isSettingsOpen,
+                        // Not behind the unlocked screen: the dot draws its first sign when that closes.
+                        unlimited = isPro && !BuildConfig.IS_FOSS && !showUpgradeDialog,
                         onToggleTheme = {
                             EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
                             val nextTheme = if (colors.isDark) ThemeMode.LIGHT else ThemeMode.DARK

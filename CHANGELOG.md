@@ -5,16 +5,18 @@
 - Fifteen new languages: Macedonian, Serbian, Slovenian, Bosnian, Albanian, Lithuanian, Latvian, Estonian, Hungarian, Turkish, Azerbaijani, Persian, Urdu, Thai and Lao. You can dictate and transcribe voice notes in them, type them with the Eqho keyboard, and Eqho's own menus come in them too. They use one small model each, "Light", about 35 MB. That makes 36 languages.
 - In Persian and Urdu the whole app runs from right to left. Your own texts always run in the direction of their language, whatever language the app has.
 - New keyboard layouts. Thai and Lao have four rows and a second layer behind Shift, in the order of Android's own keyboard. Urdu has a second layer too. Persian has a key for the half-space next to the space bar.
+- A voice note is never read with the small model of another language, also right after you changed the language.
 - Thai and Lao words with the vowel "am" are written the usual way, so searching finds them.
 - Serbian is written in Latin letters. For Cyrillic, change the script next to the language.
 - Lithuanian and Latvian letters such as "ė" or "ļ" come up when you hold a key.
 - White buttons such as "Download" are readable on Xiaomi phones. Their dark mode painted the dark text white.
 - The two quality cards stay next to each other when Android's text size is a bit larger.
-- New unlock screen: the buy screen grows to the full screen, the dictation pill stays in sight above Google's payment window and opens into an infinity sign once you have paid. If you cancel, it leads back. With Android's "Remove animations" on, nothing moves.
+- New unlock screen with a living infinity sign: light flows through it for as long as you look at it. The buy screen grows to the full screen, and the sign stays in sight above Google's payment window. Once you have paid, it springs up to its full size. If you cancel, it leads back. With Android's "Remove animations" on, nothing moves.
+- With Eqho Unlimited, the dot next to the logo has a colourful gradient and now and then draws a small infinity sign.
 - Clearer words about what you buy: "No weekly limit for dictation and voice notes", "Pay once, no subscription, no ads". After the payment: "No more weekly limit" and a button that takes you to dictation, "Start talking".
 - Messages about a purchase come in the app's language too, and are shorter.
 - The script choice, "Cyrillic" or "Latin", is translated. Small headings use the right Turkish capitals, "DİLİ" instead of "DILI".
-- In the charts, the other days are in a quiet blue instead of grey. Today keeps the accent blue, also before the first dictation of the day.
+- In the charts, today stands out in a strong blue, also before the first dictation of the day. The other days are in a lighter blue instead of grey.
 - The check marks in the keyboard's language list are Eqho's blue, not purple.
 
 ## Android 0.2.1 (47) — 2026-12-26

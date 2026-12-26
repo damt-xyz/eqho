@@ -8,8 +8,6 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
@@ -28,12 +26,12 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
@@ -56,12 +54,10 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -81,7 +77,6 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
-import xyz.damt.eqho.R
 import xyz.damt.eqho.entitlement.BillingOfferState
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaSnapshot
@@ -125,8 +120,10 @@ private enum class UnlockPhase { BUY, CHECKOUT, UNLOCKED }
 
 private val SHEET_RADIUS = 24.dp
 
-/** From the top of the sheet to the middle of the picture, where the pill comes from. */
-private val PICTURE_CENTER = 62.dp
+/** The living infinity sign on the buy screen, with the room for its glow, and where it starts in the sheet. */
+private val LIVING_SIGN_WIDTH = 120.dp
+private val LIVING_SIGN_HEIGHT = LIVING_SIGN_WIDTH / UNLIMITED_SIGN_RATIO
+private val SIGN_TOP = 20.dp
 
 /** Where the sign stays, as a share of the screen height: above Google's payment window. */
 private const val SIGN_CENTER = 0.325f
@@ -134,9 +131,9 @@ private const val SIGN_CENTER = 0.325f
 /**
  * Eqho Unlimited: a buy sheet that grows to the full screen when the purchase starts.
  *
- * Its picture makes room for the dictation pill, which stays in sight above Google's payment
- * window and opens into an infinity sign once Eqho is unlocked ([UnlockMotion]). A cancelled
- * purchase leads back to the buy sheet. Prices come only from Play Billing. The FOSS flavor
+ * The living infinity sign rises and stays in sight above Google's payment window. Once Eqho is
+ * unlocked it springs up to its full size and lives on until the screen is closed ([UnlockMotion]).
+ * A cancelled purchase leads back to the buy sheet. Prices come only from Play Billing. The FOSS flavor
  * reports pro and never opens this sheet.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -169,7 +166,8 @@ fun UpgradeUnlockDialog(
     // Two clocks in seconds. Everything on the screen follows from them.
     val opening = remember { Animatable(if (phase == UnlockPhase.BUY) 0f else UnlockMotion.OPENING_S) }
     val ending = remember { Animatable(if (phase == UnlockPhase.UNLOCKED) UnlockMotion.ENDING_S else 0f) }
-    val showsSign by remember { derivedStateOf { opening.value > 0f } }
+    val signClock = remember { SignClock() }
+    val buyScroll = rememberScrollState()
     val showsBuy by remember { derivedStateOf { UnlockMotion.buyAlpha(opening.value) > 0f } }
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val close: () -> Unit = {
@@ -196,7 +194,7 @@ fun UpgradeUnlockDialog(
                 lifecycleOwner.lifecycle.withResumed { }
                 if (animated) delay(UnlockMotion.ENDING_DELAY_MS)
                 launch {
-                    if (animated) delay((UnlockMotion.SIGN_OPEN_S * 1000).toLong())
+                    if (animated) delay((UnlockMotion.SIGN_LANDS_S * 1000).toLong())
                     EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.CONFIRM)
                 }
                 ending.runTo(UnlockMotion.ENDING_S, animated)
@@ -216,11 +214,14 @@ fun UpgradeUnlockDialog(
         GrowingSheet(
             opening = { opening.value },
             ending = { ending.value },
+            signClock = signClock,
+            buyScroll = buyScroll,
             buy = {
                 if (showsBuy) {
                     BuyContent(
                         offer = offer,
                         weeklyQuota = weeklyQuota,
+                        scroll = buyScroll,
                         // While the content fades out its button keeps its look and does nothing.
                         onBuy = {
                             val activity = context.findActivity()
@@ -238,26 +239,23 @@ fun UpgradeUnlockDialog(
                 }
             },
             sign = {
-                if (showsSign) {
-                    val waiting = tr("Opening Google Play…")
-                    UnlimitedSign(
-                        phase = phase,
-                        flowSeconds = if (phase == UnlockPhase.CHECKOUT) 60f else 9f,
-                        morph = { UnlockMotion.morph(ending.value) },
-                        energy = { UnlockMotion.energy(ending.value) },
-                        lightSpeed = { UnlockMotion.lightSpeed(ending.value) },
-                        isDark = colors.isDark,
-                        animated = animated,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .semantics {
-                                if (phase == UnlockPhase.CHECKOUT) {
-                                    contentDescription = waiting
-                                    liveRegion = LiveRegionMode.Polite
-                                }
+                val waiting = tr("Opening Google Play…")
+                UnlimitedSign(
+                    clock = signClock,
+                    widths = if (phase == UnlockPhase.BUY) SMALL_SIGN_WIDTHS else LARGE_SIGN_WIDTHS,
+                    energy = { UnlockMotion.energy(ending.value) },
+                    lightSpeed = { UnlockMotion.lightSpeed(ending.value) },
+                    isDark = colors.isDark,
+                    animated = animated,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .semantics {
+                            if (phase == UnlockPhase.CHECKOUT) {
+                                contentDescription = waiting
+                                liveRegion = LiveRegionMode.Polite
                             }
-                    )
-                }
+                        }
+                )
             },
             texts = {
                 if (phase == UnlockPhase.UNLOCKED) {
@@ -303,6 +301,8 @@ private suspend fun Animatable<Float, AnimationVector1D>.runTo(target: Float, an
 private fun GrowingSheet(
     opening: () -> Float,
     ending: () -> Float,
+    signClock: SignClock,
+    buyScroll: ScrollState,
     buy: @Composable () -> Unit,
     sign: @Composable () -> Unit,
     texts: @Composable () -> Unit
@@ -344,7 +344,7 @@ private fun GrowingSheet(
         val small = if (buyHeight[0] in 1..full) buyHeight[0] else full / 2
         val height = small + ((full - small) * growth).roundToInt()
 
-        val signWidth = minOf(width * 0.833f, 340.dp.toPx(), full * 0.36f * UNLIMITED_SIGN_RATIO)
+        val signWidth = minOf(width * 0.70f, 290.dp.toPx(), full * 0.30f * UNLIMITED_SIGN_RATIO)
         val signHeight = signWidth / UNLIMITED_SIGN_RATIO
         val signBox = Constraints.fixed(signWidth.roundToInt(), signHeight.roundToInt())
         val signContent = signParts.map { it.measure(signBox) }
@@ -354,14 +354,17 @@ private fun GrowingSheet(
         layout(width, height) {
             buyContent.forEach { it.placeWithLayer(0, 0) { alpha = UnlockMotion.buyAlpha(open) } }
 
-            // The sign moves on the screen, the sheet around it moves too.
+            // One sign for the whole way. It moves on the screen, the sheet around it moves too, and
+            // on a small screen it scrolls with the buy content, which only keeps its place free.
             val sheetTop = full - height
-            val from = (full - small) + PICTURE_CENTER.toPx()
+            val from = (full - small) + (SIGN_TOP + LIVING_SIGN_HEIGHT / 2).toPx() - buyScroll.value
             val center = from + (full * SIGN_CENTER - from) * UnlockMotion.rise(open) - sheetTop
             signContent.forEach { part ->
                 part.placeWithLayer((width - part.width) / 2, (center - part.height / 2f).roundToInt()) {
-                    alpha = UnlockMotion.signAlpha(opening())
-                    val scale = UnlockMotion.signScale(opening(), ending())
+                    val from = LIVING_SIGN_WIDTH.toPx() / signWidth
+                    // The clock is only read where it counts, so nothing else is drawn again for it.
+                    val clock = if (ending() > 0f) signClock.seconds else 0f
+                    val scale = UnlockMotion.signScale(opening(), ending(), from, clock)
                     scaleX = scale
                     scaleY = scale
                 }
@@ -432,6 +435,7 @@ private fun UnlockedTexts(textIn: (Int) -> Float, onStartTalking: () -> Unit) {
 private fun BuyContent(
     offer: BillingOfferState,
     weeklyQuota: WeeklyQuotaSnapshot,
+    scroll: ScrollState,
     onBuy: () -> Unit,
     onNotNow: () -> Unit,
     onRestore: () -> Unit
@@ -440,7 +444,7 @@ private fun BuyContent(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
+            .verticalScroll(scroll)
             .padding(top = 10.dp, start = 20.dp, end = 20.dp)
             .navigationBarsPadding()
             .padding(bottom = 22.dp),
@@ -454,24 +458,8 @@ private fun BuyContent(
                 .clip(RoundedCornerShape(2.dp))
                 .background(colors.border)
         )
-        Spacer(modifier = Modifier.height(12.dp))
-
-        // Eqho Unlimited emblem in a rounded tile
-        Surface(
-            modifier = Modifier.size(72.dp),
-            shape = RoundedCornerShape(16.dp),
-            color = colors.canvas,
-            border = BorderStroke(0.8.dp, colors.border)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.eqho_unlimited_emblem),
-                contentDescription = "Eqho Unlimited",
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
+        // The place of the sign, which GrowingSheet puts here.
+        Spacer(modifier = Modifier.height(SIGN_TOP - 14.dp + LIVING_SIGN_HEIGHT + 6.dp))
 
         Text(
             text = "Eqho Unlimited",

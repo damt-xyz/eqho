@@ -2,8 +2,8 @@
 //!
 //! An infinity sign pressed flat is a pill: the same closed curve, with no height and a thick
 //! tube around it. `morph` pulls the curve apart and makes the tube thinner, so two holes open.
-//! At `morph = 0` the light is that of `eqho_core::pillfx`; towards 1 it gives way to ribbons
-//! that run along the curve.
+//! At `morph = 0` the light is that of `eqho_core::pillfx`; towards 1 its two waves run
+//! along the curve instead, with the same rainbow edge.
 
 use std::f32::consts::PI;
 
@@ -19,13 +19,30 @@ const GLOW_REACH: f32 = 0.42;
 
 const _: () = assert!(POINTS % LANES == 0);
 
-/// Ribbons of light: turns along the curve, speed, start, swing, width, colour, strength.
-const RIBBONS: [Ribbon; 5] = [
-    Ribbon { turns: 2.0, speed: 1.10, start: 0.0, swing: 0.60, width: 0.34, color: [0.16, 0.60, 1.00], strength: 0.80 },
-    Ribbon { turns: 3.0, speed: -0.85, start: 1.9, swing: 0.55, width: 0.22, color: [0.40, 0.88, 1.00], strength: 0.62 },
-    Ribbon { turns: 2.0, speed: 0.70, start: 3.7, swing: 0.66, width: 0.20, color: [0.66, 0.60, 1.00], strength: 0.58 },
-    Ribbon { turns: 4.0, speed: 1.35, start: 0.8, swing: 0.50, width: 0.12, color: [0.88, 0.96, 1.00], strength: 0.34 },
-    Ribbon { turns: 3.0, speed: -1.20, start: 4.4, swing: 0.72, width: 0.10, color: [0.78, 0.90, 1.00], strength: 0.30 },
+/// The two blue waves of the pill, running along the curve. Turns have to be whole, so they close.
+const RIBBONS: [Ribbon; 2] = [
+    Ribbon {
+        turns: 2.0,
+        speed: 1.10,
+        start: 0.0,
+        swing: 0.50,
+        width: 0.36,
+        fringe: 0.27,
+        color: [0.42, 0.53, 1.00],
+        ink: [0.130, 0.330, 0.800],
+        strength: 0.92,
+    },
+    Ribbon {
+        turns: 3.0,
+        speed: -0.85,
+        start: 1.9,
+        swing: 0.52,
+        width: 0.22,
+        fringe: -0.19,
+        color: [0.50, 0.95, 1.00],
+        ink: [0.110, 0.540, 0.900],
+        strength: 0.74,
+    },
 ];
 
 struct Ribbon {
@@ -34,7 +51,11 @@ struct Ribbon {
     start: f32,
     swing: f32,
     width: f32,
+    /// How far red lies on one side and blue on the other, as in glass. Gives the rainbow edge.
+    fringe: f32,
+    /// On the dark theme light is added, on the light theme it is painted.
     color: [f32; 3],
+    ink: [f32; 3],
     strength: f32,
 }
 
@@ -186,8 +207,8 @@ impl Scene {
         let sign = smooth(0.35, 1.0, morph);
         let pill_body = mix3([0.035, 0.060, 0.140], [0.840, 0.878, 0.935], light);
         let pill_tint = mix3([0.080, 0.170, 0.420], [0.745, 0.818, 0.922], light);
-        let sign_body = mix3([0.085, 0.170, 0.440], [0.700, 0.810, 0.955], light);
-        let sign_tint = mix3([0.200, 0.360, 0.860], [0.520, 0.710, 0.950], light);
+        let sign_body = mix3([0.050, 0.130, 0.440], [0.700, 0.810, 0.955], light);
+        let sign_tint = mix3([0.090, 0.270, 0.860], [0.520, 0.710, 0.950], light);
         Self {
             time,
             level,
@@ -304,14 +325,14 @@ impl Scene {
         let rim_light = mix3([0.44, 0.60, 0.86], [0.20, 0.46, 0.86], self.sign);
         col = mix3(col, rim_light, (rim * light * mix(0.36, 0.62, self.sign)).clamp(0.0, 0.7));
         let facing = (nx * -0.4504 + ny * -0.6005 + nz * 0.6608).max(0.0);
-        let shine = (facing.powi(64) * 0.42 * mix(1.0, 0.75, self.sign) + facing.powi(6) * 0.12)
+        let shine = (facing.powi(64) * 0.42 * mix(1.0, 0.20, self.sign) + facing.powi(6) * 0.12)
             * mix(1.0, 0.85, light);
         for c in &mut col {
             *c += shine;
             *c = mix(1.0 - fade(-*c * 1.25), c.clamp(0.0, 1.0), light);
         }
-        // The middle, where the sign crosses itself, is the brightest part.
-        let middle = fade(-(x * x + y * y) / (2.0 * 0.17 * 0.17)) * self.sign * 0.30;
+        // The middle, where the sign crosses itself, is a little brighter.
+        let middle = fade(-(x * x + y * y) / (2.0 * 0.17 * 0.17)) * self.sign * mix(0.10, 0.22, light);
         (mix3(col, mix3([0.74, 0.93, 1.00], [0.93, 0.98, 1.00], light), middle), mask)
     }
 
@@ -358,15 +379,15 @@ impl Scene {
         let power = self.ribbons * (0.85 + 0.55 * self.level);
         for (line, ribbon) in strand.ribbons.iter().zip(&RIBBONS) {
             let (from, to) = (line[index], line[index + 1]);
-            let glow = gauss(side - mix(from.0, to.0, f), ribbon.width) * mix(from.1, to.1, f) * power;
-            if self.light < 0.5 {
-                for (c, r) in col.iter_mut().zip(ribbon.color) {
-                    *c += r * glow;
+            let off = side - mix(from.0, to.0, f);
+            let bright = mix(from.1, to.1, f) * power;
+            let bands = [off - ribbon.fringe, off, off + ribbon.fringe].map(|at| gauss(at, ribbon.width) * bright);
+            for i in 0..3 {
+                if self.light < 0.5 {
+                    col[i] += ribbon.color[i] * bands[i];
+                } else {
+                    col[i] = mix(col[i], ribbon.ink[i], (bands[i] * 0.86).clamp(0.0, 0.85));
                 }
-            } else {
-                let [r, g, b] = ribbon.color;
-                let ink = [r * 0.42, 0.16 + g * 0.44, 0.50 + b * 0.42];
-                *col = mix3(*col, ink, (glow * 0.92).clamp(0.0, 0.85));
             }
         }
     }

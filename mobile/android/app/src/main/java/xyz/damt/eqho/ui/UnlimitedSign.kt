@@ -5,11 +5,11 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.FilterQuality
@@ -17,9 +17,9 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import xyz.damt.eqho.ffi.renderUnlimitedSign
-import xyz.damt.eqho.overlay.OverlaySnapMath
 import java.nio.ByteBuffer
 import kotlin.math.roundToInt
 
@@ -29,52 +29,48 @@ internal const val UNLIMITED_SIGN_RATIO = 300f / 165f
 /** Height of the pill's own canvas in the picture, as a share of the picture's width. */
 private const val UNIT_SHARE = 114f / 300f
 
-/** Bitmap widths. The pill, which comes first and costs half of the sign, decides which one is used. */
-private val WIDTHS = intArrayOf(480, 360, 260)
-private const val PILL_BUDGET_NANOS = 7_000_000L
-
-/** How long the light takes to come to rest. */
-private const val SLOW_DOWN_S = 1.6f
+/**
+ * Bitmap widths and how often the light moves on. The sign lives for as long as its screen is open, so
+ * it asks little of the processor. It moves and grows as a layer, at the full speed of the screen.
+ */
+internal val SMALL_SIGN_WIDTHS = intArrayOf(240, 180)
+internal val LARGE_SIGN_WIDTHS = intArrayOf(400, 320, 240)
+private const val FRAME_BUDGET_NANOS = 24_000_000L
+private const val PAUSE_MS = 24L
 
 /**
- * The dictation pill ([morph] 0) that opens into an infinity sign ([morph] 1).
- *
- * The phone's processor draws every frame, beside the main thread, so the light comes to rest
- * [flowSeconds] after [phase] last changed. Without [animated] it is one still picture.
+ * The living infinity sign, drawn by the phone's processor beside the main thread. Its light never
+ * comes to rest. Without [animated] it is one still picture.
  */
 @Composable
 internal fun UnlimitedSign(
-    phase: Any,
-    flowSeconds: Float,
-    morph: () -> Float,
-    energy: () -> Float,
-    lightSpeed: () -> Float,
+    clock: SignClock,
+    widths: IntArray,
     isDark: Boolean,
     animated: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    energy: () -> Float,
+    lightSpeed: () -> Float
 ) {
-    val painter = remember { SignPainter() }
-    val currentMorph by rememberUpdatedState(morph)
+    val painter = remember(widths) { SignPainter(widths) }
     val currentEnergy by rememberUpdatedState(energy)
     val currentSpeed by rememberUpdatedState(lightSpeed)
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
 
-    LaunchedEffect(phase, isDark, animated) {
+    LaunchedEffect(painter, isDark, animated) {
         if (!animated) {
-            snapshotFlow { currentMorph() }.collect { image = painter.draw(it, currentEnergy(), isDark) }
+            image = painter.draw(clock.seconds, UnlockMotion.energy(0f), isDark)
             return@LaunchedEffect
         }
-        var flowed = 0f
         var last = 0L
-        while (flowed < flowSeconds + SLOW_DOWN_S) {
+        while (true) {
             val now = withFrameNanos { it }
-            if (!OverlaySnapMath.shouldRenderPillFrame(last, now)) continue
             val passed = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.05f)
             last = now
-            flowed += passed
-            val calmDown = ((flowSeconds + SLOW_DOWN_S - flowed) / SLOW_DOWN_S).coerceIn(0f, 1f)
-            painter.clock += passed * currentSpeed() * calmDown
-            image = painter.draw(currentMorph(), currentEnergy(), isDark)
+            clock.seconds += passed * currentSpeed()
+            image = painter.draw(clock.seconds, currentEnergy(), isDark)
+            // Sleeps instead of asking at every frame of a 120 Hz screen.
+            delay(PAUSE_MS)
         }
     }
 
@@ -89,6 +85,11 @@ internal fun UnlimitedSign(
     }
 }
 
+/** Where the light is. It goes on when the size of the picture or the theme changes, so it never jumps. */
+internal class SignClock {
+    var seconds by mutableFloatStateOf(1.2f)
+}
+
 /** Loads the drawing code ahead of time, so that the first tap on "Unlock" does not wait for it. */
 internal suspend fun warmUpUnlimitedSign() {
     withContext(Dispatchers.Default) {
@@ -96,17 +97,14 @@ internal suspend fun warmUpUnlimitedSign() {
     }
 }
 
-private class SignPainter {
-    /** Where the light is. Kept over all phases, so it never jumps. */
-    var clock = 1.2f
-
+private class SignPainter(private val widths: IntArray) {
     private var step = 0
     private var measured = 0
     private var slow = 0
     private var next = 0
     private var bitmaps = newBitmaps()
 
-    suspend fun draw(morph: Float, energy: Float, isDark: Boolean): ImageBitmap? = withContext(Dispatchers.Default) {
+    suspend fun draw(clock: Float, energy: Float, isDark: Boolean): ImageBitmap? = withContext(Dispatchers.Default) {
         val target = bitmaps[next]
         next = (next + 1) % bitmaps.size
         val started = System.nanoTime()
@@ -116,22 +114,22 @@ private class SignPainter {
                 height = target.height.toUInt(),
                 unit = target.width * UNIT_SHARE,
                 timeS = clock,
-                morph = morph,
+                morph = 1f,
                 level = energy,
                 light = if (isDark) 0f else 1f
             )
         }.getOrNull()?.takeIf { it.size == target.byteCount } ?: return@withContext null
         target.copyPixelsFromBuffer(ByteBuffer.wrap(drawn))
-        if (morph <= 0f) fitToPhone(System.nanoTime() - started)
+        fitToPhone(System.nanoTime() - started)
         target.asImageBitmap()
     }
 
-    /** Slower phones get a smaller picture. Decided on the calm pill, so it never changes in the sign. */
+    /** Slower phones get a smaller picture. */
     private fun fitToPhone(took: Long) {
         measured++
         // The processor needs a few frames to wake up, and one slow frame alone says nothing.
-        if (measured in 4..30 && took > PILL_BUDGET_NANOS) slow++
-        if (slow >= 5 && step < WIDTHS.lastIndex) {
+        if (measured in 4..30 && took > FRAME_BUDGET_NANOS) slow++
+        if (slow >= 5 && step < widths.lastIndex) {
             step++
             measured = 0
             slow = 0
@@ -141,7 +139,7 @@ private class SignPainter {
 
     /** Three in turn, because the screen may still read the last two. */
     private fun newBitmaps() = Array(3) {
-        val width = WIDTHS[step]
+        val width = widths[step]
         Bitmap.createBitmap(width, (width / UNLIMITED_SIGN_RATIO).roundToInt(), Bitmap.Config.ARGB_8888)
     }
 }
