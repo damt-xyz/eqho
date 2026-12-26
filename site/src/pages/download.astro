@@ -2,14 +2,14 @@
 // Every version in one place (English only for now). The files are the ones in src/lib/site.ts.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHead from '../components/PageHead.astro';
-import { FILES, RELEASES_URL, REPO_URL, SUPPORT_EMAIL, VERSION, VERSION_DATE } from '../lib/site';
+import { FILES, RELEASES_URL, REPO_URL, VERSION, VERSION_DATE } from '../lib/site';
 
 const systems = [
   { id: 'windows', name: 'Windows', needs: 'Windows 10 or 11, 64-bit', button: 'Download for Windows', href: FILES.windows, size: '14 MB',
     more: [{ text: 'Without installing (.zip)', href: FILES.windowsZip, size: '28 MB' }] },
   { id: 'mac', name: 'macOS', needs: 'Macs with an M1 chip or newer', button: 'Download for Mac', href: FILES.mac, size: '11 MB',
     more: [{ text: 'For Macs with an Intel chip', href: FILES.macIntel, size: '18 MB' }],
-    note: 'We could not test the Mac version much yet. If something does not work, please write to us.' },
+    note: 'The Mac version is still in beta.' },
   { id: 'linux', name: 'Linux', needs: '64-bit, runs without installing (AppImage)', button: 'Download for Linux', href: FILES.linux, size: '26 MB',
     more: [{ text: 'For Ubuntu and Debian (.deb)', href: FILES.linuxDeb, size: '15 MB' }, { text: 'Archive (.tar.gz)', href: FILES.linuxTar, size: '31 MB' }] },
 ];
@@ -30,7 +30,7 @@ const good = [
           <p class="muted">{s.needs}</p>
           <a class="btn btn-line main" href={s.href}>{s.button}<span class="size">{s.size}</span></a>
           <ul>{s.more.map((m) => <li><a href={m.href}>{m.text}</a><span class="size">{m.size}</span></li>)}</ul>
-          {s.note && <p class="muted small-note">{s.note} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>}
+          {s.note && <p class="muted small-note">{s.note}</p>}
         </div>
       ))}
       <div class="file">
