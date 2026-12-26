@@ -257,9 +257,9 @@ Date format: `YYYY-MM-DD`.
 - **Android (EQ-G4):** Fixed the crash when opening the Audio tab (`IllegalStateException: measure() may not be called multiple times on the same Measurable` in `ModelLanguageChipRow`): the Model/Language chip row now reads natural widths via `maxIntrinsicWidth` and measures each child exactly once; audited every other custom layout in `ui/` (ModelsTab, SettingsTab, DictateTab, OnboardingFlow) — all measure each `Measurable` once. Added a unit test for the side-by-side vs stacked decision.
 - **Legacy Python (`src/`):** First-time model downloads no longer fail with `TqdmKeyError` when Hugging Face passes a named progress bar (#2, thanks `@cha0t1cnu3tral`).
 
-## [0.10.0] - 2026-12-21
+## [1.0.0] - not released yet
 
-32 verified offline languages (+8 newly unlocked: Swedish, Norwegian, Danish, Slovenian, Macedonian, Serbian, Hindi, Greek), cross-platform `Light` and `High quality` 2-card Language tab with conditional 3-option/2-option multi-script output (`Cyrillic` / `Latin` / `Greeklish` / `Simplified` / `Traditional`), upgraded `whisper.cpp 1.9.6` + post-2.0.4 `sherpa-onnx` runtimes with 9 newly mirrored commercial models (GitHub Releases primary + HF fallback + SHA-256 verification), top-bar live status dot & progress strip, and Microsoft Store Free (60 min / 7 days) + one-time `$9.99` Unlimited unlock.
+Eqho leaves the beta. 43 offline languages, each measured on recordings of real people with at most 14 wrong words per 100, and two clear choices, `Light` and `High quality`. Voice notes in WhatsApp, Messenger, Instagram and Telegram become text without playing them (Windows). A calmer look, a shorter setup, "Clean up speech" without AI, and a free Microsoft Store version with 60 minutes a week. (This version was called 0.10.0 while it was being made.)
 
 ### Added
 - **Better High quality for 14 languages on PCs with a graphics card.** Arabic, Chinese, Dutch, English, French, German, Greek, Italian, Japanese, Korean, Polish, Portuguese, Spanish and Vietnamese now use Cohere Transcribe 2.0 there (1.6 GB, graphics card with 4 GB or more). In our tests with home microphones it made the fewest mistakes in most of them. Light stays the same, and PCs without a graphics card keep the models they had. If you already have the older High quality model, Eqho tells you about the change and keeps using the old one until you download the new one. Custom words do not work with this model.
@@ -280,6 +280,7 @@ Date format: `YYYY-MM-DD`.
 - **Microsoft Store Free Weekly Quota + `$9.99` Durable Add-On (`eqho_unlimited_unlock` / `9PBMDXC339T9`):** Switched Microsoft Store builds from a 15-day time trial to **Free (60 minutes per rolling 7-day window, never cutting off mid-sentence)** plus an optional one-time `$9.99` Unlimited unlock Durable Add-On. Existing paid `0.9.x` Store owners keep `Full` Unlimited status automatically; open-source builds remain 100% unlocked.
 
 ### Changed
+- **Languages are shown by name, without flags.** A language is not a country, and no single flag is right for everyone who speaks English or Spanish. This is the same in the app and on the website.
 - **Engine Upgrades:** Upgraded `whisper.cpp` from `v1.8.4` to **`v1.9.6`** and `sherpa-onnx` from `v2.0.3` to pinned post-`v2.0.4` commit `bf08db5e63` (adding native `Canary-1B-v2`, `Cohere Transcribe 2.0 Nano`, `NeMo CTC`, and `Zipformer` ONNX support with 0 ms per-stream language switching and an explicit Mandarin guard on Cohere `int8`).
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
 

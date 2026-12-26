@@ -1,19 +1,24 @@
 # START HERE — Eqho
 
-Always-on offline voice-to-text dictation app. System tray, **Alt+Q**, speak, text lands in the focused app. 100% local via **`whisper.cpp 1.8.4`** (Vulkan GPU on NVIDIA/AMD/Intel + multi-threaded CPU & Q5 quantized models).
+Always-on offline voice-to-text dictation app. System tray, **Alt+Q**, speak, text lands in the focused app. Everything runs on the user's own computer, with three speech engines: **whisper.cpp 1.9.6** (Vulkan or Metal graphics, or the processor), **sherpa-onnx** (a commit after 2.0.4, processor) and **TinyASR** (language packs of 32 to 41 MB, processor, compiled in).
 
-## Architecture (Eqho 0.9.0 — Rust Rewrite)
+## Now
 
-Eqho 0.9.0 is a **Rust 1.95 + Slint 1.19 (`renderer-software`) + `whisper.cpp 1.8.4`** Cargo workspace under **`rust/`** (Windows x64 primary). The legacy Python implementation under `src/` is preserved for reference and Linux/macOS 0.8.x continuity.
+- Next desktop version: **1.0.0** (owner decision 2026-12-26). It is on `dev` and not released. The latest release is 0.9.5.
+- Before the release: `TODO.md`. Plans: `ROADMAP.md`. What changed: `CHANGELOG.md`.
 
-- **Key docs to read for 0.9.x work:**
-  - [`docs/rust/PLAN.md`](../rust/PLAN.md) — Rust workspace architecture, measured budgets (~3.4 MB idle RAM, ~38 ms tray startup, ~13 MB installer, ~0.25–0.38 s RTX 3060 Vulkan), and parity checklist
-  - [`docs/rust/RELEASE.md`](../rust/RELEASE.md) — building `Eqho.exe`, clean-PC `whisper.cpp` DLLs, Inno Setup installer, and **Microsoft Store MSIX packaging & Partner Center submission**
-  - [`docs/ai/BRAND_STYLE_GUIDE.md`](BRAND_STYLE_GUIDE.md): mandatory UI visual rules (neutral surfaces, one filled blue `#0078D4`, strict accent-only semantic rails/dots, 4× HiDPI SVG flags, Store compliance)
+## Architecture
+
+Eqho is a **Rust 1.95 + Slint 1.19 (`renderer-software`)** Cargo workspace under **`rust/`** for Windows x64, Linux x64 and macOS. The old Python app under `src/` (up to 0.8.x) is only kept for reference.
+
+- **Key docs:**
+  - [`docs/rust/PLAN.md`](../rust/PLAN.md): workspace architecture, measured budgets (about 3.4 MB of memory in the tray, about 38 ms from launch to tray) and the parity checklist
+  - [`docs/rust/RELEASE.md`](../rust/RELEASE.md): building `Eqho.exe`, the engine DLLs, the installer and the **Microsoft Store package**
+  - [`docs/ai/BRAND_STYLE_GUIDE.md`](BRAND_STYLE_GUIDE.md): mandatory UI visual rules (neutral surfaces, one filled blue `#0078D4`, strict accent-only semantic rails/dots, 4x HiDPI SVG flags, Store compliance)
 - **Workspace crates (`rust/`):**
   - `rust/crates/damt-*` — shared `damt.xyz` kit (`damt-app`, `damt-build`, `damt-platform`, `damt-platform-win`, `damt-theme`, `damt-ui`)
-  - `rust/apps/eqho/`: `eqho-core` (pure logic: settings, history, textproc, adaptive VAD, pillfx, modelpick/modelstore), `eqho-platform` + `eqho-platform-win` (WASAPI, COM volume, `WH_KEYBOARD_LL`, clipboard/injector, DXGI), `eqho-host` (`--model-host` child + WinHTTP GGML downloader), `eqho-engine` (coordinator), `eqho-overlay` (native Win32 layered pill, under-pill micro-bar, live text panel), `eqho-ui` (Slint 1.19 Dashboard & 5-page Onboarding), `eqho-app` (`Eqho.exe` binary + optional `--features store` 15-day trial licensing)
-- **Version:** `rust/Cargo.toml` (`[workspace.package] version`) for Rust 0.9.x (`src/version.py` for legacy Python reference). Stay in `0.x` (`0.9.x`); never release `1.0` without Daniel's explicit go.
+  - `rust/apps/eqho/`: `eqho-core` (pure logic: settings, history, textproc, adaptive VAD, pillfx, modelpick/modelstore), `eqho-platform` + `eqho-platform-win` (WASAPI, COM volume, `WH_KEYBOARD_LL`, clipboard/injector, DXGI), `eqho-host` (`--model-host` child + WinHTTP GGML downloader), `eqho-engine` (coordinator), `eqho-overlay` (native Win32 layered pill, under-pill micro-bar, live text panel), `eqho-ui` (Slint 1.19 Dashboard & 5-page Onboarding), `eqho-app` (`Eqho.exe` binary + optional `--features store`: 60 free minutes per 7 days and the one-time unlock)
+- **Version:** `rust/Cargo.toml` (`[workspace.package] version`). Rules for new numbers: `AGENTS.md`. Never release without Daniel's explicit go.
 - **Repo:** `origin` = `github.com/damt-xyz/eqho` (PUBLIC; `dev` = all work, `main` = releases). Merge `dev` → `main` ONLY on Daniel's explicit release request. If a push bounces after a GitHub web UI edit on `main`, `git pull origin main`, merge, NEVER force-push, then merge `main` back into `dev`.
 - **Landing page:** `site/` (Astro) → GitHub Pages at `eqho.damt.xyz` via `.github/workflows/deploy.yml` (builds `./site` on every `main` push), plus `site/public/llms.txt`.
 
@@ -27,7 +32,7 @@ Eqho 0.9.0 is a **Rust 1.95 + Slint 1.19 (`renderer-software`) + `whisper.cpp 1.
 
 ## Run / Verify
 
-### Rust 0.9.x (primary)
+### Rust (primary)
 ```bash
 # Workspace unit & integration tests (Linux/WSL or Windows):
 CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 cargo test --manifest-path rust/Cargo.toml --workspace

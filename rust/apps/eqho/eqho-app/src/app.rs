@@ -6303,7 +6303,6 @@ pub fn run_desktop_app(
     let overlay = Arc::new(OverlayHandle::start_with_callbacks(
         OverlayConfig::from_settings(&settings, is_dark),
         Some(on_action),
-        None,
     ));
     let _ = overlay_slot.set(Arc::clone(&overlay));
 

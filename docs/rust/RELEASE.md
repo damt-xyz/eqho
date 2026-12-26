@@ -1,4 +1,4 @@
-# Eqho 0.9.x (Rust) — Release & Packaging Guide
+# Eqho (Rust): Release & Packaging Guide
 
 ## 1. Building `Eqho.exe` (Windows x64)
 
@@ -16,13 +16,13 @@ CARGO_INCREMENTAL=0 CARGO_BUILD_JOBS=4 \
 
 `rust/.cargo/config.toml` enables `+crt-static` for `x86_64-pc-windows-msvc`, so `Eqho.exe` itself has **zero VC++ Redistributable (`VCRUNTIME140.dll`) dependency**.
 
-## 2. Clean-PC `whisper.cpp 1.8.4` DLL Build (CI Recommendation)
+## 2. Clean-PC `whisper.cpp 1.9.6` DLL Build (CI Recommendation)
 
-The dev bundle uses prebuilt `whisper.cpp 1.8.4` Vulkan/CPU DLLs (`whisper.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-cpu.dll`, `ggml-vulkan.dll`). Two known caveats with third-party prebuilt `pywhispercpp` DLLs:
+The dev bundle uses prebuilt `whisper.cpp 1.9.6` Vulkan/CPU DLLs (`whisper.dll`, `ggml.dll`, `ggml-base.dll`, `ggml-cpu.dll`, `ggml-vulkan.dll`). Two known caveats with third-party prebuilt `pywhispercpp` DLLs:
 1. `ggml-cpu.dll` was compiled with MSVC OpenMP (`OPENMP = 1`, depending on `vcomp140.dll`), which faults (`0xC0000005`) on CPU-only inference at `n_threads > 1`. `eqho-host` detects `OPENMP = 1` in `whisper_print_system_info()` and automatically clamps Windows CPU threads to `1` so CPU-only PCs never crash.
 2. Prebuilt DLLs dynamically link `VCRUNTIME140.dll` / `MSVCP140.dll` and require AVX2 on CPU.
 
-For clean-PC public releases (Windows 10/11 without VC++ Redistributable installed, plus full multi-core CPU speed and older non-AVX2 CPUs), build `whisper.cpp v1.8.4` in GitHub Actions (`windows-2022` with Vulkan SDK) using:
+For clean-PC public releases (Windows 10/11 without VC++ Redistributable installed, plus full multi-core CPU speed and older non-AVX2 CPUs), build `whisper.cpp v1.9.6` in GitHub Actions (`windows-2022` with Vulkan SDK) using:
 ```powershell
 cmake -S whisper.cpp -B build -G Ninja `
   -DCMAKE_BUILD_TYPE=Release `
@@ -42,7 +42,7 @@ With `-DGGML_OPENMP=OFF`, `OPENMP = 1` disappears from `whisper_print_system_inf
 
 - **PowerShell build script:** `packaging/windows/build-rust.ps1` (compiles `Eqho.exe`, stages DLLs + notices, runs `--smoke`, builds portable zip, Inno Setup 6 installer, and `SHA256SUMS`).
 - **Inno Setup 6 script:** `packaging/windows/installer-rust.iss` (per-user, no UAC; supports `/DDevIsolated=1` for isolated `Eqho-Rust-0.9` side-by-side dev installs).
-- **GitHub Actions CI:** `.github/workflows/rust-windows.yml` (compiles clean-PC `whisper.cpp v1.8.4` DLLs with Vulkan + `GGML_OPENMP=OFF` + `GGML_CPU_ALL_VARIANTS=ON` + static CRT `/MT`, builds `Eqho.exe`, runs `cargo test` + `--smoke`, uploads portable zip, installer, and SHA256SUMS).
+- **GitHub Actions CI:** `.github/workflows/rust-windows.yml` (compiles clean-PC `whisper.cpp v1.9.6` DLLs with Vulkan + `GGML_OPENMP=OFF` + `GGML_CPU_ALL_VARIANTS=ON` + static CRT `/MT`, builds `Eqho.exe`, runs `cargo test` + `--smoke`, uploads portable zip, installer, and SHA256SUMS).
 
 Place the following files together in `dist/Eqho/`:
 - `Eqho.exe` (~16 MB, embedded `eqho.ico`, PerMonitorV2 manifest, `VERSIONINFO`)
@@ -54,22 +54,15 @@ Place the following files together in `dist/Eqho/`:
 - `THIRD_PARTY_NOTICES.txt`
 - `LICENSE`
 
-## 4. `0.9.0-dev` Isolation vs. `0.9.0` Production Switchover
+## 4. Version number
 
-During `0.9.0-dev` side-by-side testing, the Rust build stays 100% isolated from live Python `0.8.11`:
-- Config dir: `%APPDATA%\Eqho-Rust-0.9` (`eqho-core/src/settings.rs`: `DEFAULT_CONFIG_DIR_NAME`)
-- Single-instance ID: `xyz.damt.eqho.rust09` (`eqho-app/src/app.rs`: `SINGLE_INSTANCE_ID`)
-- Autostart Run-key & toast icon dir: `Eqho-Rust-0.9` (`eqho-app/src/app.rs`: `build_damt_platform`)
+The version is `[workspace.package] version` in `rust/Cargo.toml` and nowhere else. `build_msix.ps1` turns it into the four-part number of the Store package (`1.0.0` becomes `1.0.0.0`). Microsoft does not accept a package version that starts with 0.
 
-When switching over to `0.9.0` on `dev`:
-1. Change `DEFAULT_CONFIG_DIR_NAME` to `"Eqho"` (existing `0.8.11` `settings.json` + `history.jsonl` are already schema-compatible, including UTF-8 BOM and string-coerced floats).
-2. Change `SINGLE_INSTANCE_ID` to `"xyz.damt.eqho"` and `build_damt_platform()` names to `"Eqho"`.
-3. Bump workspace version in `rust/Cargo.toml` from `0.9.0-dev` to `0.9.0`.
-4. Verify clean upgrade on Windows over an existing `0.8.11` `%APPDATA%\Eqho` profile.
+For tests next to an installed Eqho, set `EQHO_CONFIG_DIR` to an empty folder. The test then has its own settings, history and models.
 
-## 5. Microsoft Store Build & 15-Day Free Trial
+## 5. Microsoft Store Build: 60 free minutes a week, one-time unlock
 
-Direct-download builds (default features) compile **zero licensing code** and show no trial or purchase UI. The Microsoft Store build opts in via the Cargo feature `store` (`store = ["damt-platform-win/store"]`):
+Direct-download builds (default features) compile **zero licensing code** and show no limit or purchase UI. The Microsoft Store build opts in via the Cargo feature `store` (`store = ["damt-platform-win/store"]`):
 
 ```bash
 # Cross-compile Microsoft Store binary from Linux/WSL:
@@ -146,5 +139,5 @@ This outputs an **unsigned** `dist\store\Eqho-<version>-store.msix` ready for up
 1. Reserve Eqho's product name in Partner Center, update `STORE_ID` (replacing placeholder `"9NBLGGH4XXXX"` in `rust/apps/eqho/eqho-app/src/license.rs` or via `EQHO_STORE_ID`), and set `EQHO_STORE_ID`, `EQHO_STORE_IDENTITY_NAME`, `EQHO_STORE_PUBLISHER`, and `EQHO_STORE_PUBLISHER_DISPLAY`.
 2. Run `python3 packaging/windows/generate_assets.py --check` and confirm `packaging/windows/AppxManifest.xml` declares `runFullTrust`, `DeviceCapability Name="microphone"`, and `desktop:StartupTask` (`TaskId="EqhoStartup"`).
 3. Pack `dist\store\Eqho-<version>-store.msix` using `packaging\windows\build_msix.ps1 -Store -DllDir <clean-pc-whisper-dlls>` and run Windows App Certification Kit (WACK) locally if desired.
-4. Set a **paid base price** and enable a **15-day free trial** (managed by the Microsoft Store).
+4. Set the app's price to **Free** without a trial, and publish the durable add-on `eqho_unlimited_unlock` ($9.99, one time). Eqho counts the 60 free minutes per 7 days itself (`quota.json`).
 5. In Partner Center privacy/commerce declarations: **Uses the Microsoft commerce platform = Yes**, **Collects personal information = No**.

@@ -2,7 +2,7 @@
 
 Eqho offers **43 languages**. Every one was measured on recordings of real people first, and is only in the list when a model makes **at most 14 mistakes per 100 words** (a word error rate of 14% or less). For Mandarin, Japanese, Korean, Thai and Lao characters are counted instead of words.
 
-You can star **Favorite languages** in **General -> Language** or directly inside the under-pill language menu to keep your most-used languages pinned at the top, and switch languages mid-dictation in a compact 3-column grid.
+You can star **Favorite languages** in the **Language** tab or directly inside the under-pill language menu to keep your most-used languages pinned at the top, and switch languages mid-dictation in a compact 3-column grid.
 
 ## 32 languages with two models
 

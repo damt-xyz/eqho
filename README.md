@@ -34,7 +34,9 @@ Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Spee
 - **Fast on any PC (GPU or CPU-only laptops).** Vulkan acceleration on NVIDIA, AMD, and Intel graphics cards, Metal on Macs, and small, fast models (TinyASR language packs from 32 MB, NVIDIA Parakeet TDT) for laptops without a dedicated GPU. Uses about 3.4 MB of memory while waiting in the tray.
 - **43 languages, each with at most 14 wrong words per 100.** Measured on real recordings. 32 have a small and a bigger model to choose from, 11 have a small one so far, with starred Favorites pinned to the top and live mid-dictation switching.
 - **Your words, your way.** Custom vocabulary, literal text replacements, and optional voice commands such as `"new line"`, `"period"`, and `"delete that"`.
-- **Organized Models, Audio Tab & History.** Group speech models (`Mini`, `Light`, `Balanced`, `Turbo`, `Ultra`) by **GPU / CPU**, **Language**, or **Quality** with inline Model Details linking directly to Hugging Face. Open the **Audio** tab to transcribe pre-recorded `.wav`, `.mp3`, `.m4a`, `.ogg`, and `.flac` files offline with automatic language detection, filter local History by **Time** or **Model**, compare `Cleaned up | Original`, opt in to saving local WAV voice recordings with one-click **Play** and **Re-transcribe**, and send transcripts directly to Word, Markdown, or your favorite writer app. Includes a wrong-language alert chime and amber border if you start speaking in the wrong language.
+- **Two clear choices per language.** Pick a language, then **Light** (fast and small) or **High quality** (most accurate). Eqho uses the right speech model for your computer and shows its size before you download it.
+- **Audio files and voice notes to text.** Drop a recording on the window (MP3, M4A, WAV, OGG, Opus, FLAC and more). On Windows, a small button beside voice notes in WhatsApp, Messenger, Instagram and Telegram turns them into text, right in the chat.
+- **History that stays with you.** Search what you dictated, compare it with the original, copy it, or send it to Word, Markdown or another app. Everything is kept on your computer only.
 
 <p align="center">
   <picture>
@@ -45,12 +47,12 @@ Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Spee
 
 ## Install
 
-- **[Microsoft Store](https://apps.microsoft.com/search/publisher?name=damt.xyz&hl=en-US) (Windows 10 and 11):** signed, updates itself, and supports development. It is a one-time purchase after a 15-day free trial, with no subscription.
-- **[GitHub release](https://github.com/damt-xyz/eqho/releases/latest):** free and open source under AGPL-3.0.
+- **[Microsoft Store](https://apps.microsoft.com/search/publisher?name=damt.xyz&hl=en-US) (Windows 10 and 11):** signed, updates itself, and supports development. It is free for 60 minutes of dictation every 7 days, with every feature. An optional one-time unlock ($9.99) removes the limit. There is no subscription.
+- **[GitHub release](https://github.com/damt-xyz/eqho/releases/latest):** free and open source under AGPL-3.0, without a time limit.
 
 | Platform | Download |
 | --- | --- |
-| Windows 10/11, 64-bit | `Eqho-Setup-0.9.6-win-x64.exe` (installer) or `Eqho-portable-0.9.6-win-x64.zip` |
+| Windows 10/11, 64-bit | `Eqho-Setup-<version>-win-x64.exe` (installer) or `Eqho-portable-<version>-win-x64.zip` |
 | Linux x64 | `.AppImage`, `.deb` (Ubuntu, Debian, Mint), or `.tar.gz` |
 | macOS | `.dmg` for Apple Silicon (`arm64`) or Intel (`x64`) |
 
@@ -58,7 +60,7 @@ On first run a short setup tests your microphone and downloads the voice model y
 
 ## Privacy
 
-Your audio and your text are never uploaded. Eqho goes online only to download a speech model you choose and, if you opt in, to send anonymous usage stats (never audio or text). [Privacy](docs/user/privacy.md) has the details.
+Your audio and your text are never uploaded. Eqho goes online only to download a speech model you choose and, only if you agree, to send anonymous usage stats and crash reports (never audio or text). [Privacy](docs/user/privacy.md) has the details.
 
 ## Documentation
 

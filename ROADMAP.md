@@ -165,7 +165,7 @@ Reusable privacy-first analytics foundation in `damt-app` shared across Eqho (Wi
 - [x] Linux `.deb` package generation (`Eqho-0.9.5-linux-x64.deb`) in `packaging/linux/build-rust.sh` & CI, plus cross-platform `"Start at login"` / `"Open system settings"` labels.
 
 ### 0.9.6: Local AI Proofread, Fast ONNX CPU Models, Curated 21 Languages & UX Polish [done]
-- [x] Isolated `llama.cpp b12894` local proofreading worker with 4 Qwen models and a History switch (removed again before 0.10.0: rules did better, see `docs/ai/DECISIONS.md`)
+- [x] Isolated `llama.cpp b12894` local proofreading worker with 4 Qwen models and a History switch (removed again before 1.0.0: rules did better, see `docs/ai/DECISIONS.md`)
 - [x] Fast local ONNX CPU speech models (`sherpa-onnx 2.0.3`: `English Ultra`, `European Fast`, `English Light`) alongside Vulkan/Metal GPU Whisper models
 - [x] Curated 21 high-accuracy languages, 3-column mid-dictation language menu, and synced Favorite languages
 - [x] Models tab UX overhaul: friendly model names, 3-way view grouping (`GPU / CPU`, `Language`, `Quality`), top-right inline Model Details drawer with Hugging Face link, and History Model filter
@@ -174,7 +174,7 @@ Reusable privacy-first analytics foundation in `damt-app` shared across Eqho (Wi
 - [x] Opt-in Save Voice Recordings (16 kHz WAV linked to History with Play & Re-transcribe) plus Transcribe Audio File (`.wav`, `.mp3`, `.m4a`, `.ogg`, `.flac`)
 
 ### 0.9.7+: Next Planned Milestones (tracked in GitHub Issues)
-- [ ] **Needs attention: Export and send in History.** The logic behind exporting and sending a transcript needs polishing. Not part of 0.10.0, planned for a later version (owner, 2026-12-24)
+- [ ] **Needs attention: Export and send in History.** The logic behind exporting and sending a transcript needs polishing. Not part of 1.0.0, planned for a later version (owner, 2026-12-24)
 - [ ] **Bring Your Own Model (BYOM):** Option in Models to import/test your own local GGML or ONNX speech model file
 - [ ] **Quick Destinations (`Alt+Q` + app key):** Optional leader-key shortcut to focus/launch a mapped app while starting dictation
 - [ ] **Linux Marketplace Packaging:** Test Linux `0.9.6` builds on desktop hardware and submit to Flathub / Snapcraft

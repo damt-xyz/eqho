@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build & package Eqho 0.9.x (Rust + Slint + whisper.cpp 1.8.4 Metal) for macOS (arm64 / x64):
+# Build & package Eqho 0.9.x (Rust + Slint + whisper.cpp 1.9.6 Metal) for macOS (arm64 / x64):
 #   - Compiles Eqho (--release --locked, fat LTO, stripped)
 #   - Assembles Eqho.app with Info.plist, Eqho.icns, and Frameworks/libwhisper*.dylib + libggml*.dylib (Metal + Accelerate + CPU)
 #   - Ad-hoc codesigns Eqho.app and runs Eqho --version / --smoke gate

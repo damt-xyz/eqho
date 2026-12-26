@@ -1418,42 +1418,71 @@ fn hovering_a_tab_leaves_the_others_untouched() {
     win.set_onboarding_active(false);
     win.global::<Theme>().set_dark(true);
     win.show().unwrap();
-    let (width, height) = (1180_u32, 90_u32);
-    window_adapter.set_size(PhysicalSize::new(width, height));
-    let mut buffer = vec![PremultipliedRgbaColor::default(); (width * height) as usize];
-    let whole = |buffer: &mut Vec<PremultipliedRgbaColor>| {
+
+    let height = 90_u32;
+    // Returns how wide the part is that was drawn again.
+    let draw = |buffer: &mut Vec<PremultipliedRgbaColor>, width: u32, kind: RepaintBufferType| {
+        let mut drawn = 0;
         window_adapter.request_redraw();
         window_adapter.draw_if_needed(|renderer| {
-            renderer.set_repaint_buffer_type(RepaintBufferType::NewBuffer);
-            renderer.render(buffer, width as usize);
-            renderer.set_repaint_buffer_type(RepaintBufferType::ReusedBuffer);
+            // Changing the kind also forgets what is on the screen, so the next picture is whole.
+            renderer.set_repaint_buffer_type(kind);
+            drawn = renderer.render(buffer, width as usize).bounding_box_size().width;
         });
+        drawn
+    };
+    let point_at = |x: f32, y: f32| {
+        let position = slint::LogicalPosition::new(x, y);
+        win.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
     };
     let colors = |b: &[PremultipliedRgbaColor]| -> Vec<_> {
         b.iter().map(|p| (p.red, p.green, p.blue)).collect()
     };
-    for zoom in [0.88, 1.0, 1.12, 1.24, 1.38] {
-        win.global::<Theme>().set_scale(zoom);
-        for tab in ["general", "models", "transcribe", "history"] {
-            win.set_active_tab(tab.into());
-            let away = slint::LogicalPosition::new(4.0, 86.0);
-            win.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position: away });
-            whole(&mut buffer);
-            // Over the whole bar and back, one tab after the other.
-            for x in (380..800).step_by(12) {
-                let position = slint::LogicalPosition::new(x as f32, 30.0);
-                win.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
-                window_adapter.draw_if_needed(|renderer| {
-                    renderer.render(&mut buffer, width as usize);
-                });
-                let mut fresh = buffer.clone();
-                whole(&mut fresh);
-                let (now, right) = (colors(&buffer), colors(&fresh));
-                if let Some(i) = (0..now.len()).find(|&i| now[i] != right[i]) {
-                    let (px, py) = (i as u32 % width, i as u32 / width);
-                    panic!("{tab} at zoom {zoom}, pointer at {x}: pixel {px},{py} is {:?}, not {:?}", now[i], right[i]);
+    let (mut hovered, mut problems) = (0, Vec::new());
+    for scale_factor in [1.0, 1.25] {
+        win.window()
+            .dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor });
+        for width in [940_u32, 941, 1180] {
+            window_adapter.set_size(PhysicalSize::new(width, height));
+            let blank = vec![PremultipliedRgbaColor::default(); (width * height) as usize];
+            let middle = width as f32 / scale_factor / 2.0;
+            for zoom in [0.88, 1.0, 1.12, 1.24, 1.38] {
+                win.global::<Theme>().set_scale(zoom);
+                let places: Vec<f32> = (-3..=3).map(|i| middle + i as f32 * 42.0).collect();
+                for tab in ["general", "models", "transcribe", "history"] {
+                    win.set_active_tab(tab.into());
+                    let mut right = Vec::new();
+                    for &x in &places {
+                        point_at(x, 26.0);
+                        let mut fresh = blank.clone();
+                        draw(&mut fresh, width, RepaintBufferType::NewBuffer);
+                        right.push(colors(&fresh));
+                    }
+                    // Now as the app does it: one whole picture, then only what changes.
+                    let mut buffer = blank.clone();
+                    point_at(2.0, 70.0);
+                    draw(&mut buffer, width, RepaintBufferType::ReusedBuffer);
+                    for (&x, right) in places.iter().zip(&right) {
+                        point_at(x, 26.0);
+                        let drawn = draw(&mut buffer, width, RepaintBufferType::ReusedBuffer);
+                        assert!(drawn < width / 2, "not a partial picture: {drawn} of {width}");
+                        hovered += u32::from(drawn > 0);
+                        let now = colors(&buffer);
+                        if let Some(i) = (0..now.len()).find(|&i| now[i] != right[i]) {
+                            problems.push(format!(
+                                "{tab}, zoom {zoom}, {width} wide at {scale_factor}, pointer at {x}: \
+                                 pixel {},{} is {:?}, not {:?}",
+                                i as u32 % width,
+                                i as u32 / width,
+                                now[i],
+                                right[i]
+                            ));
+                        }
+                    }
                 }
             }
         }
     }
+    assert!(hovered > 100, "the pointer never reached the tabs");
+    assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
 }
