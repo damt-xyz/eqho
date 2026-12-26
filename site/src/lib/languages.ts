@@ -3,9 +3,9 @@
  *
  * Eqho 1.0: 43 languages, the same as `LANGUAGE_TIERS` in `rust/apps/eqho/eqho-core/src/settings.rs`.
  * A language is only offered when a model for it makes at most 14 mistakes per 100 words
- * (see docs/user/languages.md). To add one: move its entry from `ARCHIVED_LANGUAGES`, copy its flag from
- * `public/assets/flags/x/` to `public/assets/flags/`, update the counts in `src/i18n/*.json`, then run
- * `npm run check-i18n && npm run build`.
+ * (see docs/user/languages.md). To add one: move its entry from `ARCHIVED_LANGUAGES`,
+ * update the counts in `src/i18n/*.json`, then run `npm run check-i18n && npm run build`.
+ * No flags: a language is not a country (docs/ai/DECISIONS.md).
  */
 
 export const DICTATION_LANG_VERSION = '1.0.0';

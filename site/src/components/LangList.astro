@@ -21,7 +21,6 @@ const groups = [
       <ul>
         {g.items.map((c) => (
           <li>
-            <img class="flag" src={`/assets/flags/${c.code}.svg`} alt="" width="21" height="14" loading="lazy" decoding="async" />
             <span lang={c.code} dir={c.rtl ? 'rtl' : undefined}>{c.endo}</span>
             {c.local && <span class="local">{c.local}</span>}
           </li>
@@ -40,7 +39,6 @@ const groups = [
     display: flex; align-items: center; gap: 10px; min-inline-size: 0; min-block-size: 44px; padding: 8px var(--cell-x);
     border-block-start: 1px solid var(--line); border-inline-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.3;
   }
-  .flag { inline-size: 21px; block-size: 14px; flex: none; border-radius: 2px; }
   .local { margin-inline-start: auto; color: var(--muted); font-size: 0.8125rem; text-align: end; }
   @media (max-width: 1023px) { .langs.span-3 h3, li:nth-child(3n + 1) { border-inline-start: 0; } }
   @media (max-width: 767px) {
@@ -48,5 +46,5 @@ const groups = [
     li:nth-child(odd) { border-inline-start: 0; }
     li:nth-child(even) { border-inline-start: 1px solid var(--line); }
   }
-  @media (max-width: 639px) { .local { display: none; } }
+  @media (max-width: 639px) { li { flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; } .local { margin: 0; text-align: start; } }
 </style>

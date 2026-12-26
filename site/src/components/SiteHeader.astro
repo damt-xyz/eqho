@@ -2,7 +2,7 @@
 import Wordmark from './Wordmark.astro';
 import Mark from './Mark.astro';
 import { REPO_URL, STORE_URL } from '../lib/site';
-import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, flagFor, languageEndonym, pageLangs, pagePath, shortTag, t } from '../lib/i18n';
+import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, languageEndonym, pageLangs, pagePath, shortTag, t } from '../lib/i18n';
 interface Props { lang?: string; page?: string }
 const { lang = DEFAULT_LANG, page = '' } = Astro.props;
 const langTarget = LOCALIZED_PAGES.includes(page) ? page : '';
@@ -38,7 +38,7 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
             <p class="lang-title" id="lang-title">{t(lang, 'nav.languageMenu')}</p>
             <ul aria-labelledby="lang-title">
               {langItems.map((i) => (
-                <li><a href={i.href} lang={i.lang} hreflang={i.lang} aria-current={i.lang === lang ? 'true' : undefined}><img class="flag" src={flagFor(i.lang)} alt="" width="21" height="14" loading="lazy" /><span>{i.name}</span></a></li>
+                <li><a href={i.href} lang={i.lang} hreflang={i.lang} aria-current={i.lang === lang ? 'true' : undefined}><span>{i.name}</span></a></li>
               ))}
             </ul>
           </div>
@@ -199,7 +199,6 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
   }
   .lang-pop a:hover { background: var(--hover); transition-duration: 0s; }
   .lang-pop a[aria-current] { color: var(--accent); font-weight: 600; }
-  .flag { inline-size: 21px; block-size: 14px; flex: none; border-radius: 2px; }
   @media (min-width: 1024px) and (max-width: 1180px) { .anchors a { font-size: 0.875rem; padding-inline: 7px; } .anchors { padding-inline-start: calc(var(--cell-x) - 7px); } }
   @media (max-width: 1023px) { .anchors { display: none; } .nav-menu { display: block; } .tools { grid-column: 2; } }
   @media (max-width: 559px) { .brand-word { display: none; } }

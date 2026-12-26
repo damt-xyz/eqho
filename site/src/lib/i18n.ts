@@ -111,12 +111,6 @@ export function otherLangPaths(page = '') {
   return pageLangs(page).filter((l) => l !== DEFAULT_LANG).map((lang) => ({ params: { lang }, props: { lang } }));
 }
 
-/** Flag file (public/assets/flags/<code>.svg) for a site language tag, using the app's flag set. */
-export function flagFor(lang: Lang): string {
-  const map: Record<string, string> = { 'zh-Hans': 'zh', nb: 'no', 'pt-BR': 'br', mk: 'x/mk', 'sr-Latn': 'x/sr' };
-  return `/assets/flags/${map[lang] ?? lang}.svg`;
-}
-
 /** Short tag for compact buttons: "EN", "ZH", "PT". */
 export function shortTag(lang: Lang): string {
   return lang.split('-')[0].toUpperCase();

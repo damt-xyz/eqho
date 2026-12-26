@@ -26,8 +26,7 @@ The rule for dictation languages is in `docs/user/languages.md`: at most 14 mist
 ## Add a dictation language
 
 1. Add it to `LANGUAGE_TIERS` in the app.
-2. Move its line in `src/lib/languages.ts` out of `ARCHIVED_LANGUAGES`, and copy its flag from
-   `public/assets/flags/x/` to `public/assets/flags/`.
+2. Move its line in `src/lib/languages.ts` out of `ARCHIVED_LANGUAGES`. Languages are shown by name, never with a flag.
 3. Change the numbers in the texts (`43`, `32`, `11`) in all `src/i18n/*.json`, and in `docs/user/languages.md`.
 
 ## Bring back a paused website language
