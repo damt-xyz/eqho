@@ -1,0 +1,82 @@
+---
+// Every version in one place (English only for now). The files are the ones in src/lib/site.ts.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageHead from '../components/PageHead.astro';
+import { FILES, RELEASES_URL, REPO_URL, SUPPORT_EMAIL, VERSION, VERSION_DATE } from '../lib/site';
+
+const systems = [
+  { id: 'windows', name: 'Windows', needs: 'Windows 10 or 11, 64-bit', button: 'Download for Windows', href: FILES.windows, size: '14 MB',
+    more: [{ text: 'Without installing (.zip)', href: FILES.windowsZip, size: '28 MB' }] },
+  { id: 'mac', name: 'macOS', needs: 'Macs with an M1 chip or newer', button: 'Download for Mac', href: FILES.mac, size: '11 MB',
+    more: [{ text: 'For Macs with an Intel chip', href: FILES.macIntel, size: '18 MB' }],
+    note: 'We could not test the Mac version much yet. If something does not work, please write to us.' },
+  { id: 'linux', name: 'Linux', needs: '64-bit, runs without installing (AppImage)', button: 'Download for Linux', href: FILES.linux, size: '26 MB',
+    more: [{ text: 'For Ubuntu and Debian (.deb)', href: FILES.linuxDeb, size: '15 MB' }, { text: 'Archive (.tar.gz)', href: FILES.linuxTar, size: '31 MB' }] },
+];
+const good = [
+  { title: 'A warning at the first start', body: 'These files are not signed yet, so your computer may warn you once. On Windows, click More info and then Run anyway. On a Mac, open System Settings, go to Privacy & Security and choose Open Anyway.' },
+  { title: 'Version 1.0 is coming soon', body: `Version ${VERSION} types what you say in any app, without the internet. The voice notes, the small language models and the new look come with version 1.0.` },
+  { title: 'Updates', body: 'Eqho from this page does not update itself. When there is a new version, install it over the old one. Your settings and your texts stay.' },
+];
+---
+<BaseLayout lang="en" page="download" title="Download Eqho for Windows, macOS and Linux" description={`Download Eqho ${VERSION}, offline dictation for Windows, macOS and Linux. All files in one place.`}>
+  <PageHead title="Download Eqho">Version {VERSION}, from {VERSION_DATE}. Pick your computer and start talking.</PageHead>
+
+  <section class="band">
+    <div class="frame-row files">
+      {systems.map((s) => (
+        <div class="file" data-system={s.id}>
+          <h2>{s.name}</h2>
+          <p class="muted">{s.needs}</p>
+          <a class="btn btn-line main" href={s.href}>{s.button}<span class="size">{s.size}</span></a>
+          <ul>{s.more.map((m) => <li><a href={m.href}>{m.text}</a><span class="size">{m.size}</span></li>)}</ul>
+          {s.note && <p class="muted small-note">{s.note} <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a></p>}
+        </div>
+      ))}
+      <div class="file">
+        <h2>App stores</h2>
+        <p class="muted">Updates come by themselves</p>
+        <ul class="stores">
+          <li><span>Microsoft Store</span><span class="size">Coming soon</span></li>
+          <li><span>Google Play, for Android</span><span class="size">Coming soon</span></li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="good-h">
+    <div class="frame-row">
+      <div class="cell head-cell"><h2 id="good-h">Good to know</h2>
+        <p class="more"><a href="/changelog/">What is new</a></p>
+        <p class="more"><a href={RELEASES_URL}>Older versions</a></p>
+        <p class="more"><a href={`${REPO_URL}/releases/tag/v${VERSION}`}>Checksums</a></p>
+      </div>
+      <ul class="points span-3">{good.map((g, i) => <li><span class="num" aria-hidden="true">{i + 1}</span><h3>{g.title}</h3><p class="muted">{g.body}</p></li>)}</ul>
+    </div>
+  </section>
+</BaseLayout>
+
+<script is:inline>
+  // The button for the visitor's own computer is the strong one.
+  (function () {
+    var a = navigator.userAgent, id = /Windows/.test(a) ? 'windows' : /Macintosh/.test(a) ? 'mac' : /Linux/.test(a) && !/Android/.test(a) ? 'linux' : '';
+    var button = id && document.querySelector('[data-system="' + id + '"] .main');
+    if (button) button.classList.replace('btn-line', 'btn-fill');
+  })();
+</script>
+
+<style>
+  .file { padding: var(--cell-y) var(--cell-x); min-inline-size: 0; }
+  .file + .file { border-inline-start: 1px solid var(--line); }
+  .band .file h2 { font-size: clamp(1.5rem, 2vw, 1.875rem); letter-spacing: -0.02em; }
+  .file > .muted { margin-block-start: 8px; font-size: 0.9375rem; line-height: 1.5; min-block-size: 3em; }
+  .main { inline-size: 100%; justify-content: space-between; margin-block-start: 20px; }
+  .size { font-size: 0.8125rem; font-variant-numeric: tabular-nums; opacity: 0.75; white-space: nowrap; }
+  .file ul { list-style: none; margin: 16px 0 0; padding: 0; }
+  .file li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding-block: 10px; border-block-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.45; }
+  .file .stores { margin-block-start: 20px; }
+  .file .small-note { margin-block-start: 6px; font-size: 0.875rem; }
+  .more + .more { margin-block-start: 8px; }
+  @media (max-width: 1023px) { .file:nth-child(3) { border-inline-start: 0; } .file > .muted { min-block-size: 0; } }
+  @media (max-width: 639px) { .file + .file { border-inline-start: 0; } }
+</style>

@@ -34,10 +34,14 @@ if (!bad) console.log(`check-i18n: en ${Object.keys(en).length} keys, ${used.siz
 const ph = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');
 const count = (s, m) => s.split(m).length - 1;
 const dir = path.join(root, 'src/i18n');
-// While PRIVACY_TRANSLATED is false (src/lib/features.ts) the privacy.* keys are optional in other languages,
+// While the switches in src/lib/features.ts are false, the texts of those pages are optional in other languages,
 // but any that are present are still checked.
-const privacyTranslated = /export const PRIVACY_TRANSLATED\s*=\s*true\b/.test(fs.readFileSync(path.join(root, 'src/lib/features.ts'), 'utf8'));
-const optional = (k) => !privacyTranslated && k.startsWith('privacy.');
+const features = fs.readFileSync(path.join(root, 'src/lib/features.ts'), 'utf8');
+const on = (name) => new RegExp(`export const ${name}\\s*=\\s*true\\b`).test(features);
+const privacyTranslated = on('PRIVACY_TRANSLATED');
+const subpagesTranslated = on('SUBPAGES_TRANSLATED');
+const SUBPAGE = /^(features|langs|pricing|help)\.|^notes\.(meta|title|lede|how|good|files)/;
+const optional = (k) => (!privacyTranslated && k.startsWith('privacy.')) || (!subpagesTranslated && SUBPAGE.test(k));
 for (const f of fs.readdirSync(dir).filter((n) => n.endsWith('.json') && n !== 'en.json').sort()) {
   const tag = f.replace(/\.json$/, '');
   const tr = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'));

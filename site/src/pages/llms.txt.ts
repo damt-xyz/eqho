@@ -1,11 +1,11 @@
 import type { APIRoute } from 'astro';
-import { RELEASES_URL, REPO_URL, STORE_URL, VERSION } from '../lib/site';
+import { RELEASES_URL, REPO_URL, VERSION } from '../lib/site';
 import { ACTIVE_LANGUAGE_COUNT, ONE_MODEL_LANGUAGES, TWO_MODEL_LANGUAGES } from '../lib/languages';
 
 // Generated so the Store link and active language counts stay in sync with src/lib/.
 const body = `# Eqho
 
-> Offline dictation for Windows: press Alt + Q in any app, talk, and your words appear at the cursor. Speech recognition runs locally on your graphics card or processor, in ${ACTIVE_LANGUAGE_COUNT} languages. Free for 60 minutes every 7 days on the Microsoft Store, with a one-time unlock for unlimited use.
+> Offline dictation for Windows: press Alt + Q in any app, talk, and your words appear at the cursor. Speech recognition runs locally on your graphics card or processor, in ${ACTIVE_LANGUAGE_COUNT} languages. No account and no subscription. This describes version 1.0, which is coming soon. The public version is ${VERSION}.
 
 - Site: https://eqho.damt.xyz/
 - Features: https://eqho.damt.xyz/features/
@@ -14,10 +14,10 @@ const body = `# Eqho
 - Pricing: https://eqho.damt.xyz/pricing/ (teams: https://eqho.damt.xyz/business/, in preparation)
 - Help: https://eqho.damt.xyz/help/
 - Privacy: https://eqho.damt.xyz/privacy/
-- Get it: Microsoft Store (publisher page until the listing is live), ${STORE_URL}
-- Price: free for 60 minutes every 7 days (dictation, voice notes and audio files). Unlimited use is a one-time unlock ($9.99). No subscription, no ads. The builds on GitHub are free and have no limit.
+- Download (Windows, Linux, macOS): https://eqho.damt.xyz/download/
+- Price: the versions on the download page have no limit. The Microsoft Store version comes with 1.0: 60 minutes every 7 days (dictation, voice notes and audio files), unlimited use is a one-time unlock ($9.99). No subscription, no ads.
 - Source code: ${REPO_URL} (AGPL-3.0)
-- Linux and macOS builds: ${RELEASES_URL}
+- All releases: ${RELEASES_URL}
 - Support: support@damt.xyz
 - Author: damt.xyz (https://damt.xyz)
 - Development: built by damt.xyz with extensive use of generative AI tools (code, tests, documentation,

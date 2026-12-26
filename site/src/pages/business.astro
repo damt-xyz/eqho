@@ -2,7 +2,7 @@
 // Eqho for Business (English only). The license file and the settings for IT do not exist yet, so the
 // page says "will" and asks people to write. Do not promise more here than the app can do.
 import BaseLayout from '../layouts/BaseLayout.astro';
-import { REPO_URL, STORE_URL, SUPPORT_EMAIL } from '../lib/site';
+import { DOWNLOAD_PAGE, REPO_URL, SUPPORT_EMAIL } from '../lib/site';
 
 const title = 'Eqho for Business | Private dictation for teams';
 const description = 'Dictation for your whole team that runs on your own PCs. No accounts, no cloud speech service. $19 per seat, per year.';
@@ -12,11 +12,11 @@ const includes = [
   'One license file, no accounts to manage',
   'Settings your IT chooses once for all PCs',
   'Installed and updated through the Microsoft Store',
-  'Help by email from the person who makes Eqho',
+  'Help by email',
 ];
 const steps = [
-  { title: 'Write to Daniel', body: 'Say how many people would use Eqho and what they work with. A person answers, not a sales team.' },
-  { title: 'Install Eqho', body: 'Your IT adds the free Eqho app from the Microsoft Store to your PCs, one by one or all at once.' },
+  { title: 'Contact us', body: 'Say how many people would use Eqho and what they work with. We answer every message.' },
+  { title: 'Install Eqho', body: 'Your IT adds Eqho from the Microsoft Store to your PCs, one by one or all at once.' },
   { title: 'Add the license file', body: 'Copy one small file to each PC. Eqho checks it right there, without an internet connection.' },
 ];
 const faq = [
@@ -25,7 +25,7 @@ const faq = [
   { q: 'What is a seat?', a: 'One person, on all the PCs they use. Eqho needs 64-bit Windows 10 or 11 and no graphics card.' },
   { q: 'Do you collect any data?', a: 'Only if the person at the PC agrees: anonymous usage numbers and crash reports, never speech or text. In the business version your IT will be able to switch this off for everyone.' },
   { q: 'Can we check that ourselves?', a: 'Yes. The full source code is public, so your IT can read exactly what Eqho does.', link: true },
-  { q: 'Is there a free version?', a: 'Yes. The builds on GitHub are free for everyone, at work too. The business version is for teams that want updates through the Store, one setup for all PCs, and someone to ask.' },
+  { q: 'Can we try it first?', a: 'Yes. Download Eqho and use it as long as you like, at work too. The business version is for teams that want updates through the Store, one setup for all PCs, and someone to ask.' },
   { q: 'What happens when the license ends?', a: 'Eqho will show a reminder and keep working. It never locks anyone out in the middle of a workday.' },
 ];
 ---
@@ -37,8 +37,8 @@ const faq = [
         <h1>Private dictation for your team.</h1>
         <p class="lede">Your people speak and Eqho types, in any app. Every word is turned into text on their own PC, so nothing they say goes to a cloud service.</p>
         <div class="cta-row">
-          <a class="btn btn-fill" href={mail}>Write to Daniel</a>
-          <a class="btn btn-line" href={STORE_URL}>Try Eqho free first</a>
+          <a class="btn btn-fill" href={mail}>Contact us</a>
+          <a class="btn btn-line" href={DOWNLOAD_PAGE}>Try Eqho first</a>
         </div>
         <p class="soon">We are getting ready for the first teams. Write now and help decide what comes first.</p>
       </div>
@@ -97,7 +97,7 @@ const faq = [
         <h2 id="end-h">Tell us about your team.</h2>
       </div>
       <div class="cell span-2 end">
-        <p class="sub">Daniel at damt.xyz makes Eqho and answers every message.</p>
+        <p class="sub">A real person reads and answers every message.</p>
         <div class="cta-row"><a class="btn btn-fill" href={mail}>{SUPPORT_EMAIL}</a></div>
       </div>
     </div>

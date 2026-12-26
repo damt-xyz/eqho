@@ -1,5 +1,5 @@
 import en from '../i18n/en.json';
-import { PRIVACY_TRANSLATED } from './features';
+import { PRIVACY_TRANSLATED, SUBPAGES_TRANSLATED } from './features';
 
 /**
  * The 21 languages of the website (Eqho itself dictates in 43, see languages.ts),
@@ -96,9 +96,10 @@ export function pagePath(lang: Lang, page = ''): string {
 /** Pages that exist in every language (the changelog and the business page stay English only). */
 export const LOCALIZED_PAGES = ['', 'features', 'voice-notes', 'languages', 'pricing', 'help', 'privacy'];
 
-/** Languages a localized page is built in (the privacy page stays English until PRIVACY_TRANSLATED). */
+/** Languages a localized page is built in (see the switches in features.ts). */
 export function pageLangs(page = ''): string[] {
-  return page === 'privacy' && !PRIVACY_TRANSLATED ? [DEFAULT_LANG] : LANGS;
+  const translated = page === '' || (page === 'privacy' ? PRIVACY_TRANSLATED : SUBPAGES_TRANSLATED);
+  return translated ? LANGS : [DEFAULT_LANG];
 }
 
 /** Link to a page as seen from `lang`: its own version if built, else English (with hreflang="en"). */

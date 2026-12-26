@@ -1,16 +1,16 @@
 ---
 // Every section is a row of cells on the frame's four columns (see .frame-row in BaseLayout).
 import CleanDemo from './CleanDemo.astro';
+import DownloadButton from './DownloadButton.astro';
 import DictationDemo from './DictationDemo.astro';
 import GetRow from './GetRow.astro';
 import NoteDemo from './NoteDemo.astro';
 import Points from './Points.astro';
 import Shot from './Shot.astro';
 import SideHead from './SideHead.astro';
-import StoreButton from './StoreButton.astro';
 import WaveField from './WaveField.astro';
-import { STORE_URL, VERSION } from '../lib/site';
-import { pageLink, pagePath, t } from '../lib/i18n';
+import { DOWNLOAD_PAGE, VERSION } from '../lib/site';
+import { SITE, pageLink, pagePath, t } from '../lib/i18n';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -34,8 +34,7 @@ const appLd = {
   operatingSystem: 'Windows 10, Windows 11, Linux, macOS',
   description: t(lang, 'meta.description'),
   url: `https://eqho.damt.xyz${pagePath(lang)}`,
-  downloadUrl: STORE_URL,
-  installUrl: STORE_URL,
+  downloadUrl: SITE + DOWNLOAD_PAGE,
   softwareVersion: VERSION,
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   author: { '@type': 'Organization', name: 'damt.xyz', url: 'https://damt.xyz' },
@@ -51,11 +50,11 @@ const appLd = {
       <h1>{t(lang, 'hero.title1')}<br />{t(lang, 'hero.title2')}</h1>
       <p class="lede">{keyParts(t(lang, 'hero.lede')).map((p) => (p.key ? <kbd>{p.text}</kbd> : p.text))}</p>
       <div class="cta-row">
-        <StoreButton lang={lang} />
+        <DownloadButton lang={lang} />
         <a class="btn btn-line" href="#how">{t(lang, 'hero.ctaSecondary')}</a>
       </div>
-      <p class="trial ms-only">{t(lang, 'hero.trial')}</p>
       <p class="meta">{t(lang, 'hero.meta', { version: VERSION })}</p>
+      <p class="next">{t(lang, 'start.soon')}</p>
     </div>
     <div class="cell span-2 staged show" data-wf="active">
       <WaveField />
@@ -123,8 +122,10 @@ const appLd = {
 <GetRow lang={lang} />
 
 <style>
-  .trial { margin-block-start: 16px; font-size: 0.9375rem; color: var(--text); }
+  .hero-text .meta { margin-block-start: 18px; }
+  .next { margin-block-start: 10px; font-size: 0.875rem; line-height: 1.5; color: var(--muted); max-width: 48ch; }
   .stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   .stats dd { margin: 0; font-size: clamp(1.625rem, 2.4vw, 2.125rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
+  :global([dir="rtl"]) .stats dd { text-align: right; }
   .stats dt { margin-block-start: 6px; font-size: 0.875rem; color: var(--muted); line-height: 1.45; }
 </style>

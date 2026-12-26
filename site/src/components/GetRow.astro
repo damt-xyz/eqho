@@ -1,11 +1,9 @@
 ---
-// The last row of a page: the price in one sentence, and the button.
-import StoreButton from './StoreButton.astro';
-import { RELEASES_URL } from '../lib/site';
-import { pageLink, t, tSplit } from '../lib/i18n';
+// The last row of a page: the download button, the prices and what the public version cannot do yet.
+import DownloadButton from './DownloadButton.astro';
+import { pageLink, t } from '../lib/i18n';
 interface Props { lang: string }
 const { lang } = Astro.props;
-const [otherA, otherB] = tSplit(lang, 'start.other');
 const prices = pageLink(lang, 'pricing');
 ---
 <section class="band get" id="get" aria-labelledby="get-h">
@@ -14,10 +12,10 @@ const prices = pageLink(lang, 'pricing');
     <div class="cell span-2">
       <p class="big">{t(lang, 'start.body')}</p>
       <div class="cta-row">
-        <StoreButton lang={lang} />
+        <DownloadButton lang={lang} />
         <a class="btn btn-line" href={prices.href} hreflang={prices.hreflang}>{t(lang, 'start.prices')}</a>
       </div>
-      <p class="req">{t(lang, 'start.req')}<br />{otherA}<a href={RELEASES_URL}>{t(lang, 'start.otherLink')}</a>{otherB}</p>
+      <p class="req">{t(lang, 'start.req')}</p>
     </div>
   </div>
 </section>

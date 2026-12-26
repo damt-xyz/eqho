@@ -1,7 +1,7 @@
 ---
 import PageHead from './PageHead.astro';
 import SideHead from './SideHead.astro';
-import { RELEASES_URL, SUPPORT_EMAIL } from '../lib/site';
+import { DOWNLOAD_PAGE, SUPPORT_EMAIL } from '../lib/site';
 import { pageLink, t, tSplit } from '../lib/i18n';
 interface Props { lang: string }
 const { lang } = Astro.props;
@@ -12,7 +12,7 @@ const [ledeA, ledeB] = tSplit(lang, 'help.lede');
 // i18n-keys: help.notes.q1 help.notes.a1 help.notes.q2 help.notes.a2
 // i18n-keys: help.private.q1 help.private.a1 help.private.a1Link help.private.q2 help.private.a2 help.private.q3 help.private.a3
 const LINKS: Record<string, { href: string; hreflang?: string }> = {
-  'help.start.a3': { href: RELEASES_URL },
+  'help.start.a3': { href: DOWNLOAD_PAGE },
   'help.private.a1': pageLink(lang, 'privacy'),
 };
 const groups = ([['start', 4], ['talk', 4], ['notes', 2], ['private', 3]] as [string, number][]).map(([id, count]) => ({

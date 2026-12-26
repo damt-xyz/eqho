@@ -311,16 +311,8 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   .btn-line { background: var(--btn2); color: var(--text); border-color: var(--line-ctl); }
   .btn-line:hover { background: var(--btn2-hover); transition-duration: 0s; }
   .btn .ms-logo { inline-size: 18px; block-size: 18px; flex: none; }
-  /* Phones: Google Play (coming soon, not a link) instead of the Microsoft Store buttons. */
-  .play-chip { background: var(--btn2); color: var(--muted); border-color: var(--line-ctl); cursor: default; font-weight: 500; }
-  .play-chip img, .play-icon img { inline-size: 17px; block-size: 18px; flex: none; }
-  .play-icon { cursor: default; }
-  .play-only { display: none !important; }
-  @media (max-width: 559px) {
-    .ms-only { display: none !important; }
-    .play-only { display: inline-flex !important; }
-    .play-icon.play-only { display: inline-grid !important; }
-  }
+  /* Phones: the header has no room for this button, the menu has the link. */
+  @media (max-width: 559px) { .topbar .cta { display: none; } }
 
   .label {
     display: block; margin-block-end: 10px;
