@@ -108,6 +108,35 @@ export component DashboardWindow inherits Window {
     in-out property <string> made-with-slint-label: "Made with Slint";
     callback buy-clicked();
 
+    // The "ready" dot of someone who has Eqho Unlimited. `unlimited_dot.rs` draws it.
+    property <bool> unlimited: root.store-build && root.license-state == "full";
+    in property <image> unlimited-picture;
+    in property <image> unlimited-sign;
+    in property <bool> unlimited-dot-at-rest: true;
+    // Behind other windows the dot stands still.
+    in property <bool> window-in-front: true;
+    property <duration> unlimited-pause: 16ms;
+    property <bool> dark: Theme.dark;
+    // The argument asks for the open sign in the popup too. Returns when to call it again.
+    callback draw-unlimited-dot(bool) -> duration;
+    function next-unlimited-picture() {
+        root.unlimited-pause = root.draw-unlimited-dot(root.status-popup-open);
+    }
+    changed dark => {
+        if (root.unlimited) {
+            root.next-unlimited-picture();
+        }
+    }
+    Timer {
+        interval: root.unlimited-pause;
+        running: root.unlimited
+            && !root.onboarding-active
+            && !root.settings-open
+            && (root.header-status.kind == "ready" || root.status-popup-open)
+            && (root.window-in-front || !root.unlimited-dot-at-rest);
+        triggered => { root.next-unlimited-picture(); }
+    }
+
     property <bool> trial-ended: root.store-build && root.license-state == "trial-expired";
     property <bool> trial-running: root.store-build
         && root.license-state == "trial"
@@ -467,6 +496,8 @@ export component DashboardWindow inherits Window {
             tour-active: root.tour-active;
             logo-image: root.logo-image;
             header-status: root.header-status;
+            unlimited: root.unlimited;
+            unlimited-picture: root.unlimited-picture;
             status-popup-open <=> root.status-popup-open;
             tab-selected(t) => { root.tab-selected(t); }
             theme-toggled => { root.theme-toggled(); }
@@ -810,6 +841,8 @@ export component DashboardWindow inherits Window {
         width: root.width;
         height: root.height;
         status: root.header-status;
+        unlimited: root.unlimited;
+        unlimited-sign: root.unlimited-sign;
         action-clicked(kind) => { root.header-status-action-clicked(kind); }
         dismiss => { root.status-popup-open = false; }
     }

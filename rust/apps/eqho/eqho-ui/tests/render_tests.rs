@@ -1,16 +1,18 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
+use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
+use std::time::{Duration, Instant};
 
 use eqho_core::history::TranscriptEntry;
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs};
 use eqho_core::settings::{ExportTarget, Settings};
 use eqho_ui::{
-    DashboardWindow, HeaderStatusInput, HoverTooltip, ONBOARDING_DEMO_STILL_MS,
-    SpeechLanguageTabInput, Theme, Tour, apply_settings_to_window, blur_snapshot, blur_snapshot_strong,
+    DashboardWindow, DotLook, HeaderStatusInput, HoverTooltip, ONBOARDING_DEMO_STILL_MS,
+    SpeechLanguageTabInput, Theme, Tour, UnlimitedDot, apply_settings_to_window, blur_snapshot, blur_snapshot_strong,
     build_history_rows, build_language_sheet_rows, build_model_cards,
     build_onboarding_model_options_for_specs, build_transcribe_rows,
     format_active_driver_display, onboarding_pill_frames,
@@ -1569,4 +1571,134 @@ fn hovering_a_tab_leaves_the_others_untouched() {
     }
     assert!(hovered > 100, "the pointer never reached the tabs");
     assert!(problems.is_empty(), "{} problems:\n{}", problems.len(), problems.join("\n"));
+}
+
+/// For buyers the "ready" dot is glass that melts into the infinity sign. It must not touch the
+/// tabs beside it, and it must not draw anything while nobody can see it.
+#[test]
+fn the_dot_of_eqho_unlimited_is_glass_and_rests_when_nobody_looks() {
+    let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    let settings = Settings { onboarding_done: true, ..Settings::default() };
+    apply_settings_to_window(&win, &settings, HardwareClass::Gpu, true);
+    win.show().unwrap();
+
+    let start = Instant::now();
+    let (at_ms, calls) = (Rc::new(Cell::new(0_u64)), Rc::new(Cell::new(0_u32)));
+    let dot = Rc::new(RefCell::new(UnlimitedDot::new(4_711)));
+    {
+        let (weak, at_ms, calls, dot) = (win.as_weak(), at_ms.clone(), calls.clone(), dot.clone());
+        win.on_draw_unlimited_dot(move |with_sign| {
+            let win = weak.unwrap();
+            let theme = win.global::<Theme>();
+            let look = DotLook {
+                scale: theme.get_scale() * win.window().scale_factor(),
+                dark: theme.get_dark(),
+                moves: true,
+            };
+            let now = start + Duration::from_millis(at_ms.get());
+            let frame = dot.borrow_mut().frame(now, look, with_sign);
+            calls.set(calls.get() + 1);
+            if let Some(picture) = frame.dot {
+                win.set_unlimited_picture(slint::Image::from_rgba8_premultiplied(picture));
+            }
+            if let Some(picture) = frame.sign {
+                win.set_unlimited_sign(slint::Image::from_rgba8_premultiplied(picture));
+            }
+            win.set_unlimited_dot_at_rest(frame.at_rest);
+            frame.pause.as_millis() as i64
+        });
+    }
+    let picture = |width: u32, dark: bool| render_dashboard_rgba(&window_adapter, &win, width, 560, dark);
+    let wait = |ms: u64| {
+        std::thread::sleep(Duration::from_millis(ms));
+        slint::platform::update_timers_and_animations();
+    };
+
+    // Everyone else keeps the plain dot, and nothing is drawn for them.
+    for (store, license) in [(false, "unknown"), (true, "trial"), (true, "trial-expired")] {
+        win.set_store_build(store);
+        win.set_license_state(license.into());
+        picture(940, true);
+        wait(40);
+        wait(40);
+        assert_eq!(calls.get(), 0, "{license}");
+    }
+
+    win.set_store_build(true);
+    win.set_license_state("full".into());
+    let plain = picture(940, true);
+    wait(40);
+    wait(120);
+    assert!(calls.get() > 0, "the window asks for the first picture by itself");
+    assert_ne!(picture(940, true), plain, "the dot is glass");
+
+    // Behind other windows, behind Settings, and while Eqho works, nothing is drawn.
+    let rests = |why: &str| {
+        picture(940, true);
+        wait(40);
+        let before = calls.get();
+        wait(120);
+        wait(120);
+        assert_eq!(calls.get(), before, "{why}");
+    };
+    win.set_window_in_front(false);
+    rests("another window is in front");
+    win.set_window_in_front(true);
+    win.set_settings_open(true);
+    rests("Settings cover the dot");
+    win.set_settings_open(false);
+    let ready = win.get_header_status();
+    let mut working = ready.clone();
+    working.kind = "working".into();
+    win.set_header_status(working);
+    rests("Eqho is working");
+    win.set_header_status(ready);
+    win.set_window_in_front(false);
+
+    // The open sign stays left of the tabs, at every size of the window and of the text.
+    for (width, zoom, scale_factor) in
+        [(940, 1.0, 1.0), (600, 1.0, 1.0), (600, 1.38, 1.0), (940, 1.38, 1.0), (1180, 1.0, 1.25), (1400, 1.24, 1.5)]
+    {
+        win.window()
+            .dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor });
+        win.global::<Theme>().set_scale(zoom);
+        for dark in [true, false] {
+            win.global::<Theme>().set_dark(dark);
+            *dot.borrow_mut() = UnlimitedDot::new(4_711);
+            for ms in (0..=2_400_u64).step_by(100) {
+                at_ms.set(ms);
+                win.invoke_draw_unlimited_dot(true);
+                if ms % 400 != 0 {
+                    continue;
+                }
+                let name = format!("unlimited_{width}_{zoom}_{scale_factor}_{ms:04}_{}", if dark { "dark" } else { "light" });
+                let open = picture(width, dark);
+                maybe_save_png(dump_dir.as_ref(), &name, &open, width, 560);
+                win.set_license_state("trial".into());
+                let without = picture(width, dark);
+                win.set_license_state("full".into());
+                let changed: Vec<usize> = (0..open.len() / 4)
+                    .filter(|i| open[i * 4..i * 4 + 4] != without[i * 4..i * 4 + 4])
+                    .map(|i| i % width as usize)
+                    .collect();
+                let right = *changed.iter().max().unwrap() as f32 / (zoom * scale_factor);
+                assert!(right < 112.0, "{name}: reaches {right}");
+            }
+        }
+    }
+    win.window().dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: 1.5 });
+    win.global::<Theme>().set_scale(1.0);
+    for dark in [true, false] {
+        win.global::<Theme>().set_dark(dark);
+        win.set_status_popup_open(true);
+        win.invoke_draw_unlimited_dot(true);
+        let name = format!("unlimited_popup_{}", if dark { "dark" } else { "light" });
+        maybe_save_png(dump_dir.as_ref(), &name, &picture(1410, dark), 1410, 560);
+    }
 }

@@ -18,6 +18,7 @@ pub mod recovery;
 pub mod script;
 pub mod settings;
 pub mod share;
+pub mod signfx;
 pub mod spoken;
 pub mod textproc;
 pub mod tinypacks;

@@ -726,12 +726,34 @@ export component EqhoWordmark inherits Rectangle {
     }
 }
 
+// A picture of the blue glass of Eqho Unlimited, drawn by `unlimited_dot.rs` in exact pixels.
+// The dot in it, or the left end of the sign it melts into, is in the middle of a square of `size`.
+component UnlimitedPicture inherits Rectangle {
+    in property <image> picture;
+    in property <length> size;
+    width: root.size;
+    height: root.size;
+
+    Image {
+        source: root.picture;
+        width: self.source.width * 1phx;
+        height: self.source.height * 1phx;
+        // The dot rests 0.63 units left of the middle of the picture. One unit is 11.8 pixels.
+        x: (parent.width - self.width) / 2 + 0.63 * 11.8px * Theme.scale;
+        y: (parent.height - self.height) / 2;
+        accessible-role: none;
+    }
+}
+
 // 10px top-bar status dot positioned tight beside the wordmark.
 // Never color alone: each state has its own shape (solid blue, pulsing dual-halo blue,
 // rotating open-top blue arc, hollow grey circle, solid red) + hover tooltip + click popup.
 component HeaderStatusDot inherits Rectangle {
     in property <HeaderStatusState> status;
     in property <bool> popup-open: false;
+    // Someone who has Eqho Unlimited gets this picture in place of the plain "ready" dot.
+    in property <bool> unlimited: false;
+    in property <image> unlimited-picture;
     callback clicked();
 
     property <string> effective-kind: root.status.kind == "" ? "ready" : root.status.kind;
@@ -739,6 +761,9 @@ component HeaderStatusDot inherits Rectangle {
     property <bool> is-working: root.effective-kind == "working";
     property <bool> is-setup: root.effective-kind == "setup";
     property <bool> is-problem: root.effective-kind == "problem";
+    property <bool> is-glass: root.unlimited
+        && root.effective-kind == "ready"
+        && root.unlimited-picture.width > 0;
     property <string> hover-tip: root.status.detail != ""
         ? ((root.status.title != "" ? root.status.title : "Ready") + " · " + root.status.detail)
         : (root.status.title != "" ? root.status.title : "Ready");
@@ -769,7 +794,8 @@ component HeaderStatusDot inherits Rectangle {
     background: dot-touch.has-hover || root.popup-open ? Theme.surface-hover : transparent;
 
     accessible-role: button;
-    accessible-label: root.status.spoken-label != "" ? root.status.spoken-label : "Eqho status: ready";
+    accessible-label: (root.status.spoken-label != "" ? root.status.spoken-label : "Eqho status: ready")
+        + (root.unlimited ? ", Eqho Unlimited" : "");
     accessible-action-default => { root.clicked(); }
 
     // Listening dual pulsing halos (drawn behind solid core, unclipped)
@@ -795,7 +821,11 @@ component HeaderStatusDot inherits Rectangle {
     }
 
     // Solid dot for Ready, Listening, or Problem
-    if !root.is-working && !root.is-setup : Rectangle {
+    if root.is-glass : UnlimitedPicture {
+        size: root.width;
+        picture: root.unlimited-picture;
+    }
+    if !root.is-working && !root.is-setup && !root.is-glass : Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         width: 9px * Theme.scale;
@@ -868,6 +898,8 @@ component HeaderStatusDot inherits Rectangle {
 // optional one-tap action link such as "Finish setup >" or "Retry >").
 export component HeaderStatusPopup inherits Rectangle {
     in property <HeaderStatusState> status;
+    in property <bool> unlimited: false;
+    in property <image> unlimited-sign;
     callback action-clicked(string);
     callback dismiss();
 
@@ -923,6 +955,29 @@ export component HeaderStatusPopup inherits Rectangle {
                     font-size: 12px * Theme.scale;
                     color: Theme.text-muted;
                     wrap: word-wrap;
+                }
+
+                if root.unlimited : HorizontalLayout {
+                    padding-top: 5px * Theme.scale;
+                    spacing: 7px * Theme.scale;
+                    alignment: start;
+
+                    // As wide as the sign. The picture has its left end in the middle of a square.
+                    Rectangle {
+                        width: 24px * Theme.scale;
+                        UnlimitedPicture {
+                            size: 9px * Theme.scale;
+                            x: 0px;
+                            picture: root.unlimited-sign;
+                        }
+                    }
+
+                    Text {
+                        text: "Eqho Unlimited";
+                        font-size: 12px * Theme.scale;
+                        color: Theme.text;
+                        vertical-alignment: center;
+                    }
                 }
 
                 if root.status.action-label != "" : Rectangle {
@@ -989,6 +1044,8 @@ export component TopBar inherits Rectangle {
     in property <bool> tour-active: false;
     in property <image> logo-image;
     in property <HeaderStatusState> header-status;
+    in property <bool> unlimited: false;
+    in property <image> unlimited-picture;
     in-out property <bool> status-popup-open: false;
     callback tab-selected(string);
     callback theme-toggled();
@@ -1021,6 +1078,8 @@ export component TopBar inherits Rectangle {
                 padding-top: 2px * Theme.scale;
                 HeaderStatusDot {
                     status: root.header-status;
+                    unlimited: root.unlimited;
+                    unlimited-picture: root.unlimited-picture;
                     popup-open: root.status-popup-open;
                     clicked => { root.status-popup-open = !root.status-popup-open; }
                     if Tour.highlights("status") : TourRing {

@@ -2106,6 +2106,7 @@ fn present_dashboard(dash: &DashboardWindow) {
         let _ = dash.hide();
     }
     let _ = dash.show();
+    dash.set_window_in_front(true);
     dash.window().set_minimized(false);
     dash.window().with_winit_window(|winit_win| {
         winit_win.set_minimized(false);
@@ -2194,6 +2195,9 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
         // Populate initial state
         {
             let mut c = ctrl.borrow_mut();
+            if let Some(dash) = &c.dashboard {
+                crate::unlimited_dot::start(dash, Arc::clone(&c.damt_platform) as Arc<dyn PlatformServices>);
+            }
             c.refresh_mics(false);
             let is_dark = c.resolved_is_dark();
             let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -2277,7 +2281,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
         }
 
         wire_dashboard_callbacks(ctrl);
-        watch_file_drops(ctrl);
+        watch_window_events(ctrl);
     }
 
     // The seven days move on while the app stays open in the tray.
@@ -2460,8 +2464,8 @@ fn audio_model_settled(ctrl: &Rc<RefCell<AppController>>, model: &str) {
     start_next_audio_file(ctrl);
 }
 
-/// Accept audio files that are dropped on the window.
-fn watch_file_drops(ctrl: &Rc<RefCell<AppController>>) {
+/// Accept audio files that are dropped on the window, and notice when it is in front.
+fn watch_window_events(ctrl: &Rc<RefCell<AppController>>) {
     use slint::winit_030::winit::event::WindowEvent;
     use slint::winit_030::{EventResult, WinitWindowAccessor};
 
@@ -2470,10 +2474,16 @@ fn watch_file_drops(ctrl: &Rc<RefCell<AppController>>) {
         return;
     };
     let ui = Arc::clone(&c.ui_sink);
+    let dash_w = dash.as_weak();
     #[cfg(target_os = "linux")]
     let ctrl_w = Rc::downgrade(ctrl);
     dash.window().on_winit_window_event(move |_window, event| {
         match event {
+            WindowEvent::Focused(in_front) => {
+                if let Some(dash) = dash_w.upgrade() {
+                    dash.set_window_in_front(*in_front);
+                }
+            }
             WindowEvent::HoveredFile(_) => ui.show_file_drag(true),
             WindowEvent::HoveredFileCancelled => ui.show_file_drag(false),
             WindowEvent::DroppedFile(path) => ui.drop_files(vec![path.clone()]),
@@ -2596,6 +2606,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             }
             if let Some(d) = dash_w.upgrade() {
                 d.set_hotkey_capturing(false);
+                d.set_window_in_front(false);
             }
             slint::CloseRequestResponse::HideWindow
         });

@@ -17,6 +17,7 @@ mod model_notice;
 mod open_requests;
 pub mod paths;
 pub mod posthog;
+mod unlimited_dot;
 pub mod usage_stats;
 mod chats;
 mod voice_notes;
