@@ -10,7 +10,7 @@ import Points from './Points.astro';
 import Shot from './Shot.astro';
 import SideHead from './SideHead.astro';
 import WaveField from './WaveField.astro';
-import { ANDROID_BETA, DOWNLOAD_PAGE, VERSION } from '../lib/site';
+import { ANDROID_BETA, DOWNLOAD_PAGE } from '../lib/site';
 import { SITE, pageLink, pagePath, t } from '../lib/i18n';
 
 interface Props { lang: string }
@@ -36,7 +36,6 @@ const appLd = {
   description: t(lang, 'meta.description'),
   url: `https://eqho.damt.xyz${pagePath(lang)}`,
   downloadUrl: SITE + DOWNLOAD_PAGE,
-  softwareVersion: VERSION,
   offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   author: { '@type': 'Organization', name: 'damt.xyz', url: 'https://damt.xyz' },
   publisher: { '@type': 'Organization', name: 'damt.xyz', url: 'https://damt.xyz' },
@@ -54,8 +53,7 @@ const appLd = {
         <DownloadButton lang={lang} />
         <a class="btn btn-line" href="#how">{t(lang, 'hero.ctaSecondary')}</a>
       </div>
-      <p class="meta">{t(lang, 'hero.meta', { version: VERSION })}</p>
-      <p class="next">{t(lang, 'start.soon')}</p>
+      <p class="meta">{t(lang, 'hero.meta')}</p>
     </div>
     <div class="cell span-2 staged show" data-wf="active">
       <WaveField />
@@ -136,7 +134,6 @@ const appLd = {
 <style>
   .phones-cell { display: grid; overflow: hidden; padding-block: clamp(36px, 5vw, 72px) 0; }
   .hero-text .meta { margin-block-start: 18px; }
-  .next { margin-block-start: 10px; font-size: 0.875rem; line-height: 1.5; color: var(--muted); max-width: 48ch; }
   .stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   .stats dd { margin: 0; font-size: clamp(1.625rem, 2.4vw, 2.125rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
   :global([dir="rtl"]) .stats dd { text-align: right; }
