@@ -1137,6 +1137,34 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             }
         }
 
+        // The screens for the Microsoft Store pictures: 3x and a little narrower, so that the text stays
+        // readable on a small preview.
+        window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged { scale_factor: 3.0 });
+        let store_rows = [
+            entry(
+                1_797_930_600.0,
+                "Yes, the numbers are in. We are ahead of plan, so let's book the bigger room for January.",
+                None,
+                "en",
+                "parakeet-tdt-v2",
+                Some("team-call.m4a"),
+            ),
+            site_entries[1].clone(),
+            site_entries[2].clone(),
+            site_entries[3].clone(),
+        ];
+        win.set_history_rows(ModelRc::new(VecModel::from(build_history_rows(&store_rows))));
+        win.set_transcribe_rows(ModelRc::new(VecModel::from(build_transcribe_rows(&store_rows, "", false))));
+        for dark in [true, false] {
+            win.set_logo_image(wordmark_image(dark));
+            for tab in ["general", "models", "transcribe", "history"] {
+                win.set_active_tab(tab.into());
+                let picture = render_dashboard_rgba(&window_adapter, &win, 2640, 1650, dark);
+                let theme = if dark { "dark" } else { "light" };
+                maybe_save_png(dump_dir.as_ref(), &format!("store3_{tab}_{theme}"), &picture, 2640, 1650);
+            }
+        }
+
         window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
             scale_factor: 1.0,
         });
