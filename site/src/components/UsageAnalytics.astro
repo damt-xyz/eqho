@@ -18,7 +18,7 @@ const events: [string, string][] = [
   ['optedIn', 'analytics_opted_in'], ['started', 'app_started'], ['onboarding', 'onboarding_completed'],
   ['model', 'model_downloaded'], ['dictation', 'dictation_completed'],
 ];
-// The desktop app from 0.10.0 on: one summary a day (usage_stats.rs).
+// The desktop app from 1.0.0 on: one summary a day (usage_stats.rs).
 // i18n-keys: privacy.usage.e.dailyLabel privacy.usage.d.enabled privacy.usage.d.daily
 const dailyEvents: [string, string][] = [['enabled', 'usage_stats_enabled'], ['daily', 'daily_summary']];
 // i18n-keys: privacy.usage.f.distinctId privacy.usage.f.personProfile privacy.usage.f.geoip privacy.usage.f.ip privacy.usage.f.lib
@@ -57,11 +57,11 @@ const dailyFields: [string[], string[], string][] = [
   [['$lib'], ['eqho'], 'lib'],
   [['platform'], ['windows'], 'platform'],
   [['os_version'], ['10.0.26100'], 'osVersion'],
-  [['app_version'], ['0.10.0'], 'appVersion'],
+  [['app_version'], ['1.0.0'], 'appVersion'],
   [['channel'], ['store'], 'channel'],
   [['license'], ['full'], 'license'],
   [['ui_language'], ['en'], 'uiLanguage'],
-  [['locale'], ['en-US'], 'locale'],
+  [['locale'], ['en'], 'locale'],
   [['dictations', 'dictations_batch', 'dictations_live', 'dictations_gpu', 'dictations_cpu'], ['10', '8', '2', '9', '1'], 'dictations'],
   [['dictations_by_language'], ['en: 7, bg: 3'], 'byLanguage'],
   [['dictations_by_model'], ['large-v3-turbo-q5: 10'], 'byModel'],

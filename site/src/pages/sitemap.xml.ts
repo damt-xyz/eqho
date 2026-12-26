@@ -4,6 +4,11 @@ import { LOCALIZED_PAGES, SITE, pageLangs, pagePath } from '../lib/i18n';
 const LASTMOD = '2026-11-27';
 const META: Record<string, { freq: string; prio: string }> = {
   '': { freq: 'monthly', prio: '1.0' },
+  features: { freq: 'monthly', prio: '0.8' },
+  'voice-notes': { freq: 'monthly', prio: '0.8' },
+  languages: { freq: 'monthly', prio: '0.7' },
+  pricing: { freq: 'monthly', prio: '0.8' },
+  help: { freq: 'monthly', prio: '0.6' },
   privacy: { freq: 'yearly', prio: '0.5' },
   changelog: { freq: 'weekly', prio: '0.6' },
   business: { freq: 'monthly', prio: '0.7' },

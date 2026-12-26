@@ -1,0 +1,62 @@
+---
+import PageHead from './PageHead.astro';
+import Points from './Points.astro';
+import SideHead from './SideHead.astro';
+import StoreButton from './StoreButton.astro';
+import { RELEASES_URL } from '../lib/site';
+import { t } from '../lib/i18n';
+interface Props { lang: string }
+const { lang } = Astro.props;
+// i18n-keys: pricing.free.name pricing.free.price pricing.free.unit pricing.free.l1 pricing.free.l2 pricing.free.l3
+// i18n-keys: pricing.full.name pricing.full.price pricing.full.unit pricing.full.l1 pricing.full.l2 pricing.full.l3
+// i18n-keys: pricing.gh.name pricing.gh.price pricing.gh.unit pricing.gh.l1 pricing.gh.l2 pricing.gh.l3
+// i18n-keys: pricing.biz.name pricing.biz.price pricing.biz.unit pricing.biz.l1 pricing.biz.l2 pricing.biz.l3
+const plans = ['free', 'full', 'gh', 'biz'].map((id) => ({
+  id, name: t(lang, `pricing.${id}.name`), price: t(lang, `pricing.${id}.price`), unit: t(lang, `pricing.${id}.unit`),
+  lines: [1, 2, 3].map((n) => t(lang, `pricing.${id}.l${n}`)),
+}));
+// i18n-keys: pricing.good.f1.title pricing.good.f1.body pricing.good.f2.title pricing.good.f2.body pricing.good.f3.title pricing.good.f3.body
+---
+<PageHead title={t(lang, 'pricing.title')}>{t(lang, 'pricing.lede')}</PageHead>
+
+<section class="band">
+  <div class="frame-row plans">
+    {plans.map((p) => (
+      <div class="plan">
+        <div class="top">
+          <h2>{p.name}</h2>
+          <p class="price" dir="auto">{p.price}</p>
+          <p class="muted">{p.unit}</p>
+        </div>
+        <ul>{p.lines.map((l) => <li>{l}</li>)}</ul>
+        <div class:list={['act', { none: p.id === 'full' }]}>
+          {p.id === 'free' && <StoreButton lang={lang} />}
+          {p.id === 'gh' && <a class="btn btn-line" href={RELEASES_URL}>{t(lang, 'pricing.gh.link')}</a>}
+          {p.id === 'biz' && <a class="btn btn-line" href="/business/" hreflang={lang === 'en' ? undefined : 'en'}>{t(lang, 'pricing.biz.link')}</a>}
+        </div>
+      </div>
+    ))}
+  </div>
+</section>
+
+<section class="band" aria-labelledby="good-h">
+  <div class="frame-row">
+    <SideHead id="good-h" title={t(lang, 'pricing.good.title')} />
+    <Points lang={lang} prefix="pricing.good.f" icons={['microphone', 'clock-counter-clockwise', 'globe']} />
+  </div>
+</section>
+
+<style>
+  .plan { display: grid; grid-template-rows: subgrid; grid-row: span 3; gap: 0; min-inline-size: 0; }
+  .plan + .plan { border-inline-start: 1px solid var(--line); }
+  .top { padding: var(--cell-y) var(--cell-x) 24px; }
+  .band .plan h2 { font-size: 1.0625rem; letter-spacing: -0.01em; }
+  .price { margin-block: 28px 4px; font-family: var(--font-display); font-size: clamp(2.5rem, 3.4vw, 3.25rem); font-weight: 620; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; text-align: start; }
+  .top .muted { font-size: 0.9375rem; }
+  ul { list-style: none; margin: 0; padding: 0; }
+  li { padding: 12px var(--cell-x); border-block-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.45; }
+  .act { padding: 20px var(--cell-x) var(--cell-y); border-block-start: 1px solid var(--line); }
+  .act :global(.btn) { inline-size: 100%; }
+  @media (max-width: 1023px) { .plan:nth-child(3) { border-inline-start: 0; } .band > .plans.frame-row > .plan:nth-child(2) { border-block-start: 0; } }
+  @media (max-width: 639px) { .act.none { display: none; } .plan + .plan { border-inline-start: 0; } .band > .plans.frame-row > .plan:nth-child(2) { border-block-start: 1px solid var(--line); } }
+</style>

@@ -4,6 +4,8 @@ import { REPO_URL, STORE_URL, SUPPORT_EMAIL } from '../lib/site';
 import { DEFAULT_LANG, pageLink, pagePath, t, tSplit } from '../lib/i18n';
 interface Props { lang?: string }
 const { lang = DEFAULT_LANG } = Astro.props;
+// i18n-keys: nav.features nav.notes nav.languages nav.pricing
+const pages = [['features', 'features'], ['voice-notes', 'notes'], ['languages', 'languages'], ['pricing', 'pricing']].map(([p, key]) => ({ href: pagePath(lang, p), text: t(lang, `nav.${key}`) }));
 const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
 ---
 <footer class="site-footer">
@@ -14,14 +16,14 @@ const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
   <div class="f-group cell">
     <h2>{t(lang, 'footer.get')}</h2>
     <ul>
-      <li><a href={STORE_URL}>{t(lang, 'footer.store')}</a></li>
-      <li><a href="/changelog/" hreflang={lang === 'en' ? undefined : 'en'}>{t(lang, 'footer.changelog')}</a></li>
-      <li><a href={REPO_URL}>{t(lang, 'footer.source')}</a></li>
+      {pages.map((p) => <li><a href={p.href}>{p.text}</a></li>)}
+      <li><a href="/business/" hreflang={lang === 'en' ? undefined : 'en'}>{t(lang, 'footer.business')}</a></li>
     </ul>
   </div>
   <div class="f-group cell">
     <h2>{t(lang, 'footer.help')}</h2>
     <ul>
+      <li><a href={pagePath(lang, 'help')}>{t(lang, 'nav.help')}</a></li>
       <li><a href={`mailto:${SUPPORT_EMAIL}`}>{t(lang, 'footer.support')}</a></li>
       <li><a href={pageLink(lang, 'privacy').href} hreflang={pageLink(lang, 'privacy').hreflang}>{t(lang, 'footer.privacy')}</a></li>
     </ul>
@@ -29,6 +31,9 @@ const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
   <div class="f-group cell">
     <h2>{t(lang, 'footer.about')}</h2>
     <ul>
+      <li><a href={STORE_URL}>{t(lang, 'footer.store')}</a></li>
+      <li><a href={REPO_URL}>{t(lang, 'footer.source')}</a></li>
+      <li><a href="/changelog/" hreflang={lang === 'en' ? undefined : 'en'}>{t(lang, 'footer.changelog')}</a></li>
       <li>{madeA}<a href="https://damt.xyz">damt.xyz</a>{madeB}</li>
       <li>{t(lang, 'footer.copyright')}</li>
     </ul>

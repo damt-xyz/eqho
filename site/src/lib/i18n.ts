@@ -93,8 +93,8 @@ export function pagePath(lang: Lang, page = ''): string {
   return lang === DEFAULT_LANG ? `/${p}` : `/${lang}/${p}`;
 }
 
-/** Pages that exist in every language (the changelog stays English only). */
-export const LOCALIZED_PAGES = ['', 'privacy'];
+/** Pages that exist in every language (the changelog and the business page stay English only). */
+export const LOCALIZED_PAGES = ['', 'features', 'voice-notes', 'languages', 'pricing', 'help', 'privacy'];
 
 /** Languages a localized page is built in (the privacy page stays English until PRIVACY_TRANSLATED). */
 export function pageLangs(page = ''): string[] {

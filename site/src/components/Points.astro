@@ -1,0 +1,20 @@
+---
+// Short points in three columns with lines between them. Stands beside a SideHead, or under a picture.
+import { icon } from '../lib/icons';
+import { t } from '../lib/i18n';
+interface Props { lang: string; prefix: string; icons?: string[]; count?: number }
+const { lang, prefix, icons = [], count = icons.length } = Astro.props;
+const items = Array.from({ length: count }, (_, i) => ({
+  icon: icons[i] ? icon(icons[i]) : '',
+  title: t(lang, `${prefix}${i + 1}.title`), body: t(lang, `${prefix}${i + 1}.body`),
+}));
+---
+<ul class="points span-3">
+  {items.map((p, i) => (
+    <li>
+      {p.icon ? <span class="ic" set:html={p.icon} /> : <span class="num" aria-hidden="true">{i + 1}</span>}
+      <h3>{p.title}</h3>
+      <p class="muted">{p.body}</p>
+    </li>
+  ))}
+</ul>

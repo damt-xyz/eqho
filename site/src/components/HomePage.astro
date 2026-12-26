@@ -1,459 +1,130 @@
 ---
+// Every section is a row of cells on the frame's four columns (see .frame-row in BaseLayout).
+import CleanDemo from './CleanDemo.astro';
+import DictationDemo from './DictationDemo.astro';
+import GetRow from './GetRow.astro';
+import NoteDemo from './NoteDemo.astro';
+import Points from './Points.astro';
 import Shot from './Shot.astro';
+import SideHead from './SideHead.astro';
+import StoreButton from './StoreButton.astro';
 import WaveField from './WaveField.astro';
-// Phosphor Icons (Regular, MIT, unmodified SVGs; licence in public/licenses/phosphor-icons.txt).
-import icClipboard from '../icons/clipboard-text.svg?raw';
-import icBook from '../icons/book-open-text.svg?raw';
-import icMic from '../icons/microphone.svg?raw';
-import icLifebuoy from '../icons/lifebuoy.svg?raw';
-import icHistory from '../icons/clock-counter-clockwise.svg?raw';
-import icSpeaker from '../icons/speaker-low.svg?raw';
-import icHalf from '../icons/circle-half.svg?raw';
-import icCompass from '../icons/compass.svg?raw';
-import icUserMinus from '../icons/user-minus.svg?raw';
-import icReceiptX from '../icons/receipt-x.svg?raw';
-import icCode from '../icons/code.svg?raw';
-const ico = (svg: string) => svg.replace('<svg ', '<svg aria-hidden="true" focusable="false" ');
-import { RELEASES_URL, STORE_URL, VERSION } from '../lib/site';
-import { ONE_MODEL_LANGUAGES, TWO_MODEL_LANGUAGES } from '../lib/languages';
-import { pageLink, pagePath, shortTag, t, tSplit } from '../lib/i18n';
+import { STORE_URL, VERSION } from '../lib/site';
+import { pageLink, pagePath, t } from '../lib/i18n';
 
 interface Props { lang: string }
 const { lang } = Astro.props;
 
 // "Alt + Q" in the copy is shown as keys; the text itself stays in en.json.
 const HOTKEY = 'Alt + Q';
-function keyParts(s: string): { text: string; key: boolean }[] {
-  const out: { text: string; key: boolean }[] = [];
-  s.split(HOTKEY).forEach((part, i) => {
-    if (i > 0) out.push({ text: HOTKEY, key: true });
-    if (part) out.push({ text: part, key: false });
-  });
-  return out;
-}
+const keyParts = (s: string) => s.split(HOTKEY).flatMap((part, i) => [...(i > 0 ? [{ text: HOTKEY, key: true }] : []), ...(part ? [{ text: part, key: false }] : [])]);
 
 // i18n-keys: how.s1.title how.s1.body how.s2.title how.s2.body how.s3.title how.s3.body
 const steps = [1, 2, 3].map((n) => ({ n, title: t(lang, `how.s${n}.title`), body: t(lang, `how.s${n}.body`) }));
-// i18n-keys: private.p1.title private.p1.body private.p2.title private.p2.body private.p3.title private.p3.body
-const points = [1, 2, 3].map((n) => ({ icon: ico([icUserMinus, icReceiptX, icCode][n - 1]), title: t(lang, `private.p${n}.title`), body: t(lang, `private.p${n}.body`) }));
-// i18n-keys: speed.stat1.value speed.stat1.label speed.stat2.value speed.stat2.label speed.stat3.value speed.stat3.label
-const stats = [1, 2, 3].map((n) => ({ value: t(lang, `speed.stat${n}.value`), label: t(lang, `speed.stat${n}.label`) }));
-// i18n-keys: details.d1.title details.d1.body details.d2.title details.d2.body details.d3.title details.d3.body details.d4.title details.d4.body
-// i18n-keys: details.d5.title details.d5.body details.d6.title details.d6.body details.d7.title details.d7.body details.d8.title details.d8.body
-const details = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({ icon: ico([icClipboard, icBook, icMic, icLifebuoy, icHistory, icSpeaker, icHalf, icCompass][n - 1]), title: t(lang, `details.d${n}.title`), body: t(lang, `details.d${n}.body`) }));
+// i18n-keys: home.stat1.value home.stat1.label home.stat2.value home.stat2.label home.stat3.value home.stat3.label
+const stats = [1, 2, 3].map((n) => ({ value: t(lang, `home.stat${n}.value`), label: t(lang, `home.stat${n}.label`) }));
+const notes = pageLink(lang, 'voice-notes');
+const features = pageLink(lang, 'features');
 
-const RTL_LANGS = new Set(['ar', 'he', 'ps', 'fa', 'sd', 'ur', 'yi']);
-const names = new Intl.DisplayNames([lang], { type: 'language' });
-const chips = (list: [string, string][]) =>
-  list.map(([code, endo]) => {
-    const local = names.of(code) ?? '';
-    return { code, endo, local: local && local !== endo ? local : '', rtl: RTL_LANGS.has(code) };
-  });
-const groups = [
-  { title: t(lang, 'langs.tuned'), items: chips(TWO_MODEL_LANGUAGES) },
-  { title: t(lang, 'langs.strong'), items: chips(ONE_MODEL_LANGUAGES) },
-];
-
-// i18n-keys: faq.q1 faq.a1 faq.q2 faq.a2 faq.q3 faq.a3 faq.q4 faq.a4 faq.q5 faq.a5 faq.q6 faq.a6 faq.q7 faq.a7 faq.q8 faq.a8
-const LINKS: Record<number, { key: string; href: string; hreflang?: string }> = {
-  2: { key: 'faq.a2Link', ...pageLink(lang, 'privacy') },
-  7: { key: 'faq.a7Link', href: RELEASES_URL },
-};
-const faq = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => {
-  const link = LINKS[n];
-  const [a, b] = tSplit(lang, `faq.a${n}`);
-  const linkText = link ? (n === 2 ? t(lang, 'faq.a2Link') : t(lang, 'faq.a7Link')) : '';
-  return {
-    q: t(lang, `faq.q${n}`),
-    a, b, link: link ? { text: linkText, href: link.href, hreflang: link.hreflang } : null,
-    plain: t(lang, `faq.a${n}`, { link: linkText }),
-  };
-});
-
-const [otherA, otherB] = tSplit(lang, 'start.other');
-const demoKeys = t(lang, 'hero.demoKey').split('+').map((k) => k.trim());
-
-const appLd = (description: string) => ({
+const appLd = {
   '@context': 'https://schema.org',
   '@type': 'SoftwareApplication',
   name: 'Eqho',
   applicationCategory: 'UtilitiesApplication',
   operatingSystem: 'Windows 10, Windows 11, Linux, macOS',
-  description,
+  description: t(lang, 'meta.description'),
   url: `https://eqho.damt.xyz${pagePath(lang)}`,
   downloadUrl: STORE_URL,
   installUrl: STORE_URL,
   softwareVersion: VERSION,
+  offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
   author: { '@type': 'Organization', name: 'damt.xyz', url: 'https://damt.xyz' },
   publisher: { '@type': 'Organization', name: 'damt.xyz', url: 'https://damt.xyz' },
   license: 'https://www.gnu.org/licenses/agpl-3.0.html',
-  keywords: 'speech to text, voice typing, offline dictation, OpenAI Whisper, whisper.cpp, Rust dictation app, Vulkan speech to text, AMD GPU dictation, cross-vendor GPU transcription, private speech to text, local voice recognition',
-});
-const faqLd = {
-  '@context': 'https://schema.org',
-  '@type': 'FAQPage',
-  mainEntity: faq.map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.plain } })),
 };
 ---
-<script type="application/ld+json" set:html={JSON.stringify(appLd(t(lang, 'meta.description'))).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')} />
-<script type="application/ld+json" set:html={JSON.stringify(faqLd).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')} />
+<script type="application/ld+json" set:html={JSON.stringify(appLd).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')} />
 
-<!--
-  Every section is a row of cells on the frame's four columns (see .frame-row in BaseLayout):
-  the first column says what it is about, the other three show it.
--->
-
-<!-- 1. Hero -->
-<section class="band hero">
+<section class="band">
   <div class="frame-row">
     <div class="cell span-2 hero-text">
       <h1>{t(lang, 'hero.title1')}<br />{t(lang, 'hero.title2')}</h1>
       <p class="lede">{keyParts(t(lang, 'hero.lede')).map((p) => (p.key ? <kbd>{p.text}</kbd> : p.text))}</p>
       <div class="cta-row">
-        <a class="btn btn-fill ms-only" href={STORE_URL} aria-label={t(lang, 'nav.storeAria')}><img class="ms-logo" src="/assets/brand/ms-store.svg" alt="" width="18" height="18" />{t(lang, 'hero.cta')}</a>
-        <span class="btn play-chip play-only" role="img" aria-label={t(lang, 'play.soonAria')}><img src="/assets/brand/google-play.svg" alt="" width="17" height="18" /><span aria-hidden="true">{t(lang, 'play.soon')}</span></span>
+        <StoreButton lang={lang} />
         <a class="btn btn-line" href="#how">{t(lang, 'hero.ctaSecondary')}</a>
       </div>
       <p class="trial ms-only">{t(lang, 'hero.trial')}</p>
       <p class="meta">{t(lang, 'hero.meta', { version: VERSION })}</p>
     </div>
-    <div class="cell span-2 staged hero-stage" data-wf="active">
+    <div class="cell span-2 staged show" data-wf="active">
       <WaveField />
-      <div class="stage" role="img" aria-label={t(lang, 'hero.demoLabel')} data-wf-anchor id="demo">
-        <div class="window" aria-hidden="true">
-          <div class="win-bar">
-            <svg class="notes-ico" viewBox="0 0 16 16" width="16" height="16"><rect x="1.5" y="1.5" width="13" height="13" rx="3.5" fill="#E0A63A"/><rect x="4.25" y="3.75" width="7.5" height="8.5" rx="1" fill="#FFF8E8"/><path d="M5.6 6h4.8M5.6 8h4.8M5.6 10h3" stroke="#B07A1C" stroke-width="0.9" stroke-linecap="round"/></svg>
-            <span>{t(lang, 'hero.demoApp')} · {t(lang, 'hero.demoTitle')}</span>
-          </div>
-          <div class="win-body">
-            <span class="ghost">{t(lang, 'hero.demoText')}</span>
-            <span class="note" id="note" data-text={t(lang, 'hero.demoText')} data-lang={lang}>{t(lang, 'hero.demoText')}<span class="caret"></span></span>
-          </div>
-        </div>
-        <div class="overlay" id="overlay" aria-hidden="true">
-          <div class="pill" data-wf-centre>
-            <picture class="for-dark">
-              <source media="(prefers-reduced-motion: reduce)" srcset="/assets/pill/pill-dark-still.webp" />
-              <img src="/assets/pill/pill-dark.webp" alt="" width="840" height="153" loading="lazy" decoding="async" />
-            </picture>
-            <picture class="for-light">
-              <source media="(prefers-reduced-motion: reduce)" srcset="/assets/pill/pill-light-still.webp" />
-              <img src="/assets/pill/pill-light.webp" alt="" width="840" height="153" loading="lazy" decoding="async" />
-            </picture>
-          </div>
-          <div class="underbar">
-            <span class="ub-btn ub-muted">✕</span>
-            <span class="ub-div"></span>
-            <span class="ub-timer" id="ub-timer">0:00</span>
-            <span class="ub-chip"><span>{shortTag(lang)}</span><svg class="ub-chev" viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
-            <span class="ub-chip mode">{t(lang, 'hero.demoMode')}</span>
-            <span class="ub-btn ub-pin-on"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5L13.5 6.5L11.5 8.5L10.5 11.5L4.5 5.5L7.5 4.5L9.5 2.5Z"/><path d="M7.5 8.5L3 13"/></svg></span>
-            <span class="ub-done">✓</span>
-          </div>
-        </div>
-        <div class="keytoast" id="keytoast" aria-hidden="true">{demoKeys.map((k, i) => (<>{i > 0 && <span class="plus">+</span>}<kbd>{k}</kbd></>))}</div>
-      </div>
+      <DictationDemo lang={lang} />
     </div>
   </div>
 </section>
 
-<!-- 2. How it works -->
 <section class="band" id="how" aria-labelledby="how-h">
   <div class="frame-row">
-    <div class="cell head-cell">
-      <span class="label">{t(lang, 'how.label')}</span>
-      <h2 id="how-h">{t(lang, 'how.title')}</h2>
-      <p class="sub">{t(lang, 'how.lede')}</p>
-    </div>
-    {steps.map((s) => (
-      <div class="cell step">
-        <span class="num" aria-hidden="true">{s.n}</span>
-        <h3>{keyParts(s.title).map((p) => (p.key ? <kbd>{p.text}</kbd> : p.text))}</h3>
-        <p class="muted">{keyParts(s.body).map((p) => (p.key ? <kbd>{p.text}</kbd> : p.text))}</p>
-      </div>
-    ))}
-  </div>
-</section>
-
-<!-- 3. Batch or Live -->
-<section class="band" id="features" aria-labelledby="features-h">
-  <div class="frame-row">
-    <div class="cell head-cell">
-      <div class="stick">
-        <span class="label">{t(lang, 'delivery.label')}</span>
-        <h2 id="features-h">{t(lang, 'delivery.title')}</h2>
-        <p class="sub">{t(lang, 'delivery.body')}</p>
-      </div>
-    </div>
-    <div class="cell span-3 staged"><Shot name="ui-dictation" alt={t(lang, 'delivery.shotAlt')} /></div>
-  </div>
-</section>
-
-<!-- 4. Privacy -->
-<section class="band" aria-labelledby="private-h">
-  <div class="frame-row">
-    <div class="cell head-cell">
-      <span class="label">{t(lang, 'private.label')}</span>
-      <h2 id="private-h">{t(lang, 'private.title')}</h2>
-      <p class="sub">{t(lang, 'private.body')}</p>
-      <p class="more"><a href={pageLink(lang, 'privacy').href} hreflang={pageLink(lang, 'privacy').hreflang}>{t(lang, 'private.link')}</a></p>
-    </div>
-    {points.map((p) => (
-      <div class="cell">
-        <span class="ic" set:html={p.icon} />
-        <h3>{p.title}</h3>
-        <p class="muted">{p.body}</p>
-      </div>
-    ))}
-  </div>
-</section>
-
-<!-- 5. Speed -->
-<section class="band" aria-labelledby="speed-h">
-  <div class="frame-row speed">
-    <div class="cell head-cell">
-      <div class="stick">
-        <span class="label">{t(lang, 'speed.label')}</span>
-        <h2 id="speed-h">{t(lang, 'speed.title')}</h2>
-        <p class="sub">{t(lang, 'speed.body')}</p>
-      </div>
-    </div>
-    <div class="cell span-3 staged"><Shot name="ui-language" alt={t(lang, 'speed.shotAlt')} /></div>
-    <dl class="stats span-3">
-      {stats.map((s) => (
-        <div class="cell">
-          <dt>{s.label}</dt>
-          <dd dir="auto">{s.value}</dd>
-        </div>
+    <SideHead id="how-h" title={t(lang, 'how.title')} body={t(lang, 'how.lede')} />
+    <ol class="points span-3">
+      {steps.map((s) => (
+        <li>
+          <span class="num" aria-hidden="true">{s.n}</span>
+          <h3>{keyParts(s.title).map((p) => (p.key ? <kbd>{p.text}</kbd> : p.text))}</h3>
+          <p class="muted">{s.body}</p>
+        </li>
       ))}
+    </ol>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="notes-h">
+  <div class="frame-row">
+    <div class="cell span-2 staged show"><NoteDemo lang={lang} /></div>
+    <div class="cell span-2 half">
+      <h2 id="notes-h">{t(lang, 'home.notes.title')}</h2>
+      <p class="sub">{t(lang, 'home.notes.body')}</p>
+      <p class="small">{t(lang, 'notes.apps')}<br />{t(lang, 'notes.where')}</p>
+      <p class="more"><a href={notes.href} hreflang={notes.hreflang}>{t(lang, 'home.notes.link')}</a></p>
+    </div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="clean-h">
+  <div class="frame-row">
+    <div class="cell span-2 half">
+      <h2 id="clean-h">{t(lang, 'home.clean.title')}</h2>
+      <p class="sub">{t(lang, 'home.clean.body')}</p>
+      <p class="more"><a href={features.href} hreflang={features.hreflang}>{t(lang, 'home.clean.link')}</a></p>
+    </div>
+    <div class="cell span-2 staged show"><CleanDemo lang={lang} /></div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="app-h">
+  <div class="frame-row with-points">
+    <SideHead id="app-h" title={t(lang, 'home.app.title')} body={t(lang, 'home.app.body')} />
+    <div class="cell span-3 staged"><Shot name="ui-dictation" alt={t(lang, 'home.app.alt')} /></div>
+    <dl class="points stats span-3">
+      {stats.map((s) => <div><dt>{s.label}</dt><dd dir="auto">{s.value}</dd></div>)}
     </dl>
   </div>
 </section>
 
-<!-- 6. Languages -->
-<section class="band" id="languages" aria-labelledby="langs-h">
+<section class="band" aria-labelledby="private-h">
   <div class="frame-row">
-    <div class="cell head-cell">
-      <div class="stick">
-        <span class="label">{t(lang, 'langs.label')}</span>
-        <h2 id="langs-h">{t(lang, 'langs.title')}</h2>
-        <p class="sub">{t(lang, 'langs.body')}</p>
-      </div>
-    </div>
-    <div class="langs span-3">
-      {groups.map((g) => (
-        <>
-          <h3>{g.title} <span class="count">{g.items.length}</span></h3>
-          <ul>
-            {g.items.map((c) => (
-              <li>
-                <img class="flag" src={`/assets/flags/${c.code}.svg`} alt="" width="21" height="14" loading="lazy" decoding="async" />
-                <span lang={c.code} dir={c.rtl ? 'rtl' : undefined}>{c.endo}</span>
-                {c.local && <span class="local">{c.local}</span>}
-              </li>
-            ))}
-          </ul>
-        </>
-      ))}
-    </div>
+    <SideHead id="private-h" title={t(lang, 'private.title')} body={t(lang, 'private.body')} link={{ ...pageLink(lang, 'privacy'), text: t(lang, 'private.link') }} />
+    {/* i18n-keys: private.p1.title private.p1.body private.p2.title private.p2.body private.p3.title private.p3.body */}
+    <Points lang={lang} prefix="private.p" icons={['user-minus', 'wifi-slash', 'code']} />
   </div>
 </section>
 
-<!-- 7. Details -->
-<section class="band" aria-labelledby="details-h">
-  <div class="frame-row">
-    <div class="cell head-cell">
-      <div class="stick">
-        <span class="label">{t(lang, 'details.label')}</span>
-        <h2 id="details-h">{t(lang, 'details.title')}</h2>
-      </div>
-    </div>
-    <div class="cell span-3 staged"><Shot name="ui-history" alt={t(lang, 'details.shotAlt')} /></div>
-  </div>
-  <div class="frame-row details">
-    {details.map((d) => (
-      <div class="cell">
-        <span class="ic" set:html={d.icon} />
-        <h3>{d.title}</h3>
-        <p class="muted">{d.body}</p>
-      </div>
-    ))}
-  </div>
-</section>
-
-<!-- 8. Get Eqho -->
-<section class="band get" id="get" aria-labelledby="get-h">
-  <div class="frame-row">
-    <div class="cell span-2">
-      <span class="label">{t(lang, 'start.label')}</span>
-      <h2 id="get-h">{t(lang, 'start.title')}</h2>
-    </div>
-    <div class="cell span-2">
-      <p class="sub">{t(lang, 'start.body')}</p>
-      <div class="cta-row">
-        <a class="btn btn-fill ms-only" href={STORE_URL} aria-label={t(lang, 'nav.storeAria')}><img class="ms-logo" src="/assets/brand/ms-store.svg" alt="" width="18" height="18" />{t(lang, 'start.cta')}</a>
-        <span class="btn play-chip play-only" role="img" aria-label={t(lang, 'play.soonAria')}><img src="/assets/brand/google-play.svg" alt="" width="17" height="18" /><span aria-hidden="true">{t(lang, 'play.soon')}</span></span>
-      </div>
-      <p class="req">{t(lang, 'start.req')}</p>
-      <p class="req">{otherA}<a href={RELEASES_URL}>{t(lang, 'start.otherLink')}</a>{otherB}</p>
-    </div>
-  </div>
-</section>
-
-<!-- 9. FAQ -->
-<section class="band faq" id="faq" aria-labelledby="faq-h">
-  <div class="frame-row">
-  <div class="cell head-cell"><div class="stick">
-    <span class="label">{t(lang, 'faq.label')}</span>
-    <h2 id="faq-h">{t(lang, 'faq.title')}</h2>
-  </div></div>
-  <div class="faq-list span-3">
-    {faq.map((f) => (
-      <details>
-        <summary><span>{f.q}</span><span class="pm" aria-hidden="true"></span></summary>
-        <p>{f.a}{f.link && <a href={f.link.href} hreflang={f.link.hreflang}>{f.link.text}</a>}{f.b}</p>
-      </details>
-    ))}
-  </div>
-  </div>
-</section>
-
-<script>import '../scripts/demo.ts';</script>
+<GetRow lang={lang} />
 
 <style>
-  .more { margin-block-start: 16px; font-weight: 600; font-size: 0.9375rem; }
-
-  /* Hero */
   .trial { margin-block-start: 16px; font-size: 0.9375rem; color: var(--text); }
-  .hero-stage { display: grid; align-items: center; padding-block: clamp(36px, 5vw, 72px); }
-  .stage { position: relative; isolation: isolate; padding-block-end: clamp(64px, 7vw, 84px); }
-  .window { background: var(--win, var(--panel)); border-radius: 10px; overflow: hidden; box-shadow: var(--shot-shadow); }
-  .win-bar {
-    display: flex; align-items: center; gap: 8px;
-    padding-block: 9px; padding-inline: 14px; font-size: 0.8125rem; color: var(--muted);
-    border-block-end: 1px solid var(--line); white-space: nowrap; overflow: hidden;
-  }
-  .win-bar > span { overflow: hidden; text-overflow: ellipsis; }
-  .notes-ico { flex: none; }
-  .win-body { overflow-wrap: anywhere;
-    display: grid; padding-block: clamp(22px, 3vw, 32px) clamp(72px, 8vw, 96px); padding-inline: clamp(20px, 3vw, 32px);
-    font-size: clamp(1.0625rem, 1.5vw, 1.25rem); line-height: 1.6; color: var(--text);
-  }
-  .win-body > span { grid-area: 1 / 1; }
-  .ghost { visibility: hidden; }
-  :global(.caret) {
-    display: inline-block; inline-size: 2px; block-size: 1.1em; margin-inline-start: 1px;
-    vertical-align: -0.17em; background: var(--accent); animation: caret 1.05s steps(1) infinite;
-  }
-  @keyframes caret { 50% { opacity: 0; } }
-  :global(.ph) { animation: ph-in 0.12s ease-out both; }
-  @keyframes ph-in { from { opacity: 0; } }
-
-  /* Pill centred on the window's bottom edge, the under-pill bar pinned below it. */
-  .overlay {
-    position: absolute; inset-inline: 0; inset-block-end: 0; margin-inline: auto;
-    display: flex; flex-direction: column; align-items: center; gap: 8px;
-    inline-size: min(84%, 440px);
-    transition: opacity 0.2s ease-out, transform 0.18s ease-out;
-  }
-  .live .overlay { opacity: 0; transform: scale(0.92); }
-  .live.pill-on .overlay { opacity: 1; transform: none; transition: opacity 0.18s ease-out, transform 0.18s ease-out; }
-  .pill { inline-size: 100%; }
-  .pill img { inline-size: 100%; aspect-ratio: 840 / 153; filter: var(--pill-shadow); }
-  .underbar {
-    display: inline-flex; align-items: center; gap: 4px; block-size: 34px; padding-inline: 5px;
-    border-radius: 999px; background: var(--ub-bg); border: 1px solid var(--ub-line);
-    box-shadow: var(--ub-shadow); color: var(--ub-text); font-size: 13px; line-height: 1; white-space: nowrap;
-  }
-  .ub-btn { inline-size: 24px; block-size: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; }
-  .ub-muted { color: var(--ub-muted); }
-  .ub-pin-on { color: var(--ub-blue); }
-  .ub-div { inline-size: 1px; block-size: 14px; background: var(--ub-div); }
-  .ub-timer { color: var(--ub-muted); font-variant-numeric: tabular-nums; padding-inline: 5px; min-inline-size: 3.2ch; }
-  .ub-chip { display: inline-flex; align-items: center; gap: 4px; block-size: 24px; padding-inline: 8px; border-radius: 999px; color: var(--ub-text); }
-  .ub-chip.mode { color: var(--ub-blue); }
-  .ub-chev { color: var(--ub-muted); }
-  .ub-done { inline-size: 30px; block-size: 24px; border-radius: 999px; background: var(--ub-done); color: #FFF; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
-
-  /* Keycap toast near the stage's lower start corner. */
-  .keytoast {
-    position: absolute; inset-inline-start: 14px; inset-block-end: calc(clamp(64px, 7vw, 84px) + 56px);
-    display: none; align-items: center; gap: 6px; padding-block: 6px; padding-inline: 8px;
-    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
-    box-shadow: var(--pop-shadow); font-size: 0.8125rem; color: var(--muted);
-    opacity: 0; transition: opacity 0.15s ease-out;
-  }
-  .live .keytoast { display: inline-flex; }
-  .live.toast-on .keytoast { opacity: 1; }
-  .keytoast kbd { transition: transform 0.08s ease-out, background-color 0.08s ease-out; }
-  .toast-press .keytoast kbd { transform: translateY(1px); background: var(--btn); border-color: var(--btn); color: #fff; }
-
-  /* Phosphor icons */
-  .ic { display: block; color: var(--text); margin-block-end: clamp(16px, 2.4vw, 32px); }
-  .ic :global(svg) { inline-size: 24px; block-size: 24px; display: block; }
-
-  /* The three numbers stand under the picture, the text next to both. */
-  .speed > .head-cell { grid-row: span 2; }
-  .stats { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-block-start: 1px solid var(--line); border-inline-start: 1px solid var(--line); }
-  .stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; padding-block: clamp(20px, 2vw, 28px); }
+  .stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   .stats dd { margin: 0; font-size: clamp(1.625rem, 2.4vw, 2.125rem); font-weight: 600; letter-spacing: -0.03em; line-height: 1.1; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
   .stats dt { margin-block-start: 6px; font-size: 0.875rem; color: var(--muted); line-height: 1.45; }
-
-  /* Languages: a plain list on the same three columns */
-  .langs { border-inline-start: 1px solid var(--line); }
-  .langs.span-3 h3 { padding: 14px var(--cell-x); font-size: 0.9375rem; background: var(--surface); }
-  .langs ul + h3 { border-block-start: 1px solid var(--line); }
-  .count { color: var(--muted); font-weight: 500; font-variant-numeric: tabular-nums; margin-inline-start: 4px; }
-  .langs ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .langs li {
-    display: flex; align-items: center; gap: 10px; min-inline-size: 0; min-block-size: 44px; padding: 8px var(--cell-x);
-    border-block-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.3;
-  }
-  .langs li:not(:nth-child(3n + 1)) { border-inline-start: 1px solid var(--line); }
-  .langs .flag { inline-size: 21px; block-size: 14px; flex: none; border-radius: 2px; }
-  .local { margin-inline-start: auto; color: var(--muted); font-size: 0.8125rem; text-align: end; }
-
-  /* Details */
-  .details .cell { border-block-start: 1px solid var(--line); }
-  .details .cell:nth-child(4n + 1) { border-inline-start: 0; }
-
-  /* Get */
-  .get.band h2 { font-size: clamp(2.1rem, 4vw, 3.25rem); letter-spacing: -0.03em; max-width: 14ch; }
-  .get .cell { padding-block: clamp(36px, 5vw, 72px); }
-  .get .sub { margin-block-start: 0; font-size: 1.0625rem; }
-  .req { margin-block-start: 10px; font-size: 0.9375rem; color: var(--muted); max-width: 60ch; }
-  .get .cta-row + .req { margin-block-start: 20px; }
-
-  /* FAQ */
-  .faq-list { border-inline-start: 1px solid var(--line); }
-  .faq-list details + details { border-block-start: 1px solid var(--line); }
-  .faq-list summary {
-    display: flex; align-items: center; justify-content: space-between; gap: 24px;
-    padding: 18px var(--cell-x); cursor: pointer; list-style: none; font-size: 1.0625rem; font-weight: 600;
-    transition: color var(--ease);
-  }
-  .faq-list summary::-webkit-details-marker { display: none; }
-  .faq-list summary:hover { color: var(--accent); transition-duration: 0s; }
-  .pm { position: relative; flex: none; inline-size: 14px; block-size: 14px; color: var(--muted); }
-  .pm::before, .pm::after { content: ''; position: absolute; inset-inline-start: 0; inset-block-start: 6px; inline-size: 14px; block-size: 2px; background: currentColor; border-radius: 1px; }
-  .pm::after { transform: rotate(90deg); transition: transform var(--ease); }
-  details[open] .pm::after { transform: rotate(0deg); }
-  .faq-list details p { padding: 0 var(--cell-x) 22px; color: var(--muted); max-width: calc(66ch + 2 * var(--cell-x)); }
-
-  @media (max-width: 1023px) {
-    .stats, .langs, .faq-list { border-inline-start: 0; }
-    .details .cell:nth-child(odd) { border-inline-start: 0; }
-    .details .cell:nth-child(-n + 2) { border-block-start: 1px solid var(--line); }
-    .ic { margin-block-end: 14px; }
-  }
-  @media (max-width: 767px) {
-    .langs ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .langs li:not(:nth-child(3n + 1)) { border-inline-start: 0; }
-    .langs li:nth-child(even) { border-inline-start: 1px solid var(--line); }
-  }
-  @media (max-width: 639px) {
-    .stats { grid-template-columns: minmax(0, 1fr); }
-    .stats > div + div { border-block-start: 1px solid var(--line); }
-    .local { display: none; }
-  }
 </style>

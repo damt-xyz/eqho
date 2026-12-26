@@ -22,12 +22,12 @@ const body = `# Eqho
 ## Tech Stack (v${VERSION})
 * Language & UI: Rust 1.95 + Slint 1.19 (\`renderer-software\`) + native Win32 per-pixel alpha overlay (\`Eqho.exe\`, static CRT, ~3.4 MB idle RAM, ~38 ms startup)
 * Engines, all in a separate child process (\`--model-host\`): \`whisper.cpp 1.9.6\` (OpenAI Whisper), \`sherpa-onnx\` (NVIDIA Parakeet and others) and TinyASR (language packs of 32 to 41 MB for the processor)
-* Hardware Acceleration: Cross-vendor Vulkan GPU (NVIDIA, AMD, Intel — no CUDA Toolkit required) plus clean-PC multi-threaded CPU inference (\`GGML_OPENMP=OFF\`, multi-ISA dispatch) and small models for PCs without a graphics card
+* Hardware Acceleration: Cross-vendor Vulkan GPU (NVIDIA, AMD, Intel, no CUDA Toolkit required) plus clean-PC multi-threaded CPU inference (\`GGML_OPENMP=OFF\`, multi-ISA dispatch) and small models for PCs without a graphics card
 * Environments: native Rust ${VERSION} for 64-bit Windows 10/11 (Microsoft Store), Linux x64 (AppImage, .deb, tar.gz) and macOS (Apple silicon and Intel); no 32-bit build.
 
 ## Key Features & Differentiators
 * **Universal Dictation:** Types into any focused application (Word, browsers, Slack, IDEs) via private clipboard paste or simulated Unicode typing, with per-app paste rules and focus verification.
-* **Fast on Any Machine:** ~0.25–0.38 s RTX 3060 Vulkan transcription; works on NVIDIA, AMD, and Intel GPUs or on the processor alone. You choose a language and a quality (Light or High quality), and Eqho picks the model.
+* **Fast on Any Machine:** ~0.25 to 0.38 s RTX 3060 Vulkan transcription; works on NVIDIA, AMD, and Intel GPUs or on the processor alone. You choose a language and a quality (Light or High quality), and Eqho picks the model.
 * **100% Local & Private:** No cloud, no accounts, no API keys. Audio never leaves the machine.
 * **Calm Overlay & Delivery Modes:** Voice-reactive glass pill with hover-reveal/pinnable under-pill controls, optional Live Text Preview, and selectable Batch or Live delivery mode.
 * **Customization:** dark and light theme, custom vocabulary, opt-in voice commands ("new line", "delete that"), literal text replacements, and volume ducking.

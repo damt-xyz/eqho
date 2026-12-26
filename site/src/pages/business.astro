@@ -114,19 +114,8 @@ const faq = [
   .offer li, .big { padding: 12px var(--cell-x); border-block-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.5; }
   .big { color: var(--muted); margin-block-start: auto; padding-block: 16px; }
 
-  .qa { margin: 0; border-inline-start: 1px solid var(--line); }
-  .qa > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
-  .qa > div + div { border-block-start: 1px solid var(--line); }
-  .qa dt { padding: 20px var(--cell-x); font-weight: 600; font-size: 1rem; }
-  .qa dd { margin: 0; padding: 20px var(--cell-x); color: var(--muted); border-inline-start: 1px solid var(--line); }
-
   .band .end h2 { font-size: clamp(2.1rem, 4vw, 3.25rem); letter-spacing: -0.03em; max-width: 14ch; }
   .end { padding-block: clamp(36px, 5vw, 72px); }
   .end .sub { margin-block-start: 0; font-size: 1.0625rem; }
-  @media (max-width: 1023px) { .offer, .qa { border-inline-start: 0; } }
-  @media (max-width: 639px) {
-    .qa > div { grid-template-columns: minmax(0, 1fr); }
-    .qa dd { border-inline-start: 0; padding-block: 0 20px; }
-    .qa dt { padding-block-end: 8px; }
-  }
+  @media (max-width: 1023px) { .offer { border-inline-start: 0; } }
 </style>

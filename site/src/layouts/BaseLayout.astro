@@ -105,6 +105,7 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
     --shot-shadow: 0 0 0 1px #313131;
     --pop-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 18px 48px -12px rgba(0, 0, 0, 0.7);
     --pill-shadow: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.5));
+    --bubble-me: #2F2F2F; --card-drop: 0 16px 36px -12px rgba(0, 0, 0, 0.6);
     --ub-bg: rgba(23, 23, 23, 0.96); --ub-line: #313131; --ub-text: #F5F5F5; --ub-muted: #A3A3A3; --ub-blue: #58A6FF; --ub-done: #0078D4; --ub-div: #3C3C3C;
     --ub-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
     /* One frame for every page: four equal columns, lines instead of gaps. */
@@ -139,6 +140,7 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
     --shot-shadow: 0 0 0 1px #D4D6DC;
     --pop-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 18px 48px -16px rgba(16, 24, 40, 0.28);
     --pill-shadow: drop-shadow(0 12px 24px rgba(16, 24, 40, 0.18));
+    --bubble-me: #FFFFFF; --card-drop: 0 16px 32px -16px rgba(16, 24, 40, 0.3);
     --ub-bg: rgba(255, 255, 255, 0.97); --ub-line: #D4D6DC; --ub-text: #16181D; --ub-muted: #5C6370; --ub-blue: #0969DA; --ub-done: #0078D4; --ub-div: #E2E4EA;
     --ub-shadow: 0 10px 26px -10px rgba(16, 24, 40, 0.25);
   }
@@ -166,6 +168,7 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
       --shot-shadow: 0 0 0 1px #D4D6DC;
       --pop-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 18px 48px -16px rgba(16, 24, 40, 0.28);
       --pill-shadow: drop-shadow(0 12px 24px rgba(16, 24, 40, 0.18));
+      --bubble-me: #FFFFFF; --card-drop: 0 16px 32px -16px rgba(16, 24, 40, 0.3);
       --ub-bg: rgba(255, 255, 255, 0.97); --ub-line: #D4D6DC; --ub-text: #16181D; --ub-muted: #5C6370; --ub-blue: #0969DA; --ub-done: #0078D4; --ub-div: #E2E4EA;
       --ub-shadow: 0 10px 26px -10px rgba(16, 24, 40, 0.25);
     }
@@ -242,6 +245,44 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   @media (max-width: 1023px) {
     .band > .frame-row > * + * { border-block-start: 1px solid var(--line); }
     .num { margin-block-end: 14px; }
+  }
+
+  .more { margin-block-start: 16px; font-weight: 600; font-size: 0.9375rem; }
+  .small { margin-block-start: 16px; font-size: 0.875rem; color: var(--muted); }
+  .show { display: grid; align-items: center; padding-block: clamp(36px, 5vw, 72px); }
+  .half { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; }
+  .half h2 { max-width: 18ch; }
+
+  /* Short points, three in a row, on the frame's last three columns. Icons are Phosphor's. */
+  .points { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-inline-start: 1px solid var(--line); }
+  .points > * { min-inline-size: 0; padding: var(--cell-y) var(--cell-x); }
+  .points > *:not(:nth-child(3n + 1)) { border-inline-start: 1px solid var(--line); }
+  .points > *:nth-child(n + 4) { border-block-start: 1px solid var(--line); }
+  .ic { display: block; color: var(--text); margin-block-end: clamp(16px, 2.4vw, 32px); }
+  .ic svg { inline-size: 24px; block-size: 24px; display: block; }
+  /* The points stand under the picture, the heading next to both. */
+  .with-points > .head-cell { grid-row: span 2; }
+  .with-points > .points { border-block-start: 1px solid var(--line); }
+
+  /* Questions on the second column, answers on the last two. */
+  .qa { margin: 0; border-inline-start: 1px solid var(--line); }
+  .qa > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .qa > div + div { border-block-start: 1px solid var(--line); }
+  .qa dt { padding: 20px var(--cell-x); font-weight: 600; }
+  .qa dd { margin: 0; padding: 20px var(--cell-x); color: var(--muted); border-inline-start: 1px solid var(--line); }
+  @media (max-width: 1023px) { .points, .qa { border-inline-start: 0; } .ic { margin-block-end: 14px; } }
+  @media (max-width: 639px) {
+    .points { grid-template-columns: minmax(0, 1fr); }
+    .points > * { padding-block: 20px; }
+    .points > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); column-gap: 16px; }
+    .points > li > * { grid-column: 2; }
+    .points > li > :is(.ic, .num) { grid-column: 1; grid-row: 1 / span 2; margin: 0; }
+    .points > li > .num { line-height: 1.75; }
+    .points > *:not(:nth-child(3n + 1)) { border-inline-start: 0; }
+    .points > * + * { border-block-start: 1px solid var(--line); }
+    .qa > div { grid-template-columns: minmax(0, 1fr); }
+    .qa dt { padding-block-end: 8px; }
+    .qa dd { border-inline-start: 0; padding-block: 0 20px; }
   }
 
   /* The first row of a page: words on the left half, the thing itself on the right half. */

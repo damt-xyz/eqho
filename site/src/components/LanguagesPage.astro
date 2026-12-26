@@ -1,0 +1,30 @@
+---
+import GetRow from './GetRow.astro';
+import LangList from './LangList.astro';
+import PageHead from './PageHead.astro';
+import Points from './Points.astro';
+import Shot from './Shot.astro';
+import SideHead from './SideHead.astro';
+import { t } from '../lib/i18n';
+interface Props { lang: string }
+const { lang } = Astro.props;
+// i18n-keys: langs.f1.title langs.f1.body langs.f2.title langs.f2.body langs.f3.title langs.f3.body
+---
+<PageHead title={t(lang, 'langs.title')}>{t(lang, 'langs.lede')}</PageHead>
+
+<section class="band" aria-labelledby="list-h">
+  <div class="frame-row">
+    <SideHead id="list-h" title={t(lang, 'langs.list.title')} body={t(lang, 'langs.list.body')} />
+    <LangList lang={lang} />
+  </div>
+</section>
+
+<section class="band" aria-labelledby="models-h">
+  <div class="frame-row with-points">
+    <SideHead id="models-h" title={t(lang, 'langs.models.title')} body={t(lang, 'langs.models.body')} />
+    <div class="cell span-3 staged"><Shot name="ui-language" alt={t(lang, 'langs.models.alt')} /></div>
+    <Points lang={lang} prefix="langs.f" icons={['gauge', 'translate', 'globe']} />
+  </div>
+</section>
+
+<GetRow lang={lang} />
