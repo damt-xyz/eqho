@@ -32,23 +32,4 @@ class UnlimitedDotMotionTest {
             t += 1f / 60f
         }
     }
-
-    @Test
-    fun theRestingDotGoesThroughAllItsPicturesInOrder() {
-        // It can start anywhere, also exactly between two pictures and after hours.
-        for (start in listOf(1.2f, 10.5f * UnlimitedDotMotion.REST_STEP_S, 3.7f, 20_000f)) {
-            var clock = start
-            var step = UnlimitedDotMotion.restStep(clock)
-            val seen = mutableSetOf(step)
-            repeat(UnlimitedDotMotion.REST_STEPS * 3) {
-                clock = UnlimitedDotMotion.afterRest(clock)
-                val next = UnlimitedDotMotion.restStep(clock)
-                assertEquals("skips or repeats a picture", (step + 1) % UnlimitedDotMotion.REST_STEPS, next)
-                step = next
-                seen += next
-            }
-            assertEquals(UnlimitedDotMotion.REST_STEPS, seen.size)
-        }
-        assertEquals("one round in about seven seconds", 7f, UnlimitedDotMotion.LOOP_S, 0.05f)
-    }
 }

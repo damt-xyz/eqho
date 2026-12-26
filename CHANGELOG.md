@@ -12,7 +12,7 @@
 - White buttons such as "Download" are readable on Xiaomi phones. Their dark mode painted the dark text white.
 - The two quality cards stay next to each other when Android's text size is a bit larger.
 - New unlock screen with a living infinity sign: light flows through it for as long as you look at it. The buy screen grows to the full screen, and the sign stays in sight above Google's payment window. Once you have paid, it springs up to its full size. If you cancel, it leads back. With Android's "Remove animations" on, nothing moves.
-- With Eqho Unlimited, the dot next to the logo is a small ball of blue glass with colours that melt into each other. Now and then it opens into the infinity sign.
+- With Eqho Unlimited, the dot next to the logo is a small ball of glass with colours that melt into each other and never repeat. Now and then it opens into the infinity sign.
 - Clearer words about what you buy: "No weekly limit for dictation and voice notes", "Pay once, no subscription, no ads". After the payment: "No more weekly limit" and a button that takes you to dictation, "Start talking".
 - Messages about a purchase come in the app's language too, and are shorter.
 - The script choice, "Cyrillic" or "Latin", is translated. Small headings use the right Turkish capitals, "DİLİ" instead of "DILI".
