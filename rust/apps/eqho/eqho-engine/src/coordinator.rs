@@ -15,7 +15,7 @@ use eqho_core::history::{TranscriptEntry, TranscriptHistory};
 use eqho_core::langdetect::detect_language_mismatch;
 use eqho_core::modelpick::{HardwareClass, recommend_model};
 use eqho_core::modelstore::{
-    LOW_MEMORY_LOAD_TEXT, low_memory_warning, model_info, required_memory_mb,
+    LOW_MEMORY_LOAD_TEXT, low_memory_warning, required_memory_mb, speech_model_size_mb,
 };
 use eqho_core::recovery::LastDictationBuffer;
 use eqho_core::settings::{
@@ -185,6 +185,7 @@ struct CoordinatorInner {
     settings_path: PathBuf,
     history: TranscriptHistory,
     platform: Arc<dyn EqhoPlatform>,
+    is_downloaded: fn(&Path, &str) -> bool,
     speech: Mutex<Box<dyn SpeechBackend>>,
     ui: Arc<dyn UiEventSink>,
     stream: Mutex<Option<Box<dyn AudioStreamHandle>>>,
@@ -239,6 +240,7 @@ impl DictationCoordinator {
                 settings_path,
                 history,
                 platform,
+                is_downloaded: speech.download_check(),
                 speech: Mutex::new(speech),
                 ui,
                 stream: Mutex::new(None),
@@ -356,7 +358,7 @@ impl DictationCoordinator {
         }
 
         let wanted_lang = language_override.unwrap_or(&settings.language);
-        if is_wrong_pack(&settings.model_size, wanted_lang) {
+        if !self.inner.has_model_for(&settings, wanted_lang) {
             return Err(language_not_ready_text(wanted_lang));
         }
 
@@ -673,6 +675,12 @@ impl DictationCoordinator {
 }
 
 impl CoordinatorInner {
+    /// The chosen model is on this PC and knows `lang`.
+    fn has_model_for(&self, settings: &Settings, lang: &str) -> bool {
+        !is_wrong_pack(&settings.model_size, lang)
+            && (self.is_downloaded)(&settings.resolve_model_dir(), &settings.model_size)
+    }
+
     fn activate(self: &Arc<Self>) {
         if self.dictation_suspended.load(Ordering::Acquire) {
             return;
@@ -680,8 +688,9 @@ impl CoordinatorInner {
         let _guard = lock_unpoisoned(&self.session_lock);
 
         let settings = lock_unpoisoned(&self.settings).clone();
-        // Say it before anyone speaks, not after the words are lost.
-        if is_wrong_pack(&settings.model_size, &settings.language) {
+        // Say it before anyone speaks, not after the words are lost. Without this, the speech engine
+        // would also download the missing model, up to 1.6 GB, without a question.
+        if !self.has_model_for(&settings, &settings.language) {
             self.ui.notify(&language_not_ready_text(&settings.language));
             return;
         }
@@ -1986,6 +1995,10 @@ impl CoordinatorInner {
             self.ui.on_model_progress(&model_key, "Ready", None);
             return Ok(info);
         }
+        // Loading would download it. That only happens when someone presses a download button.
+        if !(self.is_downloaded)(&model_dir, &model_key) {
+            return Err(ModelHostError::NotReady);
+        }
 
         let ui = Arc::clone(&self.ui);
         let key_owned = model_key.clone();
@@ -2196,8 +2209,8 @@ impl CoordinatorInner {
                 return;
             }
             let faster_key = recommend_model(HardwareClass::Cpu, &s.language);
-            let cur_size = model_info(&s.model_size).map(|m| m.size_mb).unwrap_or(0);
-            let faster_size = model_info(faster_key).map(|m| m.size_mb).unwrap_or(0);
+            let cur_size = speech_model_size_mb(&s.model_size);
+            let faster_size = speech_model_size_mb(faster_key);
             if faster_key == s.model_size || faster_size >= cur_size {
                 return;
             }
@@ -2630,6 +2643,7 @@ mod tests {
 
     struct FakeSpeech {
         ready: bool,
+        missing: bool,
         info: Option<ModelInfo>,
         responses: VecDeque<Result<Vec<HostSegment>, ModelHostError>>,
         delay: Duration,
@@ -2640,6 +2654,7 @@ mod tests {
         fn with_responses(responses: Vec<Result<Vec<HostSegment>, ModelHostError>>) -> Self {
             Self {
                 ready: false,
+                missing: false,
                 info: None,
                 responses: responses.into_iter().collect(),
                 delay: Duration::ZERO,
@@ -2651,6 +2666,9 @@ mod tests {
     impl SpeechBackend for FakeSpeech {
         fn is_ready(&mut self, _model_key: &str, _use_gpu: bool) -> bool {
             self.ready
+        }
+        fn download_check(&self) -> fn(&Path, &str) -> bool {
+            if self.missing { |_, _| false } else { |_, _| true }
         }
         fn load_model(
             &mut self,
@@ -3415,6 +3433,28 @@ mod tests {
         // The pack's own languages work, whatever the dictation language is.
         let file = coord.transcribe_samples(&[0.1; 16_000], None, None, Some("cs"), None, |_| {});
         assert_ne!(file.unwrap_err(), want);
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Before, the hotkey started to record and the speech engine downloaded the model by itself.
+    #[test]
+    fn a_missing_model_is_never_downloaded_by_the_hotkey() {
+        let dir = temp_dir("missing_model");
+        let ui = Arc::new(RecordingUi::new());
+        let coord = DictationCoordinator::new(
+            Settings { language: "en".to_owned(), ..Settings::default() },
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            Arc::new(FakePlatform::new(WindowHandle(42))),
+            Box::new(FakeSpeech { missing: true, ..FakeSpeech::with_responses(vec![]) }),
+            Arc::clone(&ui) as Arc<dyn UiEventSink>,
+        );
+        coord.activate();
+        assert!(!coord.is_running());
+        let want = "English is not ready yet. Download it in Eqho -> Language.";
+        assert_eq!(*ui.notifications.lock().unwrap(), [want]);
+        let file = coord.transcribe_samples(&[0.1; 16_000], None, None, None, None, |_| {});
+        assert_eq!(file.unwrap_err(), want);
         let _ = fs::remove_dir_all(&dir);
     }
 

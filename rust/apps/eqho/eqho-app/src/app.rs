@@ -21,7 +21,7 @@ use eqho_core::docx::{
 use eqho_core::history::{TranscriptEntry, TranscriptHistory};
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
 use eqho_core::modelstore::{
-    MODELS, ModelEngine, is_speech_model_cached, model_engine, remove_speech_model_files,
+    EARLIER_MODELS, MODELS, ModelEngine, is_speech_model_cached, model_info, model_engine, remove_speech_model_files,
 };
 use eqho_core::settings::{
     CrashReportsConsent, ExportTarget, MAX_EXPORT_TARGETS, Settings, is_english_only_model,
@@ -59,7 +59,7 @@ use eqho_ui::{
     filter_speech_model_cards, format_active_driver_display, group_speech_model_cards,
     history_trash_days_value, keep_card_of_model_in_use, language_code_for_index_with_favorites,
     language_index_for_code_with_favorites, language_warning_text,
-    acknowledge_model_notice, model_notice, onboarding_pill_frames, own_speech_card,
+    EARLIER_MODEL_HINT, acknowledge_model_notice, audio_file_model_key, model_notice, model_size_label, onboarding_pill_frames, own_speech_card,
     overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text,
@@ -366,8 +366,9 @@ fn format_trash_retention_label(days: i32) -> String {
 fn cached_model_keys(model_dir: &Path) -> Vec<&'static str> {
     MODELS
         .iter()
-        .filter(|m| is_speech_model_cached(model_dir, m.key))
         .map(|m| m.key)
+        .chain(EARLIER_MODELS.iter().map(|m| m.0))
+        .filter(|key| is_speech_model_cached(model_dir, key))
         .collect()
 }
 
@@ -1518,10 +1519,13 @@ impl AppController {
                 .collect::<Vec<_>>(),
         )));
         dash.set_transcribe_model_index(cur_tr_idx);
-        dash.set_transcribe_language_hint(
+        let wanted = transcribe_model_key_for_language(tr_lang_code, use_gpu_audio, cur_tr_idx);
+        let audio_hint = if snap.downloading_key.as_deref() == Some(wanted) {
+            String::new()
+        } else {
             transcribe_language_hint_for_quality(tr_lang_code, use_gpu_audio, cur_tr_idx, &cached)
-                .into(),
-        );
+        };
+        set_audio_hint(dash, &audio_hint);
         dash.set_total_speech_count(total_speech);
         let prefer_cpu = !eqho_ui::effective_uses_gpu(&s.engine_backend, self.hw_specs);
         apply_grouped_speech_models(dash, filtered, prefer_cpu);
@@ -2317,6 +2321,11 @@ fn show_history(
     dash.set_transcribe_rows(ModelRc::new(VecModel::from(rows)));
 }
 
+fn set_audio_hint(dash: &DashboardWindow, text: &str) {
+    dash.set_transcribe_hint_is_calm(text.starts_with(EARLIER_MODEL_HINT));
+    dash.set_transcribe_language_hint(text.into());
+}
+
 /// Show the same line about audio files in the Audio and History tabs.
 fn set_audio_status(dash: &DashboardWindow, text: &str) {
     dash.set_history_status(text.into());
@@ -2373,17 +2382,25 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
             &s.favorite_languages,
         )
         .to_owned();
-        let model =
-            transcribe_model_key_for_language(&language, use_gpu, dash.get_transcribe_model_index())
-                .to_owned();
-        let is_cached = is_speech_model_cached(&s.resolve_model_dir(), &model);
+        let dir = s.resolve_model_dir();
+        let model = audio_file_model_key(
+            &language,
+            use_gpu,
+            dash.get_transcribe_model_index(),
+            &cached_model_keys(&dir),
+        )
+        .to_owned();
+        let is_cached = is_speech_model_cached(&dir, &model);
         (language, model, is_cached)
     };
     if !is_cached {
+        let size = model_info(&model).map_or_else(String::new, |m| format!(" ({})", model_size_label(m.size_mb)));
         set_audio_status(
             &dash,
-            &format!("Downloading the speech model. \"{name}\" starts on its own when it is ready."),
+            &format!("Downloading the speech model{size}. \"{name}\" starts on its own when it is ready."),
         );
+        // The hint would ask for the download that has just started.
+        set_audio_hint(&dash, "");
         c.file_queue_model = Some(model.clone());
         c.start_download(model);
         return;
@@ -3821,9 +3838,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             if is_cached {
                 let c = ctrl_w.borrow();
                 if let Some(d) = dash_w.upgrade() {
-                    d.set_transcribe_language_hint(
-                        transcribe_language_hint_for_quality(tr_lang_code, use_gpu, idx, &cached)
-                            .into(),
+                    set_audio_hint(
+                        &d,
+                        &transcribe_language_hint_for_quality(tr_lang_code, use_gpu, idx, &cached),
                     );
                     d.set_transcribe_status("".into());
                 }
@@ -3881,8 +3898,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                     opts.into_iter().map(SharedString::from).collect::<Vec<_>>(),
                 )));
                 d.set_transcribe_model_index(model_idx);
-                d.set_transcribe_language_hint(
-                    transcribe_language_hint_for_quality(code, use_gpu, model_idx, &cached).into(),
+                set_audio_hint(
+                    &d,
+                    &transcribe_language_hint_for_quality(code, use_gpu, model_idx, &cached),
                 );
                 d.set_transcribe_status("".into());
             }
@@ -4003,7 +4021,13 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             let lang_override =
                 transcribe_language_code_for_index(tr_lang_idx, &s.favorite_languages).to_owned();
             let model_override =
-                transcribe_model_key_for_language(&lang_override, use_gpu, tr_model_idx).to_owned();
+                audio_file_model_key(
+                    &lang_override,
+                    use_gpu,
+                    tr_model_idx,
+                    &cached_model_keys(&s.resolve_model_dir()),
+                )
+                .to_owned();
             let coord = c.coordinator.clone();
             let ui_sink = Arc::clone(&c.ui_sink);
             let dash_w2 = dash_w.clone();
