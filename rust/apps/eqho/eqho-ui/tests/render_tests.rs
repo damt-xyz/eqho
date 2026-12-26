@@ -997,6 +997,23 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     assert_ne!(line_light, long_light);
     win.set_transcribe_progress(-1.0);
     win.set_can_stop_file(false);
+    // The Microsoft Store version: a file is longer than the free limit.
+    let store_build = win.get_store_build();
+    win.set_store_build(true);
+    win.set_buy_label("Unlock Unlimited ($9.99)".into());
+    win.set_transcribing_file(false);
+    win.set_files_waiting(0);
+    win.set_transcribe_status("".into());
+    let before = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
+    win.set_file_limit_text("\"lecture.m4a\" is longer than the 60 minutes you get for free. Unlock Eqho Unlimited and transcribe as much as you want: meetings, podcasts and lectures of any length. You pay once, no subscription.".into());
+    for (dark, name) in [(false, "06g_file_limit_light_940x620"), (true, "06g_file_limit_dark_940x620")] {
+        let dialog = render_dashboard_rgba(&window_adapter, &win, 940, 620, dark);
+        maybe_save_png(dump_dir.as_ref(), name, &dialog, 940, 620);
+        assert_ne!(before, dialog);
+    }
+    win.set_file_limit_text("".into());
+    assert!(before == render_dashboard_rgba(&window_adapter, &win, 940, 620, false), "it closes");
+    win.set_store_build(store_build);
     win.set_transcribing_file(false);
     win.set_files_waiting(0);
     win.set_transcribe_status("".into());

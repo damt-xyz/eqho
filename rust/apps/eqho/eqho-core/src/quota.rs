@@ -20,6 +20,10 @@ use serde::{Deserialize, Serialize};
 /// 60 minutes per 7-day rolling cycle (3,600,000 ms).
 pub const WEEKLY_FREE_LIMIT_MS: u64 = 60 * 60 * 1000;
 
+/// The longest audio file without Eqho Unlimited, the same as in Eqho for Android: an hour, and a
+/// little more so that a recording of "60 minutes" always fits.
+pub const FREE_FILE_SECONDS: f64 = 60.0 * 60.0 + 30.0;
+
 /// 7 days in milliseconds (604,800,000 ms).
 pub const CYCLE_DURATION_MS: u64 = 7 * 24 * 60 * 60 * 1000;
 

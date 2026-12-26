@@ -10,6 +10,7 @@ use std::time::Duration;
 
 use eqho_core::vad::{SAMPLE_RATE, WAVE_BLOCK_SAMPLES};
 use eqho_platform::resample::BlockResampler;
+use symphonia::core::formats::FormatReader;
 use eqho_platform::{AudioBlockCallback, AudioStreamHandle, PlatformError};
 
 /// File name endings Eqho offers in file pickers and accepts when files are dropped.
@@ -351,10 +352,8 @@ pub fn load_audio_16k_mono(path: &Path) -> Result<Vec<f32>, String> {
     collect(|on_part| stream_audio_16k_mono(path, on_part))
 }
 
-fn stream_with_symphonia(path: &Path, on_part: &mut OnAudioPart<'_>) -> Result<AudioEnd, String> {
-    use symphonia::core::audio::SampleBuffer;
-    use symphonia::core::codecs::{CODEC_TYPE_NULL, CODEC_TYPE_OPUS, DecoderOptions};
-    use symphonia::core::errors::Error as SymphoniaError;
+/// Open a file with the format it has, whatever its name says.
+fn open_with_symphonia(path: &Path) -> Result<Box<dyn FormatReader>, String> {
     use symphonia::core::formats::FormatOptions;
     use symphonia::core::io::MediaSourceStream;
     use symphonia::core::meta::MetadataOptions;
@@ -368,13 +367,14 @@ fn stream_with_symphonia(path: &Path, on_part: &mut OnAudioPart<'_>) -> Result<A
         hint.with_extension(ext);
     }
 
-    let probed = symphonia::default::get_probe()
+    symphonia::default::get_probe()
         .format(
             &hint,
             mss,
             &FormatOptions::default(),
             &MetadataOptions::default(),
         )
+        .map(|probed| probed.format)
         .map_err(|_| {
             let known = path
                 .extension()
@@ -385,16 +385,45 @@ fn stream_with_symphonia(path: &Path, on_part: &mut OnAudioPart<'_>) -> Result<A
             } else {
                 format!("Eqho can't read this file. It reads {AUDIO_TYPES_LABEL}.")
             }
-        })?;
+        })
+}
 
-    let mut format = probed.format;
+/// MP3 and plain AAC files do not say how long they are, and the reader only guesses from their
+/// size. Adding up their packets is exact and takes a moment, because nothing is decoded.
+fn has_no_length(path: &Path) -> bool {
+    path.extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("mp3") || e.eq_ignore_ascii_case("aac"))
+}
+
+fn count_frames(path: &Path, track_id: u32) -> Option<u64> {
+    let mut format = open_with_symphonia(path).ok()?;
+    let mut frames = 0;
+    while let Ok(packet) = format.next_packet() {
+        if packet.track_id() == track_id {
+            frames += packet.dur();
+        }
+    }
+    (frames > 0).then_some(frames)
+}
+
+fn stream_with_symphonia(path: &Path, on_part: &mut OnAudioPart<'_>) -> Result<AudioEnd, String> {
+    use symphonia::core::audio::SampleBuffer;
+    use symphonia::core::codecs::{CODEC_TYPE_NULL, CODEC_TYPE_OPUS, DecoderOptions};
+    use symphonia::core::errors::Error as SymphoniaError;
+
+    let mut format = open_with_symphonia(path)?;
     let track = format
         .tracks()
         .iter()
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
         .ok_or_else(|| NO_SOUND.to_owned())?;
     let track_id = track.id;
-    let length = match (track.codec_params.time_base, track.codec_params.n_frames) {
+    let frames = if has_no_length(path) {
+        count_frames(path, track_id)
+    } else {
+        track.codec_params.n_frames
+    };
+    let length = match (track.codec_params.time_base, frames) {
         (Some(base), Some(frames)) => {
             let time = base.calc_time(frames);
             Some(time.seconds as f64 + time.frac)
@@ -413,10 +442,6 @@ fn stream_with_symphonia(path: &Path, on_part: &mut OnAudioPart<'_>) -> Result<A
         let end = stream_opus_track(format.as_mut(), track_id, head.as_deref(), &mut out)?;
         return Ok(if out.is_short_of(length) { AudioEnd::CutOff } else { end });
     }
-    // MP3 and plain AAC files have no length of their own, it is only guessed from their size.
-    let is_guess = path
-        .extension()
-        .is_some_and(|e| e.eq_ignore_ascii_case("mp3") || e.eq_ignore_ascii_case("aac"));
     let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
         .map_err(|_| "The sound in this file has a format Eqho can't read.".to_owned())?;
@@ -487,14 +512,14 @@ fn stream_with_symphonia(path: &Path, on_part: &mut OnAudioPart<'_>) -> Result<A
     }
     out.finish();
     // Some files just stop, without an error from the decoder.
-    let is_short = !is_guess && out.is_short_of(length);
+    let is_short = out.is_short_of(length);
     Ok(if is_short { AudioEnd::CutOff } else { end })
 }
 
 /// Decode an Opus track, the format of voice notes in WhatsApp, Telegram and Signal, and of most
 /// WebM recordings. Symphonia opens these files but has no decoder for the sound itself.
 fn stream_opus_track(
-    format: &mut dyn symphonia::core::formats::FormatReader,
+    format: &mut dyn FormatReader,
     track_id: u32,
     head: Option<&[u8]>,
     out: &mut Output<'_, '_>,
@@ -744,6 +769,24 @@ mod tests {
             }
             assert!(got == expected, "{len} samples");
         }
+    }
+
+    /// The first second of this MP3 is dense and the rest nearly silent, so its size says little.
+    #[test]
+    fn the_length_of_an_mp3_is_counted_and_not_guessed() {
+        let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("testdata/tone_then_silence.mp3");
+        let (mut seconds, mut samples) = (0.0, 0);
+        let end = stream_audio_16k_mono(&file, &mut |part| {
+            match part {
+                AudioPart::Length(s) => seconds = s,
+                AudioPart::Samples(s) => samples += s.len(),
+            }
+            true
+        });
+        assert_eq!(end, Ok(AudioEnd::Whole));
+        let read = samples as f64 / SAMPLE_RATE as f64;
+        assert!((19.9..20.3).contains(&read), "{read} seconds of sound");
+        assert!((seconds - read).abs() < 0.1, "it said {seconds} and had {read}");
     }
 
     #[test]

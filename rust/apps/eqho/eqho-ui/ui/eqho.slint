@@ -16,6 +16,7 @@ import {
     QualityOption,
     ScriptOptionItem,
 } from "types.slint";
+import { LimitDialog } from "limit_dialog.slint";
 import { TopBar, HeaderStatusPopup, RecoveryBanner, StoreTrialBanner, StoreTrialFooter } from "components.slint";
 import { HoverTooltip, TooltipOverlay } from "icons.slint";
 import { Tour, TourCard, TourStep } from "tour.slint";
@@ -107,6 +108,8 @@ export component DashboardWindow inherits Window {
     in-out property <string> trial-days-left-text: "";
     in-out property <string> made-with-slint-label: "Made with Slint";
     callback buy-clicked();
+    // Why a recording is too long for the free version. Empty when there is nothing to say.
+    in-out property <string> file-limit-text: "";
 
     // The "ready" dot of someone who has Eqho Unlimited. `unlimited_dot.rs` draws it.
     property <bool> unlimited: root.store-build && root.license-state == "full";
@@ -853,6 +856,18 @@ export component DashboardWindow inherits Window {
         unlimited-sign: root.unlimited-sign;
         action-clicked(kind) => { root.header-status-action-clicked(kind); }
         dismiss => { root.status-popup-open = false; }
+    }
+
+    if root.store-build && root.file-limit-text != "" && !root.unlimited && !root.onboarding-active : LimitDialog {
+        width: root.width;
+        height: root.height;
+        body: root.file-limit-text;
+        buy-label: root.buy-label;
+        buy-clicked => {
+            root.file-limit-text = "";
+            root.buy-clicked();
+        }
+        close-requested => { root.file-limit-text = ""; }
     }
 
     if root.file-drag-active && !root.onboarding-active : FileDropOverlay {

@@ -1,0 +1,95 @@
+// Microsoft Store version: a recording is longer than the free limit. Says why nothing happened and
+// how to go on, in the middle of the window.
+import { Theme } from "@app-theme/theme.slint";
+import { Button, ButtonKind, CloseButton } from "@damt-ui/kit.slint";
+
+export component LimitDialog inherits Rectangle {
+    in property <string> body;
+    in property <string> buy-label: "Unlock Unlimited";
+    callback buy-clicked();
+    callback close-requested();
+
+    background: Theme.dark ? #00000084 : #0000003A;
+
+    TouchArea {
+        clicked => { root.close-requested(); }
+    }
+
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close-requested();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    Rectangle {
+        width: Math.min(420px * Theme.scale, root.width - 48px);
+        height: content.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 16px;
+        background: Theme.dark ? #171717 : Theme.surface;
+        border-width: 1px;
+        border-color: Theme.dark ? #2E2E2E : Theme.border;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: Theme.dark ? #00000090 : #0000002E;
+        accessible-role: groupbox;
+        accessible-label: title.text;
+
+        // Clicks inside do not close it.
+        TouchArea {}
+
+        content := VerticalLayout {
+            padding: 20px * Theme.scale;
+            spacing: 8px * Theme.scale;
+
+            HorizontalLayout {
+                spacing: Theme.space-8;
+                title := Text {
+                    text: "Longer than your free limit";
+                    font-size: 16px * Theme.scale;
+                    font-weight: 600;
+                    color: Theme.text;
+                    wrap: word-wrap;
+                    vertical-alignment: center;
+                    horizontal-stretch: 1;
+                }
+                VerticalLayout {
+                    alignment: start;
+                    CloseButton {
+                        accessible-name: "Close";
+                        clicked => { root.close-requested(); }
+                    }
+                }
+            }
+
+            Text {
+                text: root.body;
+                font-size: Theme.font-size-base;
+                color: Theme.text-muted;
+                wrap: word-wrap;
+            }
+
+            HorizontalLayout {
+                padding-top: 8px * Theme.scale;
+                spacing: Theme.space-8;
+                alignment: end;
+                Button {
+                    text: "Not now";
+                    kind: ButtonKind.text;
+                    clicked => { root.close-requested(); }
+                }
+                Button {
+                    text: root.buy-label;
+                    kind: ButtonKind.accent;
+                    clicked => { root.buy-clicked(); }
+                }
+            }
+        }
+    }
+}

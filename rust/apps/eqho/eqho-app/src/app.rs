@@ -29,6 +29,8 @@ use eqho_core::settings::{
 };
 use eqho_core::share::{CHATGPT_URL, ShareTarget, email_link, normalize_target_format};
 use eqho_core::vad::MicWave;
+#[cfg(feature = "store")]
+use eqho_engine::coordinator::RECORDING_TOO_LONG;
 use eqho_engine::coordinator::{FILE_STOPPED, clock_label};
 use eqho_engine::wav_source::AUDIO_EXTENSIONS;
 use eqho_engine::{DictationCoordinator, DictationSessionStats, FileTranscript, UiEventSink};
@@ -1930,6 +1932,16 @@ impl AppController {
 const WEEKLY_LIMIT_FOR_FILES: &str =
     "Weekly free limit reached · unlock Unlimited to transcribe more audio";
 
+/// What the popup says about a file over [`eqho_core::quota::FREE_FILE_SECONDS`]. `is_started`: its
+/// length only showed on the way, so there is text already.
+#[cfg(feature = "store")]
+fn file_limit_text(name: &str, is_started: bool) -> String {
+    let so_far = if is_started { " The text of the first hour is in History." } else { "" };
+    format!(
+        "\"{name}\" is longer than the 60 minutes you get for free.{so_far} Unlock Eqho Unlimited and transcribe as much as you want: meetings, podcasts and lectures of any length. You pay once, no subscription."
+    )
+}
+
 // Pages of `onboarding.slint` that need work from the controller.
 const ONBOARDING_MIC_PAGE: i32 = 1;
 const ONBOARDING_MODEL_PAGE: i32 = 2;
@@ -2414,6 +2426,11 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
     dash.set_files_waiting(i32::try_from(c.file_queue.len()).unwrap_or(i32::MAX));
     dash.set_transcribing_file(true);
     set_audio_status(&dash, &format!("Opening \"{name}\"…"));
+    #[cfg(feature = "store")]
+    let max_seconds = (c.license_state.resolve_at(c.license_now) != LicenseState::Full)
+        .then_some(eqho_core::quota::FREE_FILE_SECONDS);
+    #[cfg(not(feature = "store"))]
+    let max_seconds = None;
     let coord = c.coordinator.clone();
     let ui_sink = Arc::clone(&c.ui_sink);
     let dash_w = dash.as_weak();
@@ -2428,6 +2445,7 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
                 None,
                 Some(language),
                 Some(model),
+                max_seconds,
             );
         });
 }
@@ -4063,6 +4081,8 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                         Some(rel_str),
                         Some(lang_override),
                         Some(model_override),
+                        // Saved dictations are short.
+                        None,
                     );
                 });
         });
@@ -5116,6 +5136,7 @@ fn run_audio_file_transcription(
     existing_recording_rel: Option<String>,
     language_override: Option<String>,
     model_override: Option<String>,
+    max_seconds: Option<f64>,
 ) {
     {
         let mut snap = ui_sink.snapshot.lock().unwrap_or_else(|e| e.into_inner());
@@ -5136,7 +5157,7 @@ fn run_audio_file_transcription(
         existing_recording_rel.as_deref(),
         language_override.as_deref(),
         model_override.as_deref(),
-        None,
+        max_seconds,
         move |at| {
             let msg = format!("{shown_name}{}", at.text);
             let fraction = at.fraction.unwrap_or(-1.0);
@@ -5162,6 +5183,30 @@ fn run_audio_file_transcription(
         snap.transcribing_file = false;
     }
     ui_sink.refresh_models_in_dash();
+    // The popup says it better than a line in the list of problems.
+    #[cfg(feature = "store")]
+    let res = {
+        let show = |is_started| {
+            let (dw, text) = (dash_w.clone(), file_limit_text(&file_name, is_started));
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(d) = dw.upgrade() {
+                    d.set_file_limit_text(text.into());
+                }
+            });
+        };
+        match res {
+            Err(err) if err == RECORDING_TOO_LONG => {
+                show(false);
+                Err(FILE_STOPPED.to_owned())
+            }
+            Ok(mut done) if done.note.as_deref().is_some_and(|n| n.starts_with(RECORDING_TOO_LONG)) => {
+                show(true);
+                done.note = None;
+                Ok(done)
+            }
+            other => other,
+        }
+    };
     match res {
         Ok(FileTranscript { entry, stopped, note }) => {
             #[cfg(feature = "store")]
