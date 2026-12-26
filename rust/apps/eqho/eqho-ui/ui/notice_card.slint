@@ -1,0 +1,76 @@
+// A calm corner card with one message and at most two buttons. Shown when an update changed a
+// model or a language the user has. Same place and style as the crash report card.
+import { Theme } from "@app-theme/theme.slint";
+import { Button, ButtonKind, CloseButton, Card } from "@damt-ui/kit.slint";
+
+export component NoticeCard inherits Window {
+    in property <string> heading;
+    in property <string> body;
+    in property <string> primary-label;
+    in property <string> secondary-label;
+    in property <length> card-inset: 16px;
+    out property <length> content-height: frame.preferred-height;
+
+    callback primary();
+    callback closed();
+
+    no-frame: true;
+    always-on-top: true;
+    background: root.card-inset == 0 ? Theme.surface : transparent;
+    width: 368px + 2 * root.card-inset;
+
+    frame := VerticalLayout {
+        padding: root.card-inset;
+        Card {
+            shadow: root.card-inset > 0;
+            VerticalLayout {
+                padding-left: 14px;
+                padding-right: 14px;
+                padding-top: 12px;
+                padding-bottom: 14px;
+                spacing: Theme.space-4;
+
+                HorizontalLayout {
+                    spacing: Theme.space-4;
+                    Text {
+                        text: root.heading;
+                        font-size: 15px;
+                        font-weight: 600;
+                        color: Theme.text;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                        horizontal-stretch: 1;
+                    }
+                    VerticalLayout {
+                        alignment: start;
+                        CloseButton {
+                            accessible-name: "Close";
+                            clicked => { root.closed(); }
+                        }
+                    }
+                }
+                Text {
+                    text: root.body;
+                    font-size: Theme.font-size-label;
+                    color: Theme.text-muted;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    padding-top: Theme.space-8;
+                    spacing: Theme.space-8;
+                    alignment: start;
+                    Button {
+                        text: root.primary-label;
+                        kind: ButtonKind.outline;
+                        clicked => { root.primary(); }
+                    }
+                    if root.secondary-label != "" : Button {
+                        text: root.secondary-label;
+                        kind: ButtonKind.text;
+                        clicked => { root.closed(); }
+                    }
+                }
+            }
+        }
+    }
+}

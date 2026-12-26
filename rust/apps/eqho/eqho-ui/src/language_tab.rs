@@ -13,6 +13,7 @@ use eqho_core::settings::{
     LANGUAGE_TIERS, Settings, has_one_small_model, language_own_name, supported_language_name,
 };
 
+use crate::model_notice::{forget_card_model, own_speech_card};
 use crate::viewmodel::{
     effective_uses_gpu, model_size_label, ordered_languages_with_favorites,
 };
@@ -1023,6 +1024,9 @@ fn owned_speech_cards(
             continue;
         };
         let lang = lang_raw.trim().to_ascii_lowercase();
+        if supported_language_name(&lang).is_none() {
+            continue;
+        }
         let find = |gpu: bool| {
             quality_options_for_language_and_hardware(&lang, gpu)
                 .into_iter()
@@ -1089,6 +1093,7 @@ fn switch_speech_card(
     s: &mut Settings,
     opt: Option<DesktopQualityOption>,
     cached_keys: &[&str],
+    use_gpu: bool,
 ) -> SpeechSwitch {
     let Some(opt) = opt.filter(|o| cached_keys.contains(&o.model_key)) else {
         return SpeechSwitch {
@@ -1098,9 +1103,7 @@ fn switch_speech_card(
     };
     let card_id = format!("{}|{}", s.language, opt.quality.id());
     let reuses_model = !s.downloaded_cards.contains(&card_id);
-    if reuses_model {
-        s.downloaded_cards.push(card_id);
-    }
+    own_speech_card(s, card_id, opt.model_key, use_gpu);
     let loads_model = s.model_size != opt.model_key;
     if loads_model {
         s.model_size = opt.model_key.to_owned();
@@ -1112,7 +1115,7 @@ fn switch_speech_card(
 }
 
 /// Keep a row for each model the user already has, before the choice below changes who uses it.
-fn save_implied_speech_cards(s: &mut Settings, cached_keys: &[&str], use_gpu: bool) {
+pub(crate) fn save_implied_speech_cards(s: &mut Settings, cached_keys: &[&str], use_gpu: bool) {
     let owned = owned_speech_cards(&s.downloaded_cards, cached_keys, use_gpu);
     let implied = implied_speech_cards(
         &owned,
@@ -1123,7 +1126,7 @@ fn save_implied_speech_cards(s: &mut Settings, cached_keys: &[&str], use_gpu: bo
     );
     for card in implied {
         if !s.downloaded_cards.contains(&card.row_id) {
-            s.downloaded_cards.push(card.row_id);
+            own_speech_card(s, card.row_id, card.model_key, use_gpu);
         }
     }
 }
@@ -1147,6 +1150,7 @@ pub fn switch_speech_language(
     };
     save_implied_speech_cards(s, cached_keys, use_gpu);
     s.language = lang.to_owned();
+    s.removed_language.clear();
     s.record_recent_language(lang);
     let best = default_quality_for_language_and_specs(lang, specs, use_gpu);
     let options = quality_options_for_language_and_hardware(lang, use_gpu);
@@ -1169,7 +1173,7 @@ pub fn switch_speech_language(
             reuses_model: false,
         };
     }
-    switch_speech_card(s, opt, cached_keys)
+    switch_speech_card(s, opt, cached_keys, use_gpu)
 }
 
 /// After an update: a model that was Light can be High quality now. The card of the model that is
@@ -1218,7 +1222,7 @@ pub fn switch_speech_quality(
     let opt = quality_options_for_language_and_hardware(&s.language, use_gpu)
         .into_iter()
         .find(|o| o.quality == quality);
-    switch_speech_card(s, opt, cached_keys)
+    switch_speech_card(s, opt, cached_keys, use_gpu)
 }
 
 /// Remove one row of the downloaded list. Returns whether the model files can be deleted, which
@@ -1234,6 +1238,7 @@ pub fn remove_speech_card(
     save_implied_speech_cards(s, cached_keys, use_gpu);
     s.downloaded_cards
         .retain(|id| !id.eq_ignore_ascii_case(row_id));
+    forget_card_model(s, row_id);
     let still_used = owned_speech_cards(&s.downloaded_cards, cached_keys, use_gpu)
         .iter()
         .any(|c| c.model_key == model_key);
@@ -1253,7 +1258,7 @@ pub fn remove_speech_card(
 }
 
 /// "German", "German and French", "German, French and 2 more".
-fn join_language_names(names: &[&str]) -> String {
+pub(crate) fn join_language_names(names: &[&str]) -> String {
     match names {
         [] => String::new(),
         [one] => (*one).to_owned(),
