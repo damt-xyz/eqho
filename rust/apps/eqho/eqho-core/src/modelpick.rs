@@ -284,13 +284,7 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
 
     if let Some(pack) = tiny_pack(model_key) {
         return if pack.languages.contains(&code.as_str()) {
-            match code.as_str() {
-                // Measured on read sentences: 18 to 22 wrong words in 100, twice as many as elsewhere.
-                "af" | "he" | "mr" => {
-                    format!("{lang_name} still has more mistakes than other languages, up to 1 in 5 words.")
-                }
-                _ => String::new(),
-            }
+            String::new()
         } else {
             format!(
                 "This model does not know {lang_name}. Choose {lang_name} in the Language tab for the right one."

@@ -1,6 +1,6 @@
 # Languages
 
-Eqho offers **47 languages**. Every one was measured on recordings of real people before it was added.
+Eqho offers **43 languages**. Every one was measured on recordings of real people first, and is only in the list when a model makes **at most 14 mistakes per 100 words** (a word error rate of 14% or less). For Mandarin, Japanese, Korean, Thai and Lao characters are counted instead of words.
 
 You can star **Favorite languages** in **General -> Language** or directly inside the under-pill language menu to keep your most-used languages pinned at the top, and switch languages mid-dictation in a compact 3-column grid.
 
@@ -8,11 +8,11 @@ You can star **Favorite languages** in **General -> Language** or directly insid
 
 Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Finnish, French, German, Greek, Hindi, Indonesian, Italian, Japanese, Korean, Macedonian, Malay, Mandarin, Norwegian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian, Vietnamese.
 
-## 15 languages with one small model
+## 11 languages with one small model
 
-Afrikaans, Albanian, Azerbaijani, Bosnian, Estonian, Hebrew, Hungarian, Icelandic, Lao, Latvian, Lithuanian, Marathi, Persian, Thai, Urdu.
+Albanian, Azerbaijani, Bosnian, Estonian, Hungarian, Lao, Latvian, Lithuanian, Persian, Thai, Urdu.
 
-These have only a **Light** model (about 37 MB), because no bigger model we tested is good enough yet. Afrikaans, Hebrew and Marathi still have more mistakes than the others, up to 1 in 5 words.
+These have only a **Light** model (about 37 MB), because we have no bigger model that is better yet.
 
 ## Model language coverage
 
