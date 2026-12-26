@@ -1,13 +1,12 @@
 ---
 // The first row of a page without a demo: the title on the left half, one sentence on the right half.
-// `note` is a smaller line under it.
-interface Props { title: string; note?: string }
-const { title, note } = Astro.props;
+interface Props { title: string }
+const { title } = Astro.props;
 ---
 <section class="band">
   <div class="frame-row page-head">
     <div class="span-2 a"><h1>{title}</h1></div>
-    <div class="span-2 b"><div><p><slot /></p>{note && <p class="note">{note}</p>}</div></div>
+    <div class="span-2 b"><p><slot /></p></div>
   </div>
 </section>
 
@@ -16,7 +15,6 @@ const { title, note } = Astro.props;
   .page-head h1 { font-size: clamp(2.25rem, 4.2vw, 3.5rem); max-width: 16ch; }
   .b { display: flex; align-items: flex-end; }
   .b p { color: var(--muted); font-size: clamp(1.0625rem, 1.3vw, 1.125rem); max-width: 46ch; }
-  .b p.note { margin-block-start: 14px; font-size: 0.875rem; line-height: 1.5; }
   @media (max-width: 1023px) {
     .page-head.frame-row > * + * { border-block-start: 0; }
     .page-head > .a { padding-block-end: 0; }

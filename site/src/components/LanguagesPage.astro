@@ -10,7 +10,7 @@ interface Props { lang: string }
 const { lang } = Astro.props;
 // i18n-keys: langs.f1.title langs.f1.body langs.f2.title langs.f2.body langs.f3.title langs.f3.body
 ---
-<PageHead title={t(lang, 'langs.title')} note={t(lang, 'start.soon')}>{t(lang, 'langs.lede')}</PageHead>
+<PageHead title={t(lang, 'langs.title')}>{t(lang, 'langs.lede')}</PageHead>
 
 <section class="band" aria-labelledby="list-h">
   <div class="frame-row">

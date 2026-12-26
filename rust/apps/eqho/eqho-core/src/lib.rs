@@ -18,6 +18,9 @@ pub mod recovery;
 pub mod script;
 pub mod settings;
 pub mod share;
+// The drawing stays the same as in the Android app, so these remarks about style are not followed there.
+#[allow(clippy::approx_constant, clippy::manual_is_multiple_of, clippy::needless_range_loop)]
+pub mod signfx;
 pub mod spoken;
 pub mod textproc;
 pub mod tinypacks;
