@@ -1113,13 +1113,13 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         eqho_ui::sync_activity_to_window(
             &win,
             &eqho_core::activity::ActivitySummary {
-                days: [1_900, 1_450, 2_100, 1_300, 2_350, 1_100, 2_200]
+                days: [1_842, 1_376, 2_158, 947, 2_413, 614, 1_987]
                     .into_iter()
                     .zip(20..)
                     .map(|(words, day)| (jiff::civil::date(2026, 12, day), counts(30, words, 600.0, 0, 0, 0.0)))
                     .collect(),
-                week: counts(212, 9_300, 4_200.0, 9, 3_100, 1_300.0),
-                total: counts(2_480, 104_000, 47_000.0, 61, 38_000, 15_400.0),
+                week: counts(187, 8_214, 3_620.0, 7, 3_123, 1_274.0),
+                total: counts(2_463, 104_382, 46_870.0, 58, 36_417, 14_950.0),
             },
         );
         for dark in [true, false] {
