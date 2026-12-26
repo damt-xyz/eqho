@@ -1,6 +1,6 @@
 # Microsoft Store Listing: Eqho (Ready to Paste)
 
-Field-by-field Partner Center copy for Eqho 0.10.0. Calm, warm, concrete, factual tone.
+Field-by-field Partner Center copy for Eqho 1.0.0. Calm, warm, concrete, factual tone.
 **Owner rule:** No repository URLs and no competitor names anywhere in the listing.
 
 ---
@@ -79,7 +79,7 @@ Good to know:
 
 ---
 
-## What's New in This Version (0.10.0)
+## What's New in This Version (1.0.0)
 - Expanded from 24 to 32 verified offline languages, adding Swedish, Norwegian, Danish, Slovenian, Macedonian, Serbian, Hindi, and Greek with dedicated high-accuracy commercial models
 - Added automatic multi-script output support: choose between Cyrillic, everyday casual Latin (sh, ch / c, s / Greeklish), or official diacritic Latin (š, č / ELOT) for Macedonian, Serbian, Russian, Ukrainian, Bulgarian, and Greek, plus Simplified and Traditional Mandarin
 - Streamlined the Language tab to calm Light and High quality cards (up to 2 cards per language), searchable native-name language sheet, contextual notices, grouped Downloaded archive with model credits, and a top-bar status dot and progress strip

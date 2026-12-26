@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build & package Eqho 0.9.x (Rust + Slint + whisper.cpp 1.8.4) for Linux x64:
+# Build & package Eqho 0.9.x (Rust + Slint + whisper.cpp 1.9.6) for Linux x64:
 #   - Compiles Eqho (--release --locked, fat LTO, stripped)
 #   - Stages libwhisper.so* + libggml*.so* (Vulkan + All CPU ISA) + LICENSE + THIRD_PARTY_NOTICES.txt
 #   - Runs Eqho --version and Eqho --smoke gate in an isolated config dir

@@ -37,8 +37,8 @@
 - `CHANGELOG.md` = what shipped, dated (the session log; don't make a second one).
 - Update `DECISIONS.md` the moment a durable choice is made; `DESIGN_SYSTEM.md` on token/layout changes.
 - Keep START_HERE's "current priority" in sync with `ROADMAP.md` / `TODO.md`.
-- The version lives in `src/version.py` ONLY — the About tab and build scripts read it; never hardcode it elsewhere.
-- **Versioning (pre-1.0 BETA — do not violate):** Eqho stays in the `0.x` range for the entire beta. Bump the **patch** (third digit) for ongoing releases, freely — `0.8.1 → 0.8.2 → … → 0.8.999`. Bump the **minor** (`0.8 → 0.9`) only for a larger milestone. **NEVER release `1.0`** — 1.0 is reserved for "out of beta, everything agreed," and only Daniel decides that explicitly. Until then the ceiling is `0.9.x`.
+- The version lives in `rust/Cargo.toml` (`[workspace.package] version`) ONLY: the About page and the build scripts read it; never hardcode it elsewhere. (`src/version.py` belongs to the old Python app.)
+- **Versioning:** The owner decided on 2026-12-26 that the next desktop release is **1.0.0**, the end of the beta. After it: patch (`1.0.1`) for fixes, minor (`1.1.0`) for new features, and a new major version only when Daniel decides it. Changing the number is not a release: releases still need Daniel's explicit request. Android has its own version.
 
 ## License & Contributor License Agreement (CLA)
 
