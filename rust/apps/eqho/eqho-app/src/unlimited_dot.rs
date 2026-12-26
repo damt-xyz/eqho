@@ -14,7 +14,10 @@ use slint::ComponentHandle;
 /// After a break this long the window was away, and the system may have other settings now.
 const AWAY: Duration = Duration::from_secs(5);
 
-pub fn start(dash: &DashboardWindow, platform: Arc<dyn PlatformServices>) {
+pub fn start<P>(dash: &DashboardWindow, platform: Arc<P>)
+where
+    P: PlatformServices + Send + Sync + 'static,
+{
     let seed = SystemTime::now().duration_since(SystemTime::UNIX_EPOCH).map_or(0, |d| d.subsec_nanos());
     let dot = RefCell::new(UnlimitedDot::new(seed));
     let still = Arc::new(AtomicBool::new(false));
@@ -48,7 +51,10 @@ pub fn start(dash: &DashboardWindow, platform: Arc<dyn PlatformServices>) {
 }
 
 /// On Linux the answer comes from another program, so the window does not wait for it.
-fn ask_for_motion(platform: &Arc<dyn PlatformServices>, still: &Arc<AtomicBool>) {
+fn ask_for_motion<P>(platform: &Arc<P>, still: &Arc<AtomicBool>)
+where
+    P: PlatformServices + Send + Sync + 'static,
+{
     let (platform, still) = (Arc::clone(platform), Arc::clone(still));
     let _ = thread::Builder::new()
         .name("eqho-motion".into())

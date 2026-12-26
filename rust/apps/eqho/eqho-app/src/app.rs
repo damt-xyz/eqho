@@ -2196,7 +2196,7 @@ fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
         {
             let mut c = ctrl.borrow_mut();
             if let Some(dash) = &c.dashboard {
-                crate::unlimited_dot::start(dash, Arc::clone(&c.damt_platform) as Arc<dyn PlatformServices>);
+                crate::unlimited_dot::start(dash, Arc::clone(&c.damt_platform));
             }
             c.refresh_mics(false);
             let is_dark = c.resolved_is_dark();
