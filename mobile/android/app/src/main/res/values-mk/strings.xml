@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/mk.po -->
+<resources>
+    <string name="share_target_label">Транскрибирај</string>
+    <string name="ime_name">Тастатура Eqho</string>
+    <string name="qs_tile_label">Eqho диктирање</string>
+    <string name="accessibility_service_description" formatted="false">Го прикажува лебдечкиот микрофон на Eqho само додека е отворена тастатурата и го внесува издиктираниот текст, 100 % офлајн, во полето што го користиш. Ако го вклучиш тоа, прикажува и копче до гласовните пораки во WhatsApp. Проверува дали е отворена тастатура или WhatsApp и кое поле е активно и го чита текстот во тоа поле за да ги внесе твоите зборови, само во меморијата. Во WhatsApp ги бара само гласовните пораки, нивното траење и време, никогаш твоите пишани пораки. Ги прескокнува полињата за лозинка и PIN. Прочитаниот текст никогаш не се зачувува и не се испраќа.</string>
+    <string name="ime_subtype_keyboard">Глас и пишување</string>
+</resources>

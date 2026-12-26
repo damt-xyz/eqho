@@ -118,7 +118,7 @@ class KeyboardController(private val sink: InputSink) {
      * operation (e.g. no input connection).
      */
     fun onKeyPress(key: KeyDef): Boolean = when (key.type) {
-        KeyType.TEXT -> commitOutput(key.output)
+        KeyType.TEXT -> commitOutput(key.output, key.shifted)
         KeyType.SPACE -> commitSpace()
         KeyType.SHIFT -> handleShiftTap()
         KeyType.BACKSPACE -> handleBackspace()
@@ -139,9 +139,9 @@ class KeyboardController(private val sink: InputSink) {
     /** A repeated backspace while the key is held; same behavior as the press. */
     fun onBackspaceRepeat(): Boolean = handleBackspace()
 
-    private fun commitOutput(output: String): Boolean {
+    private fun commitOutput(output: String, shifted: String? = null): Boolean {
         armAutoShiftFromField()
-        val effective = if (shift.isShifted) KeyboardLayouts.applyShiftToLabel(output) else output
+        val effective = if (shift.isShifted) shifted ?: KeyboardLayouts.applyShiftToLabel(output) else output
         if (!sink.commitText(effective)) return false
         shift.onCharacterCommitted()
         autoShiftArmed = false

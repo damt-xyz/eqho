@@ -184,6 +184,7 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
         }
 
     init {
+        isForceDarkAllowed = false
         orientation = VERTICAL
         // GradientDrawable has its own "colors".
         val palette = colors

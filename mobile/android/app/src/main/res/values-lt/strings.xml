@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/lt.po -->
+<resources>
+    <string name="share_target_label">Transkribuoti</string>
+    <string name="ime_name">Eqho klaviatūra</string>
+    <string name="qs_tile_label">Eqho diktavimas</string>
+    <string name="accessibility_service_description" formatted="false">Rodo slankųjį Eqho mikrofoną tik tada, kai klaviatūra atidaryta, ir įrašo padiktuotą tekstą, 100 % neprisijungus, į teksto lauką, kurį naudoji. Jei tai įjungi, taip pat rodo mygtuką prie WhatsApp balso žinučių. Tikrina, ar atidaryta klaviatūra arba WhatsApp ir kuris laukas aktyvus, ir perskaito to lauko tekstą, kad įterptų tavo žodžius, tik atmintyje. WhatsApp programoje ieško tik balso žinučių, jų trukmės ir laiko, niekada tavo rašytinių žinučių. Praleidžia slaptažodžių ir PIN laukus. Perskaitytas tekstas niekada nesaugomas ir nesiunčiamas.</string>
+    <string name="ime_subtype_keyboard">Balsas ir rašymas</string>
+</resources>

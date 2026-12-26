@@ -551,6 +551,22 @@ msgstr "Znova"
 msgid "Floating popup"
 msgstr "Plávajúce tlačidlo"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Latinka"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Cyrilika"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Zjednodušené"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Tradičné"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Prepísať"
@@ -1188,12 +1204,12 @@ msgid "Most accurate"
 msgstr "Najpresnejšia"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Rýchla a malá"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "Menší súbor"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Rýchla a malá"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2586,6 +2602,38 @@ msgstr "Vybrať jazyk"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Vybrať iný model"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Kontrolujú sa nákupy…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Pripája sa ku Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Nákup je možný, len ak je Eqho nainštalované z Google Play."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play nie je dostupný. Skontrolujte pripojenie na internet a skúste to znova."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play ešte musí nákup potvrdiť."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "V tomto účte Google sa nenašiel žiadny starší nákup."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Eqho Unlimited už máte. Chvíľku…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Nákup sa nepodaril. Skúste to znova."
 
 #: strings.xml
 msgid "Eqho Keyboard"

@@ -202,6 +202,8 @@ class SherpaModelsCatalogTest {
         assertEquals("EN", modelCompactLanguageLabel("parakeet-110m-en"))
         assertEquals("EN", modelCompactLanguageLabel("parakeet-tdt-v2"))
         assertEquals("16 lang", modelCompactLanguageLabel("parakeet-tdt-v3"))
+        assertEquals("TR", modelCompactLanguageLabel("tinyasr-tr-az"))
+        assertEquals("2 lang", modelCompactLanguageLabel("tinyasr-lt-lv"))
         assertEquals("18 lang", modelCompactLanguageLabel("small-q5"))
         assertEquals("English only", modelLanguageCountLabel("parakeet-110m-en"))
         assertEquals("16 languages", modelLanguageCountLabel("parakeet-tdt-v3"))

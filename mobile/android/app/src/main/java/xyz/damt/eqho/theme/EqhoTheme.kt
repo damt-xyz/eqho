@@ -240,7 +240,7 @@ fun EqhoSectionCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = title.uppercase(),
+                text = title.uppercase(AppLanguage.locale),
                 color = colors.textMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,

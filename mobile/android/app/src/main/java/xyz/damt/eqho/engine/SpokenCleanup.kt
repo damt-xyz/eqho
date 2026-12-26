@@ -1,5 +1,7 @@
 package xyz.damt.eqho.engine
 
+import java.util.Locale
+
 /**
  * Removes filler sounds ("um", "ähm", "euh") and accidental repeats ("the the") from dictated text.
  *
@@ -44,7 +46,14 @@ internal object SpokenCleanup {
         "fi" to Rules("öö+|ö+h+m*|ää+|ehm+|hm+|mmm+", "ja että minä mä mutta kun jos hän me tai"),
         "ru" to Rules("э+(?:-э+)*м*|гм+|хм+|ммм+", "я и в на с мы он у к по но для из от", setOf("я", "он")),
         "uk" to Rules("ее+|е(?:-е+)+|ем+|гм+|хм+|ммм+", "я і в у на з ми він до по але для від та"),
-        "bg" to Rules("ъ+м*|хм+|ммм+", "и в на с аз за от по но той тя че")
+        "bg" to Rules("ъ+м*|хм+|ммм+", "и в на с аз за от по но той тя че"),
+        "mk" to Rules("ъ+м*|хм+|ммм+", "во на со јас за од по но тој таа дека"),
+        "sr" to Rules("ehm+|ee+|hm+|mmm+|ъ+м+|ее+|хм+|ммм+", "i u na ja se ali od za ako smo и у на ја се али од за ако смо"),
+        "sl" to Rules("ehm+|ee+m*|hm+|mmm+", "in v na jaz ali ker z s"),
+        "lt" to Rules("ė+m+|ėė+|ee+|hm+|mmm+", "aš ir bet į iš su kad nes mes", setOf("aš")),
+        "lv" to Rules("ē+m+|ēē+|hm+|mmm+", "es un bet uz no ar ka mēs"),
+        // Not "benim": "O benim benim" is correct.
+        "tr" to Rules("ıı+m*|eee+|ee+m+|hı?m+|mmm+", "ben ama çünkü eğer", setOf("ama"))
     )
 
     private val otherLanguages = Regex("(,?)([ \\t]*)$WORD_START($HUMMING)$WORD_END(?![ \\t]*[?!])([ \\t]*)(\\.{2,}|…|[,.;:])?[ \\t]*", RegexOption.IGNORE_CASE)
@@ -55,11 +64,13 @@ internal object SpokenCleanup {
     fun clean(text: String, language: String): String {
         if (text.isBlank()) return text
         val rules = byLanguage[language.lowercase().substringBefore('-').substringBefore('_')]
-        val withoutFillers = removeFillers(text, rules?.filler ?: otherLanguages)
+        val withoutFillers = removeFillers(text, rules?.filler ?: otherLanguages, language)
         return if (rules == null) withoutFillers else removeRepeats(withoutFillers, rules)
     }
 
-    private fun removeFillers(text: String, filler: Regex): String {
+    private fun removeFillers(text: String, filler: Regex, language: String): String {
+        // Turkish has two letters i: "istersen" starts a sentence as "İstersen".
+        val locale = if (language.lowercase().startsWith("tr")) Locale.forLanguageTag("tr") else Locale.ROOT
         var out = text
         var from = 0
         while (true) {
@@ -82,7 +93,7 @@ internal object SpokenCleanup {
             val startsSentence = !commaBefore && isSentenceStart(before)
             val between = when {
                 startsSentence -> {
-                    if (sound.first().isUpperCase()) after = after.replaceFirstChar { it.uppercase() }
+                    if (sound.first().isUpperCase()) after = after.replaceFirstChar { it.uppercase(locale) }
                     if (before.isEmpty()) "" else match.groupValues[2]
                 }
                 mark == "." || mark == ";" || mark == ":" -> if (after.isEmpty()) mark else "$mark "

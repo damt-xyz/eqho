@@ -795,7 +795,7 @@ private fun DoneCheckCircle(size: androidx.compose.ui.unit.Dp = 22.dp) {
 private fun OnboardingGroupLabel(text: String) {
     val colors = LocalEqhoColors.current
     Text(
-        text = text.uppercase(Locale.ROOT),
+        text = text.uppercase(AppLanguage.locale),
         color = colors.textMuted,
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
@@ -1583,7 +1583,8 @@ private fun PageTryLiveSandbox(
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             if (action != null) {
                 Text(
-                    text = setupHint.first + "  " + tr("Set up"),
+                    // The link stays in one piece at the end of a line.
+                    text = setupHint.first + "  " + tr("Set up").replace(' ', '\u00A0'),
                     color = colors.textMuted,
                     fontSize = 12.sp,
                     textAlign = TextAlign.Center,

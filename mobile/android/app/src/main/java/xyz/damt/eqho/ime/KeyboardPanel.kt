@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ime
 
+import androidx.compose.ui.graphics.Color
 import xyz.damt.eqho.i18n.trKey
 import xyz.damt.eqho.i18n.tr
 import android.content.Context
@@ -84,6 +85,13 @@ internal fun KeyboardPanel(
                             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                                 Checkbox(modifier = Modifier.semantics { contentDescription = typingLayouts.getValue(code).name },
                                     checked = code in selected, enabled = code !in selected || selected.size > 1,
+                                    colors = CheckboxDefaults.colors(
+                                        checkedColor = colors.accentFill,
+                                        checkmarkColor = Color.White,
+                                        uncheckedColor = colors.textMuted,
+                                        // The last one cannot be turned off.
+                                        disabledCheckedColor = colors.textMuted
+                                    ),
                                     onCheckedChange = {
                                         val next = if (it) selected + code else selected - code
                                         typing.select(next, typing.language.takeIf { it in next } ?: next.first())

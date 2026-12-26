@@ -64,18 +64,20 @@ class TinyAsrCatalogTest {
             assertEquals(code, first.modelKey, recommendedModelKeyForLanguage(code, 12_000L, allKeys))
             assertEquals(code, first.quality, defaultQualityForLanguage(code, 12_000L, allKeys))
             assertEquals(code, if (code in smallFirst) "Larger file" else "Most accurate", qualityDescription(true, code))
+            assertEquals(code, "Smaller file", qualityDescription(false, code))
             // A phone with 4 GB cannot run European Turbo.
             assertEquals(code, light.modelKey, recommendedModelKeyForLanguage(code, 3_720L, allKeys))
         }
     }
 
     @Test
-    fun asianLanguagesAndSmallPhonesGetSpeech() {
+    fun languagesWithoutABigModelAndSmallPhonesGetSpeech() {
         val engine = FallbackEqhoEngine()
-        for (code in listOf("zh", "ja", "ko", "vi", "id")) {
+        for (code in listOf("zh", "ja", "ko", "vi", "id") + EqhoVerifiedCatalog.TINY_ONLY_LANGUAGE_CODES) {
             val option = qualityOptionsForLanguage(code, 0L, allKeys).single()
             assertTrue(code, option.modelKey in packKeys)
             assertEquals(code, DictationQuality.STANDARD, option.quality)
+            assertEquals(code, "Fast and small", qualityDescription(false, code))
         }
         val onSmallPhone = filterLanguagesForPicker(engine.listLanguages(), "", 2_800L, allKeys).map { it.code }
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, onSmallPhone)
@@ -97,7 +99,7 @@ class TinyAsrCatalogTest {
         val balkan = requireNotNull(TinyAsrCatalog.packForLanguage("hr")).key
         assertEquals("bg", TinyAsrCatalog.languageFor(balkan, "bg", "hr"))
         assertEquals("hr", TinyAsrCatalog.languageFor(balkan, "auto", "hr"))
-        assertTrue(TinyAsrCatalog.languageFor(balkan, "auto", "de") in listOf("bg", "hr"))
+        assertTrue(TinyAsrCatalog.languageFor(balkan, "auto", "de") in listOf("bg", "sr", "hr", "sl", "mk"))
         assertEquals("auto", TinyAsrCatalog.languageFor(SherpaOnnxCatalog.PARAKEET_TDT_V3, "auto", "hr"))
         assertFalse(TinyAsrCatalog.isTinyModelKey("tiny-q5"))
     }
