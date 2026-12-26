@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 /** Width to height of the picture. The glow needs the room around the sign. */
 internal const val UNLIMITED_SIGN_RATIO = 300f / 165f
 
-/** Height of the pill's own canvas in the picture, as a share of the picture's width. */
+/** The `unit` of `sign_ffi.rs`, as a share of the picture's width. */
 private const val UNIT_SHARE = 114f / 300f
 
 /**
@@ -93,7 +93,7 @@ internal class SignClock {
 /** Loads the drawing code ahead of time, so that the first tap on "Unlock" does not wait for it. */
 internal suspend fun warmUpUnlimitedSign() {
     withContext(Dispatchers.Default) {
-        runCatching { renderUnlimitedSign(8u, 8u, 8f, 0f, 0f, 0f, 0f) }
+        runCatching { renderUnlimitedSign(8u, 8u, 8f, 0f, 1f, 0f, 0f) }
     }
 }
 
@@ -114,7 +114,7 @@ private class SignPainter(private val widths: IntArray) {
                 height = target.height.toUInt(),
                 unit = target.width * UNIT_SHARE,
                 timeS = clock,
-                morph = 1f,
+                open = 1f,
                 level = energy,
                 light = if (isDark) 0f else 1f
             )

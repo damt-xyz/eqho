@@ -31,7 +31,7 @@ import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import xyz.damt.eqho.ffi.renderUnlimitedDot
+import xyz.damt.eqho.ffi.renderUnlimitedSign
 import xyz.damt.eqho.overlay.OverlaySnapMath
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.SignClock
@@ -61,7 +61,7 @@ internal object UnlimitedDotMotion {
     const val STAY_S = 1.8f
     const val TOTAL_S = MELT_S + STAY_S + MELT_S
 
-    /** The `open` of `render_unlimited_dot`: 0 = the dot, 1 = the infinity sign. */
+    /** The `open` of `render_unlimited_sign`: 0 = the dot, 1 = the infinity sign. */
     fun open(t: Float): Float {
         val x = (minOf(t, TOTAL_S - t) / MELT_S).coerceIn(0f, 1f)
         return x * x * (3f - 2f * x)
@@ -161,7 +161,7 @@ private class DotPainter(density: Density) {
     suspend fun draw(clock: Float, open: Float, isDark: Boolean): DotPicture? = withContext(Dispatchers.Default) {
         val target = (if (open == 0f) dot else sign).next()
         val drawn = runCatching {
-            renderUnlimitedDot(
+            renderUnlimitedSign(
                 width = target.width.toUInt(),
                 height = target.height.toUInt(),
                 unit = unit,
