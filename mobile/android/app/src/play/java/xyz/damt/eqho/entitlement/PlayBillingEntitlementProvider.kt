@@ -2,6 +2,8 @@ package xyz.damt.eqho.entitlement
 
 import xyz.damt.eqho.i18n.trKey
 import android.app.Activity
+import android.os.Handler
+import android.os.Looper
 import android.content.Context
 import android.content.SharedPreferences
 import com.android.billingclient.api.AcknowledgePurchaseParams
@@ -79,6 +81,7 @@ class PlayBillingEntitlementProvider(
     private var debugOverride: Boolean? = null
 
     @Volatile
+    private var simulatedPurchases = 0
     private var debugOfferOverride: BillingOfferState? = null
 
     @Volatile
@@ -194,6 +197,11 @@ class PlayBillingEntitlementProvider(
             return
         }
 
+        if (BuildConfig.DEBUG && debugOfferOverride != null) {
+            simulatePurchase()
+            return
+        }
+
         if (!billingClient.isReady) {
             updateLiveOfferState {
                 it.copy(statusMessage = trKey("Connecting to Google Play…"))
@@ -220,6 +228,19 @@ class PlayBillingEntitlementProvider(
         }
 
         launchBillingFlowInternal(activity, details)
+    }
+
+    /**
+     * Debug builds with "Sim Launch Offer" on: takes as long as Google's window would.
+     * The first try is cancelled, the second one is paid, the third one cancelled again.
+     */
+    private fun simulatePurchase() {
+        val pays = simulatedPurchases++ % 2 == 1
+        setDebugOfferOverride(debugOfferOverride?.copy(isPurchaseInProgress = true))
+        Handler(Looper.getMainLooper()).postDelayed({
+            if (pays) setDebugProOverride(true)
+            setDebugOfferOverride(debugOfferOverride?.copy(isPurchaseInProgress = false))
+        }, 2_500L)
     }
 
     override fun clearStatusMessage() {

@@ -13,7 +13,7 @@ pub const WORDMARK_H: u32 = 124;
 fn wordmark_svg(dark: bool) -> String {
     // Exact Illustrator vector paths from `logo/eqho_logo.svg` (`viewBox="0 0 673.43 288.49"`).
     // One color for all letters. Same as `EqhoWordmark` in `components.slint`.
-    let ink = if dark { "#029cff" } else { "#0062b1" };
+    let ink = if dark { "#3db2ff" } else { "#0078d4" };
     format!(
         r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 673.43 288.49" width="{WORDMARK_W}" height="{WORDMARK_H}">
   <g>

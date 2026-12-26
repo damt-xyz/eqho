@@ -256,10 +256,8 @@ export component Toggle inherits Rectangle {
         : touch.has-hover ? Theme.button-accent-hover
         : Theme.accent;
 
-    property <color> off-tone: !root.enabled ? Theme.accent-line
-        : touch.pressed ? Theme.accent-text-pressed
-        : touch.has-hover ? Theme.accent-text-pressed
-        : Theme.accent-line;
+    // Off is grey, so that blue always means on.
+    property <color> off-tone: touch.has-hover && root.enabled ? Theme.text : Theme.text-muted;
 
     accessible-role: switch;
     accessible-checkable: true;
@@ -276,8 +274,8 @@ export component Toggle inherits Rectangle {
     track := Rectangle {
         border-radius: Theme.radius-toggle;
         border-width: root.checked ? 0px : 1px;
-        border-color: root.off-tone;
-        background: root.checked ? root.tone : transparent;
+        border-color: touch.has-hover && root.enabled ? Theme.text-subtle : Theme.nav-border;
+        background: root.checked ? root.tone : Theme.nav-bg;
     }
 
     knob := Rectangle {
@@ -319,7 +317,7 @@ export component Toggle inherits Rectangle {
     }
 }
 
-// Thin progress line: 3 px, rounded, left-to-right gradient from accent fill to bright accent-line
+// Thin progress line: 3 px, rounded, left-to-right gradient from accent to accent-bright
 // on the progress track. `progress` is 0..1.
 // For screen readers it is a progress indicator 0..100; `accessible-text` (e.g. "4:12") replaces the
 // percentage as the announced value when set.
@@ -340,7 +338,7 @@ export component ProgressLine inherits Rectangle {
         width: parent.width * Math.clamp(root.progress, 0, 1);
         height: parent.height;
         border-radius: 1.5px;
-        background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-line 100%);
+        background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-bright 100%);
     }
 }
 
@@ -382,7 +380,8 @@ export component Caption inherits Text {
 // Slider: label and its plain-language value on one line, a 4 px track with a 14 px knob below.
 // A press sets the value at once (first click works); dragging follows the pointer. Keys: Left/Down and
 // Right/Up step, PageUp/PageDown step 10x, Home/End jump to the ends. For screen readers it is a
-// slider whose value is `value-text` (the host's whole phrase, unit included).
+// slider whose value is `value-text` (the host's whole phrase, unit included). With `default-value` a
+// small "Reset" shows beside the value while it differs from that.
 export component Slider inherits Rectangle {
     in property <string> label;
     in property <string> value-text;
@@ -391,6 +390,8 @@ export component Slider inherits Rectangle {
     in property <int> minimum: 0;
     in property <int> maximum: 100;
     in property <int> step: 1;
+    // Below `minimum`: there is no default to go back to.
+    in property <int> default-value: root.minimum - 1;
     in property <bool> enabled: true;
     callback edited(int);
 
@@ -436,6 +437,21 @@ export component Slider inherits Rectangle {
                 horizontal-stretch: 1;
                 accessible-role: none;
             }
+            if root.default-value >= root.minimum && root.value != root.default-value : Text {
+                text: "Reset";
+                font-size: Theme.font-size-sm;
+                vertical-alignment: center;
+                horizontal-stretch: 0;
+                color: reset-touch.has-hover ? Theme.text : Theme.text-muted;
+                accessible-role: button;
+                accessible-label: "Reset " + root.accessible-name;
+                accessible-action-default => { root.set-value(root.default-value); }
+                reset-touch := TouchArea {
+                    enabled: root.enabled;
+                    mouse-cursor: pointer;
+                    clicked => { root.set-value(root.default-value); }
+                }
+            }
             Text {
                 text: root.value-text;
                 font-size: Theme.font-size-label;
@@ -461,9 +477,7 @@ export component Slider inherits Rectangle {
                 width: (parent.width - 14px) * parent.t + 7px;
                 height: 4px;
                 border-radius: 2px;
-                background: Theme.dark
-                    ? @linear-gradient(90deg, Theme.accent 0%, Theme.accent-line 100%)
-                    : @linear-gradient(90deg, #58A6FFFF 0%, #1A489BFF 100%);
+                background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-bright 100%);
             }
             Rectangle {
                 x: (parent.width - 14px) * parent.t;
@@ -471,11 +485,9 @@ export component Slider inherits Rectangle {
                 width: 14px;
                 height: 14px;
                 border-radius: 7px;
-                background: touch.pressed ? Theme.accent
-                    : touch.has-hover ? Theme.accent-text-pressed
-                    : Theme.dark ? Theme.accent-line : #1A489BFF;
-                border-width: 2px;
-                border-color: Theme.surface;
+                background: #FFFFFF;
+                border-width: Theme.dark ? 0px : 1px;
+                border-color: touch.has-hover ? Theme.selected-outline : Theme.nav-border;
             }
             if focus.has-focus : Rectangle {
                 x: (parent.width - 14px) * parent.t - 3px;
@@ -515,7 +527,7 @@ export component Slider inherits Rectangle {
 }
 
 // Segmented tab list matching the top capsule pill nav bar: equal segments inside a
-// rounded pill shell, with the selected item rendered as a solid accent capsule pill.
+// rounded pill shell, with the selected item as a neutral raised capsule.
 // One tab stop: Left/Right (and Home/End) move the selection, Space/Enter re-pick the current tab.
 export component TabList inherits Rectangle {
     in property <[string]> items;
@@ -526,8 +538,8 @@ export component TabList inherits Rectangle {
     min-height: Math.max(34px * Theme.scale, lay.preferred-height);
     border-radius: self.height / 2;
     border-width: 1px;
-    border-color: Theme.dark ? #303038 : Theme.border-subtle;
-    background: Theme.dark ? #232329 : Theme.bg;
+    border-color: Theme.nav-border;
+    background: Theme.nav-bg;
     accessible-role: tab-list;
     accessible-label: root.accessible-name;
 
@@ -547,7 +559,7 @@ export component TabList inherits Rectangle {
             min-height: 26px * Theme.scale;
             border-radius: self.height / 2;
             background: i == root.selected
-                ? (seg.pressed ? Theme.button-accent-pressed : seg.has-hover ? Theme.button-accent-hover : Theme.accent)
+                ? Theme.nav-selected
                 : seg.pressed ? Theme.button-outline-pressed
                 : seg.has-hover ? Theme.surface-hover
                 : transparent;
@@ -567,7 +579,7 @@ export component TabList inherits Rectangle {
                     text: item;
                     font-size: Theme.font-size-label;
                     font-weight: i == root.selected ? 600 : 500;
-                    color: i == root.selected ? Theme.on-accent : (seg.has-hover ? Theme.text : Theme.text-muted);
+                    color: i == root.selected || seg.has-hover ? Theme.text : Theme.text-muted;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     wrap: word-wrap;
@@ -806,7 +818,7 @@ export component Dropdown inherits Rectangle {
     border-radius: 9px * Theme.scale;
     border-width: 1px;
     border-color: (touch.has-hover && root.enabled) ? Theme.text-muted : Theme.border;
-    background: touch.pressed ? Theme.button-outline-pressed : (touch.has-hover && root.enabled) ? Theme.surface-hover : Theme.dark ? #25252C : Theme.surface;
+    background: touch.pressed ? Theme.button-outline-pressed : (touch.has-hover && root.enabled) ? Theme.surface-hover : Theme.dark ? #262626 : Theme.surface;
     opacity: root.enabled ? 1.0 : 0.5;
 
     accessible-role: combobox;

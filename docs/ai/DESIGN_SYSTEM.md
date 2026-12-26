@@ -12,9 +12,12 @@
 
 ## Components
 
+- **Desktop app (Rust and Slint):** all colors come from `rust/apps/eqho/theme/tokens.toml`. Tab bar, segmented choices and chosen cards use `nav-bg`, `nav-border`, `nav-selected` and `selected-outline`; a chosen button without a grey tray around it uses `choice-selected`; the square behind an icon on a card uses `icon-tile` and `icon-tile-hover`; gradients run from `accent` to `accent-bright`. A slider with a `default-value` shows a small "Reset" beside its value while it differs. The palettes in this file's token list above belong to the old Python app.
+
 - **Cards:** `RADIUS_LG`, `border_width=1`, `border_color=colors.border_subtle`. Hairline-bordered panels, no shadows (customtkinter can't).
 - **Buttons** (recipes in `src/ui/widgets.py`): `primary_button` (accent fill, `on_accent` text), `secondary_button` (bg_tertiary + 1px border), `ghost_button` (transparent + hover). Height 28, `RADIUS_SM`, `font("sm")`.
 - **ThemedDropdown** (`src/ui/widgets.py`): closed state = 1px-bordered frame, value left, chevron `▾` pinned right; popup = `RADIUS_MD` + 1px border + DWM rounding, ≤8 items visible then scrolls; keyboard: Up/Down/Enter/Escape, selected item scrolled into view.
+- **Voice note button and card (Windows):** button 40 px round, with Phosphor's "article-ny-times" bold (owner decision, the same icon as on Android). The icon has the text color, white in dark mode, and turns blue under the mouse (owner decision, 2026-12-24). Opens to 112 px with "Transcribe" on hover, 6 px beside the icon and centered by its letters, stands 4 px beside the last button of the chat or the message and never on the chat's own buttons. Card 372 px wide, radius 18, two-line heading (name 15 px semibold, place and language 13 px muted), text 16 px, buttons 34 px high. A note whose text is there has a grey icon with a 12 px check mark circle in `#0078D4` at its bottom right, and says "Show text" on hover (owner decision, 2026-12-24, the same as on Android). The card can be dragged by any free spot, and folds to a 272 x 52 px bar with the heading; its top right corner stays in place, so the same spot opens it again. In the card only the icon is blue, and Eqho's sound wave while it listens. All sizes grow with the scaling of the screen.
 - **Overlay:** frameless, `overlay_*` slots, DWM-rounded, pulsing accent dot (650 ms), alpha fade in/out.
 
 ## Layout laws
@@ -22,7 +25,7 @@
 - **Setting rows STACK**: label + description with the control below, left-aligned (`_setting_row`). Never side-by-side — controls crush into labels at narrow widths (Daniel, v0.6.2).
 - **UI zoom**: `settings.ui_scale` (default 1.5) drives `ctk.set_widget_scaling` + `set_window_scaling`; responsive breakpoints multiply by the scale. Zoom control lives in General → Interface.
 - **Logo assets are mode-named**: `*_dark.png` = shown IN dark mode (lighter art). `logo/new logo/` sources use the same convention — `make_icons.py` copies same-name. Verified by pixel luminance 2026-07-10; don't swap.
-- **Logo color (owner decision, 2026-12-24)**: one color for all parts of the wordmark and the icon, `#029cff` in dark mode and `#0062b1` in light mode. No second blue for the q or the bar in the icon. The icon files come from `tools/make_icons.py`, the Store tiles from `packaging/windows/generate_assets.py`, the website uses `--logo`. In the app it is set in `EqhoWordmark` (`components.slint`) and `logo.rs`; keep both the same.
+- **Logo color (owner decision, 2026-12-24)**: one color for all parts of the wordmark and the icon, `#3db2ff` in dark mode and `#0078d4` in light mode, as on Android. No second blue for the q or the bar in the icon. The icon files come from `tools/make_icons.py`, the Store tiles from `packaging/windows/generate_assets.py`, the website uses `--logo`. In the app it is the token `logo`, and the same two values stand in `logo.rs`; keep both the same.
 
 
 - Dashboard 720×520 (min 600×420); 170px fixed sidebar (`bg_secondary`); content = one scrollable tab at a time.

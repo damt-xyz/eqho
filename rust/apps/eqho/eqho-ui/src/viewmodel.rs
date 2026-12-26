@@ -22,7 +22,7 @@ use eqho_core::settings::{
 use eqho_core::share::ShareTarget;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::language_tab::speech_model_name;
+use crate::language_tab::{speech_model_name, update_rows};
 use crate::{
     DashboardWindow, ExportTargetItem, HistoryRowItem, LanguageOption, ModelCardItem,
     OnboardingModelOption, QualityOption, Theme,
@@ -621,7 +621,7 @@ pub fn sync_quality_picker_to_window_for_engine(
         specs,
         engine_backend,
     );
-    window.set_quality_options(ModelRc::new(VecModel::from(q.options)));
+    update_rows(&window.get_quality_options(), q.options, |rows| window.set_quality_options(rows));
     window.set_quality_index(q.current_index);
     window.set_quality_detail(q.detail_text.into());
     window.set_quality_warning(q.warning_text.into());
@@ -2658,6 +2658,7 @@ mod tests {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         }];
         let rows = build_history_rows(&entries);
         assert_eq!(
@@ -2787,6 +2788,7 @@ mod tests {
                 deleted_at: None,
                 audio_path: Some("rec_1.wav".into()),
                 source_file: Some("interview.mp3".into()),
+                voice_note: None,
             },
             TranscriptEntry {
                 ts: 1_700_000_010.0,
@@ -2799,6 +2801,7 @@ mod tests {
                 deleted_at: None,
                 audio_path: None,
                 source_file: None,
+                voice_note: None,
             },
         ];
         let tr_rows = build_transcribe_rows(&entries, "", false);

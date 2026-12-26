@@ -237,6 +237,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
         TranscriptEntry {
             ts: 1_700_000_000.0,
@@ -249,6 +250,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
     ];
     let rows: Vec<HistoryRowItem> = build_history_rows(&entries);
@@ -290,6 +292,7 @@ fn model_cards_and_history_rows_populate_and_fire_callbacks() {
         deleted_at: Some(1_700_000_000.0),
         audio_path: None,
         source_file: None,
+        voice_note: None,
     }];
     let trash_rows = build_history_rows_with_trash_meta(&trashed, 30, 1_700_000_000.0 + 5.0 * 86_400.0);
     assert_eq!(trash_rows[0].trash_expiry_text.as_str(), "Auto-deletes in 25 days");
@@ -484,6 +487,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
         TranscriptEntry {
             ts: 99.0 * 86_400.0 + 60.0, // yesterday
@@ -496,6 +500,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
         TranscriptEntry {
             ts: 95.0 * 86_400.0 + 60.0, // 5 days ago
@@ -508,6 +513,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
         TranscriptEntry {
             ts: 60.0 * 86_400.0 + 60.0, // 40 days ago
@@ -520,6 +526,7 @@ fn viewmodel_parsers_formatters_and_history_filter() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
     ];
 

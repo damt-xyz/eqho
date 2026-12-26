@@ -2161,24 +2161,32 @@ msgid "You used your {0} free minutes this week.\n{1}"
 msgstr "Бесплатните минути за неделава се потрошени: {0}.\n{1}"
 
 #: UpgradeUnlockDialog.kt
-msgid "Thank you for supporting private offline voice typing."
-msgstr "Ти благодариме што го поддржуваш приватното офлајн диктирање."
-
-#: UpgradeUnlockDialog.kt
-msgid "Dictate as much as you like.\nPay once and keep it."
-msgstr "Диктирај колку што сакаш.\nПлаќаш еднаш и останува твое."
-
-#: UpgradeUnlockDialog.kt
-msgid "Unlimited dictation, paid once"
-msgstr "Неограничено диктирање, се плаќа еднаш"
-
-#: UpgradeUnlockDialog.kt
-msgid "No subscription, no ads"
-msgstr "Без претплата, без реклами"
-
-#: UpgradeUnlockDialog.kt
 msgid "Opening Google Play…"
 msgstr "Се отвора Google Play…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "Нема повеќе неделно ограничување"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "Диктирај и транскрибирај гласовни пораки колку што сакаш."
+
+#: UpgradeUnlockDialog.kt
+msgid "This was a one-time payment.\nYou will not be charged again."
+msgstr "Ова беше еднократно плаќање.\nНема да ти се наплати повторно."
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Користи го Eqho колку што сакаш."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "Без неделно ограничување за диктирање и гласовни пораки"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "Плаќаш еднаш, без претплата, без реклами"
 
 #: UpgradeUnlockDialog.kt
 msgid "Purchase pending…"

@@ -494,6 +494,12 @@ impl DictationCoordinator {
         Ok(entry)
     }
 
+    /// Where finished texts are kept.
+    #[must_use]
+    pub fn history(&self) -> &TranscriptHistory {
+        &self.inner.history
+    }
+
     pub fn is_dictation_suspended(&self) -> bool {
         self.inner.dictation_suspended.load(Ordering::Acquire)
     }
@@ -2044,7 +2050,7 @@ impl CoordinatorInner {
             s.delivery_mode = normalized.to_owned();
             s.clone()
         };
-        let _ = updated.save_to_path(&self.settings_path);
+        updated.save_soon(&self.settings_path);
         self.ui.on_settings_changed(&updated);
     }
 
@@ -2066,7 +2072,7 @@ impl CoordinatorInner {
             st.wrong_lang_active = false;
         }
         self.ui.set_overlay_warning(false);
-        let _ = updated.save_to_path(&self.settings_path);
+        updated.save_soon(&self.settings_path);
         self.ui.on_settings_changed(&updated);
         true
     }
@@ -2081,7 +2087,7 @@ impl CoordinatorInner {
             let now_fav = s.toggle_favorite_language(&normalized);
             (now_fav, s.clone())
         };
-        let _ = updated.save_to_path(&self.settings_path);
+        updated.save_soon(&self.settings_path);
         self.ui.on_settings_changed(&updated);
         is_fav
     }
@@ -2099,7 +2105,7 @@ impl CoordinatorInner {
             *s = new_settings.clone();
             (changed, new_settings)
         };
-        let _ = saved_settings.save_to_path(&self.settings_path);
+        saved_settings.save_soon(&self.settings_path);
         if hotkey_changed {
             self.unregister_hotkey();
             let _ = self.register_hotkey();
@@ -2199,7 +2205,7 @@ impl CoordinatorInner {
                 "Your last dictation took {elapsed_s:.1} s to write. The Language tab has a faster model for this PC."
             );
             s.slow_hint_shown_for = s.model_size.clone();
-            let _ = s.save_to_path(&self.settings_path);
+            s.save_soon(&self.settings_path);
             msg
         };
         self.ui.notify(&hint_msg);

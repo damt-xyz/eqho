@@ -13,9 +13,9 @@ component ModalSidebarItem inherits Rectangle {
 
     height: 32px * Theme.scale;
     border-radius: 8px * Theme.scale;
-    background: root.selected ? (Theme.dark ? #282830 : Theme.surface-hover)
+    background: root.selected ? (Theme.dark ? #2A2A2A : Theme.surface-hover)
         : touch.pressed ? Theme.button-outline-pressed
-        : touch.has-hover ? (Theme.dark ? #1E1E24 : Theme.surface-tertiary)
+        : touch.has-hover ? (Theme.dark ? #1E1E1E : Theme.surface-tertiary)
         : transparent;
 
     accessible-role: tab;
@@ -61,10 +61,10 @@ component SettingsGroup inherits Rectangle {
     in property <string> title: "";
     in property <string> status-text: "";
 
-    background: Theme.dark ? #202026 : Theme.bg;
+    background: Theme.dark ? #212121 : Theme.bg;
     border-radius: 11px;
     border-width: 1px;
-    border-color: Theme.dark ? #2F2F38 : Theme.border-subtle;
+    border-color: Theme.dark ? #303030 : Theme.border-subtle;
     min-height: grp-outer.preferred-height;
 
     grp-outer := VerticalLayout {
@@ -128,10 +128,10 @@ component PresetButton inherits Rectangle {
     border-radius: 9px * Theme.scale;
     border-width: root.active ? 1.5px : 1px;
     border-color: root.active
-        ? Theme.accent-line
+        ? Theme.selected-outline
         : (touch.has-hover && root.enabled ? Theme.text-muted : Theme.border);
     background: root.active
-        ? (touch.pressed ? Theme.accent-selected : Theme.accent-muted)
+        ? Theme.choice-selected
         : touch.pressed && root.enabled ? Theme.button-outline-pressed
         : touch.has-hover && root.enabled ? Theme.surface-hover
         : Theme.dark ? #FFFFFF08 : Theme.surface;
@@ -146,7 +146,7 @@ component PresetButton inherits Rectangle {
         text: root.text;
         font-size: Theme.font-size-label;
         font-weight: root.active ? 600 : 400;
-        color: root.active ? Theme.accent-text : Theme.text;
+        color: Theme.text;
         horizontal-alignment: center;
         vertical-alignment: center;
         accessible-role: none;
@@ -174,9 +174,9 @@ component PresetActionButton inherits Rectangle {
     border-radius: 7px * Theme.scale;
     border-width: 0px;
     background: root.accented
-        ? (touch.pressed ? Theme.accent-selected
-            : touch.has-hover ? Theme.accent-muted
-            : (Theme.dark ? #3B82F61A : #2563EB12))
+        ? (touch.pressed ? Theme.button-outline-pressed
+            : touch.has-hover ? Theme.surface-hover
+            : Theme.button-outline-hover)
         : (touch.pressed ? Theme.button-outline-pressed
             : touch.has-hover ? Theme.surface-hover
             : transparent);
@@ -196,9 +196,7 @@ component PresetActionButton inherits Rectangle {
             PhIcon {
                 glyph: root.glyph;
                 size: 13px;
-                icon-color: root.accented
-                    ? Theme.accent-text
-                    : (touch.has-hover ? Theme.text : Theme.text-muted);
+                icon-color: root.accented || touch.has-hover ? Theme.text : Theme.text-muted;
             }
         }
 
@@ -206,9 +204,7 @@ component PresetActionButton inherits Rectangle {
             text: root.text;
             font-size: Theme.font-size-sm;
             font-weight: root.accented ? 600 : 500;
-            color: root.accented
-                ? Theme.accent-text
-                : (touch.has-hover ? Theme.text : Theme.text-muted);
+            color: root.accented || touch.has-hover ? Theme.text : Theme.text-muted;
             vertical-alignment: center;
             accessible-role: none;
         }
@@ -378,7 +374,7 @@ export component SettingsModal inherits Rectangle {
         width: parent.width;
         height: parent.height;
         background: root.backdrop-image.width > 0
-            ? (Theme.dark ? #09090C76 : #0F11152C)
+            ? (Theme.dark ? #09090976 : #0F11152C)
             : (Theme.dark ? #00000084 : #0000003A);
     }
 
@@ -407,9 +403,9 @@ export component SettingsModal inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         border-radius: 16px;
-        background: Theme.dark ? #17171B : Theme.surface;
+        background: Theme.dark ? #171717 : Theme.surface;
         border-width: 1px;
-        border-color: Theme.dark ? #2D2D36 : Theme.border;
+        border-color: Theme.dark ? #2E2E2E : Theme.border;
         drop-shadow-blur: 32px;
         drop-shadow-offset-y: 12px;
         drop-shadow-color: Theme.dark ? #00000090 : #0000002E;
@@ -427,7 +423,7 @@ export component SettingsModal inherits Rectangle {
             Rectangle {
                 width: Math.min(260px, Math.max(156px, 184px * Theme.scale));
                 horizontal-stretch: 0;
-                background: Theme.dark ? #121215 : Theme.bg;
+                background: Theme.dark ? #121212 : Theme.bg;
 
                 VerticalLayout {
                     padding-left: 12px;

@@ -7,6 +7,19 @@
 //! It presses nothing unless exactly one note is visible and it sits in the right half of the
 //! window, where chats show your own messages.
 
+/// The shape of a name, so that nobody's name is printed.
+#[cfg(windows)]
+fn masked(name: &str) -> String {
+    name.chars()
+        .map(|c| match c {
+            c if c.is_numeric() => '0',
+            c if c.is_uppercase() => 'X',
+            c if c.is_alphabetic() => 'x',
+            c => c,
+        })
+        .collect()
+}
+
 #[cfg(windows)]
 fn main() {
     use std::sync::{Arc, Mutex};
@@ -66,6 +79,13 @@ fn main() {
     let _ = unsafe { GetWindowRect(chat, &mut area) };
     for n in &notes {
         println!("  at {:?}, message {:?}, row {:?}, in view {}, covered {}, window {area:?}", n.play_button, n.bubble, n.row, n.is_in_view(), finder.is_covered(n));
+        println!("    beside it {:?}, website {:?}", n.others, n.host);
+        println!("    known again by {:?}, tab in front {:?}", finder.key(n), finder.is_page_in_front(n));
+        println!(
+            "    title {:?}, first line of the chat {:?}",
+            finder.page_title(n).map(|t| masked(&t)),
+            finder.line_above_chat(n).map(|t| masked(&t)),
+        );
     }
     let [note] = notes.as_slice() else {
         return println!("not exactly one, nothing pressed");
