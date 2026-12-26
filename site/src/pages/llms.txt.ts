@@ -37,7 +37,7 @@ const body = `# Eqho
 * **100% Local & Private:** No cloud, no accounts, no API keys. Audio never leaves the machine.
 * **Calm Overlay & Delivery Modes:** Voice-reactive glass pill with hover-reveal/pinnable under-pill controls, optional Live Text Preview, and selectable Batch or Live delivery mode.
 * **Customization:** dark and light theme, custom vocabulary, opt-in voice commands ("new line", "delete that"), literal text replacements, and volume ducking.
-* **${ACTIVE_LANGUAGE_COUNT} languages, each measured on real recordings:** at most 14 mistakes per 100 words. ${TWO_MODEL_LANGUAGES.length} have a Light and a High quality model, ${ONE_MODEL_LANGUAGES.length} have Light only.
+* **${ACTIVE_LANGUAGE_COUNT} languages, each measured on real recordings:** at most 14 mistakes per 100 words. ${TWO_MODEL_LANGUAGES.length} have two models to choose from, ${ONE_MODEL_LANGUAGES.length} have one so far.
 * **Audio files and voice notes:** turns recordings into text, and voice notes in WhatsApp, Messenger, Instagram and Telegram in the browser (Windows), without playing them out loud.
 * **Distribution:** Microsoft Store (MSIX), free for 60 minutes every 7 days, with a one-time unlock. The source code is AGPL-3.0.
 

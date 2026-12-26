@@ -10,22 +10,22 @@
 
 export const DICTATION_LANG_VERSION = '1.0.0';
 
-/** 32 languages with two models, Light and High quality. */
+/** 31 languages with two models to choose from. */
 export const TWO_MODEL_LANGUAGES: [string, string][] = [
   ['en', 'English'], ['es', 'Español'], ['de', 'Deutsch'], ['it', 'Italiano'], ['pt', 'Português'],
   ['fr', 'Français'], ['nl', 'Nederlands'], ['pl', 'Polski'], ['ru', 'Русский'], ['uk', 'Українська'],
   ['bg', 'Български'], ['sk', 'Slovenčina'], ['cs', 'Čeština'], ['hr', 'Hrvatski'], ['ro', 'Română'],
-  ['sv', 'Svenska'], ['da', 'Dansk'], ['sl', 'Slovenščina'], ['el', 'Ελληνικά'], ['zh', '中文'],
+  ['sv', 'Svenska'], ['sl', 'Slovenščina'], ['el', 'Ελληνικά'], ['zh', '中文'],
   ['ja', '日本語'], ['ko', '한국어'], ['vi', 'Tiếng Việt'], ['ar', 'العربية'], ['hi', 'हिन्दी'],
   ['id', 'Bahasa Indonesia'], ['fi', 'Suomi'], ['no', 'Norsk'], ['mk', 'Македонски'], ['sr', 'Српски'],
   ['tr', 'Türkçe'], ['ms', 'Bahasa Melayu'],
 ];
 
-/** 11 languages with one small model, Light. */
+/** 12 languages with one model: the others we tried make too many mistakes, or are not better. */
 export const ONE_MODEL_LANGUAGES: [string, string][] = [
   ['lv', 'Latviešu'], ['lt', 'Lietuvių'], ['et', 'Eesti'], ['hu', 'Magyar'], ['th', 'ไทย'],
   ['bs', 'Bosanski'], ['sq', 'Shqip'], ['az', 'Azərbaycan'], ['lo', 'ລາວ'], ['ur', 'اردو'],
-  ['fa', 'فارسی'],
+  ['fa', 'فارسی'], ['da', 'Dansk'],
 ];
 
 export const ACTIVE_LANGUAGE_COUNT = TWO_MODEL_LANGUAGES.length + ONE_MODEL_LANGUAGES.length;

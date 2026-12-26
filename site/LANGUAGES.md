@@ -4,7 +4,7 @@ Two separate lists. Neither is written down twice: the files below are the sourc
 
 | What | Where | Now |
 | --- | --- | --- |
-| Languages Eqho can dictate | `src/lib/languages.ts` | 43 (32 with two models, 11 with one), the same as `LANGUAGE_TIERS` in `rust/apps/eqho/eqho-core/src/settings.rs` |
+| Languages Eqho can dictate | `src/lib/languages.ts` | 43 (31 with two models, 12 with one), the same as `LANGUAGE_TIERS` in `rust/apps/eqho/eqho-core/src/settings.rs` |
 | Languages the website speaks | `SITE_LANGS` in `src/lib/i18n.ts`, texts in `src/i18n/*.json` | 21 |
 | Paused website translations | `ARCHIVED_SITE_LANGS`, `src/i18n/_archived/*.json` | 14 |
 
@@ -27,7 +27,7 @@ The rule for dictation languages is in `docs/user/languages.md`: at most 14 mist
 
 1. Add it to `LANGUAGE_TIERS` in the app.
 2. Move its line in `src/lib/languages.ts` out of `ARCHIVED_LANGUAGES`. Languages are shown by name, never with a flag.
-3. Change the numbers in the texts (`43`, `32`, `11`) in all `src/i18n/*.json`, and in `docs/user/languages.md`.
+3. Change the numbers in the texts (`43`, `31`, `12`) in all `src/i18n/*.json`, and in `docs/user/languages.md`.
 
 ## Bring back a paused website language
 
