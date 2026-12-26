@@ -47,7 +47,9 @@ object EqhoVerifiedCatalog {
         SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.filter { it !in ULTRA_CLEAN_LANGUAGE_SET }
 
     /** Languages only a small TinyASR pack knows well enough. Light is their one quality. */
-    val TINY_ONLY_LANGUAGE_CODES: List<String> = listOf("mk", "sr", "sl", "lt", "lv", "tr")
+    val TINY_ONLY_LANGUAGE_CODES: List<String> = listOf(
+        "mk", "sr", "sl", "lt", "lv", "tr", "hu", "et", "sq", "bs", "az", "th", "lo", "fa", "ur"
+    )
 
     /** Every language the app can offer in any build: the 18 above, then the Parakeet-only and TinyASR-only ones. */
     val OFFERED_LANGUAGE_CODES: List<String> =
@@ -114,6 +116,15 @@ object EqhoVerifiedCatalog {
         "lt" to "Lithuanian",
         "lv" to "Latvian",
         "tr" to "Turkish",
+        "hu" to "Hungarian",
+        "et" to "Estonian",
+        "sq" to "Albanian",
+        "bs" to "Bosnian",
+        "az" to "Azerbaijani",
+        "th" to "Thai",
+        "lo" to "Lao",
+        "fa" to "Persian",
+        "ur" to "Urdu",
         "zh" to "Mandarin",
         "ja" to "Japanese",
         "ko" to "Korean",

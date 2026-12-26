@@ -151,11 +151,13 @@ class AudioFileTranscriber(
 
         val modelKey = selectedModel?.key?.takeIf { it.isNotBlank() }
             ?: settings.activeModelKey.ifBlank { EngineRuntimeManager.engine.recommendedModelKey(deviceRamMb) }
-        val (resolvedKey, modelPath) = EngineRuntimeManager.resolveActiveModelPath(
-            context = appContext,
-            activeModelKey = modelKey,
-            deviceRamMb = deviceRamMb
-        )
+        val wantedLanguage = selectedLanguageCode.trim().lowercase().takeIf { it.isNotEmpty() && it != "auto" }
+            ?: settings.selectedLanguageCode.takeIf { settings.transcribeModelKey.isBlank() }
+            ?: ""
+        val (resolvedKey, modelPath) = listOf(TinyAsrCatalog.keyForLanguage(modelKey, wantedLanguage), modelKey)
+            .distinct()
+            .map { EngineRuntimeManager.resolveActiveModelPath(appContext, it, deviceRamMb) }
+            .let { paths -> paths.firstOrNull { UsableModelPath.isUsable(it.second) } ?: paths.last() }
         val gateError = modelGateError(modelPath)
         if (gateError != null) {
             _state.value = AudioFileTranscriptionState(

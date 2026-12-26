@@ -9,6 +9,7 @@ import android.view.View
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputMethodManager
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.ComposeView
@@ -101,7 +102,7 @@ class EqhoInputMethodService : InputMethodService(),
             currentInputConnection?.getCursorCapsMode(inputType) ?: 0
     }
 
-    private val keyboardController = KeyboardController(keyboardSink)
+    private val keyboardController = KeyboardController(keyboardSink) { typing.layout.hasCapitals }
 
     /**
      * Keys typed since the input view was last shown; "switch back after
@@ -329,6 +330,10 @@ class EqhoInputMethodService : InputMethodService(),
                 EqhoTheme(darkTheme = darkTheme) {
                     val keyboardLayerState by keyboardLayer.collectAsState()
                     val keyboardShiftModeState by keyboardShiftMode.collectAsState()
+                    LaunchedEffect(typing.language) {
+                        keyboardController.onTypingLanguageChanged()
+                        syncKeyboardState()
+                    }
 
                     EqhoKeyboardUi(
                         typing = typing,

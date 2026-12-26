@@ -38,4 +38,14 @@ class TextJoinTest {
         assertFalse(needsSpaceBetween("Dan", " je"))
         assertTrue(needsSpaceBetween("Dan", "je"))
     }
+
+    @Test
+    fun theThaiAndLaoAmVowelIsOneSign() {
+        // As the speech models write it: tone, ring, stroke.
+        assertEquals("น้ำกะหล่ำปลี", joinAmVowel("น\u0E49\u0E4D\u0E32กะหล\u0E48\u0E4D\u0E32ปลี"))
+        assertEquals("ทำ", joinAmVowel("ท\u0E4D\u0E32"))
+        assertEquals("ແມ່ນ\u0EC9\u0EB3", joinAmVowel("ແມ່ນ\u0EC9\u0ECD\u0EB2"))
+        assertEquals("ນ\u0EC9\u0EB3", joinAmVowel("ນ\u0ECD\u0EC9\u0EB2"))
+        for (fine in listOf("น้ำตา", "Dobar dan.", "ບໍ່ດີ", "สวัสดี")) assertEquals(fine, joinAmVowel(fine))
+    }
 }

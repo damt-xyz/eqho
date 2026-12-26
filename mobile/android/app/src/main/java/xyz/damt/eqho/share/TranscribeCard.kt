@@ -58,6 +58,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LocalEqhoColors
 import xyz.damt.eqho.ui.ChevronDirection
 import xyz.damt.eqho.ui.EqhoChevronIcon
@@ -286,6 +287,7 @@ private fun VoiceNoteList(rows: List<VoiceNoteRow>?, onOpen: (VoiceNoteRow) -> U
                                 color = colors.textMuted,
                                 fontSize = 13.sp,
                                 maxLines = 1,
+                                style = EqhoTextStyles.Spoken,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
@@ -321,7 +323,8 @@ private fun NoteList(state: TranscribeCardState) {
                         text = note.error ?: note.text,
                         color = if (note.error != null) colors.error else colors.text,
                         fontSize = 16.sp,
-                        lineHeight = 23.sp
+                        lineHeight = 23.sp,
+                        style = if (note.error != null) EqhoTextStyles.Base else EqhoTextStyles.Spoken
                     )
                 }
             }

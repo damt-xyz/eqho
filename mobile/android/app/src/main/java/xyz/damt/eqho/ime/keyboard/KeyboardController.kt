@@ -45,7 +45,11 @@ object KeyboardKeyCodes {
  * first (single press) and then single characters (repeat). The host drives
  * repeat with [BACKSPACE_REPEAT_DELAY_MS] / [BACKSPACE_REPEAT_INTERVAL_MS].
  */
-class KeyboardController(private val sink: InputSink) {
+class KeyboardController(
+    private val sink: InputSink,
+    /** False while the typing language has no capitals: Shift then never turns itself on. */
+    private val hasCapitals: () -> Boolean = { true }
+) {
 
     companion object {
         /** Delay before a held backspace starts repeating. */
@@ -106,6 +110,15 @@ class KeyboardController(private val sink: InputSink) {
         armAutoShiftFromField()
     }
 
+    /** The next typing language may have no capitals, or the first one that has them. */
+    fun onTypingLanguageChanged() {
+        if (autoShiftArmed) {
+            shift.reset()
+            autoShiftArmed = false
+        }
+        armAutoShiftFromField()
+    }
+
     /** Called from `onUpdateSelection` so backspace knows about active selections. */
     fun onSelectionChanged(newSelectionStart: Int, newSelectionEnd: Int) {
         selectionStart = newSelectionStart
@@ -163,7 +176,7 @@ class KeyboardController(private val sink: InputSink) {
      * has dismissed auto-shift (until the next character is committed).
      */
     private fun armAutoShiftFromField() {
-        if (shift.mode != ShiftMode.OFF || suppressAutoShift) return
+        if (shift.mode != ShiftMode.OFF || suppressAutoShift || !hasCapitals()) return
         if (sink.getCursorCapsMode(inputType) != 0) {
             shift.autoCapitalize(true)
             autoShiftArmed = true

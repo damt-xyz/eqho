@@ -28,6 +28,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -49,6 +50,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -60,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.data.DictationAmount
@@ -407,7 +410,20 @@ private fun CompareLine(label: String, ms: Long, share: Float, color: Color) {
     }
 }
 
-private fun barLetters(bars: List<StatsBar>): List<String> = bars.map { dayText(it.lastDay, WeekdayLetter).uppercase(AppLanguage.locale) }
+private fun barLetters(bars: List<StatsBar>): List<String> = bars.map { weekdayLetter(it.lastDay) }
+
+/** Android's shortest name of the day, where that is one letter in the right script. */
+internal fun weekdayLetter(day: Long): String {
+    val weekday = LocalDate.ofEpochDay(day).dayOfWeek.ordinal
+    return when (AppLanguage.code) {
+        // Android has the numbers 1 to 7 and the English letters here.
+        "az" -> "BÇÇCCŞB"[weekday].toString()
+        "ur" -> "پمبججہا"[weekday].toString()
+        // Two or three letters for some days, too wide for these bars.
+        "hu", "sq", "th", "lo" -> dayText(day, WeekdayLetter).take(1)
+        else -> dayText(day, WeekdayLetter)
+    }.uppercase(AppLanguage.locale)
+}
 
 /**
  * Bars on one baseline. [strong] is the bar in full blue. With [valueText], that bar and the
@@ -424,6 +440,15 @@ internal fun UsageBars(
     valueText: ((Long) -> String)? = null,
     growIn: Boolean = false
 ) {
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+        // The oldest bar is at the right, where the eye starts.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            UsageBars(
+                values.reversed(), labels.reversed(), values.lastIndex - strong, plotHeight, modifier, maxBarWidth, valueText, growIn
+            )
+        }
+        return
+    }
     val colors = LocalEqhoColors.current
     val measurer = rememberTextMeasurer()
     val small = EqhoTextStyles.Base.copy(fontSize = 11.sp, color = colors.textSubtle)
@@ -448,9 +473,9 @@ internal fun UsageBars(
             val height = maxOf(shares[index].value * plotHeight.toPx(), if (value > 0L) 4.dp.toPx() else 2.dp.toPx())
             val left = slot * index + (slot - width) / 2f
             val color = when {
+                index == strong -> colors.chartStrong
                 value == 0L -> colors.border
-                index == strong -> colors.accentLine
-                else -> colors.textSubtle.copy(alpha = 0.45f)
+                else -> colors.chartSoft
             }
             val round = CornerRadius(minOf(radius, height))
             drawPath(
@@ -501,7 +526,13 @@ private fun DrawScope.drawSpacedTexts(
 
 /** The week as a voice wave: one rounded bar per day, centered, today in white. */
 @Composable
-private fun UsageWave(values: List<Long>, labels: List<String>, modifier: Modifier) {
+private fun UsageWave(values: List<Long>, labels: List<String>, modifier: Modifier, today: Int = values.lastIndex) {
+    if (LocalLayoutDirection.current == LayoutDirection.Rtl) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            UsageWave(values.reversed(), labels.reversed(), modifier, today = 0)
+        }
+        return
+    }
     val measurer = rememberTextMeasurer()
     val small = EqhoTextStyles.Base.copy(fontSize = 11.sp, color = Color.White)
     val bold = small.copy(fontWeight = FontWeight.SemiBold)
@@ -513,13 +544,14 @@ private fun UsageWave(values: List<Long>, labels: List<String>, modifier: Modifi
         values.forEachIndexed { index, value ->
             val height = maxOf(value / longest * 76.dp.toPx(), 8.dp.toPx())
             drawRoundRect(
-                color = Color.White.copy(alpha = if (index == values.lastIndex) 1f else 0.42f),
+                color = Color.White.copy(alpha = if (index == today) 1f else 0.42f),
                 topLeft = Offset(slot * index + (slot - width) / 2f, (76.dp.toPx() - height) / 2f),
                 size = Size(width, height),
                 cornerRadius = CornerRadius(minOf(width, height) / 2f)
             )
         }
-        val texts = values.indices.reversed().map { Triple(it, labels[it], if (it == values.lastIndex) bold else small) }
+        val texts = values.indices.sortedBy { kotlin.math.abs(it - today) }
+            .map { Triple(it, labels[it], if (it == today) bold else small) }
         drawSpacedTexts(measurer, texts, slot) { 82.dp.toPx() }
     }
 }
@@ -531,8 +563,9 @@ private fun UsageLine(values: List<Long>, modifier: Modifier) {
         val inset = 5.dp.toPx()
         val longest = values.max().coerceAtLeast(1L).toFloat()
         val points = values.mapIndexed { index, value ->
+            val place = if (layoutDirection == LayoutDirection.Rtl) values.lastIndex - index else index
             Offset(
-                inset + (size.width - 2 * inset) * index / values.lastIndex,
+                inset + (size.width - 2 * inset) * place / values.lastIndex,
                 size.height - inset - (size.height - 2 * inset) * (value / longest)
             )
         }

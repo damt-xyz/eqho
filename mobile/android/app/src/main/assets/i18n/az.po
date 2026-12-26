@@ -1,0 +1,2624 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: az\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho mətnə çevirir"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "Mətni gizlət"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "Mətni göstər"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Eqho ilə mətnə çevir"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "Bağla"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "Dinləyir"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "Kopyalandı"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "Kopyala"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho bu faylı aça bilmir. Fayl seç düyməsi ilə yoxlayın."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "Səs yazısı"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "Əvvəlcə Dil bölməsindən nitq modeli endirin."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "Mətnə çevirmə ləğv edildi."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "Səs faylı oxunur…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Səs faylı boş görünür."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Nitq modeli yüklənir…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Telefondakı nitq modelini yükləmək alınmadı."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Tapılan dil: {0} · mətnə çevrilir ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Səs mətnə çevrilir ({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "Dil müəyyən edilir və mətnə çevrilir…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "Səs mətnə çevrilir…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "İnternetsiz mətnə çevirmə alınmadı."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "{0} faylında nitq tapılmadı."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "Hazırdır · Tarixçədə saxlanıldı"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "Bu səs faylını mətnə çevirmək alınmadı."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "{0} / {1} dəq istifadə edilib"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "Həftəlik limit dolub"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "{0} dəq pulsuz / 7 gün"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "{0} dəq qalıb"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "İlk istifadədə başlayır"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "İndi yenilənir"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "{0} gün {1} saata yenilənir"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "{0} günə yenilənir"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "{0} saat {1} dəqiqəyə yenilənir"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "{0} saata yenilənir"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "{0} dəqiqəyə yenilənir"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "İnternetsiz nitq mühərrikini yükləmək alınmadı"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "Mətnə çevirmək alınmadı"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Mikrofonu və modeli yoxlayın"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "Səs yazısını başlatmaq alınmadı"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "Şəxsi sözlər"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "Önbaxış · {0} yazı"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "Söz və ya ifadə"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "Qısayol (istəyə bağlı)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "Əlavə et"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "İdxal et"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "Hamısını sil"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "Şəxsi sözlər bütün yazı dillərində işləyir."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "512 KiB-ə qədər mətn faylı və ya Gboard ZIP seçin."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "Lüğətlərin mənbələri"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "Silməni təsdiqlə"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "Ləğv et"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "Bu lüğəti oxumaq alınmadı."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "İdxalı təsdiqlə"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "3000 yazı limiti keçilib."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "Sil"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "Diktəni ləğv et"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "Diktəni bitir"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "Mətnə çevrilir…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "Model yüklənir…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "Mikrofon icazəsi lazımdır"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Eqho-nu aç"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "Nitq modeli lazımdır"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "Həftəlik pulsuz limit dolub"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "Kilidi aç"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "Bağla"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "Saxlanıldı və kopyalandı. Mətni yapışdırın."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "Klaviatura alətləri"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Eqho ilə diktə et"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift açıqdır"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Yalnız böyük hərflər"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "Geriyə sil"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "Emoji"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "Növbəti dil. Klaviaturanı dəyişmək üçün basıb saxlayın."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "Boşluq. Klaviaturanı dəyişmək üçün basıb saxlayın."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "Rəqəmlər və simvollar"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "Daha çox simvol"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "Hərflər"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "@ işarəsi. Emoji üçün basıb saxlayın."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "Vergül. Emoji üçün basıb saxlayın."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "Klaviaturanı dəyiş"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "Emojiləri aç"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "{0} əlavə et"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "Variantları göstər"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Enter"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "Get"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "Axtar"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "Göndər"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "Növbəti"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "Hazırdır"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "Əvvəlki"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "Yazı dilləri"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "Mətn düzəlişi"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Android dilləri"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "Mövcud deyil"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "Dəstəklənən Android düzümlərindən istifadə et"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "Birinci yerə keçir"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "Təkliflər"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "Avtomatik düzəliş"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Android-in ortaq sözləri"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "Son emojiləri yadda saxla"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "Şəxsi sözlər və idxal"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "Dillər"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "Ayarlar"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "Son istifadə edilənlər"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "Üzlər"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "İnsanlar"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "Təbiət"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "Yemək"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "Yerlər"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "Fəaliyyətlər"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "Əşyalar"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "Simvollar"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "Bayraqlar"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "Axtarış hərfini sil"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "Son emojilər"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "Standart"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "Açıq"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "Orta açıq"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "Orta"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "Orta tünd"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "Tünd"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "Dəri rəngi: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "Bu cihazda mövcud deyil"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "Ortaq söz tapılmadı"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "Ortaq sözlər mövcuddur"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Eqho üzən diktə"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "İnternetsiz diktə üçün üzən Eqho düyməsi"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "Diktə etmək üçün istənilən tətbiqdə üzən düyməyə toxunun"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "Gizlət"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "Diktə et"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "Modeli endir"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "Mikrofona icazə ver"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "60 dəq limit · Kilidi aç"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "Yenidən"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "Üzən pəncərə"
+
+#: Script.kt
+msgid "Latin"
+msgstr "Latın"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Kiril"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Sadələşdirilmiş"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Ənənəvi"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "Mətnə çevir"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "Əvvəlcə quraşdırmanı bitirin"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "Pulsuz dəqiqələr bitib"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "Mətnə çevrilir: {0} / {1}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "Mətnə çevrilir"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "Mətn"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "Səsli mesajları oxumaq üçün Eqho-ya nitq modeli lazımdır."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Eqho-nun kilidini bir dəfə açın və ya pulsuz dəqiqələrin yenilənməsini gözləyin."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "Seçimlərə bax"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "Səsli mesajlara qayıt"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "Hansı səsli mesaj?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "WhatsApp-dan ən yenilər"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho səsli mesaj tapmadı."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "Paylaş"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "WhatsApp səsli mesajı"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "Bu gün"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "Dünən"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "WhatsApp Voice Notes qovluğunu seçin."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "WhatsApp-da düymə"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "Söhbətdə hər səsli mesajın yanında görünür"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "Digər tətbiqlərin üzərində göstərməyə icazə verin"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "Avtomatik əlavəni yandırın"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "Bu telefonda qovluq ekranı yoxdur."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "WhatsApp-da səsli mesajları oxuyun"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Android indi WhatsApp-ın səsli mesajlar qovluğunu göstərəcək."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "Bu qovluqdan istifadə et, sonra İcazə ver düyməsinə toxunun."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho səsli mesajı yalnız siz ona toxunanda mətnə çevirir."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "O, mesajlarınızı heç vaxt oxumur və telefonunuzdan heç nə çıxmır."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "Qovluq seç"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "İndi yox"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} san"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Sıfırla"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Eqho Avtomatik əlavəni yandır"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho Android-in istəyə bağlı Əlçatanlıq xidmətindən üç funksiya üçün istifadə edir:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. Üzən Eqho düyməsini yalnız klaviatura açıq olanda göstərir və siz yazmayanda gizlədir."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. 100% internetsiz tanınan nitqinizi birbaşa aktiv mətn sahəsinə yazır (tətbiq buna icazə vermirsə, mətni kopyalayır)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. Səs bölməsində yandırsanız, WhatsApp-da səsli mesajların yanında düymə göstərir."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "Məxfilik: Eqho parol və PIN sahələrini ötürür. Düyməni düzgün anda göstərmək üçün klaviaturanın və ya WhatsApp-ın açıq olub-olmadığını və hansı sahənin aktiv olduğunu yoxlayır. WhatsApp-da yalnız səsli mesajları, onların uzunluğunu və vaxtını axtarır, mesajlarınıza heç vaxt baxmır. Sözlərinizi əlavə etmək üçün həmin sahənin mətnini oxuyur, hamısı yalnız yaddaşda. Oxuduğu mətn heç vaxt saxlanılmır və heç yerə göndərilmir."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "Növbəti addım: Endirilmiş tətbiqlər → Eqho seçin və Eqho-dan istifadəni yandırın (qısayol sönülü qala bilər)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "Ayarları aç"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "Dil"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "Səs"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "Tarixçə"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "Rəqəmləriniz"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "{0} GB RAM lazımdır"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "Bu telefon üçün çox yavaşdır"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "İstifadədə · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "Endirilib · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "Endirilir…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "Endirilir {0}%"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "Endir · {0} MB"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "Avtomatik müəyyən et"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "{0}: yuxarıdan götür"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "{0}: yuxarıya bərkit"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "{0} GB RAM lazımdır"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "Endirmələri idarə et…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "Quraşdırmadan sonra əlçatan olur."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "Danışın və ya yazın"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "Diktəni burada yoxlayın"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "Təmizlə"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "Endirilir, {0}%"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "Model seçin"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "Dili və ya modeli dəyiş"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "İngilis, Yüngül"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "İngilis, Yüksək keyfiyyət"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "Çox dil, Yüngül"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "Avropa dilləri, Yüksək keyfiyyət"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "Yüksək keyfiyyət"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "Yüngül"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "İstənilən vaxt"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "Bu həftə"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "Bu ay"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "Tarix seç"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "Hamısı"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "Avtomatik əlavə edilən"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "Yalnız kopyalanan"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "Diktə"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "Səs faylları"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "İstənilən"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "10 san-dən az"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "10 san ilə 1 dəq arası"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "1 dəq-dən çox"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "Ən yeni"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "Ən köhnə"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "Ən uzun"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "Səs faylı"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "Bütün dövr"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "Hələ diktə yoxdur."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "Uyğun mətn yoxdur."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "Heç nə tapılmadı."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "Filtrləri təmizlə"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "Yalnız bu telefonda saxlanılır"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "Son silinənlər ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "Geri"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "Zibil qutusunu boşalt"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "{0} gündən sonra avtomatik silinir"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "Avtomatik silmə sönülüdür"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "Zibil qutusu boşdur."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "Zibil qutusu boşaldılsın?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "{0} element həmişəlik silinsin?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "Həmişəlik sil"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "Diktələrinizdə axtarın"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "Axtarışı təmizlə"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "Filtrlər"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "Tarix"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "Mənbə"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "Bütün dillər"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "Uzunluq"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "Sırala"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "{0} nəticəni göstər"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "Daha az göstər"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "Daha çox göstər"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "Sil"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "Bərpa et"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} dil"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "Yalnız ingilis dili"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "Çoxdilli"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "Sürətli · Gündəlik istifadə üçün çox dəqiq"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "İnternetsiz nitq modeli"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "Yalnız ingilis dili modeli aktivdir"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "Bu keyfiyyət yalnız ingilis dilində yazır. {1} üçün {0} seçin."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "Bu keyfiyyət yalnız ingilis dilində yazır."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "Köhnə model aktivdir"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "Bu keyfiyyət dəqiqlik testlərindən sonra çıxarılıb. Təmiz nəticə üçün {0} seçin."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "Bu keyfiyyət dəqiqlik testlərindən sonra çıxarılıb."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "{0} üçün keyfiyyət seçin"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "Daha təmiz diktə üçün Dil bölməsində tövsiyə olunan keyfiyyəti seçin ({0})."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "Bu model dili dəstəkləmir"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "Bu keyfiyyət yalnız dəstəklədiyi dillərdə yazır. {1} üçün {0} seçin."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "Bu keyfiyyət yalnız dəstəklədiyi dillərdə yazır."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "{0} daha təmiz nəticə verir: {1}."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "Diktə dili"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "Keyfiyyət"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "Endirilib"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "Köhnə endirmə"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "{0} silinsin?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "Bu, {0} MB yer boşaldır."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "Ortaq internetsiz fayl"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} MB · {0} dil istifadə edir"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "Bir dili siləndə fayl sonuncu dil silinənədək qalır."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "Digər dillər hələ bu fayldan istifadə edir."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "Diktə dili, {0}. Dəyişmək üçün toxunun."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "Təfərrüatlar: {0}"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "{0} sil"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "Daha {0} dil də istifadə edir"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. Bu fayldan istifadə edən bütün dilləri görmək üçün toxunun."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "Dil axtarın"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, {1} GB RAM lazımdır"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, cari dil"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "Əlifba"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Daha böyük fayl"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "Ən dəqiq"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "Daha kiçik fayl"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Sürətli və kiçik"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, istifadədə"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, endirilir, {1} faiz"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, endirilib"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, seçilib, endirilməyib, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, endirilməyib, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, bu telefon üçün çox yavaşdır"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, yer çatmır"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, endirmə dayandı"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "{0} endir"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "Endir"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "İstifadədə"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} GB RAM"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0}: endirmək lazımdır"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "Kartdakı endirmə düyməsinə toxunun."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "Və ya aşağıda Endir düyməsinə toxunun."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "{0} endirilir"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0} MB / {1} MB"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "Tətbiqdən çıxsanız da davam edir."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0}: yer lazımdır"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "{0} MB boş yer lazımdır."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "Bu telefonda {0} MB boş yer var."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "Yer boşalt"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0}: daha çox RAM lazımdır"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "{0} GB RAM olan telefon lazımdır."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "Bu telefonda {0} GB RAM var."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0} hazırdır"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "İnternetsiz işləyir."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0} bu telefonda yavaşdır"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "Bu telefon onun üçün çox yavaşdır."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0} burada yaxşı işləyir."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: endirmə dayandı"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "Bağlantını yoxlayın."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "Yenidən cəhd edin"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "Son diktə · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "Daha ətraflı"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "Addım {0} / {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "Ötür"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "Nitq modeli endirilir…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "Nitq modeli endirilir · {0}%"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "Başla"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "Xeyr, sağ olun"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "Anonim paylaş"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Eqho-dan istifadəyə başla"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "Davam et"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "Hər yerdə danışın."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100% internetsiz."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "Klaviaturanın üstündəki"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "Eqho düyməsinə toxunub danışın."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Və ya Eqho klaviaturası"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "Tanıdığınız kimi bir klaviatura,"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "içində danışıq düyməsi var."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "Səsli mesajları oxuyun"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "Söhbətdən bir mesaj paylaşın,"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "Eqho onu mətnə çevirsin."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Eqho klaviaturası istifadədədir"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "Əlavə edildi"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "Klaviatura əlavə et"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "İstəyə bağlı"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0}: açıqdır"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "Açıq"
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "Üç şeyə icazə verin"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "Bir dəfə icazə verin,"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "sonra dəyişə bilərsiniz."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "Vacib"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "Mikrofon"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "Danışanda səsinizi eşidir."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "İcazə ver"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "Üzən düymə"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "Danışıq düyməsini istənilən tətbiqin üzərində göstərir."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "Avtomatik əlavə"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "Sözlərinizi birbaşa mətn sahəsinə yazır."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "Yandır"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "Model seçin"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Wi-Fi ilə bir dəfə endirilir."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "Sonra diktə internetsiz işləyir."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "Başqa diktə dili seçin."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0}: ən azı {1} GB RAM lazımdır."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "{0} endirməsini ləğv et"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "Digər keyfiyyətləri gizlət"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "Başqa keyfiyyət seçin"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "Tövsiyə olunan"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "Quraşdırılıb"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "İstifadə et"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "Seç"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "Endirmə başlayır…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1} MB"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "Yoxlayın"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "Üç sürətli addım."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "Aşağıdakı sahəyə toxunun"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Üzən Eqho düyməsinə toxunun"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "Bir cümlə deyin, sonra təsdiq işarəsinə toxunun"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "Üzən düymə üçün əvvəlcə icazələr lazımdır."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "Nitq modeli endirilir. Bitəndə yoxlayın."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "Əvvəlcə seçdiyiniz keyfiyyəti endirin."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Qaralama dəftəri"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "Diktəni yoxlamaq üçün toxunun…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "Quraşdır"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Eqho-nu yaxşılaşdırmağa kömək edin"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "İstəyə bağlı, anonim və"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "siz bəli deyənədək sönülü."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "Paylaşılır"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "Tətbiqin versiyası, telefonun sinfi, istifadə edilən modellər və dillər, uzunluqlar və kilidin açılması."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "Heç vaxt toplanmır"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "Səs, mətn, parollar və ya tətbiqlər."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "Nəyin göndərildiyinə dəqiq baxın"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} yoxlanılmış dil · {1} MB"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} yoxlanılmış dil"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "Axtar…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "Görünüş"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "Klaviatura"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "Məlumatlar və məxfilik"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "Məxfilik"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "Haqqında"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "Dil, mövzu, üzən düymə"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "Mikrofon düyməsi, fasilələr, artıq sözlər, sürət"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "Avtomatik əlavə, Eqho klaviaturası"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "Silinən elementlər, modellər"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "Silinən elementlər, modellər, anonim statistika"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "Quraşdırma bələdçisi, versiya"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "Quraşdırma bələdçisi, lisenziya, versiya"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "Telefondakı kimi"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "Görkəm"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "Tətbiqin dili"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "Menyular və düymələr üçün"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "Mövzu"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "Sistem"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "Toxunanda titrəmə"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "Toxunanda yüngülcə titrəyir"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "Titrəmə Android-də söndürülüb."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Android ayarlarını aç"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "Üzən düyməni göstər"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "Digər tətbiqlərin üzərində görünür"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "Yalnız mən yazanda"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "Klaviatura bağlananda gizlənir"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "Birbaşa mətn sahəsinə yazır"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "Avtomatik əlavə ayarlarını aç"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Eqho klaviaturası"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Android-də aktivdir"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Android-də hələ aktiv deyil"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "Diktədən sonra geri qayıt"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "Adi klaviaturanıza qayıdır"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "Daxiletmə ayarları"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "Klaviaturaları seçin və idarə edin"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Android ayarlarını açır"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "Necə dinləyir"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "Mikrofon düyməsi"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "Başlatmaq və dayandırmaq üçün toxunun, ya da danışarkən basıb saxlayın"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "Toxun"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "Basıb saxla"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "Canlı mətn"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "Siz danışdıqca sözlər görünür"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "Fasilə verəndə dayan"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "Qısa sükutdan sonra diktəni bitirir"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "Fasilə uzunluğu"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "Nə qədər sükut fasilə sayılır"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "Qısa"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "Uzun"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "Mikrofon həssaslığı"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "Aşağı"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "Yüksək"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "Mətnin təmizlənməsi"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "Artıq sözləri sil"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "“ııı”, “əəə” və təkrarlanan sözləri silir"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "Səsli əmrlər"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "İngilis dilində “new paragraph” və ya “period” deyin"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "Əlavə ayarlar"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "İstifadə olunmayanda yaddaşı boşalt"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "GPU sürətləndirməsi"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, eksperimental"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} dəq"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "{0} dəqiqə istifadə olunmadıqda"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "Son diktəni göstər"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "Diktə ekranında, Kopyala düyməsi ilə"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "Silinən diktələr"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "Modellər"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "İnternetsiz modellər"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "{0} istifadə edilib"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "İdarə et"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "Anonim statistika"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "Anonim statistikanı paylaş"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "Heç vaxt səs və ya mətn deyil. Nəyin göndərildiyi məxfilik siyasətində yazılıb."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "Heç vaxt"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} gün"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "Siz silənədək saxlanılır"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "{0} gün saxlanılır, sonra silinir"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "Eqho anonim ID"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "Anonim ID-niz"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "Anonim ID-ni kopyala"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "Silinməsini istə"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "E-poçt tətbiqi tapılmadı. ID kopyalandı."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "E-poçt tətbiqi tapılmadı."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "Sizinlə əlaqəsi olmayan təsadüfi nömrədir. İstəsəniz, onun köməyi ilə məlumatlarınızı silə bilərik. Paylaşmanı söndürəndə silinir."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "Kömək"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "Quraşdırma bələdçisi"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "İlk quraşdırmanı yenidən keçin"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "Səs testi"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "Birdəfəlik alış · limitsiz diktə"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "Alışı bərpa et"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "Artıq almısınız? Buradan qaytarın"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "Versiya"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "Diaqnostika açıldı · açmaq üçün toxunun"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "Diaqnostikaya {0} toxunuş qalıb"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "Açıq mənbəli (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "Pulsuz və limitsiz · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "Məxfilik siyasəti"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "Brauzerdə açılır"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "Açıq mənbə lisenziyaları"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "damt.xyz tərəfindən hazırlanıb"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "{0} pulsuz dəqiqəni istifadə etdiniz.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "Bu həftə {0} / {1} dəq istifadə edilib"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "Pulsuz versiya"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "Bu mətni paylaşmaq alınmadı. Kopyala düyməsini yoxlayın."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "Yüngül (ingilis)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "Yüksək keyfiyyət (ingilis)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "Yüksək keyfiyyət ({0} dil)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "Yüngül (çoxdilli)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "Əvvəlcə nitq modeli endirin."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "Mətn saxlanıldı (.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "Mətni ixrac etmək alınmadı."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "Yalnız ingilis dili modeli aktivdir. Avtomatik müəyyən etmək üçün çoxdilli model seçin."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "Yalnız ingilis dili modeli aktivdir. Bu dil üçün çoxdilli model seçin."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "Səs fayllarını mətnə çevirin"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "Səsli mesajlar və yazılar, internetsiz."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "Keyfiyyət seç"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "Fayl seç"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "Və ya başqa tətbiqdə səsli mesajı basıb saxlayın, Paylaş düyməsinə toxunun və Eqho-nu seçin."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "Mətnə çevrilən fayllar"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "Hələ mətnə çevrilən fayl yoxdur"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "Uyğun fayl yoxdur"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "Mətnləri burada görünəcək."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "Başqa axtarış yoxlayın."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "İxrac et"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "Tezliklə yenilənir."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "{0} günə yenilənir."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "Bu həftənin {0} pulsuz dəqiqəsini istifadə etdiniz.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Google Play açılır…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "Həftəlik limit artıq yoxdur"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "İstədiyiniz qədər diktə edin və səsli mesajları mətnə çevirin."
+
+#: UpgradeUnlockDialog.kt
+msgid "Start talking"
+msgstr "Danışmağa başlayın"
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Eqho-dan istədiyiniz qədər istifadə edin."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "Diktə və səsli mesajlar üçün həftəlik limit yoxdur"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "Bir dəfə ödəyin, abunəlik yox, reklam yox"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "Alış gözləyir…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Google Play ilə birdəfəlik alış"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "Başlanğıc qiyməti, məhdud müddətə"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "Əvvəl {0}. Başlanğıc qiyməti, məhdud müddətə."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} saat"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} saat {1} dəq"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "söz"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "Qənaət"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "Sözlər"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "Danışıq"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "qənaət"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "danışıq"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "{0} ilə {1} arası"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "bu gün"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "7 gündə"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "30 gündə"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "13 həftədə"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "12 ayda"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "Rəqəmlərinizi göstər"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "7 gündə qənaət"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "söz, 7 gündə"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "Son 7 gün"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "Qənaət etdiyiniz vaxt: {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} qənaət"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "7 gündə {1} söz"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "Danışaraq"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "Eyni mətni yazaraq"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "Həftə"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "Ay"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "Rüb"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "İl"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "Böyük rəqəm"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "Həftəlik qrafik"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "Danışmaq və ya yazmaq"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "Mavi kart"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "Bir sətir"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "Niyə vaxta qənaət edirsiniz"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "Dəqiqədə {0} yazılan sözə görə hesablanıb, bu, telefonlarda orta göstəricidir."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "Oxunan səsli mesajlar"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "{0} tarixindən əvvəl yalnız ümumi cəm saxlanılıb."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "Dövrü dəyiş"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "Diktə ekranındakı kart"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "Rəqəmlərinizin orada necə görünəcəyini seçin."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "On dəqiqə gecikirəm, mənsiz başlayın."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "Zəngimizi bu gün saat üçə keçirə bilərik?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "Açarlar mavi gül dibçəyinin altındadır."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "Klaviaturanın üstündəki Eqho düyməsinə toxunun."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "Danışın, sözləriniz danışdıqca görünür."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "Təsdiq işarəsinə toxunun."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "Mətn əlavə olunur."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "Üst sıradakı danışıq düyməsinə toxunun."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "Danışın, sözləriniz danışdıqca görünür."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "Mavi düyməyə toxunun, vəssalam."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "Söhbət tətbiqində səsli mesajı basıb saxlayın."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "Paylaş düyməsinə toxunun və Eqho-nu seçin."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "Dinləmək əvəzinə oxuyun."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "Telefonunuzdakı yazılarla da işləyir."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "Danış"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "Təsdiq"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "Animasiya: klaviatura açılır, Eqho düyməsinə toxunursunuz, danışırsınız və mətni əlavə etmək üçün təsdiq işarəsinə toxunursunuz."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "Animasiya: Eqho klaviaturasında danışıq düyməsinə toxunursunuz, danışırsınız və mətni əlavə etmək üçün yenidən toxunursunuz."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "Açarlar haradadır?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "Animasiya: söhbətdə səsli mesajı basıb saxlayırsınız, Eqho ilə paylaşırsınız və mətn kimi oxuyursunuz."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "Oxu"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "Paylaş"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "Mövzunu dəyiş"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "Quraşdırmanı bitir >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "Endirmə dayandı"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "İnternetsiz modelin endirilməsi bitmədi. Endirilən hissə saxlanılıb."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Eqho vəziyyəti: hazırdır"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Eqho vəziyyəti: dinləyir"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Eqho vəziyyəti: işləyir"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Eqho vəziyyəti: quraşdırma lazımdır, {0} / {1} addım tamamlanıb"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Eqho vəziyyəti: problem, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "Hazırdır"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "İşləyir · {0}%"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "İşləyir"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "Quraşdırma lazımdır · {0} / {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "Diktə bu telefonda internetsiz işləyir."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho nitqinizi mətnə çevirir."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "Endirmə və ya mətnə çevirmə gedir."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "Başlamaq üçün mikrofon və internetsiz model lazımdır."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "Quraşdırmanı bitir"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} / {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "Quraşdırma xatırlatmasını bağla"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "İcazə verilib"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "Diktənizi eşitmək üçün"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "İstənilən tətbiqdə diktə edin"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "İnternetsiz model"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "Bu dil üçün {0} GB RAM lazımdır."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "Dəstəklənən dil seçin."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{0}% / {1} MB"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} MB · telefonunuzda qalır"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "Dil seç"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "Başqa model seçin"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Alışlarınız yoxlanılır…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Google Play-ə qoşulur…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Yalnız Eqho Google Play-dən quraşdırılıbsa, ala bilərsiniz."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play-ə qoşulmaq alınmır. İnterneti yoxlayın və yenidən cəhd edin."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play alışı hələ təsdiqləməlidir."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Bu Google hesabında əvvəlki alış tapılmadı."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Sizdə artıq Eqho Unlimited var. Bir an…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Alış alınmadı. Yenidən cəhd edin."
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Eqho klaviaturası"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Eqho diktə"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "Üzən Eqho mikrofonunu yalnız klaviatura açıq olanda göstərir və 100% internetsiz tanınan nitqinizi istifadə etdiyiniz mətn sahəsinə yazır. Yandırsanız, WhatsApp-da səsli mesajların yanında da düymə göstərir. Klaviaturanın və ya WhatsApp-ın açıq olub-olmadığını və hansı sahənin aktiv olduğunu yoxlayır, sözlərinizi yerləşdirmək üçün həmin sahənin mətnini oxuyur, yalnız yaddaşda. WhatsApp-da yalnız səsli mesajları, onların uzunluğunu və vaxtını axtarır, mesajlarınıza heç vaxt baxmır. Parol və PIN sahələrini ötürür. Oxuduğu mətn heç vaxt saxlanılmır və göndərilmir."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "Səs və yazı"

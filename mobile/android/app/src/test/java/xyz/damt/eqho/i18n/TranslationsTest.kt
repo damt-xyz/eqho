@@ -74,7 +74,7 @@ class TranslationsTest {
         assertEquals("id", AppLanguage.resolve("", listOf("in")))
         assertEquals("en", AppLanguage.resolve("", listOf("sw")))
         assertEquals("ja", AppLanguage.resolve("ja", listOf("hr")))
-        for (code in listOf("mk", "sr", "sl", "lt", "lv", "tr")) assertEquals(code, AppLanguage.resolve("", listOf("sw", code)))
+        for (code in listOf("mk", "sr", "sl", "lt", "lv", "tr", "hu", "et", "sq", "bs", "az", "th", "lo", "fa", "ur")) assertEquals(code, AppLanguage.resolve("", listOf("sw", code)))
         assertEquals("hr", AppLanguage.resolve("xx", listOf("hr")))
     }
 
@@ -94,7 +94,9 @@ class TranslationsTest {
         for (code in listOf("lt", "lv")) {
             assertEquals(code, listOf(0, 1, 1, 2, 2, 2, 0, 1), forms(code, 1, 2, 9, 10, 11, 19, 21, 22))
         }
-        assertEquals(listOf(0, 0), forms("tr", 1, 5))
+        for (code in listOf("tr", "hu", "az", "th", "lo", "fa")) assertEquals(code, listOf(0, 0), forms(code, 1, 5))
+        for (code in listOf("et", "sq", "ur")) assertEquals(code, listOf(1, 0, 1, 1), forms(code, 0, 1, 2, 21))
+        assertEquals(listOf(2, 0, 1, 2, 2, 0, 1), forms("bs", 0, 1, 2, 5, 11, 21, 22))
     }
 
     /** Every language has every text, with the same {0} and as many counted forms as it needs. */

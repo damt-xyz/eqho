@@ -57,6 +57,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -66,6 +67,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.data.DictationAmount
@@ -194,18 +196,19 @@ private fun PeriodCard(stats: DictationStats, period: StatsPeriod, onPeriod: (St
                     modifier = Modifier.fillMaxWidth()
                 )
             }
+            val mirrored = LocalLayoutDirection.current == LayoutDirection.Rtl
             // Tap a bar, or slide a finger along them: thirty days are too thin to hit one by one.
             Row(
                 modifier = Modifier
                     .matchParentSize()
-                    .pointerInput(bars.size) {
+                    .pointerInput(bars.size, mirrored) {
                         detectTapGestures { at ->
-                            val index = barAt(at.x, size.width, bars.size)
+                            val index = barAt(at.x, size.width, bars.size, mirrored)
                             pick(if (index == picked) NONE else index)
                         }
                     }
-                    .pointerInput(bars.size) {
-                        detectHorizontalDragGestures { change, _ -> pick(barAt(change.position.x, size.width, bars.size)) }
+                    .pointerInput(bars.size, mirrored) {
+                        detectHorizontalDragGestures { change, _ -> pick(barAt(change.position.x, size.width, bars.size, mirrored)) }
                     }
             ) {
                 bars.forEachIndexed { index, bar ->
@@ -234,7 +237,10 @@ private fun PeriodCard(stats: DictationStats, period: StatsPeriod, onPeriod: (St
     }
 }
 
-private fun barAt(x: Float, width: Int, count: Int): Int = (x / width * count).toInt().coerceIn(0, count - 1)
+private fun barAt(x: Float, width: Int, count: Int, mirrored: Boolean): Int {
+    val index = (x / width * count).toInt().coerceIn(0, count - 1)
+    return if (mirrored) count - 1 - index else index
+}
 
 @Composable
 private fun PeriodChoice(period: StatsPeriod, onPeriod: (StatsPeriod) -> Unit) {

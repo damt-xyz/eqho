@@ -1,0 +1,2642 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: et\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho kirjutab teksti üles"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "Peida tekst"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "Näita teksti"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Kirjuta Eqhoga tekstiks"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "Sulge"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "Kuulab"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "Kopeeritud"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "Kopeeri"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho ei saa seda faili avada. Proovi nupuga Vali fail."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "Helisalvestis"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "Laadi kõigepealt vahekaardil Keel alla kõnemudel."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "Tekstiks kirjutamine tühistati."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "Helifaili lugemine…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Helifail tundub olevat tühi."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Kõnemudeli laadimine…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Telefonis olevat kõnemudelit ei õnnestunud laadida."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Tuvastatud keel: {0} · tekstiks kirjutamine ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Heli tekstiks kirjutamine ({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "Keele tuvastamine ja tekstiks kirjutamine…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "Heli tekstiks kirjutamine…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "Võrguta tekstiks kirjutamine ebaõnnestus."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "Kõnet ei leitud: {0}."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "Valmis · salvestatud ajalukku"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "Seda helifaili ei õnnestunud tekstiks kirjutada."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "{0} / {1} min kasutatud"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "Nädala piirang on täis"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "{0} min tasuta / 7 päeva"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "{0} min järel"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "Algab esimesel kasutamisel"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "Uueneb kohe"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "Uueneb {0} p {1} t pärast"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "Uueneb {0} p pärast"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "Uueneb {0} t {1} min pärast"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "Uueneb {0} t pärast"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "Uueneb {0} min pärast"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "Võrguta kõnemootorit ei õnnestunud laadida"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "Tekstiks kirjutamine ebaõnnestus"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Kontrolli mikrofoni ja mudelit"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "Heli salvestamist ei õnnestunud alustada"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "Oma sõnad"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "Eelvaade · {0} kirje"
+msgstr[1] "Eelvaade · {0} kirjet"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "Sõna või fraas"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "Otsetee (valikuline)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "Lisa"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "Impordi"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "Kustuta kõik"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "Oma sõnad kehtivad kõigis tippimiskeeltes."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "Vali tekstifail või Gboardi ZIP, kuni 512 KiB."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "Sõnastike allikad"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "Kinnita kustutamine"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "Tühista"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "Seda sõnastikku ei õnnestunud lugeda."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "Kinnita import"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "3000 kirje piirang on ületatud."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "Eemalda"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "Katkesta dikteerimine"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "Lõpeta dikteerimine"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "Kirjutan tekstiks…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "Mudeli laadimine…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "Vaja on mikrofoni luba"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Ava Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "Vaja on kõnemudelit"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "Nädala tasuta piirang on täis"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "Ava piiranguta"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "Loobu"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "Salvestatud ja kopeeritud. Kleebi tekst."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "Klaviatuuri tööriistad"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Dikteeri Eqhoga"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift on sees"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Suurtähelukk"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "Kustuta tagasi"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "Emoji"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "Järgmine keel. Klaviatuuri vahetamiseks hoia all."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "Tühik. Klaviatuuri vahetamiseks hoia all."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "Numbrid ja märgid"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "Veel märke"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "Tähed"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "Ätt-märk. Emojide jaoks hoia all."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "Koma. Emojide jaoks hoia all."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "Vaheta klaviatuuri"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "Ava emojid"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "Sisesta {0}"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "Näita variante"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Enter"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "Mine"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "Otsi"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "Saada"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "Edasi"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "Valmis"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "Eelmine"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "Tippimiskeeled"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "Teksti parandamine"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Androidi keeled"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "Ühtegi pole saadaval"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "Kasuta toetatud Androidi paigutusi"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "Tõsta esimeseks"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "Soovitused"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "Automaatparandus"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Androidi ühised sõnad"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "Jäta viimased emojid meelde"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "Oma sõnad ja importimine"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "Keeled"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "Seaded"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "Viimased"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "Näod"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "Inimesed"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "Loodus"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "Toit"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "Kohad"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "Tegevused"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "Esemed"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "Sümbolid"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "Lipud"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "Kustuta otsingu täht"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "Viimased emojid"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "Vaikimisi"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "Hele"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "Keskmiselt hele"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "Keskmine"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "Keskmiselt tume"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "Tume"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "Nahatoon: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "Pole selles seadmes saadaval"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "Ühiseid sõnu ei leitud"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "Ühised sõnad on saadaval"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Eqho hõljuv dikteerimine"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "Eqho hõljuv nupp võrguta dikteerimiseks"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "Dikteerimiseks puuduta hõljuvat nuppu mis tahes rakenduses"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "Peida"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "Dikteeri"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "Laadi mudel alla"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "Luba mikrofon"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "60 min piirang · Ava piiranguta"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "Proovi uuesti"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "Hõljuv aken"
+
+#: Script.kt
+msgid "Latin"
+msgstr "Ladina"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Kirillitsa"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Lihtsustatud"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Traditsiooniline"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "Kirjuta tekstiks"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "Lõpeta kõigepealt seadistamine"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "Tasuta minutid on otsas"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "Tekstiks: {0} / {1}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "Kirjutan tekstiks"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "Tekst"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "Eqho vajab häälsõnumite lugemiseks kõnemudelit."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Ava Eqho ühe korra piiranguta või oota, kuni tasuta minutid uuenevad."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "Vaata võimalusi"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "Tagasi häälsõnumite juurde"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "Milline häälsõnum?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "Uusimad WhatsAppist"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho ei leidnud ühtegi häälsõnumit."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "Jaga"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "WhatsAppi häälsõnum"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "Täna"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "Eile"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "Vali kaust WhatsApp Voice Notes."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "Nupp WhatsAppis"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "Ilmub vestluses iga häälsõnumi kõrvale"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "Luba seda teiste rakenduste peal"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "Lülita sisse automaatne sisestus"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "Sellel telefonil pole kaustavalijat."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "Loe häälsõnumeid WhatsAppis"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Android näitab nüüd WhatsAppi häälsõnumite kausta."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "Puuduta Kasuta seda kausta ja seejärel Luba."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho kirjutab häälsõnumi tekstiks ainult siis, kui seda puudutad."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "See ei loe kunagi sinu sõnumeid ja midagi ei lahku sinu telefonist."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "Vali kaust"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "Mitte praegu"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} s"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Lähtesta"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Lülita Eqho automaatne sisestus sisse"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho kasutab Androidi valikulist juurdepääsetavuse teenust kolme funktsiooni jaoks:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. Näitab Eqho hõljuvat nuppu ainult siis, kui klaviatuur on avatud, ja peidab selle, kui sa ei tipi."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. Kirjutab sinu 100% võrguta kõne otse aktiivsesse tekstivälja (kui rakendus seda ei luba, kopeerib lõikelauale)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. Näitab WhatsAppi häälsõnumite kõrval nuppu, kui lülitad selle vahekaardil Heli sisse."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "Privaatsus: Eqho jätab parooli- ja PIN-väljad vahele. Nupu õigel hetkel näitamiseks jälgib see, kas klaviatuur või WhatsApp on avatud ja milline väli on aktiivne. WhatsAppis otsib see ainult häälsõnumeid, nende pikkust ja aega, mitte kunagi sinu sõnumeid. Sinu sõnade sisestamiseks loeb see selle välja teksti, kõik ainult mälus. Loetud teksti ei salvestata ega saadeta kunagi kuhugi."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "Järgmine samm: puuduta Allalaaditud rakendused → Eqho ja lülita sisse Eqho kasutamine (otsetee lüliti võib jääda välja)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "Ava seaded"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "Keel"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "Heli"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "Ajalugu"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "Sinu numbrid"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Vajab {0} GB RAM-i"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "Selle telefoni jaoks liiga aeglane"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "Kasutusel · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "Alla laaditud · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "Allalaadimine…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "Allalaadimine {0}%"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "Laadi alla · {0} MB"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "Tuvasta automaatselt"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "Vabasta {0}"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "Kinnita {0} üles"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Vajab {0} GB RAM-i"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "Halda allalaadimisi…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "Saadaval pärast seadistamist."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "Räägi või tipi"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "Proovi siin dikteerida"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "Tühjenda"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "Allalaadimine, {0}%"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "Vali mudel"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "Muuda keelt või mudelit"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "Inglise, Kerge"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "Inglise, Kõrge kvaliteet"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "Palju keeli, Kerge"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "Euroopa keeled, Kõrge kvaliteet"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "Kõrge kvaliteet"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "Kerge"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "Igal ajal"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "Sel nädalal"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "Sel kuul"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "Vali kuupäevad"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "Kõik"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "Automaatselt sisestatud"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "Ainult kopeeritud"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "Dikteerimine"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "Helifailid"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "Kõik"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "Alla 10 s"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "10 s kuni 1 min"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "Üle 1 min"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "Uusimad"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "Vanimad"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "Pikimad"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "Helifail"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "Kogu aeg"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "Dikteerimisi veel pole."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "Sobivaid tekste pole."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "Midagi ei leitud."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "Tühjenda filtrid"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "Salvestatud ainult selles telefonis"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "Hiljuti kustutatud ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "Tagasi"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "Tühjenda prügikast"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "Tühjeneb {0} päeva pärast"
+msgstr[1] "Tühjeneb {0} päeva pärast"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "Automaatne tühjendamine on väljas"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "Prügikast on tühi."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "Kas tühjendada prügikast?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "Kas kustutada {0} üksus jäädavalt?"
+msgstr[1] "Kas kustutada {0} üksust jäädavalt?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "Kustuta jäädavalt"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "Otsi oma dikteerimistest"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "Tühjenda otsing"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "Filtrid"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "Kuupäev"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "Allikas"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "Kõik keeled"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "Pikkus"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "Järjesta"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "Näita {0} tulemust"
+msgstr[1] "Näita {0} tulemust"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "Näita vähem"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "Näita rohkem"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "Kustuta"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "Taasta"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} keel"
+msgstr[1] "{0} keelt"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "Ainult inglise"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "Mitmekeelne"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "Kiire · Igapäevaseks kasutuseks väga täpne"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "Võrguta kõnemudel"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "Aktiivne on ainult inglise keele mudel"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "See kvaliteet oskab ainult inglise keelt. Keele {1} jaoks vali {0}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "See kvaliteet oskab ainult inglise keelt."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "Aktiivne on vana mudel"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "See kvaliteet eemaldati pärast täpsuse testimist. Puhta tulemuse jaoks vali {0}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "See kvaliteet eemaldati pärast täpsuse testimist."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "Vali kvaliteet: {0}"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "Puhtama dikteerimise jaoks vali vahekaardil Keel soovitatud kvaliteet ({0})."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "See mudel ei toeta seda keelt"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "See kvaliteet oskab ainult toetatud keeli. Keele {1} jaoks vali {0}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "See kvaliteet oskab ainult toetatud keeli."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "{0} annab puhtama tulemuse: {1}."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "Dikteerimise keel"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "Kvaliteet"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "Alla laaditud"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "Vana allalaadimine"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "Kas eemaldada {0}?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "See vabastab {0} MB."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "Ühine võrguta allalaadimine"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} MB · kasutab {0} keel"
+msgstr[1] "{1} MB · kasutab {0} keelt"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "Ühe keele eemaldamisel jääb fail alles, kuni eemaldatakse viimane keel."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "Teised keeled kasutavad seda allalaadimist veel."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "Dikteerimise keel, {0}. Muutmiseks puuduta."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "Üksikasjad: {0}"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "Eemalda {0}"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "Kasutab ka veel {0} keel"
+msgstr[1] "Kasutab ka veel {0} keelt"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. Puuduta, et näha kõiki keeli, mis seda allalaadimist kasutavad."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "Otsi keeli"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, vajab {1} GB RAM-i"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, praegune keel"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "Kiri"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Suurem fail"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "Kõige täpsem"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "Väiksem fail"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Kiire ja väike"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, kasutusel"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, allalaadimine, {1} protsenti"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, alla laaditud"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, valitud, pole alla laaditud, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, pole alla laaditud, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, selle telefoni jaoks liiga aeglane"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, pole piisavalt ruumi"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, allalaadimine peatus"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "Laadi alla {0}"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "Laadi alla"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "Kasutusel"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} GB RAM"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0}: vaja on alla laadida"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "Puuduta kaardil allalaadimise nuppu."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "Või puuduta all Laadi alla."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "{0}: allalaadimine"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0} MB / {1} MB"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "Jätkub ka siis, kui rakendusest lahkud."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0}: vaja on rohkem ruumi"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "Vaja on {0} MB vaba ruumi."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "Selles telefonis on {0} MB vaba."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "Vabasta ruumi"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0}: vaja on rohkem RAM-i"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "Vaja on telefoni, milles on {0} GB RAM-i."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "Selles telefonis on {0} GB RAM-i."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0} on valmis"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "Töötab võrguta."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0} on selles telefonis aeglane"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "See telefon on selle jaoks liiga aeglane."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0} töötab siin hästi."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: allalaadimine peatus"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "Kontrolli ühendust."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "Proovi uuesti"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "Viimane dikteerimine · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "Rohkem üksikasju"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "{0}. samm / {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "Jäta vahele"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "Kõnemudeli allalaadimine…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "Kõnemudeli allalaadimine · {0}%"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "Alusta"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "Ei, aitäh"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "Jaga anonüümselt"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Hakka Eqhot kasutama"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "Jätka"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "Räägi kõikjal."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100% võrguta."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "Puuduta Eqho nuppu"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "klaviatuuri kohal ja räägi."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Või kasuta Eqho klaviatuuri"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "Klaviatuur nagu see, mida tunned,"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "aga kõnenupp on sees."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "Loe oma häälsõnumeid"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "Jaga üht vestlusrakendusest"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "ja Eqho kirjutab selle üles."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Kasutusel on Eqho klaviatuur"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "Lisatud"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "Lisa klaviatuur"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "Valikuline"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0} on sees"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "Sees"
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "Luba kolm asja"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "Luba need korra"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "ja muuda hiljem, kui soovid."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "Vajalik"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "Mikrofon"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "Kuuleb sind, kui räägid."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "Luba"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "Hõljuv nupp"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "Näitab kõnenuppu kõigi rakenduste peal."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "Automaatne sisestus"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "Kirjutab su sõnad otse tekstivälja."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "Lülita sisse"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "Vali mudel"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Laaditakse alla üks kord, Wi-Fi kaudu."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "Pärast seda töötab dikteerimine võrguta."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "Vali teine dikteerimise keel."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0} vajab vähemalt {1} GB RAM-i."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "Tühista allalaadimine: {0}"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "Peida teised kvaliteedid"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "Vali teine kvaliteet"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "Soovitatud"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "Paigaldatud"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "Kasuta"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "Vali"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "Allalaadimise alustamine…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1} MB"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "Proovi järele"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "Kolm kiiret sammu."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "Puuduta allolevat välja"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Puuduta Eqho hõljuvat nuppu"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "Ütle üks lause ja puuduta linnukest"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "Hõljuv nupp vajab kõigepealt lubasid."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "Kõnemudelit laaditakse alla. Proovi, kui see on valmis."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "Laadi kõigepealt alla valitud kvaliteet."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Märkmik"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "Puuduta, et dikteerimist proovida…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "Seadista"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Aita Eqhot paremaks teha"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "Vabatahtlik, anonüümne ja"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "väljas, kuni ütled jah."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "Jagatakse"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "Rakenduse versioon, telefoni klass, kasutatud mudelid ja keeled, pikkused ja piiranguta versiooni avamised."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "Ei koguta kunagi"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "Heli, teksti, paroole ega rakendusi."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "Vaata täpselt, mida saadetakse"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} kontrollitud keel · {1} MB"
+msgstr[1] "{0} kontrollitud keelt · {1} MB"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} kontrollitud keel"
+msgstr[1] "{0} kontrollitud keelt"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "Otsi…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "Välimus"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "Klaviatuur"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "Andmed ja privaatsus"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "Privaatsus"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "Teave"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "Keel, teema, hõljuv nupp"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "Mikrofoninupp, pausid, täitesõnad, kiirus"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "Automaatne sisestus, Eqho klaviatuur"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "Kustutatud üksused, mudelid"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "Kustutatud üksused, mudelid, anonüümne statistika"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "Seadistusjuhend, versioon"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "Seadistusjuhend, litsents, versioon"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "Sama mis telefonil"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "Ilme"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "Rakenduse keel"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "Menüüde ja nuppude jaoks"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "Teema"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "Süsteem"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "Vibratsioon puudutamisel"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "Vibreerib kergelt, kui puudutad"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "Vibratsioon on Androidis välja lülitatud."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Ava Androidi seaded"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "Näita hõljuvat nuppu"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "Ilmub teiste rakenduste peal"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "Ainult siis, kui tipin"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "Kaob, kui klaviatuur on suletud"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "Kirjutab otse tekstivälja"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "Ava automaatse sisestuse seaded"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Eqho klaviatuur"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Androidis lubatud"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Androidis veel lubamata"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "Lülitu pärast dikteerimist tagasi"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "Tagasi tavalise klaviatuuri juurde"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "Sisestusseaded"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "Vali ja halda klaviatuure"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Avab Androidi seaded"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "Kuidas see kuulab"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "Mikrofoninupp"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "Puuduta alustamiseks ja lõpetamiseks või hoia rääkides all"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "Puuduta"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "Hoia"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "Tekst rääkimise ajal"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "Sõnad ilmuvad, kui räägid"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "Peatu, kui teen pausi"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "Lõpetab dikteerimise pärast lühikest vaikust"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "Pausi pikkus"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "Kui pikk vaikus on paus"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "Lühike"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "Pikk"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "Mikrofoni tundlikkus"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "Madal"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "Kõrge"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "Puhastamine"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "Eemalda täitesõnad"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "Jätab välja „õõ“, „ee“ ja topeltsõnad"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "Häälkäsud"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "Ütle inglise keeles „new paragraph“ või „period“"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "Täpsemad seaded"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "Vabasta mälu, kui ei kasutata"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "GPU-kiirendus"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, katseline"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} min"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "Kui {0} minut pole kasutatud"
+msgstr[1] "Kui {0} minutit pole kasutatud"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "Näita viimast dikteerimist"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "Kuval Dikteeri koos nupuga Kopeeri"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "Kustutatud dikteerimised"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "Mudelid"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "Võrguta mudelid"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "{0} kasutatud"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "Halda"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "Anonüümne statistika"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "Jaga anonüümset statistikat"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "Mitte kunagi heli ega teksti. Vaata privaatsuseeskirjast, mida saadetakse."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "Mitte kunagi"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} päev"
+msgstr[1] "{0} päeva"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "Hoitakse alles, kuni need kustutad"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "Hoitakse {0} päev, siis kustutatakse"
+msgstr[1] "Hoitakse {0} päeva, siis kustutatakse"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "Eqho anonüümne ID"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "Sinu anonüümne ID"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "Kopeeri anonüümne ID"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "Taotle kustutamist"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "E-posti rakendust ei leitud. ID kopeeriti."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "E-posti rakendust ei leitud."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "Juhuslik number, mis pole sinuga seotud. Selle abil saame su andmed soovi korral kustutada. Jagamise väljalülitamine kustutab selle."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "Abi"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "Seadistusjuhend"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "Käivita esmane seadistus uuesti"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "Hääle test"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "Ühekordne ost · piiramatu dikteerimine"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "Taasta ost"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "Juba ostetud? Saad selle siit tagasi"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "Versioon"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "Diagnostika avatud · avamiseks puuduta"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "Diagnostikani veel {0} puudutus"
+msgstr[1] "Diagnostikani veel {0} puudutust"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "Avatud lähtekood (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "Tasuta ja piiramatu · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "Privaatsuseeskiri"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "Avaneb brauseris"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "Avatud lähtekoodi litsentsid"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "Teinud damt.xyz"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "Oled oma {0} tasuta minutit ära kasutanud.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "{0} / {1} min sel nädalal kasutatud"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "Tasuta versioon"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "Seda teksti ei õnnestunud jagada. Proovi nuppu Kopeeri."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "Kerge (inglise)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "Kõrge kvaliteet (inglise)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "Kõrge kvaliteet ({0} keel)"
+msgstr[1] "Kõrge kvaliteet ({0} keelt)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "Kerge (mitmekeelne)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "Laadi kõigepealt alla kõnemudel."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "Tekst salvestatud (.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "Teksti ei õnnestunud eksportida."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "Aktiivne on ainult inglise keele mudel. Automaatseks tuvastamiseks vali mitmekeelne mudel."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "Aktiivne on ainult inglise keele mudel. Selle keele jaoks vali mitmekeelne mudel."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "Kirjuta helifailid tekstiks"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "Häälsõnumid ja salvestised, võrguta."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "Vali kvaliteet"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "Vali fail"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "Või hoia häälsõnumit teises rakenduses all, puuduta Jaga ja vali Eqho."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "Tekstiks kirjutatud failid"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "Tekstiks kirjutatud faile veel pole"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "Sobivaid faile pole"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "Nende tekst ilmub siia."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "Proovi teist otsingut."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "Ekspordi"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "Need uuenevad varsti."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "Need uuenevad {0} päeva pärast."
+msgstr[1] "Need uuenevad {0} päeva pärast."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "Oled selle nädala {0} tasuta minutit ära kasutanud.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Google Play avamine…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "Nädala piirangut enam pole"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "Dikteeri ja kirjuta häälsõnumeid tekstiks nii palju, kui soovid."
+
+#: UpgradeUnlockDialog.kt
+msgid "Start talking"
+msgstr "Hakka rääkima"
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Kasuta Eqhot nii palju, kui soovid."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "Dikteerimisel ja häälsõnumitel pole nädala piirangut"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "Maksa üks kord, tellimust pole, reklaame pole"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "Ost on ootel…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Ühekordne ost Google Play kaudu"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "Avahind, piiratud aja jooksul"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "Varem {0}. Avahind, piiratud aja jooksul."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} t"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} t {1} min"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "sõna"
+msgstr[1] "sõna"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "Säästetud"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "Sõnad"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "Räägitud"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "säästetud"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "räägitud"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "{0} kuni {1}"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "täna"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "7 päevaga"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "30 päevaga"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "13 nädalaga"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "12 kuuga"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "Näita oma numbreid"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "Säästetud 7 päevaga"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "sõna 7 päevaga"
+msgstr[1] "sõna 7 päevaga"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "Viimased 7 päeva"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "Säästsid {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} säästetud"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "{1} sõna 7 päevaga"
+msgstr[1] "{1} sõna 7 päevaga"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "Rääkides"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "Sama tippides"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "Nädal"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "Kuu"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "Kvartal"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "Aasta"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "Suur number"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "Nädala graafik"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "Rääkimine või tippimine"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "Sinine kaart"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "Üks rida"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "Miks sa aega säästad"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "Arvestatud {0} tipitud sõnaga minutis, mis on telefonides keskmine."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "Loetud häälsõnumid"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "Enne {0} hoiti alles ainult kogusumma."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "Muuda ajavahemikku"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "Kaart kuval Dikteeri"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "Vali, kuidas su numbrid seal välja näevad."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "Hilinen kümme minutit, alustage ilma minuta."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "Kas saame kõne tänasele kella kolmeks tõsta?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "Võtmed on sinise lillepoti all."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "Puuduta Eqho nuppu klaviatuuri kohal."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "Räägi ja su sõnad ilmuvad samal ajal."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "Puuduta linnukest."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "Tekst sisestatakse."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "Puuduta ülemises reas kõnenuppu."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "Räägi ja su sõnad ilmuvad samal ajal."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "Puuduta sinist nuppu ja oledki valmis."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "Hoia vestlusrakenduses häälsõnumit all."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "Puuduta Jaga ja vali Eqho."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "Loe kuulamise asemel."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "Töötab ka telefonis olevate salvestistega."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "Räägi"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "Linnuke"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "Animatsioon: klaviatuur avaneb, puudutad Eqho nuppu, räägid ja puudutad teksti sisestamiseks linnukest."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "Animatsioon: Eqho klaviatuuril puudutad kõnenuppu, räägid ja puudutad teksti sisestamiseks uuesti."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "Kus võtmed on?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "Animatsioon: vestluses hoiad häälsõnumit all, jagad seda Eqhoga ja loed seda tekstina."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "Loe"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "Jaga"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "Vaheta teemat"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "Lõpeta seadistamine >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "Allalaadimine peatus"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "Võrguta mudeli allalaadimine jäi pooleli. Allalaaditud osa on alles."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Eqho olek: valmis"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Eqho olek: kuulab"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Eqho olek: töötab"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Eqho olek: vaja on seadistada, {0} / {1} sammu tehtud"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Eqho olek: probleem, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "Valmis"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "Töötab · {0}%"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "Töötab"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "Vaja on seadistada · {0} / {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "Dikteerimine töötab selles telefonis võrguta."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho muudab su kõne tekstiks."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "Käib allalaadimine või tekstiks kirjutamine."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "Alustamiseks on vaja mikrofoni ja võrguta mudelit."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "Lõpeta seadistamine"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} / {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "Sulge seadistamise meeldetuletus"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "Lubatud"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "Et kuulda, mida dikteerid"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "Dikteeri mis tahes rakenduses"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "Võrguta mudel"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "See keel vajab {0} GB RAM-i."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "Vali toetatud keel."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{0}% / {1} MB"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} MB · jääb sinu telefoni"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "Vali keel"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "Vali teine mudel"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Ostude kontrollimine…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Google Playga ühendamine…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Saad seda osta ainult siis, kui Eqho on paigaldatud Google Playst."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Playga ei saa ühendust. Kontrolli internetiühendust ja proovi uuesti."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play peab ostu veel kinnitama."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Sellel Google'i kontol pole varasemat ostu."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Sul on juba Eqho Unlimited. Üks hetk…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Ost ei õnnestunud. Proovi uuesti."
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Eqho klaviatuur"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Eqho dikteerimine"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "Näitab Eqho hõljuvat mikrofoni ainult siis, kui klaviatuur on avatud, ja kirjutab sinu 100% võrguta kõne tekstina väljale, mida parajasti kasutad. Kui selle sisse lülitad, näitab see nuppu ka WhatsAppi häälsõnumite kõrval. See jälgib, kas klaviatuur või WhatsApp on avatud ja milline väli on aktiivne, ning loeb selle välja teksti, et sinu sõnad õigesse kohta panna, ainult mälus. WhatsAppis otsib see ainult häälsõnumeid, nende pikkust ja aega, mitte kunagi sinu sõnumeid. Jätab parooli- ja PIN-väljad vahele. Loetud teksti ei salvestata ega saadeta kunagi."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "Hääl ja tippimine"

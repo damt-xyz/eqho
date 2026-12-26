@@ -2,8 +2,8 @@
 //!
 //! An infinity sign pressed flat is a pill: the same closed curve, with no height and a thick
 //! tube around it. `morph` pulls the curve apart and makes the tube thinner, so two holes open.
-//! At `morph = 0` the light is that of `eqho_core::pillfx`; towards 1 it gives way to ribbons
-//! that run along the curve.
+//! At `morph = 0` the light is that of `eqho_core::pillfx`; towards 1 its two waves run
+//! along the curve instead, with the same rainbow edge.
 
 use std::f32::consts::PI;
 
@@ -14,18 +14,42 @@ const STEPS: usize = 39;
 const POINTS: usize = STEPS + 1;
 /// The loops over all points work on this many at once.
 const LANES: usize = 8;
+/// Half the length of the closed shape between its round ends, in pill heights.
+const PILL: f32 = 0.55;
+const DOT: f32 = 0.01;
+const DOT_PRISM: f32 = 1.5;
+/// The dot's glass on the light theme.
+const DOT_BODY: [f32; 3] = [0.040, 0.215, 0.520];
+const DOT_TINT: [f32; 3] = [0.050, 0.320, 0.800];
 /// How far the glow reaches outside the shape, in pill heights.
 const GLOW_REACH: f32 = 0.42;
 
 const _: () = assert!(POINTS % LANES == 0);
 
-/// Ribbons of light: turns along the curve, speed, start, swing, width, colour, strength.
-const RIBBONS: [Ribbon; 5] = [
-    Ribbon { turns: 2.0, speed: 1.10, start: 0.0, swing: 0.60, width: 0.34, color: [0.16, 0.60, 1.00], strength: 0.80 },
-    Ribbon { turns: 3.0, speed: -0.85, start: 1.9, swing: 0.55, width: 0.22, color: [0.40, 0.88, 1.00], strength: 0.62 },
-    Ribbon { turns: 2.0, speed: 0.70, start: 3.7, swing: 0.66, width: 0.20, color: [0.66, 0.60, 1.00], strength: 0.58 },
-    Ribbon { turns: 4.0, speed: 1.35, start: 0.8, swing: 0.50, width: 0.12, color: [0.88, 0.96, 1.00], strength: 0.34 },
-    Ribbon { turns: 3.0, speed: -1.20, start: 4.4, swing: 0.72, width: 0.10, color: [0.78, 0.90, 1.00], strength: 0.30 },
+/// The two blue waves of the pill, running along the curve. Turns have to be whole, so they close.
+const RIBBONS: [Ribbon; 2] = [
+    Ribbon {
+        turns: 2.0,
+        speed: 1.10,
+        start: 0.0,
+        swing: 0.50,
+        width: 0.36,
+        fringe: 0.27,
+        color: [0.42, 0.53, 1.00],
+        ink: [0.130, 0.330, 0.800],
+        strength: 0.92,
+    },
+    Ribbon {
+        turns: 3.0,
+        speed: -0.85,
+        start: 1.9,
+        swing: 0.52,
+        width: 0.22,
+        fringe: -0.19,
+        color: [0.50, 0.95, 1.00],
+        ink: [0.110, 0.540, 0.900],
+        strength: 0.74,
+    },
 ];
 
 struct Ribbon {
@@ -34,7 +58,11 @@ struct Ribbon {
     start: f32,
     swing: f32,
     width: f32,
+    /// How far red lies on one side and blue on the other, as in glass. Gives the rainbow edge.
+    fringe: f32,
+    /// On the dark theme light is added, on the light theme it is painted.
     color: [f32; 3],
+    ink: [f32; 3],
     strength: f32,
 }
 
@@ -84,8 +112,14 @@ struct Scene {
     level: f32,
     light: f32,
     morph: f32,
+    prism: f32,
     /// 0 = light of the pill, 1 = ribbons along the sign.
     ribbons: f32,
+    glow: f32,
+    is_dot: bool,
+    /// Light is painted on the pale glass of the light theme. The dot has strong blue glass there too, and
+    /// light is added as on the dark theme: painted, the rainbow edge would turn violet at that size.
+    on_pale: bool,
     /// 0 = colours of the pill, 1 = colours of the sign.
     sign: f32,
     pill_radius: f32,
@@ -175,25 +209,40 @@ impl Strand {
 }
 
 impl Scene {
-    fn new(unit: f32, time: f32, morph: f32, level: f32, light: f32) -> Self {
+    /// `rest` is half the length of the closed shape: `PILL` or `DOT`. `prism` widens the rainbow edge,
+    /// which would drown in a very small picture.
+    fn new(unit: f32, time: f32, morph: f32, level: f32, light: f32, rest: f32, prism: f32) -> Self {
         let morph = if morph.is_finite() { morph.clamp(0.0, 1.2) } else { 0.0 };
         let level = level.clamp(0.0, 1.0);
         let light = light.clamp(0.0, 1.0);
         let pill_radius = 0.36 + 0.010 * (time * 1.4).sin() + 0.042 * level;
         let radius = mix(pill_radius, 0.150, morph.min(1.06));
-        let half_width = mix(0.55, 0.86, morph);
+        let half_width = mix(rest, 0.86, morph);
         let height = 0.375 * morph;
         let sign = smooth(0.35, 1.0, morph);
+        let ribbons = smooth(0.12, 0.72, morph);
+        // The dot also says "ready", so it has the strong blue and the glow of the sign from the start.
+        let is_dot = rest < PILL;
+        let blue = if is_dot { 1.0 } else { sign };
         let pill_body = mix3([0.035, 0.060, 0.140], [0.840, 0.878, 0.935], light);
         let pill_tint = mix3([0.080, 0.170, 0.420], [0.745, 0.818, 0.922], light);
-        let sign_body = mix3([0.085, 0.170, 0.440], [0.700, 0.810, 0.955], light);
-        let sign_tint = mix3([0.200, 0.360, 0.860], [0.520, 0.710, 0.950], light);
+        let sign_body = mix3([0.050, 0.130, 0.440], [0.700, 0.810, 0.955], light);
+        let sign_tint = mix3([0.090, 0.270, 0.860], [0.520, 0.710, 0.950], light);
+        let (sign_body, sign_tint) = if is_dot {
+            (mix3([0.050, 0.130, 0.440], DOT_BODY, light), mix3([0.090, 0.270, 0.860], DOT_TINT, light))
+        } else {
+            (sign_body, sign_tint)
+        };
         Self {
             time,
             level,
             light,
             morph,
-            ribbons: smooth(0.12, 0.72, morph),
+            prism,
+            ribbons,
+            glow: if is_dot { 1.0 } else { ribbons * 0.85 + 0.15 * level },
+            is_dot,
+            on_pale: light >= 0.5 && !is_dot,
             sign,
             pill_radius,
             radius,
@@ -201,8 +250,8 @@ impl Scene {
             height,
             soft: 0.13 * (1.0 - smooth(0.35, 0.95, morph)),
             edge: 0.75 / unit,
-            body: mix3(pill_body, sign_body, sign),
-            tint: mix3(pill_tint, sign_tint, sign),
+            body: mix3(pill_body, sign_body, blue),
+            tint: mix3(pill_tint, sign_tint, blue),
             strands: [
                 Strand::new(0.0, half_width, height, time),
                 Strand::new(PI, half_width, height, time),
@@ -285,7 +334,11 @@ impl Scene {
         let mut col = mix3(self.body, self.tint, drift * 0.62);
 
         if self.ribbons < 1.0 {
-            self.add_pill_waves(&mut col, column, y, 1.0 - self.ribbons);
+            if self.is_dot {
+                self.add_crescents(&mut col, x, y, 1.0 - self.ribbons);
+            } else {
+                self.add_pill_waves(&mut col, column, y, 1.0 - self.ribbons);
+            }
         }
         if self.ribbons > 0.0 {
             self.add_ribbons(&mut col, strand, near);
@@ -304,14 +357,14 @@ impl Scene {
         let rim_light = mix3([0.44, 0.60, 0.86], [0.20, 0.46, 0.86], self.sign);
         col = mix3(col, rim_light, (rim * light * mix(0.36, 0.62, self.sign)).clamp(0.0, 0.7));
         let facing = (nx * -0.4504 + ny * -0.6005 + nz * 0.6608).max(0.0);
-        let shine = (facing.powi(64) * 0.42 * mix(1.0, 0.75, self.sign) + facing.powi(6) * 0.12)
+        let shine = (facing.powi(64) * 0.42 * mix(1.0, 0.20, self.sign) + facing.powi(6) * 0.12)
             * mix(1.0, 0.85, light);
         for c in &mut col {
             *c += shine;
             *c = mix(1.0 - fade(-*c * 1.25), c.clamp(0.0, 1.0), light);
         }
-        // The middle, where the sign crosses itself, is the brightest part.
-        let middle = fade(-(x * x + y * y) / (2.0 * 0.17 * 0.17)) * self.sign * 0.30;
+        // The middle, where the sign crosses itself, is a little brighter.
+        let middle = fade(-(x * x + y * y) / (2.0 * 0.17 * 0.17)) * self.sign * mix(0.10, 0.22, light);
         (mix3(col, mix3([0.74, 0.93, 1.00], [0.93, 0.98, 1.00], light), middle), mask)
     }
 
@@ -358,15 +411,33 @@ impl Scene {
         let power = self.ribbons * (0.85 + 0.55 * self.level);
         for (line, ribbon) in strand.ribbons.iter().zip(&RIBBONS) {
             let (from, to) = (line[index], line[index + 1]);
-            let glow = gauss(side - mix(from.0, to.0, f), ribbon.width) * mix(from.1, to.1, f) * power;
-            if self.light < 0.5 {
-                for (c, r) in col.iter_mut().zip(ribbon.color) {
-                    *c += r * glow;
-                }
+            self.paint(col, ribbon, side - mix(from.0, to.0, f), mix(from.1, to.1, f) * power);
+        }
+    }
+
+    /// The same two lights in the dot, as crescents that circle in the ball. Bands across it would look
+    /// like a "no entry" sign.
+    fn add_crescents(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
+        for (ribbon, (speed, start, size)) in RIBBONS.iter().zip([(0.9, 0.6, 0.60), (-0.6, 3.4, 0.42)]) {
+            let (sin, cos) = (speed * self.time + start).sin_cos();
+            let (dx, dy) = (x / self.radius - 0.26 * cos, y / self.radius - 0.26 * sin);
+            let far = (dx * dx + dy * dy).sqrt();
+            let facing = (dx * cos + dy * sin) / far.max(1e-3);
+            let bright = (0.55 + 0.45 * facing) * ribbon.strength * 1.25 * strength;
+            self.paint(col, ribbon, far - size, bright);
+        }
+    }
+
+    /// Adds one band of light with its rainbow edge. `off` is the distance to its middle in tube radii.
+    #[inline]
+    fn paint(&self, col: &mut [f32; 3], ribbon: &Ribbon, off: f32, bright: f32) {
+        let fringe = ribbon.fringe * self.prism;
+        let bands = [off - fringe, off, off + fringe].map(|at| gauss(at, ribbon.width) * bright);
+        for i in 0..3 {
+            if self.on_pale {
+                col[i] = mix(col[i], ribbon.ink[i], (bands[i] * 0.86).clamp(0.0, 0.85));
             } else {
-                let [r, g, b] = ribbon.color;
-                let ink = [r * 0.42, 0.16 + g * 0.44, 0.50 + b * 0.42];
-                *col = mix3(*col, ink, (glow * 0.92).clamp(0.0, 0.85));
+                col[i] += ribbon.color[i] * bands[i];
             }
         }
     }
@@ -413,7 +484,7 @@ impl Scene {
         let far = closest.max(0.0);
         let glow = fade(-far * 8.9)
             * mix(0.34, 0.16, self.light)
-            * (self.ribbons * 0.85 + 0.15 * self.level)
+            * self.glow
             * (1.0 - smooth(0.0, GLOW_REACH, far));
         let halo = mix3([0.16, 0.46, 1.00], [0.10, 0.45, 0.95], self.light);
         let around = glow * (1.0 - cover);
@@ -441,10 +512,28 @@ pub fn render_unlimited_sign(
     level: f32,
     light: f32,
 ) -> Vec<u8> {
+    render(width, height, unit, |unit| Scene::new(unit, time_s, morph, level, light, PILL, 1.0))
+}
+
+/// The same glass, very small, for the dot next to the logo: `morph` goes from 0 (a round dot) to 1.
+#[uniffi::export]
+pub fn render_unlimited_dot(
+    width: u32,
+    height: u32,
+    unit: f32,
+    time_s: f32,
+    morph: f32,
+    level: f32,
+    light: f32,
+) -> Vec<u8> {
+    render(width, height, unit, |unit| Scene::new(unit, time_s, morph, level, light, DOT, DOT_PRISM))
+}
+
+fn render(width: u32, height: u32, unit: f32, scene: impl Fn(f32) -> Scene) -> Vec<u8> {
     let w = width.clamp(1, MAX_WIDTH) as usize;
     let h = height.clamp(1, MAX_HEIGHT) as usize;
     let unit = if unit.is_finite() { unit.max(8.0) } else { h as f32 };
-    let scene = Scene::new(unit, time_s, morph, level, light);
+    let scene = scene(unit);
     let columns: Vec<Column> =
         (0..w).map(|xi| scene.column((xi as f32 + 0.5 - w as f32 / 2.0) / unit)).collect();
     let mut out = vec![0_u8; w * h * 4];
@@ -521,6 +610,23 @@ mod tests {
                 assert!(mean < 9.0, "a jump of {mean} at {morph}");
             }
             before = Some(frame);
+        }
+    }
+
+    #[test]
+    fn the_dot_is_round_and_opens_into_the_same_sign() {
+        for light in [0.0, 1.0] {
+            let dot = render_unlimited_dot(W, H, UNIT, 1.2, 0.0, 0.3, light);
+            let sign = render_unlimited_dot(W, H, UNIT, 1.2, 1.0, 0.3, light);
+            assert!(alpha(&dot, 0.0, 0.0) > 230);
+            for (x, y) in [(0.30, 0.0), (-0.30, 0.0), (0.0, 0.30), (0.0, -0.30)] {
+                assert!(alpha(&dot, x, y) > 230, "the dot is filled at {x} {y}");
+            }
+            for (x, y) in [(0.50, 0.0), (-0.50, 0.0), (0.0, 0.50), (0.0, -0.50)] {
+                assert!(alpha(&dot, x, y) < 120, "the dot ends before {x} {y}");
+            }
+            assert!(alpha(&sign, 0.55, 0.0) < 120, "the sign has a hole");
+            assert!(alpha(&sign, 0.92, 0.0) > 230, "the sign has its full width");
         }
     }
 

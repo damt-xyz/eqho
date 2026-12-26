@@ -149,7 +149,7 @@ class EqhoV015FeaturesTest {
     fun ultraCleanCatalog_prunesToExact18LanguagesAndEnforcesSub4GbEnglishOnly() {
         val curated = curateUltraCleanLanguages(rawMixedLanguages)
         // The 18 Global Mini languages, the 3 European Turbo only ones (cs, hr, ro) and 6 with a small pack only.
-        assertEquals(27, curated.size)
+        assertEquals(36, curated.size)
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, curated.map { it.code })
         assertEquals(18, EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size)
 

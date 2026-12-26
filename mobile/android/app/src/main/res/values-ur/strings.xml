@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/ur.po -->
+<resources>
+    <string name="share_target_label">متن بنائیں</string>
+    <string name="ime_name">Eqho کی بورڈ</string>
+    <string name="qs_tile_label">Eqho املا</string>
+    <string name="accessibility_service_description" formatted="false">Eqho کا تیرتا مائیک صرف تب دکھاتا ہے جب کی بورڈ کھلا ہو اور آپ کی بات، 100% آف لائن، اس ٹیکسٹ باکس میں لکھتا ہے جو آپ استعمال کر رہے ہیں۔ اگر آپ اسے آن کریں تو WhatsApp میں صوتی پیغامات کے ساتھ بھی بٹن دکھاتا ہے۔ یہ دیکھتا ہے کہ کی بورڈ یا WhatsApp کھلا ہے یا نہیں اور کون سا خانہ فعال ہے، اور آپ کے الفاظ صحیح جگہ رکھنے کے لیے اس خانے کا متن پڑھتا ہے، صرف میموری میں۔ WhatsApp میں یہ صرف صوتی پیغامات، ان کی لمبائی اور وقت تلاش کرتا ہے، آپ کے پیغامات کبھی نہیں دیکھتا۔ پاس ورڈ اور PIN کے خانے چھوڑ دیتا ہے۔ پڑھا ہوا متن کبھی محفوظ نہیں ہوتا اور نہ بھیجا جاتا ہے۔</string>
+    <string name="ime_subtype_keyboard">آواز اور ٹائپنگ</string>
+</resources>

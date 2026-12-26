@@ -36,6 +36,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -60,6 +61,7 @@ import androidx.compose.ui.input.pointer.isOutOfBounds
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
@@ -69,6 +71,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.PlatformTextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
@@ -147,7 +151,7 @@ fun EqhoKeyboardUi(
             shiftMode = shiftMode,
             onAccent = {
                 accents = ""
-                onKeyPress(textKey(it))
+                onKeyPress(typing.layout.typed(textKey(it)))
             },
             uiState = uiState,
             languageCode = settings.selectedLanguageCode,
@@ -172,85 +176,83 @@ fun EqhoKeyboardUi(
         }
         val rollover = remember { KeyRollover() }
         val keyboardLayer = KeyboardLayouts.layerFor(layer)
-        val rows = keyboardLayer.rows.mapIndexed { index, row ->
-            if (index == 3 || layer == KeyboardLayerId.SYMBOLS_1 || layer == KeyboardLayerId.SYMBOLS_2) row
-            else {
-                val letters = typing.layout.letters[index].map(typing.layout::key)
-                when (index) {
-                    2 -> KeyRow(listOf(row.keys.first()) + letters + row.keys.last())
-                    1 -> if (letters.size < typing.layout.letters.first().length)
-                        KeyRow(listOf(row.keys.first()) + letters + row.keys.last()) else KeyRow(letters)
-                    else -> KeyRow(letters)
-                }
-            }
-        }
+        val rows = typing.layout.rowsFor(keyboardLayer)
+        // Four rows of letters get lower keys, and the symbols then fill the same height, so the
+        // keyboard does not jump when the user switches between them.
+        val tall = typing.layout.letters.size > 3
+        val rowGap = if (tall && rows.size > 4) 4.dp else 8.dp
+        val keySlotHeight = if (!tall) 52.dp else if (rows.size > 4) 48.dp else 58.dp
         val spaceBarLabel = formatSpaceBarLabel(
             activeCode = typing.language,
             enabledCodes = typing.languages,
             activeName = typing.layout.name
         )
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 3.dp, end = 3.dp, top = 4.dp, bottom = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            rows.forEachIndexed { rowIndex, row ->
-                val isDenseRow = row.keys.count { it.type == KeyType.TEXT } > 10
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .alpha(if (dictationBusy) 0.32f else 1f),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                ) {
-                    var letterIndex = 0
-                    row.keys.forEach { key ->
-                        val hint = if (key.type == KeyType.TEXT) {
-                            val resolved = KeyboardLayouts.longPressHintFor(layer, rowIndex, letterIndex)
-                            letterIndex++
-                            resolved
-                        } else {
-                            null
+        // The keys keep their places when the app itself runs from right to left.
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 3.dp, end = 3.dp, top = 4.dp, bottom = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(rowGap)
+            ) {
+                rows.forEachIndexed { rowIndex, row ->
+                    val isDenseRow = row.keys.count { it.type == KeyType.TEXT } > 10
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .alpha(if (dictationBusy) 0.32f else 1f),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        var letterIndex = 0
+                        row.keys.forEach { key ->
+                            val hint = if (key.type == KeyType.TEXT) {
+                                val resolved = typing.layout.hint(KeyboardLayouts.longPressHintFor(layer, rowIndex, letterIndex))
+                                letterIndex++
+                                resolved
+                            } else {
+                                null
+                            }
+                            KeySlot(
+                                rollover = rollover,
+                                spaceLabel = spaceBarLabel,
+                                languageName = typing.layout.name,
+                                generation = typing.generation,
+                                bottomRow = rowIndex == rows.lastIndex,
+                                height = keySlotHeight,
+                                longPressHint = hint,
+                                denseRow = isDenseRow,
+                                onVariants = { accents = it },
+                                onOpenEmoji = {
+                                    accents = ""
+                                    panel = "emoji"
+                                },
+                                onGlobeTap = {
+                                    accents = ""
+                                    val codes = typing.languages
+                                    if (codes.size > 1) {
+                                        typing.select(
+                                            codes,
+                                            codes[(codes.indexOf(typing.language) + 1) % codes.size]
+                                        )
+                                    } else {
+                                        onShowKeyboardPicker()
+                                    }
+                                },
+                                key = key,
+                                shiftMode = shiftMode,
+                                dimmed = dictationBusy,
+                                hapticsEnabled = settings.hapticsEnabled,
+                                haptic = haptic,
+                                imeOptions = imeOptions,
+                                onKeyPress = {
+                                    accents = ""
+                                    if (it.type == KeyType.EMOJI) panel = "emoji" else onKeyPress(typing.layout.typed(it))
+                                },
+                                onShiftLongPress = onShiftLongPress,
+                                onBackspaceRepeat = onBackspaceRepeat,
+                                onShowKeyboardPicker = onShowKeyboardPicker
+                            )
                         }
-                        KeySlot(
-                            rollover = rollover,
-                            spaceLabel = spaceBarLabel,
-                            languageName = typing.layout.name,
-                            generation = typing.generation,
-                            rowIndex = rowIndex,
-                            longPressHint = hint,
-                            denseRow = isDenseRow,
-                            onVariants = { accents = it },
-                            onOpenEmoji = {
-                                accents = ""
-                                panel = "emoji"
-                            },
-                            onGlobeTap = {
-                                accents = ""
-                                val codes = typing.languages
-                                if (codes.size > 1) {
-                                    typing.select(
-                                        codes,
-                                        codes[(codes.indexOf(typing.language) + 1) % codes.size]
-                                    )
-                                } else {
-                                    onShowKeyboardPicker()
-                                }
-                            },
-                            key = key,
-                            shiftMode = shiftMode,
-                            dimmed = dictationBusy,
-                            hapticsEnabled = settings.hapticsEnabled,
-                            haptic = haptic,
-                            imeOptions = imeOptions,
-                            onKeyPress = {
-                                accents = ""
-                                if (it.type == KeyType.EMOJI) panel = "emoji" else onKeyPress(it)
-                            },
-                            onShiftLongPress = onShiftLongPress,
-                            onBackspaceRepeat = onBackspaceRepeat,
-                            onShowKeyboardPicker = onShowKeyboardPicker
-                        )
                     }
                 }
             }
@@ -649,14 +651,15 @@ private suspend fun AwaitPointerEventScope.waitForRelease(id: PointerId, slipTol
     }
 }
 
-/** One key slot: a 52 dp touch target wrapping the 50 dp visual keycap. */
+/** One key slot: a touch target of [height] around a keycap that is 2 dp lower. */
 @Composable
 private fun RowScope.KeySlot(
     rollover: KeyRollover,
     spaceLabel: String,
     languageName: String,
     generation: Int,
-    rowIndex: Int,
+    bottomRow: Boolean,
+    height: Dp,
     longPressHint: String?,
     denseRow: Boolean,
     onVariants: (String) -> Unit,
@@ -685,6 +688,7 @@ private fun RowScope.KeySlot(
     val isShifted = shiftMode != ShiftMode.OFF
     val isCommaOrAt = isBottomCommaOrAtKey(key)
     val isPeriod = isBottomPeriodKey(key)
+    val isHalfSpace = key.id == KeyboardLayouts.KEY_ID_HALF_SPACE
 
     val currentOnKeyPress by rememberUpdatedState(onKeyPress)
     val currentOnVariants by rememberUpdatedState(onVariants)
@@ -720,6 +724,7 @@ private fun RowScope.KeySlot(
         }
         key.id == "letter_at" -> tr("At sign. Touch and hold for emoji.")
         isCommaOrAt -> tr("Comma. Touch and hold for emoji.")
+        isHalfSpace -> key.label
         else -> null
     }
 
@@ -727,9 +732,10 @@ private fun RowScope.KeySlot(
         key.type == KeyType.BACKSPACE ||
         key.type == KeyType.LAYER_SWITCH ||
         isCommaOrAt ||
-        isPeriod
+        isPeriod ||
+        isHalfSpace
     val isPillKey = key.type == KeyType.ENTER ||
-        (rowIndex == 3 && key.type == KeyType.LAYER_SWITCH)
+        (bottomRow && key.type == KeyType.LAYER_SWITCH)
     val keyShape = if (isPillKey) CircleShape else RoundedCornerShape(7.dp)
 
     val letterIdleBg = if (colors.isDark) DarkLetterKeyBg else colors.surface
@@ -749,7 +755,7 @@ private fun RowScope.KeySlot(
     Box(
         modifier = Modifier
             .weight(key.widthWeight)
-            .height(52.dp)
+            .height(height)
             .pointerInput(key.id, longPressHint, generation, dimmed, hapticsEnabled) {
                 val slipTolerance = KEY_SLIP_TOLERANCE.toPx()
                 awaitEachGesture {
@@ -863,7 +869,7 @@ private fun RowScope.KeySlot(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(50.dp)
+                .height(height - 2.dp)
                 .clip(keyShape)
                 .background(keyBackground),
             contentAlignment = Alignment.Center
@@ -912,6 +918,11 @@ private fun RowScope.KeySlot(
                         )
                     }
                 }
+                isHalfSpace -> PhIcon(
+                    glyph = PhosphorGlyph.ARROWS_IN_LINE_HORIZONTAL,
+                    tint = colors.text,
+                    size = 18.dp
+                )
                 key.type == KeyType.TEXT -> {
                     if (longPressHint != null) {
                         Text(
@@ -930,7 +941,7 @@ private fun RowScope.KeySlot(
                         )
                     }
                     // Shift uppercases letters: "π" stays "π".
-                    val label = if (isShifted) KeyboardLayouts.shiftedLabel(key) else key.label
+                    val label = KeyboardLayouts.visible(if (isShifted) KeyboardLayouts.shiftedLabel(key) else key.label)
                     val keyFontSize = with(density) {
                         if (denseRow) 20.dp.toSp() else 23.dp.toSp()
                     }
@@ -1008,7 +1019,7 @@ private fun RowScope.KeySlot(
         }
 
         // Key pop-up preview on press (flat surface, zero shadow).
-        if (pressed && key.type == KeyType.TEXT) {
+        if (pressed && key.type == KeyType.TEXT && !isHalfSpace) {
             Surface(
                 modifier = Modifier
                     .align(Alignment.TopCenter)
@@ -1026,7 +1037,7 @@ private fun RowScope.KeySlot(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (isShifted) KeyboardLayouts.shiftedLabel(key) else key.label,
+                        text = KeyboardLayouts.visible(if (isShifted) KeyboardLayouts.shiftedLabel(key) else key.label),
                         fontSize = with(density) { 24.dp.toSp() },
                         fontWeight = FontWeight.Normal
                     )

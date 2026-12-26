@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/th.po -->
+<resources>
+    <string name="share_target_label">ถอดเสียง</string>
+    <string name="ime_name">แป้นพิมพ์ Eqho</string>
+    <string name="qs_tile_label">พิมพ์ด้วยเสียงกับ Eqho</string>
+    <string name="accessibility_service_description" formatted="false">แสดงไมค์ลอยของ Eqho เฉพาะเมื่อแป้นพิมพ์เปิดอยู่ และพิมพ์คำพูดของคุณแบบออฟไลน์ 100% ลงในช่องข้อความที่ใช้อยู่ หากคุณเปิดใช้ จะแสดงปุ่มข้างข้อความเสียงใน WhatsApp ด้วย Eqho จะดูว่าแป้นพิมพ์หรือ WhatsApp เปิดอยู่หรือไม่ และช่องใดกำลังใช้งาน แล้วอ่านข้อความในช่องนั้นเพื่อวางคำของคุณ ทั้งหมดอยู่ในหน่วยความจำเท่านั้น ใน WhatsApp จะมองหาเฉพาะข้อความเสียง ความยาว และเวลา ไม่ดูข้อความของคุณ ข้ามช่องรหัสผ่านและ PIN ข้อความที่อ่านจะไม่ถูกเก็บหรือส่งไปที่ใด</string>
+    <string name="ime_subtype_keyboard">เสียงและการพิมพ์</string>
+</resources>

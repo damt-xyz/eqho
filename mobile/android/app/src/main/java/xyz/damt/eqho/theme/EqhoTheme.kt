@@ -61,6 +61,9 @@ import xyz.damt.eqho.R
 import xyz.damt.eqho.i18n.AppLanguage
 import xyz.damt.eqho.i18n.tr
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 val EqhoFontFamily = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
@@ -77,6 +80,9 @@ object EqhoTextStyles {
     val Base = TextStyle(fontFamily = EqhoFontFamily)
     val Paragraph = Base.copy(lineBreak = LineBreak.Paragraph)
     val Heading = Base.copy(lineBreak = LineBreak.Heading)
+
+    /** What the user said or typed. It runs in the direction of its own language, not of the app's. */
+    val Spoken = Base.copy(textDirection = TextDirection.Content)
     val Tabular = Base.copy(fontFeatureSettings = "tnum")
     val TabularParagraph = Paragraph.copy(fontFeatureSettings = "tnum")
 }
@@ -114,6 +120,9 @@ data class EqhoColors(
     val borderSubtle: Color,
     val accentFill: Color,
     val accentLine: Color,
+    /** The bars of a chart: the day that counts, and a paler, still clearly blue one for the others. */
+    val chartStrong: Color,
+    val chartSoft: Color,
     /** Wordmark and icon mark only: one blue per logo, never two (owner decision 2026-12-24). */
     val logo: Color,
     /** Tab bar and the bar in Settings: a tone of their own, and the open tab without blue (owner decision 2026-12-24). */
@@ -139,6 +148,8 @@ val DarkEqhoColors = EqhoColors(
     borderSubtle = Color(0xFF272727),
     accentFill = Color(0xFF0078D4),
     accentLine = Color(0xFF58A6FF),
+    chartStrong = Color(0xFF1E8CFF),
+    chartSoft = Color(0xFFB4D2F5),
     logo = Color(0xFF3DB2FF),
     navBar = Color(0xFF202020),
     navBorder = Color(0xFF3C3C3C),
@@ -162,6 +173,8 @@ val LightEqhoColors = EqhoColors(
     borderSubtle = Color(0xFFE4E6EA),
     accentFill = Color(0xFF0078D4),
     accentLine = Color(0xFF0969DA),
+    chartStrong = Color(0xFF0969DA),
+    chartSoft = Color(0xFF8FC1F9),
     logo = Color(0xFF0078D4),
     navBar = Color(0xFFECEDF0),
     navBorder = Color(0xFFD4D6DC),
@@ -211,7 +224,10 @@ fun EqhoTheme(
         )
     }
 
-    CompositionLocalProvider(LocalEqhoColors provides eqhoColors) {
+    // The direction belongs to the language of the texts, not to the phone: Persian texts on an
+    // English phone run from right to left, English texts on an Arabic phone do not.
+    val direction = if (AppLanguage.rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalEqhoColors provides eqhoColors, LocalLayoutDirection provides direction) {
         MaterialTheme(
             colorScheme = materialScheme,
             typography = EqhoTypography,

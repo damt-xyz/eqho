@@ -237,5 +237,69 @@ internal val everydayWords = mapOf(
         biliyorum düşünüyorum anlıyorum gönderiyorum mesaj telefon numara soru cevap yardım bilgi
         fotoğraf harika güzel daha hepsi bir şey hiçbir burada orada nerede neden kadar gerçekten değil
         nasılsın tamam evet hayır lazım gerek
+    """,
+    "hu" to """
+        szia sziasztok helló köszönöm köszi szívesen kérlek bocsánat elnézést gratulálok boldog
+        születésnapot reggelt napot estét éjszakát viszlát viszontlátásra természetesen persze talán
+        mindig soha most később hamarosan mindjárt tegnap holnap reggel délután este hétfő kedd szerda
+        csütörtök péntek szombat vasárnap hétvége hónap idő perc óra találkozó munka iskola otthon
+        család barátok gyerekek együtt reggeli ebéd vacsora kávé víz bolt állomás vonat busz megyek
+        jövök várok kérek tudok akarok szeretnék tudom gondolom értem küldöm üzenet telefon szám
+        kérdés válasz segítség információ kép nagyszerű szép jobb minden valami semmi itt ott hol mikor
+        miért mennyi nagyon tényleg találkozunk szeretlek pontosan rendben
+    """,
+    "et" to """
+        tere tsau aitäh tänan palun vabandust palju õnne sünnipäevaks hommikust päevast õhtust head ööd
+        nägemist muidugi kindlasti võib-olla alati kunagi praegu hiljem varsti kohe eile täna homme
+        hommikul õhtul esmaspäev teisipäev kolmapäev neljapäev reede laupäev pühapäev nädal
+        nädalavahetus kuu aasta aeg minut tund koosolek töö kool kodus pere sõbrad lapsed koos
+        hommikusöök lõuna õhtusöök kohv vesi pood jaam rong buss lähen tulen ootan saan tahan tean
+        arvan mõistan saadan sõnum telefon number küsimus vastus abi teave pilt suurepärane ilus parem
+        kõik midagi siin seal kus millal miks palju väga tõesti kohtume armastan kallis hästi rahulikult
+    """,
+    "sq" to """
+        përshëndetje tungjatjeta faleminderit flm lutem falni urime ditëlindjen gëzuar mirëmëngjes mirëdita
+        mirëmbrëma natën mirupafshim sigurisht ndoshta gjithmonë kurrë tani vonë menjëherë dje sot nesër
+        mëngjes mbrëmje hënë martë mërkurë enjte premte shtunë diel javë fundjavë muaj vit kohë minuta
+        orë takim punë shkollë shtëpi familja miqtë fëmijët bashkë mëngjesi dreka darka kafe ujë dyqan
+        stacion tren autobus shkoj vij pres mund dua dëshiroj di mendoj kuptoj dërgoj mesazh telefon
+        numër pyetje përgjigje ndihmë informacion fotografi shkëlqyeshëm bukur mirë gjithçka diçka asgjë
+        këtu atje ku kur pse sa shumë vërtet shihemi zemër
+    """,
+    "bs" to """
+        zdravo ćao hvala puno molim izvini žao čestitam sretan rođendan dobro jutro dan veče laku noć
+        doviđenja naravno sigurno možda uvijek nikad sada kasnije uskoro odmah jučer danas sutra ujutro
+        navečer ponedjeljak utorak srijeda četvrtak petak subota nedjelja sedmica vikend mjesec godina
+        vrijeme minuta sat sastanak posao škola kuća kod kuće porodica prijatelji djeca zajedno doručak
+        ručak večera kafa voda prodavnica stanica voz autobus idem dolazim čekam mogu hoću želim znam
+        mislim razumijem šaljem poruka telefon broj pitanje odgovor pomoć informacija slika odlično
+        lijepo bolje sve nešto ništa ovdje tamo gdje kad zašto koliko mnogo stvarno vidimo se hajde
+    """,
+    "az" to """
+        salam təşəkkür təşəkkürlər edirəm zəhmət olmasa bağışlayın üzr istəyirəm təbrik doğum gününüz
+        mübarək sabahınız axşamınız xeyir gecəniz xeyrə sağ olun görüşərik əlbəttə mütləq bəlkə həmişə
+        heç vaxt indi sonra tezliklə dərhal dünən bu gün sabah səhər axşam bazar ertəsi çərşənbə cümə
+        şənbə həftə həftəsonu ay il vaxt dəqiqə saat görüş iş məktəb evdə ailə dostlar uşaqlar birlikdə
+        səhər yeməyi nahar şam qəhvə su mağaza stansiya qatar avtobus gedirəm gəlirəm gözləyirəm
+        bilərəm istəyirəm bilirəm düşünürəm başa düşürəm göndərirəm mesaj telefon nömrə sual cavab
+        kömək məlumat şəkil əla gözəl daha yaxşı hamısı nəsə burada orada harada niyə nə qədər çox
+        həqiqətən bəli xeyr lazım deyil
+    """,
+    "fa" to """
+        سلام درود ممنون مرسی متشکرم تشکر خواهش لطفا ببخشید متاسفم تبریک تولدت مبارک صبح ظهر عصر شب
+        بخیر خداحافظ فعلا حتما البته شاید همیشه هرگز الان بعدا زود فوری دیروز امروز فردا شنبه یکشنبه
+        دوشنبه سه‌شنبه چهارشنبه پنجشنبه جمعه هفته آخر ماه سال وقت دقیقه ساعت جلسه کار مدرسه خانه خونه
+        خانواده دوستان بچه‌ها باهم صبحانه ناهار شام قهوه آب فروشگاه ایستگاه قطار اتوبوس میرم میام
+        منتظرم می‌توانم می‌خواهم می‌دانم فکر می‌کنم می‌فهمم می‌فرستم پیام تلفن شماره سوال جواب کمک
+        اطلاعات عکس عالی زیبا قشنگ بهتر همه چیزی هیچی اینجا آنجا اونجا کجا چرا چقدر خیلی واقعا بله
+        باشه می‌بینمت دوستت دارم عزیزم
+    """,
+    "ur" to """
+        سلام السلام علیکم شکریہ مہربانی براہ کرم معاف معذرت مبارک سالگرہ صبح دوپہر شام رات بخیر خدا حافظ
+        ضرور بالکل شاید ہمیشہ کبھی ابھی بعد جلد فورا کل آج پیر منگل بدھ جمعرات جمعہ ہفتہ اتوار مہینہ
+        سال وقت منٹ گھنٹہ ملاقات کام اسکول دفتر گھر خاندان دوست بچے ساتھ ناشتہ کھانا چائے پانی دکان
+        اسٹیشن ٹرین بس جا رہا ہوں رہی آ انتظار سکتا سکتی چاہتا چاہتی جانتا سمجھ سوچ بھیج پیغام فون نمبر
+        سوال جواب مدد معلومات تصویر زبردست خوبصورت اچھا بہتر سب کچھ نہیں یہاں وہاں کہاں کب کیوں کتنا
+        بہت واقعی ٹھیک ملتے ہیں
     """
 ).mapValues { (_, text) -> text.trim().split(Regex("\\s+")) }

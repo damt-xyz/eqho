@@ -930,6 +930,7 @@ private fun TranscribedFileCard(
             fontSize = 14.sp,
             lineHeight = 19.sp,
             maxLines = if (expanded) Int.MAX_VALUE else 2,
+            style = EqhoTextStyles.Spoken,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(end = 6.dp)
