@@ -21,6 +21,8 @@ const DOT_PRISM: f32 = 1.5;
 /// The dot's glass on the light theme.
 const DOT_BODY: [f32; 3] = [0.040, 0.215, 0.520];
 const DOT_TINT: [f32; 3] = [0.050, 0.320, 0.800];
+/// How fast the light goes around in the dot, in radians a second. `UnlimitedDotMotion.TURN_S` is one round.
+const DOT_TURN: f32 = 0.9;
 /// The colour of the dot's lit side.
 const DOT_LIT: [f32; 3] = [0.02, 0.40, 0.50];
 /// The rainbow line in the dot: place, width and strength of its red, green and blue part.
@@ -219,7 +221,9 @@ impl Scene {
         let morph = if morph.is_finite() { morph.clamp(0.0, 1.2) } else { 0.0 };
         let level = level.clamp(0.0, 1.0);
         let light = light.clamp(0.0, 1.0);
-        let pill_radius = 0.36 + 0.010 * (time * 1.4).sin() + 0.042 * level;
+        // Everything in the dot repeats after one turn of its light, so the app can keep the pictures.
+        let breath = if rest == DOT { 2.0 * DOT_TURN } else { 1.4 };
+        let pill_radius = 0.36 + 0.010 * (time * breath).sin() + 0.042 * level;
         let radius = mix(pill_radius, 0.150, morph.min(1.06));
         let half_width = mix(rest, 0.86, morph);
         let height = 0.375 * morph;
@@ -332,9 +336,10 @@ impl Scene {
             return ([0.0; 3], 0.0);
         }
 
-        let wx = x + 0.24 * wave(1.7 * y + t * 0.42);
-        let wy = y + 0.24 * wave(1.9 * x + t * 0.34);
-        let drift = 0.5 + 0.5 * wave(2.1 * wx + 2.6 * wy + t * 0.36);
+        let slow = if self.is_dot { [DOT_TURN; 3] } else { [0.42, 0.34, 0.36] };
+        let wx = x + 0.24 * wave(1.7 * y + t * slow[0]);
+        let wy = y + 0.24 * wave(1.9 * x + t * slow[1]);
+        let drift = 0.5 + 0.5 * wave(2.1 * wx + 2.6 * wy + t * slow[2]);
         let mut col = mix3(self.body, self.tint, drift * 0.62);
 
         if self.ribbons < 1.0 {
@@ -424,7 +429,7 @@ impl Scene {
     /// Less blue under the warm end of the line keeps it gold, because red on blue glass turns pink.
     fn add_lit_side(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
         let (px, py) = (x / self.radius, y / self.radius);
-        let (sin, cos) = (0.9 * self.time + 0.6).sin_cos();
+        let (sin, cos) = (DOT_TURN * self.time + 0.6).sin_cos();
         let lit = gauss((px - 0.75 * cos).hypot(py - 0.75 * sin), 0.62) * strength * mix(1.0, 0.72, self.light);
         let off = (px - 1.25 * cos).hypot(py - 1.25 * sin) - 1.42;
         col[2] *= 1.0 - 0.55 * gauss(off - DOT_LINE[0].0, DOT_LINE[0].1 * 1.15) * strength;
@@ -654,6 +659,16 @@ mod tests {
                     assert!(g + 30 >= r.min(b), "purple at step {step}, light {light}: {r} {g} {b}");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn the_dot_repeats_after_one_turn() {
+        for step in 0..12 {
+            let t = step as f32 * 0.6;
+            let (a, b) = (0.0, 2.0 * PI / DOT_TURN);
+            let [a, b] = [a, b].map(|turn| render_unlimited_dot(W, H, UNIT, t + turn, 0.0, 0.3, 0.0));
+            assert!(a.iter().zip(&b).all(|(x, y)| x.abs_diff(*y) <= 3), "another picture at {t}");
         }
     }
 
