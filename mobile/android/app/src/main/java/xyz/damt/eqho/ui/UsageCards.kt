@@ -473,9 +473,9 @@ internal fun UsageBars(
             val height = maxOf(shares[index].value * plotHeight.toPx(), if (value > 0L) 4.dp.toPx() else 2.dp.toPx())
             val left = slot * index + (slot - width) / 2f
             val color = when {
-                value == 0L -> colors.border
                 index == strong -> colors.accentLine
-                else -> colors.textSubtle.copy(alpha = 0.45f)
+                value == 0L -> colors.border
+                else -> colors.accentSoft
             }
             val round = CornerRadius(minOf(radius, height))
             drawPath(

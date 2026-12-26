@@ -14,6 +14,7 @@
 - Clearer words about what you buy: "No weekly limit for dictation and voice notes", "Pay once, no subscription, no ads". After the payment: "No more weekly limit" and a button that takes you to dictation, "Start talking".
 - Messages about a purchase come in the app's language too, and are shorter.
 - The script choice, "Cyrillic" or "Latin", is translated. Small headings use the right Turkish capitals, "DİLİ" instead of "DILI".
+- In the charts, the other days are in a quiet blue instead of grey. Today keeps the accent blue, also before the first dictation of the day.
 - The check marks in the keyboard's language list are Eqho's blue, not purple.
 
 ## Android 0.2.1 (47) — 2026-12-26

@@ -120,6 +120,8 @@ data class EqhoColors(
     val borderSubtle: Color,
     val accentFill: Color,
     val accentLine: Color,
+    /** The quiet blue of a chart, next to the one bar in [accentLine] (owner decision 2026-12-26). */
+    val accentSoft: Color,
     /** Wordmark and icon mark only: one blue per logo, never two (owner decision 2026-12-24). */
     val logo: Color,
     /** Tab bar and the bar in Settings: a tone of their own, and the open tab without blue (owner decision 2026-12-24). */
@@ -145,6 +147,7 @@ val DarkEqhoColors = EqhoColors(
     borderSubtle = Color(0xFF272727),
     accentFill = Color(0xFF0078D4),
     accentLine = Color(0xFF58A6FF),
+    accentSoft = Color(0xFF4A6A8C),
     logo = Color(0xFF3DB2FF),
     navBar = Color(0xFF202020),
     navBorder = Color(0xFF3C3C3C),
@@ -168,6 +171,7 @@ val LightEqhoColors = EqhoColors(
     borderSubtle = Color(0xFFE4E6EA),
     accentFill = Color(0xFF0078D4),
     accentLine = Color(0xFF0969DA),
+    accentSoft = Color(0xFF9DB9D6),
     logo = Color(0xFF0078D4),
     navBar = Color(0xFFECEDF0),
     navBorder = Color(0xFFD4D6DC),
