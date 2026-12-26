@@ -49,6 +49,6 @@ class UnlimitedDotMotionTest {
             }
             assertEquals(UnlimitedDotMotion.REST_STEPS, seen.size)
         }
-        assertEquals("one round in about seven seconds", 7f, UnlimitedDotMotion.TURN_S, 0.05f)
+        assertEquals("one round in about seven seconds", 7f, UnlimitedDotMotion.LOOP_S, 0.05f)
     }
 }

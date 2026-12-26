@@ -62,12 +62,12 @@ internal object UnlimitedDotMotion {
     private const val CLOSE_S = 0.45f
     const val TOTAL_S = OPEN_S + STAY_S + CLOSE_S
 
-    /** After this time the light has gone around in the dot once, `DOT_TURN` in `sign_ffi.rs`. */
-    const val TURN_S = 2f * PI.toFloat() / 0.9f
+    /** After this time the colours in the dot start again, see `DOT_RHYTHM` in `sign_ffi.rs`. */
+    const val LOOP_S = 2f * PI.toFloat() / 0.9f
 
-    /** Pictures of one turn. The light moves by about a pixel from one to the next, more would not be seen. */
+    /** Pictures of one round. The colours change so slowly that more would not be seen. */
     const val REST_STEPS = 72
-    const val REST_STEP_S = TURN_S / REST_STEPS
+    const val REST_STEP_S = LOOP_S / REST_STEPS
 
     /** The picture of the resting dot that is closest to the time [clock]. */
     fun restStep(clock: Float): Int = (clock / REST_STEP_S).roundToInt().mod(REST_STEPS)
@@ -96,7 +96,7 @@ private class DotPicture(val image: ImageBitmap, val morph: Float)
 
 /**
  * The "ready" dot of someone who has Eqho Unlimited: a small ball of the same glass as the infinity sign
- * on the unlock screen, with the same light in it. From time to time it opens into that sign.
+ * on the unlock screen. Colours melt into each other in it, and from time to time it opens into that sign.
  *
  * With [staysOpen] it is the sign all the time. Without [motionAllowed] it is one still picture of it.
  */
@@ -175,19 +175,19 @@ private class DotPainter(density: Density) {
     private val bitmaps = arrayOfNulls<Bitmap>(3)
 
     /**
-     * One turn of the resting dot. It is on screen as long as the app is, so every picture of it is drawn
+     * One round of the resting dot. It is on screen as long as the app is, so every picture of it is drawn
      * once and kept. Together they take about a megabyte.
      */
-    private val turn = arrayOfNulls<DotPicture>(UnlimitedDotMotion.REST_STEPS)
-    private var turnIsDark = false
+    private val round = arrayOfNulls<DotPicture>(UnlimitedDotMotion.REST_STEPS)
+    private var roundIsDark = false
 
     suspend fun dot(clock: Float, isDark: Boolean): DotPicture? {
-        if (isDark != turnIsDark) turn.fill(null)
-        turnIsDark = isDark
+        if (isDark != roundIsDark) round.fill(null)
+        roundIsDark = isDark
         val step = UnlimitedDotMotion.restStep(clock)
-        return turn[step] ?: withContext(Dispatchers.Default) {
+        return round[step] ?: withContext(Dispatchers.Default) {
             picture(newBitmap(dotSize, dotSize), step * UnlimitedDotMotion.REST_STEP_S, 0f, isDark)
-        }.also { turn[step] = it }
+        }.also { round[step] = it }
     }
 
     suspend fun draw(clock: Float, morph: Float, isDark: Boolean): DotPicture? = withContext(Dispatchers.Default) {

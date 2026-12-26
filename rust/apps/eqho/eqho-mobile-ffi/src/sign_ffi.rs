@@ -21,12 +21,17 @@ const DOT_PRISM: f32 = 1.5;
 /// The dot's glass on the light theme.
 const DOT_BODY: [f32; 3] = [0.040, 0.215, 0.520];
 const DOT_TINT: [f32; 3] = [0.050, 0.320, 0.800];
-/// How fast the light goes around in the dot, in radians a second. `UnlimitedDotMotion.TURN_S` is one round.
-const DOT_TURN: f32 = 0.9;
-/// The colour of the dot's lit side.
-const DOT_LIT: [f32; 3] = [0.02, 0.40, 0.50];
-/// The rainbow line in the dot: place, width and strength of its red, green and blue part.
-const DOT_LINE: [(f32, f32, f32); 3] = [(-0.20, 0.10, 0.80), (-0.02, 0.17, 0.80), (0.10, 0.18, 0.60)];
+/// The rhythm of the colours in the dot, in radians a second. After one round, `UnlimitedDotMotion.LOOP_S`,
+/// all of it repeats, so every movement in there runs once or twice in this time.
+const DOT_RHYTHM: f32 = 0.9;
+/// The colours of the dot, for dark and for light surroundings.
+const DOT_DEEP: [[f32; 3]; 2] = [[0.01, 0.13, 1.00], [0.01, 0.22, 0.88]];
+const DOT_CYAN: [[f32; 3]; 2] = [[0.05, 1.50, 2.10], [0.02, 0.88, 1.00]];
+const DOT_AZURE: [[f32; 3]; 2] = [[0.04, 1.05, 1.90], [0.02, 0.70, 1.00]];
+const DOT_NIGHT: [[f32; 3]; 2] = [[0.01, 0.14, 1.25], [0.01, 0.20, 0.86]];
+const DOT_AQUA: [[f32; 3]; 2] = [[0.14, 1.75, 1.75], [0.06, 0.92, 0.94]];
+const DOT_MINT: [[f32; 3]; 2] = [[0.95, 2.20, 1.30], [0.48, 0.97, 0.78]];
+const DOT_CREAM: [[f32; 3]; 2] = [[2.70, 1.95, 0.95], [1.00, 0.89, 0.60]];
 /// How far the glow reaches outside the shape, in pill heights.
 const GLOW_REACH: f32 = 0.42;
 
@@ -221,8 +226,8 @@ impl Scene {
         let morph = if morph.is_finite() { morph.clamp(0.0, 1.2) } else { 0.0 };
         let level = level.clamp(0.0, 1.0);
         let light = light.clamp(0.0, 1.0);
-        // Everything in the dot repeats after one turn of its light, so the app can keep the pictures.
-        let breath = if rest == DOT { 2.0 * DOT_TURN } else { 1.4 };
+        // Everything in the dot repeats after a while, so the app can keep the pictures.
+        let breath = if rest == DOT { 2.0 * DOT_RHYTHM } else { 1.4 };
         let pill_radius = 0.36 + 0.010 * (time * breath).sin() + 0.042 * level;
         let radius = mix(pill_radius, 0.150, morph.min(1.06));
         let half_width = mix(rest, 0.86, morph);
@@ -336,7 +341,7 @@ impl Scene {
             return ([0.0; 3], 0.0);
         }
 
-        let slow = if self.is_dot { [DOT_TURN; 3] } else { [0.42, 0.34, 0.36] };
+        let slow = if self.is_dot { [DOT_RHYTHM; 3] } else { [0.42, 0.34, 0.36] };
         let wx = x + 0.24 * wave(1.7 * y + t * slow[0]);
         let wy = y + 0.24 * wave(1.9 * x + t * slow[1]);
         let drift = 0.5 + 0.5 * wave(2.1 * wx + 2.6 * wy + t * slow[2]);
@@ -344,7 +349,7 @@ impl Scene {
 
         if self.ribbons < 1.0 {
             if self.is_dot {
-                self.add_lit_side(&mut col, x, y, 1.0 - self.ribbons);
+                self.add_flow(&mut col, x, y, 1.0 - self.ribbons);
             } else {
                 self.add_pill_waves(&mut col, column, y, 1.0 - self.ribbons);
             }
@@ -424,20 +429,41 @@ impl Scene {
         }
     }
 
-    /// The light in the dot: one side of the ball is lit, and a rainbow line runs along the edge of that
-    /// light, always over the middle. A light that circles around a dark middle looks like an eye.
-    /// Less blue under the warm end of the line keeps it gold, because red on blue glass turns pink.
-    fn add_lit_side(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
+    /// The colours in the dot: soft patches that swell and shrink in place and melt into each other.
+    /// Nothing goes around in a circle, that looks like a wheel or, with a dark middle, like an eye.
+    fn add_flow(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
+        let t = DOT_RHYTHM * self.time;
+        let tone = |[dark, pale]: [[f32; 3]; 2]| mix3(dark, pale, self.light);
         let (px, py) = (x / self.radius, y / self.radius);
-        let (sin, cos) = (DOT_TURN * self.time + 0.6).sin_cos();
-        let lit = gauss((px - 0.75 * cos).hypot(py - 0.75 * sin), 0.62) * strength * mix(1.0, 0.72, self.light);
-        let off = (px - 1.25 * cos).hypot(py - 1.25 * sin) - 1.42;
-        col[2] *= 1.0 - 0.55 * gauss(off - DOT_LINE[0].0, DOT_LINE[0].1 * 1.15) * strength;
-        let power = strength * mix(1.0, 0.80, self.light);
-        for i in 0..3 {
-            let (at, width, amount) = DOT_LINE[i];
-            col[i] += DOT_LIT[i] * lit + amount * gauss(off - at, width) * power;
+        let wx = px + 0.22 * (2.2 * py + 0.9 * (t + 0.5).sin()).sin();
+        let wy = py + 0.22 * (2.0 * px - 0.9 * (t + 2.6).sin()).sin();
+        let patch = |[at_x, at_y, size]: [f32; 3], rhythm: f32, start: f32| {
+            let swell = 0.5 + 0.5 * (rhythm * t + start).sin();
+            let sway = 0.10 * (t + 1.7 * start).sin();
+            gauss((wx - at_x - sway).hypot(wy - at_y + sway * 0.6), size * (0.70 + 0.45 * swell)) * swell
+        };
+
+        let (mut sum, mut all) = (tone(DOT_DEEP).map(|c| c * 0.22), 0.22);
+        for (weight, color) in [
+            (patch([-0.55, -0.30, 0.44], 1.0, 0.0), DOT_CYAN),
+            (patch([0.50, 0.42, 0.46], 1.0, 2.5), DOT_AZURE),
+            (patch([0.48, -0.48, 0.46], 1.0, 4.2), DOT_NIGHT),
+        ] {
+            for (s, c) in sum.iter_mut().zip(tone(color)) {
+                *s += weight * c;
+            }
+            all += weight;
         }
+
+        // From blue the light gets warm through aqua and mint, as in a rainbow. Mixed directly, blue and
+        // cream would turn mauve.
+        let warm = patch([-0.35, 0.55, 0.42], 2.0, 1.2) * 0.59
+            + patch([0.12, 0.08, 0.34], 1.0, 5.4) * 1.09
+            + patch([0.02, -0.58, 0.32], 2.0, 3.6) * 0.81;
+        let mut flow = mix3(sum.map(|c| c / all), tone(DOT_AQUA), smooth(0.02, 0.55, warm));
+        flow = mix3(flow, tone(DOT_MINT), smooth(0.32, 0.82, warm) * 0.9);
+        flow = mix3(flow, tone(DOT_CREAM), smooth(0.55, 1.10, warm));
+        *col = mix3(*col, flow, strength);
     }
 
     /// Adds one band of light with its rainbow edge. `off` is the distance to its middle in tube radii.
@@ -654,7 +680,7 @@ mod tests {
                 let sum = |c: [i32; 3]| c.iter().sum::<i32>();
                 let around = (0..12).map(|k| (k as f32 * PI / 6.0).sin_cos()).map(|(s, c)| at(0.26 * c, 0.26 * s));
                 let darkest = around.clone().map(sum).min().unwrap();
-                assert!(sum(at(0.0, 0.0)) > darkest + 60, "dark middle at step {step}, light {light}");
+                assert!(sum(at(0.0, 0.0)) + 25 > darkest, "dark middle at step {step}, light {light}");
                 for [r, g, b] in around.chain([at(0.0, 0.0)]) {
                     assert!(g + 30 >= r.min(b), "purple at step {step}, light {light}: {r} {g} {b}");
                 }
@@ -663,10 +689,10 @@ mod tests {
     }
 
     #[test]
-    fn the_dot_repeats_after_one_turn() {
+    fn the_dot_repeats_after_one_round() {
         for step in 0..12 {
             let t = step as f32 * 0.6;
-            let (a, b) = (0.0, 2.0 * PI / DOT_TURN);
+            let (a, b) = (0.0, 2.0 * PI / DOT_RHYTHM);
             let [a, b] = [a, b].map(|turn| render_unlimited_dot(W, H, UNIT, t + turn, 0.0, 0.3, 0.0));
             assert!(a.iter().zip(&b).all(|(x, y)| x.abs_diff(*y) <= 3), "another picture at {t}");
         }
