@@ -84,86 +84,89 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
 <style is:global>
   :root {
     color-scheme: dark;
-    --canvas: #0B0B0E;
-    --surface: #0F0F13;
-    --panel: #17171B;
-    --win: #121215;
-    --raised: #25252C;
-    --hover: #26262C;
-    --line: #26262E;
-    --line-ctl: #26262E;
-    --text: #F5F6F8;
-    --muted: #A1A1AA;
+    --canvas: #121212;
+    --surface: #171717;
+    --stage: #0D0D0D;
+    --panel: #171717;
+    --win: #171717;
+    --raised: #212121;
+    --hover: #212121;
+    --line: #272727;
+    --line-ctl: #313131;
+    --text: #F5F5F5;
+    --muted: #A3A3A3;
     --accent: #58A6FF;
-    --btn: #1A489B;
-    --btn-hover: #2457B3;
+    --btn: #0078D4;
+    --btn-hover: #006CBE;
     --btn-text: #FFFFFF;
-    --btn2: #1E1E22;
-    --btn2-hover: #26262C;
-    --logo: #029cff;
-    --shot-shadow: 0 0 0 1px rgba(255, 255, 255, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 30px 80px -20px rgba(0, 0, 0, 0.75), 0 12px 24px -12px rgba(0, 0, 0, 0.6);
-    --shot-pool: radial-gradient(closest-side, rgba(26, 72, 155, 0.28), rgba(26, 72, 155, 0.10) 55%, transparent);
+    --btn2: #212121;
+    --btn2-hover: #2A2A2A;
+    --logo: #3DB2FF;
+    --shot-shadow: 0 0 0 1px #313131;
     --pop-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04), 0 18px 48px -12px rgba(0, 0, 0, 0.7);
-    --pill-shadow: drop-shadow(0 14px 28px rgba(4, 12, 30, 0.6));
-    --ub-bg: rgba(22, 22, 26, 0.94); --ub-line: rgba(62, 62, 72, 0.92); --ub-text: #F5F6F8; --ub-muted: #9898A2; --ub-blue: #58A6FF; --ub-done: #1A489B; --ub-div: rgba(58, 58, 66, 0.85);
-    --ub-shadow: 0 12px 30px rgba(4, 10, 24, 0.5);
-    --pad-x: clamp(16px, 4vw, 64px);
-    --pad-y: clamp(48px, 6vw, 96px);
+    --pill-shadow: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.5));
+    --ub-bg: rgba(23, 23, 23, 0.96); --ub-line: #313131; --ub-text: #F5F5F5; --ub-muted: #A3A3A3; --ub-blue: #58A6FF; --ub-done: #0078D4; --ub-div: #3C3C3C;
+    --ub-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    /* One frame for every page: four equal columns, lines instead of gaps. */
+    --frame: min(100%, 1280px);
+    --cell-x: clamp(20px, 2.3vw, 32px);
+    --cell-y: clamp(28px, 3vw, 44px);
+    --pad-x: var(--cell-x);
     --ease: 0.12s ease-out;
     --font: "Segoe UI Variable Text", "Segoe UI", "Inter Variable", system-ui, sans-serif;
     --font-display: "Segoe UI Variable Display", "Segoe UI", "Inter Variable", system-ui, sans-serif;
   }
   :root[data-theme="light"] {
     color-scheme: light;
-    --canvas: #ECEEF2;
-    --surface: #F4F6F8;
+    --canvas: #F5F6F8;
+    --surface: #FFFFFF;
+    --stage: #E9EBEF;
     --panel: #FFFFFF;
     --win: #FFFFFF;
-    --raised: #F4F6F8;
-    --hover: #E0E3E9;
-    --line: #D8DBE2;
-    --line-ctl: #E9E8ED;
+    --raised: #ECEDF0;
+    --hover: #ECEDF0;
+    --line: #DFE1E6;
+    --line-ctl: #D4D6DC;
     --text: #16181D;
     --muted: #555C68;
-    --accent: #0A5EC4;
-    --btn: #0B6ADC;
-    --btn-hover: #0A5EC4;
+    --accent: #0969DA;
+    --btn: #0078D4;
+    --btn-hover: #006CBE;
     --btn-text: #FFFFFF;
     --btn2: #FFFFFF;
-    --btn2-hover: #F4F6F8;
-    --logo: #0062b1;
-    --shot-shadow: 0 0 0 1px rgba(16, 24, 40, 0.08), 0 24px 60px -24px rgba(16, 24, 40, 0.28), 0 8px 20px -10px rgba(16, 24, 40, 0.16);
-    --shot-pool: radial-gradient(closest-side, rgba(11, 106, 220, 0.10), transparent);
+    --btn2-hover: #ECEDF0;
+    --logo: #0078D4;
+    --shot-shadow: 0 0 0 1px #D4D6DC;
     --pop-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 18px 48px -16px rgba(16, 24, 40, 0.28);
     --pill-shadow: drop-shadow(0 12px 24px rgba(16, 24, 40, 0.18));
-    --ub-bg: rgba(255, 255, 255, 0.96); --ub-line: #E9E8ED; --ub-text: #16181D; --ub-muted: #5C6370; --ub-blue: #0A5EC4; --ub-done: #0B6ADC; --ub-div: #E2E4EA;
+    --ub-bg: rgba(255, 255, 255, 0.97); --ub-line: #D4D6DC; --ub-text: #16181D; --ub-muted: #5C6370; --ub-blue: #0969DA; --ub-done: #0078D4; --ub-div: #E2E4EA;
     --ub-shadow: 0 10px 26px -10px rgba(16, 24, 40, 0.25);
   }
   @media (prefers-color-scheme: light) {
     :root[data-theme="system"] {
       color-scheme: light;
-      --canvas: #ECEEF2;
-      --surface: #F4F6F8;
+      --canvas: #F5F6F8;
+      --surface: #FFFFFF;
+      --stage: #E9EBEF;
       --panel: #FFFFFF;
       --win: #FFFFFF;
-      --raised: #F4F6F8;
-      --hover: #E0E3E9;
-      --line: #D8DBE2;
-      --line-ctl: #E9E8ED;
+      --raised: #ECEDF0;
+      --hover: #ECEDF0;
+      --line: #DFE1E6;
+      --line-ctl: #D4D6DC;
       --text: #16181D;
       --muted: #555C68;
-      --accent: #0A5EC4;
-      --btn: #0B6ADC;
-      --btn-hover: #0A5EC4;
+      --accent: #0969DA;
+      --btn: #0078D4;
+      --btn-hover: #006CBE;
       --btn-text: #FFFFFF;
       --btn2: #FFFFFF;
-      --btn2-hover: #F4F6F8;
-      --logo: #0062b1;
-      --shot-shadow: 0 0 0 1px rgba(16, 24, 40, 0.08), 0 24px 60px -24px rgba(16, 24, 40, 0.28), 0 8px 20px -10px rgba(16, 24, 40, 0.16);
-      --shot-pool: radial-gradient(closest-side, rgba(11, 106, 220, 0.10), transparent);
+      --btn2-hover: #ECEDF0;
+      --logo: #0078D4;
+      --shot-shadow: 0 0 0 1px #D4D6DC;
       --pop-shadow: 0 0 0 1px rgba(16, 24, 40, 0.06), 0 18px 48px -16px rgba(16, 24, 40, 0.28);
       --pill-shadow: drop-shadow(0 12px 24px rgba(16, 24, 40, 0.18));
-      --ub-bg: rgba(255, 255, 255, 0.96); --ub-line: #E9E8ED; --ub-text: #16181D; --ub-muted: #5C6370; --ub-blue: #0A5EC4; --ub-done: #0B6ADC; --ub-div: #E2E4EA;
+      --ub-bg: rgba(255, 255, 255, 0.97); --ub-line: #D4D6DC; --ub-text: #16181D; --ub-muted: #5C6370; --ub-blue: #0969DA; --ub-done: #0078D4; --ub-div: #E2E4EA;
       --ub-shadow: 0 10px 26px -10px rgba(16, 24, 40, 0.25);
     }
   }
@@ -178,6 +181,33 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   }
 
   *, *::before, *::after { box-sizing: border-box; }
+
+  /*
+   * The frame. A `.frame-row` spans the page's one width and has the outer lines; its children are
+   * cells on a grid of 4 columns (2 on tablets, 1 on phones). Cells touch each other. Where two of
+   * them meet there is a line, never a gap, so every edge on the page falls on the same few lines.
+   */
+  .frame-row {
+    inline-size: var(--frame); margin-inline: auto;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    border-inline: 1px solid var(--line);
+  }
+  .cell { min-inline-size: 0; padding: var(--cell-y) var(--cell-x); }
+  .cell + .cell { border-inline-start: 1px solid var(--line); }
+  .span-2 { grid-column: span 2; }
+  .span-3 { grid-column: span 3; }
+  .staged { background: var(--stage); }
+  .stick { position: sticky; inset-block-start: 88px; }
+  @media (max-width: 1023px) {
+    .frame-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .frame-row > .cell.head-cell, .span-2, .span-3 { grid-column: 1 / -1; }
+    .cell.head-cell + .cell, .cell.span-2 + .cell, .cell.span-3 + .cell { border-inline-start: 0; }
+    .stick { position: static; }
+  }
+  @media (max-width: 639px) {
+    .frame-row { grid-template-columns: minmax(0, 1fr); border-inline: 0; }
+    .cell + .cell { border-inline-start: 0; }
+  }
   html { -webkit-text-size-adjust: 100%; scroll-padding-block-start: 80px; }
   body {
     margin: 0;
@@ -200,6 +230,26 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 4px; }
   main:focus { outline: none; }
   ::selection { background: var(--btn); color: #fff; }
+
+  .band { border-block-start: 1px solid var(--line); }
+  .band:first-child { border-block-start: 0; }
+  .band h2 { font-size: clamp(1.625rem, 2.1vw, 2rem); }
+  .band h3 { font-size: 1.0625rem; letter-spacing: -0.01em; line-height: 1.35; }
+  .band h3 + .muted { margin-block-start: 8px; font-size: 0.9375rem; }
+  .sub { margin-block-start: 12px; color: var(--muted); font-size: 1rem; max-width: 60ch; }
+  .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-block-start: 26px; }
+  .num { display: block; font-size: 0.875rem; font-weight: 600; color: var(--muted); margin-block-end: clamp(20px, 3vw, 44px); font-variant-numeric: tabular-nums; }
+  @media (max-width: 1023px) {
+    .band > .frame-row > * + * { border-block-start: 1px solid var(--line); }
+    .num { margin-block-end: 14px; }
+  }
+
+  /* The first row of a page: words on the left half, the thing itself on the right half. */
+  .hero-text { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding-block: clamp(40px, 6vw, 88px); }
+  .band h1 { text-wrap: wrap; font-size: clamp(2.5rem, 4.9vw, 4.25rem); font-weight: 640; letter-spacing: -0.035em; line-height: 1.04; }
+  .hero-text .lede { margin-block-start: 22px; font-size: clamp(1.0625rem, 1.3vw, 1.125rem); color: var(--muted); max-width: 50ch; }
+  .hero-text .meta { margin-block-start: 4px; font-size: 0.875rem; color: var(--muted); }
+  @media (max-width: 479px) { .hero-text .cta-row { inline-size: 100%; } .cta-row .btn { inline-size: 100%; } }
 
   .skip {
     position: absolute; inset-inline-start: var(--pad-x); inset-block-start: -100px; z-index: 100;
@@ -245,15 +295,21 @@ const ogImage = `${SITE}/assets/og-eqho.png`;
   }
 
   /* Long-form pages (privacy, changelog) */
-  .doc { padding-block: clamp(40px, 6vw, 88px) var(--pad-y); padding-inline: var(--pad-x); }
-  .doc-head { max-width: 72ch; margin-block-end: clamp(32px, 5vw, 56px); }
+  .doc { inline-size: var(--frame); margin-inline: auto; border-inline: 1px solid var(--line); padding-block: clamp(40px, 5vw, 72px) var(--cell-y); }
+  .doc > * { padding-inline: var(--cell-x); }
+  .doc-head { max-width: 80ch; margin-block-end: clamp(32px, 4vw, 48px); }
   .doc h1 { font-size: clamp(2.2rem, 4.5vw, 3.4rem); margin-block-end: 16px; }
   .doc .lede { color: var(--muted); font-size: 1.0625rem; max-width: 66ch; }
   .doc-sec {
-    display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 48px;
+    display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 0;
     border-block-start: 1px solid var(--line); padding-block: 32px;
   }
-  @media (min-width: 900px) { .doc-sec { grid-template-columns: minmax(200px, 18rem) minmax(0, 68ch); } }
+  @media (min-width: 900px) {
+    /* The text starts on the frame's first inner line. */
+    .doc-sec { grid-template-columns: calc(25% - var(--cell-x) / 2) minmax(0, 72ch); }
+    .doc-sec > h2 { padding-inline-end: var(--cell-x); }
+    .doc-sec > .body { padding-inline-start: var(--cell-x); }
+  }
   .doc-sec h2 { font-size: 1.125rem; letter-spacing: -0.01em; }
   .doc-sec .body > * + * { margin-block-start: 12px; }
   .doc-sec ul { margin: 0; padding-inline-start: 1.2rem; }

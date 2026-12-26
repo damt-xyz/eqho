@@ -1,18 +1,17 @@
 ---
 import Wordmark from './Wordmark.astro';
-import WaveField from './WaveField.astro';
 import { REPO_URL, STORE_URL, SUPPORT_EMAIL } from '../lib/site';
 import { DEFAULT_LANG, pageLink, pagePath, t, tSplit } from '../lib/i18n';
 interface Props { lang?: string }
 const { lang = DEFAULT_LANG } = Astro.props;
 const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
 ---
-<footer class="site-footer" data-wf="rings">
-  <WaveField />
-  <div class="f-brand">
-    <a href={pagePath(lang)} aria-label={t(lang, 'nav.home')}><span class="f-mark" data-wf-centre><Wordmark height={22} label="Eqho" /></span></a>
+<footer class="site-footer">
+  <div class="frame-row">
+  <div class="f-brand cell">
+    <a href={pagePath(lang)} aria-label={t(lang, 'nav.home')}><span class="f-mark"><Wordmark height={22} label="Eqho" /></span></a>
   </div>
-  <div class="f-group">
+  <div class="f-group cell">
     <h2>{t(lang, 'footer.get')}</h2>
     <ul>
       <li><a href={STORE_URL}>{t(lang, 'footer.store')}</a></li>
@@ -20,30 +19,25 @@ const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
       <li><a href={REPO_URL}>{t(lang, 'footer.source')}</a></li>
     </ul>
   </div>
-  <div class="f-group">
+  <div class="f-group cell">
     <h2>{t(lang, 'footer.help')}</h2>
     <ul>
       <li><a href={`mailto:${SUPPORT_EMAIL}`}>{t(lang, 'footer.support')}</a></li>
       <li><a href={pageLink(lang, 'privacy').href} hreflang={pageLink(lang, 'privacy').hreflang}>{t(lang, 'footer.privacy')}</a></li>
     </ul>
   </div>
-  <div class="f-group">
+  <div class="f-group cell">
     <h2>{t(lang, 'footer.about')}</h2>
     <ul>
       <li>{madeA}<a href="https://damt.xyz">damt.xyz</a>{madeB}</li>
       <li>{t(lang, 'footer.copyright')}</li>
     </ul>
   </div>
+  </div>
 </footer>
 
 <style>
-  .site-footer {
-    display: grid; gap: 32px 40px;
-    grid-template-columns: minmax(160px, 1.6fr) repeat(3, minmax(140px, 1fr));
-    border-block-start: 1px solid var(--line); background: var(--canvas);
-    padding-block: 48px 56px; padding-inline: var(--pad-x);
-    color: var(--muted); font-size: 0.9375rem;
-  }
+  .site-footer { border-block-start: 1px solid var(--line); background: var(--canvas); color: var(--muted); font-size: 0.9375rem; }
   .f-brand a { display: inline-block; color: var(--text); }
   .f-brand :global(svg) { display: block; height: 22px; width: auto; }
   h2 { font-size: 12px; font-weight: 650; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin-block-end: 12px; }
@@ -51,8 +45,6 @@ const [madeA, madeB] = tSplit(lang, 'footer.madeBy');
   a { color: var(--text); text-decoration: none; transition: color var(--ease); }
   .f-group a:hover { color: var(--accent); text-decoration: underline; transition-duration: 0s; }
   .f-credit a { color: var(--muted); font-size: 0.8125rem; }
-  @media (max-width: 760px) {
-    .site-footer { grid-template-columns: 1fr 1fr; }
-    .f-brand { grid-column: 1 / -1; }
-  }
+  @media (max-width: 1023px) { .cell { border-block-start: 1px solid var(--line); } .cell:nth-child(-n + 2) { border-block-start: 0; } .cell:nth-child(3) { border-inline-start: 0; } }
+  @media (max-width: 639px) { .cell { padding-block: 20px; } .cell:nth-child(2) { border-block-start: 1px solid var(--line); } }
 </style>

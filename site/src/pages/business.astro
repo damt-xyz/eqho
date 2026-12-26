@@ -1,0 +1,132 @@
+---
+// Eqho for Business (English only). The license file and the settings for IT do not exist yet, so the
+// page says "will" and asks people to write. Do not promise more here than the app can do.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import { REPO_URL, STORE_URL, SUPPORT_EMAIL } from '../lib/site';
+
+const title = 'Eqho for Business | Private dictation for teams';
+const description = 'Dictation for your whole team that runs on your own PCs. No accounts, no cloud speech service. $19 per seat, per year.';
+const mail = `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent('Eqho for Business')}`;
+const includes = [
+  'Unlimited dictation in 43 languages',
+  'One license file, no accounts to manage',
+  'Settings your IT chooses once for all PCs',
+  'Installed and updated through the Microsoft Store',
+  'Help by email from the person who makes Eqho',
+];
+const steps = [
+  { title: 'Write to Daniel', body: 'Say how many people would use Eqho and what they work with. A person answers, not a sales team.' },
+  { title: 'Install Eqho', body: 'Your IT adds the free Eqho app from the Microsoft Store to your PCs, one by one or all at once.' },
+  { title: 'Add the license file', body: 'Copy one small file to each PC. Eqho checks it right there, without an internet connection.' },
+];
+const faq = [
+  { q: 'Where does our speech go?', a: 'Nowhere. Eqho turns speech into text on the PC of the person who is speaking. Recordings and texts are not sent to us or to a cloud speech service.' },
+  { q: 'Does it need the internet?', a: 'Only to install the app, download a speech model once, and get updates. Dictation itself works offline.' },
+  { q: 'What is a seat?', a: 'One person, on all the PCs they use. Eqho needs 64-bit Windows 10 or 11 and no graphics card.' },
+  { q: 'Do you collect any data?', a: 'Only if the person at the PC agrees: anonymous usage numbers and crash reports, never speech or text. In the business version your IT will be able to switch this off for everyone.' },
+  { q: 'Can we check that ourselves?', a: 'Yes. The full source code is public, so your IT can read exactly what Eqho does.', link: true },
+  { q: 'Is there a free version?', a: 'Yes. The builds on GitHub are free for everyone, at work too. The business version is for teams that want updates through the Store, one setup for all PCs, and someone to ask.' },
+  { q: 'What happens when the license ends?', a: 'Eqho will show a reminder and keep working. It never locks anyone out in the middle of a workday.' },
+];
+---
+<BaseLayout lang="en" page="business" title={title} description={description}>
+  <section class="band">
+    <div class="frame-row">
+      <div class="cell span-2 hero-text">
+        <span class="label">Eqho for Business</span>
+        <h1>Private dictation for your team.</h1>
+        <p class="lede">Your people speak and Eqho types, in any app. Every word is turned into text on their own PC, so nothing they say goes to a cloud service.</p>
+        <div class="cta-row">
+          <a class="btn btn-fill" href={mail}>Write to Daniel</a>
+          <a class="btn btn-line" href={STORE_URL}>Try Eqho free first</a>
+        </div>
+        <p class="soon">We are getting ready for the first teams. Write now and help decide what comes first.</p>
+      </div>
+      <div class="span-2 staged offer">
+        <div class="price">
+          <p class="amount">$19</p>
+          <p>per seat, per year<br /><span class="muted">From 5 seats. A seat is one person, on all their PCs.</span></p>
+        </div>
+        <h2 class="list-title">What it will include</h2>
+        <ul>{includes.map((i) => <li>{i}</li>)}</ul>
+        <p class="big">100 seats or more? <a href={mail}>Ask for a price</a></p>
+      </div>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="how-h">
+    <div class="frame-row">
+      <div class="cell head-cell">
+        <span class="label">For your IT</span>
+        <h2 id="how-h">How it will work</h2>
+      </div>
+      {steps.map((s, i) => (
+        <div class="cell">
+          <span class="num" aria-hidden="true">{i + 1}</span>
+          <h3>{s.title}</h3>
+          <p class="muted">{s.body}</p>
+        </div>
+      ))}
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="faq-h">
+    <div class="frame-row">
+      <div class="cell head-cell">
+        <div class="stick">
+          <span class="label">Questions</span>
+          <h2 id="faq-h">What your IT will ask</h2>
+        </div>
+      </div>
+      <dl class="span-3 qa">
+        {faq.map((f) => (
+          <div>
+            <dt>{f.q}</dt>
+            <dd>{f.a}{f.link && <> <a href={REPO_URL}>See the code</a></>}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  </section>
+
+  <section class="band" aria-labelledby="end-h">
+    <div class="frame-row">
+      <div class="cell span-2 end">
+        <h2 id="end-h">Tell us about your team.</h2>
+      </div>
+      <div class="cell span-2 end">
+        <p class="sub">Daniel at damt.xyz makes Eqho and answers every message.</p>
+        <div class="cta-row"><a class="btn btn-fill" href={mail}>{SUPPORT_EMAIL}</a></div>
+      </div>
+    </div>
+  </section>
+</BaseLayout>
+
+<style>
+  .soon { margin-block-start: 16px; font-size: 0.875rem; color: var(--muted); max-width: 50ch; }
+
+  .offer { border-inline-start: 1px solid var(--line); display: flex; flex-direction: column; }
+  .price { display: flex; align-items: center; gap: 20px; padding: clamp(32px, 4vw, 56px) var(--cell-x) clamp(24px, 3vw, 40px); }
+  .amount { font-family: var(--font-display); font-size: clamp(3.25rem, 5vw, 4.5rem); font-weight: 620; letter-spacing: -0.04em; line-height: 1; font-variant-numeric: tabular-nums; }
+  .price p + p { font-size: 0.9375rem; line-height: 1.5; }
+  .band h2.list-title { font-size: 0.9375rem; font-weight: 600; letter-spacing: 0; padding: 14px var(--cell-x); border-block-start: 1px solid var(--line); background: var(--surface); }
+  .offer ul { list-style: none; margin: 0; padding: 0; }
+  .offer li, .big { padding: 12px var(--cell-x); border-block-start: 1px solid var(--line); font-size: 0.9375rem; line-height: 1.5; }
+  .big { color: var(--muted); margin-block-start: auto; padding-block: 16px; }
+
+  .qa { margin: 0; border-inline-start: 1px solid var(--line); }
+  .qa > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+  .qa > div + div { border-block-start: 1px solid var(--line); }
+  .qa dt { padding: 20px var(--cell-x); font-weight: 600; font-size: 1rem; }
+  .qa dd { margin: 0; padding: 20px var(--cell-x); color: var(--muted); border-inline-start: 1px solid var(--line); }
+
+  .band .end h2 { font-size: clamp(2.1rem, 4vw, 3.25rem); letter-spacing: -0.03em; max-width: 14ch; }
+  .end { padding-block: clamp(36px, 5vw, 72px); }
+  .end .sub { margin-block-start: 0; font-size: 1.0625rem; }
+  @media (max-width: 1023px) { .offer, .qa { border-inline-start: 0; } }
+  @media (max-width: 639px) {
+    .qa > div { grid-template-columns: minmax(0, 1fr); }
+    .qa dd { border-inline-start: 0; padding-block: 0 20px; }
+    .qa dt { padding-block-end: 8px; }
+  }
+</style>

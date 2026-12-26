@@ -18,7 +18,7 @@ const home = pagePath(lang);
 const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.light'), dark: t(lang, 'theme.dark') };
 ---
 <header class="topbar" id="topbar">
-  <nav class="bar" aria-label="Main">
+  <nav class="bar frame-row" aria-label="Main">
     <a class="brand" href={home} aria-label={t(lang, 'nav.home')}><Mark size={28} /><span class="brand-word"><Wordmark height={20} /></span></a>
     <div class="anchors">
       <a href={`${home}#how`}>{t(lang, 'nav.how')}</a>
@@ -125,23 +125,24 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
 <style>
   .topbar {
     position: sticky; inset-block-start: 0; z-index: 50;
-    background: var(--canvas); border-block-end: 1px solid transparent;
+    background: var(--canvas); border-block-end: 1px solid var(--line);
     transition: transform 0.2s ease-out, border-color var(--ease);
   }
   .topbar.is-hidden { transform: translateY(-100%); }
-  .topbar.is-pinned { border-block-end-color: var(--line); }
-  .bar { display: flex; align-items: center; gap: 24px; min-height: 64px; padding-inline: var(--pad-x); }
-  .brand { display: inline-flex; align-items: center; gap: 10px; flex: none; padding-block: 6px; color: var(--text); border-radius: 6px; }
+  .bar { align-items: center; min-height: 64px; }
+  .brand { margin-inline-start: var(--cell-x); }
+  .brand { display: inline-flex; align-items: center; justify-self: start; gap: 10px; padding-block: 6px; color: var(--text); border-radius: 6px; }
   .brand :global(svg) { display: block; width: auto; }
   .brand-word { display: inline-flex; }
   .brand-word :global(svg) { height: 20px; }
-  .anchors { display: flex; gap: 4px; margin-inline-end: auto; }
+  /* The first link stands on the frame's first inner line, like the text below it. */
+  .anchors { display: flex; gap: 4px; padding-inline-start: calc(var(--cell-x) - 10px); }
   .anchors a {
     color: var(--muted); text-decoration: none; font-size: 0.9375rem; font-weight: 500; white-space: nowrap;
     padding-block: 6px; padding-inline: 10px; border-radius: 4px; transition: color var(--ease), background-color var(--ease);
   }
   .anchors a:hover { color: var(--text); background: var(--hover); transition-duration: 0s; }
-  .tools { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+  .tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; grid-column: 3 / -1; padding-inline-end: var(--cell-x); }
   .icon-btn {
     display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; flex: none;
     border: 1px solid var(--line-ctl); border-radius: 9px; background: var(--btn2); color: var(--muted); cursor: pointer; padding: 0;
@@ -188,10 +189,11 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
   .lang-pop a:hover { background: var(--hover); transition-duration: 0s; }
   .lang-pop a[aria-current] { color: var(--accent); font-weight: 600; }
   .flag { inline-size: 21px; block-size: 14px; flex: none; border-radius: 2px; }
-  @media (max-width: 860px) { .anchors { display: none; } }
+  @media (min-width: 1024px) and (max-width: 1180px) { .anchors a { font-size: 0.875rem; padding-inline: 7px; } .anchors { padding-inline-start: calc(var(--cell-x) - 7px); } }
+  @media (max-width: 1023px) { .anchors { display: none; } .tools { grid-column: 2; } }
   @media (max-width: 559px) { .brand-word { display: none; } }
   @media (max-width: 559px) {
-    .bar { gap: 12px; }
+    .bar { grid-template-columns: auto minmax(0, 1fr); }
     .cta-long { display: none; }
     .cta-short { display: inline; }
     .cta > span { overflow: hidden; text-overflow: ellipsis; }
