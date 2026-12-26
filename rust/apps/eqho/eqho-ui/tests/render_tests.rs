@@ -13,7 +13,8 @@ use eqho_ui::{
     SpeechLanguageTabInput, Theme, Tour, apply_settings_to_window, blur_snapshot, blur_snapshot_strong,
     build_history_rows, build_language_sheet_rows, build_model_cards,
     build_onboarding_model_options_for_specs, build_transcribe_rows,
-    format_active_driver_display, onboarding_pill_frames, resolve_header_status,
+    format_active_driver_display, onboarding_pill_frames,
+    quality_options_for_language_and_hardware, resolve_header_status,
     resolve_speech_language_tab, show_speech_quality_cards, split_model_cards,
     sync_export_targets_with_icons,
     ui_window_size_for_scale, ui_zoom_factor, wordmark_image,
@@ -1294,7 +1295,7 @@ fn model_cards_grow_together_for_a_download() {
     win.show().unwrap();
 
     let small = "parakeet-110m-en";
-    let big = "medium.en";
+    let big = quality_options_for_language_and_hardware("en", true)[1].model_key;
     // Name, chosen quality, models that are there, running download, failed download, free GB.
     type Case<'a> = (&'a str, &'a str, &'a [&'a str], Option<&'a str>, Option<&'a str>, u64);
     let cases: [Case; 8] = [
@@ -1378,7 +1379,7 @@ fn a_running_download_changes_the_cards_in_place() {
             stored_quality: "high",
             active_model_key: active,
             cached_keys: &[active],
-            downloading_key: Some("medium.en"),
+            downloading_key: Some(quality_options_for_language_and_hardware("en", true)[1].model_key),
             loading_key: None,
             download_progress: progress,
             download_detail: "",
