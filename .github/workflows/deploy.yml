@@ -16,12 +16,25 @@ jobs:
     steps:
       - name: Checkout your repository
         uses: actions/checkout@v7
+      # The new website is shown at https://eqho.damt.xyz/preview/ until it replaces this one.
+      # To update it: push to feat/site-grid, then start this workflow by hand on main.
+      - name: Checkout the new website
+        uses: actions/checkout@v7
+        continue-on-error: true
+        with:
+          ref: feat/site-grid
+          path: preview
+          persist-credentials: false
       - name: Install, build, and upload your site
         uses: withastro/action@3eafd002e65cc31b4f0eae0bb05450d521562247 # v6.1.3
         with:
           node-version: 22
           package-manager: npm
           path: ./site
+          # A broken preview never stops the live website.
+          build-cmd: |
+            npm run build
+            (cd ../preview/site && npm ci && npm run build && node scripts/preview.mjs dist /preview && mv dist ../../site/dist/preview) || echo "::warning::The preview was not built, the live website is published without it."
 
   deploy:
     needs: build
