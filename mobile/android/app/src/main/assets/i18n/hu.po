@@ -2266,7 +2266,7 @@ msgstr "Számaid megjelenítése"
 
 #: UsageCards.kt
 msgid "Saved in 7 days"
-msgstr "Megtakarítás 7 nap alatt"
+msgstr "7 nap megtakarítása"
 
 #: UsageCards.kt
 msgid "word in 7 days"

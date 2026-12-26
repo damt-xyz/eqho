@@ -349,7 +349,15 @@ private fun LineCard(stats: DictationStats) {
 @Composable
 private fun CardTitle(text: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(text = text, color = color, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+        // A long title goes over two lines rather than squeeze the arrow.
+        Text(
+            text = text,
+            color = color,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f, fill = false)
+        )
         EqhoChevronIcon(tint = color, direction = ChevronDirection.RIGHT, size = 12.dp, modifier = Modifier.size(12.dp))
     }
 }
