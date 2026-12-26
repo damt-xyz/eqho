@@ -11,7 +11,7 @@ Things only Daniel can do or decide. Plans for the app itself are in `ROADMAP.md
 
 ## Open
 
-- [ ] winget: the package in `microsoft/winget-pkgs` still needs a new version after the release.
+- [ ] winget: `damt.Eqho` is at 0.9.5 (merged on 2026-12-11). It needs a new version and a new description (43 languages, no flags) after the 1.0 release.
 - [ ] Record a short demo (press the hotkey, speak, text appears) for the README and the website.
 - [ ] Autostart: turn on "Start with Windows" in the dashboard on your own PCs.
 
