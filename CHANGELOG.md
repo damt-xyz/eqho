@@ -290,6 +290,7 @@ Eqho leaves the beta. 43 offline languages, each measured on recordings of real 
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
 
 ### Fixed
+- **Thai and Lao: the vowel "am" is one letter again.** The model wrote it as two signs, so a search in History did not find words such as the ones for "water" or "work". Now it is written the way everybody types it.
 - **The open tab keeps its round end.** Moving the pointer over the next tab, most visibly from Dictation to Language, shaved off the end of the chip.
 - **"Chinese" finds Mandarin.** The search in the language list only knew the name "Mandarin".
 - **Clearer letters for Japanese, Chinese, Korean, Hindi and other scripts (Windows).** The live text box used rough fallback letters for them. It now uses the font Windows has for each script.
