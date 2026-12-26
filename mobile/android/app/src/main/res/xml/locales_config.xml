@@ -27,4 +27,13 @@
     <locale android:name="lt" />
     <locale android:name="lv" />
     <locale android:name="tr" />
+    <locale android:name="hu" />
+    <locale android:name="et" />
+    <locale android:name="sq" />
+    <locale android:name="bs" />
+    <locale android:name="az" />
+    <locale android:name="th" />
+    <locale android:name="lo" />
+    <locale android:name="fa" />
+    <locale android:name="ur" />
 </locale-config>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/az.po -->
+<resources>
+    <string name="share_target_label">Mətnə çevir</string>
+    <string name="ime_name">Eqho klaviaturası</string>
+    <string name="qs_tile_label">Eqho diktə</string>
+    <string name="accessibility_service_description" formatted="false">Üzən Eqho mikrofonunu yalnız klaviatura açıq olanda göstərir və 100% internetsiz tanınan nitqinizi istifadə etdiyiniz mətn sahəsinə yazır. Yandırsanız, WhatsApp-da səsli mesajların yanında da düymə göstərir. Klaviaturanın və ya WhatsApp-ın açıq olub-olmadığını və hansı sahənin aktiv olduğunu yoxlayır, sözlərinizi yerləşdirmək üçün həmin sahənin mətnini oxuyur, yalnız yaddaşda. WhatsApp-da yalnız səsli mesajları, onların uzunluğunu və vaxtını axtarır, mesajlarınıza heç vaxt baxmır. Parol və PIN sahələrini ötürür. Oxuduğu mətn heç vaxt saxlanılmır və göndərilmir.</string>
+    <string name="ime_subtype_keyboard">Səs və yazı</string>
+</resources>

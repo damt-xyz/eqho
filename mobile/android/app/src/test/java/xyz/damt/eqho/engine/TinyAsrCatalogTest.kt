@@ -99,7 +99,7 @@ class TinyAsrCatalogTest {
         val balkan = requireNotNull(TinyAsrCatalog.packForLanguage("hr")).key
         assertEquals("bg", TinyAsrCatalog.languageFor(balkan, "bg", "hr"))
         assertEquals("hr", TinyAsrCatalog.languageFor(balkan, "auto", "hr"))
-        assertTrue(TinyAsrCatalog.languageFor(balkan, "auto", "de") in listOf("bg", "sr", "hr", "sl", "mk"))
+        assertTrue(TinyAsrCatalog.languageFor(balkan, "auto", "de") in listOf("bg", "sr", "hr", "bs", "sl", "mk"))
         assertEquals("auto", TinyAsrCatalog.languageFor(SherpaOnnxCatalog.PARAKEET_TDT_V3, "auto", "hr"))
         assertFalse(TinyAsrCatalog.isTinyModelKey("tiny-q5"))
     }

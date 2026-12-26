@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/et.po -->
+<resources>
+    <string name="share_target_label">Kirjuta tekstiks</string>
+    <string name="ime_name">Eqho klaviatuur</string>
+    <string name="qs_tile_label">Eqho dikteerimine</string>
+    <string name="accessibility_service_description" formatted="false">Näitab Eqho hõljuvat mikrofoni ainult siis, kui klaviatuur on avatud, ja kirjutab sinu 100% võrguta kõne tekstina väljale, mida parajasti kasutad. Kui selle sisse lülitad, näitab see nuppu ka WhatsAppi häälsõnumite kõrval. See jälgib, kas klaviatuur või WhatsApp on avatud ja milline väli on aktiivne, ning loeb selle välja teksti, et sinu sõnad õigesse kohta panna, ainult mälus. WhatsAppis otsib see ainult häälsõnumeid, nende pikkust ja aega, mitte kunagi sinu sõnumeid. Jätab parooli- ja PIN-väljad vahele. Loetud teksti ei salvestata ega saadeta kunagi.</string>
+    <string name="ime_subtype_keyboard">Hääl ja tippimine</string>
+</resources>

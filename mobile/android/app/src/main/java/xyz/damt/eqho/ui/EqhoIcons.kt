@@ -49,6 +49,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -63,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
@@ -125,6 +127,7 @@ object PhosphorGlyph {
     const val PAPER_PLANE_RIGHT = "\ue396"
     const val SMILEY = "\ue436"
     const val KEY_RETURN = "\ue782"
+    const val ARROWS_IN_LINE_HORIZONTAL = "\ue530"
 
     // EQ-R3A (Settings list and menu pill); codepoint verified against res/font/phosphor.ttf
     const val PALETTE = "\ue6c8"
@@ -132,6 +135,7 @@ object PhosphorGlyph {
     // EQ-G1 (Models screen); codepoints verified against res/font/phosphor.ttf
     const val CHECK_CIRCLE = "\ue184"
     const val ARROW_UP_RIGHT = "\ue092"
+    const val ARROW_UP_LEFT = "\ue090"
 
     // EQ-H2B (Language tab); codepoints read from res/font/phosphor.ttf (ligature name -> glyph -> cmap)
     const val TRANSLATE = "\ue4a2"
@@ -149,6 +153,13 @@ object PhosphorGlyph {
     const val BROWSERS = "\ue0f6"
     const val LIST_CHECKS = "\ueadc"
     const val STAR = "\ue46a"
+
+    /** Signs that point the other way in texts that run from right to left. */
+    val MIRRORED = mapOf(
+        CARET_LEFT to CARET_RIGHT, CARET_RIGHT to CARET_LEFT,
+        ARROW_LEFT to ARROW_RIGHT, ARROW_RIGHT to ARROW_LEFT,
+        ARROW_UP_RIGHT to ARROW_UP_LEFT
+    )
 }
 
 @Composable
@@ -159,6 +170,7 @@ fun PhIcon(
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
+    val shown = if (LocalLayoutDirection.current == LayoutDirection.Rtl) PhosphorGlyph.MIRRORED[glyph] ?: glyph else glyph
     BoxWithConstraints(
         modifier = modifier.size(size),
         contentAlignment = Alignment.Center
@@ -166,7 +178,7 @@ fun PhIcon(
         val resolvedSize = minOf(maxWidth, maxHeight).coerceAtLeast(8.dp)
         val fontSize = with(density) { resolvedSize.toSp() }
         Text(
-            text = glyph,
+            text = shown,
             color = tint,
             fontFamily = PhosphorFontFamily,
             fontSize = fontSize,

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/hu.po -->
+<resources>
+    <string name="share_target_label">Leirat készítése</string>
+    <string name="ime_name">Eqho billentyűzet</string>
+    <string name="qs_tile_label">Eqho diktálás</string>
+    <string name="accessibility_service_description" formatted="false">A lebegő Eqho mikrofont csak nyitott billentyűzetnél mutatja, és a 100%-ban offline felismert beszédedet az éppen használt szövegmezőbe írja. Ha bekapcsolod, gombot is mutat a WhatsApp-hangüzenetek mellett. Figyeli, hogy nyitva van-e billentyűzet vagy a WhatsApp, és melyik mező aktív, és elolvassa az adott mező szövegét, hogy a helyére tegye a szavaidat, mindezt csak a memóriában. A WhatsAppban csak a hangüzeneteket, azok hosszát és idejét keresi, az üzeneteidet soha nem nézi. A jelszó- és PIN-mezőket kihagyja. Az olvasott szöveget soha nem tárolja és nem küldi el.</string>
+    <string name="ime_subtype_keyboard">Hang és gépelés</string>
+</resources>

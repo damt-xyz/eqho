@@ -73,6 +73,7 @@ object KeyboardLayouts {
     const val KEY_ID_BACKSPACE = "backspace"
     const val KEY_ID_SPACE = "space"
     const val KEY_ID_ENTER = "enter"
+    const val KEY_ID_HALF_SPACE = "letter_half_space"
     const val KEY_ID_EMOJI = "emoji_slot"
     const val KEY_ID_GLOBE = "globe"
     const val KEY_ID_LAYER_LETTERS = "layer_letters"
@@ -255,6 +256,9 @@ object KeyboardLayouts {
     fun applyShiftToLabel(label: String): String =
         label.map { ch -> if (ch != 'π' && ch.isLetter()) ch.uppercaseChar() else ch }
             .joinToString(separator = "")
+
+    /** What to draw for [text]: a sign that sits on a letter gets a dotted circle to sit on. */
+    fun visible(text: String): String = if (text.isNotEmpty() && isMark(text.first())) "◌$text" else text
 
     fun shiftedLabel(key: KeyDef): String = key.shifted ?: applyShiftToLabel(key.label)
 

@@ -832,7 +832,7 @@ private fun LanguageSearchField(query: String, onQueryChange: (String) -> Unit) 
                 value = query,
                 onValueChange = onQueryChange,
                 singleLine = true,
-                textStyle = EqhoTextStyles.Base.copy(color = c.text, fontSize = 16.sp),
+                textStyle = EqhoTextStyles.Spoken.copy(color = c.text, fontSize = 16.sp),
                 cursorBrush = SolidColor(c.blue),
                 modifier = Modifier
                     .fillMaxWidth()

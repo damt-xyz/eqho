@@ -1,0 +1,2624 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: hu\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Az Eqho leiratot készít"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "Szöveg elrejtése"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "Szöveg megjelenítése"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Leirat készítése az Eqhóval"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "Bezárás"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "Hallgatás"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "Másolva"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "Másolás"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Az Eqho nem tudja megnyitni ezt a fájlt. Próbáld a Fájl kiválasztása gombbal."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "Hangfelvétel"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "Előbb tölts le egy beszédmodellt a Nyelv lapon."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "A leirat készítése megszakítva."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "Hangfájl beolvasása…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Úgy tűnik, a hangfájl üres."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Beszédmodell betöltése…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Nem sikerült betölteni a beszédmodellt a telefonról."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Felismert nyelv: {0} · leirat készül ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Hangfájl leirata készül ({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "Nyelvfelismerés és leirat készítése…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "Hangfájl leirata készül…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "Az offline leirat nem sikerült."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "Nincs beszéd ebben: {0}."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "Kész · mentve az Előzményekbe"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "Nem sikerült leiratot készíteni ebből a hangfájlból."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "{0} / {1} perc felhasználva"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "Elérted a heti korlátot"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "{0} ingyenes perc / 7 nap"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "Még {0} perc"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "Az első használatkor indul"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "Most újul meg"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "Megújul {0} n {1} ó múlva"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "Megújul {0} n múlva"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "Megújul {0} ó {1} p múlva"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "Megújul {0} ó múlva"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "Megújul {0} p múlva"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "Nem sikerült betölteni az offline beszédmotort"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "A leirat nem sikerült"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Ellenőrizd a mikrofont és a modellt"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "Nem sikerült elindítani a hangfelvételt"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "Saját szavak"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "Előnézet · {0} bejegyzés"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "Szó vagy kifejezés"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "Rövidítés (nem kötelező)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "Hozzáadás"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "Importálás"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "Összes törlése"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "A saját szavak minden gépelési nyelvre érvényesek."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "Válassz egy szövegfájlt vagy Gboard ZIP-et, legfeljebb 512 KiB."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "Szótárak forrásai"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "Törlés megerősítése"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "Mégse"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "Nem sikerült beolvasni ezt a szótárat."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "Importálás megerősítése"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "Túllépted a 3000 bejegyzéses korlátot."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "Eltávolítás"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "Diktálás elvetése"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "Diktálás befejezése"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "Leirat készül…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "Modell betöltése…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "Mikrofonengedély szükséges"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Eqho megnyitása"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "Beszédmodell szükséges"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "Elérted a heti ingyenes korlátot"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "Feloldás"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "Elvetés"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "Mentve és másolva. Illeszd be a szöveget."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "Billentyűzet eszközei"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Diktálás az Eqhóval"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift bekapcsolva"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Csupa nagybetű"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "Törlés visszafelé"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "Emodzsi"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "Következő nyelv. Tartsd nyomva a billentyűzetváltáshoz."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "Szóköz. Tartsd nyomva a billentyűzetváltáshoz."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "Számok és jelek"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "További jelek"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "Betűk"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "Kukac. Tartsd nyomva az emodzsikhoz."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "Vessző. Tartsd nyomva az emodzsikhoz."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "Billentyűzetváltás"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "Emodzsik megnyitása"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "{0} beszúrása"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "Változatok megjelenítése"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Enter"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "Indítás"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "Keresés"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "Küldés"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "Tovább"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "Kész"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "Előző"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "Gépelési nyelvek"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "Szövegjavítás"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Android-nyelvek"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "Egy sem érhető el"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "Támogatott Android-kiosztások használata"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "Legyen az első"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "Javaslatok"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "Automatikus javítás"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Android közös szavai"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "Legutóbbi emodzsik megjegyzése"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "Saját szavak és importálás"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "Nyelvek"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "Beállítások"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "Legutóbbiak"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "Arcok"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "Emberek"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "Természet"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "Étel"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "Helyek"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "Tevékenységek"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "Tárgyak"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "Szimbólumok"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "Zászlók"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "Keresett betű törlése"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "Legutóbbi emodzsik"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "Alapértelmezett"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "Világos"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "Középvilágos"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "Közepes"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "Középsötét"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "Sötét"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "Bőrszín: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "Ezen az eszközön nem érhető el"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "Nincsenek közös szavak"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "Vannak közös szavak"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Eqho lebegő diktálás"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "Lebegő Eqho gomb offline diktáláshoz"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "Koppints a lebegő gombra bármelyik appban a diktáláshoz"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "Elrejtés"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "Diktálás"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "Modell letöltése"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "Mikrofon engedélyezése"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "60 perces korlát · Feloldás"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "Újra"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "Lebegő ablak"
+
+#: Script.kt
+msgid "Latin"
+msgstr "Latin"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Cirill"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Egyszerűsített"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Hagyományos"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "Leirat készítése"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "Előbb fejezd be a beállítást"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "Elfogytak az ingyenes percek"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "Leirat: {0} / {1}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "Leirat készül"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "Leirat"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "Az Eqhónak beszédmodell kell a hangüzenetek leírásához."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Oldd fel az Eqhót egyszer, vagy várj, amíg újra lesznek ingyenes perceid."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "Lehetőségek"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "Vissza a hangüzenetekhez"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "Melyik hangüzenet?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "Legújabbak a WhatsAppból"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Az Eqho nem talált hangüzenetet."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "Megosztás"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "WhatsApp-hangüzenet"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "Ma"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "Tegnap"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "Válaszd a WhatsApp Voice Notes mappát."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "Gomb a WhatsAppban"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "A csevegésben minden hangüzenet mellett megjelenik"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "Engedélyezd más appok fölött"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "Kapcsold be az Automatikus beszúrást, hogy lásd"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "Ezen a telefonon nincs mappaválasztó."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "Olvasd el a WhatsApp-hangüzeneteket"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Az Android most megmutatja a WhatsApp hangüzeneteinek mappáját."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "Koppints a Mappa használata, majd az Engedélyezés gombra."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Az Eqho csak akkor ír le egy hangüzenetet, ha rákoppintasz."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "Soha nem olvassa az üzeneteidet, és semmi sem hagyja el a telefonodat."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "Mappa kiválasztása"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "Most nem"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} mp"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Visszaállítás"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Eqho Automatikus beszúrás bekapcsolása"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Az Eqho az Android nem kötelező Kisegítő szolgáltatását három funkcióhoz használja:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. A lebegő Eqho gombot csak nyitott billentyűzetnél mutatja, és elrejti, amikor nem gépelsz."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. A 100%-ban offline felismert beszédedet közvetlenül az aktív szövegmezőbe írja (ha egy app ezt nem engedi, a vágólapra másolja)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. Gombot mutat a WhatsApp-hangüzenetek mellett, ha ezt bekapcsolod a Hang lapon."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "Adatvédelem: Az Eqho kihagyja a jelszó- és PIN-mezőket. Hogy a gomb jókor jelenjen meg, figyeli, hogy nyitva van-e billentyűzet vagy a WhatsApp, és melyik mező aktív. A WhatsAppban csak a hangüzeneteket, azok hosszát és idejét keresi, az üzeneteidet soha nem nézi. A szavaid beillesztéséhez elolvassa az adott mező szövegét, mindezt csak a memóriában. Az olvasott szöveget soha nem tárolja és nem küldi el sehova."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "Következő lépés: Koppints a Letöltött alkalmazások → Eqho elemre, és kapcsold be az Eqho használatát (a gyorsparancs kikapcsolva maradhat)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "Beállítások megnyitása"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "Nyelv"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "Hang"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "Előzmények"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "A számaid"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "{0} GB RAM kell hozzá"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "Túl lassú ezen a telefonon"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "Használatban · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "Letöltve · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "Letöltés…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "Letöltés: {0}%"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "Letöltés · {0} MB"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "Automatikus felismerés"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "{0} rögzítésének feloldása"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "{0} rögzítése felülre"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "{0} GB RAM kell hozzá"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "Letöltések kezelése…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "A beállítás után érhető el."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "Beszélj vagy gépelj"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "Itt kipróbálhatod a diktálást"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "Törlés"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "Letöltés, {0}%"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "Válassz modellt"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "Nyelv vagy modell módosítása"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "Angol, Könnyű"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "Angol, Kiváló minőség"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "Sok nyelv, Könnyű"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "Európai nyelvek, Kiváló minőség"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "Kiváló minőség"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "Könnyű"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "Bármikor"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "Ezen a héten"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "Ebben a hónapban"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "Dátumok kiválasztása"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "Összes"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "Automatikusan beszúrt"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "Csak másolt"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "Diktálás"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "Hangfájlok"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "Bármennyi"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "10 mp alatt"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "10 mp és 1 perc között"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "1 perc felett"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "Legújabb"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "Legrégebbi"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "Leghosszabb"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "Hangfájl"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "Összesen"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "Még nincs diktálás."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "Nincs ilyen leirat."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "Nincs találat."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "Szűrők törlése"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "Csak ezen a telefonon tárolva"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "Nemrég törölt ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "Vissza"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "Kuka ürítése"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "{0} nap után automatikusan ürül"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "Automatikus ürítés kikapcsolva"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "A kuka üres."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "Kiüríted a kukát?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "Véglegesen törölsz {0} elemet?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "Végleges törlés"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "Keresés a diktálásaid között"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "Keresés törlése"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "Szűrők"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "Dátum"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "Forrás"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "Minden nyelv"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "Hossz"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "Rendezés"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "{0} találat megjelenítése"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "Kevesebb"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "Több"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "Törlés"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "Visszaállítás"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} nyelv"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "Csak angol"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "Többnyelvű"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "Gyors · Mindennapokra kiváló pontosság"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "Offline beszédmodell"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "Csak angol nyelvű modell aktív"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "Ez a minőség csak angolul ír. Ehhez: {1}, válts erre: {0}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "Ez a minőség csak angolul ír."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "Régi modell aktív"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "Ezt a minőséget a pontossági tesztek után kivezettük. Válts erre a tiszta eredményért: {0}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "Ezt a minőséget a pontossági tesztek után kivezettük."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "Minőség kiválasztása: {0}"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "Válaszd az ajánlott minőséget a Nyelv lapon a tisztább diktáláshoz ({0})."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "Ez a modell nem támogatja a nyelvet"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "Ez a minőség csak a támogatott nyelveit írja. Ehhez: {1}, válts erre: {0}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "Ez a minőség csak a támogatott nyelveit írja."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "{0}: tisztább eredmény ezen a nyelven: {1}."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "Diktálás nyelve"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "Minőség"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "Letöltve"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "Régi letöltés"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "{0} eltávolítása?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "Ezzel {0} MB szabadul fel."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "Közös offline letöltés"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} MB · {0} nyelv használja"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "Egy nyelv eltávolításakor a fájl megmarad, amíg az utolsó nyelvet is el nem távolítod."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "Más nyelvek még használják ezt a letöltést."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "Diktálás nyelve, {0}. Koppints a módosításhoz."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "Részletek: {0}"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "{0} eltávolítása"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "További {0} nyelv is használja"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. Koppints az összes nyelvért, amely ezt a letöltést használja."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "Nyelvek keresése"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, {1} GB RAM kell hozzá"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, jelenlegi nyelv"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "Írás"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Nagyobb fájl"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "A legpontosabb"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "Kisebb fájl"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Gyors és kicsi"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, használatban"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, letöltés, {1} százalék"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, letöltve"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, kiválasztva, nincs letöltve, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, nincs letöltve, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, túl lassú ezen a telefonon"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, nincs elég tárhely"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, a letöltés leállt"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "{0} letöltése"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "Letöltés"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "Használatban"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} GB RAM"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0}: előbb le kell tölteni"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "Koppints a kártyán a letöltés gombra."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "Vagy koppints lent a Letöltés gombra."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "{0} letöltése"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0} MB / {1} MB"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "Akkor is folytatódik, ha kilépsz az appból."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0}: több tárhely kell"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "{0} MB szabad tárhely kell hozzá."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "Ezen a telefonon {0} MB szabad."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "Tárhely felszabadítása"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0}: több RAM kell"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "Olyan telefon kell hozzá, amelyben {0} GB RAM van."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "Ebben a telefonban {0} GB RAM van."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0}: használatra kész"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "Offline is működik."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0}: lassú ezen a telefonon"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "Ez a telefon túl lassú hozzá."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0}: jól működik itt."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: a letöltés leállt"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "Ellenőrizd a kapcsolatot."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "Próbáld újra"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "Utolsó diktálás · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "További részletek"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "{0}. lépés / {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "Kihagyás"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "Beszédmodell letöltése…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "Beszédmodell letöltése · {0}%"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "Kezdés"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "Nem, köszönöm"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "Névtelen megosztás"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Eqho használata"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "Tovább"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "Beszélj bárhol."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100% offline."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "Koppints az Eqho gombra"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "a billentyűzet felett, és beszélj."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Vagy használd az Eqho billentyűzetet"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "Olyan billentyűzet, amilyet ismersz,"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "beépített beszédgombbal."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "Olvasd el a hangüzeneteket"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "Ossz meg egyet a csevegésből,"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "és az Eqho leírja."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Az Eqho billentyűzet van használatban"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "Hozzáadva"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "Billentyűzet hozzáadása"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "Nem kötelező"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0}: bekapcsolva"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "Be"
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "Engedélyezz három dolgot"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "Elég egyszer,"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "és később is módosíthatod."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "Kötelező"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "Mikrofon"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "Hallja a hangodat, amikor beszélsz."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "Engedélyezés"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "Lebegő gomb"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "Bármelyik app fölött megjelenik a beszédgomb."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "Automatikus beszúrás"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "Egyenesen a szövegmezőbe írja a szavaidat."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "Bekapcsolás"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "Válassz modellt"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Egyszer kell letölteni, Wi-Fi-n."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "Utána a diktálás offline is működik."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "Másik diktálási nyelv választása."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0}: legalább {1} GB RAM kell hozzá."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "{0} letöltésének megszakítása"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "Többi minőség elrejtése"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "Másik minőség választása"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "Ajánlott"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "Telepítve"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "Használat"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "Kiválasztás"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "Letöltés indítása…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1} MB"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "Próbáld ki"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "Három gyors lépés."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "Koppints a lenti mezőre"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Koppints a lebegő Eqho gombra"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "Mondj egy mondatot, majd koppints a pipára"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "A lebegő gombhoz előbb engedélyek kellenek."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "A beszédmodell letöltése folyik. Próbáld ki, amint kész."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "Előbb töltsd le a választott minőséget."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Jegyzettömb"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "Koppints a diktálás kipróbálásához…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "Beállítás"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Segíts jobbá tenni az Eqhót"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "Nem kötelező, névtelen, és"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "ki van kapcsolva, amíg igent nem mondasz."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "Amit megosztasz"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "Appverzió, telefonkategória, használt modellek és nyelvek, hosszok és feloldási események."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "Amit soha nem gyűjtünk"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "Hang, szöveg, jelszavak vagy appok."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "Nézd meg pontosan, mit küldünk"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} ellenőrzött nyelv · {1} MB"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} ellenőrzött nyelv"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "Keresés…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "Megjelenés"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "Billentyűzet"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "Adatok és adatvédelem"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "Adatvédelem"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "Névjegy"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "Nyelv, téma, lebegő gomb"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "Mikrofongomb, szünetek, töltelékszavak, sebesség"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "Automatikus beszúrás, Eqho billentyűzet"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "Törölt elemek, modellek"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "Törölt elemek, modellek, névtelen statisztika"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "Beállítási útmutató, verzió"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "Beállítási útmutató, licenc, verzió"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "Mint a telefoné"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "Megjelenés"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "App nyelve"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "Menükhöz és gombokhoz"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "Téma"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "Rendszer"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "Rezgés érintéskor"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "Enyhén rezeg, amikor koppintasz"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "A rezgés ki van kapcsolva az Androidban."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Android-beállítások megnyitása"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "Lebegő gomb megjelenítése"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "Más appok fölött jelenik meg"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "Csak gépelés közben"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "Eltűnik, ha a billentyűzet bezárul"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "Egyenesen a szövegmezőbe ír"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "Az Automatikus beszúrás beállításai"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Eqho billentyűzet"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Engedélyezve az Androidban"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Még nincs engedélyezve az Androidban"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "Visszaváltás diktálás után"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "Vissza a megszokott billentyűzetedhez"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "Beviteli beállítások"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "Billentyűzetek kiválasztása és kezelése"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Az Android beállításait nyitja meg"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "Hogyan figyel"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "Mikrofongomb"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "Koppints az indításhoz és leállításhoz, vagy tartsd nyomva beszéd közben"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "Koppintás"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "Nyomva tartás"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "Élő szöveg"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "A szavak beszéd közben jelennek meg"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "Leállás, ha szünetet tartok"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "Rövid csend után befejezi a diktálást"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "Szünet hossza"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "Mennyi csend számít szünetnek"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "Rövid"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "Hosszú"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "Mikrofon érzékenysége"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "Alacsony"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "Magas"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "Szövegtisztítás"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "Töltelékszavak eltávolítása"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "Kihagyja az „ööö” hangokat és az ismételt szavakat"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "Hangparancsok"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "Mondd angolul: „new paragraph” vagy „period”"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "Speciális"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "Memória felszabadítása tétlenségkor"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "GPU-gyorsítás"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, kísérleti"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} perc"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "{0} perc tétlenség után"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "Utolsó diktálás megjelenítése"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "A Diktálás képernyőn, Másolás gombbal"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "Törölt diktálások"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "Modellek"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "Offline modellek"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "{0} felhasználva"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "Kezelés"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "Névtelen statisztika"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "Névtelen statisztika megosztása"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "Soha nem hang vagy szöveg. Hogy mit küldünk, az adatvédelmi irányelvekben olvashatod."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "Soha"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} nap"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "Megmaradnak, amíg nem törlöd őket"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "{0} napig marad meg, utána törlődik"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "Eqho névtelen azonosító"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "A névtelen azonosítód"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "Névtelen azonosító másolása"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "Törlés kérése"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "Nem található e-mail-app. Azonosító másolva."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "Nem található e-mail-app."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "Véletlen szám, nincs hozzád kötve. Ezzel tudjuk törölni az adataidat, ha kéred. A megosztás kikapcsolása törli."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "Súgó"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "Beállítási útmutató"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "Az első beállítás újbóli futtatása"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "Hangteszt"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "Egyszeri vásárlás · korlátlan diktálás"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "Vásárlás visszaállítása"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "Már megvetted? Itt visszakapod"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "Verzió"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "Diagnosztika feloldva · koppints a megnyitáshoz"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "Még {0} koppintás a Diagnosztikához"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "Nyílt forráskódú (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "Ingyenes és korlátlan · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "Adatvédelmi irányelvek"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "A böngészőben nyílik meg"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "Nyílt forráskódú licencek"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "Készítette: damt.xyz"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "Felhasználtad a(z) {0} ingyenes percedet.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "{0} / {1} perc felhasználva ezen a héten"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "Ingyenes verzió"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "Nem sikerült megosztani a szöveget. Próbáld a Másolás gombbal."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "Könnyű (angol)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "Kiváló minőség (angol)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "Kiváló minőség ({0} nyelv)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "Könnyű (többnyelvű)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "Előbb tölts le egy beszédmodellt."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "Leirat mentve (.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "Nem sikerült exportálni a leiratot."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "Csak angol nyelvű modell aktív. Az automatikus felismeréshez válts többnyelvű modellre."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "Csak angol nyelvű modell aktív. Ehhez a nyelvhez válts többnyelvű modellre."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "Hangfájlok leírása"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "Hangüzenetek és felvételek, offline."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "Minőség kiválasztása"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "Fájl kiválasztása"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "Vagy tarts nyomva egy hangüzenetet egy másik appban, koppints a Megosztásra, és válaszd az Eqhót."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "Leírt fájlok"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "Még nincsenek leírt fájlok"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "Nincs ilyen fájl"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "Itt jelenik meg a szövegük."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "Próbálj másik keresést."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "Exportálás"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "Hamarosan megújulnak."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "{0} nap múlva megújulnak."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "Felhasználtad az e heti {0} ingyenes percedet.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Google Play megnyitása…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "Nincs többé heti korlát"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "Diktálj, és írass le hangüzeneteket, amennyit csak szeretnél."
+
+#: UpgradeUnlockDialog.kt
+msgid "This was a one-time payment.\nYou will not be charged again."
+msgstr "Ez egyszeri fizetés volt.\nTöbbször nem terhelünk meg."
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Használd az Eqhót, amennyit csak szeretnéd."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "Nincs heti korlát a diktálásra és a hangüzenetekre"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "Egyszer fizetsz, nincs előfizetés, nincs reklám"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "Vásárlás függőben…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Egyszeri vásárlás a Google Playen"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "Bevezető ár, korlátozott ideig"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "Eredetileg {0}. Bevezető ár, korlátozott ideig."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} ó"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} ó {1} p"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "szó"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "Megtakarítás"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "Szavak"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "Beszéd"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "megtakarítva"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "beszéd"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "{0} és {1} között"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "ma"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "7 nap alatt"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "30 nap alatt"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "13 hét alatt"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "12 hónap alatt"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "Számaid megjelenítése"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "Megtakarítás 7 nap alatt"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "szó 7 nap alatt"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "Elmúlt 7 nap"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "Megtakarított idő: {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} megtakarítva"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "{1} szó 7 nap alatt"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "Beszéddel"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "Ugyanez gépelve"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "Hét"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "Hónap"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "Negyedév"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "Év"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "Nagy szám"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "Heti diagram"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "Beszéd vagy gépelés"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "Kék kártya"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "Egy sor"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "Miért takarítasz meg időt"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "Percenként {0} begépelt szóval számolva, ez az átlag telefonon."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "Elolvasott hangüzenetek"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "{0} előtt csak a teljes összeg lett megőrizve."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "Időszak módosítása"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "Kártya a Diktálás képernyőn"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "Válaszd ki, hogyan jelenjenek meg ott a számaid."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "Tíz percet kések, kezdjetek nélkülem."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "Áttehetjük a hívást ma háromra?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "A kulcsok a kék virágcserép alatt vannak."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "Koppints az Eqho gombra a billentyűzet felett."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "Beszélj, és a szavaid közben megjelennek."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "Koppints a pipára."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "A szöveg bekerül a mezőbe."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "Koppints a beszédgombra a felső sorban."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "Beszélj, és a szavaid közben megjelennek."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "Koppints a kék gombra, és kész is vagy."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "Tarts nyomva egy hangüzenetet a csevegőappban."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "Koppints a Megosztásra, és válaszd az Eqhót."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "Olvasd el, ne hallgasd meg."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "A telefonodon lévő felvételekkel is működik."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "Beszéd"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "Pipa"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "Animáció: megnyílik a billentyűzet, az Eqho gombra koppintasz, beszélsz, majd a pipával beszúrod a szöveget."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "Animáció: az Eqho billentyűzeten a beszédgombra koppintasz, beszélsz, majd újra koppintasz a szöveg beszúrásához."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "Hol vannak a kulcsok?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "Animáció: egy csevegésben nyomva tartasz egy hangüzenetet, megosztod az Eqhóval, és szövegként olvasod."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "Olvasás"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "Megosztás"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "Témaváltás"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "Beállítás befejezése >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "A letöltés leállt"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "Az offline modell letöltése nem fejeződött be. Az eddigi rész megmaradt."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Eqho állapota: kész"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Eqho állapota: hallgat"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Eqho állapota: dolgozik"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Eqho állapota: beállítás szükséges, {0} / {1} lépés kész"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Eqho állapota: hiba, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "Kész"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "Dolgozik · {0}%"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "Dolgozik"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "Beállítás szükséges · {0} / {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "A diktálás offline működik ezen a telefonon."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Az Eqho szöveggé alakítja a beszédedet."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "Letöltés vagy leirat készítése folyik."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "A mikrofon és az offline modell kell a kezdéshez."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "Beállítás befejezése"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} / {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "Beállítási emlékeztető bezárása"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "Engedélyezve"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "Hogy hallja, amit diktálsz"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "Diktálás bármelyik appban"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "Offline modell"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "Ehhez a nyelvhez {0} GB RAM kell."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "Válassz támogatott nyelvet."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{0}% / {1} MB"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} MB · a telefonodon marad"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "Nyelv kiválasztása"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "Másik modell választása"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Vásárlásaid ellenőrzése…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Csatlakozás a Google Playhez…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Csak akkor veheted meg, ha az Eqhót a Google Playről telepítetted."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "A Google Play nem érhető el. Ellenőrizd az internetkapcsolatot, és próbáld újra."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "A Google Playnek még meg kell erősítenie a vásárlást."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Ezen a Google-fiókon nincs korábbi vásárlás."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Már megvan az Eqho Unlimited. Egy pillanat…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "A vásárlás nem sikerült. Próbáld újra."
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Eqho billentyűzet"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Eqho diktálás"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "A lebegő Eqho mikrofont csak nyitott billentyűzetnél mutatja, és a 100%-ban offline felismert beszédedet az éppen használt szövegmezőbe írja. Ha bekapcsolod, gombot is mutat a WhatsApp-hangüzenetek mellett. Figyeli, hogy nyitva van-e billentyűzet vagy a WhatsApp, és melyik mező aktív, és elolvassa az adott mező szövegét, hogy a helyére tegye a szavaidat, mindezt csak a memóriában. A WhatsAppban csak a hangüzeneteket, azok hosszát és idejét keresi, az üzeneteidet soha nem nézi. A jelszó- és PIN-mezőket kihagyja. Az olvasott szöveget soha nem tárolja és nem küldi el."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "Hang és gépelés"

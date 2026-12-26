@@ -61,6 +61,9 @@ import xyz.damt.eqho.R
 import xyz.damt.eqho.i18n.AppLanguage
 import xyz.damt.eqho.i18n.tr
 import kotlin.math.roundToInt
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.unit.LayoutDirection
 
 val EqhoFontFamily = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
@@ -77,6 +80,9 @@ object EqhoTextStyles {
     val Base = TextStyle(fontFamily = EqhoFontFamily)
     val Paragraph = Base.copy(lineBreak = LineBreak.Paragraph)
     val Heading = Base.copy(lineBreak = LineBreak.Heading)
+
+    /** What the user said or typed. It runs in the direction of its own language, not of the app's. */
+    val Spoken = Base.copy(textDirection = TextDirection.Content)
     val Tabular = Base.copy(fontFeatureSettings = "tnum")
     val TabularParagraph = Paragraph.copy(fontFeatureSettings = "tnum")
 }
@@ -211,7 +217,10 @@ fun EqhoTheme(
         )
     }
 
-    CompositionLocalProvider(LocalEqhoColors provides eqhoColors) {
+    // The direction belongs to the language of the texts, not to the phone: Persian texts on an
+    // English phone run from right to left, English texts on an Arabic phone do not.
+    val direction = if (AppLanguage.rightToLeft) LayoutDirection.Rtl else LayoutDirection.Ltr
+    CompositionLocalProvider(LocalEqhoColors provides eqhoColors, LocalLayoutDirection provides direction) {
         MaterialTheme(
             colorScheme = materialScheme,
             typography = EqhoTypography,

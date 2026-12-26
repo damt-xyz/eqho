@@ -1,0 +1,2642 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ur\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho متن بنا رہا ہے"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "متن چھپائیں"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "متن دکھائیں"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Eqho سے متن بنائیں"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "بند کریں"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "سن رہا ہے"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "کاپی ہو گیا"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "کاپی کریں"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho یہ فائل نہیں کھول سکتا۔ فائل منتخب کریں والے بٹن سے کوشش کریں۔"
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "آواز کی ریکارڈنگ"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "پہلے زبان کے ٹیب میں آواز کا ماڈل ڈاؤن لوڈ کریں۔"
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "متن بنانا منسوخ کر دیا گیا۔"
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "آڈیو فائل پڑھی جا رہی ہے…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "لگتا ہے آڈیو فائل خالی ہے۔"
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "آواز کا ماڈل لوڈ ہو رہا ہے…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "فون پر موجود آواز کا ماڈل لوڈ نہیں ہو سکا۔"
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "زبان ملی: {0} · متن بن رہا ہے ({1} از {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "آڈیو سے متن بن رہا ہے ({0} از {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "زبان پہچانی جا رہی ہے اور متن بن رہا ہے…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "آڈیو سے متن بن رہا ہے…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "آف لائن متن نہیں بن سکا۔"
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "{0} میں کوئی گفتگو نہیں ملی۔"
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "مکمل · ہسٹری میں محفوظ ہو گیا"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "اس آڈیو فائل سے متن نہیں بن سکا۔"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "{1} میں سے {0} منٹ استعمال ہوئے"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "ہفتہ وار حد پوری ہو گئی"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "7 دن میں {0} منٹ مفت"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "{0} منٹ باقی"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "پہلے استعمال سے شروع ہوتا ہے"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "ابھی تازہ ہو رہا ہے"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "{0} دن {1} گھنٹے میں تازہ ہوگا"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "{0} دن میں تازہ ہوگا"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "{0} گھنٹے {1} منٹ میں تازہ ہوگا"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "{0} گھنٹے میں تازہ ہوگا"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "{0} منٹ میں تازہ ہوگا"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "آف لائن آواز کا انجن لوڈ نہیں ہو سکا"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "متن نہیں بن سکا"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "مائیکروفون اور ماڈل چیک کریں"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "آواز کی ریکارڈنگ شروع نہیں ہو سکی"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "ذاتی الفاظ"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "پیش نظارہ · {0} اندراج"
+msgstr[1] "پیش نظارہ · {0} اندراجات"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "لفظ یا فقرہ"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "مختصر شکل (اختیاری)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "شامل کریں"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "درآمد کریں"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "سب مٹائیں"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "ذاتی الفاظ ٹائپنگ کی تمام زبانوں میں کام کرتے ہیں۔"
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "512 KiB تک کی ٹیکسٹ فائل یا Gboard ZIP منتخب کریں۔"
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "لغات کے ماخذ"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "مٹانے کی تصدیق کریں"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "منسوخ کریں"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "یہ لغت پڑھی نہیں جا سکی۔"
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "درآمد کی تصدیق کریں"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "3000 اندراجات کی حد سے زیادہ ہو گیا۔"
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "ہٹائیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "املا منسوخ کریں"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "املا ختم کریں"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "متن بن رہا ہے…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "ماڈل لوڈ ہو رہا ہے…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "مائیکروفون کی اجازت درکار ہے"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Eqho کھولیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "آواز کا ماڈل درکار ہے"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "ہفتہ وار مفت حد پوری ہو گئی"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "ان لاک کریں"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "بند کریں"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "محفوظ اور کاپی ہو گیا۔ متن پیسٹ کریں۔"
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "کی بورڈ کے ٹولز"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Eqho سے املا کریں"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift آن ہے"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "صرف بڑے حروف"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "پیچھے مٹائیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "ایموجی"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "اگلی زبان۔ کی بورڈ بدلنے کے لیے دبا کر رکھیں۔"
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "خالی جگہ۔ کی بورڈ بدلنے کے لیے دبا کر رکھیں۔"
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "ہندسے اور علامتیں"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "مزید علامتیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "حروف"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "@ کا نشان۔ ایموجی کے لیے دبا کر رکھیں۔"
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "کوما۔ ایموجی کے لیے دبا کر رکھیں۔"
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "کی بورڈ بدلیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "ایموجی کھولیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "{0} داخل کریں"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "دوسری شکلیں دکھائیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Enter"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "جائیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "تلاش"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "بھیجیں"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "اگلا"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "مکمل"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "پچھلا"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "ٹائپنگ کی زبانیں"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "متن کی اصلاح"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Android کی زبانیں"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "کوئی دستیاب نہیں"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "معاون Android لے آؤٹ استعمال کریں"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "پہلے نمبر پر لائیں"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "تجاویز"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "خودکار اصلاح"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Android کے مشترکہ الفاظ"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "حالیہ ایموجی یاد رکھیں"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "ذاتی الفاظ اور درآمد"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "زبانیں"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "ترتیبات"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "حالیہ"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "چہرے"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "لوگ"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "فطرت"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "کھانا"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "مقامات"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "سرگرمیاں"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "چیزیں"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "علامتیں"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "جھنڈے"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "تلاش کا حرف مٹائیں"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "حالیہ ایموجی"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "ڈیفالٹ"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "ہلکا"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "درمیانہ ہلکا"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "درمیانہ"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "درمیانہ گہرا"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "گہرا"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "جلد کا رنگ: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "اس آلے پر دستیاب نہیں"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "مشترکہ الفاظ نہیں ملے"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "مشترکہ الفاظ دستیاب ہیں"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Eqho تیرتی املا"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "آف لائن املا کے لیے Eqho کا تیرتا بٹن"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "املا کے لیے کسی بھی ایپ میں تیرتے بٹن کو دبائیں"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "چھپائیں"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "املا"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "ماڈل ڈاؤن لوڈ کریں"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "مائیک کی اجازت دیں"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "60 منٹ کی حد · ان لاک کریں"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "دوبارہ"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "تیرتی ونڈو"
+
+#: Script.kt
+msgid "Latin"
+msgstr "لاطینی"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "سیریلک"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "آسان"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "روایتی"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "متن بنائیں"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "پہلے سیٹ اپ مکمل کریں"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "مفت منٹ ختم ہو گئے"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "متن بن رہا ہے: {1} میں سے {0}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "متن بن رہا ہے"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "متن"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "صوتی پیغامات پڑھنے کے لیے Eqho کو آواز کا ماڈل چاہیے۔"
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Eqho کو ایک بار ان لاک کریں، یا مفت منٹ واپس آنے کا انتظار کریں۔"
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "اختیارات دیکھیں"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "صوتی پیغامات پر واپس"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "کون سا صوتی پیغام؟"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "WhatsApp سے تازہ ترین"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho کو کوئی صوتی پیغام نہیں ملا۔"
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "شیئر کریں"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "WhatsApp کا صوتی پیغام"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "آج"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "کل"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "براہ کرم WhatsApp Voice Notes فولڈر منتخب کریں۔"
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "WhatsApp میں بٹن"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "چیٹ میں ہر صوتی پیغام کے ساتھ دکھائی دیتا ہے"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "دوسری ایپس کے اوپر دکھانے کی اجازت دیں"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "اسے دیکھنے کے لیے خودکار اندراج آن کریں"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "اس فون میں فولڈر منتخب کرنے کی اسکرین نہیں ہے۔"
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "WhatsApp کے صوتی پیغامات پڑھیں"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Android اب WhatsApp کے صوتی پیغامات کا فولڈر دکھائے گا۔"
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "یہ فولڈر استعمال کریں، پھر اجازت دیں کو دبائیں۔"
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho صوتی پیغام کا متن صرف تب بناتا ہے جب آپ اسے دبائیں۔"
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "یہ آپ کے پیغامات کبھی نہیں پڑھتا، اور کچھ بھی آپ کے فون سے باہر نہیں جاتا۔"
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "فولڈر منتخب کریں"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "ابھی نہیں"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} سیکنڈ"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "ری سیٹ"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Eqho خودکار اندراج آن کریں"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho تین خصوصیات کے لیے Android کی اختیاری ایکسیسبیلٹی سروس استعمال کرتا ہے:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. Eqho کا تیرتا بٹن صرف تب دکھاتا ہے جب کی بورڈ کھلا ہو، اور جب آپ ٹائپ نہ کر رہے ہوں تو چھپا دیتا ہے۔"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. آپ کی بات، 100% آف لائن، براہ راست فعال ٹیکسٹ باکس میں لکھتا ہے (اگر کوئی ایپ اجازت نہ دے تو متن کاپی ہو جاتا ہے)۔"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. WhatsApp میں صوتی پیغامات کے ساتھ بٹن دکھاتا ہے، اگر آپ اسے آڈیو کے ٹیب میں آن کریں۔"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "رازداری: Eqho پاس ورڈ اور PIN کے خانے چھوڑ دیتا ہے۔ بٹن صحیح وقت پر دکھانے کے لیے یہ دیکھتا ہے کہ کی بورڈ یا WhatsApp کھلا ہے یا نہیں اور کون سا خانہ فعال ہے۔ WhatsApp میں یہ صرف صوتی پیغامات، ان کی لمبائی اور وقت تلاش کرتا ہے، آپ کے پیغامات کبھی نہیں دیکھتا۔ آپ کے الفاظ داخل کرنے کے لیے یہ اس خانے کا متن پڑھتا ہے، سب کچھ صرف میموری میں۔ پڑھا ہوا متن کبھی محفوظ نہیں ہوتا اور نہ کہیں بھیجا جاتا ہے۔"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "اگلا قدم: ڈاؤن لوڈ کردہ ایپس ← Eqho کو دبائیں اور Eqho کا استعمال آن کریں (شارٹ کٹ بند رہ سکتا ہے)۔"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "ترتیبات کھولیں"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "زبان"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "آڈیو"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "ہسٹری"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "آپ کے اعداد"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "{0} جی بی ریم چاہیے"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "اس فون کے لیے بہت سست"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "زیر استعمال · {0} ایم بی"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "ڈاؤن لوڈ شدہ · {0} ایم بی"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "ڈاؤن لوڈ ہو رہا ہے…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "ڈاؤن لوڈ ہو رہا ہے {0}%"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "ڈاؤن لوڈ · {0} ایم بی"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "خودکار شناخت"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "{0} کو اوپر سے ہٹائیں"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "{0} کو سب سے اوپر رکھیں"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "{0} جی بی ریم چاہیے"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "ڈاؤن لوڈز کا انتظام…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "سیٹ اپ کے بعد دستیاب ہوگا۔"
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "بولیں یا ٹائپ کریں"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "املا یہاں آزمائیں"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "مٹائیں"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "ڈاؤن لوڈ ہو رہا ہے، {0}%"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "ماڈل منتخب کریں"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "زبان یا ماڈل بدلیں"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "انگریزی، ہلکا"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "انگریزی، اعلیٰ معیار"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "بہت سی زبانیں، ہلکا"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "یورپی زبانیں، اعلیٰ معیار"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "اعلیٰ معیار"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "ہلکا"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "کسی بھی وقت"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "اس ہفتے"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "اس مہینے"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "تاریخیں منتخب کریں"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "سب"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "خودکار داخل کردہ"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "صرف کاپی کردہ"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "املا"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "آڈیو فائلیں"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "کوئی بھی"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "10 سیکنڈ سے کم"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "10 سیکنڈ سے 1 منٹ"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "1 منٹ سے زیادہ"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "تازہ ترین"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "قدیم ترین"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "طویل ترین"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "آڈیو فائل"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "کل"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "ابھی کوئی املا نہیں۔"
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "کوئی مماثل متن نہیں۔"
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "کچھ نہیں ملا۔"
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "فلٹر ہٹائیں"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "صرف اس فون پر محفوظ"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "حال ہی میں حذف شدہ ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "واپس"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "ردی کی ٹوکری خالی کریں"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "{0} دن بعد خود بخود خالی"
+msgstr[1] "{0} دن بعد خود بخود خالی"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "خودکار صفائی بند ہے"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "ردی کی ٹوکری خالی ہے۔"
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "ردی کی ٹوکری خالی کریں؟"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "{0} آئٹم ہمیشہ کے لیے حذف کریں؟"
+msgstr[1] "{0} آئٹمز ہمیشہ کے لیے حذف کریں؟"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "ہمیشہ کے لیے حذف کریں"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "اپنی املا میں تلاش کریں"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "تلاش مٹائیں"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "فلٹر"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "تاریخ"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "ماخذ"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "تمام زبانیں"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "لمبائی"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "ترتیب"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "{0} نتیجہ دکھائیں"
+msgstr[1] "{0} نتائج دکھائیں"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "کم دکھائیں"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "مزید دکھائیں"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "حذف کریں"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "بحال کریں"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} ایم بی"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} زبان"
+msgstr[1] "{0} زبانیں"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "صرف انگریزی"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "کثیر لسانی"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "تیز · روزمرہ کے لیے بہت اچھی درستگی"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "آف لائن آواز کا ماڈل"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "صرف انگریزی والا ماڈل فعال ہے"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "یہ معیار صرف انگریزی لکھتا ہے۔ {1} کے لیے {0} منتخب کریں۔"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "یہ معیار صرف انگریزی لکھتا ہے۔"
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "پرانا ماڈل فعال ہے"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "درستگی کی جانچ کے بعد یہ معیار ہٹا دیا گیا۔ بہتر نتیجے کے لیے {0} منتخب کریں۔"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "درستگی کی جانچ کے بعد یہ معیار ہٹا دیا گیا۔"
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "{0} کے لیے معیار منتخب کریں"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "{0} کی بہتر املا کے لیے زبان کے ٹیب میں تجویز کردہ معیار منتخب کریں۔"
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "یہ ماڈل اس زبان کو سپورٹ نہیں کرتا"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "یہ معیار صرف اپنی معاون زبانیں لکھتا ہے۔ {1} کے لیے {0} منتخب کریں۔"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "یہ معیار صرف اپنی معاون زبانیں لکھتا ہے۔"
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "{0} سے {1} کا نتیجہ بہتر آتا ہے۔"
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "املا کی زبان"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "معیار"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "ڈاؤن لوڈ شدہ"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "پرانا ڈاؤن لوڈ"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "{0} ہٹائیں؟"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "اس سے {0} ایم بی جگہ خالی ہوگی۔"
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "مشترکہ آف لائن ڈاؤن لوڈ"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} ایم بی · {0} زبان میں استعمال"
+msgstr[1] "{1} ایم بی · {0} زبانوں میں مشترک"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "ایک زبان ہٹانے پر فائل تب تک رہتی ہے جب تک آخری زبان نہ ہٹائی جائے۔"
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "دوسری زبانیں ابھی یہ ڈاؤن لوڈ استعمال کر رہی ہیں۔"
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "املا کی زبان، {0}۔ بدلنے کے لیے دبائیں۔"
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} ایم بی"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "{0} کی تفصیل"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "{0} ہٹائیں"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "{0} اور زبان میں بھی استعمال"
+msgstr[1] "{0} اور زبانوں میں بھی استعمال"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}۔ یہ ڈاؤن لوڈ استعمال کرنے والی تمام زبانیں دیکھنے کے لیے دبائیں۔"
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "زبانیں تلاش کریں"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}، {1} جی بی ریم چاہیے"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}، موجودہ زبان"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "رسم الخط"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "بڑی فائل"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "سب سے درست"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "چھوٹی فائل"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "تیز اور چھوٹا"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}، زیر استعمال"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}، ڈاؤن لوڈ ہو رہا ہے، {1} فیصد"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}، ڈاؤن لوڈ شدہ"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}، منتخب، ڈاؤن لوڈ نہیں ہوا، {1} ایم بی"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}، ڈاؤن لوڈ نہیں ہوا، {1} ایم بی"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}، اس فون کے لیے بہت سست"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}، جگہ کافی نہیں"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}، ڈاؤن لوڈ رک گیا"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "{0} ڈاؤن لوڈ کریں"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "ڈاؤن لوڈ کریں"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "زیر استعمال"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} جی بی ریم"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0} کو ڈاؤن لوڈ کرنا ہوگا"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "کارڈ پر ڈاؤن لوڈ کا بٹن دبائیں۔"
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "یا نیچے ڈاؤن لوڈ کریں کو دبائیں۔"
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "{0} ڈاؤن لوڈ ہو رہا ہے"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{1} ایم بی میں سے {0} ایم بی"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "ایپ چھوڑنے پر بھی جاری رہتا ہے۔"
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0} کو جگہ چاہیے"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "{0} ایم بی خالی جگہ چاہیے۔"
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "اس فون میں {0} ایم بی خالی ہے۔"
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "جگہ خالی کریں"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0} کو زیادہ ریم چاہیے"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "{0} جی بی ریم والا فون چاہیے۔"
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "اس فون میں {0} جی بی ریم ہے۔"
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0} تیار ہے"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "آف لائن کام کرتا ہے۔"
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0} اس فون پر سست ہے"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "یہ فون اس کے لیے بہت سست ہے۔"
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0} یہاں اچھا کام کرتا ہے۔"
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0} کا ڈاؤن لوڈ رک گیا"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "کنکشن چیک کریں۔"
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "دوبارہ کوشش کریں"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "آخری املا · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "مزید تفصیل"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "قدم {0} از {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "چھوڑیں"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "آواز کا ماڈل ڈاؤن لوڈ ہو رہا ہے…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "آواز کا ماڈل ڈاؤن لوڈ ہو رہا ہے · {0}%"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "شروع کریں"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "نہیں، شکریہ"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "گمنام طور پر شیئر کریں"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Eqho استعمال کرنا شروع کریں"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "جاری رکھیں"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "کہیں بھی بولیں۔"
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100% آف لائن۔"
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "کی بورڈ کے اوپر Eqho کا بٹن"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "دبائیں، پھر بولیں۔"
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "یا Eqho کی بورڈ استعمال کریں"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "ویسا ہی کی بورڈ جیسا آپ جانتے ہیں،"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "بولنے کے بٹن کے ساتھ۔"
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "صوتی پیغامات پڑھیں"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "چیٹ ایپ سے ایک پیغام شیئر کریں،"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "اور Eqho اسے لکھ دے گا۔"
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Eqho کی بورڈ زیر استعمال ہے"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "شامل ہو گیا"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "کی بورڈ شامل کریں"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "اختیاری"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0} آن ہے"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "آن"
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "تین چیزوں کی اجازت دیں"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "ایک بار اجازت دیں،"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "بعد میں بدل بھی سکتے ہیں۔"
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "ضروری"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "مائیکروفون"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "جب آپ بولتے ہیں تو آپ کی آواز سنتا ہے۔"
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "اجازت دیں"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "تیرتا بٹن"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "بولنے کا بٹن کسی بھی ایپ کے اوپر دکھاتا ہے۔"
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "خودکار اندراج"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "آپ کے الفاظ سیدھے ٹیکسٹ باکس میں لکھتا ہے۔"
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "آن کریں"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "ماڈل منتخب کریں"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "ایک بار Wi-Fi پر ڈاؤن لوڈ ہوتا ہے۔"
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "اس کے بعد املا آف لائن کام کرتی ہے۔"
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "املا کی کوئی اور زبان منتخب کریں۔"
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0} کو کم از کم {1} جی بی ریم چاہیے۔"
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "{0} کا ڈاؤن لوڈ منسوخ کریں"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "دوسرے معیار چھپائیں"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "کوئی اور معیار منتخب کریں"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "تجویز کردہ"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "انسٹال شدہ"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "استعمال کریں"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "منتخب کریں"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "ڈاؤن لوڈ شروع ہو رہا ہے…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{1} میں سے {0} ایم بی"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "آزما کر دیکھیں"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "تین آسان قدم۔"
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "نیچے والے خانے کو دبائیں"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Eqho کا تیرتا بٹن دبائیں"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "ایک جملہ بولیں، پھر ٹک کا نشان دبائیں"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "تیرتے بٹن کو پہلے اجازتیں چاہییں۔"
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "آواز کا ماڈل ڈاؤن لوڈ ہو رہا ہے۔ مکمل ہونے پر آزمائیں۔"
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "پہلے اپنا منتخب کردہ معیار ڈاؤن لوڈ کریں۔"
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "نوٹ پیڈ"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "املا آزمانے کے لیے دبائیں…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "سیٹ اپ کریں"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Eqho کو بہتر بنانے میں مدد کریں"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "اختیاری، گمنام اور"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "بند، جب تک آپ ہاں نہ کہیں۔"
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "کیا شیئر ہوتا ہے"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "ایپ کا ورژن، فون کا درجہ، استعمال شدہ ماڈل اور زبانیں، لمبائی اور ان لاک ہونا۔"
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "کیا کبھی جمع نہیں ہوتا"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "آواز، متن، پاس ورڈ یا ایپس۔"
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "دیکھیں کہ بالکل کیا بھیجا جاتا ہے"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} تصدیق شدہ زبان · {1} ایم بی"
+msgstr[1] "{0} تصدیق شدہ زبانیں · {1} ایم بی"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} تصدیق شدہ زبان"
+msgstr[1] "{0} تصدیق شدہ زبانیں"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "تلاش…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "ظاہری شکل"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "کی بورڈ"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "ڈیٹا اور رازداری"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "رازداری"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "تعارف"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "زبان، تھیم، تیرتا بٹن"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "مائیک کا بٹن، وقفے، فالتو الفاظ، رفتار"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "خودکار اندراج، Eqho کی بورڈ"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "حذف شدہ آئٹمز، ماڈل"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "حذف شدہ آئٹمز، ماڈل، گمنام اعداد و شمار"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "سیٹ اپ گائیڈ، ورژن"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "سیٹ اپ گائیڈ، لائسنس، ورژن"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "فون جیسا"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "شکل"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "ایپ کی زبان"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "مینو اور بٹنوں کے لیے"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "تھیم"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "سسٹم"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "دبانے پر تھرتھراہٹ"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "دبانے پر ہلکی سی تھرتھراہٹ"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "Android میں تھرتھراہٹ بند ہے۔"
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Android کی ترتیبات کھولیں"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "تیرتا بٹن دکھائیں"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "دوسری ایپس کے اوپر دکھائی دیتا ہے"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "صرف جب میں ٹائپ کر رہا ہوں"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "کی بورڈ بند ہونے پر چھپ جاتا ہے"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "سیدھا ٹیکسٹ باکس میں لکھتا ہے"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "خودکار اندراج کی ترتیبات کھولیں"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Eqho کی بورڈ"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Android میں فعال ہے"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Android میں ابھی فعال نہیں"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "املا کے بعد واپس جائیں"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "آپ کے معمول کے کی بورڈ پر واپسی"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "ان پٹ کی ترتیبات"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "کی بورڈ منتخب کریں اور ان کا انتظام کریں"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Android کی ترتیبات کھولتا ہے"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "یہ کیسے سنتا ہے"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "مائیک کا بٹن"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "شروع اور ختم کرنے کے لیے دبائیں، یا بولتے وقت دبا کر رکھیں"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "دبائیں"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "دبا کر رکھیں"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "براہ راست متن"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "بولتے ہی الفاظ دکھائی دیتے ہیں"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "وقفہ کرنے پر رک جائے"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "تھوڑی خاموشی کے بعد املا ختم کر دیتا ہے"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "وقفے کی لمبائی"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "کتنی خاموشی وقفہ سمجھی جائے"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "مختصر"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "طویل"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "مائیک کی حساسیت"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "کم"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "زیادہ"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "متن کی صفائی"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "فالتو الفاظ ہٹائیں"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "”امم“، ”آں“ اور دہرائے گئے الفاظ ہٹاتا ہے"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "صوتی احکامات"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "انگریزی میں ”new paragraph“ یا ”period“ کہیں"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "اضافی ترتیبات"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "استعمال نہ ہونے پر میموری خالی کریں"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "GPU سے تیز رفتاری"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan، تجرباتی"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} منٹ"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "{0} منٹ استعمال نہ ہونے پر"
+msgstr[1] "{0} منٹ استعمال نہ ہونے پر"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "آخری املا دکھائیں"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "املا کی اسکرین پر، کاپی کے بٹن کے ساتھ"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "حذف شدہ املا"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "ماڈل"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "آف لائن ماڈل"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "{0} استعمال شدہ"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "انتظام"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "گمنام اعداد و شمار"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "گمنام اعداد و شمار شیئر کریں"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "آواز یا متن کبھی نہیں۔ کیا بھیجا جاتا ہے، رازداری کی پالیسی میں دیکھیں۔"
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "کبھی نہیں"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} دن"
+msgstr[1] "{0} دن"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "جب تک آپ نہ مٹائیں، محفوظ رہتے ہیں"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "{0} دن محفوظ، پھر حذف"
+msgstr[1] "{0} دن محفوظ، پھر حذف"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "Eqho کی گمنام شناخت"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "آپ کی گمنام شناخت"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "گمنام شناخت کاپی کریں"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "حذف کرنے کی درخواست"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "ای میل ایپ نہیں ملی۔ شناخت کاپی ہو گئی۔"
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "ای میل ایپ نہیں ملی۔"
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "ایک بے ترتیب نمبر جو آپ سے منسلک نہیں۔ اس سے ہم آپ کے کہنے پر آپ کا ڈیٹا حذف کر سکتے ہیں۔ شیئرنگ بند کرنے پر یہ مٹ جاتا ہے۔"
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "مدد"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "سیٹ اپ گائیڈ"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "پہلا سیٹ اپ دوبارہ چلائیں"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "آواز کا ٹیسٹ"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "ایک بار کی خریداری · لامحدود املا"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "خریداری بحال کریں"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "پہلے ہی خرید چکے ہیں؟ یہاں واپس لیں"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "ورژن"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "تشخیص ان لاک ہو گئی · کھولنے کے لیے دبائیں"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "تشخیص کے لیے {0} بار اور دبائیں"
+msgstr[1] "تشخیص کے لیے {0} بار اور دبائیں"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "اوپن سورس (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "مفت اور لامحدود · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "رازداری کی پالیسی"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "براؤزر میں کھلتا ہے"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "اوپن سورس لائسنس"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "damt.xyz نے بنایا"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "آپ کے {0} مفت منٹ ختم ہو گئے۔\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "اس ہفتے {1} میں سے {0} منٹ استعمال ہوئے"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "مفت ورژن"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "یہ متن شیئر نہیں ہو سکا۔ کاپی کریں آزمائیں۔"
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "ہلکا (انگریزی)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "اعلیٰ معیار (انگریزی)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "اعلیٰ معیار ({0} زبان)"
+msgstr[1] "اعلیٰ معیار ({0} زبانیں)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "ہلکا (کثیر لسانی)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "پہلے آواز کا ماڈل ڈاؤن لوڈ کریں۔"
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "متن محفوظ ہو گیا (txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "متن برآمد نہیں ہو سکا۔"
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "صرف انگریزی والا ماڈل فعال ہے۔ خودکار شناخت کے لیے کثیر لسانی ماڈل منتخب کریں۔"
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "صرف انگریزی والا ماڈل فعال ہے۔ اس زبان کے لیے کثیر لسانی ماڈل منتخب کریں۔"
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "آڈیو فائلوں سے متن بنائیں"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "صوتی پیغامات اور ریکارڈنگز، آف لائن۔"
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "معیار منتخب کریں"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "فائل منتخب کریں"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "یا کسی اور ایپ میں صوتی پیغام کو دبا کر رکھیں، شیئر کریں کو دبائیں اور Eqho منتخب کریں۔"
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "متن بنی ہوئی فائلیں"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "ابھی کسی فائل کا متن نہیں بنا"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "کوئی مماثل فائل نہیں"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "ان کا متن یہاں دکھائی دے گا۔"
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "کوئی اور تلاش آزمائیں۔"
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "برآمد کریں"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "جلد تازہ ہو جائیں گے۔"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "{0} دن میں تازہ ہو جائیں گے۔"
+msgstr[1] "{0} دن میں تازہ ہو جائیں گے۔"
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "آپ کے اس ہفتے کے {0} مفت منٹ ختم ہو گئے۔\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Google Play کھل رہا ہے…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "اب کوئی ہفتہ وار حد نہیں"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "جتنا چاہیں املا کریں اور صوتی پیغامات کا متن بنائیں۔"
+
+#: UpgradeUnlockDialog.kt
+msgid "This was a one-time payment.\nYou will not be charged again."
+msgstr "یہ ایک بار کی ادائیگی تھی۔\nآپ سے دوبارہ رقم نہیں لی جائے گی۔"
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Eqho جتنا چاہیں استعمال کریں۔"
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "املا اور صوتی پیغامات کے لیے کوئی ہفتہ وار حد نہیں"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "ایک بار ادائیگی، کوئی سبسکرپشن نہیں، کوئی اشتہار نہیں"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "خریداری زیر التوا ہے…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Google Play سے ایک بار کی خریداری"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "ابتدائی قیمت، محدود وقت کے لیے"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "پہلے {0}۔ ابتدائی قیمت، محدود وقت کے لیے۔"
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} گھنٹے"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} گھنٹے {1} منٹ"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "لفظ"
+msgstr[1] "الفاظ"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "بچت"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "الفاظ"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "بولا گیا"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "بچت"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "بولا گیا"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "{0} سے {1} تک"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "آج"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "7 دن میں"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "30 دن میں"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "13 ہفتوں میں"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "12 مہینوں میں"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "اپنے اعداد دکھائیں"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "7 دن میں بچت"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "لفظ 7 دن میں"
+msgstr[1] "الفاظ 7 دن میں"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "پچھلے 7 دن"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "آپ کی بچت: {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} کی بچت"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "7 دن میں {1} لفظ"
+msgstr[1] "7 دن میں {1} الفاظ"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "بول کر"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "وہی متن ٹائپ کر کے"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "ہفتہ"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "مہینہ"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "سہ ماہی"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "سال"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "بڑا عدد"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "ہفتے کا چارٹ"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "بولنا یا ٹائپ کرنا"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "نیلا کارڈ"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "ایک سطر"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "آپ کا وقت کیوں بچتا ہے"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "فی منٹ {0} ٹائپ شدہ الفاظ کے حساب سے، جو فون پر اوسط ہے۔"
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "پڑھے گئے صوتی پیغامات"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "{0} سے پہلے صرف کل مجموعہ رکھا گیا۔"
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "مدت بدلیں"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "املا کی اسکرین پر کارڈ"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "منتخب کریں کہ وہاں آپ کے اعداد کیسے دکھائی دیں۔"
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "مجھے دس منٹ دیر ہوگی، میرے بغیر شروع کریں۔"
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "کیا ہم اپنی کال آج تین بجے کر سکتے ہیں؟"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "چابیاں نیلے گملے کے نیچے ہیں۔"
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "کی بورڈ کے اوپر Eqho کا بٹن دبائیں۔"
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "بولیں، آپ کے الفاظ ساتھ ساتھ دکھائی دیتے ہیں۔"
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "ٹک کا نشان دبائیں۔"
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "متن داخل ہو جاتا ہے۔"
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "اوپر والی قطار میں بولنے کا بٹن دبائیں۔"
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "بولیں، آپ کے الفاظ ساتھ ساتھ دکھائی دیتے ہیں۔"
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "نیلا بٹن دبائیں، بس ہو گیا۔"
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "چیٹ ایپ میں صوتی پیغام کو دبا کر رکھیں۔"
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "شیئر کریں کو دبائیں اور Eqho منتخب کریں۔"
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "سننے کے بجائے پڑھیں۔"
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "آپ کے فون کی ریکارڈنگز کے ساتھ بھی کام کرتا ہے۔"
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "بولیں"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "تصدیق"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "اینیمیشن: کی بورڈ کھلتا ہے، آپ Eqho کا بٹن دباتے ہیں، بولتے ہیں اور متن داخل کرنے کے لیے ٹک کا نشان دباتے ہیں۔"
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "اینیمیشن: Eqho کی بورڈ پر آپ بولنے کا بٹن دباتے ہیں، بولتے ہیں اور متن داخل کرنے کے لیے دوبارہ دباتے ہیں۔"
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "چابیاں کہاں ہیں؟"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "اینیمیشن: چیٹ میں آپ صوتی پیغام کو دبا کر رکھتے ہیں، Eqho کے ساتھ شیئر کرتے ہیں اور اسے متن کی صورت میں پڑھتے ہیں۔"
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "پڑھیں"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "شیئر کریں بذریعہ"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "تھیم بدلیں"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "سیٹ اپ مکمل کریں >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "ڈاؤن لوڈ رک گیا"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "آف لائن ماڈل کا ڈاؤن لوڈ مکمل نہیں ہوا۔ ڈاؤن لوڈ شدہ حصہ محفوظ ہے۔"
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Eqho کی حالت: تیار"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Eqho کی حالت: سن رہا ہے"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Eqho کی حالت: کام کر رہا ہے"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Eqho کی حالت: سیٹ اپ درکار ہے، {1} میں سے {0} قدم مکمل"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Eqho کی حالت: مسئلہ، {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "تیار"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "کام جاری ہے · {0}%"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "کام جاری ہے"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "سیٹ اپ درکار ہے · {1} میں سے {0}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "املا اس فون پر آف لائن کام کرتی ہے۔"
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho آپ کی بات کو متن میں بدل رہا ہے۔"
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "ڈاؤن لوڈ یا متن بنانا جاری ہے۔"
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "شروع کرنے کے لیے مائیکروفون اور آف لائن ماڈل چاہیے۔"
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "سیٹ اپ مکمل کریں"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{1} میں سے {0}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "سیٹ اپ کی یاد دہانی بند کریں"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "اجازت ہے"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "تاکہ آپ کی املا سن سکے"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "کسی بھی ایپ میں املا کریں"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "آف لائن ماڈل"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "اس زبان کو {0} جی بی ریم چاہیے۔"
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "معاون زبان منتخب کریں۔"
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{1} ایم بی کا {0}%"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} ایم بی · آپ کے فون پر رہتا ہے"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "زبان منتخب کریں"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "کوئی اور ماڈل منتخب کریں"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "آپ کی خریداریاں چیک ہو رہی ہیں…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Google Play سے رابطہ ہو رہا ہے…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "آپ اسے صرف تب خرید سکتے ہیں جب Eqho Google Play سے انسٹال ہو۔"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play سے رابطہ نہیں ہو رہا۔ انٹرنیٹ چیک کریں اور دوبارہ کوشش کریں۔"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play کو ابھی خریداری کی تصدیق کرنی ہے۔"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "اس Google اکاؤنٹ پر کوئی پچھلی خریداری نہیں ملی۔"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "آپ کے پاس پہلے سے Eqho Unlimited ہے۔ ایک لمحہ…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "خریداری مکمل نہیں ہوئی۔ براہ کرم دوبارہ کوشش کریں۔"
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Eqho کی بورڈ"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Eqho املا"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "Eqho کا تیرتا مائیک صرف تب دکھاتا ہے جب کی بورڈ کھلا ہو اور آپ کی بات، 100% آف لائن، اس ٹیکسٹ باکس میں لکھتا ہے جو آپ استعمال کر رہے ہیں۔ اگر آپ اسے آن کریں تو WhatsApp میں صوتی پیغامات کے ساتھ بھی بٹن دکھاتا ہے۔ یہ دیکھتا ہے کہ کی بورڈ یا WhatsApp کھلا ہے یا نہیں اور کون سا خانہ فعال ہے، اور آپ کے الفاظ صحیح جگہ رکھنے کے لیے اس خانے کا متن پڑھتا ہے، صرف میموری میں۔ WhatsApp میں یہ صرف صوتی پیغامات، ان کی لمبائی اور وقت تلاش کرتا ہے، آپ کے پیغامات کبھی نہیں دیکھتا۔ پاس ورڈ اور PIN کے خانے چھوڑ دیتا ہے۔ پڑھا ہوا متن کبھی محفوظ نہیں ہوتا اور نہ بھیجا جاتا ہے۔"
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "آواز اور ٹائپنگ"

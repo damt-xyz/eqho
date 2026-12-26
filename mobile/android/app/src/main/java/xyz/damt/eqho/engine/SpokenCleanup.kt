@@ -22,13 +22,16 @@ internal object SpokenCleanup {
         /** Words from [repeats] that may follow themselves after a comma: "hier stehe ich, ich kann". */
         val commaIsFine: Set<String> = emptySet()
     ) {
-        val filler = Regex("(,?)([ \\t]*)$WORD_START($fillers)$WORD_END(?![ \\t]*[?!])([ \\t]*)(\\.{2,}|…|[,.;:])?[ \\t]*", RegexOption.IGNORE_CASE)
-        val repeat = Regex("$WORD_START(${repeats.trim().split(' ').joinToString("|")})(?:,?[ \\t]+\\1)+$WORD_END", RegexOption.IGNORE_CASE)
+        val filler = Regex("([,،]?)([ \\t]*)$WORD_START($fillers)$WORD_END(?![ \\t]*[?!؟])([ \\t]*)(\\.{2,}|…|[,،.۔;:])?[ \\t]*", RegexOption.IGNORE_CASE)
+        /** Null in languages that are written without spaces. */
+        val repeat = repeats.takeIf { it.isNotEmpty() }?.let {
+            Regex("$WORD_START(${it.trim().split(' ').joinToString("|")})(?:,?[ \\t]+\\1)+$WORD_END", RegexOption.IGNORE_CASE)
+        }
     }
 
     // Spelled out, because \w and \b do not know letters like "ä" on every system.
-    private const val WORD_START = "(?<![\\p{L}\\p{N}'’:(\\-])"
-    private const val WORD_END = "(?![\\p{L}\\p{N}'’)\\-])"
+    private const val WORD_START = "(?<![\\p{L}\\p{M}\\p{N}\\u200C'’:(\\-])"
+    private const val WORD_END = "(?![\\p{L}\\p{M}\\p{N}\\u200C'’)\\-])"
 
     private val byLanguage: Map<String, Rules> = mapOf(
         "en" to Rules("um+|uh+|er|erm+|hm+|mmm+", "i the a an and of we they she your our their or if because i'm it's but", setOf("but")),
@@ -53,7 +56,16 @@ internal object SpokenCleanup {
         "lt" to Rules("ė+m+|ėė+|ee+|hm+|mmm+", "aš ir bet į iš su kad nes mes", setOf("aš")),
         "lv" to Rules("ē+m+|ēē+|hm+|mmm+", "es un bet uz no ar ka mēs"),
         // Not "benim": "O benim benim" is correct.
-        "tr" to Rules("ıı+m*|eee+|ee+m+|hı?m+|mmm+", "ben ama çünkü eğer", setOf("ama"))
+        "tr" to Rules("ıı+m*|eee+|ee+m+|hı?m+|mmm+", "ben ama çünkü eğer", setOf("ama")),
+        "hu" to Rules("öö+m*|őő+m*|ehm+|hm+|mmm+", "a és én mi egy de ha mert", setOf("én", "mi", "ha")),
+        "et" to Rules("ee+m*|õõ+|ää+m+|ehm+|hm+|mmm+", "ja ma et mina see aga kui me", setOf("ma", "mina", "see", "me")),
+        "sq" to Rules("ëë+m*|ëm+|ehm+|hm+|mmm+", "dhe unë në një me për por ne ai ajo", setOf("unë", "ne", "ai", "ajo")),
+        "bs" to Rules("ehm+|uhm+|ee+|hm+|mmm+", "i u na se ja za od ali smo s o ako"),
+        "az" to Rules("ıı+m*|əə+m*|ehm+|hı?m+|mmm+", "və mən ki biz amma üçün", setOf("mən", "biz")),
+        "fa" to Rules("امم+", "و من که ما"),
+        "ur" to Rules("امم+", "کو سے نے کہ"),
+        "th" to Rules("เอ่อ+", ""),
+        "lo" to Rules("ເອີ່+", "")
     )
 
     private val otherLanguages = Regex("(,?)([ \\t]*)$WORD_START($HUMMING)$WORD_END(?![ \\t]*[?!])([ \\t]*)(\\.{2,}|…|[,.;:])?[ \\t]*", RegexOption.IGNORE_CASE)
@@ -65,7 +77,8 @@ internal object SpokenCleanup {
         if (text.isBlank()) return text
         val rules = byLanguage[language.lowercase().substringBefore('-').substringBefore('_')]
         val withoutFillers = removeFillers(text, rules?.filler ?: otherLanguages, language)
-        return if (rules == null) withoutFillers else removeRepeats(withoutFillers, rules)
+        val repeat = rules?.repeat ?: return withoutFillers
+        return removeRepeats(withoutFillers, repeat, rules.commaIsFine)
     }
 
     private fun removeFillers(text: String, filler: Regex, language: String): String {
@@ -96,11 +109,11 @@ internal object SpokenCleanup {
                     if (sound.first().isUpperCase()) after = after.replaceFirstChar { it.uppercase(locale) }
                     if (before.isEmpty()) "" else match.groupValues[2]
                 }
-                mark == "." || mark == ";" || mark == ":" -> if (after.isEmpty()) mark else "$mark "
+                mark == "." || mark == "۔" || mark == ";" || mark == ":" -> if (after.isEmpty()) mark else "$mark "
                 after.isEmpty() || after.first() == '\n' -> ""
                 // "Well, um... An orangutan": the pause ends the sentence.
                 (mark.startsWith("..") || mark == "…") && after.first().isUpperCase() -> "$mark "
-                commaBefore -> ", "
+                commaBefore -> match.groupValues[1] + " "
                 else -> " "
             }
             out = before + between + after
@@ -123,7 +136,7 @@ internal object SpokenCleanup {
     private val singleLetterAtEnd = Regex("(?<!\\p{L})\\p{L}$")
     private val singleLetterAtStart = Regex("^\\p{L}(?!\\p{L})")
 
-    private fun removeRepeats(text: String, rules: Rules): String = rules.repeat.replace(text) { match ->
+    private fun removeRepeats(text: String, repeat: Regex, commaIsFine: Set<String>): String = repeat.replace(text) { match ->
         val said = match.value
         val word = match.groupValues[1]
         val small = word.lowercase()
@@ -134,7 +147,7 @@ internal object SpokenCleanup {
             small != "i" && small != "i'm" && again.any { it.isUpperCase() } -> true
             // "from A a B" is not a slip, "A a cat" is.
             word.length == 1 && small != "i" && word.first().isUpperCase() && !startsSentence -> true
-            ',' in again && small in rules.commaIsFine -> true
+            ',' in again && small in commaIsFine -> true
             small in nameWords && text.substring(match.range.last + 1).trimStart().firstOrNull()?.isUpperCase() == true -> true
             else -> false
         }
@@ -143,6 +156,6 @@ internal object SpokenCleanup {
 
     private fun isSentenceStart(before: String): Boolean {
         val last = before.trimEnd(' ', '\t').lastOrNull() ?: return true
-        return last in ".!?…\n\"“”„«»¿¡"
+        return last in ".!?…؟۔\n\"“”„«»¿¡"
     }
 }

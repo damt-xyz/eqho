@@ -2,9 +2,11 @@
 
 ## Android 0.2.2 (48)
 
-- Six new languages: Macedonian, Serbian, Slovenian, Lithuanian, Latvian and Turkish. You can dictate and transcribe voice notes in them, type them with the Eqho keyboard, and Eqho's own menus come in them too. They use one small model each, "Light", about 35 MB. That makes 27 languages.
+- Fifteen new languages: Macedonian, Serbian, Slovenian, Bosnian, Albanian, Lithuanian, Latvian, Estonian, Hungarian, Turkish, Azerbaijani, Persian, Urdu, Thai and Lao. You can dictate and transcribe voice notes in them, type them with the Eqho keyboard, and Eqho's own menus come in them too. They use one small model each, "Light", about 35 MB. That makes 36 languages.
+- In Persian and Urdu the whole app runs from right to left. Your own texts always run in the direction of their language, whatever language the app has.
+- New keyboard layouts. Thai and Lao have four rows and a second layer behind Shift, in the order of Android's own keyboard. Urdu has a second layer too. Persian has a key for the half-space next to the space bar.
 - Serbian is written in Latin letters. For Cyrillic, change the script next to the language.
-- Serbian, Lithuanian, Latvian and Turkish have their own keyboard layout. Lithuanian and Latvian letters such as "ė" or "ļ" come up when you hold a key.
+- Lithuanian and Latvian letters such as "ė" or "ļ" come up when you hold a key.
 - White buttons such as "Download" are readable on Xiaomi phones. Their dark mode painted the dark text white.
 - The two quality cards stay next to each other when Android's text size is a bit larger.
 - New unlock screen: the buy screen grows to the full screen, the dictation pill stays in sight above Google's payment window and opens into an infinity sign once you have paid. If you cancel, it leads back. With Android's "Remove animations" on, nothing moves.

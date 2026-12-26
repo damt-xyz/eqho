@@ -157,7 +157,7 @@ class TypingSession(private val context: Context, private val scope: CoroutineSc
         if (!allowed || cursor < 0 || (!prefs.getBoolean("suggest", true) && !prefs.getBoolean("auto", true))) {
             return ic.commitText(text, 1)
         }
-        if (word.isNotEmpty() && text in listOf(" ", ".", "!", "?", ",", ";", ":") &&
+        if (word.isNotEmpty() && text in listOf(" ", ".", "!", "?", ",", ";", ":", "۔", "؟", "،", "؛") &&
             prefs.getBoolean("auto", true) && word.lowercase() !in personal) {
             val fix = layout.correction(word, known, personal.keys)
             if (fix != null && replace(ic, word, fix + text)) {
@@ -167,7 +167,7 @@ class TypingSession(private val context: Context, private val scope: CoroutineSc
                 return true
             }
         }
-        val append = text.singleOrNull()?.isLetter() == true || (word.isNotEmpty() && text in listOf("'", "’"))
+        val append = layout.continuesWord(text, word.isNotEmpty())
         val track = append && word.length < 48 && (word.isNotEmpty() || cursor == 0 ||
             ic.getTextBeforeCursor(1, 0)?.lastOrNull()?.isWhitespace() == true)
         if (!ic.commitText(text, 1)) return false

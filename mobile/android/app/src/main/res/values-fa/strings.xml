@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/fa.po -->
+<resources>
+    <string name="share_target_label">تبدیل به متن</string>
+    <string name="ime_name">صفحه‌کلید Eqho</string>
+    <string name="qs_tile_label">تایپ صوتی Eqho</string>
+    <string name="accessibility_service_description" formatted="false">میکروفون شناور Eqho را فقط وقتی صفحه‌کلید باز است نشان می‌دهد و گفتار شما را، 100% آفلاین، در کادر متنی که استفاده می‌کنید می‌نویسد. اگر روشن کنید، کنار پیام‌های صوتی WhatsApp هم یک دکمه نشان می‌دهد. بررسی می‌کند که صفحه‌کلید یا WhatsApp باز است یا نه و کدام کادر فعال است و متن همان کادر را می‌خواند تا واژه‌هایتان را در جای درست بگذارد، فقط در حافظهٔ موقت. در WhatsApp فقط دنبال پیام‌های صوتی و مدت و زمان آن‌ها می‌گردد، هرگز به پیام‌های شما نگاه نمی‌کند. از کادرهای گذرواژه و PIN رد می‌شود. متنی که می‌خواند هرگز ذخیره یا فرستاده نمی‌شود.</string>
+    <string name="ime_subtype_keyboard">صدا و تایپ</string>
+</resources>
