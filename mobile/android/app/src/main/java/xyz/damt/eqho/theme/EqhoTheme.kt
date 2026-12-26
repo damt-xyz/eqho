@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -53,10 +54,12 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import xyz.damt.eqho.R
-import java.util.Locale
+import xyz.damt.eqho.i18n.AppLanguage
+import xyz.damt.eqho.i18n.tr
 import kotlin.math.roundToInt
 
 val EqhoFontFamily = FontFamily(
@@ -237,7 +240,7 @@ fun EqhoSectionCard(
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = title.uppercase(),
+                text = title.uppercase(AppLanguage.locale),
                 color = colors.textMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -377,10 +380,14 @@ fun EqhoStatusPill(
     }
 }
 
+/** As wide as the longest word needs in every segment, and at least [min]. */
+fun Modifier.segmentedWidth(min: Dp): Modifier = widthIn(min = min).width(IntrinsicSize.Max)
+
 /**
  * Compact segmented control (android redesign spec): a 40 dp frame around 34 dp pills, so the
  * gap is 3 dp on every side. The touch area stays 48 dp tall.
  * The selected segment is neutral, like the open tab in the tab bar.
+ * In a row of settings, give it [segmentedWidth], so long words in other languages fit.
  */
 @Composable
 fun EqhoSegmentedControl(
@@ -427,7 +434,8 @@ fun EqhoSegmentedControl(
                             color = if (selected) colors.text else colors.textMuted,
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 6.dp)
                         )
                     }
                 }
@@ -440,8 +448,8 @@ fun EqhoSegmentedControl(
 // EQ-R3B: settings sliders (redesign spec section 7)
 // -----------------------------------------------------------------------------------------
 
-/** One-decimal seconds label for a slider value ("0.9 s"); US decimal point, never a comma. */
-fun formatSliderSeconds(seconds: Float): String = "%.1f s".format(Locale.US, seconds)
+/** One-decimal seconds label for a slider value: "0.9 s", with a comma where the app's language writes one. */
+fun formatSliderSeconds(seconds: Float): String = tr("{0} s", "%.1f".format(AppLanguage.locale, seconds))
 
 /** Whole-percent label for a slider value ("60%"). */
 fun formatSliderPercent(percent: Int): String = "$percent%"
@@ -569,17 +577,18 @@ fun EqhoSliderRow(
                 }
             }
             if (onReset != null) {
+                val reset = tr("Reset")
                 // 48 dp to tap, but only as high as its text in the row, so nothing moves when it appears.
                 Box(modifier = Modifier.height(18.dp).wrapContentHeight(unbounded = true)) {
                     Text(
-                        text = "Reset",
+                        text = reset,
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
                             .clickable(role = Role.Button, onClick = onReset)
-                            .semantics { contentDescription = "Reset $title" }
+                            .semantics { contentDescription = "$reset, $title" }
                             .height(48.dp)
                             .wrapContentHeight(Alignment.CenterVertically)
                             .padding(horizontal = 8.dp)

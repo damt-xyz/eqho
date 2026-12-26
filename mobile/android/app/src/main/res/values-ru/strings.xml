@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/ru.po -->
+<resources>
+    <string name="share_target_label">Расшифровать</string>
+    <string name="ime_name">Клавиатура Eqho</string>
+    <string name="qs_tile_label">Диктовка Eqho</string>
+    <string name="accessibility_service_description">Показывает плавающий микрофон Eqho только при открытой клавиатуре и вводит надиктованный текст, полностью без интернета, в поле, которым вы пользуетесь. Если вы это включите, показывает и кнопку рядом с голосовыми сообщениями в WhatsApp. Проверяет, открыта ли клавиатура или WhatsApp и какое поле активно, и читает текст этого поля, чтобы вставить ваши слова, только в памяти. В WhatsApp ищет только голосовые сообщения, их длину и время, но не читает переписку. Пропускает поля паролей и PIN-кодов. Прочитанный текст никогда не сохраняется и не отправляется.</string>
+    <string name="ime_subtype_keyboard">Голос и ввод</string>
+</resources>

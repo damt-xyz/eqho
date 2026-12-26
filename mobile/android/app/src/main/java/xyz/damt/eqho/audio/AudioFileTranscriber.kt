@@ -1,5 +1,7 @@
 package xyz.damt.eqho.audio
 
+import xyz.damt.eqho.script.joinPhrases
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.net.Uri
 import kotlinx.coroutines.CancellationException
@@ -23,6 +25,7 @@ import xyz.damt.eqho.diagnostics.DiagnosticLevel
 import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
 import xyz.damt.eqho.ime.EngineRuntimeManager
@@ -67,7 +70,7 @@ class AudioFileTranscriber(
          */
         internal fun modelGateError(modelPath: String): String? =
             if (UsableModelPath.isUsable(modelPath)) null
-            else "Download a local speech model in the Models tab first."
+            else tr("Download a speech model in the Language tab first.")
 
         /**
          * Language persisted on the History and Transcribe-file entries: the
@@ -117,7 +120,7 @@ class AudioFileTranscriber(
         activeJob = null
         _state.value = AudioFileTranscriptionState(
             isTranscribing = false,
-            statusText = "Transcription canceled."
+            statusText = tr("Transcription canceled.")
         )
     }
 
@@ -168,7 +171,7 @@ class AudioFileTranscriber(
         _state.value = AudioFileTranscriptionState(
             isTranscribing = true,
             fileName = displayName,
-            statusText = "Decoding audio file…",
+            statusText = tr("Decoding audio file…"),
             progressFraction = null
         )
         activeJob = scope.launch {
@@ -183,14 +186,14 @@ class AudioFileTranscriber(
                     _state.value = AudioFileTranscriptionState(
                         isTranscribing = false,
                         fileName = decoded.fileName,
-                        errorMessage = "Audio file appears to be empty."
+                        errorMessage = tr("Audio file appears to be empty.")
                     )
                     return@launch
                 }
 
                 _state.value = _state.value.copy(
                     fileName = decoded.fileName,
-                    statusText = "Loading speech model…",
+                    statusText = tr("Loading speech model…"),
                     progressFraction = null
                 )
 
@@ -203,7 +206,7 @@ class AudioFileTranscriber(
                 )
                 if (loadOutcome.isFailure) {
                     val errMsg = loadOutcome.exceptionOrNull()?.message
-                        ?: "Could not load local speech model."
+                        ?: tr("Could not load local speech model.")
                     _state.value = AudioFileTranscriptionState(
                         isTranscribing = false,
                         fileName = decoded.fileName,
@@ -213,7 +216,11 @@ class AudioFileTranscriber(
                 }
 
                 val isEnglishOnly = EqhoVerifiedCatalog.isEnglishOnlyModelKey(resolvedKey)
-                val requestedLang = selectedLanguageCode.trim().lowercase().ifBlank { "auto" }
+                val requestedLang = TinyAsrCatalog.languageFor(
+                    modelKey = resolvedKey,
+                    requested = selectedLanguageCode.trim().lowercase().ifBlank { "auto" },
+                    dictationLanguage = settings.selectedLanguageCode
+                )
                 val autoMode = !isEnglishOnly && requestedLang == "auto"
                 var lockedLang: String? = when {
                     isEnglishOnly -> "en"
@@ -232,11 +239,11 @@ class AudioFileTranscriber(
                             val langName = languages.firstOrNull {
                                 it.code.equals(lockedLang, ignoreCase = true)
                             }?.name ?: lockedLang!!.uppercase()
-                            "Detected $langName · transcribing (${idx + 1} / $total)…"
+                            tr("Detected {0} · transcribing ({1} / {2})…", langName, idx + 1, total)
                         }
-                        total > 1 -> "Transcribing audio (${idx + 1} / $total)…"
-                        autoMode -> "Detecting language & transcribing…"
-                        else -> "Transcribing audio…"
+                        total > 1 -> tr("Transcribing audio ({0} / {1})…", idx + 1, total)
+                        autoMode -> tr("Detecting language & transcribing…")
+                        else -> tr("Transcribing audio…")
                     }
                     _state.value = _state.value.copy(
                         statusText = statusLabel,
@@ -251,7 +258,7 @@ class AudioFileTranscriber(
                         voiceCommands = false
                     )
                     val transcript = result.getOrElse { err ->
-                        throw IllegalStateException(err.message ?: "Offline transcription failed.", err)
+                        throw IllegalStateException(err.message ?: tr("Offline transcription failed."), err)
                     }
                     if (autoMode && lockedLang == null) {
                         val detected = transcript.language.trim().lowercase()
@@ -262,7 +269,7 @@ class AudioFileTranscriber(
                     val piece = transcript.text.trim()
                     if (piece.isNotEmpty()) {
                         parts += piece
-                        _state.value = _state.value.copy(partialText = parts.joinToString(" "))
+                        _state.value = _state.value.copy(partialText = joinPhrases(parts))
                     }
                 }
 
@@ -278,7 +285,7 @@ class AudioFileTranscriber(
                     autoMode = autoMode,
                     requestedLang = requestedLang
                 )
-                val mergedRaw = parts.joinToString(" ").trim()
+                val mergedRaw = joinPhrases(parts)
                 val normalized = if (mergedRaw.isNotEmpty()) {
                     EngineRuntimeManager.engine.formatTranscript(
                         rawText = mergedRaw,
@@ -296,7 +303,7 @@ class AudioFileTranscriber(
                     _state.value = AudioFileTranscriptionState(
                         isTranscribing = false,
                         fileName = decoded.fileName,
-                        errorMessage = "No speech detected in ${decoded.fileName}."
+                        errorMessage = tr("No speech detected in {0}.", decoded.fileName)
                     )
                     return@launch
                 }
@@ -343,7 +350,7 @@ class AudioFileTranscriber(
                 _state.value = AudioFileTranscriptionState(
                     isTranscribing = false,
                     fileName = decoded.fileName,
-                    statusText = "Done · saved to History",
+                    statusText = tr("Done · saved to History"),
                     progressFraction = 1f,
                     lastCompletedId = savedEntry.id
                 )
@@ -359,7 +366,7 @@ class AudioFileTranscriber(
                     isTranscribing = false,
                     fileName = displayName,
                     errorMessage = t.message?.takeIf { it.isNotBlank() }
-                        ?: "Could not transcribe this audio file."
+                        ?: tr("Could not transcribe this audio file.")
                 )
             } finally {
                 EngineRuntimeManager.endUse()

@@ -1,0 +1,2660 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: lt\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho transkribuoja"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "Slėpti tekstą"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "Rodyti tekstą"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Transkribuoti su Eqho"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "Uždaryti"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "Klausausi"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "Nukopijuota"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "Kopijuoti"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho negali atidaryti šio failo. Pabandyk per „Pasirinkti failą“."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "Garso įrašas"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "Pirma skirtuke Kalba atsisiųsk kalbos modelį."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "Transkribavimas atšauktas."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "Skaitomas garso failas…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Garso failas atrodo tuščias."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Įkeliamas kalbos modelis…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Nepavyko įkelti kalbos modelio."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Aptikta kalba: {0} · transkribuojama ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Transkribuojamas garsas ({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "Aptinkama kalba ir transkribuojama…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "Transkribuojamas garsas…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "Transkribuoti neprisijungus nepavyko."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "Faile {0} kalbos neaptikta."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "Baigta · išsaugota istorijoje"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "Šio garso failo transkribuoti nepavyko."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "Išnaudota {0} / {1} min."
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "Pasiektas savaitės limitas"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "{0} min. nemokamai / 7 d."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "Liko {0} min."
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "Prasideda pirmą kartą panaudojus"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "Atsinaujina dabar"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "Atsinaujins po {0} d. {1} val."
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "Atsinaujins po {0} d."
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "Atsinaujins po {0} val. {1} min."
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "Atsinaujins po {0} val."
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "Atsinaujins po {0} min."
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "Nepavyko įkelti kalbos atpažinimo"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "Transkribuoti nepavyko"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Patikrink mikrofoną ir modelį"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "Nepavyko pradėti garso įrašymo"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "Asmeniniai žodžiai"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "Peržiūra · {0} įrašas"
+msgstr[1] "Peržiūra · {0} įrašai"
+msgstr[2] "Peržiūra · {0} įrašų"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "Žodis ar frazė"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "Santrumpa (nebūtina)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "Pridėti"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "Importuoti"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "Išvalyti viską"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "Asmeniniai žodžiai galioja visoms rašymo kalboms."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "Pasirink tekstinį failą arba „Gboard“ ZIP iki 512 KiB."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "Žodyno šaltiniai"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "Patvirtinti išvalymą"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "Atšaukti"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "Šio žodyno nuskaityti nepavyko."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "Patvirtinti importą"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "Viršytas 3000 įrašų limitas."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "Šalinti"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "Atšaukti diktavimą"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "Baigti diktavimą"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "Transkribuojama…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "Įkeliamas modelis…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "Reikia mikrofono leidimo"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Atidaryti Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "Reikia kalbos modelio"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "Pasiektas nemokamas savaitės limitas"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "Atrakinti"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "Uždaryti"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "Išsaugota ir nukopijuota. Įklijuok, kad įterptum."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "Klaviatūros įrankiai"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Diktuoti su Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift įjungtas"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Caps Lock"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "Backspace"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "Jaustukai"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "Kita kalba. Palaikyk, kad pakeistum klaviatūrą."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "Tarpas. Palaikyk, kad pakeistum klaviatūrą."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "Skaičiai ir simboliai"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "Daugiau simbolių"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "Raidės"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "Ženklas @. Palaikyk jaustukams."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "Kablelis. Palaikyk jaustukams."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "Keisti klaviatūrą"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "Atidaryti jaustukus"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "Įterpti {0}"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "Rodyti variantus"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Enter"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "Eiti"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "Ieškoti"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "Siųsti"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "Toliau"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "Atlikta"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "Atgal"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "Rašymo kalbos"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "Teksto taisymas"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Android kalbos"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "Nėra prieinamų"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "Naudoti palaikomus Android išdėstymus"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "Perkelti į pradžią"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "Pasiūlymai"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "Automatinis taisymas"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Bendri Android žodžiai"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "Įsiminti naujausius jaustukus"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "Asmeniniai žodžiai ir importas"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "Kalbos"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "Nustatymai"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "Naujausi"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "Veidai"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "Žmonės"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "Gamta"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "Maistas"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "Vietos"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "Veikla"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "Daiktai"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "Simboliai"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "Vėliavos"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "Ištrinti paieškos raidę"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "Naujausi jaustukai"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "Numatytasis"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "Šviesi"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "Vidutiniškai šviesi"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "Vidutinė"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "Vidutiniškai tamsi"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "Tamsi"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "Odos spalva: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "Šiame įrenginyje neprieinama"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "Bendrų žodžių nerasta"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "Yra bendrų žodžių"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Eqho slankusis diktavimas"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "Slankusis Eqho mygtukas diktuoti neprisijungus"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "Bet kurioje programoje paliesk slankųjį mygtuką ir diktuok"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "Slėpti"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "Diktuoti"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "Atsisiųsti modelį"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "Leisti mikrofoną"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "60 min. limitas · Atrakinti"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "Kartoti"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "Slankusis mygtukas"
+
+#: Script.kt
+msgid "Latin"
+msgstr "Lotyniška"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Kirilica"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Supaprastinta"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Tradicinė"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "Transkribuoti"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "Pirma užbaik sąranką"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "Nemokamos minutės išnaudotos"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "Transkribuojama {0} iš {1}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "Transkribuojama"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "Transkripcija"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "Kad galėtų skaityti balso žinutes, Eqho reikia kalbos modelio."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Atrakink Eqho vieną kartą arba palauk, kol grįš nemokamos minutės."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "Žiūrėti parinktis"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "Atgal į balso žinutes"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "Kuri balso žinutė?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "Naujausios iš WhatsApp"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho nerado balso žinučių."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "Bendrinti"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "WhatsApp balso žinutė"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "Šiandien"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "Vakar"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "Pasirink aplanką WhatsApp Voice Notes."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "Mygtukas WhatsApp programoje"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "Rodomas prie kiekvienos balso žinutės pokalbyje"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "Leisti rodyti virš kitų programų"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "Kad matytum, įjunk Automatinį įterpimą"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "Šis telefonas neturi aplankų ekrano."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "Skaityk WhatsApp balso žinutes"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Dabar Android parodys WhatsApp balso žinučių aplanką."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "Paliesk Naudoti šį aplanką, tada Leisti."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho transkribuoja balso žinutę tik tada, kai ją palieti."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "Jis niekada neskaito tavo žinučių ir niekas nepalieka telefono."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "Pasirinkti aplanką"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "Ne dabar"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} s"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Atkurti"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Įjungti Eqho Automatinį įterpimą"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho naudoja neprivalomą Android pritaikymo neįgaliesiems paslaugą trims funkcijoms:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. Rodo slankųjį Eqho mygtuką tik tada, kai klaviatūra atidaryta, ir paslepia jį, kai nerašai."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. Įrašo padiktuotą tekstą, 100 % neprisijungus, tiesiai į aktyvų teksto lauką (arba jį nukopijuoja, jei programa to neleidžia)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. Rodo mygtuką prie WhatsApp balso žinučių, jei tai įjungi skirtuke Garsas."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "Privatumas: Eqho praleidžia slaptažodžių ir PIN laukus. Kad mygtuką parodytų tinkamu metu, jis tikrina, ar atidaryta klaviatūra arba WhatsApp ir kuris laukas aktyvus. WhatsApp programoje jis ieško tik balso žinučių, jų trukmės ir laiko, niekada tavo rašytinių žinučių. Kad įterptų tavo žodžius, jis perskaito to lauko tekstą, viskas vyksta tik atmintyje. Perskaitytas tekstas niekada nesaugomas ir niekur nesiunčiamas."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "Kitas žingsnis: paliesk Atsisiųstos programos → Eqho ir įjunk Naudoti Eqho (spartusis klavišas gali likti išjungtas)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "Atidaryti nustatymus"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "Kalba"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "Garsas"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "Istorija"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "Tavo skaičiai"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Reikia {0} GB RAM"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "Per lėta šiam telefonui"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "Naudojama · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "Atsisiųsta · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "Atsisiunčiama…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "Atsisiunčiama {0} %"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "Atsisiųsti · {0} MB"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "Aptikti automatiškai"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "Atsegti: {0}"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "Prisegti viršuje: {0}"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Reikia {0} GB RAM"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "Tvarkyti atsisiuntimus…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "Bus prieinama po sąrankos."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "Kalbėk arba rašyk"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "Išbandyk diktavimą čia"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "Išvalyti"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "Atsisiunčiama, {0} %"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "Pasirinkti modelį"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "Keisti kalbą ar modelį"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "Anglų, Lengva"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "Anglų, Aukšta kokybė"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "Daug kalbų, Lengva"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "Europos kalbos, Aukšta kokybė"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "Aukšta kokybė"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "Lengva"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "Bet kada"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "Šią savaitę"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "Šį mėnesį"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "Pasirinkti datas"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "Visi"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "Automatiškai įterpti"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "Tik nukopijuoti"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "Diktavimas"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "Garso failai"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "Bet kokia"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "Iki 10 s"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "Nuo 10 s iki 1 min."
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "Ilgiau nei 1 min."
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "Naujausi"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "Seniausi"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "Ilgiausi"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "Garso failas"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "Iš viso"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "Diktavimų dar nėra."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "Atitinkančių transkripcijų nėra."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "Nieko nerasta."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "Išvalyti filtrus"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "Saugoma tik šiame telefone"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "Neseniai ištrinta ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "Atgal"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "Ištuštinti šiukšlinę"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "Išvaloma po {0} dienos"
+msgstr[1] "Išvaloma po {0} dienų"
+msgstr[2] "Išvaloma po {0} dienų"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "Automatinis išvalymas išjungtas"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "Šiukšlinė tuščia."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "Ištuštinti šiukšlinę?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "Visam laikui ištrinti {0} elementą?"
+msgstr[1] "Visam laikui ištrinti {0} elementus?"
+msgstr[2] "Visam laikui ištrinti {0} elementų?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "Ištrinti visam laikui"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "Ieškoti diktavimuose"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "Išvalyti paiešką"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "Filtrai"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "Data"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "Šaltinis"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "Visos kalbos"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "Trukmė"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "Rikiuoti pagal"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "Rodyti {0} rezultatą"
+msgstr[1] "Rodyti {0} rezultatus"
+msgstr[2] "Rodyti {0} rezultatų"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "Rodyti mažiau"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "Rodyti daugiau"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "Ištrinti"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "Atkurti"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} kalba"
+msgstr[1] "{0} kalbos"
+msgstr[2] "{0} kalbų"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "Tik anglų"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "Daugiakalbis"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "Greitas · Puikus tikslumas kasdienai"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "Kalbos modelis be interneto"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "Veikia tik anglų kalbos modelis"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "Ši kokybė transkribuoja tik anglų kalbą. Pasirink „{0}“ kalbai: {1}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "Ši kokybė transkribuoja tik anglų kalbą."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "Veikia senas modelis"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "Ši kokybė po tikslumo bandymų nebenaudojama. Pasirink „{0}“, kad rezultatai būtų geresni."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "Ši kokybė po tikslumo bandymų nebenaudojama."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "Pasirink kokybę: {0}"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "Kad diktuoti būtų geriau, skirtuke Kalba pasirink rekomenduojamą kokybę. Kalba: {0}."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "Šis modelis kalbos nepalaiko"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "Ši kokybė transkribuoja tik palaikomas kalbas. Pasirink „{0}“ kalbai: {1}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "Ši kokybė transkribuoja tik palaikomas kalbas."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "„{0}“ duoda geresnius rezultatus. Kalba: {1}."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "Diktavimo kalba"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "Kokybė"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "Atsisiųsta"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "Senas atsisiuntimas"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "Pašalinti: {0}?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "Taip atlaisvinsi {0} MB."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "Bendras failas"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} MB · naudoja {0} kalba"
+msgstr[1] "{1} MB · naudoja {0} kalbos"
+msgstr[2] "{1} MB · naudoja {0} kalbų"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "Failas lieka, kol pašalinsi paskutinę kalbą."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "Šį failą dar naudoja kitos kalbos."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "Diktavimo kalba: {0}. Paliesk, kad pakeistum."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "Išsamiau: {0}"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "Šalinti: {0}"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "Dar naudoja {0} kita kalba"
+msgstr[1] "Dar naudoja {0} kitos kalbos"
+msgstr[2] "Dar naudoja {0} kitų kalbų"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. Paliesk, kad matytum visas kalbas su šiuo failu."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "Ieškoti kalbų"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, reikia {1} GB RAM"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, dabartinė kalba"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "Raštas"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Didesnis failas"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "Tiksliausia"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "Mažesnis failas"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Greita ir maža"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, naudojama"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, atsisiunčiama, {1} procentų"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, atsisiųsta"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, pasirinkta, neatsisiųsta, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, neatsisiųsta, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, per lėta šiam telefonui"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, trūksta vietos"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, atsisiuntimas sustojo"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "Atsisiųsti: {0}"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "Atsisiųsti"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "Naudojama"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} GB RAM"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0}: reikia atsisiųsti"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "Paliesk atsisiuntimo mygtuką kortelėje."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "Arba žemiau paliesk Atsisiųsti."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "Atsisiunčiama: {0}"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0} MB iš {1} MB"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "Tęsiama ir išėjus iš programos."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0}: trūksta vietos"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "Reikia {0} MB laisvos vietos."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "Šiame telefone laisva {0} MB."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "Atlaisvinti vietos"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0}: per mažai RAM"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "Reikia telefono su {0} GB RAM."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "Šis telefonas turi {0} GB RAM."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0}: paruošta"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "Veikia be interneto."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0}: lėta šiame telefone"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "Šis telefonas tam per lėtas."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0}: čia veikia gerai."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: atsisiuntimas sustojo"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "Patikrink ryšį."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "Bandyti dar kartą"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "Paskutinis diktavimas · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "Daugiau informacijos"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "{0} žingsnis iš {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "Praleisti"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "Atsisiunčiamas kalbos modelis…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "Atsisiunčiamas kalbos modelis · {0} %"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "Pradėti"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "Ne, ačiū"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "Bendrinti anonimiškai"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Pradėti naudoti Eqho"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "Tęsti"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "Kalbėk bet kur."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100 % be interneto."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "Paliesk Eqho mygtuką virš"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "klaviatūros ir kalbėk."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Arba naudok Eqho klaviatūrą"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "Klaviatūra, kokią jau pažįsti,"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "su įmontuotu kalbėjimo mygtuku."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "Skaityk balso žinutes"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "Bendrink žinutę iš pokalbio,"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "o Eqho ją užrašys."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Naudojama Eqho klaviatūra"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "Pridėta"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "Pridėti klaviatūrą"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "Nebūtina"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0}: įjungta"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "Įjungta"
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "Leisk tris dalykus"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "Leisk vieną kartą,"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "pakeisk bet kada."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "Būtina"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "Mikrofonas"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "Girdi tavo balsą, kai kalbi."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "Leisti"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "Slankusis mygtukas"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "Rodo kalbėjimo mygtuką virš bet kurios programos."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "Automatinis įterpimas"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "Įrašo tavo žodžius tiesiai į teksto lauką."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "Įjungti"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "Pasirink modelį"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Atsisiunčiama vieną kartą per „Wi-Fi“."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "Tada diktuoji be interneto."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "Pasirink kitą diktavimo kalbą."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0}: reikia bent {1} GB RAM."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "Atšaukti atsisiuntimą: {0}"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "Slėpti kitas kokybes"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "Pasirinkti kitą kokybę"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "Rekomenduojama"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "Įdiegta"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "Naudoti"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "Pasirinkti"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "Pradedama atsisiųsti…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1} MB"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "Išbandyti"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "Trys greiti žingsniai."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "Paliesk lauką žemiau"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Paliesk slankųjį Eqho mygtuką"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "Pasakyk sakinį ir paliesk varnelę"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "Slankiajam mygtukui pirma reikia leidimų."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "Kalbos modelis atsisiunčiamas. Išbandyk, kai baigsis."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "Pirma atsisiųsk pasirinktą kokybę."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Užrašai"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "Paliesk ir išbandyk diktavimą…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "Nustatyti"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Padėk tobulinti Eqho"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "Nebūtina, anonimiška ir"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "išjungta, kol sutiksi."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "Bendrinama"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "Programos versija, telefono klasė, naudojami modeliai ir kalbos, trukmės ir atrakinimai."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "Niekada nerenkama"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "Garsas, tekstas, slaptažodžiai ar programos."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "Žiūrėk, kas tiksliai siunčiama"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} patikrinta kalba · {1} MB"
+msgstr[1] "{0} patikrintos kalbos · {1} MB"
+msgstr[2] "{0} patikrintų kalbų · {1} MB"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} patikrinta kalba"
+msgstr[1] "{0} patikrintos kalbos"
+msgstr[2] "{0} patikrintų kalbų"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "Ieškoti…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "Išvaizda"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "Klaviatūra"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "Duomenys ir privatumas"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "Privatumas"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "Apie"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "Kalba, tema, slankusis mygtukas"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "Mikrofono mygtukas, pauzės, užpildai, greitis"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "Automatinis įterpimas, Eqho klaviatūra"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "Ištrinti elementai, modeliai"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "Ištrinti elementai, modeliai, anoniminė statistika"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "Vadovas, versija"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "Vadovas, licencija, versija"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "Kaip telefone"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "Išvaizda"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "Programos kalba"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "Meniu ir mygtukams"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "Tema"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "Sistemos"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "Vibracija palietus"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "Palietus lengvai suvibruoja"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "Vibracija išjungta Android sistemoje."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Atidaryti Android nustatymus"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "Rodyti slankųjį mygtuką"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "Rodomas virš kitų programų"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "Tik kai rašau"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "Pasislepia, kai klaviatūra uždaryta"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "Rašo tiesiai į teksto lauką"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "Atidaryti Automatinio įterpimo nustatymus"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Eqho klaviatūra"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Įjungta Android sistemoje"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Android sistemoje dar neįjungta"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "Po diktavimo grįžti atgal"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "Grąžina tavo įprastą klaviatūrą"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "Įvesties nustatymai"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "Pasirink ir tvarkyk klaviatūras"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Atidaro Android nustatymus"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "Kaip klausosi"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "Mikrofono mygtukas"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "Paliesk pradėti ir baigti arba laikyk ir kalbėk"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "Paliesti"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "Laikyti"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "Tekstas gyvai"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "Žodžiai atsiranda tau kalbant"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "Sustoti, kai nutylu"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "Baigia diktavimą po trumpos tylos"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "Pauzės trukmė"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "Kiek tylos laikoma pauze"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "Trumpa"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "Ilga"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "Mikrofono jautrumas"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "Mažas"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "Didelis"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "Teksto valymas"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "Šalinti užpildus"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "Pašalina „ėė“, „hm“ ir pakartotus žodžius"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "Balso komandos"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "Angliškai pasakyk „new paragraph“ arba „period“"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "Išplėstiniai"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "Atlaisvinti atmintį, kai nenaudojama"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "GPU spartinimas"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, eksperimentinis"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} min."
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "Po {0} minutės nenaudojimo"
+msgstr[1] "Po {0} minučių nenaudojimo"
+msgstr[2] "Po {0} minučių nenaudojimo"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "Rodyti paskutinį diktavimą"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "Ekrane Diktuoti, su mygtuku Kopijuoti"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "Ištrinti diktavimai"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "Modeliai"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "Modeliai be interneto"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "Užimta: {0}"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "Tvarkyti"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "Anoniminė statistika"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "Bendrinti anoniminę statistiką"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "Niekada garsas ar tekstas. Kas siunčiama, rašoma privatumo politikoje."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "Niekada"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} diena"
+msgstr[1] "{0} dienos"
+msgstr[2] "{0} dienų"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "Saugoma, kol ištrinsi"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "Saugoma {0} dieną, tada ištrinama"
+msgstr[1] "Saugoma {0} dienas, tada ištrinama"
+msgstr[2] "Saugoma {0} dienų, tada ištrinama"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "Anoniminis Eqho ID"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "Tavo anoniminis ID"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "Kopijuoti anoniminį ID"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "Prašyti ištrinti"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "El. pašto programos nerasta. ID nukopijuotas."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "El. pašto programos nerasta."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "Atsitiktinis skaičius, nesusietas su tavimi. Pagal jį galime ištrinti tavo duomenis, jei paprašysi. Išjungus bendrinimą jis ištrinamas."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "Pagalba"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "Vadovas"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "Dar kartą pereiti pirmąją sąranką"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "Balso bandymas"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "Vienkartinis pirkimas · neribotas diktavimas"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "Atkurti pirkimą"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "Jau pirkai? Atkurk čia"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "Versija"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "Diagnostika atrakinta · paliesk, kad atidarytum"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "Dar {0} palietimas iki diagnostikos"
+msgstr[1] "Dar {0} palietimai iki diagnostikos"
+msgstr[2] "Dar {0} palietimų iki diagnostikos"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "Atvirasis kodas (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "Nemokama ir neribota · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "Privatumo politika"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "Atidaroma naršyklėje"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "Atvirojo kodo licencijos"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "Sukūrė damt.xyz"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "Nemokamos minutės išnaudotos: {0}.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "Šią savaitę išnaudota {0} iš {1} min."
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "Nemokama versija"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "Nepavyko bendrinti teksto. Pabandyk Kopijuoti."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "Lengva (anglų)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "Aukšta kokybė (anglų)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "Aukšta kokybė ({0} kalba)"
+msgstr[1] "Aukšta kokybė ({0} kalbos)"
+msgstr[2] "Aukšta kokybė ({0} kalbų)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "Lengva (daugiakalbė)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "Pirma atsisiųsk kalbos modelį."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "Transkripcija išsaugota (.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "Transkripcijos eksportuoti nepavyko."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "Veikia tik anglų kalbos modelis. Kad kalba būtų aptinkama automatiškai, pasirink daugiakalbį."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "Veikia tik anglų kalbos modelis. Šiai kalbai pasirink daugiakalbį."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "Transkribuok garso failus"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "Balso žinutės ir įrašai, be interneto."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "Pasirinkti kokybę"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "Pasirinkti failą"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "Arba kitoje programoje palaikyk balso žinutę, paliesk Bendrinti ir pasirink Eqho."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "Transkribuoti failai"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "Transkribuotų failų dar nėra"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "Atitinkančių failų nėra"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "Čia bus rodomas jų tekstas."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "Pabandyk kitą paiešką."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "Eksportuoti"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "Netrukus atsinaujins."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "Atsinaujins po {0} dienos."
+msgstr[1] "Atsinaujins po {0} dienų."
+msgstr[2] "Atsinaujins po {0} dienų."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "Šios savaitės nemokamos minutės išnaudotos: {0}.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Atidaroma „Google Play“…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "Savaitės limito nebėra"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "Diktuok ir transkribuok balso žinutes, kiek nori."
+
+#: UpgradeUnlockDialog.kt
+msgid "This was a one-time payment.\nYou will not be charged again."
+msgstr "Tai buvo vienkartinis mokėjimas.\nDaugiau mokėti nereikės."
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Naudok Eqho, kiek nori."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "Be savaitės limito diktavimui ir balso žinutėms"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "Moki vieną kartą, be prenumeratos, be reklamų"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "Pirkimas vykdomas…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Vienkartinis pirkimas per „Google Play“"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "Pradinė kaina, ribotą laiką"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "Buvo {0}. Pradinė kaina, ribotą laiką."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} val."
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} val. {1} min."
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "žodis"
+msgstr[1] "žodžiai"
+msgstr[2] "žodžių"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "Sutaupyta"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "Žodžiai"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "Kalbėta"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "sutaupyta"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "kalbėta"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "nuo {0} iki {1}"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "šiandien"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "per 7 dienas"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "per 30 dienų"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "per 13 savaičių"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "per 12 mėnesių"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "Rodyti tavo skaičius"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "Sutaupyta per 7 dienas"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "žodis per 7 dienas"
+msgstr[1] "žodžiai per 7 dienas"
+msgstr[2] "žodžių per 7 dienas"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "Paskutinės 7 dienos"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "Sutaupyta: {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} sutaupyta"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "{1} žodis per 7 dienas"
+msgstr[1] "{1} žodžiai per 7 dienas"
+msgstr[2] "{1} žodžių per 7 dienas"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "Kalbant"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "Tas pats rašant"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "Savaitė"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "Mėnuo"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "Ketvirtis"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "Metai"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "Didelis skaičius"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "Savaitės diagrama"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "Kalbėti ar rašyti"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "Mėlyna kortelė"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "Viena eilutė"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "Kodėl sutaupai laiko"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "Skaičiuojama pagal {0} parašytų žodžių per minutę, vidurkį telefone."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "Perskaitytos balso žinutės"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "Iki {0} buvo saugoma tik bendra suma."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "Keisti laikotarpį"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "Kortelė ekrane Diktuoti"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "Pasirink, kaip ten atrodys tavo skaičiai."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "Vėluoju dešimt minučių, pradėkite be manęs."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "Ar galime perkelti skambutį į trečią?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "Raktai yra po mėlynu gėlių vazonu."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "Paliesk Eqho mygtuką virš klaviatūros."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "Kalbėk, ir žodžiai iškart atsiras."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "Paliesk varnelę."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "Tekstas įterptas."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "Paliesk kalbėjimo mygtuką viršutinėje eilėje."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "Kalbėk, ir žodžiai iškart atsiras."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "Paliesk mėlyną mygtuką ir viskas."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "Palaikyk balso žinutę pokalbyje."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "Paliesk Bendrinti ir pasirink Eqho."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "Skaityk, nereikės klausytis."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "Tinka ir įrašai telefone."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "Kalbėk"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "Patvirtink"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "Animacija: atsidaro klaviatūra, palieti Eqho mygtuką, kalbi ir palieti varnelę, kad įterptum tekstą."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "Animacija: Eqho klaviatūroje palieti kalbėjimo mygtuką, kalbi ir palieti dar kartą, kad įterptum tekstą."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "Kur yra raktai?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "Animacija: pokalbyje palaikai balso žinutę, bendrini ją su Eqho ir perskaitai kaip tekstą."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "Skaityk"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "Bendrinti per"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "Keisti temą"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "Užbaigti sąranką >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "Atsisiuntimas sustojo"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "Modelis nebaigtas atsisiųsti. Eiga išsaugota."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Eqho būsena: paruošta"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Eqho būsena: klausosi"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Eqho būsena: dirba"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Eqho būsena: reikia sąrankos, atlikta žingsnių: {0} iš {1}"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Eqho būsena: problema, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "Paruošta"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "Dirba · {0} %"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "Dirba"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "Reikia sąrankos · {0} iš {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "Diktavimas šiame telefone veikia be interneto."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho paverčia tavo kalbą tekstu."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "Vyksta atsisiuntimas arba transkribavimas."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "Pradžiai užtenka mikrofono ir modelio be interneto."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "Užbaigti sąranką"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} iš {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "Uždaryti sąrankos priminimą"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "Leista"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "Kad girdėtų, ką diktuoji"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "Diktuok bet kurioje programoje"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "Modelis be interneto"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "Šiai kalbai reikia {0} GB RAM."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "Pasirink palaikomą kalbą."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{0} % iš {1} MB"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} MB · lieka tavo telefone"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "Pasirinkti kalbą"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "Pasirinkti kitą modelį"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Tikrinami pirkimai…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Jungiamasi prie „Google Play“…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Pirkti galima tik tada, kai „Eqho“ įdiegta iš „Google Play“."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Nepavyksta pasiekti „Google Play“. Patikrink interneto ryšį ir bandyk dar kartą."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "„Google Play“ dar turi patvirtinti pirkimą."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Šioje „Google“ paskyroje ankstesnio pirkimo nerasta."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Jau turi „Eqho Unlimited“. Palauk akimirką…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Pirkimas nepavyko. Bandyk dar kartą."
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Eqho klaviatūra"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Eqho diktavimas"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "Rodo slankųjį Eqho mikrofoną tik tada, kai klaviatūra atidaryta, ir įrašo padiktuotą tekstą, 100 % neprisijungus, į teksto lauką, kurį naudoji. Jei tai įjungi, taip pat rodo mygtuką prie WhatsApp balso žinučių. Tikrina, ar atidaryta klaviatūra arba WhatsApp ir kuris laukas aktyvus, ir perskaito to lauko tekstą, kad įterptų tavo žodžius, tik atmintyje. WhatsApp programoje ieško tik balso žinučių, jų trukmės ir laiko, niekada tavo rašytinių žinučių. Praleidžia slaptažodžių ir PIN laukus. Perskaitytas tekstas niekada nesaugomas ir nesiunčiamas."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "Balsas ir rašymas"

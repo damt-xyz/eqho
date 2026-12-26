@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/fi.po -->
+<resources>
+    <string name="share_target_label">Litteroi</string>
+    <string name="ime_name">Eqho-näppäimistö</string>
+    <string name="qs_tile_label">Eqho-sanelu</string>
+    <string name="accessibility_service_description">Näyttää Eqhon kelluvan mikrofonin vain, kun näppäimistö on auki, ja kirjoittaa sanelusi, 100-prosenttisesti offline, käyttämääsi tekstikenttään. Jos otat sen käyttöön, se näyttää myös painikkeen WhatsAppin ääniviestien vieressä. Se tarkistaa, onko näppäimistö tai WhatsApp auki ja mikä kenttä on aktiivinen, ja lukee kyseisen kentän tekstin sanojesi sijoittamista varten, vain muistissa. WhatsAppissa se etsii vain ääniviestejä, niiden pituutta ja aikaa, ei koskaan kirjoitettuja viestejäsi. Se ohittaa salasana- ja PIN-kentät. Luettua tekstiä ei koskaan tallenneta eikä lähetetä.</string>
+    <string name="ime_subtype_keyboard">Puhe ja kirjoitus</string>
+</resources>

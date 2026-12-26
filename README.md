@@ -23,7 +23,7 @@
   </picture>
 </p>
 
-Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Speech recognition runs strictly on your own graphics card or processor via `whisper.cpp` and `sherpa-onnx`, so your voice never leaves your computer. There is no account, no cloud service, and no word limit.
+Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Speech recognition runs strictly on your own graphics card or processor via `whisper.cpp`, `sherpa-onnx` and TinyASR, so your voice never leaves your computer. There is no account, no cloud service, and no word limit.
 
 ## What you get
 
@@ -31,8 +31,8 @@ Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Spee
 - **A pill that never steals focus.** The floating listening pill breathes gently while listening and moves smoothly with your voice (Obsidian Dark and frosted Soft Ice Pebble Light themes). Hover or pin the under-pill bar to cancel quietly, switch language in a 3-column menu, or flip between Batch and Live.
 - **Clean text from natural speech.** Eqho takes out "um", repeated words and spoken corrections such as "Monday, no, Friday". Fixed rules do this on your computer, instantly and without a download. History keeps the original, so you can compare both or switch it off.
 - **Batch or Live.** Batch pastes the whole thought when you stop (best for longer thoughts). Live types phrase by phrase while you talk.
-- **Fast on any PC (GPU or CPU-only laptops).** Vulkan acceleration on NVIDIA, AMD, and Intel graphics cards, Metal on Macs, and blazing-fast local ONNX CPU models (NVIDIA Parakeet TDT & Moonshine, starting at 181 MB) for laptops without a dedicated GPU. Uses about 3.4 MB of memory while waiting in the tray.
-- **32 verified languages.** Each one was measured on real recordings, with starred Favorites pinned to the top and live mid-dictation switching.
+- **Fast on any PC (GPU or CPU-only laptops).** Vulkan acceleration on NVIDIA, AMD, and Intel graphics cards, Metal on Macs, and small, fast models (TinyASR language packs from 32 MB, NVIDIA Parakeet TDT) for laptops without a dedicated GPU. Uses about 3.4 MB of memory while waiting in the tray.
+- **43 languages, each with at most 14 wrong words per 100.** Measured on real recordings. 32 have a small and a bigger model to choose from, 11 have a small one so far, with starred Favorites pinned to the top and live mid-dictation switching.
 - **Your words, your way.** Custom vocabulary, literal text replacements, and optional voice commands such as `"new line"`, `"period"`, and `"delete that"`.
 - **Organized Models, Audio Tab & History.** Group speech models (`Mini`, `Light`, `Balanced`, `Turbo`, `Ultra`) by **GPU / CPU**, **Language**, or **Quality** with inline Model Details linking directly to Hugging Face. Open the **Audio** tab to transcribe pre-recorded `.wav`, `.mp3`, `.m4a`, `.ogg`, and `.flac` files offline with automatic language detection, filter local History by **Time** or **Model**, compare `Cleaned up | Original`, opt in to saving local WAV voice recordings with one-click **Play** and **Re-transcribe**, and send transcripts directly to Word, Markdown, or your favorite writer app. Includes a wrong-language alert chime and amber border if you start speaking in the wrong language.
 
@@ -81,10 +81,10 @@ Your audio and your text are never uploaded. Eqho goes online only to download a
 
 Eqho is designed, directed, tested on real hardware, and maintained by [damt.xyz](https://damt.xyz) with extensive use of generative AI tools from start to finish: including application code, tests, documentation, packaging and CI automation, the website, store listing and marketing materials, and ongoing maintenance. Throughout, a real person steers the work and decides what is released.
 
-At **runtime**, Eqho never connects to any cloud AI service. Speech recognition runs strictly offline via `whisper.cpp` and `sherpa-onnx` on your own GPU or CPU, and text cleanup uses fixed rules, also on your computer.
+At **runtime**, Eqho never connects to any cloud AI service. Speech recognition runs strictly offline via `whisper.cpp`, `sherpa-onnx` and TinyASR on your own GPU or CPU, and text cleanup uses fixed rules, also on your computer.
 
 ## License
 
-Licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`); see [NOTICE](NOTICE). Third-party components shipped with the compiled binaries, including `whisper.cpp`, `sherpa-onnx`, Slint, and Phosphor Icons, keep their own licenses; see [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Provided "as is", without warranty of any kind.
+Licensed under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`); see [NOTICE](NOTICE). Third-party components shipped with the compiled binaries, including `whisper.cpp`, `sherpa-onnx`, TinyASR, Slint, and Phosphor Icons, keep their own licenses; see [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). Provided "as is", without warranty of any kind.
 
 Copyright © 2026 [damt.xyz](https://damt.xyz) and contributors. The license covers the code. It doesn't cover the Eqho and damt.xyz names and logos, so forks should use their own.

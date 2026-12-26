@@ -1,5 +1,9 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.trIn
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
@@ -62,7 +66,6 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -78,7 +81,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import kotlinx.coroutines.launch
 import xyz.damt.eqho.BuildConfig
-import xyz.damt.eqho.R
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
@@ -237,8 +239,7 @@ fun LanguageTab(
         EqhoHaptics.perform(context, hapticsEnabled, EqhoHaptics.Pattern.TICK)
         onSelectLanguage(code)
         val options = qualityOptionsForLanguage(code, 0L, availableKeys)
-        // A language starts on its default quality.
-        val option = chosenOptionFor(code, "", soldGb * 1024L, availableKeys, ramNeedMbByKey, phone)
+        val option = firstOptionForLanguage(code, soldGb * 1024L, availableKeys, installedKeys, ramNeedMbByKey, phone)
         if (option != null) commitChoice(option, options, code) else dismissedNoticeKey = null
     }
 
@@ -273,7 +274,7 @@ fun LanguageTab(
         settings.selectedLanguageCode,
         selectedLanguage?.name ?: EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[settings.selectedLanguageCode].orEmpty()
     )
-    val englishName = selectedLanguage?.name?.takeIf { it.isNotBlank() && !it.equals(ownName, ignoreCase = true) }
+    val englishName = selectedLanguage?.let { languageName(it.code, it.name) }?.takeIf { it.isNotBlank() && !it.equals(ownName, ignoreCase = true) }
 
     Column(
         modifier = Modifier
@@ -283,7 +284,7 @@ fun LanguageTab(
             .padding(start = 16.dp, end = 16.dp, top = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
-        LanguageTabLabel(text = stringResource(R.string.lt_label_language), glyph = PhosphorGlyph.TRANSLATE)
+        LanguageTabLabel(text = tr("Dictation language"), glyph = PhosphorGlyph.TRANSLATE)
         LanguageBox(
             ownName = ownName,
             englishName = englishName,
@@ -294,10 +295,10 @@ fun LanguageTab(
 
         if (state.cards.isNotEmpty()) {
             Spacer(modifier = Modifier.height(6.dp))
-            LanguageTabLabel(text = stringResource(R.string.lt_label_quality), glyph = PhosphorGlyph.WAVEFORM)
+            LanguageTabLabel(text = tr("Quality"), glyph = PhosphorGlyph.WAVEFORM)
             val notice = state.notice
-            val standardName = stringResource(R.string.lt_quality_standard)
-            val highName = stringResource(R.string.lt_quality_high)
+            val standardName = trIn("quality", "Light")
+            val highName = trIn("quality", "High quality")
             val nameOf = { card: CardUi -> if (card.option.quality == DictationQuality.HIGH) highName else standardName }
             // Two columns need the room: very small screens and large text get the cards under each other.
             val twoColumns = state.cards.size == 2 &&
@@ -307,11 +308,9 @@ fun LanguageTab(
                 QualityCard(
                     card = card,
                     title = nameOf(card),
-                    description = stringResource(
-                        qualityDescription(
-                            high = card.option.quality == DictationQuality.HIGH,
-                            isEnglish = settings.selectedLanguageCode.equals("en", ignoreCase = true)
-                        )
+                    description = qualityDescription(
+                        high = card.option.quality == DictationQuality.HIGH,
+                        languageCode = settings.selectedLanguageCode
                     ),
                     animationsOn = animationsOn,
                     onChoose = { chooseCard(card) },
@@ -367,7 +366,7 @@ fun LanguageTab(
         if (rows.isNotEmpty() || retired.isNotEmpty()) {
             val colors = LocalEqhoColors.current
             Spacer(modifier = Modifier.height(6.dp))
-            LanguageTabLabel(text = stringResource(R.string.lt_label_downloaded), glyph = PhosphorGlyph.HARD_DRIVES)
+            LanguageTabLabel(text = tr("Downloaded"), glyph = PhosphorGlyph.HARD_DRIVES)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(12.dp),
@@ -384,7 +383,7 @@ fun LanguageTab(
                             emptyList()
                         }
                         DownloadedRow(
-                            label = card?.title ?: "Old download",
+                            label = card?.title ?: tr("Old download"),
                             quality = card?.quality,
                             model = model,
                             sharedLanguageNames = sharedLanguageNames,
@@ -408,7 +407,7 @@ fun LanguageTab(
                             HorizontalDivider(thickness = 0.8.dp, color = colors.borderSubtle)
                         }
                         DownloadedRow(
-                            label = "Old download",
+                            label = tr("Old download"),
                             sizeMb = ((old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB).toInt(),
                             onRemove = { pendingRetired = old }
                         )
@@ -437,8 +436,8 @@ fun LanguageTab(
 
     pendingRetired?.let { old ->
         AlertDialog(onDismissRequest = { pendingRetired = null },
-            title = { Text(stringResource(R.string.lt_delete_title, "Old download")) },
-            text = { Text(stringResource(R.string.lt_delete_body, ((old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB).toInt())) },
+            title = { Text(tr("Remove {0}?", tr("Old download"))) },
+            text = { Text(tr("This frees {0} MB.", ((old.bytes + BYTES_PER_MB - 1) / BYTES_PER_MB).toInt())) },
             confirmButton = { TextButton(onClick = {
                 // App-private files only; failure keeps the row visible.
                 removalScope.launch {
@@ -446,8 +445,8 @@ fun LanguageTab(
                     retiredTick++
                     pendingRetired = null
                 }
-            }) { Text("Remove") } },
-            dismissButton = { TextButton(onClick = { pendingRetired = null }) { Text("Cancel") } })
+            }) { Text(tr("Remove")) } },
+            dismissButton = { TextButton(onClick = { pendingRetired = null }) { Text(tr("Cancel")) } })
     }
 
     val sharedTarget = sharedLanguagesTarget
@@ -462,13 +461,13 @@ fun LanguageTab(
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "Shared offline download",
+                        text = tr("Shared offline download"),
                         color = c.text,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "${targetModel.sizeMb} MB · shared by ${allNames.size} ${if (allNames.size == 1) "language" else "languages"}",
+                        text = trCount(allNames.size, "{1} MB · shared by {0} language", "{1} MB · shared by {0} languages", targetModel.sizeMb),
                         color = c.muted,
                         fontSize = 12.sp
                     )
@@ -495,7 +494,7 @@ fun LanguageTab(
                         }
                     }
                     Text(
-                        text = "Removing one language keeps the file until the last language is removed.",
+                        text = tr("Removing one language keeps the file until the last language is removed."),
                         color = c.muted,
                         fontSize = 13.sp,
                         lineHeight = 18.sp,
@@ -506,7 +505,7 @@ fun LanguageTab(
             confirmButton = {
                 TextButton(onClick = { sharedLanguagesTarget = null }) {
                     Text(
-                        text = "Close",
+                        text = tr("Close"),
                         color = c.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
@@ -525,7 +524,7 @@ fun LanguageTab(
             shape = RoundedCornerShape(12.dp),
             title = {
                 Text(
-                    text = stringResource(R.string.lt_delete_title, pendingCard?.title ?: "Old download"),
+                    text = tr("Remove {0}?", pendingCard?.title ?: tr("Old download")),
                     color = c.text,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold
@@ -533,14 +532,14 @@ fun LanguageTab(
             },
             text = {
                 Text(
-                    text = if (pendingCard?.let { !lastDownloadOwner(it, ownedCards) } == true) "Other languages still use this download." else stringResource(R.string.lt_delete_body, pending.sizeMb.toInt()),
+                    text = if (pendingCard?.let { !lastDownloadOwner(it, ownedCards) } == true) tr("Other languages still use this download.") else tr("This frees {0} MB.", pending.sizeMb.toInt()),
                     color = c.muted,
                     fontSize = 13.sp
                 )
             },
             dismissButton = {
                 TextButton(onClick = { modelPendingDelete = null }) {
-                    Text(stringResource(R.string.lt_delete_cancel), color = c.muted, fontSize = 13.sp)
+                    Text(tr("Cancel"), color = c.muted, fontSize = 13.sp)
                 }
             },
             confirmButton = {
@@ -565,7 +564,7 @@ fun LanguageTab(
                     }
                 ) {
                     Text(
-                        text = stringResource(R.string.lt_delete_confirm),
+                        text = tr("Remove"),
                         color = c.text,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold
@@ -597,7 +596,7 @@ private fun openStorageSettings(context: Context) {
 private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Unit) {
     val c = languageTabColors()
     val shape = RoundedCornerShape(12.dp)
-    val cd = stringResource(R.string.lt_language_box_cd, englishName?.let { "$ownName, $it" } ?: ownName)
+    val cd = tr("Dictation language, {0}. Tap to change.", englishName?.let { "$ownName, $it" } ?: ownName)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -633,7 +632,7 @@ private fun LanguageBox(ownName: String, englishName: String?, onClick: () -> Un
 }
 
 private const val TWO_COLUMNS_MIN_WIDTH_DP = 340
-private const val TWO_COLUMNS_MAX_FONT_SCALE = 1.15f
+private const val TWO_COLUMNS_MAX_FONT_SCALE = 1.3f
 
 @Composable
 private fun DownloadedRow(
@@ -658,7 +657,7 @@ private fun DownloadedRow(
                 QualityTitle(label, quality, c.text)
                 if (sizeMb != null) {
                     Text(
-                        text = stringResource(R.string.lt_size_mb, sizeMb),
+                        text = tr("{0}\u00A0MB", sizeMb),
                         color = c.muted,
                         fontSize = 12.sp,
                         lineHeight = 16.sp
@@ -668,11 +667,11 @@ private fun DownloadedRow(
             if (onToggleDetails != null) {
                 ModelInfoButton(
                     isOpen = detailsOpen,
-                    contentDescription = stringResource(R.string.lt_downloaded_details_cd, label),
+                    contentDescription = tr("Details of {0}", label),
                     onClick = onToggleDetails
                 )
             }
-            val removeCd = stringResource(R.string.lt_downloaded_remove_cd, label)
+            val removeCd = tr("Remove {0}", label)
             Box(
                 modifier = Modifier
                     .heightIn(min = 48.dp)
@@ -683,7 +682,7 @@ private fun DownloadedRow(
                 contentAlignment = Alignment.Center
             ) {
                 Text(
-                    text = stringResource(R.string.lt_downloaded_remove),
+                    text = tr("Remove"),
                     color = c.muted,
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Medium
@@ -694,7 +693,7 @@ private fun DownloadedRow(
             ModelDetailsPanel(model = model)
             if (sharedLanguageNames.isNotEmpty()) {
                 val sharedCount = sharedLanguageNames.size
-                val sharedLabel = "Also used by $sharedCount other ${if (sharedCount == 1) "language" else "languages"}"
+                val sharedLabel = trCount(sharedCount, "Also used by {0} other language", "Also used by {0} other languages")
                 Row(
                     modifier = Modifier
                         .heightIn(min = 36.dp)
@@ -707,7 +706,7 @@ private fun DownloadedRow(
                             }
                         )
                         .semantics {
-                            contentDescription = "$sharedLabel. Tap to see all languages sharing this download."
+                            contentDescription = tr("{0}. Tap to see all languages sharing this download.", sharedLabel)
                         }
                         .padding(end = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
@@ -775,6 +774,14 @@ private fun LanguageSheet(
         ) {
             LanguageSearchField(query = query, onQueryChange = { query = it })
             Spacer(modifier = Modifier.height(6.dp))
+            if (shown.isEmpty()) {
+                Text(
+                    text = tr("No matches found."),
+                    color = c.muted,
+                    fontSize = 14.sp,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 16.dp)
+                )
+            }
             LazyColumn(modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp)) {
                 itemsIndexed(shown, key = { _, row -> row.code }) { index, row ->
                     val isFavorite = row.code.trim().lowercase(java.util.Locale.ROOT) in normalizedFavorites
@@ -803,8 +810,8 @@ private fun LanguageSheet(
 private fun LanguageSearchField(query: String, onQueryChange: (String) -> Unit) {
     val c = languageTabColors()
     val shape = RoundedCornerShape(12.dp)
-    val hint = stringResource(R.string.lt_language_search_hint)
-    val clearCd = stringResource(R.string.lt_language_search_clear)
+    val hint = tr("Search languages")
+    val clearCd = tr("Clear search")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -861,18 +868,16 @@ private fun LanguageSheetRow(
     val hapticsEnabled = LocalEqhoHapticsEnabled.current
     val nameColor = if (row.canRun) c.text else c.dim
     val cd = when {
-        !row.canRun -> stringResource(
-            R.string.lt_language_row_needs_ram_cd,
+        !row.canRun -> tr("{0}, needs {1}\u00A0GB of RAM",
             row.englishName?.let { "${row.ownName}, $it" } ?: row.ownName,
             row.ramNeedGb
         )
-        isCurrent -> stringResource(
-            R.string.lt_language_row_current_cd,
+        isCurrent -> tr("{0}, current language",
             row.englishName?.let { "${row.ownName}, $it" } ?: row.ownName
         )
         else -> row.englishName?.let { "${row.ownName}, $it" } ?: row.ownName
     }
-    val starCd = if (isFavorite) "Unpin ${row.ownName}" else "Pin ${row.ownName} to top"
+    val starCd = if (isFavorite) tr("Unpin {0}", row.ownName) else tr("Pin {0} to top", row.ownName)
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -907,7 +912,7 @@ private fun LanguageSheetRow(
             )
             if (!row.canRun) {
                 Text(
-                    text = stringResource(R.string.lt_needs_ram, row.ramNeedGb),
+                    text = tr("Needs {0}\u00A0GB RAM", row.ramNeedGb),
                     color = c.dim,
                     fontSize = 13.sp
                 )
@@ -946,7 +951,7 @@ private fun ScriptSelector(
     val current = xyz.damt.eqho.script.resolveScript(language, settings.scriptChoices)
     val colors = languageTabColors()
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
-    LanguageTabLabel(text = stringResource(R.string.lt_label_script))
+    LanguageTabLabel(text = tr("Script"))
     BoxWithConstraints(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
             .border(0.8.dp, colors.hairline, RoundedCornerShape(12.dp))
@@ -972,7 +977,9 @@ private fun ScriptSelector(
         if (maxWidth < 100.dp * choices.size.toFloat() * scale) {
             Column { choices.forEach { segment(it, Modifier.fillMaxWidth()) } }
         } else {
-            Row(Modifier.fillMaxWidth()) { choices.forEach { segment(it, Modifier.weight(1f)) } }
+            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) {
+                choices.forEach { segment(it, Modifier.weight(1f).fillMaxHeight()) }
+            }
         }
     }
 }

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/id.po -->
+<resources>
+    <string name="share_target_label">Transkripsi</string>
+    <string name="ime_name">Keyboard Eqho</string>
+    <string name="qs_tile_label">Dikte Eqho</string>
+    <string name="accessibility_service_description" formatted="false">Menampilkan mikrofon mengambang Eqho hanya saat keyboard terbuka dan menulis dikte Anda, 100% offline, ke kotak teks yang sedang Anda gunakan. Jika diaktifkan, Eqho juga menampilkan tombol di samping pesan suara di WhatsApp. Eqho memeriksa apakah keyboard atau WhatsApp terbuka dan kotak mana yang aktif, lalu membaca teks di kotak itu untuk menempatkan kata-kata Anda, hanya di memori. Di WhatsApp, Eqho hanya mencari pesan suara, durasi, dan waktunya, tidak pernah pesan tertulis Anda. Kolom sandi dan PIN dilewati. Teks yang dibaca tidak pernah disimpan atau dikirim.</string>
+    <string name="ime_subtype_keyboard">Suara dan ketikan</string>
+</resources>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/lv.po -->
+<resources>
+    <string name="share_target_label">Transkribēt</string>
+    <string name="ime_name">Eqho tastatūra</string>
+    <string name="qs_tile_label">Eqho diktēšana</string>
+    <string name="accessibility_service_description" formatted="false">Rāda peldošo Eqho mikrofonu tikai tad, kad tastatūra ir atvērta, un ieraksta diktēto tekstu, 100 % bezsaistē, teksta laukā, ko lieto. Ja to ieslēdz, rāda arī pogu pie WhatsApp balss ziņām. Pārbauda, vai ir atvērta tastatūra vai WhatsApp un kurš lauks ir aktīvs, un nolasa šī lauka tekstu, lai ievietotu tavus vārdus, tikai atmiņā. WhatsApp meklē tikai balss ziņas, to garumu un laiku, nekad tavas rakstītās ziņas. Izlaiž paroļu un PIN laukus. Nolasītais teksts nekad netiek saglabāts vai sūtīts.</string>
+    <string name="ime_subtype_keyboard">Balss un rakstīšana</string>
+</resources>

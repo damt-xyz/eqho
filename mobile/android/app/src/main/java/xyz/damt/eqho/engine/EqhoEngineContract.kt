@@ -34,7 +34,7 @@ data class MobileModelInfo(
     val ggmlFilename: String = "ggml-$key.bin",
     val downloadUrl: String = "",
     val englishOnly: Boolean = false,
-    /** Non-empty for sherpa-onnx models: the exact file set stored under models/onnx/&lt;key&gt;/. */
+    /** Non-empty for folder models (sherpa-onnx, TinyASR): the exact file set stored under models/onnx/&lt;key&gt;/. */
     val onnxFiles: List<ModelFileSpec> = emptyList(),
     /** Non-empty when the model supports an explicit language list (e.g. Parakeet v3's 16 languages). */
     val languages: List<String> = emptyList()
@@ -278,7 +278,13 @@ class FallbackEqhoEngine : EqhoNativeEngine {
         LanguageInfo("fi", "Finnish", "Turbo best"),
         LanguageInfo("cs", "Czech", "Turbo best"),
         LanguageInfo("hr", "Croatian", "Turbo best"),
-        LanguageInfo("ro", "Romanian", "Turbo best")
+        LanguageInfo("ro", "Romanian", "Turbo best"),
+        LanguageInfo("mk", "Macedonian", "Verified"),
+        LanguageInfo("sr", "Serbian", "Verified"),
+        LanguageInfo("sl", "Slovenian", "Verified"),
+        LanguageInfo("lt", "Lithuanian", "Verified"),
+        LanguageInfo("lv", "Latvian", "Verified"),
+        LanguageInfo("tr", "Turkish", "Verified")
     )
 
     override fun listMobileModels(deviceRamMb: Long): List<MobileModelInfo> {
@@ -296,7 +302,7 @@ class FallbackEqhoEngine : EqhoNativeEngine {
                 englishOnly = false
             )
         ) + if (SherpaOnnxCatalog.isNativeLibraryPackaged()) {
-            SherpaOnnxCatalog.modelSpecs().map { it.copy(recommended = it.key == recKey) }
+            FolderModels.modelSpecs().map { it.copy(recommended = it.key == recKey) }
         } else {
             emptyList()
         }

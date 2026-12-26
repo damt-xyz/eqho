@@ -9,7 +9,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.damt.eqho.analytics.AnalyticsConfig
 import xyz.damt.eqho.analytics.AnalyticsProp
-import xyz.damt.eqho.analytics.DEFAULT_POSTHOG_EU_HOST
 import xyz.damt.eqho.analytics.EqhoAnalyticsClient
 import xyz.damt.eqho.analytics.buildCapturePayload
 import xyz.damt.eqho.analytics.generateAnonymousId
@@ -39,7 +38,7 @@ class EqhoAnalyticsTest {
 
     @Test
     fun validatesHttpsHostsAndBlocksPrivateOrHttp() {
-        val euTarget = parseHttpsCaptureTarget(DEFAULT_POSTHOG_EU_HOST)
+        val euTarget = parseHttpsCaptureTarget("https://eu.i.posthog.com")
         assertNotNull(euTarget)
         assertEquals("eu.i.posthog.com", euTarget?.host)
         assertEquals(443, euTarget?.port)
@@ -72,6 +71,14 @@ class EqhoAnalyticsTest {
         for (bad in badTargets) {
             assertNull("Expected rejection for $bad", parseHttpsCaptureTarget(bad))
         }
+    }
+
+    @Test
+    fun onlyThePlayEditionHasAnAddressToSendTo() {
+        val client = EqhoAnalyticsClient(AnalyticsConfig(apiKey = "phc_test", enabled = true))
+        assertEquals(!BuildConfig.IS_FOSS, client.isConfigured())
+        assertEquals(!BuildConfig.IS_FOSS, client.isActive())
+        assertEquals(BuildConfig.IS_FOSS, BuildConfig.ANALYTICS_HOST.isEmpty())
     }
 
     @Test
@@ -112,6 +119,7 @@ class EqhoAnalyticsTest {
         val optedOut = EqhoAnalyticsClient(
             AnalyticsConfig(
                 apiKey = "phc_test",
+                host = "https://eu.i.posthog.com",
                 appName = "eqho",
                 appVersion = "0.1.0",
                 edition = "direct",

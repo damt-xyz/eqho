@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.languageName
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
@@ -31,6 +32,11 @@ val LANGUAGE_OWN_NAMES: Map<String, String> = mapOf(
     "cs" to "Čeština",
     "fi" to "Suomi",
     "ro" to "Română",
+    "mk" to "Македонски",
+    "sr" to "Srpski",
+    "sl" to "Slovenščina",
+    "lt" to "Lietuvių",
+    "lv" to "Latviešu",
     "et" to "Eesti",
     "hu" to "Magyar",
     "sv" to "Svenska",
@@ -100,7 +106,7 @@ fun buildLanguageRows(
     LanguageRow(
         code = language.code,
         ownName = ownName,
-        englishName = language.name.trim().takeIf { it.isNotEmpty() && !it.equals(ownName, ignoreCase = true) },
+        englishName = languageName(language.code, language.name).trim().takeIf { it.isNotEmpty() && !it.equals(ownName, ignoreCase = true) },
         canRun = fitsSoldMemory(soldGb, needMb),
         ramNeedGb = soldGbForRequirementMb(needMb)
     )
@@ -112,7 +118,9 @@ fun filterLanguageRows(rows: List<LanguageRow>, query: String): List<LanguageRow
     return rows.filter {
         it.ownName.lowercase(Locale.ROOT).contains(q) ||
             (it.englishName?.lowercase(Locale.ROOT)?.contains(q) == true) ||
-            it.code.lowercase(Locale.ROOT).contains(q)
+            it.code.lowercase(Locale.ROOT).contains(q) ||
+            // Listed as "Mandarin", but most people look for "Chinese".
+            (it.code == "zh" && "chinese".startsWith(q))
     }
 }
 
@@ -268,6 +276,27 @@ fun chosenOptionFor(
         }?.let { return it }
     }
     return defaultOption
+}
+
+/**
+ * The card a newly chosen language starts on: its default when that is on the phone, else one that
+ * is, so nobody is asked for a big download while a small model is ready. Default when none is.
+ */
+fun firstOptionForLanguage(
+    languageCode: String,
+    soldMemoryMb: Long,
+    availableModelKeys: Collection<String>,
+    installedModelKeys: Collection<String>,
+    ramNeedMbByKey: Map<String, Long>,
+    phone: PhoneProfile
+): QualityOption? {
+    val default = chosenOptionFor(languageCode, "", soldMemoryMb, availableModelKeys, ramNeedMbByKey, phone)
+    val installed = installedModelKeys.map(::norm).toSet()
+    if (default == null || norm(default.modelKey) in installed) return default
+    return qualityOptionsForLanguage(languageCode, 0L, availableModelKeys).firstOrNull {
+        norm(it.modelKey) in installed &&
+            modelBlockedReason(it.modelKey, ramNeedMbByKey[it.modelKey] ?: 0L, phone) == null
+    } ?: default
 }
 
 /**
@@ -507,11 +536,11 @@ fun autoActivateKey(
 
 // ---------------------------------------------------------- notification title
 
-/** Splits a title template around its `%1$s` card-name placeholder (prefix, suffix). */
+/** Splits a title template around its `{0}` card-name placeholder (prefix, suffix). */
 fun splitTitleTemplate(template: String): Pair<String, String> {
-    val index = template.indexOf("%1\$s")
+    val index = template.indexOf("{0}")
     if (index < 0) return template to ""
-    return template.substring(0, index) to template.substring(index + 4)
+    return template.substring(0, index) to template.substring(index + 3)
 }
 
 /** Animations run only when the system animation scale is above zero ("remove animations" = 0). */

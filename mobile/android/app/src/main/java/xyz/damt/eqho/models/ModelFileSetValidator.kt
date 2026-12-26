@@ -1,7 +1,7 @@
 package xyz.damt.eqho.models
 
+import xyz.damt.eqho.engine.FolderModels
 import xyz.damt.eqho.engine.ModelFileSpec
-import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import java.net.URI
 
 /** Catalog and URL checks applied by [ModelDownloadWorker] before any byte is downloaded. */
@@ -45,7 +45,7 @@ object ModelFileSetValidator {
      * passes [isTrustedModelUrl]. The input data is never trusted for sizes, hashes or URLs.
      */
     fun validate(modelKey: String, files: List<ModelFileSpec>): String? {
-        val catalogFiles = SherpaOnnxCatalog.filesForKey(modelKey)
+        val catalogFiles = FolderModels.filesForKey(modelKey)
         if (catalogFiles.isNullOrEmpty()) {
             return "Unknown model key: $modelKey"
         }

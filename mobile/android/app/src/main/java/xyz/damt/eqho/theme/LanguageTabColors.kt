@@ -14,7 +14,7 @@ data class LanguageTabColors(
     val surface: Color,
     val selected: Color,
     val hairline: Color,
-    /** Outline of the chosen quality card. */
+    /** Outline of the chosen quality card and of the button next to voice notes. */
     val chosenLine: Color,
     val blue: Color,
     val text: Color,

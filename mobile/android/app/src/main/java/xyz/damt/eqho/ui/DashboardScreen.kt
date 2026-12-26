@@ -1,5 +1,7 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.trKey
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -38,12 +40,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import xyz.damt.eqho.R
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.DictationStats
@@ -64,20 +64,23 @@ import xyz.damt.eqho.ui.status.EqhoStatus
 import xyz.damt.eqho.ui.status.deriveEqhoStatus
 import xyz.damt.eqho.theme.LocalEqhoColors
 
-enum class DashboardTab(val label: String) {
-    DICTATE("Dictate"),
+enum class DashboardTab(private val english: String) {
+    DICTATE(trKey("Dictate")),
 
     /**
      * The Language tab (it replaced the Models tab). The constant keeps its old name because
      * `MainActivity` (`initial_tab` extra "models") and other tabs still navigate to it.
      */
-    MODELS("Language"),
-    TRANSCRIBE("Audio"),
-    HISTORY("History"),
-    SETTINGS("Settings"),
+    MODELS(trKey("Language")),
+    TRANSCRIBE(trKey("Audio")),
+    HISTORY(trKey("History")),
+    SETTINGS(trKey("Settings")),
 
     /** The details behind the usage card on the Dictate tab. */
-    NUMBERS("Your numbers")
+    NUMBERS(trKey("Your numbers"));
+
+    /** In the app's language now, so the tabs change with it. */
+    val label: String get() = tr(english)
 }
 
 private val PrimaryDesktopTabs = listOf(
@@ -531,7 +534,7 @@ fun DashboardScreen(
                                     }
                                     Text(
                                         text = if (tab == DashboardTab.MODELS) {
-                                            stringResource(R.string.tab_language)
+                                            tr("Language")
                                         } else {
                                             tab.label
                                         },

@@ -5,6 +5,9 @@
 # All speech libraries are built from source in the "build" step. Only Microsoft's ONNX Runtime
 # is ready-made, from Maven Central. The libraries must not be built in "prebuild", because
 # F-Droid scans the source for binaries right after that step.
+#
+# In fdroiddata, replace the tag in "commit" with the full hash it points to. F-Droid does not accept
+# tags there.
 
 AntiFeatures:
   NonFreeNet:
@@ -29,7 +32,7 @@ Repo: https://github.com/damt-xyz/eqho.git
 
 Builds:
   - versionName: 0.2.0
-    versionCode: 45
+    versionCode: 46
     commit: android-v0.2.0
     subdir: mobile/android/app
     sudo:
@@ -55,4 +58,4 @@ AutoUpdateMode: Version
 UpdateCheckMode: Tags ^android-v[0-9]+\.[0-9]+\.[0-9]+$
 UpdateCheckData: mobile/android/app/build.gradle.kts|eqhoVersionCode\s*=\s*(\d+)|.|eqhoVersionName\s*=\s*"([^"]+)"
 CurrentVersion: 0.2.0
-CurrentVersionCode: 45
+CurrentVersionCode: 46

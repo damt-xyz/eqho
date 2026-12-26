@@ -1,5 +1,6 @@
 package xyz.damt.eqho.audio
 
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.media.AudioFormat
 import android.media.MediaCodec
@@ -34,7 +35,7 @@ object AudioFileDecoder {
 
     private const val MAX_DURATION_SECONDS = 60 * 60 // 60 min ceiling for mobile RAM safety
     private const val MAX_OUTPUT_SAMPLES = AudioChunkSplitter.TARGET_SAMPLE_RATE * MAX_DURATION_SECONDS
-    private const val CANNOT_OPEN = "Eqho cannot open this file. Try it with Choose file."
+    private val CANNOT_OPEN: String get() = tr("Eqho cannot open this file. Try it with Choose file.")
     private const val MAX_INPUT_FILE_BYTES = 120L * 1024L * 1024L
     private const val MAX_FAST_WAV_BYTES = 48L * 1024L * 1024L
     private const val CODEC_TIMEOUT_US = 10_000L
@@ -55,7 +56,7 @@ object AudioFileDecoder {
             ?.substringAfterLast('/')
             ?.substringAfterLast(':')
             ?.takeIf { it.isNotBlank() }
-            ?: "Audio recording"
+            ?: tr("Audio recording")
     }
 
     suspend fun decodeTo16kMono(context: Context, uri: Uri): DecodedAudioFile {

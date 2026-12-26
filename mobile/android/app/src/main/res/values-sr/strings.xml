@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/sr.po -->
+<resources>
+    <string name="share_target_label">Transkribuj</string>
+    <string name="ime_name">Tastatura Eqho</string>
+    <string name="qs_tile_label">Eqho diktiranje</string>
+    <string name="accessibility_service_description" formatted="false">Prikazuje plutajući mikrofon Eqha samo dok je tastatura otvorena i upisuje izdiktirani tekst, 100 % oflajn, u polje za tekst koje koristiš. Ako to uključiš, prikazuje i dugme pored glasovnih poruka u WhatsAppu. Proverava da li je otvorena tastatura ili WhatsApp i koje je polje aktivno i čita tekst tog polja da bi umetnuo tvoje reči, samo u memoriji. U WhatsAppu traži samo glasovne poruke, njihovo trajanje i vreme, nikad pisane poruke. Preskače polja za lozinku i PIN. Pročitani tekst se nikad ne čuva i ne šalje.</string>
+    <string name="ime_subtype_keyboard">Glas i kucanje</string>
+</resources>

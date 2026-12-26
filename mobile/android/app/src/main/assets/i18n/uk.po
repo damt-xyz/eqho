@@ -1,0 +1,2660 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: uk\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<12 || n%100>14) ? 1 : 2);\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho розшифровує"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "Сховати текст"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "Показати текст"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Розшифрувати в Eqho"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "Закрити"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "Слухаю"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "Скопійовано"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "Копіювати"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho не може відкрити цей файл. Спробуйте «Вибрати файл»."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "Аудіозапис"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "Спершу завантажте мовну модель на вкладці «Мова»."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "Розшифрування скасовано."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "Читання аудіофайлу…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Схоже, аудіофайл порожній."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Завантаження мовної моделі…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Не вдалося завантажити мовну модель."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Виявлено мову: {0} · розшифрування ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Розшифрування аудіо ({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "Визначення мови й розшифрування…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "Розшифрування аудіо…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "Не вдалося розшифрувати офлайн."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "У файлі {0} не знайдено мовлення."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "Готово · збережено в «Історії»"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "Не вдалося розшифрувати цей аудіофайл."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "{0} / {1} хв використано"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "Тижневий ліміт вичерпано"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "{0} хв безкоштовно / 7 днів"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "Залишилося {0} хв"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "Відлік із першого використання"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "Оновлюється зараз"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "Оновиться через {0} д {1} год"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "Оновиться через {0} д"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "Оновиться через {0} год {1} хв"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "Оновиться через {0} год"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "Оновиться через {0} хв"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "Не вдалося завантажити розпізнавання мовлення"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "Не вдалося розшифрувати"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Перевірте мікрофон і модель"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "Не вдалося почати запис звуку"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "Власні слова"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "Перегляд · {0} запис"
+msgstr[1] "Перегляд · {0} записи"
+msgstr[2] "Перегляд · {0} записів"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "Слово або фраза"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "Скорочення (необов’язково)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "Додати"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "Імпорт"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "Очистити все"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "Власні слова діють для всіх мов введення."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "Виберіть текстовий файл або ZIP із Gboard до 512 КіБ."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "Джерела словника"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "Підтвердити очищення"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "Скасувати"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "Не вдалося прочитати цей словник."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "Підтвердити імпорт"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "Перевищено ліміт у 3000 записів."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "Вилучити"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "Скасувати диктування"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "Завершити диктування"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "Розшифрування…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "Завантаження моделі…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "Потрібен доступ до мікрофона"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Відкрити Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "Потрібна мовна модель"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "Безкоштовний тижневий ліміт вичерпано"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "Розблокувати"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "Закрити"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "Збережено й скопійовано. Вставте текст."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "Інструменти клавіатури"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Диктувати в Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift увімкнено"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Caps Lock"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "Видалити символ"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "Емодзі"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "Наступна мова. Утримуйте, щоб змінити клавіатуру."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "Пробіл. Утримуйте, щоб змінити клавіатуру."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "Цифри й символи"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "Інші символи"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "Літери"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "Равлик. Утримуйте для емодзі."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "Кома. Утримуйте для емодзі."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "Змінити клавіатуру"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "Відкрити емодзі"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "Вставити {0}"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "Показати варіанти"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Ввід"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "Перейти"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "Пошук"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "Надіслати"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "Далі"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "Готово"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "Назад"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "Мови введення"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "Виправлення тексту"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Мови Android"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "Недоступні"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "Використовувати підтримувані розкладки Android"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "Перемістити на початок"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "Підказки"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "Автовиправлення"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Спільні слова Android"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "Запам’ятовувати недавні емодзі"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "Власні слова й імпорт"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "Мови"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "Налаштування"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "Недавні"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "Обличчя"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "Люди"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "Природа"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "Їжа"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "Місця"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "Заняття"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "Предмети"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "Символи"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "Прапори"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "Видалити літеру пошуку"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "Недавній емодзі"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "Типовий"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "Світла"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "Помірно світла"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "Середня"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "Помірно темна"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "Темна"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "Колір шкіри: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "Недоступно на цьому пристрої"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "Спільних слів не знайдено"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "Спільні слова доступні"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Плаваюче диктування Eqho"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "Плаваюча кнопка Eqho для диктування офлайн"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "Торкніться плаваючої кнопки в будь-якому застосунку, щоб диктувати"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "Сховати"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "Диктування"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "Завантажити модель"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "Дозволити мікрофон"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "Ліміт 60 хв · Розблокувати"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "Повторити"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "Плаваюча кнопка"
+
+#: Script.kt
+msgid "Latin"
+msgstr "Латиниця"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Кирилиця"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Спрощене"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Традиційне"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "Розшифрувати"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "Спершу завершіть налаштування"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "Безкоштовні хвилини вичерпано"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "Розшифрування {0} з {1}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "Розшифрування"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "Текст запису"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "Щоб читати голосові повідомлення, Eqho потрібна мовна модель."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Розблокуйте Eqho один раз або зачекайте на нові безкоштовні хвилини."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "Переглянути варіанти"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "Назад до голосових"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "Яке голосове повідомлення?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "Нові з WhatsApp"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho не знайшов голосових повідомлень."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "Поділитися"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "Голосове з WhatsApp"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "Сьогодні"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "Учора"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "Виберіть папку WhatsApp Voice Notes."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "Кнопка у WhatsApp"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "Видно біля кожного голосового в чаті"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "Дозвольте показ поверх застосунків"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "Увімкніть автовставлення, щоб її бачити"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "На цьому телефоні немає екрана вибору папки."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "Читайте голосові з WhatsApp"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Android покаже папку з голосовими повідомленнями WhatsApp."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "Торкніться «Використовувати цю папку», а потім «Дозволити»."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho розшифровує голосове, лише коли ви його торкнетеся."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "Він ніколи не читає ваших повідомлень, і ніщо не залишає телефон."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "Вибрати папку"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "Не зараз"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} с"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Скинути"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Увімкнути автовставлення Eqho"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho використовує необов’язкову службу спеціальних можливостей Android для трьох функцій:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. Показувати плаваючу кнопку Eqho лише тоді, коли відкрито клавіатуру, і ховати її, коли ви не друкуєте."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. Вводити надиктований текст, повністю офлайн, прямо в активне текстове поле (або в буфер обміну, якщо застосунок це блокує)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. Показувати кнопку біля голосових повідомлень у WhatsApp, якщо ви ввімкнете це на вкладці «Аудіо»."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "Конфіденційність: Eqho пропускає поля паролів і PIN-кодів. Щоб показати кнопку вчасно, він перевіряє, чи відкрито клавіатуру або WhatsApp і яке поле активне. У WhatsApp він шукає лише голосові повідомлення, їхню тривалість і час, але не читає листування. Щоб вставити ваші слова, він читає текст цього поля, лише в пам’яті. Прочитаний текст ніколи не зберігається й не надсилається."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "Наступний крок: торкніться «Завантажені додатки» → Eqho і ввімкніть «Використовувати Eqho» (швидкий запуск можна не вмикати)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "Відкрити налаштування"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "Мова"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "Аудіо"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "Історія"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "Ваші цифри"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Потрібно {0} ГБ ОЗП"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "Заповільно для цього телефона"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "Використовується · {0} МБ"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "Завантажено · {0} МБ"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "Завантаження…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "Завантаження {0} %"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "Завантажити · {0} МБ"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "Автовизначення"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "Відкріпити: {0}"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "Закріпити вгорі: {0}"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Потрібно {0} ГБ ОЗП"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "Керувати завантаженнями…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "Буде доступно після налаштування."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "Говоріть або друкуйте"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "Спробуйте диктування тут"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "Очистити"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "Завантаження, {0} %"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "Виберіть модель"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "Змінити мову або модель"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "Англійська, легка"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "Англійська, висока якість"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "Багато мов, легка"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "Європейські мови, висока якість"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "Висока якість"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "Легка"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "За весь час"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "Цей тиждень"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "Цей місяць"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "Вибрати дати"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "Усі"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "Вставлено автоматично"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "Лише скопійовано"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "Диктування"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "Аудіофайли"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "Будь-яка"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "Менше ніж 10 с"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "Від 10 с до 1 хв"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "Понад 1 хв"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "Нові"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "Старі"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "Довгі"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "Аудіофайл"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "За весь час"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "Диктувань поки немає."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "Немає відповідних текстів."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "Нічого не знайдено."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "Скинути фільтри"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "Зберігається лише на цьому телефоні"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "Недавно видалені ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "Назад"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "Очистити кошик"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "Очищення через {0} день"
+msgstr[1] "Очищення через {0} дні"
+msgstr[2] "Очищення через {0} днів"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "Автоочищення вимкнено"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "Кошик порожній."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "Очистити кошик?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "Видалити назавжди {0} запис?"
+msgstr[1] "Видалити назавжди {0} записи?"
+msgstr[2] "Видалити назавжди {0} записів?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "Видалити назавжди"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "Пошук у диктуваннях"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "Очистити пошук"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "Фільтри"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "Дата"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "Джерело"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "Усі мови"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "Тривалість"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "Сортування"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "Показати {0} результат"
+msgstr[1] "Показати {0} результати"
+msgstr[2] "Показати {0} результатів"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "Згорнути"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "Показати більше"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "Видалити"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "Відновити"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} МБ"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} мова"
+msgstr[1] "{0} мови"
+msgstr[2] "{0} мов"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "Лише англійська"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "Багатомовна"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "Швидко · Добра точність на щодень"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "Офлайн-модель мовлення"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "Вибрано модель лише для англійської"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "Ця якість розшифровує лише англійську. Виберіть «{0}» для мови: {1}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "Ця якість розшифровує лише англійську."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "Вибрано стару модель"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "Цю якість вилучено після перевірки точності. Виберіть «{0}» для кращого результату."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "Цю якість вилучено після перевірки точності."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "Виберіть якість: {0}"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "На вкладці «Мова» виберіть рекомендовану якість для кращого диктування. Мова: {0}."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "Модель не підтримує цю мову"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "Ця якість розшифровує лише підтримувані мови. Виберіть «{0}» для мови: {1}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "Ця якість розшифровує лише підтримувані мови."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "«{0}» дає кращий результат. Мова: {1}."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "Мова диктування"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "Якість"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "Завантажено"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "Старе завантаження"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "Вилучити: {0}?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "Звільниться {0} МБ."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "Спільний файл"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} МБ · використовує {0} мова"
+msgstr[1] "{1} МБ · використовують {0} мови"
+msgstr[2] "{1} МБ · використовують {0} мов"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "Файл залишиться, доки ви не вилучите останню мову."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "Цей файл ще потрібен іншим мовам."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "Мова диктування: {0}. Торкніться, щоб змінити."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} МБ"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "Докладніше: {0}"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "Вилучити: {0}"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "Також використовує ще {0} мова"
+msgstr[1] "Також використовують ще {0} мови"
+msgstr[2] "Також використовують ще {0} мов"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. Торкніться, щоб побачити всі мови з цим файлом."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "Пошук мови"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, потрібно {1} ГБ ОЗП"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, поточна мова"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "Писемність"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Більший файл"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "Найточніша"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "Менший файл"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Швидка й невелика"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, використовується"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, завантаження, {1} відсотків"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, завантажено"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, вибрано, не завантажено, {1} МБ"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, не завантажено, {1} МБ"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, заповільно для цього телефона"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, замало місця"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, завантаження зупинено"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "Завантажити: {0}"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "Завантажити"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "Активно"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} ГБ ОЗП"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0}: треба завантажити"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "Торкніться кнопки завантаження на картці."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "Або «Завантажити» нижче."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "Завантаження: {0}"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0} МБ із {1} МБ"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "Триває й після виходу із застосунку."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0}: замало місця"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "Потрібно {0} МБ вільного місця."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "На телефоні вільно {0} МБ."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "Звільнити місце"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0}: замало ОЗП"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "Потрібен телефон із {0} ГБ ОЗП."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "Цей телефон має {0} ГБ ОЗП."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0}: готово"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "Працює офлайн."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0}: повільно на цьому телефоні"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "Цей телефон для цього заповільний."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0}: тут працює добре."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: завантаження зупинено"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "Перевірте з’єднання."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "Повторити"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "Останнє диктування · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "Докладніше"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "Крок {0} з {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "Пропустити"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "Завантаження мовної моделі…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "Завантаження мовної моделі · {0} %"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "Почати"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "Ні, дякую"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "Ділитися анонімно"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Почати роботу з Eqho"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "Далі"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "Говоріть будь-де."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100 % офлайн."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "Торкніться кнопки Eqho над"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "клавіатурою й говоріть."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Або клавіатура Eqho"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "Клавіатура, до якої ви звикли,"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "з кнопкою для мовлення."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "Читайте голосові повідомлення"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "Поділіться голосовим із чату,"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "і Eqho його запише."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Клавіатура Eqho використовується"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "Додано"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "Додати клавіатуру"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "Необов’язково"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0}: увімкнено"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "Увімк."
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "Дозвольте три речі"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "Дозвольте один раз,"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "змінити можна пізніше."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "Обов’язково"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "Мікрофон"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "Чує ваш голос, коли ви говорите."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "Дозволити"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "Плаваюча кнопка"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "Показує кнопку мовлення поверх будь-яких застосунків."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "Автовставлення"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "Вводить ваші слова прямо в текстове поле."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "Увімкнути"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "Виберіть модель"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Завантажується раз через Wi-Fi."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "Далі диктування офлайн."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "Виберіть іншу мову диктування."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0}: потрібно щонайменше {1} ГБ ОЗП."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "Скасувати завантаження: {0}"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "Сховати інші варіанти"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "Вибрати іншу якість"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "Рекомендовано"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "Установлено"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "Вибрати"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "Вибрати"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "Починаємо завантаження…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1} МБ"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "Спробуйте"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "Три швидкі кроки."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "Торкніться поля нижче"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Торкніться плаваючої кнопки Eqho"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "Скажіть речення й торкніться галочки"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "Спершу надайте дозволи для плаваючої кнопки."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "Мовна модель завантажується. Спробуйте, коли завершиться."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "Спершу завантажте вибрану якість."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Чернетка"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "Торкніться, щоб перевірити диктування…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "Налаштувати"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Допоможіть покращити Eqho"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "За бажанням, анонімно й"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "вимкнено, доки ви не погодитеся."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "Надсилається"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "Версія застосунку, клас телефона, моделі й мови, тривалість і розблокування."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "Ніколи не збираємо"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "Аудіо, текст, паролі чи перелік застосунків."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "Подивитися, що саме надсилається"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} перевірена мова · {1} МБ"
+msgstr[1] "{0} перевірені мови · {1} МБ"
+msgstr[2] "{0} перевірених мов · {1} МБ"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} перевірена мова"
+msgstr[1] "{0} перевірені мови"
+msgstr[2] "{0} перевірених мов"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "Пошук…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "Вигляд"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "Клавіатура"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "Дані й конфіденційність"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "Конфіденційність"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "Про застосунок"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "Мова, тема, плаваюча кнопка"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "Кнопка мікрофона, паузи, слова-паразити, швидкість"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "Автовставлення, клавіатура Eqho"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "Видалене, моделі"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "Видалене, моделі, анонімна статистика"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "Посібник, версія"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "Посібник, ліцензія, версія"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "Як у телефоні"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "Вигляд"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "Мова застосунку"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "Для меню й кнопок"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "Тема"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "Система"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "Відгук на дотик"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "Легка вібрація при дотику"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "Вібрацію вимкнено в Android."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Відкрити налаштування Android"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "Показувати плаваючу кнопку"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "Поверх інших застосунків"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "Лише коли я друкую"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "Зникає разом із клавіатурою"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "Вводить прямо в текстове поле"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "Відкрити налаштування автовставлення"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Клавіатура Eqho"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Увімкнено в Android"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Ще не ввімкнено в Android"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "Повертатися після диктування"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "Повернення до вашої звичної клавіатури"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "Налаштування введення"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "Вибір клавіатур і керування ними"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Відкриває налаштування Android"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "Як він слухає"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "Кнопка мікрофона"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "Торкніться, щоб почати й зупинити, або утримуйте й говоріть"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "Дотик"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "Утримання"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "Текст наживо"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "Слова з’являються, поки ви говорите"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "Зупиняти під час паузи"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "Завершує диктування після короткої тиші"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "Тривалість паузи"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "Яка тиша вважається паузою"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "Коротка"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "Довга"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "Чутливість мікрофона"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "Низька"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "Висока"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "Очищення тексту"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "Прибирати слова-паразити"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "Прибирає «ем», «е-е» і повтори слів"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "Голосові команди"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "Скажіть англійською «new paragraph» або «period»"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "Додатково"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "Звільняти пам’ять під час простою"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "Прискорення на GPU"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, експеримент"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} хв"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "Після {0} хвилини простою"
+msgstr[1] "Після {0} хвилин простою"
+msgstr[2] "Після {0} хвилин простою"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "Показувати останнє диктування"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "На екрані «Диктування», з кнопкою «Копіювати»"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "Видалені диктування"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "Моделі"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "Офлайн-моделі"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "Зайнято: {0}"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "Керувати"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "Анонімна статистика"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "Ділитися анонімною статистикою"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "Ніколи не аудіо й не текст. Що надсилається, описано в політиці конфіденційності."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "Ніколи"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} день"
+msgstr[1] "{0} дні"
+msgstr[2] "{0} днів"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "Зберігаються, доки ви їх не видалите"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "Зберігаються {0} день, потім видаляються"
+msgstr[1] "Зберігаються {0} дні, потім видаляються"
+msgstr[2] "Зберігаються {0} днів, потім видаляються"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "Анонімний ID Eqho"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "Ваш анонімний ID"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "Копіювати анонімний ID"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "Запросити видалення"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "Поштовий застосунок не знайдено. ID скопійовано."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "Поштовий застосунок не знайдено."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "Випадкове число, не пов’язане з вами. За ним ми видалимо ваші дані, якщо ви попросите. Якщо вимкнути надсилання, воно стирається."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "Довідка"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "Посібник"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "Пройти перше налаштування ще раз"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "Перевірка голосу"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "Разова покупка · диктування без ліміту"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "Відновити покупку"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "Уже купили? Поверніть покупку тут"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "Версія"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "Діагностику відкрито · торкніться, щоб увійти"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "Ще {0} дотик до діагностики"
+msgstr[1] "Ще {0} дотики до діагностики"
+msgstr[2] "Ще {0} дотиків до діагностики"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "Відкритий код (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "Безкоштовно й без ліміту · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "Політика конфіденційності"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "Відкриється в браузері"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "Ліцензії відкритого ПЗ"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "Зроблено в damt.xyz"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "Безкоштовні хвилини використано: {0}.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "{0} з {1} хв використано цього тижня"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "Безкоштовна версія"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "Не вдалося поділитися текстом. Спробуйте «Копіювати»."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "Легка (англійська)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "Висока якість (англійська)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "Висока якість ({0} мова)"
+msgstr[1] "Висока якість ({0} мови)"
+msgstr[2] "Висока якість ({0} мов)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "Легка (багато мов)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "Спершу завантажте мовну модель."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "Текст збережено (.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "Не вдалося експортувати текст."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "Вибрано модель лише для англійської. Для автовизначення виберіть багатомовну."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "Вибрано модель лише для англійської. Для цієї мови виберіть багатомовну."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "Розшифрування аудіофайлів"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "Голосові й записи, офлайн."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "Вибрати якість"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "Вибрати файл"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "Або утримуйте голосове в іншому застосунку, торкніться «Поділитися» й виберіть Eqho."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "Розшифровані файли"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "Розшифрованих файлів поки немає"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "Немає відповідних файлів"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "Їхній текст з’явиться тут."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "Спробуйте інший запит."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "Експорт"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "Невдовзі з’являться нові."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "Нові з’являться через {0} день."
+msgstr[1] "Нові з’являться через {0} дні."
+msgstr[2] "Нові з’являться через {0} днів."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "Безкоштовні хвилини на цей тиждень використано: {0}.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Відкриваємо Google Play…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "Тижневого ліміту більше немає"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "Диктуйте й розшифровуйте голосові повідомлення скільки завгодно."
+
+#: UpgradeUnlockDialog.kt
+msgid "This was a one-time payment.\nYou will not be charged again."
+msgstr "Це був разовий платіж.\nБільше нічого не буде списано."
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Користуйтеся Eqho скільки завгодно."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "Без тижневого ліміту на диктування й голосові повідомлення"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "Один платіж, без підписки й реклами"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "Покупка обробляється…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Разова покупка через Google Play"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "Стартова ціна, ненадовго"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "Раніше {0}. Стартова ціна, ненадовго."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} год"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} год {1} хв"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "слово"
+msgstr[1] "слова"
+msgstr[2] "слів"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "Економія"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "Слова"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "Мовлення"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "економії"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "мовлення"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "з {0} по {1}"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "сьогодні"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "за 7 днів"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "за 30 днів"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "за 13 тижнів"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "за 12 місяців"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "Показати ваші цифри"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "Економія за 7 днів"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "слово за 7 днів"
+msgstr[1] "слова за 7 днів"
+msgstr[2] "слів за 7 днів"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "Останні 7 днів"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "Ви заощадили {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} економії"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "{1} слово за 7 днів"
+msgstr[1] "{1} слова за 7 днів"
+msgstr[2] "{1} слів за 7 днів"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "Голосом"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "Те саме, але друкуючи"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "Тиждень"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "Місяць"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "Квартал"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "Рік"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "Велике число"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "Графік тижня"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "Говорити чи друкувати"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "Синя картка"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "Один рядок"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "Чому ви заощаджуєте час"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "Виходячи з {0} слів за хвилину під час набору, середнього для телефонів."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "Прочитано голосових"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "До {0} зберігався лише загальний підсумок."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "Змінити період"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "Картка на «Диктуванні»"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "Виберіть, як там виглядають ваші цифри."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "Запізнюся на десять хвилин, починайте без мене."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "Можемо перенести дзвінок на третю?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "Ключі під синім вазоном."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "Торкніться кнопки Eqho над клавіатурою."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "Говоріть, і слова одразу з’являться."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "Торкніться галочки."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "Текст вставлено."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "Торкніться кнопки мовлення у верхньому ряду."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "Говоріть, і слова одразу з’являться."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "Торкніться синьої кнопки, і готово."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "Утримуйте голосове в чаті."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "Торкніться «Поділитися» й виберіть Eqho."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "Читайте замість слухати."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "Працює й із записами на телефоні."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "Говоріть"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "Галочка"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "Анімація: відкривається клавіатура, ви торкаєтеся кнопки Eqho, говорите й торкаєтеся галочки, щоб вставити текст."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "Анімація: на клавіатурі Eqho ви торкаєтеся кнопки мовлення, говорите й торкаєтеся ще раз, щоб вставити текст."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "Де ключі?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "Анімація: у чаті ви утримуєте голосове, ділитеся ним з Eqho й читаєте його як текст."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "Читайте"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "Поділитися через"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "Змінити тему"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "Завершити налаштування >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "Завантаження зупинено"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "Модель завантажилася не повністю. Прогрес збережено."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Стан Eqho: готовий"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Стан Eqho: слухає"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Стан Eqho: працює"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Стан Eqho: потрібне налаштування, виконано кроків: {0} з {1}"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Стан Eqho: проблема, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "Готово"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "Працюю · {0} %"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "Працюю"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "Потрібне налаштування · {0} з {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "Диктування працює на цьому телефоні офлайн."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho перетворює ваше мовлення на текст."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "Триває завантаження або розшифрування."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "Для початку потрібні мікрофон і модель."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "Завершити налаштування"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} з {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "Закрити нагадування про налаштування"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "Дозволено"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "Щоб чути ваше диктування"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "Диктуйте в будь-якому застосунку"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "Офлайн-модель"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "Цій мові потрібно {0} ГБ ОЗП."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "Виберіть підтримувану мову."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{0} % із {1} МБ"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} МБ · залишається на телефоні"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "Вибрати мову"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "Вибрати іншу модель"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Перевіряємо покупки…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Підключаємося до Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Купити можна, лише якщо Eqho встановлено з Google Play."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play недоступний. Перевірте з’єднання з інтернетом і спробуйте ще раз."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play ще має підтвердити покупку."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "У цьому обліковому записі Google попередніх покупок не знайдено."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "У вас уже є Eqho Unlimited. Хвилинку…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Покупка не вдалася. Спробуйте ще раз."
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Клавіатура Eqho"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Диктування Eqho"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "Показує плаваючий мікрофон Eqho лише тоді, коли відкрито клавіатуру, і вводить надиктований текст, повністю офлайн, у поле, яким ви користуєтеся. Якщо ви це ввімкнете, показує й кнопку біля голосових повідомлень у WhatsApp. Перевіряє, чи відкрито клавіатуру або WhatsApp і яке поле активне, і читає текст цього поля, щоб вставити ваші слова, лише в пам’яті. У WhatsApp шукає лише голосові повідомлення, їхню тривалість і час, але не читає листування. Пропускає поля паролів і PIN-кодів. Прочитаний текст ніколи не зберігається й не надсилається."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "Голос і введення"

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/hr.po -->
+<resources>
+    <string name="share_target_label">Prepiši</string>
+    <string name="ime_name">Tipkovnica Eqho</string>
+    <string name="qs_tile_label">Eqho diktiranje</string>
+    <string name="accessibility_service_description" formatted="false">Prikazuje plutajući mikrofon Eqha samo dok je tipkovnica otvorena i upisuje diktirani tekst, 100 % izvanmrežno, u tekstno polje koje koristiš. Ako to uključiš, prikazuje i gumb uz glasovne poruke u WhatsAppu. Provjerava je li otvorena tipkovnica ili WhatsApp i koje je polje aktivno te čita tekst tog polja da bi umetnuo tvoje riječi, samo u memoriji. U WhatsAppu traži samo glasovne poruke, njihovo trajanje i vrijeme, nikad pisane poruke. Preskače polja za lozinku i PIN. Pročitani tekst nikad se ne sprema i ne šalje.</string>
+    <string name="ime_subtype_keyboard">Glas i tipkanje</string>
+</resources>

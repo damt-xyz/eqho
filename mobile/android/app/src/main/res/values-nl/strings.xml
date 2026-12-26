@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/nl.po -->
+<resources>
+    <string name="share_target_label">Uitschrijven</string>
+    <string name="ime_name">Eqho-toetsenbord</string>
+    <string name="qs_tile_label">Eqho dicteren</string>
+    <string name="accessibility_service_description" formatted="false">Toont de zwevende Eqho-microfoon alleen als je toetsenbord open is en zet je dictaat, 100% offline, in het tekstvak dat je gebruikt. Als je het aanzet, toont het ook een knop naast spraakberichten in WhatsApp. Het kijkt of er een toetsenbord of WhatsApp open is en welk vak actief is, en leest de tekst van dat vak om je woorden te plaatsen, alleen in het geheugen. In WhatsApp zoekt het alleen naar spraakberichten, hun lengte en tijd, nooit naar je berichten. Wachtwoord- en pincodevelden worden overgeslagen. De gelezen tekst wordt nooit opgeslagen of verstuurd.</string>
+    <string name="ime_subtype_keyboard">Spraak en typen</string>
+</resources>

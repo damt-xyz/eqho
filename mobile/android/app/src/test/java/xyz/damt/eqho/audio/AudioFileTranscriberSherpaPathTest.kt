@@ -35,7 +35,7 @@ class AudioFileTranscriberSherpaPathTest {
         // (download interrupted between last file and marker write).
         val dir = buildSherpaDir(verified = false, label = "unverified")
         assertEquals(
-            "Download a local speech model in the Models tab first.",
+            "Download a speech model in the Language tab first.",
             AudioFileTranscriber.modelGateError(dir.absolutePath)
         )
     }
@@ -44,7 +44,7 @@ class AudioFileTranscriberSherpaPathTest {
     fun missingWhisperFileIsStillRejected() {
         val missing = File(tmpRoot, "models/whispercpp/ggml-small-q5_1.bin")
         assertEquals(
-            "Download a local speech model in the Models tab first.",
+            "Download a speech model in the Language tab first.",
             AudioFileTranscriber.modelGateError(missing.absolutePath)
         )
     }

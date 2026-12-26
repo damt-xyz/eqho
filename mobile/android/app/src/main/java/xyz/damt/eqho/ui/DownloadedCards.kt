@@ -1,5 +1,7 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.trIn
 import xyz.damt.eqho.data.canonicalCardIds
 import xyz.damt.eqho.data.canonicalQualities
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
@@ -7,10 +9,10 @@ import xyz.damt.eqho.engine.SherpaOnnxCatalog
 /** Persisted ownership is independent of the shared files. */
 data class DownloadedCard(val language: String, val quality: DictationQuality, val modelKey: String) {
     val id: String get() = "$language|${quality.token}"
-    val title: String get() = "${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language] ?: language}, ${qualityLabel(quality)}"
+    val title: String get() = "${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language]?.let { languageName(language, it) } ?: language}, ${qualityLabel(quality)}"
 }
 
-fun qualityLabel(quality: DictationQuality): String = if (quality == DictationQuality.HIGH) "High quality" else "Light"
+fun qualityLabel(quality: DictationQuality): String = if (quality == DictationQuality.HIGH) trIn("quality", "High quality") else trIn("quality", "Light")
 
 /**
  * Matches a saved quality against a language's available options, upgrading legacy
@@ -60,8 +62,8 @@ fun lastDownloadOwner(card: DownloadedCard, cards: List<DownloadedCard>): Boolea
     cards.none { it.id != card.id && it.modelKey == card.modelKey }
 
 private fun downloadedCardLanguageName(language: String): String =
-    EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language]
-        ?: EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language.lowercase()]
+    (EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language] ?: EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language.lowercase()])
+        ?.let { languageName(language.lowercase(), it) }
         ?: language
 
 fun sharedLanguageNamesForCard(card: DownloadedCard, ownedCards: List<DownloadedCard>): List<String> =
@@ -77,13 +79,15 @@ fun allSharedLanguageNamesForCard(card: DownloadedCard, ownedCards: List<Downloa
         .distinct()
         .sorted()
 
-fun qualityForModel(key: String): String =
-    if (key.equals(SherpaOnnxCatalog.PARAKEET_TDT_V2, ignoreCase = true) ||
-        key.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
+fun qualityForModel(key: String): String = qualityLabel(dictationQualityForModelKey(key))
+
+internal fun dictationQualityForModelKey(modelKey: String): DictationQuality =
+    if (modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V2, ignoreCase = true) ||
+        modelKey.equals(SherpaOnnxCatalog.PARAKEET_TDT_V3, ignoreCase = true)
     ) {
-        "High quality"
+        DictationQuality.HIGH
     } else {
-        "Light"
+        DictationQuality.STANDARD
     }
 
 fun ownedSelectionMissing(settings: xyz.damt.eqho.data.EqhoSettings, available: List<String>, resolvedKey: String? = null): Boolean {

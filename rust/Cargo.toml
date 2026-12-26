@@ -11,6 +11,7 @@ members = [
     "crates/damt-theme",
     "crates/damt-ui",
     "apps/eqho/eqho-core",
+    "apps/eqho/eqho-tiny",
     "apps/eqho/eqho-platform",
     "apps/eqho/eqho-platform-linux",
     "apps/eqho/eqho-platform-macos",
@@ -23,6 +24,7 @@ members = [
     "apps/eqho/eqho-spike",
 ]
 exclude = [
+    "vendor/tinyasr",
     "apps/eqho/eqho-mobile-ffi",
 ]
 
@@ -44,6 +46,7 @@ damt-platform-win = { path = "crates/damt-platform-win" }
 damt-theme = { path = "crates/damt-theme" }
 damt-ui = { path = "crates/damt-ui" }
 eqho-core = { path = "apps/eqho/eqho-core" }
+eqho-tiny = { path = "apps/eqho/eqho-tiny" }
 eqho-platform = { path = "apps/eqho/eqho-platform" }
 eqho-platform-linux = { path = "apps/eqho/eqho-platform-linux" }
 eqho-platform-macos = { path = "apps/eqho/eqho-platform-macos" }
@@ -53,6 +56,7 @@ eqho-engine = { path = "apps/eqho/eqho-engine" }
 eqho-overlay = { path = "apps/eqho/eqho-overlay" }
 eqho-ui = { path = "apps/eqho/eqho-ui" }
 embed-manifest = "=1.5.1"
+flate2 = "=1.1.11"
 i-slint-backend-testing = "=1.19.0"
 jiff = { version = "=1.0.1", features = ["serde"] }
 libloading = "=0.8.9"
@@ -146,6 +150,10 @@ debug = "line-tables-only"
 
 [profile.dev.package."*"]
 debug = false
+
+# Speech recognition without optimization is too slow for tests.
+[profile.dev.package.tinyasr]
+opt-level = 3
 
 [profile.release]
 lto = "fat"

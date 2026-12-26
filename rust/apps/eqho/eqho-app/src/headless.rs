@@ -82,6 +82,7 @@ pub fn run_e2e_wav_cli(
     dll_dir_override: Option<PathBuf>,
     model_dir_override: Option<PathBuf>,
     gpu_override: Option<bool>,
+    lang: Option<&str>,
 ) -> ExitCode {
     let exe = current_exe_path();
     let dll_dir = resolve_dll_dir(dll_dir_override.as_deref(), &exe);
@@ -148,7 +149,7 @@ pub fn run_e2e_wav_cli(
     let load_ms = load_start.elapsed().as_millis() as u64;
 
     let infer_start = Instant::now();
-    let segments = match host.transcribe(&samples, "en", 1, "", false) {
+    let segments = match host.transcribe(&samples, lang.unwrap_or("en"), 1, "", false) {
         Ok(segs) => segs,
         Err(err) => {
             host.shutdown();

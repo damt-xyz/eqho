@@ -1,5 +1,7 @@
 package xyz.damt.eqho.share
 
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.tr
 import android.app.Application
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
@@ -16,6 +18,7 @@ import xyz.damt.eqho.data.HistoryEntry
 import xyz.damt.eqho.data.TranscribedFileEntry
 import xyz.damt.eqho.data.historyFile
 import xyz.damt.eqho.engine.LanguageInfo
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.entitlement.EqhoEntitlementRuntime
 import xyz.damt.eqho.ime.EngineRuntimeManager
 import xyz.damt.eqho.models.UsableModelPath
@@ -82,7 +85,7 @@ internal class NoteReader(private val app: Application, private val preferences:
         text = saved.text,
         durationSeconds = saved.durationSeconds,
         languageName = saved.languageCode.takeUnless { HistoryEntry.isUnknownLang(it) }
-            ?.let { code -> languages.firstOrNull { it.code.equals(code, ignoreCase = true) }?.name },
+            ?.let { code -> languages.firstOrNull { it.code.equals(code, ignoreCase = true) }?.let { languageName(it.code, it.name) } },
         done = true
     )
 
@@ -99,7 +102,11 @@ internal class NoteReader(private val app: Application, private val preferences:
         }
         val current = preferences.settings.value
         val modelKey = sharedAudioModelKey(
-            preferred = listOf(current.transcribeModelKey, current.activeModelKey, engine.recommendedModelKey(deviceRamMb)),
+            preferred = listOf(
+                current.transcribeModelKey.takeIf { it in installed }.orEmpty(),
+                TinyAsrCatalog.recordingModelKey("", current.activeModelKey, installed),
+                engine.recommendedModelKey(deviceRamMb)
+            ),
             installedKeys = installed
         )
         if (modelKey == null) return CardBlock.NO_MODEL
@@ -120,7 +127,7 @@ internal class NoteReader(private val app: Application, private val preferences:
                 val note = when {
                     now.isTranscribing -> SharedNote(text = now.partialText)
                     saved != null -> finishedNote(saved, languages)
-                    else -> SharedNote(error = now.errorMessage ?: "Could not transcribe this audio file.", done = true)
+                    else -> SharedNote(error = now.errorMessage ?: tr("Could not transcribe this audio file."), done = true)
                 }
                 onUpdate(index, note, now.progressFraction.takeIf { now.isTranscribing })
             }

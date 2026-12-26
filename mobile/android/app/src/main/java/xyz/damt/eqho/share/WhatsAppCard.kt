@@ -1,5 +1,6 @@
 package xyz.damt.eqho.share
 
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -61,7 +62,7 @@ internal fun WhatsAppCard(modifier: Modifier = Modifier) {
             VoiceNotesFolder.connect(context, folder)
             connected = true
         } else {
-            Toast.makeText(context, "Please choose the folder WhatsApp Voice Notes.", Toast.LENGTH_LONG).show()
+            Toast.makeText(context, tr("Please choose the folder WhatsApp Voice Notes."), Toast.LENGTH_LONG).show()
         }
     }
 
@@ -77,9 +78,9 @@ internal fun WhatsAppCard(modifier: Modifier = Modifier) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text = "Button in WhatsApp", color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+                    Text(text = tr("Button in WhatsApp"), color = colors.text, fontSize = 14.sp, fontWeight = FontWeight.Medium)
                     Text(
-                        text = "Shows next to each voice note in a chat",
+                        text = tr("Shows next to each voice note in a chat"),
                         color = colors.textMuted,
                         fontSize = 12.sp,
                         lineHeight = 17.sp
@@ -99,9 +100,9 @@ internal fun WhatsAppCard(modifier: Modifier = Modifier) {
             }
             // One missing step at a time, so the switch is never on without a reason for the missing button.
             if (connected && !mayShowOverApps) {
-                EqhoSecondaryButton(text = "Allow it over other apps", onClick = { openOverlayPermissionSettings(context) })
+                EqhoSecondaryButton(text = tr("Allow it over other apps"), onClick = { openOverlayPermissionSettings(context) })
             } else if (connected && !autoInsertOn) {
-                EqhoSecondaryButton(text = "Turn on Auto-Insert to see it", onClick = { askForAutoInsert = true })
+                EqhoSecondaryButton(text = tr("Turn on Auto-Insert to see it"), onClick = { askForAutoInsert = true })
             }
         }
     }
@@ -111,7 +112,7 @@ internal fun WhatsAppCard(modifier: Modifier = Modifier) {
             onChoose = {
                 askForFolder = false
                 runCatching { folderScreen.launch(VoiceNotesFolder.pickerStart) }.onFailure {
-                    Toast.makeText(context, "This phone has no folder screen.", Toast.LENGTH_LONG).show()
+                    Toast.makeText(context, tr("This phone has no folder screen."), Toast.LENGTH_LONG).show()
                 }
             },
             onDismiss = { askForFolder = false }
@@ -135,25 +136,25 @@ private fun FolderDialog(onChoose: () -> Unit, onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         title = {
-            Text(text = "Read voice notes in WhatsApp", color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = tr("Read voice notes in WhatsApp"), color = colors.text, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 listOf(
-                    "Android now shows WhatsApp's voice note folder.",
-                    "Tap Use this folder, then Allow.",
-                    "Eqho transcribes a voice note only when you tap it.",
-                    "It never reads your messages, and nothing leaves your phone."
+                    tr("Android now shows WhatsApp's voice note folder."),
+                    tr("Tap Use this folder, then Allow."),
+                    tr("Eqho transcribes a voice note only when you tap it."),
+                    tr("It never reads your messages, and nothing leaves your phone.")
                 ).forEach { Text(text = it, color = colors.textMuted, fontSize = 14.sp, lineHeight = 20.sp) }
             }
         },
         confirmButton = {
             TextButton(onClick = onChoose) {
-                Text(text = "Choose folder", color = colors.accentLine, fontWeight = FontWeight.SemiBold)
+                Text(text = tr("Choose folder"), color = colors.accentLine, fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text(text = "Not now", color = colors.textMuted) }
+            TextButton(onClick = onDismiss) { Text(text = tr("Not now"), color = colors.textMuted) }
         }
     )
 }

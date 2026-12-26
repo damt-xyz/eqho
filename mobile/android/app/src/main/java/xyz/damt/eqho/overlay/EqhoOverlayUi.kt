@@ -1,5 +1,6 @@
 package xyz.damt.eqho.overlay
 
+import xyz.damt.eqho.i18n.tr
 import android.graphics.Bitmap
 import android.view.MotionEvent
 import androidx.compose.foundation.Image
@@ -280,7 +281,7 @@ private fun FloatingEqhoTile(
         ) {
             EqhoBrandMark(
                 modifier = Modifier.size(29.dp),
-                contentDescription = "Dictate with Eqho"
+                contentDescription = tr("Dictate with Eqho")
             )
         }
     }
@@ -338,9 +339,9 @@ private fun FloatingBubbleMenu(
             HorizontalDivider(thickness = 1.dp, color = colors.borderSubtle)
             Spacer(modifier = Modifier.height(3.dp))
 
-            MenuActionItem(label = "Dictate", textColor = colors.accentLine, onClick = onDictateNow)
-            MenuActionItem(label = "Open Eqho", textColor = colors.text, onClick = onOpenEqho)
-            MenuActionItem(label = "Hide", textColor = colors.textMuted, onClick = onHideBubble)
+            MenuActionItem(label = tr("Dictate"), textColor = colors.accentLine, onClick = onDictateNow)
+            MenuActionItem(label = tr("Open Eqho"), textColor = colors.text, onClick = onOpenEqho)
+            MenuActionItem(label = tr("Hide"), textColor = colors.textMuted, onClick = onHideBubble)
         }
     }
 }
@@ -501,9 +502,9 @@ private fun CompactFloatingDictationPill(
 
         is DictationUiState.NeedsSetup -> {
             val (label, tapAction) = when (uiState.reason) {
-                SetupRequirement.MODEL_MISSING -> "Download model" to onOpenModels
-                SetupRequirement.MIC_PERMISSION -> "Allow mic" to onOpenEqho
-                SetupRequirement.WEEKLY_QUOTA_REACHED -> "60m limit · Unlock" to onOpenUpgrade
+                SetupRequirement.MODEL_MISSING -> tr("Download model") to onOpenModels
+                SetupRequirement.MIC_PERMISSION -> tr("Allow mic") to onOpenEqho
+                SetupRequirement.WEEKLY_QUOTA_REACHED -> tr("60 min limit · Unlock") to onOpenUpgrade
             }
             CompactStatusActionPill(
                 dotColor = colors.accentLine,
@@ -518,7 +519,7 @@ private fun CompactFloatingDictationPill(
         is DictationUiState.Error -> {
             CompactStatusActionPill(
                 dotColor = colors.error,
-                label = "Retry",
+                label = tr("Retry"),
                 hapticsEnabled = hapticsEnabled,
                 onDragBy = onDragBy,
                 onTap = onRetry,

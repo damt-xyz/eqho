@@ -11,11 +11,13 @@ use eqho_core::modelstore::{ModelEngine, looks_like_memory_error, model_engine};
 use crate::downloader;
 use crate::protocol::{self, HostRequest, HostResponse};
 use crate::sherpa_ffi::SherpaEngine;
+use crate::tiny;
 use crate::whisper_ffi::WhisperEngine;
 
 enum LoadedSpeechEngine {
     Whisper(WhisperEngine),
     Sherpa(SherpaEngine),
+    Tiny(Box<eqho_tiny::TinyEngine>),
 }
 
 /// Run the child model-host IPC loop on stdin/stdout. Returns process exit code.
@@ -111,6 +113,7 @@ pub fn run_child_stdio_loop() -> i32 {
                     }
                     ModelEngine::SherpaNemoCtc => "loading NeMo CTC model (cpu)".into(),
                     ModelEngine::SherpaZipformer => "loading Zipformer model (cpu)".into(),
+                    ModelEngine::TinyAsr => "loading TinyASR language pack (cpu)".into(),
                 };
                 if protocol::write_response(
                     &mut writer,
@@ -166,6 +169,14 @@ pub fn run_child_stdio_loop() -> i32 {
                             )
                         })
                     }
+                    ModelEngine::TinyAsr => tiny::load(&model_path, loaded_threads).map(|eng| {
+                        (
+                            LoadedSpeechEngine::Tiny(Box::new(eng)),
+                            tiny::BACKEND_NAME.to_owned(),
+                            "cpu".to_owned(),
+                            tiny::VERSION.to_owned(),
+                        )
+                    }),
                 };
 
                 match loaded {
@@ -233,6 +244,9 @@ pub fn run_child_stdio_loop() -> i32 {
                         (r, det)
                     }
                     LoadedSpeechEngine::Sherpa(s) => (s.transcribe(&audio, &language), None),
+                    LoadedSpeechEngine::Tiny(t) => {
+                        (tiny::transcribe(t, &audio, &language, &initial_prompt), None)
+                    }
                 };
                 match res {
                     Ok(segments) => {

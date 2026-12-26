@@ -5,6 +5,7 @@
 use crate::modelstore::{
     is_canary_v2_language, is_cohere_nano_language, is_parakeet_v3_language,
 };
+use crate::tinypacks::{tiny_pack, tiny_pack_for_language};
 
 /// High-level compute class used to pick GPU vs CPU inference in `Auto` backend mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -134,11 +135,10 @@ impl HardwareSpecs {
 #[must_use]
 pub fn recommend_english_model_for_specs(specs: HardwareSpecs) -> Option<&'static str> {
     match specs.tier() {
-        HardwareTier::GpuHigh => Some("medium.en"),
-        HardwareTier::GpuMid => None,
-        HardwareTier::GpuEntry => Some("parakeet-110m-en"),
-        HardwareTier::CpuFast => Some("parakeet-tdt-v2"),
-        HardwareTier::CpuLight => Some("parakeet-110m-en"),
+        HardwareTier::GpuHigh | HardwareTier::GpuMid | HardwareTier::CpuFast => {
+            Some("parakeet-tdt-v2")
+        }
+        HardwareTier::GpuEntry | HardwareTier::CpuLight => Some("parakeet-110m-en"),
     }
 }
 
@@ -157,74 +157,53 @@ pub fn recommend_multilingual_model_for_specs(specs: HardwareSpecs) -> &'static 
 pub fn recommend_model_for_specs(specs: HardwareSpecs, lang: &str) -> &'static str {
     let code = lang.trim().to_ascii_lowercase();
     match code.as_str() {
-        "no" => return "nb-whisper-large-no-q5",
-        "mk" => return "buzzasr-macedonian-q5",
-        "sr" => return "cminja-serbian-q5",
-        "da" | "sl" => return "canary-1b-v2",
-        "hi" => return "indicconformer-hi",
-        "el" => return "cohere-transcribe-2.0-nano",
-        "sv" => {
-            return match specs.tier() {
-                HardwareTier::GpuHigh | HardwareTier::GpuMid => "kb-whisper-large-sv-q5",
-                _ => "canary-1b-v2",
+        // High quality is a big Whisper model here, which is slow without a graphics card.
+        "no" | "mk" | "sr" | "sv" => {
+            return match (specs.tier(), code.as_str()) {
+                (HardwareTier::GpuHigh | HardwareTier::GpuMid, "no") => "nb-whisper-large-no-q5",
+                (HardwareTier::GpuHigh | HardwareTier::GpuMid, "mk") => "buzzasr-macedonian-q5",
+                (HardwareTier::GpuHigh | HardwareTier::GpuMid, "sr") => "cminja-serbian-q5",
+                (HardwareTier::GpuHigh | HardwareTier::GpuMid, _) => "kb-whisper-large-sv-q5",
+                _ => small_model_for(&code),
             };
         }
-        "ar" => {
-            return match specs.tier() {
-                HardwareTier::CpuLight | HardwareTier::GpuEntry => "arabic-fastconformer",
+        // These run fast on any normal processor.
+        "da" | "sl" | "hi" | "ar" | "ja" | "el" | "ko" | "vi" => {
+            return match (specs.tier(), code.as_str()) {
+                (HardwareTier::CpuLight | HardwareTier::GpuEntry, _) => small_model_for(&code),
+                (_, "da" | "sl") => "canary-1b-v2",
+                (_, "hi") => "indicconformer-hi",
                 _ => "cohere-transcribe-2.0-nano",
             };
         }
-        "ja" => {
-            return match specs.tier() {
-                HardwareTier::CpuLight | HardwareTier::GpuEntry => "reazonspeech-ja",
-                _ => "cohere-transcribe-2.0-nano",
-            };
+        "cs" | "hr" | "ro" | "tr" | "id" | "ms" => return small_model_for(&code),
+        "sk" | "uk" if matches!(specs.tier(), HardwareTier::GpuHigh | HardwareTier::GpuMid) => {
+            return "parakeet-tdt-v3";
         }
-        "ko" | "vi" => {
-            return match specs.tier() {
-                HardwareTier::CpuLight => "cohere-transcribe-2.0-nano",
-                HardwareTier::GpuHigh | HardwareTier::GpuMid => "cohere-transcribe-2.0-nano",
-                _ => "cohere-transcribe-2.0-nano",
-            };
+        "sk" | "bg" | "uk" | "fi" if specs.tier() != HardwareTier::CpuFast => {
+            return small_model_for(&code);
         }
         _ => {}
     }
 
-    let is_en = code == "en";
+    if crate::settings::has_one_small_model(&code) {
+        return small_model_for(&code);
+    }
+    if code == "en" {
+        return recommend_english_model_for_specs(specs).unwrap_or("parakeet-tdt-v2");
+    }
     match specs.tier() {
-        HardwareTier::GpuHigh => {
-            if is_en {
-                "medium.en"
-            } else {
-                "large-v3-turbo-q5"
-            }
-        }
-        HardwareTier::GpuMid => "large-v3-turbo-q5",
-        HardwareTier::GpuEntry => {
-            if is_en {
-                "parakeet-110m-en"
-            } else {
-                "small-q5"
-            }
-        }
-        HardwareTier::CpuFast => {
-            if is_en {
-                "parakeet-tdt-v2"
-            } else if is_parakeet_v3_language(&code) {
-                "parakeet-tdt-v3"
-            } else {
-                "small-q5"
-            }
-        }
-        HardwareTier::CpuLight => {
-            if is_en {
-                "parakeet-110m-en"
-            } else {
-                "small-q5"
-            }
+        HardwareTier::GpuHigh | HardwareTier::GpuMid => "large-v3-turbo-q5",
+        HardwareTier::CpuFast if is_parakeet_v3_language(&code) => "parakeet-tdt-v3",
+        HardwareTier::CpuFast | HardwareTier::GpuEntry | HardwareTier::CpuLight => {
+            small_model_for(&code)
         }
     }
+}
+
+/// The smallest good model for `code`: its TinyASR language pack.
+fn small_model_for(code: &str) -> &'static str {
+    tiny_pack_for_language(code).map_or("small-q5", |pack| pack.key)
 }
 
 /// Plain-English warning when a speech model is likely to lag or fail on `specs` (`""` = good fit).
@@ -303,6 +282,16 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
         );
     }
 
+    if let Some(pack) = tiny_pack(model_key) {
+        return if pack.languages.contains(&code.as_str()) {
+            String::new()
+        } else {
+            format!(
+                "This model does not know {lang_name}. Choose {lang_name} in the Language tab for the right one."
+            )
+        };
+    }
+
     match model_key {
         "cohere-transcribe-2.0-nano" => {
             if code == "zh" {
@@ -350,8 +339,6 @@ pub fn speech_model_language_warning(model_key: &str, lang: &str) -> String {
                 format!(
                     "Supports 16 European languages only: does not transcribe {lang_name}. Choose {lang_name} in the Language tab."
                 )
-            } else if code == "fi" {
-                "Finnish has more mistakes on this model (about 1 in 5 words). A graphics card allows a better one.".to_owned()
             } else {
                 String::new()
             }
@@ -491,17 +478,19 @@ mod tests {
 
     #[test]
     fn recommends_expected_models() {
-        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "medium.en");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "en"), "parakeet-tdt-v2");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "uk"), "parakeet-tdt-v3");
         assert_eq!(recommend_model(HardwareClass::Gpu, "de"), "large-v3-turbo-q5");
         assert_eq!(recommend_model(HardwareClass::Cpu, "en"), "parakeet-tdt-v2");
         assert_eq!(recommend_model(HardwareClass::Cpu, "fr"), "parakeet-tdt-v3");
         assert_eq!(recommend_model(HardwareClass::Cpu, "ja"), "cohere-transcribe-2.0-nano");
         assert_eq!(recommend_model(HardwareClass::Cpu, "ar"), "cohere-transcribe-2.0-nano");
-        assert_eq!(recommend_model(HardwareClass::Cpu, "sr"), "cminja-serbian-q5");
-        assert_eq!(recommend_model(HardwareClass::Cpu, "mk"), "buzzasr-macedonian-q5");
-        assert_eq!(recommend_model(HardwareClass::Cpu, "no"), "nb-whisper-large-no-q5");
+        assert_eq!(recommend_model(HardwareClass::Cpu, "sr"), "tinyasr-bg-sr-hr-bs-sl-mk");
+        assert_eq!(recommend_model(HardwareClass::Cpu, "mk"), "tinyasr-bg-sr-hr-bs-sl-mk");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "no"), "nb-whisper-large-no-q5");
         assert_eq!(recommend_model(HardwareClass::Gpu, "sv"), "kb-whisper-large-sv-q5");
         assert_eq!(recommend_model(HardwareClass::Cpu, "da"), "canary-1b-v2");
+        assert_eq!(recommend_model(HardwareClass::Gpu, "mk"), "buzzasr-macedonian-q5");
         assert_eq!(recommend_model(HardwareClass::Cpu, "hi"), "indicconformer-hi");
         assert_eq!(recommend_model(HardwareClass::Cpu, "el"), "cohere-transcribe-2.0-nano");
     }
@@ -517,7 +506,7 @@ mod tests {
             total_ram_mb: Some(16 * 1024),
         };
         assert_eq!(rtx_3060_laptop.tier(), HardwareTier::GpuHigh);
-        assert_eq!(recommend_english_model_for_specs(rtx_3060_laptop), Some("medium.en"));
+        assert_eq!(recommend_english_model_for_specs(rtx_3060_laptop), Some("parakeet-tdt-v2"));
         assert_eq!(
             recommend_multilingual_model_for_specs(rtx_3060_laptop),
             "large-v3-turbo-q5"
@@ -533,8 +522,9 @@ mod tests {
         };
         assert_eq!(high_gpu.tier(), HardwareTier::GpuHigh);
         assert_eq!(high_gpu.hardware_class(), HardwareClass::Gpu);
-        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "medium.en");
-        assert_eq!(recommend_model_for_specs(high_gpu, "bg"), "large-v3-turbo-q5");
+        assert_eq!(recommend_model_for_specs(high_gpu, "en"), "parakeet-tdt-v2");
+        assert_eq!(recommend_model_for_specs(high_gpu, "bg"), "tinyasr-bg-sr-hr-bs-sl-mk");
+        assert_eq!(recommend_model_for_specs(high_gpu, "pl"), "large-v3-turbo-q5");
 
         // Mid-VRAM laptop GPU (4 GB GTX 1650 / RTX 3050) or 8 GB Apple Silicon (~5.3 GB Metal)
         let mid_gpu = HardwareSpecs {
@@ -546,7 +536,7 @@ mod tests {
         };
         assert_eq!(mid_gpu.tier(), HardwareTier::GpuMid);
         assert_eq!(mid_gpu.hardware_class(), HardwareClass::Gpu);
-        assert_eq!(recommend_model_for_specs(mid_gpu, "en"), "large-v3-turbo-q5");
+        assert_eq!(recommend_model_for_specs(mid_gpu, "en"), "parakeet-tdt-v2");
         assert_eq!(recommend_model_for_specs(mid_gpu, "de"), "large-v3-turbo-q5");
 
         // Entry 2 GB GPU (MX450 / GT 1030)
@@ -559,7 +549,7 @@ mod tests {
         };
         assert_eq!(entry_gpu.tier(), HardwareTier::GpuEntry);
         assert_eq!(recommend_model_for_specs(entry_gpu, "en"), "parakeet-110m-en");
-        assert_eq!(recommend_model_for_specs(entry_gpu, "es"), "small-q5");
+        assert_eq!(recommend_model_for_specs(entry_gpu, "es"), "tinyasr-en-es-it-pt");
 
         // Modern iGPU laptop (e.g. Intel i7-8650U + UHD 620, 8 threads, AVX2, 32 GB total RAM)
         let fast_cpu = HardwareSpecs {
@@ -575,7 +565,7 @@ mod tests {
         assert_eq!(recommend_model_for_specs(fast_cpu, "fr"), "parakeet-tdt-v3");
         assert_eq!(recommend_model_for_specs(fast_cpu, "bg"), "parakeet-tdt-v3");
         assert_eq!(recommend_model_for_specs(fast_cpu, "ja"), "cohere-transcribe-2.0-nano");
-        assert_eq!(recommend_model_for_specs(fast_cpu, "zh"), "small-q5");
+        assert_eq!(recommend_model_for_specs(fast_cpu, "zh"), "tinyasr-zh");
         assert!(!speech_model_hardware_warning("large-v3-turbo", fast_cpu, false).is_empty());
         assert!(!speech_model_hardware_warning("large-v3-turbo-q5", fast_cpu, false).is_empty());
         assert!(speech_model_hardware_warning("parakeet-tdt-v2", fast_cpu, false).is_empty());
@@ -586,7 +576,7 @@ mod tests {
         assert!(speech_model_language_warning("small-q5", "bg").contains("Bulgarian"));
         assert!(speech_model_language_warning("small-q5", "ar").contains("Arabic"));
         assert!(speech_model_language_warning("parakeet-tdt-v3", "de").is_empty());
-        assert!(speech_model_language_warning("parakeet-tdt-v3", "fi").contains("Finnish"));
+        assert!(speech_model_language_warning("parakeet-tdt-v3", "fi").is_empty());
         assert!(speech_model_language_warning("parakeet-tdt-v3", "ja").contains("16 European"));
         assert!(speech_model_language_warning("parakeet-tdt-v3", "cs").is_empty());
         assert!(speech_model_language_warning("parakeet-tdt-v3", "hr").is_empty());
@@ -594,6 +584,8 @@ mod tests {
         assert!(speech_model_language_warning("parakeet-tdt-v2", "de").contains("English-only"));
         assert!(speech_model_language_warning("parakeet-110m-en", "de").contains("English-only"));
         assert!(speech_model_language_warning("parakeet-tdt-v2", "en").is_empty());
+        assert!(speech_model_language_warning("tinyasr-pl-cs-sk", "cs").is_empty());
+        assert!(speech_model_language_warning("tinyasr-pl-cs-sk", "hr").contains("Croatian"));
 
         // Low-spec / older CPU (dual-core or no AVX2) or tight RAM (< 2 GiB when total unknown)
         let dual_core = HardwareSpecs {
@@ -616,7 +608,7 @@ mod tests {
             total_ram_mb: Some(8192),
         };
         assert_eq!(no_avx2.tier(), HardwareTier::CpuLight);
-        assert_eq!(recommend_model_for_specs(no_avx2, "de"), "small-q5");
+        assert_eq!(recommend_model_for_specs(no_avx2, "de"), "tinyasr-fr-de");
 
         let tight_ram = HardwareSpecs {
             gpu_vram_mb: 8 * 1024,

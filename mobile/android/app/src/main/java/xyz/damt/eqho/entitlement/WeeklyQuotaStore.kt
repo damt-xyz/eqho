@@ -1,5 +1,6 @@
 package xyz.damt.eqho.entitlement
 
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -55,31 +56,31 @@ data class WeeklyQuotaSnapshot(
             usedMs <= 0L -> 0
             else -> usedMinutesRounded.coerceAtLeast(1)
         }
-        return "$shownMinutes / $limitMinutes min used"
+        return tr("{0} / {1} min used", shownMinutes, limitMinutes)
     }
 
     fun formatRemainingLabel(): String = when {
-        isLimitReached -> "Weekly limit reached"
-        !cycleActive -> "$limitMinutes min free / 7 days"
-        else -> "$remainingMinutesCeil min left"
+        isLimitReached -> tr("Weekly limit reached")
+        !cycleActive -> tr("{0} min free / 7 days", limitMinutes)
+        else -> tr("{0} min left", remainingMinutesCeil)
     }
 
     fun formatResetLabel(nowMs: Long): String {
         if (!cycleActive || resetsAtMs <= 0L) {
-            return "Starts on first use"
+            return tr("Starts on first use")
         }
         val diffMs = (resetsAtMs - nowMs).coerceAtLeast(0L)
-        if (diffMs <= 0L) return "Resets now"
+        if (diffMs <= 0L) return tr("Resets now")
         val totalMinutes = ceil(diffMs / 60_000.0).toLong()
         val days = totalMinutes / (24L * 60L)
         val hours = (totalMinutes % (24L * 60L)) / 60L
         val mins = totalMinutes % 60L
         return when {
-            days > 0L && hours > 0L -> "Resets in ${days}d ${hours}h"
-            days > 0L -> "Resets in ${days}d"
-            hours > 0L && mins > 0L -> "Resets in ${hours}h ${mins}m"
-            hours > 0L -> "Resets in ${hours}h"
-            else -> "Resets in ${mins.coerceAtLeast(1L)}m"
+            days > 0L && hours > 0L -> tr("Resets in {0}d {1}h", days, hours)
+            days > 0L -> tr("Resets in {0}d", days)
+            hours > 0L && mins > 0L -> tr("Resets in {0}h {1}m", hours, mins)
+            hours > 0L -> tr("Resets in {0}h", hours)
+            else -> tr("Resets in {0}m", mins.coerceAtLeast(1L))
         }
     }
 }

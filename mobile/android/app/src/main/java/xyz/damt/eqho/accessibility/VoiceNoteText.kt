@@ -1,5 +1,6 @@
 package xyz.damt.eqho.accessibility
 
+import xyz.damt.eqho.i18n.tr
 import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -14,6 +15,8 @@ import android.view.ViewGroup.LayoutParams.MATCH_PARENT
 import android.view.ViewGroup.LayoutParams.WRAP_CONTENT
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
+import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
@@ -41,7 +44,8 @@ internal class VoiceNoteText(
     private val context: Context,
     private val settings: () -> EqhoSettings,
     private val keyboardTop: () -> Int,
-    private val onResized: () -> Unit
+    private val onResized: () -> Unit,
+    private val onClose: () -> Unit
 ) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val density = context.resources.displayMetrics.density
@@ -73,6 +77,7 @@ internal class VoiceNoteText(
             val added = TextBox(context, overlayColors(context, settings()))
             added.setText(shared, place.maxHeight)
             added.setOnClickListener { copy(added) }
+            added.close.setOnClickListener { onClose() }
             added.addOnLayoutChangeListener { _, _, top, _, bottom, _, oldTop, _, oldBottom ->
                 if (bottom - top != oldBottom - oldTop) added.post(onResized)
             }
@@ -92,6 +97,7 @@ internal class VoiceNoteText(
         val closing = box ?: return
         box = null
         closing.setOnClickListener(null)
+        closing.close.setOnClickListener(null)
         closing.animate().alpha(0f).setDuration(FOLD_MS).withEndAction {
             runCatching { windows.removeViewImmediate(closing) }
         }
@@ -119,7 +125,7 @@ internal class VoiceNoteText(
         val text = box.copyable ?: return
         EqhoHaptics.perform(context, settings().hapticsEnabled, EqhoHaptics.Pattern.CONFIRM)
         context.getSystemService(ClipboardManager::class.java)?.setPrimaryClip(ClipData.newPlainText("Eqho transcript", text))
-        box.showCopied()
+        box.copied = true
     }
 
     private fun screenSize() = DisplayMetrics().also { metrics ->
@@ -150,19 +156,35 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
         accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
     private val details = label(12f, colors.textMuted.toArgb(), R.font.inter_regular)
-    private val action = label(13f, colors.accentLine.toArgb(), R.font.inter_medium)
+    private val action = label(13f, colors.text.toArgb(), R.font.inter_medium)
+
+    /** Small to look at, with a full-size area to tap. */
+    val close = ImageButton(context).apply {
+        setImageResource(R.drawable.ic_close)
+        setColorFilter(colors.textMuted.toArgb())
+        background = null
+        scaleType = ImageView.ScaleType.FIT_CENTER
+        contentDescription = tr("Close")
+    }
     private val scroll = object : ScrollView(context) {
         var most = Int.MAX_VALUE
         override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) =
             super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(most, MeasureSpec.AT_MOST))
     }
-    private val backToCopy = Runnable { action.text = "Copy" }
 
     /** The finished text, or null while there is nothing to copy. */
     var copyable: String? = null
         private set
 
+    /** "Copied" stays for as long as the text is open. */
+    var copied = false
+        set(value) {
+            field = value
+            showAction()
+        }
+
     init {
+        isForceDarkAllowed = false
         orientation = VERTICAL
         // GradientDrawable has its own "colors".
         val palette = colors
@@ -172,14 +194,21 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
             setStroke(density.toInt().coerceAtLeast(1), palette.border.toArgb())
         }
         val side = (14 * density).toInt()
-        words.setPadding(side, (12 * density).toInt(), side, (2 * density).toInt())
+        words.setPadding(side, (12 * density).toInt(), 0, (2 * density).toInt())
         // The text scrolls by itself, so it passes a plain tap on to the box.
         words.setOnClickListener { performClick() }
         scroll.addView(words, MATCH_PARENT, WRAP_CONTENT)
-        addView(scroll, MATCH_PARENT, WRAP_CONTENT)
+        val top = LinearLayout(context).apply {
+            addView(scroll, LayoutParams(0, WRAP_CONTENT, 1f))
+            val tap = (CLOSE_DP * density).toInt()
+            val around = ((CLOSE_DP - CROSS_DP) / 2 * density).toInt()
+            close.setPadding(around, (14 * density).toInt(), around, tap - ((14 + CROSS_DP) * density).toInt())
+            addView(close, LayoutParams(tap, tap))
+        }
+        addView(top, MATCH_PARENT, WRAP_CONTENT)
         val foot = LinearLayout(context).apply {
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(side, (4 * density).toInt(), side, (10 * density).toInt())
+            setPadding(side, (8 * density).toInt(), side, (12 * density).toInt())
             addView(details, LayoutParams(0, WRAP_CONTENT, 1f))
             addView(action, WRAP_CONTENT, WRAP_CONTENT)
         }
@@ -187,19 +216,18 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
     }
 
     fun setText(note: SharedNote, maxHeight: Int) {
-        scroll.most = maxHeight - (36 * density).toInt()
+        scroll.most = maxHeight - (42 * density).toInt()
         val text = note.error ?: note.text
         if (words.text.toString() != text) words.text = text
         words.setTextColor((if (note.error != null) colors.error else colors.text).toArgb())
-        details.text = if (note.done) noteDetails(note).orEmpty() else "Listening"
+        details.text = if (note.done) noteDetails(note).orEmpty() else tr("Listening")
         copyable = note.text.takeIf { note.done && note.error == null }
-        if (copyable == null) action.text = "" else if (action.text.isEmpty()) action.text = "Copy"
+        showAction()
     }
 
-    fun showCopied() {
-        action.text = "Copied"
-        removeCallbacks(backToCopy)
-        postDelayed(backToCopy, 1_600L)
+    private fun showAction() {
+        action.text = if (copyable == null) "" else if (copied) tr("Copied") else tr("Copy")
+        action.setTextColor((if (copied) colors.accentLine else colors.text).toArgb())
     }
 
     private fun label(size: Float, color: Int, font: Int) = TextView(context).apply {
@@ -207,5 +235,10 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
         setTextColor(color)
         typeface = resources.getFont(font)
         includeFontPadding = false
+    }
+
+    private companion object {
+        const val CLOSE_DP = 48
+        const val CROSS_DP = 14
     }
 }

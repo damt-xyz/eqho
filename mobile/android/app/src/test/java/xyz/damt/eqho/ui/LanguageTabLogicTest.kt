@@ -173,6 +173,8 @@ class LanguageTabLogicTest {
         assertEquals(listOf("fr"), filterLanguageRows(rows, "fr").map { it.code })
         assertEquals(2, filterLanguageRows(rows, "").size)
         assertTrue(filterLanguageRows(rows, "zzz").isEmpty())
+        val chinese = listOf(LanguageRow(code = "zh", ownName = "中文", englishName = "Mandarin", canRun = true, ramNeedGb = 0))
+        listOf("chin", "Chinese", "mandarin", "中文", "zh").forEach { assertEquals(it, 1, filterLanguageRows(chinese, it).size) }
     }
 
     // ------------------------------------------------------------ debug override
@@ -577,8 +579,8 @@ class LanguageTabLogicTest {
 
     @Test
     fun titleTemplateSplitsAroundTheCardName() {
-        assertEquals("" to " needs a download", splitTitleTemplate("%1\$s needs a download"))
-        assertEquals("Downloading " to "", splitTitleTemplate("Downloading %1\$s"))
+        assertEquals("" to " needs a download", splitTitleTemplate("{0} needs a download"))
+        assertEquals("Downloading " to "", splitTitleTemplate("Downloading {0}"))
         assertEquals("plain" to "", splitTitleTemplate("plain"))
     }
 
@@ -587,6 +589,23 @@ class LanguageTabLogicTest {
         assertFalse(animationsEnabledFor(0f))
         assertTrue(animationsEnabledFor(1f))
         assertTrue(animationsEnabledFor(0.5f))
+    }
+
+    @Test
+    fun aNewLanguageStartsOnWhatIsAlreadyOnThePhone() {
+        val keys = listOf("parakeet-110m-en", "parakeet-tdt-v2", "parakeet-tdt-v3", "tinyasr-en-es-it-pt")
+        val need = mapOf("parakeet-tdt-v3" to 6144L, "parakeet-tdt-v2" to 6144L)
+        val big = PhoneProfile(12, 8, 2_840)
+        fun first(code: String, vararg installed: String, phone: PhoneProfile = big) =
+            firstOptionForLanguage(code, phone.soldRamGb * 1024L, keys, installed.toList(), need, phone)?.modelKey
+        // Nothing there: the default. Only the small one there: that one. Both there: the default.
+        assertEquals("parakeet-tdt-v3", first("es"))
+        assertEquals("tinyasr-en-es-it-pt", first("es", "tinyasr-en-es-it-pt"))
+        assertEquals("parakeet-tdt-v3", first("es", "tinyasr-en-es-it-pt", "parakeet-tdt-v3"))
+        assertEquals("parakeet-110m-en", first("en", "parakeet-110m-en"))
+        // A model this phone must not use does not count, even when its file is there.
+        assertEquals("tinyasr-en-es-it-pt", first("es", "parakeet-tdt-v3", phone = PhoneProfile(4, 8, 2_840)))
+        assertNull(first("xx"))
     }
 
     @Test

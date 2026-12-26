@@ -4,13 +4,17 @@
 
 pub mod history_ffi;
 pub mod pill_ffi;
+pub mod sign_ffi;
 pub mod stream_ffi;
+pub mod tiny_ffi;
 pub mod vad_ffi;
 pub mod whisper_abi;
 
 pub use history_ffi::*;
 pub use pill_ffi::*;
+pub use sign_ffi::*;
 pub use stream_ffi::*;
+pub use tiny_ffi::*;
 pub use vad_ffi::*;
 
 use std::collections::{BTreeMap, HashMap};

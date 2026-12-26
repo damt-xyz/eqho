@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui.status
 
+import xyz.damt.eqho.i18n.tr
 import android.provider.Settings
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -167,7 +168,7 @@ fun EqhoHeader(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 HeaderCircleButton(
-                    contentDescription = "Toggle theme",
+                    contentDescription = tr("Toggle theme"),
                     onClick = onToggleTheme
                 ) {
                     if (colors.isDark) {
@@ -177,7 +178,7 @@ fun EqhoHeader(
                     }
                 }
                 HeaderCircleButton(
-                    contentDescription = "Settings",
+                    contentDescription = tr("Settings"),
                     onClick = onOpenSettings
                 ) {
                     EqhoSettingsGearIcon(
@@ -379,7 +380,7 @@ private fun StatusPopup(
     val density = LocalDensity.current
     val popupShape = RoundedCornerShape(StatusPopupLayoutSpec.cornerRadius)
     val actionLabel = when (status) {
-        is EqhoStatus.SetupNeeded -> "Finish setup >"
+        is EqhoStatus.SetupNeeded -> tr("Finish setup >")
         is EqhoStatus.Problem -> status.actionLabel + " >"
         else -> null
     }
@@ -490,7 +491,7 @@ private fun StatusPopup(
                             .clip(CircleShape)
                             .clickable(onClick = onDismiss)
                             .semantics {
-                                contentDescription = "Close"
+                                contentDescription = tr("Close")
                                 role = Role.Button
                             },
                         contentAlignment = Alignment.Center

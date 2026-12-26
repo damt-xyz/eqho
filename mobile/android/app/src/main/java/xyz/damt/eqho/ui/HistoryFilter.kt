@@ -1,5 +1,10 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.dateLocale
+import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.languageName
+import xyz.damt.eqho.i18n.datePattern
+import xyz.damt.eqho.i18n.trKey
 import xyz.damt.eqho.data.HistoryEntry
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -12,56 +17,63 @@ import java.util.TimeZone
  * `Any time`, `Today`, `This week`, `This month`, plus a custom `Pick dates` range
  * backed by [HistoryFilterState.dateRangeStartMs]/[HistoryFilterState.dateRangeEndMs].
  */
-enum class HistoryDateFilter(val label: String) {
-    ANY_TIME("Any time"),
-    TODAY("Today"),
-    THIS_WEEK("This week"),
-    THIS_MONTH("This month"),
-    PICK_DATES("Pick dates")
+enum class HistoryDateFilter(private val text: String) {
+    ANY_TIME(trKey("Any time")),
+    TODAY(trKey("Today")),
+    THIS_WEEK(trKey("This week")),
+    THIS_MONTH(trKey("This month")),
+    PICK_DATES(trKey("Pick dates"));
+
+    val label: String get() = tr(text)
 }
 
 /**
  * Delivery outcome filter for transcript history entries (kept from the pre-redesign
  * History dialog; the redesign sheet surfaces Source instead, but the pure criterion stays).
  */
-enum class HistoryDeliveryFilter(val label: String) {
-    ALL("All"),
-    INSERTED("Auto-inserted"),
-    COPIED("Copied only")
+enum class HistoryDeliveryFilter(private val text: String) {
+    ALL(trKey("All")),
+    INSERTED(trKey("Auto-inserted")),
+    COPIED(trKey("Copied only"));
+
+    val label: String get() = tr(text)
 }
 
 /**
- * Dictation source filter matching the Android redesign History sheet (section 6).
- * `HistoryEntry` does not persist a source yet, so matching goes through an injected
- * classifier (see [filterHistoryEntries]); entries with an unknown source (`null`)
- * only match [ALL].
+ * Where a transcript comes from. `HistoryEntry` does not record it, so [historyEntrySource] finds
+ * out. Floating button and keyboard cannot be told apart, both are [DICTATION].
  */
-enum class HistorySourceFilter(val label: String) {
-    ALL("All"),
-    FLOATING_BUTTON("Floating button"),
-    KEYBOARD("Keyboard"),
-    AUDIO_FILES("Audio files")
+enum class HistorySourceFilter(private val text: String) {
+    ALL(trKey("All")),
+    DICTATION(trKey("Dictation")),
+    AUDIO_FILES(trKey("Audio files"));
+
+    val label: String get() = tr(text)
 }
 
 /**
  * Recording duration bucket filter matching the Android redesign History sheet:
  * `Any`, `Under 10 s`, `10 s to 1 min`, `Over 1 min`.
  */
-enum class HistoryLengthFilter(val label: String) {
-    ANY("Any"),
-    UNDER_10_S("Under 10 s"),
-    FROM_10_S_TO_1_MIN("10 s to 1 min"),
-    OVER_1_MIN("Over 1 min")
+enum class HistoryLengthFilter(private val text: String) {
+    ANY(trKey("Any")),
+    UNDER_10_S(trKey("Under 10 s")),
+    FROM_10_S_TO_1_MIN(trKey("10 s to 1 min")),
+    OVER_1_MIN(trKey("Over 1 min"));
+
+    val label: String get() = tr(text)
 }
 
 /**
  * Sort order for the History list matching the Android redesign History sheet:
  * `Newest`, `Oldest`, `Longest`.
  */
-enum class HistorySortOrder(val label: String) {
-    NEWEST("Newest"),
-    OLDEST("Oldest"),
-    LONGEST("Longest")
+enum class HistorySortOrder(private val text: String) {
+    NEWEST(trKey("Newest")),
+    OLDEST(trKey("Oldest")),
+    LONGEST(trKey("Longest"));
+
+    val label: String get() = tr(text)
 }
 
 data class HistoryLanguageOption(
@@ -131,7 +143,7 @@ fun extractHistoryLanguageOptions(
         .map { (code, count) ->
             HistoryLanguageOption(
                 code = code,
-                displayName = EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code]
+                displayName = EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code]?.let { languageName(code, it) }
                     ?: code.uppercase(Locale.ROOT),
                 count = count
             )
@@ -199,8 +211,7 @@ private fun dateWindowMatches(
 /**
  * Filter history entries by search query (transcript text or formatted timestamp) plus
  * multi-category [filter] criteria (date period or custom range, languages, delivery
- * status, dictation source, and duration). [sourceOf] classifies each entry's dictation
- * source; entries with an unrecorded source (`null`) only match [HistorySourceFilter.ALL].
+ * status, dictation source, and duration). [sourceOf] tells where an entry comes from.
  */
 fun filterHistoryEntries(
     entries: List<HistoryEntry>,
@@ -208,7 +219,7 @@ fun filterHistoryEntries(
     filter: HistoryFilterState,
     nowMillis: Long = System.currentTimeMillis(),
     timeZone: TimeZone = TimeZone.getDefault(),
-    sourceOf: (HistoryEntry) -> HistorySourceFilter? = { null }
+    sourceOf: (HistoryEntry) -> HistorySourceFilter
 ): List<HistoryEntry> {
     val normalizedQuery = query.trim().lowercase(Locale.ROOT)
     val normalizedLangs = filter.languages
@@ -218,7 +229,7 @@ fun filterHistoryEntries(
     val nowDay = if (filter.date != HistoryDateFilter.ANY_TIME) localDayOrdinal(nowMillis, timeZone) else 0L
 
     val shortDateFormatter = if (normalizedQuery.isNotEmpty()) {
-        SimpleDateFormat("MMM d, HH:mm", Locale.getDefault()).apply { this.timeZone = timeZone }
+        SimpleDateFormat(datePattern("MMMdHHmm", "MMM d, HH:mm"), dateLocale()).apply { this.timeZone = timeZone }
     } else {
         null
     }

@@ -1,5 +1,6 @@
 package xyz.damt.eqho.data
 
+import xyz.damt.eqho.i18n.AppLanguage
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +40,8 @@ data class EqhoSettings(
     val pendingDownloadedCards: Set<String> = emptySet(),
     val startedDownloadedCards: Set<String> = emptySet(),
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
+    /** Language of the app's own texts, see `AppLanguage`; blank = the language of the phone. */
+    val appLanguage: String = "",
     val triggerMode: DictationTriggerMode = DictationTriggerMode.TAP,
     val hapticsEnabled: Boolean = true,
     val autoSwitchBack: Boolean = false,
@@ -108,7 +111,13 @@ internal fun EqhoSettings.canonicalQualities(): EqhoSettings = copy(
 class EqhoPreferencesStore internal constructor(private val prefs: SharedPreferences) {
     constructor(context: Context) : this(
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-    )
+    ) {
+        val app = context.applicationContext
+        showLanguage = { AppLanguage.show(app, it) }
+        showLanguage(settings.value.appLanguage)
+    }
+
+    private var showLanguage: (String) -> Unit = {}
 
     private val _settings = MutableStateFlow(readFromPrefs())
     val settings: StateFlow<EqhoSettings> = _settings.asStateFlow()
@@ -116,6 +125,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
     // Keep strong reference so SharedPreferences does not GC the listener
     private val preferenceChangeListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ ->
         _settings.value = readFromPrefs()
+        showLanguage(settings.value.appLanguage)
     }
 
     init {
@@ -136,6 +146,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         private const val KEY_TRANSCRIBE_MODEL = "transcribe_model_key"
         private const val KEY_DICTATION_QUALITY = "dictation_quality"
         private const val KEY_THEME_MODE = "theme_mode"
+        private const val KEY_APP_LANGUAGE = "app_language"
         private const val KEY_TRIGGER_MODE = "trigger_mode"
         private const val KEY_HAPTICS = "haptics_enabled"
         private const val KEY_AUTO_SWITCH_BACK = "auto_switch_back"
@@ -244,6 +255,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             pendingDownloadedCards = prefs.getStringSet("pending_downloaded_cards", emptySet()).orEmpty().toSet(),
             downloadedCardsMigrated = prefs.getBoolean("downloaded_cards_migrated", false),
             themeMode = themeMode,
+            appLanguage = prefs.getString(KEY_APP_LANGUAGE, "").orEmpty(),
             triggerMode = triggerMode,
             hapticsEnabled = haptics,
             autoSwitchBack = autoSwitchBack,
@@ -315,6 +327,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
             putQualities(sanitized)
             putBoolean("downloaded_cards_migrated", sanitized.downloadedCardsMigrated)
             putString(KEY_THEME_MODE, sanitized.themeMode.name)
+            putString(KEY_APP_LANGUAGE, sanitized.appLanguage)
             putString(KEY_TRIGGER_MODE, sanitized.triggerMode.name)
             putBoolean(KEY_HAPTICS, sanitized.hapticsEnabled)
             putBoolean(KEY_AUTO_SWITCH_BACK, sanitized.autoSwitchBack)
@@ -339,6 +352,7 @@ class EqhoPreferencesStore internal constructor(private val prefs: SharedPrefere
         }
 
         _settings.value = sanitized
+        showLanguage(sanitized.appLanguage)
     }
 
     fun updateSelectedLanguage(languageCode: String) {

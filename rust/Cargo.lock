@@ -1282,6 +1282,7 @@ name = "eqho-host"
 version = "0.10.0"
 dependencies = [
  "eqho-core",
+ "eqho-tiny",
  "libloading",
  "serde",
  "serde_json",
@@ -1353,6 +1354,15 @@ dependencies = [
  "slint",
  "thiserror 2.0.21",
  "windows",
+]
+
+[[package]]
+name = "eqho-tiny"
+version = "0.10.0"
+dependencies = [
+ "flate2",
+ "thiserror 2.0.21",
+ "tinyasr",
 ]
 
 [[package]]
@@ -5054,6 +5064,10 @@ dependencies = [
  "pkg-config",
  "tracing",
 ]
+
+[[package]]
+name = "tinyasr"
+version = "0.1.0"
 
 [[package]]
 name = "tinystr"

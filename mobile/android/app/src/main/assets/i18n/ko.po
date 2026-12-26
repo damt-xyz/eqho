@@ -1,0 +1,2624 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: ko\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho가 받아쓰는 중"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "텍스트 숨기기"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "텍스트 표시"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Eqho로 텍스트 변환"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "닫기"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "듣는 중"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "복사됨"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "복사"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho에서 이 파일을 열 수 없어요. ‘파일 선택’으로 시도해 보세요."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "오디오 녹음"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "먼저 ‘언어’ 탭에서 음성 모델을 다운로드하세요."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "변환을 취소했어요."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "오디오 파일을 읽는 중…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "오디오 파일이 비어 있는 것 같아요."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "음성 모델을 불러오는 중…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "음성 모델을 불러올 수 없어요."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "{0} 감지됨 · 변환 중({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "오디오 변환 중({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "언어를 감지하고 변환하는 중…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "오디오 변환 중…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "오프라인 변환에 실패했어요."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "{0}에서 음성을 찾지 못했어요."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "완료 · 기록에 저장됨"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "이 오디오 파일을 변환할 수 없어요."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "{0} / {1}분 사용"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "주간 한도 도달"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "7일마다 {0}분 무료"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "{0}분 남음"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "처음 사용할 때 시작돼요"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "지금 초기화돼요"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "{0}일 {1}시간 후 초기화"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "{0}일 후 초기화"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "{0}시간 {1}분 후 초기화"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "{0}시간 후 초기화"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "{0}분 후 초기화"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "음성 인식을 불러올 수 없어요"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "변환에 실패했어요"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "마이크와 모델을 확인해요"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "오디오 녹음을 시작할 수 없어요"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "개인 단어"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "미리보기 · {0}개 항목"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "단어 또는 문구"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "줄임말(선택사항)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "추가"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "가져오기"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "모두 지우기"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "개인 단어는 모든 입력 언어에서 쓸 수 있어요."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "512KiB 이하의 텍스트 파일이나 Gboard ZIP을 선택하세요."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "사전 출처"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "지우기 확인"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "취소"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "이 사전을 읽을 수 없어요."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "가져오기 확인"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "3,000개 항목 한도를 넘었어요."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "삭제"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "받아쓰기 취소"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "받아쓰기 완료"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "변환 중…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "모델 불러오는 중…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "마이크 권한이 필요해요"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Eqho 열기"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "음성 모델이 필요해요"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "무료 주간 한도 도달"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "잠금 해제"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "닫기"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "저장하고 복사했어요. 붙여넣어 삽입하세요."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "키보드 도구"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Eqho로 받아쓰기"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift 켜짐"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Caps Lock"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "백스페이스"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "이모티콘"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "다음 언어. 길게 눌러 키보드를 전환하세요."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "스페이스. 길게 눌러 키보드를 전환하세요."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "숫자 및 기호"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "기호 더보기"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "문자"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "골뱅이. 길게 눌러 이모티콘을 여세요."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "쉼표. 길게 눌러 이모티콘을 여세요."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "키보드 전환"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "이모티콘 열기"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "{0} 삽입"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "변형 표시"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Enter"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "이동"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "검색"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "보내기"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "다음"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "완료"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "이전"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "입력 언어"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "텍스트 교정"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Android 언어"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "사용 가능한 항목 없음"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "지원되는 Android 자판 사용"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "맨 앞으로 이동"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "추천 단어"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "자동 수정"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Android 공유 단어"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "최근 이모티콘 기억"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "개인 단어 및 가져오기"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "언어"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "설정"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "최근"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "표정"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "사람"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "자연"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "음식"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "장소"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "활동"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "사물"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "기호"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "깃발"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "검색 글자 삭제"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "최근 이모티콘"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "기본"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "밝게"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "약간 밝게"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "중간"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "약간 어둡게"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "어둡게"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "피부색: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "이 기기에서 사용할 수 없음"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "공유 단어를 찾지 못했어요"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "공유 단어 사용 가능"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Eqho 플로팅 받아쓰기"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "오프라인 받아쓰기용 Eqho 플로팅 버튼"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "어떤 앱에서든 플로팅 버튼을 탭해 받아쓰세요"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "숨기기"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "받아쓰기"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "모델 다운로드"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "마이크 허용"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "60분 한도 · 잠금 해제"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "다시 시도"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "플로팅 버튼"
+
+#: Script.kt
+msgid "Latin"
+msgstr "로마자"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "키릴 문자"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "간체"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "번체"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "텍스트 변환"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "먼저 설정을 완료하세요"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "무료 시간을 모두 썼어요"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "{1}개 중 {0}번째 변환 중"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "변환 중"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "변환된 텍스트"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "음성 메시지를 읽으려면 음성 모델이 필요해요."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "한 번 결제로 Eqho 잠금을 해제하거나 무료 시간이 돌아올 때까지 기다리세요."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "옵션 보기"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "음성 메시지로 돌아가기"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "어떤 음성 메시지인가요?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "WhatsApp 최신 메시지"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho가 음성 메시지를 찾지 못했어요."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "공유"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "WhatsApp 음성 메시지"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "오늘"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "어제"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "WhatsApp Voice Notes 폴더를 선택하세요."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "WhatsApp 속 버튼"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "채팅의 각 음성 메시지 옆에 표시돼요"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "다른 앱 위에 표시를 허용하세요"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "자동 삽입을 켜면 볼 수 있어요"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "이 휴대전화에는 폴더 화면이 없어요."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "WhatsApp 음성 메시지 읽기"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "이제 Android가 WhatsApp 음성 메시지 폴더를 보여줘요."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "‘이 폴더 사용’을 탭한 다음 ‘허용’을 탭하세요."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho는 탭한 음성 메시지만 텍스트로 변환해요."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "메시지는 절대 읽지 않으며, 아무것도 휴대전화를 떠나지 않아요."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "폴더 선택"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "나중에"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0}초"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "초기화"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Eqho 자동 삽입 켜기"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho는 Android의 선택적 접근성 서비스를 세 가지 기능에 사용해요:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. 키보드가 열려 있을 때만 Eqho 플로팅 버튼을 표시하고, 입력하지 않을 때는 숨겨요."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. 받아쓴 내용을 100% 오프라인으로 현재 텍스트 상자에 바로 입력해요(앱에서 막으면 클립보드에 복사해요)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. ‘오디오’ 탭에서 켜면 WhatsApp 음성 메시지 옆에 버튼을 표시해요."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "개인정보 보호: Eqho는 비밀번호와 PIN 입력란을 건너뛰어요. 알맞은 때에 버튼을 표시하기 위해 키보드나 WhatsApp이 열려 있는지, 어떤 입력란이 활성 상태인지 확인해요. WhatsApp에서는 음성 메시지와 그 길이, 시간만 찾고 글로 쓴 메시지는 보지 않아요. 말한 내용을 삽입하기 위해 해당 입력란의 텍스트를 읽으며, 모두 메모리에서만 처리해요. 읽은 텍스트는 절대 저장되거나 전송되지 않아요."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "다음 단계: ‘다운로드한 앱’ → Eqho를 탭하고 ‘Eqho 사용’을 켜세요(바로가기는 꺼 두어도 돼요)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "설정 열기"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "언어"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "오디오"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "기록"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "내 통계"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "{0}GB RAM 필요"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "이 휴대전화에서는 너무 느려요"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "사용 중 · {0}MB"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "다운로드됨 · {0}MB"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "다운로드 중…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "다운로드 중 {0}%"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "다운로드 · {0}MB"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "자동 감지"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "{0} 고정 해제"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "{0} 맨 위에 고정"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "{0}GB RAM 필요"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "다운로드 관리…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "설정 후 사용할 수 있어요."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "말하거나 입력하세요"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "여기에서 받아쓰기를 해 보세요"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "지우기"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "다운로드 중, {0}%"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "모델 선택"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "언어 또는 모델 변경"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "영어, 경량"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "영어, 고품질"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "여러 언어, 경량"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "유럽 언어, 고품질"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "고품질"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "경량"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "전체 기간"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "이번 주"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "이번 달"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "날짜 선택"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "전체"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "자동 삽입됨"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "복사만 됨"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "받아쓰기"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "오디오 파일"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "전체"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "10초 미만"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "10초 1분"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "1분 이상"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "최신순"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "오래된순"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "긴 순서"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "오디오 파일"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "전체"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "아직 받아쓰기가 없어요."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "일치하는 텍스트가 없어요."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "결과가 없어요."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "필터 지우기"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "이 휴대전화에만 저장됨"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "최근 삭제됨({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "뒤로"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "휴지통 비우기"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "{0}일 후 비워져요"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "자동 비우기 꺼짐"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "휴지통이 비어 있어요."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "휴지통을 비울까요?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "{0}개 항목을 영구 삭제할까요?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "영구 삭제"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "받아쓰기 검색"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "검색어 지우기"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "필터"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "날짜"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "출처"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "모든 언어"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "길이"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "정렬 기준"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "결과 {0}개 보기"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "간략히 보기"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "더보기"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "삭제"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "복원"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0}MB"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0}개 언어"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "영어 전용"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "다국어"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "빠름 · 일상에 충분한 정확도"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "오프라인 음성 모델"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "영어 전용 모델 사용 중"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "이 품질은 영어만 변환해요. {1}에는 ‘{0}’(으)로 바꾸세요."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "이 품질은 영어만 변환해요."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "이전 모델 사용 중"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "정확도 테스트 후 이 품질은 중단됐어요. 더 나은 결과를 얻으려면 ‘{0}’(으)로 바꾸세요."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "정확도 테스트 후 이 품질은 중단됐어요."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "{0} 품질 선택"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "‘언어’에서 추천 품질을 선택하면 {0} 받아쓰기가 더 좋아져요."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "이 모델이 지원하지 않는 언어"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "이 품질은 지원되는 언어만 변환해요. {1}에는 ‘{0}’(으)로 바꾸세요."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "이 품질은 지원되는 언어만 변환해요."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "{1}에는 ‘{0}’이 더 나은 결과를 줘요."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "받아쓰기 언어"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "품질"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "다운로드됨"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "이전 다운로드"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "{0} 삭제할까요?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "{0}MB가 확보돼요."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "공유 다운로드"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1}MB · {0}개 언어에서 사용"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "마지막 언어를 삭제할 때까지 파일이 남아 있어요."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "다른 언어에서 아직 이 다운로드를 사용해요."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "받아쓰기 언어: {0}. 탭하여 변경하세요."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0}MB"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "{0} 세부정보"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "{0} 삭제"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "다른 {0}개 언어에서도 사용"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. 탭하면 이 다운로드를 사용하는 모든 언어를 볼 수 있어요."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "언어 검색"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, {1}GB RAM 필요"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, 현재 언어"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "문자"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "더 큰 파일"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "가장 정확함"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "더 작은 파일"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "빠르고 작음"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, 사용 중"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, 다운로드 중, {1}퍼센트"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, 다운로드됨"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, 선택됨, 다운로드 안 됨, {1}MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, 다운로드 안 됨, {1}MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, 이 휴대전화에서는 너무 느림"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, 저장공간 부족"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, 다운로드 중단됨"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "{0} 다운로드"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "다운로드"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "사용 중"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0}GB RAM"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0}: 다운로드 필요"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "카드의 다운로드 버튼을 탭하세요."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "또는 아래의 ‘다운로드’를 탭하세요."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "{0} 다운로드 중"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0}MB / {1}MB"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "앱을 나가도 계속돼요."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0}: 저장공간 부족"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "여유 공간 {0}MB가 필요해요."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "이 휴대전화의 여유 공간은 {0}MB예요."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "공간 확보"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0}: RAM 부족"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "RAM이 {0}GB인 휴대전화가 필요해요."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "이 휴대전화의 RAM은 {0}GB예요."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0}: 준비됨"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "오프라인으로 작동해요."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0}: 이 휴대전화에서는 느려요"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "이 휴대전화로는 너무 느려요."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "‘{0}’은 여기서 잘 작동해요."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: 다운로드 중단됨"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "연결 상태를 확인하세요."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "다시 시도"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "최근 받아쓰기 · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "자세히 보기"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "{1}단계 중 {0}단계"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "건너뛰기"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "음성 모델 다운로드 중…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "음성 모델 다운로드 중 · {0}%"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "시작하기"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "괜찮아요"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "익명으로 공유"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Eqho 사용 시작"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "계속"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "어디서나 말하세요."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100% 오프라인."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "키보드 위의 Eqho 버튼을"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "탭하고 말하세요."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Eqho 키보드도 있어요"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "익숙한 키보드에"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "말하기 버튼이 들어 있어요."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "음성 메시지를 읽으세요"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "채팅 앱에서 공유하면"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "Eqho가 글로 써 줘요."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Eqho 키보드 사용 중"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "추가됨"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "키보드 추가"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "선택사항"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0}: 켜짐"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "켜짐"
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "세 가지를 허용하세요"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "한 번만 허용하고"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "언제든 바꾸세요."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "필수"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "마이크"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "말할 때 목소리를 들어요."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "허용"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "플로팅 버튼"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "모든 앱 위에 말하기 버튼을 표시해요."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "자동 삽입"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "말한 내용을 텍스트 상자에 바로 써요."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "켜기"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "모델을 선택하세요"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Wi-Fi로 한 번만 다운로드해요."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "그다음엔 오프라인으로 받아써요."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "다른 받아쓰기 언어를 선택하세요."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0}: RAM이 {1}GB 이상 필요해요."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "{0} 다운로드 취소"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "다른 품질 숨기기"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "다른 품질 선택"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "추천"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "설치됨"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "사용"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "선택"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "다운로드 시작 중…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1}MB"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "직접 해 보세요"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "간단한 세 단계예요."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "아래 상자를 탭하세요"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Eqho 플로팅 버튼을 탭하세요"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "한 문장을 말하고 체크 표시를 탭하세요"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "플로팅 버튼을 쓰려면 먼저 권한이 필요해요."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "음성 모델을 다운로드하고 있어요. 끝나면 해 보세요."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "먼저 선택한 품질을 다운로드하세요."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "메모장"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "탭하여 받아쓰기 테스트…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "설정하기"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Eqho 개선을 도와주세요"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "선택사항이고 익명이며,"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "동의하기 전까지 꺼져 있어요."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "공유하는 정보"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "앱 버전, 휴대전화 등급, 사용한 모델과 언어, 길이, 잠금 해제."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "절대 수집하지 않는 정보"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "오디오, 텍스트, 비밀번호, 앱."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "전송되는 내용 정확히 보기"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "검증된 {0}개 언어 · {1}MB"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "검증된 {0}개 언어"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "검색…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "화면"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "키보드"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "데이터 및 개인정보"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "개인정보"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "정보"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "언어, 테마, 플로팅 버튼"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "마이크 버튼, 멈춤, 군말, 속도"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "자동 삽입, Eqho 키보드"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "삭제된 항목, 모델"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "삭제된 항목, 모델, 익명 통계"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "설정 가이드, 버전"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "설정 가이드, 라이선스, 버전"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "휴대전화와 동일"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "디자인"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "앱 언어"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "메뉴와 버튼에 적용돼요"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "테마"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "시스템"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "터치 진동"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "탭하면 가볍게 진동해요"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "Android에서 진동이 꺼져 있어요."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Android 설정 열기"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "플로팅 버튼 표시"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "다른 앱 위에 표시돼요"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "입력할 때만"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "키보드를 닫으면 숨겨져요"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "텍스트 상자에 바로 써요"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "자동 삽입 설정 열기"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Eqho 키보드"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Android에서 켜짐"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Android에서 아직 켜지 않음"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "받아쓴 후 되돌리기"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "평소 쓰는 키보드로 돌아가요"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "입력 설정"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "키보드 선택 및 관리"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Android 설정을 열어요"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "듣는 방식"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "마이크 버튼"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "탭하여 시작하고 멈추거나, 길게 누르고 말하세요"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "탭"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "길게"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "실시간 텍스트"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "말하는 동안 단어가 표시돼요"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "말을 멈추면 중지"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "잠시 조용하면 받아쓰기를 끝내요"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "멈춤 길이"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "얼마나 조용하면 멈춤으로 볼지 정해요"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "짧게"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "길게"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "마이크 감도"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "낮음"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "높음"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "텍스트 정리"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "군말 제거"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "‘hmm’ 같은 군말과 반복된 단어를 지워요"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "음성 명령"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "영어로 ‘new paragraph’ 또는 ‘period’라고 말하세요"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "고급"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "사용하지 않을 때 메모리 비우기"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "GPU 가속"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, 실험용"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0}분"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "{0}분 동안 사용하지 않은 후"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "최근 받아쓰기 표시"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "받아쓰기 화면에 복사 버튼과 함께 표시돼요"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "삭제된 받아쓰기"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "모델"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "오프라인 모델"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "{0} 사용 중"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "관리"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "익명 통계"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "익명 통계 공유"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "오디오나 텍스트는 절대 보내지 않아요. 전송되는 내용은 개인정보처리방침에서 확인하세요."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "안 함"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0}일"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "직접 지울 때까지 보관해요"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "{0}일 동안 보관한 후 지워요"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "Eqho 익명 ID"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "내 익명 ID"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "익명 ID 복사"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "삭제 요청"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "이메일 앱을 찾지 못했어요. ID를 복사했어요."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "이메일 앱을 찾지 못했어요."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "나와 연결되지 않은 무작위 번호예요. 요청하면 이 번호로 데이터를 삭제할 수 있어요. 공유를 끄면 지워져요."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "도움말"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "설정 가이드"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "처음 설정을 다시 진행해요"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "음성 테스트"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "한 번 구매 · 무제한 받아쓰기"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "구매 복원"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "이미 구매했나요? 여기서 복원하세요"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "버전"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "진단 잠금 해제됨 · 탭하여 열기"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "{0}번 더 탭하면 진단이 열려요"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "오픈소스(FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "무료, 무제한 · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "개인정보처리방침"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "브라우저에서 열려요"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "오픈소스 라이선스"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "제작: damt.xyz"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "무료 {0}분을 모두 썼어요.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "이번 주 {0} / {1}분 사용"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "무료 버전"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "이 텍스트를 공유할 수 없어요. ‘복사’를 사용해 보세요."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "경량(영어)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "고품질(영어)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "고품질({0}개 언어)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "경량(다국어)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "먼저 음성 모델을 다운로드하세요."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "텍스트 저장됨(.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "텍스트를 내보낼 수 없어요."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "영어 전용 모델을 사용 중이에요. 자동 감지를 쓰려면 다국어 모델로 바꾸세요."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "영어 전용 모델을 사용 중이에요. 이 언어를 쓰려면 다국어 모델로 바꾸세요."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "오디오 파일을 텍스트로"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "음성 메시지와 녹음을 오프라인으로."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "품질 선택"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "파일 선택"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "또는 다른 앱에서 음성 메시지를 길게 누르고 ‘공유’를 탭한 다음 Eqho를 선택하세요."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "변환한 파일"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "아직 변환한 파일이 없어요"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "일치하는 파일이 없어요"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "텍스트가 여기에 표시돼요."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "다른 검색어를 써 보세요."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "내보내기"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "곧 다시 생겨요."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "{0}일 후 다시 생겨요."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "이번 주 무료 {0}분을 모두 썼어요.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Google Play 여는 중…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "이제 주간 한도가 없어요"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "원하는 만큼 받아쓰고 음성 메시지를 텍스트로 변환하세요."
+
+#: UpgradeUnlockDialog.kt
+msgid "This was a one-time payment.\nYou will not be charged again."
+msgstr "한 번만 내는 결제였어요.\n다시 청구되지 않아요."
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Eqho를 원하는 만큼 사용하세요."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "받아쓰기와 음성 메시지에 주간 한도 없음"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "한 번만 결제, 구독 없음, 광고 없음"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "구매 처리 중…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Google Play에서 한 번 구매"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "한정 기간 출시 가격"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "이전 가격 {0}. 한정 기간 출시 가격."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0}시간"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0}시간 {1}분"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "단어"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "절약"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "단어"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "말하기"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "절약"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "말하기"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "{0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "{0}부터 {1}까지"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "오늘"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "{0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "{0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "7일 동안"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "30일 동안"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "13주 동안"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "12개월 동안"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "내 통계 표시"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "7일 동안 절약"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "단어, 7일 동안"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "최근 7일"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "{0} 절약했어요"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} 절약"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "7일 동안 {1}단어"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "말하기"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "같은 내용 입력"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "주"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "월"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "분기"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "년"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "큰 숫자"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "주간 그래프"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "말하기와 입력 비교"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "파란색 카드"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "한 줄"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "시간이 절약되는 이유"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "휴대전화 평균인 분당 {0}단어 입력을 기준으로 해요."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "읽은 음성 메시지"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "{0} 이전에는 합계만 저장됐어요."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "기간 변경"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "받아쓰기 화면의 카드"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "그곳에서 통계가 보이는 방식을 선택하세요."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "10분 정도 늦을 것 같아요. 먼저 시작하세요."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "통화를 3시로 옮겨도 될까요?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "열쇠는 파란 화분 밑에 있어요."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "키보드 위의 Eqho 버튼을 탭하세요."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "말하면 단어가 바로 표시돼요."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "체크 표시를 탭하세요."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "텍스트가 삽입돼요."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "맨 윗줄의 말하기 버튼을 탭하세요."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "말하면 단어가 바로 표시돼요."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "파란색 버튼을 탭하면 끝이에요."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "채팅 앱에서 음성 메시지를 길게 누르세요."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "‘공유’를 탭하고 Eqho를 선택하세요."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "듣지 말고 읽으세요."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "휴대전화의 녹음 파일도 돼요."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "말하기"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "체크 표시"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "애니메이션: 키보드가 열리면 Eqho 버튼을 탭하고 말한 다음, 체크 표시를 탭해 텍스트를 삽입해요."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "애니메이션: Eqho 키보드에서 말하기 버튼을 탭하고 말한 다음, 다시 탭해 텍스트를 삽입해요."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "열쇠는 어디에 있어요?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "애니메이션: 채팅에서 음성 메시지를 길게 누르고 Eqho로 공유해 텍스트로 읽어요."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "읽기"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "공유 대상"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "테마 전환"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "설정 완료하기 >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "다운로드 중단됨"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "오프라인 모델 다운로드가 끝나지 않았어요. 진행 상황은 저장돼 있어요."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Eqho 상태: 준비됨"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Eqho 상태: 듣는 중"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Eqho 상태: 작업 중"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Eqho 상태: 설정 필요, {1}단계 중 {0}단계 완료"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Eqho 상태: 문제, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "준비됨"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "작업 중 · {0}%"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "작업 중"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "설정 필요 · {0} / {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "이 휴대전화에서는 오프라인으로 받아쓸 수 있어요."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho가 음성을 텍스트로 바꾸고 있어요."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "다운로드나 변환이 진행 중이에요."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "마이크와 오프라인 모델만 있으면 시작할 수 있어요."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "설정 완료하기"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} / {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "설정 알림 닫기"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "허용됨"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "받아쓰는 목소리를 듣기 위해 필요해요"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "모든 앱에서 받아쓰기"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "오프라인 모델"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "이 언어에는 {0}GB RAM이 필요해요."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "지원되는 언어를 선택하세요."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{1}MB 중 {0}%"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0}MB · 휴대전화에만 저장"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "언어 선택"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "다른 모델 선택"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "구매 내역을 확인하는 중…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Google Play에 연결하는 중…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Google Play에서 설치한 Eqho에서만 구매할 수 있습니다."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도하세요."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play에서 아직 구매를 확인하지 않았습니다."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "이 Google 계정에서 이전 구매를 찾을 수 없습니다."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "이미 Eqho Unlimited가 있습니다. 잠시만 기다려 주세요…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "구매가 완료되지 않았습니다. 다시 시도하세요."
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Eqho 키보드"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Eqho 받아쓰기"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "키보드가 열려 있을 때만 Eqho 플로팅 마이크를 표시하고, 받아쓴 내용을 100% 오프라인으로 사용 중인 텍스트 상자에 입력해요. 이 기능을 켜면 WhatsApp 음성 메시지 옆에도 버튼을 표시해요. 키보드나 WhatsApp이 열려 있는지, 어떤 입력란이 활성 상태인지 확인하고, 말한 내용을 넣기 위해 해당 입력란의 텍스트를 메모리에서만 읽어요. WhatsApp에서는 음성 메시지와 그 길이, 시간만 찾고 글로 쓴 메시지는 보지 않아요. 비밀번호와 PIN 입력란은 건너뛰어요. 읽은 텍스트는 절대 저장되거나 전송되지 않아요."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "음성 및 입력"

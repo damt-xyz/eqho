@@ -4,11 +4,11 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
-val eqhoVersionCode = 46
-val eqhoVersionName = "0.2.0"
+val eqhoVersionCode = 48
+val eqhoVersionName = "0.2.2"
 
 // Raise together with the version code. Only debug builds show it, as 0.2.0.23.
-val eqhoInternalBuild = 46
+val eqhoInternalBuild = 61
 
 base {
     archivesName.set("eqho-android-v$eqhoVersionName")
@@ -41,6 +41,7 @@ android {
             buildConfigField("boolean", "HAS_GPU", "false")
             buildConfigField("String", "EDITION", "\"${esc(playEdition)}\"")
             buildConfigField("String", "POSTHOG_KEY", "\"${esc(posthogKey)}\"")
+            buildConfigField("String", "ANALYTICS_HOST", "\"https://eu.i.posthog.com\"")
         }
         create("foss") {
             dimension = "distribution"
@@ -48,6 +49,8 @@ android {
             buildConfigField("boolean", "HAS_GPU", "true")
             buildConfigField("String", "EDITION", "\"foss\"")
             buildConfigField("String", "POSTHOG_KEY", "\"\"")
+            // No address either: this edition has nowhere to send anything.
+            buildConfigField("String", "ANALYTICS_HOST", "\"\"")
         }
     }
 

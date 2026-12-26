@@ -1,5 +1,8 @@
 package xyz.damt.eqho.data
 
+import xyz.damt.eqho.i18n.dateLocale
+import xyz.damt.eqho.i18n.datePattern
+import xyz.damt.eqho.i18n.tr
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -16,7 +19,10 @@ data class TranscribedFileEntry(
     val modelKey: String,
     val languageCode: String,
     val text: String
-)
+) {
+    /** The date in the app's language now. [formattedTime] is in the language the app had back then. */
+    val shownTime: String get() = if (createdAtMs > 0L) formatTimestamp(createdAtMs) else formattedTime
+}
 
 /**
  * Lightweight local archive store for transcribed audio files shown in the Transcribe tab.
@@ -50,7 +56,7 @@ class TranscribedFileStore(
                         id = fields["id"].orEmpty().ifBlank { UUID.randomUUID().toString() },
                         createdAtMs = createdAtMs,
                         formattedTime = fields["formattedTime"].orEmpty().ifBlank { formatTimestamp(createdAtMs) },
-                        fileName = fields["fileName"].orEmpty().ifBlank { "Audio recording" },
+                        fileName = fields["fileName"].orEmpty().ifBlank { tr("Audio recording") },
                         formatBadge = fields["formatBadge"].orEmpty().ifBlank { "AUDIO" },
                         durationSeconds = (fields["durationSeconds"]?.toDoubleOrNull() ?: 0.0).coerceAtLeast(0.0),
                         modelKey = fields["modelKey"].orEmpty(),
@@ -75,7 +81,7 @@ class TranscribedFileStore(
             id = UUID.randomUUID().toString(),
             createdAtMs = nowMs,
             formattedTime = formatTimestamp(nowMs),
-            fileName = fileName.ifBlank { "Audio recording" },
+            fileName = fileName.ifBlank { tr("Audio recording") },
             formatBadge = formatBadge.ifBlank { "AUDIO" },
             durationSeconds = durationSeconds.coerceAtLeast(0.0),
             modelKey = modelKey,
@@ -224,9 +230,9 @@ class TranscribedFileStore(
         }
         return out
     }
+}
 
-    private fun formatTimestamp(ms: Long): String {
-        val formatter = SimpleDateFormat("MMM d · HH:mm", Locale.getDefault())
-        return formatter.format(Date(if (ms > 0L) ms else System.currentTimeMillis()))
-    }
+private fun formatTimestamp(ms: Long): String {
+    val formatter = SimpleDateFormat(datePattern("MMMdHHmm", "MMM d · HH:mm"), dateLocale())
+    return formatter.format(Date(if (ms > 0L) ms else System.currentTimeMillis()))
 }

@@ -8,6 +8,7 @@ import org.junit.Test
 import xyz.damt.eqho.engine.FallbackEqhoEngine
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.TinyAsrCatalog
 
 /**
  * EQ-H1 catalog contract: exactly 4 models, exactly 18 languages, and the
@@ -20,14 +21,17 @@ class ModelCatalogAndRecommendationTest {
         curateVerifiedMobileModels(emptyList(), deviceRamMb = 8192, includeSherpaModels = true)
             .map { it.key }
 
+    private fun packFor(code: String): String = requireNotNull(TinyAsrCatalog.packForLanguage(code)).key
+
     @Test
-    fun catalogOffersExactlyTheFourVerifiedModels() {
+    fun catalogOffersExactlyTheVerifiedModels() {
         assertEquals(
             listOf("parakeet-110m-en", "parakeet-tdt-v2", "small-q5", "parakeet-tdt-v3"),
             EqhoVerifiedCatalog.VERIFIED_MODEL_KEYS
         )
-        assertEquals(4, catalogKeys.size)
-        assertEquals(EqhoVerifiedCatalog.VERIFIED_MODEL_KEYS.toSet(), catalogKeys.toSet())
+        val packs = TinyAsrCatalog.PACKS.map { it.key }
+        assertEquals(4 + packs.size, catalogKeys.size)
+        assertEquals((EqhoVerifiedCatalog.VERIFIED_MODEL_KEYS + packs).toSet(), catalogKeys.toSet())
 
         val byKey = curateVerifiedMobileModels(emptyList(), deviceRamMb = 8192, includeSherpaModels = true)
             .associateBy { it.key }
@@ -52,15 +56,15 @@ class ModelCatalogAndRecommendationTest {
         )
         assertEquals(18, EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size)
 
-        // Curated: the 18 plus the Parakeet-only cs, hr, ro (pickers of a sherpa-less build drop those).
+        // Curated: the 18, the Parakeet-only cs, hr, ro and the six with a small pack only (pickers drop those without a model).
         val curated = curateUltraCleanLanguages(FallbackEqhoEngine().listLanguages())
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, curated.map { it.code })
         assertEquals(
-            EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES + listOf("cs", "hr", "ro"),
+            EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES + listOf("cs", "hr", "ro", "mk", "sr", "sl", "lt", "lv", "tr"),
             curated.map { it.code }
         )
         // Removed languages are gone everywhere and never offered again.
-        listOf("ar", "tr", "ms").forEach { removed ->
+        listOf("ar", "he", "ms").forEach { removed ->
             assertFalse(curated.any { it.code == removed })
             assertEquals("en", normalizeToVerifiedLanguageCode(removed))
         }
@@ -144,11 +148,11 @@ class ModelCatalogAndRecommendationTest {
         }
 
         // Build without sherpa models: German on a 4 GB phone -> Global Mini; from 6 GB and on
-        // unknown-RAM phones -> European Turbo. (The Play build always answers European Turbo.)
+        // unknown-RAM phones -> European Turbo. (The Play build has a small pack for the 4 GB phone.)
         assertEquals("small-q5", recommendedModelKeyForLanguage("de", 4096L))
         assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage("de", 6144L))
         assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage("de", 0L))
-        assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage("de", 4096L, catalogKeys))
+        assertEquals(packFor("de"), recommendedModelKeyForLanguage("de", 4096L, catalogKeys))
     }
 
     @Test
@@ -163,19 +167,18 @@ class ModelCatalogAndRecommendationTest {
             "parakeet-110m-en",
             migrateSavedModelKey("small.en-q5", catalogKeys, "en", 4096)
         )
-        // Play build: Global Mini is never the answer. A language without a model (Mandarin,
-        // Korean) lands on the English recommendation: Turbo from 6 GB, Flash below.
+        // Play build: Global Mini is never the answer. Mandarin and Korean land on their pack.
         assertEquals(
-            "parakeet-tdt-v2",
+            packFor("zh"),
             migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, "zh", 8192)
         )
         assertEquals(
-            "parakeet-110m-en",
+            packFor("ko"),
             migrateSavedModelKey("moonshine-base.en", catalogKeys, "ko", 3072)
         )
-        // A saved European language on a 3 GB phone still recommends European Turbo.
+        // A saved European language on a 3 GB phone gets the pack, because European Turbo needs 6 GB.
         assertEquals(
-            "parakeet-tdt-v3",
+            packFor("fr"),
             migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, "fr", 3072)
         )
         // Build without sherpa models: the old answers stay.
@@ -216,7 +219,7 @@ class ModelCatalogAndRecommendationTest {
             "parakeet-110m-en",
             migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, normalized, 4096)
         )
-        listOf("tr", "ms", "", "unknown-code").forEach { code ->
+        listOf("he", "ms", "", "unknown-code").forEach { code ->
             assertEquals("en", normalizeToVerifiedLanguageCode(code))
         }
         // Never crashes on odd inputs.
@@ -252,7 +255,10 @@ class ModelCatalogAndRecommendationTest {
         }
         euroKeys.forEach { code ->
             allRam.forEach { ram ->
-                assertEquals("parakeet-tdt-v3", recommendedModelKeyForLanguage(code, ram, catalogKeys))
+                // European Turbo only where it is the better one and the phone is sold with 6 GB (unknown counts as 4).
+                val turbo = !TinyAsrCatalog.isFirstChoice(code) && soldMemoryGb(ram) >= 6
+                val expected = if (turbo) "parakeet-tdt-v3" else packFor(code)
+                assertEquals("$code/$ram", expected, recommendedModelKeyForLanguage(code, ram, catalogKeys))
             }
         }
     }
@@ -270,14 +276,19 @@ class ModelCatalogAndRecommendationTest {
     }
 
     @Test
-    fun playLanguageListHasNoGlobalMiniOnlyLanguages() {
+    fun playLanguageListHasEveryLanguageThatHasAModel() {
         val languages = FallbackEqhoEngine().listLanguages()
+        val tinyOnly = listOf("mk", "sr", "sl", "lt", "lv", "tr")
+        assertEquals(tinyOnly, EqhoVerifiedCatalog.TINY_ONLY_LANGUAGE_CODES)
         val play = filterLanguagesForPicker(languages, "", 8192L, catalogKeys).map { it.code }
-        assertEquals(listOf("en") + euroKeys.sortedBy { EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES.indexOf(it) }, play)
-        assertEquals(16, play.size)
-        globalMiniOnly.forEach { assertFalse(it in play) }
-        // The memory rule is unchanged: below 4 GB only English.
-        assertEquals(listOf("en"), filterLanguagesForPicker(languages, "", 3000L, catalogKeys).map { it.code })
+        assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, play)
+        assertEquals((listOf("en") + euroKeys + globalMiniOnly + tinyOnly).toSet(), play.toSet())
+        // The packs need 2 GB, so a 3 GB phone gets every language too.
+        assertEquals(play, filterLanguagesForPicker(languages, "", 3000L, catalogKeys).map { it.code })
+        // Without the packs the old rules stay: no Asian languages, none of the six, and below 6 GB only English.
+        val noPacks = catalogKeys.filterNot(TinyAsrCatalog::isTinyModelKey)
+        assertEquals(play - globalMiniOnly.toSet() - tinyOnly.toSet(), filterLanguagesForPicker(languages, "", 8192L, noPacks).map { it.code })
+        assertEquals(listOf("en"), filterLanguagesForPicker(languages, "", 3000L, noPacks).map { it.code })
         // A build without sherpa models, or no keys given, lists all 18 as before.
         assertEquals(18, filterLanguagesForPicker(languages, "", 8192L, listOf("small-q5")).size)
         assertEquals(18, filterLanguagesForPicker(languages, "", 8192L).size)
@@ -299,10 +310,10 @@ class ModelCatalogAndRecommendationTest {
         assertTrue(isModelListedInUi(mini, "ko", installed = false, isActive = false))
 
         assertEquals(
-            listOf("parakeet-110m-en", "parakeet-tdt-v2", "parakeet-tdt-v3"),
+            listOf("parakeet-110m-en", "parakeet-tdt-v2", "parakeet-tdt-v3") + TinyAsrCatalog.PACKS.map { it.key },
             offeredModels(models, "parakeet-110m-en").map { it.key }
         )
-        assertEquals(4, offeredModels(models, "small-q5").size)
+        assertEquals(4 + TinyAsrCatalog.PACKS.size, offeredModels(models, "small-q5").size)
         assertEquals(1, offeredModels(curateVerifiedMobileModels(emptyList(), 8192L, false), "").size)
     }
 
@@ -316,10 +327,15 @@ class ModelCatalogAndRecommendationTest {
         assertTrue(frWarning.body.contains("High quality"))
         assertFalse(frWarning.body.contains("Global Mini"))
         assertTrue(frWarning.suggestSwitchModel)
-        // Korean has no model in the Play build: no advice to switch anywhere.
+        // Korean has its pack, and European Turbo does not know Korean.
         val koWarning = evaluateModelLanguageSuitability(korean, models.getValue("parakeet-tdt-v3"), catalogKeys)!!
         assertFalse(koWarning.body.contains("Global Mini"))
-        assertFalse(koWarning.suggestSwitchModel)
+        assertTrue(koWarning.body.contains("Light"))
+        assertTrue(koWarning.suggestSwitchModel)
+        // A pack warns for a language outside of it, and is quiet for its own.
+        val koreanPack = models.getValue(packFor("ko"))
+        assertTrue(evaluateModelLanguageSuitability(french, koreanPack, catalogKeys)!!.body.contains("High quality"))
+        assertNull(evaluateModelLanguageSuitability(korean, koreanPack, catalogKeys))
         // The old advice stays in a build without sherpa models.
         val old = evaluateModelLanguageSuitability(french, models.getValue("parakeet-110m-en"))!!
         assertTrue(old.body.contains("Light"))

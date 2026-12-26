@@ -54,7 +54,7 @@ internal class VoiceNotesInChat(
     private val oneByOne = Mutex()
     private val reader by lazy { NoteReader(service.application, preferences) }
     private val buttons = VoiceNoteButtons(service, settings = { preferences.settings.value }, onTap = ::tapped)
-    private val text = VoiceNoteText(service, settings = { preferences.settings.value }, keyboardTop, onResized = ::draw)
+    private val text = VoiceNoteText(service, settings = { preferences.settings.value }, keyboardTop, onResized = ::draw, onClose = ::closeText)
     private val readBefore = ReadVoiceNotes(service)
 
     private var inView: List<Pair<NoteKey?, VoiceNoteOnScreen>> = emptyList()
@@ -86,6 +86,11 @@ internal class VoiceNotesInChat(
         scope.cancel()
         fold()
         hide()
+    }
+
+    private fun closeText() {
+        fold()
+        draw()
     }
 
     private fun fold() {

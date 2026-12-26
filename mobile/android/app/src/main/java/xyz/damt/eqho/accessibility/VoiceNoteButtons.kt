@@ -1,5 +1,6 @@
 package xyz.damt.eqho.accessibility
 
+import xyz.damt.eqho.i18n.tr
 import android.animation.ValueAnimator
 import android.annotation.SuppressLint
 import android.content.Context
@@ -19,8 +20,10 @@ import xyz.damt.eqho.R
 import xyz.damt.eqho.data.EqhoSettings
 import xyz.damt.eqho.data.ThemeMode
 import xyz.damt.eqho.theme.DarkEqhoColors
+import xyz.damt.eqho.theme.DarkLanguageTabColors
 import xyz.damt.eqho.theme.EqhoColors
 import xyz.damt.eqho.theme.LightEqhoColors
+import xyz.damt.eqho.theme.LightLanguageTabColors
 import xyz.damt.eqho.ui.EqhoHaptics
 
 /** What a button shows. [progress] is null until Eqho knows how far it is. */
@@ -42,12 +45,15 @@ internal class VoiceNoteButtons(
     private val shown = mutableListOf<NoteButtonView>()
 
     fun show(notes: List<Pair<VoiceNoteOnScreen, NoteButtonLook>>) {
+        val colors = overlayColors(context, settings())
+        // The theme was switched while the chat was open.
+        if (shown.any { it.colors !== colors }) clear()
         while (shown.size > notes.size) remove(shown.removeAt(shown.lastIndex))
         notes.forEachIndexed { index, (note, look) ->
             val place = placeNextTo(note)
             val button = shown.getOrNull(index)
             if (button == null) {
-                val added = NoteButtonView(context, overlayColors(context, settings()))
+                val added = NoteButtonView(context, colors)
                 if (runCatching { windows.addView(added, place) }.isFailure) return
                 shown += added
                 added.alpha = 0f
@@ -132,11 +138,16 @@ internal fun overlayColors(context: Context, settings: EqhoSettings): EqhoColors
 }
 
 /**
- * The button itself: a calm circle with a T and lines of text. A ring fills up while Eqho listens,
- * a small check marks notes that were read, and an arrow folds the open text away.
+ * The button itself: a calm circle with a T and lines of text, dark on white or white on dark like the
+ * app, with a thin grey outline so it stands out from the chat. Blue is only the ring that fills up
+ * while Eqho listens and the small check on notes that were read. An arrow folds the open text away.
  */
 @SuppressLint("ViewConstructor")
-private class NoteButtonView(context: Context, private val colors: EqhoColors) : View(context) {
+private class NoteButtonView(context: Context, val colors: EqhoColors) : View(context) {
+    init {
+        isForceDarkAllowed = false
+    }
+
     private val density = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -158,10 +169,10 @@ private class NoteButtonView(context: Context, private val colors: EqhoColors) :
             }
             field = value
             contentDescription = when {
-                value.working -> "Eqho is transcribing"
-                value.open -> "Hide the text"
-                value.read -> "Show the text"
-                else -> "Transcribe with Eqho"
+                value.working -> tr("Eqho is transcribing")
+                value.open -> tr("Hide the text")
+                value.read -> tr("Show the text")
+                else -> tr("Transcribe with Eqho")
             }
             invalidate()
         }
@@ -173,8 +184,13 @@ private class NoteButtonView(context: Context, private val colors: EqhoColors) :
         val y = height / 2f
         fill.color = if (colors.isDark) colors.surfaceTertiary.toArgb() else colors.surface.toArgb()
         canvas.drawCircle(x, y, dp(TILE_RADIUS), fill)
+        if (!look.working) {
+            line.color = (if (colors.isDark) DarkLanguageTabColors else LightLanguageTabColors).chosenLine.toArgb()
+            line.strokeWidth = dp(1f)
+            canvas.drawCircle(x, y, dp(TILE_RADIUS), line)
+        }
         if (look.open) {
-            line.color = colors.accentLine.toArgb()
+            line.color = colors.text.toArgb()
             line.strokeWidth = dp(2.4f)
             path.rewind()
             path.moveTo(x - dp(6f), y + dp(3f))
@@ -184,7 +200,7 @@ private class NoteButtonView(context: Context, private val colors: EqhoColors) :
         } else {
             val half = dp(10f).toInt()
             icon.setBounds(x.toInt() - half, y.toInt() - half, x.toInt() + half, y.toInt() + half)
-            icon.setTint((if (look.read && !look.working) colors.textSubtle else colors.accentLine).toArgb())
+            icon.setTint((if (look.read && !look.working) colors.textSubtle else colors.text).toArgb())
             icon.draw(canvas)
         }
         if (look.working) drawRing(canvas, x, y) else if (look.read && !look.open) drawCheck(canvas, x + dp(12f), y + dp(12f))

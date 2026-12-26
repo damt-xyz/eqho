@@ -1,5 +1,11 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.trKey
+import xyz.damt.eqho.i18n.trIn
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.datePattern
+import xyz.damt.eqho.i18n.AppLanguage
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -69,27 +75,29 @@ import java.util.Locale
 
 /** "24 min", "1 h 5 min", and whole hours from 100 h on. Anything above zero is at least a minute. */
 internal fun formatStatsTime(ms: Long): String {
-    if (ms <= 0L) return "0 min"
+    if (ms <= 0L) return tr("{0} min", 0)
     val minutes = ((ms + 30_000L) / 60_000L).coerceAtLeast(1L)
     val hours = minutes / 60L
     val rest = minutes % 60L
     return when {
-        hours == 0L -> "$rest min"
-        hours >= 100L -> "${(minutes + 30L) / 60L} h"
-        rest == 0L -> "$hours h"
-        else -> "$hours h $rest min"
+        hours == 0L -> tr("{0} min", rest)
+        hours >= 100L -> tr("{0} h", (minutes + 30L) / 60L)
+        rest == 0L -> tr("{0} h", hours)
+        else -> tr("{0} h {1} min", hours, rest)
     }
 }
 
-internal fun formatStatsWords(words: Long): String = "%,d".format(Locale.US, words)
+internal fun formatStatsWords(words: Long): String = "%,d".format(AppLanguage.locale, words)
 
-internal fun wordsUnit(words: Long): String = if (words == 1L) "word" else "words"
+internal fun wordsUnit(words: Long): String = trCount(words, "word", "words")
 
 /** What a chart counts. */
-internal enum class UsageMetric(val label: String) {
-    SAVED("Saved"),
-    WORDS("Words"),
-    SPOKEN("Spoken");
+internal enum class UsageMetric(private val text: String) {
+    SAVED(trKey("Saved")),
+    WORDS(trKey("Words")),
+    SPOKEN(trKey("Spoken"));
+
+    val label: String get() = tr(text)
 
     fun of(amount: DictationAmount): Long = when (this) {
         SAVED -> amount.savedMs
@@ -100,15 +108,24 @@ internal enum class UsageMetric(val label: String) {
     fun format(value: Long): String = if (this == WORDS) formatStatsWords(value) else formatStatsTime(value)
 
     /** The word after the number: "11,400 words", "3 h saved". */
-    fun unit(value: Long): String = if (this == WORDS) wordsUnit(value) else label.lowercase(Locale.ENGLISH)
+    fun unit(value: Long): String = when (this) {
+        SAVED -> tr("saved")
+        WORDS -> wordsUnit(value)
+        SPOKEN -> tr("spoken")
+    }
 }
 
-private val WeekdayShort = DateTimeFormatter.ofPattern("EEE", Locale.ENGLISH)
-private val WeekdayLong = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH)
-private val MonthShort = DateTimeFormatter.ofPattern("MMM", Locale.ENGLISH)
-private val MonthLong = DateTimeFormatter.ofPattern("MMMM", Locale.ENGLISH)
-internal val DayMonthShort: DateTimeFormatter = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH)
-private val DayMonthLong = DateTimeFormatter.ofPattern("d MMMM", Locale.ENGLISH)
+private val WeekdayShort get() = format("EEE")
+
+/** Not the first letter of the short name: in Chinese or Vietnamese that is the same for every day. */
+private val WeekdayLetter get() = format("EEEEE")
+private val WeekdayLong get() = format("EEEE")
+private val MonthShort get() = format("LLL")
+private val MonthLong get() = format("LLLL")
+internal val DayMonthShort: DateTimeFormatter get() = format(datePattern("dMMM", "d MMM"))
+private val DayMonthLong get() = format(datePattern("dMMMM", "d MMMM"))
+
+private fun format(pattern: String): DateTimeFormatter = DateTimeFormatter.ofPattern(pattern, AppLanguage.locale)
 
 internal fun dayText(day: Long, format: DateTimeFormatter): String = LocalDate.ofEpochDay(day).format(format)
 
@@ -116,31 +133,31 @@ internal fun dayText(day: Long, format: DateTimeFormatter): String = LocalDate.o
 internal fun barLabels(period: StatsPeriod, bars: List<StatsBar>): List<String> = bars.mapIndexed { index, bar ->
     val fromEnd = bars.lastIndex - index
     when (period) {
-        StatsPeriod.WEEK -> if (fromEnd == 0) "Today" else dayText(bar.lastDay, WeekdayShort)
-        StatsPeriod.MONTH -> if (fromEnd == 0) "Today" else if (fromEnd % 7 == 0) dayText(bar.lastDay, DayMonthShort) else ""
-        StatsPeriod.QUARTER -> if (fromEnd == 0) "Today" else if (fromEnd % 4 == 0) dayText(bar.lastDay, DayMonthShort) else ""
+        StatsPeriod.WEEK -> if (fromEnd == 0) tr("Today") else dayText(bar.lastDay, WeekdayShort)
+        StatsPeriod.MONTH -> if (fromEnd == 0) tr("Today") else if (fromEnd % 7 == 0) dayText(bar.lastDay, DayMonthShort) else ""
+        StatsPeriod.QUARTER -> if (fromEnd == 0) tr("Today") else if (fromEnd % 4 == 0) dayText(bar.lastDay, DayMonthShort) else ""
         StatsPeriod.YEAR -> dayText(bar.firstDay, MonthShort)
     }
 }
 
 /** "on Wednesday", "from 11 to 17 December", "in November": the time one bar stands for. */
 internal fun barTime(period: StatsPeriod, bar: StatsBar, today: Long): String = when {
-    period == StatsPeriod.YEAR -> "in ${dayText(bar.firstDay, MonthLong)}"
+    period == StatsPeriod.YEAR -> tr("in {0}", dayText(bar.firstDay, MonthLong))
     period == StatsPeriod.QUARTER -> {
-        val sameMonth = dayText(bar.firstDay, MonthLong) == dayText(bar.lastDay, MonthLong)
+        val sameMonth = AppLanguage.code == "en" && dayText(bar.firstDay, MonthLong) == dayText(bar.lastDay, MonthLong)
         val from = if (sameMonth) LocalDate.ofEpochDay(bar.firstDay).dayOfMonth.toString() else dayText(bar.firstDay, DayMonthLong)
-        "from $from to ${dayText(bar.lastDay, DayMonthLong)}"
+        tr("from {0} to {1}", from, dayText(bar.lastDay, DayMonthLong))
     }
-    bar.lastDay == today -> "today"
-    period == StatsPeriod.WEEK -> "on ${dayText(bar.lastDay, WeekdayLong)}"
-    else -> "on ${dayText(bar.lastDay, DayMonthLong)}"
+    bar.lastDay == today -> tr("today")
+    period == StatsPeriod.WEEK -> trIn("weekday", "on {0}", dayText(bar.lastDay, WeekdayLong))
+    else -> trIn("date", "on {0}", dayText(bar.lastDay, DayMonthLong))
 }
 
 internal fun periodTime(period: StatsPeriod): String = when (period) {
-    StatsPeriod.WEEK -> "in 7 days"
-    StatsPeriod.MONTH -> "in 30 days"
-    StatsPeriod.QUARTER -> "in 13 weeks"
-    StatsPeriod.YEAR -> "in 12 months"
+    StatsPeriod.WEEK -> tr("in 7 days")
+    StatsPeriod.MONTH -> tr("in 30 days")
+    StatsPeriod.QUARTER -> tr("in 13 weeks")
+    StatsPeriod.YEAR -> tr("in 12 months")
 }
 
 /** Big digits with small units. The spaces do not break, so a unit never ends up alone on a line. */
@@ -149,10 +166,12 @@ internal fun bigFigure(text: String): AnnotatedString = buildAnnotatedString {
     text.split(' ').forEachIndexed { index, part ->
         when {
             part.first().isLetter() -> withStyle(unit) { append("\u00A0$part") }
-            index == 0 -> append(part)
             else -> {
-                withStyle(unit) { append(" ") }
-                append(part)
+                if (index > 0) withStyle(unit) { append(" ") }
+                // Korean writes the unit right after the number.
+                val number = part.takeWhile { !it.isLetter() }
+                append(number)
+                if (number.length < part.length) withStyle(unit) { append(part.drop(number.length)) }
             }
         }
     }
@@ -192,7 +211,7 @@ internal fun UsageCard(
                 if (onClick == null) {
                     Modifier
                 } else {
-                    Modifier.clickable(onClickLabel = "Show your numbers", role = Role.Button, onClick = onClick)
+                    Modifier.clickable(onClickLabel = tr("Show your numbers"), role = Role.Button, onClick = onClick)
                 }
             ),
         shape = shape,
@@ -227,7 +246,7 @@ private fun NumberCard(stats: DictationStats) {
     Column(modifier = Modifier.padding(16.dp)) {
         Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                CardTitle("Saved in 7 days", colors.textMuted)
+                CardTitle(tr("Saved in 7 days"), colors.textMuted)
                 BigFigure(formatStatsTime(week.savedMs), colors.text)
             }
             if (!largeText) chart(Modifier.width(120.dp))
@@ -248,7 +267,7 @@ private fun WeekCard(stats: DictationStats) {
     val words = stats.lastSevenDays.words
     Column(modifier = Modifier.padding(16.dp)) {
         BigFigure(formatStatsWords(words), colors.text)
-        CardTitle("${wordsUnit(words)} in 7 days", colors.textMuted)
+        CardTitle(trCount(words, "word in 7 days", "words in 7 days"), colors.textMuted)
         Spacer(modifier = Modifier.height(6.dp))
         UsageBars(
             values = bars.map { it.amount.words },
@@ -266,9 +285,9 @@ private fun CompareCard(stats: DictationStats) {
     val colors = LocalEqhoColors.current
     val week = stats.lastSevenDays
     Column(modifier = Modifier.padding(16.dp)) {
-        CardTitle("Last 7 days", colors.textMuted)
+        CardTitle(tr("Last 7 days"), colors.textMuted)
         Text(
-            text = "You saved ${formatStatsTime(week.savedMs)}",
+            text = tr("You saved {0}", formatStatsTime(week.savedMs)),
             color = colors.text,
             fontSize = 24.sp,
             lineHeight = 30.sp,
@@ -285,7 +304,7 @@ private fun BlueCard(stats: DictationStats) {
     val week = stats.lastSevenDays
     val bars = stats.bars(StatsPeriod.WEEK)
     Column(modifier = Modifier.padding(16.dp)) {
-        CardTitle("Saved in 7 days", Color.White)
+        CardTitle(tr("Saved in 7 days"), Color.White)
         BigFigure(formatStatsTime(week.savedMs), Color.White, Modifier.padding(top = 4.dp, bottom = 14.dp))
         UsageWave(values = bars.map { it.amount.savedMs }, labels = barLetters(bars), modifier = Modifier.fillMaxWidth())
         Spacer(modifier = Modifier.height(16.dp))
@@ -304,14 +323,14 @@ private fun LineCard(stats: DictationStats) {
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(
-                text = "${formatStatsTime(week.savedMs)} saved",
+                text = tr("{0} saved", formatStatsTime(week.savedMs)),
                 color = colors.text,
                 fontSize = 18.sp,
                 lineHeight = 24.sp,
                 fontWeight = FontWeight.SemiBold
             )
             Text(
-                text = "${formatStatsWords(week.words)} ${wordsUnit(week.words)} in 7 days",
+                text = trCount(week.words, "{1} word in 7 days", "{1} words in 7 days", formatStatsWords(week.words)),
                 color = colors.textMuted,
                 fontSize = 13.sp,
                 lineHeight = 18.sp
@@ -337,7 +356,7 @@ private fun SpokenAndWords(amount: DictationAmount, strong: Color, soft: Color) 
     // Large text puts the words on a line of their own instead of squeezing them.
     FlowRow(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
         for ((value, unit) in listOf(
-            formatStatsTime(amount.audioMs) to "spoken",
+            formatStatsTime(amount.audioMs) to tr("spoken"),
             formatStatsWords(amount.words) to wordsUnit(amount.words)
         )) {
             Text(
@@ -349,7 +368,7 @@ private fun SpokenAndWords(amount: DictationAmount, strong: Color, soft: Color) 
                 fontSize = 13.sp,
                 lineHeight = 18.sp,
                 maxLines = 1,
-                modifier = Modifier.padding(end = if (unit == "spoken") 12.dp else 0.dp)
+                modifier = Modifier.padding(end = if (unit == tr("spoken")) 12.dp else 0.dp)
             )
         }
     }
@@ -360,8 +379,8 @@ private fun SpokenAndWords(amount: DictationAmount, strong: Color, soft: Color) 
 internal fun SpeakingAndTyping(amount: DictationAmount) {
     val colors = LocalEqhoColors.current
     val longest = maxOf(amount.audioMs, amount.typedMs, 1L).toFloat()
-    CompareLine("Speaking", amount.audioMs, amount.audioMs / longest, colors.accentLine)
-    CompareLine("Typing the same", amount.typedMs, amount.typedMs / longest, colors.textSubtle.copy(alpha = 0.35f))
+    CompareLine(tr("Speaking"), amount.audioMs, amount.audioMs / longest, colors.accentLine)
+    CompareLine(tr("Typing the same"), amount.typedMs, amount.typedMs / longest, colors.textSubtle.copy(alpha = 0.35f))
 }
 
 @Composable
@@ -388,7 +407,7 @@ private fun CompareLine(label: String, ms: Long, share: Float, color: Color) {
     }
 }
 
-private fun barLetters(bars: List<StatsBar>): List<String> = bars.map { dayText(it.lastDay, WeekdayShort).take(1) }
+private fun barLetters(bars: List<StatsBar>): List<String> = bars.map { dayText(it.lastDay, WeekdayLetter).uppercase(AppLanguage.locale) }
 
 /**
  * Bars on one baseline. [strong] is the bar in full blue. With [valueText], that bar and the

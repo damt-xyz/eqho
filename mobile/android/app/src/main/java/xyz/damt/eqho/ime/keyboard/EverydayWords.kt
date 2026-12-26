@@ -199,5 +199,43 @@ internal val everydayWords = mapOf(
         ajung plec aștept putem vreau știu cred înțeleg scriu trimit mesaj telefon număr întrebare
         răspuns ajutor informații fotografie frumos perfect bine tot ceva nimic aici acolo unde când
         cine cum foarte multe pentru și dacă este sunt avem după
+    """,
+    "sr" to """
+        pozdrav dobrodošli hvala puno molim izvini čestitam srećan rođendan lep dan laku noć prijatno
+        naravno sigurno možda uvek sada onda kasnije odmah uskoro juče danas sutra ujutru uveče
+        ponedeljak utorak sreda četvrtak petak subota nedelja vikend mesec godina vreme minuta sati
+        sastanak posao škola kod kuće porodica prijatelji deca zajedno doručak ručak večera kafa voda
+        prodavnica stanica voz autobus dolazim idem čekam mogu možemo želim znam mislim razumem
+        šaljem poruka telefon broj pitanje odgovor pomoć informacije slika odlično dobro bolje sve
+        nešto ništa ovde tamo gde kada zašto koliko takođe jako stvarno vidimo se hoćeš treba
+    """,
+    "lt" to """
+        sveiki labas ačiū prašau atsiprašau sveikinu gimtadienio geros dienos labanakt iki pasimatymo
+        žinoma tikrai galbūt visada dabar paskui vėliau tuoj greitai vakar šiandien rytoj ryte vakare
+        pirmadienis antradienis trečiadienis ketvirtadienis penktadienis šeštadienis sekmadienis savaitė
+        savaitgalis mėnuo metai laikas minutės valandos susitikimas darbas mokykla namuose šeima draugai
+        vaikai kartu pusryčiai pietūs vakarienė kava vanduo parduotuvė stotis traukinys autobusas
+        važiuoju einu laukiu galiu galime noriu žinau manau suprantu siunčiu žinutė telefonas numeris
+        klausimas atsakymas pagalba informacija nuotrauka puiku gerai geriau viskas kažkas nieko čia
+        ten kur kada kodėl kiek taip pat labai pasimatysime reikia ačiū
+    """,
+    "lv" to """
+        sveiki čau paldies lūdzu atvaino apsveicu dzimšanas dienā jauku dienu ar labu nakti atā
+        protams tiešām varbūt vienmēr tagad pēc tam vēlāk tūlīt drīz vakar šodien rīt rītā vakarā
+        pirmdiena otrdiena trešdiena ceturtdiena piektdiena sestdiena svētdiena nedēļa mēnesis gads
+        laiks minūtes stundas tikšanās darbs skola mājās ģimene draugi bērni kopā brokastis pusdienas
+        vakariņas kafija ūdens veikals stacija vilciens autobuss braucu eju gaidu varu varam gribu
+        zinu domāju saprotu sūtu ziņa telefons numurs jautājums atbilde palīdzība informācija bilde
+        lieliski labi labāk viss kaut kas nekas šeit tur kur kad kāpēc cik arī ļoti tiekamies vajag
+    """,
+    "tr" to """
+        merhaba selam teşekkürler teşekkür ederim lütfen özür dilerim tebrikler doğum günün kutlu olsun
+        iyi günler geceler görüşürüz tabii kesinlikle belki her zaman şimdi sonra birazdan hemen yakında
+        dün bugün yarın sabah akşam pazartesi salı çarşamba perşembe cuma cumartesi pazar hafta hafta
+        sonu ay yıl zaman dakika saat toplantı okul evde aile arkadaşlar çocuklar birlikte kahvaltı
+        öğle yemeği kahve market istasyon tren otobüs geliyorum gidiyorum bekliyorum istiyorum
+        biliyorum düşünüyorum anlıyorum gönderiyorum mesaj telefon numara soru cevap yardım bilgi
+        fotoğraf harika güzel daha hepsi bir şey hiçbir burada orada nerede neden kadar gerçekten değil
+        nasılsın tamam evet hayır lazım gerek
     """
 ).mapValues { (_, text) -> text.trim().split(Regex("\\s+")) }

@@ -21,7 +21,7 @@ use eqho_core::docx::{
 use eqho_core::history::{TranscriptEntry, TranscriptHistory};
 use eqho_core::modelpick::{HardwareClass, HardwareSpecs, recommend_model_for_specs};
 use eqho_core::modelstore::{
-    MODELS, is_onnx_speech_model, is_speech_model_cached, remove_speech_model_files,
+    MODELS, ModelEngine, is_speech_model_cached, model_engine, remove_speech_model_files,
 };
 use eqho_core::settings::{
     CrashReportsConsent, ExportTarget, MAX_EXPORT_TARGETS, Settings, is_english_only_model,
@@ -44,7 +44,7 @@ use eqho_platform::{
 };
 use eqho_ui::{
     ONBOARDING_DEMO_STILL_MS,
-    DashboardWindow, DictationQuality, EqhoTray, HeaderStatusInput, ModelCardItem,
+    DashboardWindow, DictationQuality, EqhoTray, HeaderStatusInput, ModelCardItem, ModelNoticeAction,
     SpeechLanguageTabInput, SpeechModelFilter, Theme, Tour,
     apply_settings_to_window_with_specs, blur_snapshot, blur_snapshot_strong,
     build_history_model_filter_options, build_history_rows, build_history_rows_with_trash_meta,
@@ -52,13 +52,15 @@ use eqho_ui::{
     build_model_cards_for_specs,
     build_onboarding_model_options_for_specs,
     build_transcribe_language_options, build_transcribe_model_options_for_language,
-    build_transcribe_rows, chosen_speech_option, dashboard_window_title, update_rows,
+    build_transcribe_rows, check_models_after_update, chosen_speech_option,
+    dashboard_window_title, update_rows,
     delivery_mode_index, delivery_mode_key,
     effective_uses_gpu, engine_backend_key, filter_history_entries_with_model,
     filter_speech_model_cards, format_active_driver_display, group_speech_model_cards,
-    history_trash_days_value, language_code_for_index_with_favorites,
+    history_trash_days_value, keep_card_of_model_in_use, language_code_for_index_with_favorites,
     language_index_for_code_with_favorites, language_warning_text,
-    onboarding_pill_frames, overlay_font_family_key, overlay_font_style_key,
+    acknowledge_model_notice, model_notice, onboarding_pill_frames, own_speech_card,
+    overlay_font_family_key, overlay_font_style_key,
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text,
     remove_speech_card, resolve_header_status,
@@ -1425,13 +1427,8 @@ impl AppController {
             (s.engine_backend.clone(), s.model_size.clone())
         };
         let threads = eqho_core::modelpick::optimal_cpu_inference_threads();
-        let (engine_label, driver) = if is_onnx_speech_model(&model_size) {
-            (
-                "sherpa-onnx 2.0.5-dev (ONNX CPU)".to_owned(),
-                format!("ONNX CPU ({threads} threads)"),
-            )
-        } else {
-            (
+        let (engine_label, driver) = match model_engine(&model_size) {
+            ModelEngine::WhisperCpp => (
                 "whisper.cpp 1.9.6".to_owned(),
                 format_active_driver_display(
                     &backend,
@@ -1439,7 +1436,12 @@ impl AppController {
                     self.gpu_name.as_deref(),
                     threads,
                 ),
-            )
+            ),
+            ModelEngine::TinyAsr => ("TinyASR (CPU)".to_owned(), format!("CPU ({threads} threads)")),
+            _ => (
+                "sherpa-onnx 2.0.5-dev (ONNX CPU)".to_owned(),
+                format!("ONNX CPU ({threads} threads)"),
+            ),
         };
         dash.set_active_engine_display(engine_label.into());
         dash.set_active_driver_display(driver.into());
@@ -1849,9 +1851,7 @@ impl AppController {
                                 && opt.model_key.eq_ignore_ascii_case(&model_key)
                             {
                                 let card_id = format!("{}|{}", s.language, opt.quality.id());
-                                if !s.downloaded_cards.contains(&card_id) {
-                                    s.downloaded_cards.push(card_id);
-                                }
+                                own_speech_card(&mut s, card_id, opt.model_key, use_gpu);
                             }
                             let matches_choice = chosen_opt
                                 .map(|o| o.model_key.eq_ignore_ascii_case(&model_key))
@@ -2107,6 +2107,66 @@ fn present_dashboard(dash: &DashboardWindow) {
         winit_win.set_minimized(false);
         winit_win.focus_window();
     });
+}
+
+/// Tell the user when the last update changed one of their models or removed their language.
+/// `None` when there is nothing to tell.
+fn start_model_notice(
+    ctrl: &Rc<RefCell<AppController>>,
+    crash_card: Option<Rc<crate::crash_card::CrashCardScheduler>>,
+    error_log: &ErrorLog,
+) -> Option<crate::model_notice::ModelNoticeScheduler> {
+    let now = {
+        let ctrl = Rc::clone(ctrl);
+        move || {
+            let c = ctrl.borrow();
+            let s = c.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let cached = cached_model_keys(&s.resolve_model_dir());
+            model_notice(&s, &cached, c.hw_specs)
+        }
+    };
+    now()?;
+
+    let damt_platform: Arc<dyn PlatformServices> =
+        Arc::clone(&ctrl.borrow().damt_platform) as Arc<dyn PlatformServices>;
+    let snapshot = Arc::clone(&ctrl.borrow().snapshot);
+    let (ctrl_dark, ctrl_scale, ctrl_answer) = (Rc::clone(ctrl), Rc::clone(ctrl), Rc::clone(ctrl));
+    Some(crate::model_notice::start(crate::model_notice::ModelNoticeDeps {
+        damt_platform,
+        error_log: error_log.clone(),
+        is_busy: Rc::new(move || {
+            crash_card.as_ref().is_some_and(|card| !card.is_done())
+                || snapshot.lock().unwrap_or_else(|e| e.into_inner()).is_dictating
+        }),
+        is_dark: Rc::new(move || ctrl_dark.borrow().resolved_is_dark()),
+        ui_scale: Rc::new(move || {
+            let c = ctrl_scale.borrow();
+            let scale = c.settings.lock().unwrap_or_else(|e| e.into_inner()).ui_scale;
+            ui_zoom_factor(scale)
+        }),
+        notice: Rc::new(now),
+        answered: Rc::new(move |action| {
+            {
+                let c = ctrl_answer.borrow();
+                {
+                    let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
+                    let cached = cached_model_keys(&s.resolve_model_dir());
+                    acknowledge_model_notice(&mut s, &cached, c.hw_specs);
+                }
+                c.save_settings(false);
+            }
+            match action {
+                ModelNoticeAction::Download(key) => {
+                    ensure_dashboard(&ctrl_answer, Some("models"));
+                    ctrl_answer.borrow_mut().start_download(key.to_owned());
+                }
+                ModelNoticeAction::ShowLanguagePage => {
+                    ensure_dashboard(&ctrl_answer, Some("models"));
+                }
+                ModelNoticeAction::Close => {}
+            }
+        }),
+    }))
 }
 
 fn ensure_dashboard(ctrl: &Rc<RefCell<AppController>>, tab: Option<&str>) {
@@ -6025,6 +6085,16 @@ pub fn run_desktop_app(
     let hw_class = hw_specs.hardware_class();
     if is_first_run {
         settings.apply_first_run_hardware_defaults(hw_specs);
+    } else {
+        let cached = cached_model_keys(&settings.resolve_model_dir());
+        keep_card_of_model_in_use(&mut settings, &cached, hw_specs);
+        if settings.onboarding_done && !is_isolated {
+            let before = settings.clone();
+            check_models_after_update(&mut settings, &cached, hw_specs);
+            if settings != before {
+                settings.save_soon(&paths.settings_path);
+            }
+        }
     }
 
     let app_clock: Arc<dyn Clock> = Arc::new(SystemClock);
@@ -6514,7 +6584,7 @@ pub fn run_desktop_app(
 
     // Schedule the calm once-per-start crash report ask card (only when keyed + Ask + pending,
     // or in --demo-crash-card mode).
-    let _crash_card_scheduler = if !is_isolated || demo_crash_card.is_some() {
+    let crash_card_scheduler = if !is_isolated || demo_crash_card.is_some() {
         let damt_services: Arc<dyn PlatformServices> =
             Arc::clone(&ctrl.borrow().damt_platform) as Arc<dyn PlatformServices>;
         let snap_for_card = Arc::clone(&ctrl.borrow().snapshot);
@@ -6523,7 +6593,7 @@ pub fn run_desktop_app(
         let ctrl_consent = Rc::clone(&ctrl);
         let ctrl_save = Rc::clone(&ctrl);
         let plat_copy = Arc::clone(&ctrl.borrow().platform);
-        Some(crate::crash_card::start(
+        Some(Rc::new(crate::crash_card::start(
             CrashCardDeps {
                 damt_platform: damt_services,
                 error_log: error_log.clone(),
@@ -6567,7 +6637,13 @@ pub fn run_desktop_app(
                 }),
             },
             demo_crash_card,
-        ))
+        )))
+    } else {
+        None
+    };
+
+    let model_notice_scheduler = if settings.onboarding_done && !is_isolated {
+        start_model_notice(&ctrl, crash_card_scheduler.clone(), &error_log)
     } else {
         None
     };
@@ -6605,7 +6681,8 @@ pub fn run_desktop_app(
 
     ctrl.borrow_mut().flush_dashboard_active_time();
     ctrl.borrow_mut().history_worker.finish();
-    drop(_crash_card_scheduler);
+    drop(model_notice_scheduler);
+    drop(crash_card_scheduler);
     #[cfg(feature = "store")]
     store_license::clear();
     coordinator.shutdown();

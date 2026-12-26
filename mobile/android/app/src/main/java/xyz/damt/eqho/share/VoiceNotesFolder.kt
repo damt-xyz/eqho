@@ -1,5 +1,8 @@
 package xyz.damt.eqho.share
 
+import xyz.damt.eqho.i18n.AppLanguage
+import xyz.damt.eqho.i18n.datePattern
+import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import android.content.Intent
 import android.media.MediaMetadataRetriever
@@ -32,16 +35,19 @@ internal fun newestWeekFolders(names: List<String>): List<String> =
 internal fun isVoiceNoteName(name: String): Boolean =
     name.startsWith("PTT-", ignoreCase = true) && name.endsWith(".opus", ignoreCase = true)
 
+/** WhatsApp's file names say nothing to a person. */
+internal fun audioFileTitle(fileName: String): String = if (isVoiceNoteName(fileName)) tr("WhatsApp voice note") else fileName
+
 /** "Today, 14:32", "Yesterday, 09:10" or "Dec 18, 20:14". */
 internal fun voiceNoteTime(receivedMs: Long, nowMs: Long, use24Hours: Boolean, zone: ZoneId = ZoneId.systemDefault()): String {
     val received = Instant.ofEpochMilli(receivedMs).atZone(zone)
     val today: LocalDate = Instant.ofEpochMilli(nowMs).atZone(zone).toLocalDate()
     val day = when (received.toLocalDate()) {
-        today -> "Today"
-        today.minusDays(1) -> "Yesterday"
-        else -> received.format(DateTimeFormatter.ofPattern("MMM d", Locale.US))
+        today -> tr("Today")
+        today.minusDays(1) -> tr("Yesterday")
+        else -> received.format(DateTimeFormatter.ofPattern(datePattern("MMMd", "MMM d"), AppLanguage.locale))
     }
-    return "$day, ${received.format(DateTimeFormatter.ofPattern(if (use24Hours) "HH:mm" else "h:mm a", Locale.US))}"
+    return "$day, ${received.format(DateTimeFormatter.ofPattern(if (use24Hours) "HH:mm" else "h:mm a", AppLanguage.locale))}"
 }
 
 internal fun minuteOfDayOf(timeMs: Long, zone: ZoneId = ZoneId.systemDefault()): Int =

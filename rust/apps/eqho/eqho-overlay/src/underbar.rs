@@ -1653,8 +1653,8 @@ mod tests {
     #[test]
     fn filter_languages_covers_all_32_and_matches_code_and_name() {
         let all = filter_languages("");
-        assert_eq!(all.len(), 32);
-        assert_eq!(filter_languages("   ").len(), 32);
+        assert_eq!(all.len(), LANGUAGE_TIERS.len());
+        assert_eq!(filter_languages("   ").len(), LANGUAGE_TIERS.len());
 
         let by_code = filter_languages("bg");
         assert!(!by_code.is_empty());
@@ -1745,7 +1745,7 @@ mod tests {
         // Favorite languages pin to the very front of the filtered list.
         let favs = vec!["bg".to_owned(), "nl".to_owned()];
         let ordered = filter_languages_with_favorites("", &favs);
-        assert_eq!(ordered.len(), 32);
+        assert_eq!(ordered.len(), LANGUAGE_TIERS.len());
         assert_eq!(ordered[0].code, "bg");
         assert_eq!(ordered[1].code, "nl");
 

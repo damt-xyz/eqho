@@ -1,16 +1,47 @@
 # Changelog
 
+## Android 0.2.2 (48)
+
+- Six new languages: Macedonian, Serbian, Slovenian, Lithuanian, Latvian and Turkish. You can dictate and transcribe voice notes in them, type them with the Eqho keyboard, and Eqho's own menus come in them too. They use one small model each, "Light", about 35 MB. That makes 27 languages.
+- Serbian is written in Latin letters. For Cyrillic, change the script next to the language.
+- Serbian, Lithuanian, Latvian and Turkish have their own keyboard layout. Lithuanian and Latvian letters such as "ė" or "ļ" come up when you hold a key.
+- White buttons such as "Download" are readable on Xiaomi phones. Their dark mode painted the dark text white.
+- The two quality cards stay next to each other when Android's text size is a bit larger.
+- New unlock screen: the buy screen grows to the full screen, the dictation pill stays in sight above Google's payment window and opens into an infinity sign once you have paid. If you cancel, it leads back. With Android's "Remove animations" on, nothing moves.
+- Clearer words about what you buy: "No weekly limit for dictation and voice notes", "Pay once, no subscription, no ads". After the payment: "This was a one-time payment. You will not be charged again."
+- Messages about a purchase come in the app's language too, and are shorter.
+- The script choice, "Cyrillic" or "Latin", is translated. Small headings use the right Turkish capitals, "DİLİ" instead of "DILI".
+- The check marks in the keyboard's language list are Eqho's blue, not purple.
+
+## Android 0.2.1 (47) — 2026-12-26
+
+- Eqho now speaks your language: menus, buttons, the guide, the keyboard's own texts and Android's screens about Eqho come in the same 21 languages you can dictate in. It follows the language of your phone. To choose another one, go to Settings, Appearance, App language.
+- Dates, numbers and language names follow the app's language too.
+- The message for a missing speech model names the right tab, Language.
+- New small speech models of about 40 MB, made with TinyASR. Every language but English now has one, called "Light".
+- The European languages have a choice: "Light", or "High quality" with the 640 MB model. In Bulgarian, Croatian, Czech, Finnish, Polish, Romanian, Russian, Slovak and Ukrainian, Light made no more mistakes in our tests, so Eqho starts with it there. Try both and keep the better one.
+- Chinese, Japanese, Korean, Vietnamese and Indonesian are back, with the small models.
+- The language search finds Chinese under that name too, not only as Mandarin, and says so when nothing matches.
+- When you change the language, Eqho uses the model that is already on the phone. Before, the Language tab could ask for the big download although a small model was ready.
+- Chinese and Japanese text no longer gets a space between two phrases.
+- Phones with less than 6 GB of memory can now dictate in every language, not just in English.
+- The Copy button of a shared voice note is white. It turns blue when the text is copied and stays that way until you close the card.
+- Quiet voice notes and recordings are transcribed now. Before, the quietest ones ended with "No speech detected".
+
 ## Android 0.2.0 (46) — 2026-12-24
 
 - Read voice notes without leaving the chat. Share one or several to Eqho and the text comes up in a small card over the app you are in. Copy it, share it or close it, and you are back where you were.
 - New switch "Button in WhatsApp" in the Audio tab. A small round Eqho button then shows next to each voice note in a chat, before you play anything. One tap transcribes exactly that voice note, and the text opens right under it. A ring shows the progress while the chat stays usable. Tap the text to copy it, tap the button or scroll to close it. A small check marks notes you have read. Chats with only text show no button.
 - The switch needs Auto-Insert, permission to display over other apps, and access to WhatsApp's voice note folder, which you allow once in Android's own folder screen. Eqho looks only for the voice notes, their length and time, never at your messages.
 - Voice notes you have already transcribed show their text at once.
+- The button next to voice notes is black on white or white on dark with a thin outline, following the theme you chose in Eqho. Notes you have read turn grey with a small check.
+- The text of a voice note has an X to close it.
+- After copying, "Copied" stays until you close the text.
 - Your numbers are now the first card on the Dictate tab. Tap it for the new screen "Your numbers": time saved, words and speaking time for a week, month, quarter or year, each bar on its own, and your all-time totals. There you also choose one of five looks for the card. Months fill up from this version on, because only the last 7 days were kept before.
 - The scratchpad is one line until you use it, and grows with your text.
 - Calmer look: neutral cards and buttons, and blue only where it means something. The line under the header is gone; the dot next to the name shows the state.
 - Dictate fits on one screen. Language and model are one card right below your numbers, and it opens the Language tab. Live streaming, floating button, Auto-Insert and mic button are in Settings, where they already were.
-- Your last dictation is in the same card as the scratchpad, with a Copy button. You can turn it off in Settings, Data and privacy.
+- Your last dictation is in the same card as the scratchpad, with a Copy button. Tap it to read the whole text. You can turn it off in Settings, Data and privacy.
 - The two model cards on the Language tab sit next to each other and show name, size and state at a glance. Section titles have a small icon. Downloaded models take one line each, with the details behind the info button.
 - The open tab in the bar at the bottom, and in the bar inside Settings, is neutral instead of blue.
 - While one quality card shows Download, the other one shows Downloaded in the same place.
@@ -23,10 +54,14 @@
 - Dark mode is a neutral dark without the purple tint. Switches and main buttons have one blue in both modes, and choices like Tap or Hold are neutral.
 - Download bars and sliders run from the light to the dark logo blue in both modes. On light they had no gradient before.
 - Pressing a filter in History now shows only inside the button.
+- The filters in History work: "Dictation" shows what you said, "Audio" shows voice notes and files. Before, "Audio" and "Keyboard" always came up empty.
+- Voice notes are called "WhatsApp voice note" on the Audio tab instead of showing their file name.
 - A tap beside a text field now leaves it and closes the keyboard.
 - With large text all four tabs stay in reach, and the numbers on the usage card no longer run into each other.
 - The notification of the floating button says "Listening" while the microphone is on.
 - Eqho no longer calls itself an accessibility tool towards Android, because Google allows that only for apps made for people with disabilities. Auto-Insert works as before.
+- F-Droid edition: the store page has its pictures, icon and texts, and the recipe points to version 46.
+- F-Droid edition: the address of the anonymous statistics is no longer in the app. That edition never sent any; now it has nowhere to send them either.
 
 ## Android 0.2.0 (45) — 2026-12-23
 
@@ -164,6 +199,9 @@ Date format: `YYYY-MM-DD`.
 ## [Unreleased]
 
 ### Added
+- **Small language packs (TinyASR):** Eqho can now write most languages with a download of 32 to 41 MB, on the processor, with about 100 MB of memory. In every language there are two models to choose from: the small pack as **Light**, and the bigger model Eqho had before as **High quality**. In our own tests the small one often made fewer mistakes, but everyday use has to show that, so try both. English has two models of its own, and languages such as German, Spanish and Mandarin keep theirs on PCs with a graphics card. Related languages share a pack: whoever has Croatian also has Macedonian. A model you already downloaded stays in use.
+- **English, Slovak and Ukrainian with a graphics card:** High quality is now the same model as on PCs without one. In our tests it made fewer mistakes in English, and fewer in Slovak and Ukrainian on recordings from home microphones. The download is 631 MB for English instead of 1.5 GB, and 640 MB for the other two instead of 3 GB. An English model you already downloaded stays in use.
+- **A clear word before you speak:** After switching to a language whose model is not downloaded yet, the hotkey says so at once instead of recording first.
 - **New first-run setup for wide screens:** Every page has two halves: the title and at most two choices on the left, always in the same place, and the thing itself on the right. It opens with three animated examples (dictating an email, turning a recording into text, speaking naturally), then covers the microphone, the language with its speech model, a place to try dictation, and last the optional anonymous stats and what happens after a crash (ask first, always or never send a report). The examples take turns, the microphone page draws your words as you speak and stays flat for fans and room noise, and the stats page shows what is shared and what never is in two cards. Downloads continue in the background, and the setup says when the speech model is there.
 - **Interactive guide for every tab:** Seven short steps now cover your activity, microphone and hotkey, behavior, Language, Audio, History and Settings. The part being explained gets a blue ring and scrolls into view, and the guide follows when you open another tab yourself. While there is nothing to count yet, it shows example numbers and says so.
 - **Your activity:** The Dictation tab shows the time you saved, words written and audio transcribed, for the last 7 days or all time. The numbers are counted and kept on your computer only. Settings can set them back to zero.
@@ -181,7 +219,7 @@ Date format: `YYYY-MM-DD`.
 - **Calmer look, the same as on Android:** Neutral dark greys, a neutral tab bar, and blue only where it means "on" or "do this". Switches that are off are grey, sliders and progress bars share one gradient, and "Mic sensitivity" has a small "Reset" when it is not at its default. "Select audio" is grey and turns white under the mouse.
 - **Tray icon:** The icon in the taskbar now uses the bright blue on a dark taskbar and the dark blue on a light one. It was the other way round.
 - **Faster dictation with small Whisper models:** `base`, `small` and `small.en` now process only as much audio as you spoke instead of a fixed 30 seconds. On an Intel UHD 620 laptop, English phrases with `small-q5` went from 6.9 s to 2.5 s (60 clips, word errors 6.7% to 7.1%), and `small.en` on the CPU from 14.0 s to 7.4 s (word errors unchanged). `medium.en`, `large` and `turbo` keep the full window because they lose accuracy without it.
-- **Filler words are found in every language:** "um", "ähm", "euh", "эм", "えーと" and similar sounds go in all 32 languages, not only in English. Each language has its own list, because a filler in one language is a word in another. The rules were checked against 4.9 million correct sentences.
+- **Filler words are found in every language:** "um", "ähm", "euh", "эм", "えーと" and similar sounds go in nearly every language, not only in English. Each language has its own list, because a filler in one language is a word in another. The rules were checked against 4.9 million correct sentences.
 - **Live delivery shows text sooner:** A phrase is delivered after a 0.75 s pause (was 1 s), or 0.5 s once you have spoken for 6 seconds. A short breath still does not split a sentence. When someone speaks without pausing, Eqho cuts at the quietest moment instead of mid-word.
 - **"Balanced" for bigger models:** "Light" now always means a small download. The faster choice for languages without a small model, such as Croatian or Polish with 640 MB, is called "Balanced". An (i) explains the size and lists the languages the same download covers.
 - **One clear name per model:** Speech models are called by language and quality everywhere, for example "German, Light". Old names such as "Global Mini" and "English Flash" are gone from the window title, History, the downloaded models and all hints. A download that none of your languages use is listed as "Unused model" and says that it is safe to remove.
@@ -201,6 +239,7 @@ Date format: `YYYY-MM-DD`.
 - **AI Proofread:** The optional AI models, their tab and the `llama.cpp` runtime are gone. No released version had them. In a test with 2,200 transcripts in 20 languages, the three smaller models made more texts worse than better. Only the largest helped a little, and it is a 2.5 GB download that needs a good graphics card. **Clean up speech** does the reliable part.
 
 ### Fixed
+- **Chinese and Japanese without spaces between sentences:** Eqho put a space between two phrases of a dictation or a recording, where these languages have none.
 - **Changing the hotkey keeps it reliable (Windows).** After a change, Eqho asked Windows for the same hotkey twice and fell back to a weaker method. One key press also counts only once now, on the setup's "Try it" page too, and that page shows the keys inside the text box.
 - **Every phrase was encoded twice:** The wrong-language alert, on by default since 0.9.6.6, ran Whisper's most expensive step a second time just to identify the language. Eqho now reads the language from the first pass, with the same result. Together with the shorter audio window, a 6 second phrase with `small-q5` on an Intel UHD 620 laptop went from 13.4 s to 1.9 s, and the average of five phrases from 13.3 s to 2.9 s. `large-v3-turbo-q5` takes less than half the time.
 - **Quiet microphones lost words or whole sentences:** The estimate of the background noise kept rising while somebody talked, until the bar was above a quiet voice. Eqho now learns the background only from steady sound, and compares other sounds with your own voice. Checked with a microphone on a tripod in 32 languages. A TV between your sentences is now ignored more often too.
@@ -223,6 +262,8 @@ Date format: `YYYY-MM-DD`.
 32 verified offline languages (+8 newly unlocked: Swedish, Norwegian, Danish, Slovenian, Macedonian, Serbian, Hindi, Greek), cross-platform `Light` and `High quality` 2-card Language tab with conditional 3-option/2-option multi-script output (`Cyrillic` / `Latin` / `Greeklish` / `Simplified` / `Traditional`), upgraded `whisper.cpp 1.9.6` + post-2.0.4 `sherpa-onnx` runtimes with 9 newly mirrored commercial models (GitHub Releases primary + HF fallback + SHA-256 verification), top-bar live status dot & progress strip, and Microsoft Store Free (60 min / 7 days) + one-time `$9.99` Unlimited unlock.
 
 ### Added
+- **11 more languages, 43 in total:** Albanian, Azerbaijani, Bosnian, Estonian, Hungarian, Lao, Latvian, Lithuanian, Persian, Thai and Urdu. Each has one small model of about 37 MB that runs on any PC. A Whisper model you already have keeps working for them. Every language in Eqho has at most 14 wrong words per 100 in our tests.
+- **A message when an update changes your model:** if an update puts a different model on a card you have, such as Light for German, Eqho says so once after the start, tells you whether your old model still works, and offers the download. The same message appears when a language you used is gone, instead of a silent switch to English. This card and the crash report card no longer have a black frame on Linux.
 - **Voice notes to text without playing them (Windows).** A round Eqho button appears beside voice notes in WhatsApp, Messenger, Instagram and Telegram in Chrome, Edge and Firefox, on every screen. One click and the text shows up in a small card on top of the chat, with Copy and "Open in Eqho". It is saved with the name of the person and the chat, like "Ana Horvat · Messenger · Firefox". The button leaves room for the chat's own buttons. If a note does not work, the card offers "Try again" and "Report issue", which opens a page on GitHub without names or messages. The note plays while only Eqho hears it: that one app is turned down, music and calls go on. It takes as long as the note, and the sender can see it as played. Turn it off in Settings under "Button beside voice notes", or for one chat app with "Hide in ..." on the card.
 - **The voice note card stays with its chat (Windows).** Other apps cover it, and it is hidden while another tab is in front or the browser is minimized. Drag it anywhere, or fold it into a small bar and open it again with a click.
 - **Voice notes you have transcribed get a check (Windows).** Their button turns grey with a small blue check, also after the chat was closed. A click shows the saved text at once, without playing the note again, and "Transcribe again" is there if you want it. When you delete the text in Eqho, the check goes too.
@@ -242,6 +283,7 @@ Date format: `YYYY-MM-DD`.
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
 
 ### Fixed
+- **"Chinese" finds Mandarin.** The search in the language list only knew the name "Mandarin".
 - **Clearer letters for Japanese, Chinese, Korean, Hindi and other scripts (Windows).** The live text box used rough fallback letters for them. It now uses the font Windows has for each script.
 - **No more endless "still writing".** When the speech model failed on the last words of a dictation, Eqho stayed on "still writing" and took no new dictation until it was restarted.
 

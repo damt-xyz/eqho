@@ -1,5 +1,6 @@
 package xyz.damt.eqho.overlay
 
+import xyz.damt.eqho.i18n.tr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Dialog
@@ -34,7 +35,7 @@ class EqhoTileService : TileService() {
             EqhoOverlayService.startQuickDictation(this)
             qsTile?.apply {
                 state = Tile.STATE_ACTIVE
-                subtitle = "Floating popup"
+                subtitle = tr("Floating popup")
                 updateTile()
             }
             collapseQuickSettingsShadeCleanly()
@@ -50,7 +51,7 @@ class EqhoTileService : TileService() {
         } else {
             Tile.STATE_INACTIVE
         }
-        tile.subtitle = "Floating popup"
+        tile.subtitle = tr("Floating popup")
         tile.updateTile()
     }
 

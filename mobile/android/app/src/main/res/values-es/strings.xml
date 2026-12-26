@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/es.po -->
+<resources>
+    <string name="share_target_label">Transcribir</string>
+    <string name="ime_name">Teclado Eqho</string>
+    <string name="qs_tile_label">Dictar con Eqho</string>
+    <string name="accessibility_service_description" formatted="false">Muestra el micrófono flotante de Eqho solo mientras el teclado está abierto y escribe lo que dictas, 100 % sin conexión, en el cuadro de texto que estás usando. Si lo activas, también muestra un botón junto a las notas de voz de WhatsApp. Comprueba si hay un teclado o WhatsApp abierto y qué cuadro está activo, y lee el texto de ese cuadro para colocar tus palabras, solo en memoria. En WhatsApp solo busca notas de voz, su duración y su hora, nunca tus mensajes. Omite los campos de contraseña y PIN. El texto que lee nunca se guarda ni se envía.</string>
+    <string name="ime_subtype_keyboard">Voz y escritura</string>
+</resources>

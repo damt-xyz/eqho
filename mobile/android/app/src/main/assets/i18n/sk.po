@@ -1,0 +1,2660 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: sk\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n>=2 && n<=4 ? 1 : 2);\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho prepisuje"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "Skryť text"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "Zobraziť text"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Prepísať v Eqho"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "Zavrieť"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "Počúvam"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "Skopírované"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "Kopírovať"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho nedokáže otvoriť tento súbor. Skúste to cez Vybrať súbor."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "Zvuková nahrávka"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "Najprv si na karte Jazyk stiahnite rečový model."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "Prepis bol zrušený."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "Číta sa zvukový súbor…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Zvukový súbor je zrejme prázdny."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Načítava sa rečový model…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Rečový model sa nepodarilo načítať."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Zistený jazyk: {0} · prepisuje sa ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Prepisuje sa zvuk ({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "Zisťuje sa jazyk a prepisuje sa…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "Prepisuje sa zvuk…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "Offline prepis zlyhal."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "V súbore {0} sa nenašla žiadna reč."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "Hotovo · uložené v Histórii"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "Tento zvukový súbor sa nepodarilo prepísať."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "Využité {0} / {1} min"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "Týždenný limit je vyčerpaný"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "{0} min zadarmo / 7 dní"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "Zostáva {0} min"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "Začína sa prvým použitím"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "Práve sa obnovuje"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "Obnoví sa o {0} d {1} h"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "Obnoví sa o {0} d"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "Obnoví sa o {0} h {1} min"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "Obnoví sa o {0} h"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "Obnoví sa o {0} min"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "Rozpoznávanie reči sa nepodarilo načítať"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "Prepis zlyhal"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Skontrolujte mikrofón a model"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "Nahrávanie zvuku sa nepodarilo spustiť"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "Vlastné slová"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "Náhľad · {0} položka"
+msgstr[1] "Náhľad · {0} položky"
+msgstr[2] "Náhľad · {0} položiek"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "Slovo alebo fráza"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "Skratka (voliteľné)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "Pridať"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "Importovať"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "Vymazať všetko"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "Vlastné slová platia pre všetky jazyky písania."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "Vyberte textový súbor alebo ZIP z Gboardu do 512 KiB."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "Zdroje slovníka"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "Potvrdiť vymazanie"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "Zrušiť"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "Tento slovník sa nepodarilo prečítať."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "Potvrdiť import"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "Prekročený limit 3 000 položiek."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "Odstrániť"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "Zrušiť diktovanie"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "Dokončiť diktovanie"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "Prepisuje sa…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "Načítava sa model…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "Chýba prístup k mikrofónu"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Otvoriť Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "Chýba rečový model"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "Bezplatný týždenný limit je vyčerpaný"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "Odomknúť"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "Zavrieť"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "Uložené a skopírované. Text vložte ručne."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "Nástroje klávesnice"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Diktovať s Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift zapnutý"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Caps Lock"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "Backspace"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "Emoji"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "Ďalší jazyk. Podržaním zmeníte klávesnicu."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "Medzerník. Podržaním zmeníte klávesnicu."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "Čísla a symboly"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "Ďalšie symboly"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "Písmená"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "Zavináč. Podržaním otvoríte emoji."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "Čiarka. Podržaním otvoríte emoji."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "Zmeniť klávesnicu"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "Otvoriť emoji"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "Vložiť {0}"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "Zobraziť varianty"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Enter"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "Prejsť"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "Hľadať"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "Odoslať"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "Ďalej"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "Hotovo"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "Späť"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "Jazyky písania"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "Oprava textu"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Jazyky Androidu"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "Žiadne nie sú k dispozícii"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "Použiť podporované rozloženia Androidu"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "Presunúť na začiatok"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "Návrhy"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "Automatické opravy"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Zdieľané slová Androidu"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "Pamätať si nedávne emoji"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "Vlastné slová a import"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "Jazyky"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "Nastavenia"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "Nedávne"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "Tváre"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "Ľudia"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "Príroda"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "Jedlo"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "Miesta"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "Aktivity"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "Predmety"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "Symboly"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "Vlajky"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "Vymazať písmeno hľadania"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "Nedávne emoji"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "Predvolený"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "Svetlý"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "Stredne svetlý"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "Stredný"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "Stredne tmavý"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "Tmavý"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "Odtieň pleti: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "V tomto zariadení nie je k dispozícii"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "Nenašli sa žiadne zdieľané slová"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "Zdieľané slová sú k dispozícii"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Plávajúce diktovanie Eqho"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "Plávajúce tlačidlo Eqho na offline diktovanie"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "V ktorejkoľvek aplikácii ťuknite na plávajúce tlačidlo a diktujte"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "Skryť"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "Diktovať"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "Stiahnuť model"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "Povoliť mikrofón"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "Limit 60 min · Odomknúť"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "Znova"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "Plávajúce tlačidlo"
+
+#: Script.kt
+msgid "Latin"
+msgstr "Latinka"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Cyrilika"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Zjednodušené"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Tradičné"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "Prepísať"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "Najprv dokončite nastavenie"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "Bezplatné minúty sa minuli"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "Prepisuje sa {0} z {1}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "Prepisuje sa"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "Prepis"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "Eqho potrebuje rečový model, aby mohlo čítať hlasové správy."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Odomknite Eqho raz alebo počkajte, kým sa vrátia bezplatné minúty."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "Zobraziť možnosti"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "Späť na hlasové správy"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "Ktorá hlasová správa?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "Najnovšie z WhatsAppu"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho nenašlo žiadne hlasové správy."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "Zdieľať"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "Hlasová správa z WhatsAppu"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "Dnes"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "Včera"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "Vyberte priečinok WhatsApp Voice Notes."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "Tlačidlo vo WhatsAppe"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "Je vedľa každej hlasovej správy v čete"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "Povoľte zobrazenie nad aplikáciami"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "Ak ho chcete vidieť, zapnite Automatické vkladanie"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "Tento telefón nemá obrazovku priečinkov."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "Čítajte hlasové správy z WhatsAppu"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Android teraz zobrazí priečinok hlasových správ WhatsAppu."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "Ťuknite na Použiť tento priečinok a potom na Povoliť."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho prepíše hlasovú správu, len keď na ňu ťuknete."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "Nikdy nečíta vaše správy a nič neopustí váš telefón."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "Vybrať priečinok"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "Teraz nie"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} s"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Obnoviť"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Zapnúť Automatické vkladanie Eqho"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho používa voliteľnú službu dostupnosti Androidu na tri funkcie:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. Zobrazuje plávajúce tlačidlo Eqho, len keď je otvorená klávesnica, a skryje ho, keď nepíšete."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. Píše diktovaný text, 100 % offline, priamo do aktívneho textového poľa (alebo do schránky, ak to aplikácia blokuje)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. Zobrazuje tlačidlo vedľa hlasových správ vo WhatsAppe, ak to zapnete na karte Zvuk."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "Súkromie: Eqho vynecháva polia s heslom a PIN kódom. Aby sa tlačidlo zobrazilo v správnej chvíli, zisťuje, či je otvorená klávesnica alebo WhatsApp a ktoré pole je aktívne. Vo WhatsAppe hľadá len hlasové správy, ich dĺžku a čas, nikdy nie písané správy. Aby vložilo vaše slová, prečíta text tohto poľa, a to iba v pamäti. Prečítaný text sa nikdy neukladá ani neodosiela."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "Ďalší krok: ťuknite na Stiahnuté aplikácie → Eqho a zapnite Použiť Eqho (skratka môže zostať vypnutá)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "Otvoriť nastavenia"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "Jazyk"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "Zvuk"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "História"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "Vaše čísla"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Vyžaduje {0} GB RAM"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "Príliš pomalé pre tento telefón"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "Používa sa · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "Stiahnuté · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "Sťahuje sa…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "Sťahuje sa {0} %"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "Stiahnuť · {0} MB"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "Zistiť automaticky"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "Odopnúť: {0}"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "Pripnúť navrch: {0}"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Vyžaduje {0} GB RAM"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "Spravovať stiahnuté…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "K dispozícii po nastavení."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "Hovorte alebo píšte"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "Vyskúšajte si tu diktovanie"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "Vymazať"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "Sťahuje sa, {0} %"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "Vyberte model"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "Zmeniť jazyk alebo model"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "Angličtina, Ľahká"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "Angličtina, Vysoká kvalita"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "Veľa jazykov, Ľahká"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "Európske jazyky, Vysoká kvalita"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "Vysoká kvalita"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "Ľahká"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "Kedykoľvek"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "Tento týždeň"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "Tento mesiac"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "Vybrať dátumy"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "Všetko"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "Vložené automaticky"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "Len skopírované"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "Diktovanie"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "Zvukové súbory"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "Akákoľvek"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "Do 10 s"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "10 s až 1 min"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "Nad 1 min"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "Najnovšie"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "Najstaršie"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "Najdlhšie"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "Zvukový súbor"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "Spolu"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "Zatiaľ žiadne diktovania."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "Žiadne zodpovedajúce prepisy."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "Nič sa nenašlo."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "Zrušiť filtre"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "Uložené len v tomto telefóne"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "Nedávno odstránené ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "Späť"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "Vysypať kôš"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "Vysype sa po {0} dni"
+msgstr[1] "Vysype sa po {0} dňoch"
+msgstr[2] "Vysype sa po {0} dňoch"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "Automatické vysypanie je vypnuté"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "Kôš je prázdny."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "Vysypať kôš?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "Natrvalo odstrániť {0} položku?"
+msgstr[1] "Natrvalo odstrániť {0} položky?"
+msgstr[2] "Natrvalo odstrániť {0} položiek?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "Odstrániť natrvalo"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "Hľadať v diktovaniach"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "Vymazať hľadanie"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "Filtre"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "Dátum"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "Zdroj"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "Všetky jazyky"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "Dĺžka"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "Zoradiť podľa"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "Zobraziť {0} výsledok"
+msgstr[1] "Zobraziť {0} výsledky"
+msgstr[2] "Zobraziť {0} výsledkov"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "Zobraziť menej"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "Zobraziť viac"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "Odstrániť"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "Obnoviť"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} jazyk"
+msgstr[1] "{0} jazyky"
+msgstr[2] "{0} jazykov"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "Len angličtina"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "Viacjazyčný"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "Rýchly · Dobrá presnosť na každý deň"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "Offline rečový model"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "Aktívny je model len pre angličtinu"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "Táto kvalita prepisuje len angličtinu. Vyberte „{0}“ pre jazyk: {1}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "Táto kvalita prepisuje len angličtinu."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "Aktívny je starý model"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "Táto kvalita bola po testoch presnosti vyradená. Vyberte „{0}“ pre lepšie výsledky."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "Táto kvalita bola po testoch presnosti vyradená."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "Vyberte kvalitu: {0}"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "Na karte Jazyk vyberte odporúčanú kvalitu, aby sa vám lepšie diktovalo. Jazyk: {0}."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "Tento model jazyk nepodporuje"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "Táto kvalita prepisuje len podporované jazyky. Vyberte „{0}“ pre jazyk: {1}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "Táto kvalita prepisuje len podporované jazyky."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "„{0}“ dáva lepšie výsledky. Jazyk: {1}."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "Jazyk diktovania"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "Kvalita"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "Stiahnuté"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "Starý súbor"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "Odstrániť: {0}?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "Uvoľní sa {0} MB."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "Spoločný súbor"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} MB · používa ho {0} jazyk"
+msgstr[1] "{1} MB · používajú ho {0} jazyky"
+msgstr[2] "{1} MB · používa ho {0} jazykov"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "Súbor zostane, kým neodstránite posledný jazyk."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "Tento súbor ešte používajú iné jazyky."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "Jazyk diktovania: {0}. Ťuknutím ho zmeníte."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "Podrobnosti: {0}"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "Odstrániť: {0}"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "Používa ho aj {0} ďalší jazyk"
+msgstr[1] "Používajú ho aj {0} ďalšie jazyky"
+msgstr[2] "Používa ho aj {0} ďalších jazykov"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. Ťuknutím zobrazíte všetky jazyky s týmto súborom."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "Hľadať jazyky"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, vyžaduje {1} GB RAM"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, aktuálny jazyk"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "Písmo"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Väčší súbor"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "Najpresnejšia"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "Menší súbor"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Rýchla a malá"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, používa sa"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, sťahuje sa, {1} percent"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, stiahnuté"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, vybraté, nestiahnuté, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, nestiahnuté, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, príliš pomalé pre tento telefón"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, málo miesta"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, sťahovanie sa zastavilo"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "Stiahnuť: {0}"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "Stiahnuť"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "Používa sa"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} GB RAM"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0}: treba stiahnuť"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "Ťuknite na tlačidlo sťahovania na karte."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "Alebo ťuknite nižšie na Stiahnuť."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "Sťahuje sa: {0}"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0} MB z {1} MB"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "Pokračuje, aj keď aplikáciu opustíte."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0}: málo miesta"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "Potrebuje {0} MB voľného miesta."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "Tento telefón má voľných {0} MB."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "Uvoľniť miesto"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0}: málo RAM"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "Potrebuje telefón s {0} GB RAM."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "Tento telefón má {0} GB RAM."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0}: pripravené"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "Funguje offline."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0}: v tomto telefóne pomalé"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "Tento telefón je na to príliš pomalý."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0}: tu funguje dobre."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: sťahovanie sa zastavilo"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "Skontrolujte pripojenie."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "Skúsiť znova"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "Posledné diktovanie · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "Viac podrobností"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "Krok {0} z {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "Preskočiť"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "Sťahuje sa rečový model…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "Sťahuje sa rečový model · {0} %"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "Začať"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "Nie, ďakujem"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "Zdieľať anonymne"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Začať používať Eqho"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "Pokračovať"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "Hovorte kdekoľvek."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100 % offline."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "Ťuknite na tlačidlo Eqho nad"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "klávesnicou a hovorte."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Alebo použite klávesnicu Eqho"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "Klávesnica, akú už poznáte,"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "s tlačidlom na hovorenie."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "Čítajte hlasové správy"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "Zdieľajte správu zo svojho četu"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "a Eqho ju napíše."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Klávesnica Eqho sa používa"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "Pridané"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "Pridať klávesnicu"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "Voliteľné"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0}: zapnuté"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "Zap."
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "Povoľte tri veci"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "Povolíte ich raz"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "a zmeníte kedykoľvek."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "Povinné"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "Mikrofón"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "Počuje váš hlas, keď hovoríte."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "Povoliť"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "Plávajúce tlačidlo"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "Zobrazuje tlačidlo na hovorenie nad každou aplikáciou."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "Automatické vkladanie"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "Píše vaše slová priamo do textového poľa."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "Zapnúť"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "Vyberte si model"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Stiahne sa raz cez Wi-Fi."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "Potom diktujete offline."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "Vyberte iný jazyk diktovania."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0}: treba aspoň {1} GB RAM."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "Zrušiť sťahovanie: {0}"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "Skryť ostatné kvality"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "Vybrať inú kvalitu"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "Odporúčané"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "Nainštalované"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "Použiť"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "Vybrať"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "Sťahovanie sa začína…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1} MB"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "Vyskúšajte"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "Tri rýchle kroky."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "Ťuknite na pole nižšie"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Ťuknite na plávajúce tlačidlo Eqho"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "Povedzte vetu a ťuknite na fajku"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "Plávajúce tlačidlo najprv potrebuje povolenia."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "Rečový model sa sťahuje. Vyskúšajte to, keď skončí."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "Najprv stiahnite vybratú kvalitu."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Zápisník"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "Ťuknutím vyskúšajte diktovanie…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "Nastaviť"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Pomôžte zlepšiť Eqho"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "Dobrovoľne, anonymne a"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "vypnuté, kým nesúhlasíte."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "Zdieľa sa"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "Verzia aplikácie, trieda telefónu, použité modely a jazyky, dĺžky a odomknutia."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "Nikdy nezbierame"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "Zvuk, text, heslá ani aplikácie."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "Pozrieť, čo presne sa odosiela"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} overený jazyk · {1} MB"
+msgstr[1] "{0} overené jazyky · {1} MB"
+msgstr[2] "{0} overených jazykov · {1} MB"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} overený jazyk"
+msgstr[1] "{0} overené jazyky"
+msgstr[2] "{0} overených jazykov"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "Hľadať…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "Vzhľad"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "Klávesnica"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "Údaje a súkromie"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "Súkromie"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "O aplikácii"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "Jazyk, motív, plávajúce tlačidlo"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "Tlačidlo mikrofónu, pauzy, výplňové slová, rýchlosť"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "Automatické vkladanie, klávesnica Eqho"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "Odstránené položky, modely"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "Odstránené položky, modely, anonymné štatistiky"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "Sprievodca, verzia"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "Sprievodca, licencia, verzia"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "Ako v telefóne"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "Vzhľad"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "Jazyk aplikácie"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "Pre ponuky a tlačidlá"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "Motív"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "Systém"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "Odozva na dotyk"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "Pri ťuknutí jemne zavibruje"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "Vibrácie sú v Androide vypnuté."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Otvoriť nastavenia Androidu"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "Zobrazovať plávajúce tlačidlo"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "Zobrazí sa nad inými aplikáciami"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "Len keď píšem"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "Zmizne po zatvorení klávesnice"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "Píše priamo do textového poľa"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "Otvoriť nastavenia Automatického vkladania"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Klávesnica Eqho"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "Zapnutá v Androide"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "V Androide ešte nie je zapnutá"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "Po diktovaní prepnúť späť"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "Vráti sa vaša bežná klávesnica"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "Nastavenia vstupu"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "Výber a správa klávesníc"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Otvorí nastavenia Androidu"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "Ako počúva"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "Tlačidlo mikrofónu"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "Ťuknutím spustíte a zastavíte, alebo podržte a hovorte"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "Ťuknúť"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "Podržať"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "Text naživo"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "Slová sa zobrazujú, kým hovoríte"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "Zastaviť pri pauze"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "Po krátkom tichu ukončí diktovanie"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "Dĺžka pauzy"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "Ako dlhé ticho sa počíta ako pauza"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "Krátka"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "Dlhá"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "Citlivosť mikrofónu"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "Nízka"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "Vysoká"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "Čistenie textu"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "Odstraňovať výplňové slová"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "Odstráni „ehm“, „ee“ a zopakované slová"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "Hlasové príkazy"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "Povedzte po anglicky „new paragraph“ alebo „period“"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "Rozšírené"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "Pri nečinnosti uvoľniť pamäť"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "Zrýchlenie cez GPU"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, experimentálne"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} min"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "Po {0} minúte bez použitia"
+msgstr[1] "Po {0} minútach bez použitia"
+msgstr[2] "Po {0} minútach bez použitia"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "Zobrazovať posledné diktovanie"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "Na obrazovke Diktovať, s tlačidlom Kopírovať"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "Odstránené diktovania"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "Modely"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "Offline modely"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "Zabraté: {0}"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "Spravovať"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "Anonymné štatistiky"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "Zdieľať anonymné štatistiky"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "Nikdy nie zvuk ani text. Čo sa odosiela, nájdete v zásadách ochrany súkromia."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "Nikdy"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} deň"
+msgstr[1] "{0} dni"
+msgstr[2] "{0} dní"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "Uchovávajú sa, kým ich nevymažete"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "Uchovávajú sa {0} deň, potom sa vymažú"
+msgstr[1] "Uchovávajú sa {0} dni, potom sa vymažú"
+msgstr[2] "Uchovávajú sa {0} dní, potom sa vymažú"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "Anonymné ID Eqho"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "Vaše anonymné ID"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "Kopírovať anonymné ID"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "Požiadať o vymazanie"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "Nenašla sa e-mailová aplikácia. ID je skopírované."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "Nenašla sa e-mailová aplikácia."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "Náhodné číslo, ktoré s vami nie je spojené. Vďaka nemu môžeme na požiadanie vymazať vaše údaje. Keď zdieľanie vypnete, vymaže sa."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "Pomoc"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "Sprievodca"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "Prejsť prvým nastavením znova"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "Test hlasu"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "Jednorazový nákup · neobmedzené diktovanie"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "Obnoviť nákup"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "Už máte zakúpené? Tu si nákup obnovíte"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "Verzia"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "Diagnostika odomknutá · ťuknutím ju otvoríte"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "Ešte {0} ťuknutie do Diagnostiky"
+msgstr[1] "Ešte {0} ťuknutia do Diagnostiky"
+msgstr[2] "Ešte {0} ťuknutí do Diagnostiky"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "Otvorený zdrojový kód (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "Zadarmo a bez limitu · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "Zásady ochrany súkromia"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "Otvorí sa v prehliadači"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "Licencie open source"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "Vytvoril damt.xyz"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "Bezplatné minúty sú vyčerpané: {0}.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "Tento týždeň využité {0} z {1} min"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "Bezplatná verzia"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "Text sa nepodarilo zdieľať. Skúste Kopírovať."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "Ľahká (angličtina)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "Vysoká kvalita (angličtina)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "Vysoká kvalita ({0} jazyk)"
+msgstr[1] "Vysoká kvalita ({0} jazyky)"
+msgstr[2] "Vysoká kvalita ({0} jazykov)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "Ľahká (viacjazyčná)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "Najprv stiahnite rečový model."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "Prepis je uložený (.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "Prepis sa nepodarilo exportovať."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "Aktívny je model len pre angličtinu. Na automatické zistenie jazyka vyberte viacjazyčný."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "Aktívny je model len pre angličtinu. Pre tento jazyk vyberte viacjazyčný."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "Prepis zvukových súborov"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "Hlasové správy a nahrávky, offline."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "Vybrať kvalitu"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "Vybrať súbor"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "Alebo v inej aplikácii podržte hlasovú správu, ťuknite na Zdieľať a vyberte Eqho."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "Prepísané súbory"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "Zatiaľ žiadne prepísané súbory"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "Žiadne zodpovedajúce súbory"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "Ich text sa zobrazí tu."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "Skúste hľadať inak."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "Exportovať"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "Čoskoro sa obnovia."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "Obnovia sa o {0} deň."
+msgstr[1] "Obnovia sa o {0} dni."
+msgstr[2] "Obnovia sa o {0} dní."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "Bezplatné minúty na tento týždeň sú vyčerpané: {0}.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Otvára sa Google Play…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "Už žiadny týždenný limit"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "Diktujte a prepisujte hlasové správy, koľko chcete."
+
+#: UpgradeUnlockDialog.kt
+msgid "This was a one-time payment.\nYou will not be charged again."
+msgstr "Bola to jednorazová platba.\nNič ďalšie vám nebude účtované."
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Používajte Eqho, koľko chcete."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "Žiadny týždenný limit na diktovanie a hlasové správy"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "Zaplatíte raz, bez predplatného, bez reklám"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "Nákup sa spracúva…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Jednorazový nákup cez Google Play"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "Uvádzacia cena, na obmedzený čas"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "Predtým {0}. Uvádzacia cena, na obmedzený čas."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} h"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} h {1} min"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "slovo"
+msgstr[1] "slová"
+msgstr[2] "slov"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "Ušetrené"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "Slová"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "Hovorené"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "ušetrené"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "hovorené"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "od {0} do {1}"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "dnes"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "za 7 dní"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "za 30 dní"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "za 13 týždňov"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "za 12 mesiacov"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "Zobraziť vaše čísla"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "Ušetrené za 7 dní"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "slovo za 7 dní"
+msgstr[1] "slová za 7 dní"
+msgstr[2] "slov za 7 dní"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "Posledných 7 dní"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "Ušetrili ste {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} ušetrené"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "{1} slovo za 7 dní"
+msgstr[1] "{1} slová za 7 dní"
+msgstr[2] "{1} slov za 7 dní"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "Hovorením"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "To isté písaním"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "Týždeň"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "Mesiac"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "Štvrťrok"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "Rok"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "Veľké číslo"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "Graf týždňa"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "Hovoriť alebo písať"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "Modrá karta"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "Jeden riadok"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "Prečo šetríte čas"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "Pri {0} napísaných slovách za minútu, čo je priemer na telefóne."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "Prečítané hlasové správy"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "Pred {0} sa ukladal len celkový súčet."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "Zmeniť obdobie"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "Karta na obrazovke Diktovať"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "Vyberte, ako tam vyzerajú vaše čísla."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "Meškám desať minút, začnite bezo mňa."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "Môžeme presunúť hovor na tretiu?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "Kľúče sú pod modrým kvetináčom."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "Ťuknite na tlačidlo Eqho nad klávesnicou."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "Hovorte a slová sa hneď zobrazia."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "Ťuknite na fajku."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "Text sa vloží."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "Ťuknite na tlačidlo na hovorenie v hornom riadku."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "Hovorte a slová sa hneď zobrazia."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "Ťuknite na modré tlačidlo a hotovo."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "Podržte hlasovú správu v čete."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "Ťuknite na Zdieľať a vyberte Eqho."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "Čítajte namiesto počúvania."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "Funguje aj s nahrávkami v telefóne."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "Hovorte"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "Potvrdiť"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "Animácia: otvorí sa klávesnica, ťuknete na tlačidlo Eqho, hovoríte a ťuknutím na fajku vložíte text."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "Animácia: na klávesnici Eqho ťuknete na tlačidlo na hovorenie, hovoríte a ďalším ťuknutím vložíte text."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "Kde sú kľúče?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "Animácia: v čete podržíte hlasovú správu, zdieľate ju s Eqho a prečítate si ju ako text."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "Čítajte"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "Zdieľať cez"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "Zmeniť motív"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "Dokončiť nastavenie >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "Sťahovanie sa zastavilo"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "Offline model sa nestiahol celý. Stiahnutá časť zostala uložená."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Stav Eqho: pripravené"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Stav Eqho: počúva"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Stav Eqho: pracuje"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Stav Eqho: treba nastaviť, hotové kroky: {0} z {1}"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Stav Eqho: problém, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "Pripravené"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "Pracuje · {0} %"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "Pracuje"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "Treba nastaviť · {0} z {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "Diktovanie funguje v tomto telefóne offline."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho mení vašu reč na text."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "Prebieha sťahovanie alebo prepis."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "Na začiatok stačí mikrofón a offline model."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "Dokončiť nastavenie"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} z {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "Zavrieť pripomienku nastavenia"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "Povolené"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "Aby Eqho počulo, čo diktujete"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "Diktujte v každej aplikácii"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "Offline model"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "Tento jazyk vyžaduje {0} GB RAM."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "Vyberte podporovaný jazyk."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{0} % z {1} MB"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} MB · zostáva v telefóne"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "Vybrať jazyk"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "Vybrať iný model"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Kontrolujú sa nákupy…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Pripája sa ku Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Nákup je možný, len ak je Eqho nainštalované z Google Play."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play nie je dostupný. Skontrolujte pripojenie na internet a skúste to znova."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play ešte musí nákup potvrdiť."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "V tomto účte Google sa nenašiel žiadny starší nákup."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Eqho Unlimited už máte. Chvíľku…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Nákup sa nepodaril. Skúste to znova."
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Klávesnica Eqho"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Diktovanie Eqho"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "Zobrazuje plávajúci mikrofón Eqho, len keď je otvorená klávesnica, a píše diktovaný text, 100 % offline, do textového poľa, ktoré používate. Ak to zapnete, zobrazuje aj tlačidlo vedľa hlasových správ vo WhatsAppe. Zisťuje, či je otvorená klávesnica alebo WhatsApp a ktoré pole je aktívne, a číta text tohto poľa, aby doň vložilo vaše slová, a to iba v pamäti. Vo WhatsAppe hľadá len hlasové správy, ich dĺžku a čas, nikdy nie písané správy. Vynecháva polia s heslom a PIN kódom. Prečítaný text sa nikdy neukladá ani neodosiela."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "Hlas a písanie"

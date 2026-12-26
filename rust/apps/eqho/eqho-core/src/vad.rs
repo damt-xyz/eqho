@@ -749,7 +749,13 @@ pub fn filter_segments(
         kept.push(scrubbed);
     }
 
-    let text = scrub_segment_hallucinations(&kept.join(" "));
+    let spaced = kept.join(" ");
+    let mut text = scrub_segment_hallucinations(&spaced);
+    if text == spaced {
+        // Nothing repeated: Chinese and Japanese get no spaces between their sentences.
+        let parts: Vec<&str> = kept.iter().map(String::as_str).collect();
+        text = crate::textproc::smart_join(&parts);
+    }
     if text.is_empty() {
         return None;
     }
@@ -1059,6 +1065,18 @@ mod tests {
                 .iter()
                 .any(|e| matches!(e, VadEvent::PhraseReady { .. }))
         );
+    }
+
+    #[test]
+    fn chinese_segments_get_no_space_between_them() {
+        let seg = |text: &str| Segment {
+            text: text.to_owned(),
+            no_speech_prob: 0.02,
+            avg_logprob: -0.1,
+        };
+        let text = |a: &str, b: &str| filter_segments(&[seg(a), seg(b)], 5.0, None, 0.0).unwrap();
+        assert_eq!(text("你好。", "我们走吧。"), "你好。我们走吧。");
+        assert_eq!(text("Guten Tag.", "Wir gehen."), "Guten Tag. Wir gehen.");
     }
 
     #[test]

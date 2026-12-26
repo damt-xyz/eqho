@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.tr
 import android.content.Intent
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -26,9 +26,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
 import java.util.Locale
-import xyz.damt.eqho.R
 import xyz.damt.eqho.engine.MobileModelInfo
 import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.languageTabColors
 
@@ -58,6 +58,10 @@ internal fun modelSource(model: MobileModelInfo): ModelSource {
         )
     }
 
+    if (TinyAsrCatalog.isTinyModelKey(key)) {
+        return ModelSource("TinyASR", "https://huggingface.co/TelegramMessenger/TinyASR", "GPL-3.0")
+    }
+
     val browseUrl = "https://huggingface.co/ggerganov/whisper.cpp/blob/main/${model.ggmlFilename}"
     return when (model.key) {
         "small-q5" -> ModelSource("OpenAI Whisper small (Q5)", browseUrl, "MIT")
@@ -78,7 +82,7 @@ internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modi
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             listOf(
                 source.realModelName,
-                "${stringResource(R.string.lt_size_mb, model.sizeMb.toInt())} · ${source.licence}"
+                "${tr("{0}\u00A0MB", model.sizeMb.toInt())} · ${source.licence}"
             ).forEach { line ->
                 Text(
                     text = line,
@@ -90,7 +94,7 @@ internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modi
             }
         }
         ModelMoreDetailsLink(
-            text = stringResource(R.string.lt_downloaded_more_details),
+            text = tr("More details"),
             color = colors.text,
             onClick = {
                 runCatching {

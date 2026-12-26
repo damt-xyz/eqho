@@ -85,7 +85,28 @@ following third-party components:
      (https://github.com/moonshine-ai/moonshine)
      License: MIT License
 
-7. Direct Rust crate dependencies (compiled statically into Eqho)
+   - TinyASR language packs (*.tzf.gz)
+     Copyright (c) Dmytro Karaush and the TinyASR contributors
+     (https://github.com/dkaraush/tinyasr,
+     https://huggingface.co/TelegramMessenger/TinyASR)
+     License: GNU General Public License v3.0 or later
+   - Silero VAD (speech detector, comes with every TinyASR language pack)
+     Copyright (c) Silero Team
+     (https://github.com/snakers4/silero-vad)
+     License: MIT License
+
+7. TinyASR (speech engine, compiled statically into Eqho)
+   - License: GNU General Public License v3.0 or later
+     (full text: rust/vendor/tinyasr/LICENSE in the source code, and
+     https://www.gnu.org/licenses/gpl-3.0.html)
+   - Copyright (c) Dmytro Karaush and the TinyASR contributors
+   - Source: https://github.com/dkaraush/tinyasr, commit
+     39021c5372df3d311c9968583c60331e03ab097b, unchanged in
+     rust/vendor/tinyasr/
+   - The complete source code of Eqho, with TinyASR in it:
+     https://github.com/damt-xyz/eqho
+
+8. Direct Rust crate dependencies (compiled statically into Eqho)
    - windows / windows-core (Microsoft): MIT OR Apache-2.0
    - cpal (RustAudio): Apache-2.0
    - libloading: ISC
@@ -94,6 +115,7 @@ following third-party components:
    - regex / aho-corasick: MIT OR Apache-2.0
    - png: MIT OR Apache-2.0
    - thiserror: MIT OR Apache-2.0
+   - flate2: MIT OR Apache-2.0
    - jiff: Unlicense OR MIT
    - toml: MIT OR Apache-2.0
    - raw-window-handle: MIT OR Apache-2.0 OR Zlib
@@ -145,20 +167,20 @@ following third-party components:
 
 Full transitive dependency versions are locked in rust/Cargo.lock.
 
-8. sherpa-onnx (v2.0.4, Android runtime)
+9. sherpa-onnx (v2.0.4, Android runtime)
    - License: Apache License, Version 2.0
    - Copyright (c) 2023-2026 k2-fsa / sherpa-onnx authors
    - Source: https://github.com/k2-fsa/sherpa-onnx
    - Bundled runtime libraries (Android): libsherpa-onnx-jni.so
    - Vendored Kotlin API: mobile/android/app/src/main/java/com/k2fsa/sherpa/onnx/
 
-9. ONNX Runtime (bundled with the sherpa-onnx Android release)
+10. ONNX Runtime (bundled with the sherpa-onnx Android release)
    - License: MIT License
    - Copyright (c) Microsoft Corporation
    - Source: https://github.com/microsoft/onnxruntime
    - Bundled runtime library (Android): libonnxruntime.so
 
-10. NVIDIA Parakeet TDT speech recognition models (downloaded on demand by the user)
+11. NVIDIA Parakeet TDT speech recognition models (downloaded on demand by the user)
    - Models: NVIDIA Parakeet TDT 110M (English Flash), Parakeet TDT 0.6B v2 (English
      Turbo) and Parakeet TDT 0.6B v3 (European Turbo)
    - License: Creative Commons Attribution 4.0 International (CC-BY-4.0)
@@ -171,6 +193,13 @@ Full transitive dependency versions are locked in rust/Cargo.lock.
      https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8
    - Every downloaded file is verified against a pinned SHA-256 before use.
    - Attribution is shown in-app next to each Parakeet model.
+
+12. TinyASR on Android (engine and models: sections 6 and 7)
+   - The engine is compiled into libeqho_mobile_ffi.so.
+   - Language packs: https://huggingface.co/TelegramMessenger/TinyASR, GPL-3.0-or-later. Each one
+     comes with the Silero VAD speech detector (MIT License, https://github.com/snakers4/silero-vad).
+   - Every downloaded file is verified against a pinned SHA-256 before use.
+   - Attribution is shown in-app next to each language pack.
 
 FrequencyWords by Hermit Dave (2018 lists based on OpenSubtitles).
 https://github.com/hermitdave/FrequencyWords/tree/525f9b560de45753a5ea01069454e72e9aa541c6/content/2018

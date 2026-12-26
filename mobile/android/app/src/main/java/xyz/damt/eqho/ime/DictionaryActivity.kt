@@ -1,5 +1,7 @@
 package xyz.damt.eqho.ime
 
+import xyz.damt.eqho.i18n.trCount
+import xyz.damt.eqho.i18n.tr
 import android.os.Bundle
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -87,11 +89,11 @@ class DictionaryActivity : ComponentActivity() {
                 Surface(Modifier.fillMaxSize()) {
                     LazyColumn(Modifier.safeDrawingPadding().imePadding().padding(16.dp)) {
                         item {
-                            Text(if (preview.isEmpty()) "Personal words" else "Preview · ${preview.size} entries",
+                            Text(if (preview.isEmpty()) tr("Personal words") else trCount(preview.size, "Preview · {0} entry", "Preview · {0} entries"),
                                 style = MaterialTheme.typography.titleLarge)
                             if (preview.isEmpty()) {
-                                OutlinedTextField(word, { word = it }, singleLine = true, label = { Text("Word or phrase") })
-                                OutlinedTextField(shortcut, { shortcut = it }, singleLine = true, label = { Text("Shortcut (optional)") })
+                                OutlinedTextField(word, { word = it }, singleLine = true, label = { Text(tr("Word or phrase")) })
+                                OutlinedTextField(shortcut, { shortcut = it }, singleLine = true, label = { Text(tr("Shortcut (optional)")) })
                                 Row {
                                     TextButton(enabled = entries.size < 3000 && validEntry(word.trim(), shortcut.trim()),
                                         onClick = {
@@ -99,41 +101,41 @@ class DictionaryActivity : ComponentActivity() {
                                             save(entries + "${shortcut.trim().ifEmpty { value }}\t$value")
                                             word = ""
                                             shortcut = ""
-                                        }) { Text("Add") }
+                                        }) { Text(tr("Add")) }
                                     TextButton(enabled = !loading, onClick = {
                                         launcher.launch(arrayOf("text/*", "application/zip", "application/octet-stream"))
-                                    }) { Text("Import") }
-                                    TextButton(onClick = { clear = true }) { Text("Clear all") }
+                                    }) { Text(tr("Import")) }
+                                    TextButton(onClick = { clear = true }) { Text(tr("Clear all")) }
                                 }
-                                Text("Personal words apply to all typing languages.")
-                                Text("Choose a text file or Gboard ZIP up to 512 KiB.")
+                                Text(tr("Personal words apply to all typing languages."))
+                                Text(tr("Choose a text file or Gboard ZIP up to 512 KiB."))
                                 val notice = remember { assets.open("typing/NOTICE.txt").bufferedReader().use { it.readText() } }
                                 var details by remember { mutableStateOf(false) }
-                                TextButton(onClick = { details = !details }) { Text("Dictionary credits") }
+                                TextButton(onClick = { details = !details }) { Text(tr("Dictionary credits")) }
                                 if (details) {
                                     Text(notice)
                                     Text("Emoji names and sequences from Unicode 15.1.")
                                     Text(remember { assets.open("Unicode-LICENSE.txt").bufferedReader().use { it.readText() } })
                                 }
                                 if (clear) Row {
-                                    TextButton(onClick = { save(emptySet()); clear = false }) { Text("Confirm clear") }
-                                    TextButton(onClick = { clear = false }) { Text("Cancel") }
+                                    TextButton(onClick = { save(emptySet()); clear = false }) { Text(tr("Confirm clear")) }
+                                    TextButton(onClick = { clear = false }) { Text(tr("Cancel")) }
                                 }
-                                if (error) Text("Couldn’t read this dictionary.")
+                                if (error) Text(tr("Couldn’t read this dictionary."))
                             } else {
                                 val merged = entries + preview
                                 Row {
                                     TextButton(onClick = { save(merged); preview = emptySet() },
-                                        enabled = merged.size <= 3000) { Text("Confirm import") }
-                                    TextButton(onClick = { preview = emptySet() }) { Text("Cancel") }
+                                        enabled = merged.size <= 3000) { Text(tr("Confirm import")) }
+                                    TextButton(onClick = { preview = emptySet() }) { Text(tr("Cancel")) }
                                 }
-                                if (merged.size > 3000) Text("Limit of 3,000 entries exceeded.")
+                                if (merged.size > 3000) Text(tr("Limit of 3,000 entries exceeded."))
                             }
                         }
                         items(preview.ifEmpty { entries }.toList()) { item ->
                             Row {
                                 Text(item.replace("\t", " → "), Modifier.weight(1f).padding(vertical = 12.dp))
-                                if (preview.isEmpty()) TextButton(onClick = { save(entries - item) }) { Text("Remove") }
+                                if (preview.isEmpty()) TextButton(onClick = { save(entries - item) }) { Text(tr("Remove")) }
                             }
                         }
                     }
