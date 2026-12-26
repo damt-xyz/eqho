@@ -101,6 +101,11 @@ impl UiEventSink for NoopUiSink {
 /// while tests can inject deterministic fake or fault-injecting backends.
 pub trait SpeechBackend: Send {
     fn is_ready(&mut self, model_key: &str, use_gpu: bool) -> bool;
+    /// How to find out if a model is on this PC. Asked once, so a download that keeps the backend
+    /// busy does not get in the way.
+    fn download_check(&self) -> fn(&Path, &str) -> bool {
+        |_, _| true
+    }
     fn load_model(
         &mut self,
         model_key: &str,
@@ -131,6 +136,10 @@ pub trait SpeechBackend: Send {
 impl SpeechBackend for ModelHost {
     fn is_ready(&mut self, model_key: &str, use_gpu: bool) -> bool {
         ModelHost::is_ready(self, model_key, use_gpu)
+    }
+
+    fn download_check(&self) -> fn(&Path, &str) -> bool {
+        eqho_core::modelstore::is_speech_model_cached
     }
 
     fn load_model(

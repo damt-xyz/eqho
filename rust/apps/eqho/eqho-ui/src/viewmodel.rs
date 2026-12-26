@@ -22,7 +22,7 @@ use eqho_core::settings::{
 use eqho_core::share::ShareTarget;
 use slint::{ComponentHandle, ModelRc, VecModel};
 
-use crate::language_tab::{speech_model_name, update_rows};
+use crate::language_tab::{older_model_for, speech_model_name, update_rows};
 use crate::{
     DashboardWindow, ExportTargetItem, HistoryRowItem, LanguageOption, ModelCardItem,
     OnboardingModelOption, QualityOption, Theme,
@@ -1583,6 +1583,29 @@ pub fn default_transcribe_language_index_for_lang(active_lang: &str, favorites: 
     language_index_for_code_with_favorites(&norm, favorites) + 1
 }
 
+/// The model for an audio file. Without a model of today's choices, one of an earlier version that is
+/// still on this PC does the work, so a file never starts a big download for its owner.
+#[must_use]
+pub fn audio_file_model_key(
+    lang_code: &str,
+    use_gpu: bool,
+    quality_idx: i32,
+    cached_keys: &[&str],
+) -> &'static str {
+    earlier_audio_model(lang_code, use_gpu, cached_keys)
+        .unwrap_or_else(|| transcribe_model_key_for_language(lang_code, use_gpu, quality_idx))
+}
+
+/// Start of the one hint on the Audio tab that is good news, so it has no warning colour.
+pub const EARLIER_MODEL_HINT: &str = "Eqho uses the model you already have.";
+
+fn earlier_audio_model(lang_code: &str, use_gpu: bool, cached_keys: &[&str]) -> Option<&'static str> {
+    let has_new_one = transcribe_quality_options(lang_code, use_gpu)
+        .iter()
+        .any(|o| cached_keys.contains(&o.model_key));
+    if has_new_one { None } else { older_model_for(lang_code, cached_keys) }
+}
+
 /// Calm inline note shown on the Audio tab only when the chosen Quality tier is not downloaded yet.
 #[must_use]
 pub fn transcribe_language_hint_for_quality(
@@ -1600,6 +1623,12 @@ pub fn transcribe_language_hint_for_quality(
         return String::new();
     }
     let size = model_size_label(opt.size_mb);
+    if earlier_audio_model(lang_code, use_gpu, cached_keys).is_some() {
+        return format!(
+            "{EARLIER_MODEL_HINT} {} ({size}) is newer, you can download it in the Language tab.",
+            opt.title()
+        );
+    }
     format!(
         "{} ({size}) isn't downloaded yet. Pick it from the Quality menu or Language tab to download.",
         opt.title()

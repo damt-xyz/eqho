@@ -6,12 +6,12 @@
 use std::collections::BTreeMap;
 
 use eqho_core::modelpick::{HardwareSpecs, HardwareTier};
-use eqho_core::modelstore::{MODELS, is_parakeet_v3_language, model_info};
+use eqho_core::modelstore::{EARLIER_MODELS, MODELS, is_parakeet_v3_language, model_info};
 use eqho_core::script::{resolve_script_for_language, script_options_for_language};
 use eqho_core::settings::{
     LANGUAGE_TIERS, Settings, has_one_small_model, language_own_name, supported_language_name,
 };
-use eqho_core::tinypacks::tiny_pack_for_language;
+use eqho_core::tinypacks::{is_wrong_pack, tiny_pack_for_language};
 use slint::{Model, ModelRc, VecModel};
 
 use crate::model_notice::{forget_card_model, own_speech_card};
@@ -65,6 +65,8 @@ pub struct DesktopQualityOption {
 
 /// From this size on a download is not "Light" any more.
 const BALANCED_MIN_MB: u64 = 400;
+
+const FROM_OLDER_VERSION: &str = "From an older version. Safe to remove.";
 
 impl DesktopQualityOption {
     /// What users call it: "Light", "Balanced" or "High quality".
@@ -976,7 +978,18 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
         use_gpu,
     );
 
-    let general_summary_quality = if let Some(ch) = chosen {
+    let active_there = input.cached_keys.contains(&input.active_model_key)
+        && !is_wrong_pack(input.active_model_key, input.language_code);
+    let has_card = |key: &str| options.iter().any(|o| o.model_key == key);
+    let general_summary_quality = if let Some(ch) = chosen
+        && active_there
+        && !has_card(input.active_model_key)
+        && !input.cached_keys.contains(&ch.model_key)
+        && input.downloading_key != Some(ch.model_key)
+    {
+        // A model from an earlier version: dictation works, so nothing is "needed".
+        format!("Earlier model in use · {} available", ch.title())
+    } else if let Some(ch) = chosen {
         let state_word = if input.downloading_key == Some(ch.model_key) {
             let pct = (input.download_progress.clamp(0.0, 1.0) * 100.0).round() as i32;
             format!("Downloading {pct}%")
@@ -1204,12 +1217,23 @@ pub fn switch_speech_language(
 }
 
 /// After an update: a model that was Light can be High quality now. The card of the model that is
-/// in use stays the chosen one, unless the chosen card's own model is there too.
+/// in use stays the chosen one, unless the chosen card's own model is there too. When the model in
+/// use is gone, another one of the language that is on this PC takes over.
 pub fn keep_card_of_model_in_use(s: &mut Settings, cached_keys: &[&str], specs: HardwareSpecs) {
     let use_gpu = effective_uses_gpu(&s.engine_backend, specs);
     let options = quality_options_for_language_and_hardware(&s.language, use_gpu);
     let chosen = DictationQuality::parse(&s.dictation_quality);
     let there = |o: &DesktopQualityOption| cached_keys.contains(&o.model_key);
+    if !cached_keys.contains(&s.model_size.as_str()) {
+        let of_chosen_card = options.iter().find(|o| Some(o.quality) == chosen && there(o));
+        if let Some(o) = of_chosen_card.or_else(|| options.iter().find(|o| there(o))) {
+            s.model_size = o.model_key.to_owned();
+            s.dictation_quality = o.quality.id().to_owned();
+        } else if let Some(older) = older_model_for(&s.language, cached_keys) {
+            s.model_size = older.to_owned();
+        }
+        return;
+    }
     if options.iter().any(|o| Some(o.quality) == chosen && there(o)) {
         return;
     }
@@ -1220,18 +1244,30 @@ pub fn keep_card_of_model_in_use(s: &mut Settings, cached_keys: &[&str], specs: 
 
 /// A downloaded model that earlier versions offered for `lang`, best first. It is not on a card any
 /// more, but nobody should have to download something new to keep a language they already had.
-fn older_model_for(lang: &str, cached_keys: &[&str]) -> Option<&'static str> {
+pub(crate) fn older_model_for(lang: &str, cached_keys: &[&str]) -> Option<&'static str> {
     let code = lang.trim().to_ascii_lowercase();
     let own: &[&'static str] = match code.as_str() {
-        "en" => &["medium.en"],
+        "en" => &[
+            "medium.en",
+            "large-v3-turbo-q5",
+            "large-v3-turbo",
+            "large-v3",
+            "distil-small.en",
+            "small.en-q5",
+            "medium",
+            "small",
+            "small-q5",
+            "base",
+            "base-q5",
+        ],
         "da" | "no" | "mk" | "sr" | "sl" | "hi" | "el" => &[],
         "sv" => &["canary-1b-v2"],
         "ar" => &["arabic-fastconformer"],
         "ja" => &["reazonspeech-ja"],
         _ if is_parakeet_v3_language(&code) => {
-            &["parakeet-tdt-v3", "large-v3-turbo-q5", "large-v3", "small-q5"]
+            &["parakeet-tdt-v3", "large-v3-turbo-q5", "large-v3-turbo", "large-v3", "medium", "small", "small-q5"]
         }
-        _ => &["large-v3-turbo-q5", "large-v3", "small-q5"],
+        _ => &["large-v3-turbo-q5", "large-v3-turbo", "large-v3", "medium", "small", "small-q5"],
     };
     own.iter().copied().find(|key| cached_keys.contains(key))
 }
@@ -1386,6 +1422,24 @@ pub fn build_downloaded_speech_items(
         }
     }
 
+    for (key, _, size_mb) in EARLIER_MODELS {
+        if cached_keys.contains(key) {
+            let size_label = model_size_label(*size_mb);
+            let is_in_use = key.eq_ignore_ascii_case(active_model_key);
+            rows.push(DownloadedModelItem {
+                row_id: (*key).into(),
+                model_key: (*key).into(),
+                label: if is_in_use { "Earlier model" } else { "Unused model" }.into(),
+                shared_note: if is_in_use { "" } else { FROM_OLDER_VERSION }.into(),
+                size_label: size_label.clone().into(),
+                is_in_use,
+                source_credit: "OpenAI Whisper · MIT License".into(),
+                source_url: "https://huggingface.co/ggerganov/whisper.cpp".into(),
+                remove_note: format!("This frees {size_label}.").into(),
+            });
+        }
+    }
+
     // Models that none of the user's languages use on this PC right now.
     for m in MODELS {
         if !cached_keys.contains(&m.key) || cards.iter().any(|c| c.model_key == m.key) {
@@ -1396,13 +1450,13 @@ pub fn build_downloaded_speech_items(
         let languages = languages_offering_model(m.key, use_gpu);
         let note = match (is_in_use, languages.as_slice()) {
             (true, _) => String::new(),
-            (false, []) => "From an older version. Safe to remove.".to_owned(),
+            (false, []) => FROM_OLDER_VERSION.to_owned(),
             (false, names) => format!("For {}. Safe to remove.", join_language_names(names)),
         };
         rows.push(DownloadedModelItem {
             row_id: m.key.into(),
             model_key: m.key.into(),
-            label: if is_in_use { "Speech model" } else { "Unused model" }.into(),
+            label: if is_in_use { "Earlier model" } else { "Unused model" }.into(),
             shared_note: note.into(),
             size_label: size_label.clone().into(),
             is_in_use,
@@ -1547,6 +1601,59 @@ pub fn all_curated_languages_have_options() -> bool {
 mod tests {
     use super::*;
     use eqho_core::modelpick::HardwareClass;
+
+    /// Someone who comes from version 0.9.5 keeps dictating with the model they have, and sees it.
+    #[test]
+    fn a_model_of_an_earlier_version_keeps_working() {
+        use crate::viewmodel::{audio_file_model_key, transcribe_language_hint_for_quality};
+        let specs = HardwareSpecs::from_class(HardwareClass::Gpu);
+        for (lang, old) in [("en", "large-v3-turbo-q5"), ("en", "medium"), ("lv", "small"), ("hu", "large-v3-turbo")] {
+            let mut s = Settings { language: lang.into(), model_size: old.into(), ..Settings::default() };
+            keep_card_of_model_in_use(&mut s, &[old], specs);
+            assert_eq!(s.model_size, old);
+            // Away to a language without a model, and back.
+            switch_speech_language(&mut s, "mk", &[old], specs);
+            switch_speech_language(&mut s, lang, &[old], specs);
+            assert_eq!(s.model_size, old, "{lang}");
+
+            let cached = [old];
+            let empty = BTreeMap::new();
+            let tab = resolve_speech_language_tab(&SpeechLanguageTabInput {
+                language_code: lang,
+                language_scripts: &empty,
+                stored_quality: "",
+                active_model_key: old,
+                cached_keys: &cached,
+                downloading_key: None,
+                loading_key: None,
+                download_progress: 0.0,
+                download_detail: "",
+                error_key: None,
+                ready_key: None,
+                free_storage_bytes: None,
+                specs,
+                engine_backend: "auto",
+                owned_cards: &[],
+                recent_languages: &[],
+                dismissed_notice_key: None,
+            });
+            assert!(tab.general_summary_quality.starts_with("Earlier model in use · "), "{}", tab.general_summary_quality);
+            let rows = tab.downloaded;
+            assert_eq!((rows.len(), rows[0].is_in_use, rows[0].label.as_str()), (1, true, "Earlier model"));
+
+            assert_eq!(audio_file_model_key(lang, true, 1, &cached), old);
+            assert!(transcribe_language_hint_for_quality(lang, true, 1, &cached).starts_with("Eqho uses the model you already have."));
+            let new = quality_options_for_language_and_hardware(lang, true)[0].model_key;
+            assert_eq!(audio_file_model_key(lang, true, 0, &[old, new]), new);
+        }
+        // Not in use any more: it can be removed.
+        let rows = build_downloaded_speech_items(&[], &["tiny"], "parakeet-tdt-v2", "en", &[], true);
+        assert_eq!((rows[0].label.as_str(), rows[0].shared_note.as_str()), ("Unused model", FROM_OLDER_VERSION));
+        // The model in use was deleted: one that is there takes over.
+        let mut s = Settings { language: "en".into(), model_size: "small.en-q5".into(), ..Settings::default() };
+        keep_card_of_model_in_use(&mut s, &["parakeet-110m-en"], specs);
+        assert_eq!((s.model_size.as_str(), s.dictation_quality.as_str()), ("parakeet-110m-en", "light"));
+    }
 
     #[test]
     fn rows_change_in_place_until_their_number_changes() {
@@ -2034,8 +2141,8 @@ mod tests {
 
         // Every older model named here exists and knows its language.
         for entry in LANGUAGE_TIERS {
-            for m in MODELS {
-                if let Some(key) = older_model_for(entry.code, &[m.key]) {
+            for m in MODELS.iter().map(|m| m.key).chain(EARLIER_MODELS.iter().map(|m| m.0)) {
+                if let Some(key) = older_model_for(entry.code, &[m]) {
                     let warning = eqho_core::modelpick::speech_model_language_warning(key, entry.code);
                     assert!(!warning.contains("does not transcribe"), "{key} {}: {warning}", entry.code);
                 }

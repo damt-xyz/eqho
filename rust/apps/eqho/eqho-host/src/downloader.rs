@@ -4,7 +4,8 @@ use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use eqho_core::modelstore::{
-    MODELS, is_speech_model_cached, model_info, onnx_model_dir, whispercpp_model_path,
+    MODELS, is_earlier_model_cached, is_speech_model_cached, model_info, onnx_model_dir,
+    whispercpp_model_path,
 };
 
 use crate::error::HostError;
@@ -158,6 +159,10 @@ pub fn download_ggml_model_cancellable(
 ) -> Result<PathBuf, HostError> {
     if cancel.load(Ordering::Acquire) {
         return Err(HostError::DownloadCancelled);
+    }
+    // Not offered any more, so there is nothing to download, but its owner still has the file.
+    if is_earlier_model_cached(model_dir, model_key) {
+        return Ok(whispercpp_model_path(model_dir, model_key));
     }
     let info = model_info(model_key)
         .ok_or_else(|| HostError::DownloadFailed(format!("unknown model key: {model_key}")))?;
@@ -1011,6 +1016,21 @@ fn download_https_to_file(
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_earlier_model_is_opened_but_never_downloaded() {
+        let dir = std::env::temp_dir().join(format!("eqho_dl_earlier_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        for (key, name, _) in eqho_core::modelstore::EARLIER_MODELS {
+            let err = download_ggml_model(key, &dir, &mut |_, _| {}).unwrap_err();
+            assert!(err.to_string().contains("unknown model key"), "{key}: {err}");
+            let file = dir.join(format!("whispercpp/ggml-{name}.bin"));
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(&file, vec![0; 1_100_000]).unwrap();
+            assert_eq!(download_ggml_model(key, &dir, &mut |_, _| {}).unwrap(), file);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn only_cut_off_model_downloads_are_removed() {

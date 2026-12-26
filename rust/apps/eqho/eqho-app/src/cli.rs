@@ -84,7 +84,6 @@ OPTIONS:
       --gpu <true|false>    Force GPU on/off for --e2e-wav
       --lang <code>         Language of the recording for --e2e-wav (default: en)
     --soak <cycles>         Run <cycles> rapid overlay/UI soak iterations
-    --toggle                Toggle dictation in a running Eqho instance
     --model-host            Internal: run out-of-process whisper.cpp worker loop
     --read-audio <file>     Internal: decode one audio file for the running app
     -h, --help              Print help information
