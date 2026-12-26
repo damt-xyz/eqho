@@ -2,7 +2,7 @@
 // Every version in one place (English only for now). The files are the ones in src/lib/site.ts.
 import BaseLayout from '../layouts/BaseLayout.astro';
 import PageHead from '../components/PageHead.astro';
-import { FILES, RELEASES_URL, REPO_URL, VERSION, VERSION_DATE } from '../lib/site';
+import { FILES, RELEASES_URL, REPO_URL, STORE_URL, VERSION, VERSION_DATE } from '../lib/site';
 
 const systems = [
   { name: 'Windows', needs: 'Windows 10 or 11, 64-bit', button: 'Download for Windows', href: FILES.windows, size: '14 MB',
@@ -37,7 +37,7 @@ const good = [
         <h2>App stores</h2>
         <p class="muted">Updates come by themselves</p>
         <ul class="stores">
-          <li><span>Microsoft Store</span><span class="size">Coming soon</span></li>
+          <li><span>Microsoft Store</span><a href={STORE_URL}>Open</a></li>
           <li><span>Google Play, for Android</span><span class="size">Coming soon</span></li>
         </ul>
       </div>
