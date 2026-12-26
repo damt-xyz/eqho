@@ -651,7 +651,7 @@ msgstr "Engedélyezd más appok fölött"
 
 #: WhatsAppCard.kt
 msgid "Turn on Auto-Insert to see it"
-msgstr "Kapcsold be az Automatikus beszúrást, hogy lásd"
+msgstr "Kapcsold be az Automatikus beszúrást"
 
 #: WhatsAppCard.kt
 msgid "This phone has no folder screen."
@@ -2158,8 +2158,8 @@ msgid "Dictate and transcribe voice notes as much as you like."
 msgstr "Diktálj, és írass le hangüzeneteket, amennyit csak szeretnél."
 
 #: UpgradeUnlockDialog.kt
-msgid "This was a one-time payment.\nYou will not be charged again."
-msgstr "Ez egyszeri fizetés volt.\nTöbbször nem terhelünk meg."
+msgid "Start talking"
+msgstr "Kezdj el beszélni"
 
 #: UpgradeUnlockDialog.kt
 msgid "Use Eqho as much as you like."

@@ -2158,8 +2158,8 @@ msgid "Dictate and transcribe voice notes as much as you like."
 msgstr "พิมพ์ด้วยเสียงและถอดข้อความเสียงได้มากเท่าที่ต้องการ"
 
 #: UpgradeUnlockDialog.kt
-msgid "This was a one-time payment.\nYou will not be charged again."
-msgstr "นี่เป็นการชำระเงินครั้งเดียว\nคุณจะไม่ถูกเรียกเก็บเงินอีก"
+msgid "Start talking"
+msgstr "เริ่มพูด"
 
 #: UpgradeUnlockDialog.kt
 msgid "Use Eqho as much as you like."
@@ -2565,7 +2565,7 @@ msgstr "{0}% จาก {1} MB"
 
 #: SetupChecklistCard.kt
 msgid "{0} MB · stays on your phone"
-msgstr "{0} MB · อยู่ในโทรศัพท์ของคุณ"
+msgstr "{0} MB · อยู่ในโทรศัพท์"
 
 #: SetupChecklistCard.kt
 msgid "Choose language"

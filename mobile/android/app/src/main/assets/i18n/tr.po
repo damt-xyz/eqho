@@ -2158,8 +2158,8 @@ msgid "Dictate and transcribe voice notes as much as you like."
 msgstr "İstediğin kadar dikte et ve sesli mesajları yazıya dök."
 
 #: UpgradeUnlockDialog.kt
-msgid "This was a one-time payment.\nYou will not be charged again."
-msgstr "Bu tek seferlik bir ödemeydi.\nSenden tekrar ücret alınmayacak."
+msgid "Start talking"
+msgstr "Konuşmaya başla"
 
 #: UpgradeUnlockDialog.kt
 msgid "Use Eqho as much as you like."

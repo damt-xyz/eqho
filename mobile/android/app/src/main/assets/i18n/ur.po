@@ -2173,8 +2173,8 @@ msgid "Dictate and transcribe voice notes as much as you like."
 msgstr "جتنا چاہیں املا کریں اور صوتی پیغامات کا متن بنائیں۔"
 
 #: UpgradeUnlockDialog.kt
-msgid "This was a one-time payment.\nYou will not be charged again."
-msgstr "یہ ایک بار کی ادائیگی تھی۔\nآپ سے دوبارہ رقم نہیں لی جائے گی۔"
+msgid "Start talking"
+msgstr "بولنا شروع کریں"
 
 #: UpgradeUnlockDialog.kt
 msgid "Use Eqho as much as you like."
@@ -2583,7 +2583,7 @@ msgstr "{1} ایم بی کا {0}%"
 
 #: SetupChecklistCard.kt
 msgid "{0} MB · stays on your phone"
-msgstr "{0} ایم بی · آپ کے فون پر رہتا ہے"
+msgstr "{0} ایم بی · فون پر رہتا ہے"
 
 #: SetupChecklistCard.kt
 msgid "Choose language"

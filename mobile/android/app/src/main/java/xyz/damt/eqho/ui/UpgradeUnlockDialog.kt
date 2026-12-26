@@ -145,6 +145,8 @@ fun UpgradeUnlockDialog(
     entitlementProvider: EntitlementProvider,
     weeklyQuota: WeeklyQuotaSnapshot,
     onPurchaseStarted: () -> Unit = {},
+    /** The button of the unlocked screen: brings up the Dictate tab behind the sheet, which then closes. */
+    onStartTalking: () -> Unit = {},
     onDismiss: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
@@ -259,7 +261,13 @@ fun UpgradeUnlockDialog(
             },
             texts = {
                 if (phase == UnlockPhase.UNLOCKED) {
-                    UnlockedTexts(textIn = { UnlockMotion.textIn(ending.value, it) }, onDone = close)
+                    UnlockedTexts(
+                        textIn = { UnlockMotion.textIn(ending.value, it) },
+                        onStartTalking = {
+                            onStartTalking()
+                            close()
+                        }
+                    )
                 }
             }
         )
@@ -364,7 +372,7 @@ private fun GrowingSheet(
 }
 
 @Composable
-private fun UnlockedTexts(textIn: (Int) -> Float, onDone: () -> Unit) {
+private fun UnlockedTexts(textIn: (Int) -> Float, onStartTalking: () -> Unit) {
     val colors = LocalEqhoColors.current
     fun Modifier.comesIn(step: Int) = graphicsLayer {
         val shown = textIn(step)
@@ -407,21 +415,10 @@ private fun UnlockedTexts(textIn: (Int) -> Float, onDone: () -> Unit) {
                     .padding(top = 12.dp)
                     .comesIn(1)
             )
-            Text(
-                text = tr("This was a one-time payment.\nYou will not be charged again."),
-                color = colors.textMuted,
-                fontSize = 16.sp,
-                lineHeight = 22.sp,
-                textAlign = TextAlign.Center,
-                style = EqhoTextStyles.Heading,
-                modifier = Modifier
-                    .padding(top = 12.dp)
-                    .comesIn(1)
-            )
         }
         EqhoNeutralButton(
-            text = tr("Done"),
-            onClick = onDone,
+            text = tr("Start talking"),
+            onClick = onStartTalking,
             modifier = Modifier
                 .padding(top = 12.dp, bottom = 20.dp)
                 .fillMaxWidth()

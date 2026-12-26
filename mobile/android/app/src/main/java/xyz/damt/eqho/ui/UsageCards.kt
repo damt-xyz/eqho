@@ -410,7 +410,20 @@ private fun CompareLine(label: String, ms: Long, share: Float, color: Color) {
     }
 }
 
-private fun barLetters(bars: List<StatsBar>): List<String> = bars.map { dayText(it.lastDay, WeekdayLetter).uppercase(AppLanguage.locale) }
+private fun barLetters(bars: List<StatsBar>): List<String> = bars.map { weekdayLetter(it.lastDay) }
+
+/** Android's shortest name of the day, where that is one letter in the right script. */
+internal fun weekdayLetter(day: Long): String {
+    val weekday = LocalDate.ofEpochDay(day).dayOfWeek.ordinal
+    return when (AppLanguage.code) {
+        // Android has the numbers 1 to 7 and the English letters here.
+        "az" -> "BÇÇCCŞB"[weekday].toString()
+        "ur" -> "پمبججہا"[weekday].toString()
+        // Two or three letters for some days, too wide for these bars.
+        "hu", "sq", "th", "lo" -> dayText(day, WeekdayLetter).take(1)
+        else -> dayText(day, WeekdayLetter)
+    }.uppercase(AppLanguage.locale)
+}
 
 /**
  * Bars on one baseline. [strong] is the bar in full blue. With [valueText], that bar and the

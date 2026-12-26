@@ -92,9 +92,10 @@ class TypingLayout(
         else -> key
     }
 
-    /** The small sign on a letter key that a long press types. */
+    /** The small sign on a letter key that a long press types. Between tall Thai letters only the digits are readable. */
     fun hint(sign: String?): String? = when {
-        !rightToLeft || sign == null -> sign
+        sign == null || (letters.size > 3 && sign.single() !in '0'..'9') -> null
+        !rightToLeft -> sign
         sign == "?" -> "؟"
         sign == ";" -> "؛"
         code == "fa" && sign.single() in '0'..'9' -> ('۰' + (sign.single() - '0')).toString()
@@ -271,7 +272,7 @@ val typingLayouts = listOf(
         "s=š z=ž"),
     TypingLayout("sq","Shqip","qwertyuiopç asdfghjklë zxcvbnm","përshëndetje faleminderit ju lutem mirëmëngjes mirëdita mirëmbrëma sot nesër si jeni shumë mirë po jo tani më vonë kur ku pse", "faleminderi=faleminderit mirmengjes=mirëmëngjes neser=nesër"),
     TypingLayout("bs","Bosanski","qwertzuiopšđ asdfghjklčćž yxcvbnm","zdravo hvala puno molim dobar dan dobro jutro veče danas sutra kako šta može lijepo sada vrijeme još sam gdje", "hvla=hvala molmi=molim"),
-    TypingLayout("az","Azərbaycanca","qüertyuiopöğ asdfghjklıə zxcvbnmçş","salam təşəkkür edirəm zəhmət olmasa sabahınız xeyir axşamınız bu gün sabah necə necəsiniz çox bəli xeyr indi sonra nə vaxt harada niyə yaxşı", "tesekkur=təşəkkür zehmet=zəhmət yaxsi=yaxşı",
+    TypingLayout("az","Azərbaycan","qüertyuiopöğ asdfghjklıə zxcvbnmçş","salam təşəkkür edirəm zəhmət olmasa sabahınız xeyir axşamınız bu gün sabah necə necəsiniz çox bəli xeyr indi sonra nə vaxt harada niyə yaxşı", "tesekkur=təşəkkür zehmet=zəhmət yaxsi=yaxşı",
         "ü=w"),
     TypingLayout("fa","فارسی","ضصثقفغعهخحج شسیبلاتنمکگ ظطژزرذدپوچ","سلام ممنون مرسی لطفا صبح شب بخیر امروز فردا چطوری خیلی خوب بله نه الان بعدا کی کجا چرا باشه", "سلم=سلام ممنن=ممنون مرسسی=مرسی",
         "ا=آأإء ی=ئي و=ؤ ه=ةۀ ک=ك"),

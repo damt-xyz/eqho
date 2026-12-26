@@ -576,6 +576,7 @@ fun DashboardScreen(
                     listOf("product_id" to AnalyticsProp.from(EqhoBillingConfig.PRODUCT_ID_UNLIMITED))
                 )
             },
+            onStartTalking = { selectTab(DashboardTab.DICTATE) },
             onDismiss = { showUpgradeDialog = false }
         )
     }

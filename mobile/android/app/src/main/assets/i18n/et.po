@@ -652,7 +652,7 @@ msgstr "Luba seda teiste rakenduste peal"
 
 #: WhatsAppCard.kt
 msgid "Turn on Auto-Insert to see it"
-msgstr "Selle nägemiseks lülita sisse automaatne sisestus"
+msgstr "Lülita sisse automaatne sisestus"
 
 #: WhatsAppCard.kt
 msgid "This phone has no folder screen."
@@ -2173,8 +2173,8 @@ msgid "Dictate and transcribe voice notes as much as you like."
 msgstr "Dikteeri ja kirjuta häälsõnumeid tekstiks nii palju, kui soovid."
 
 #: UpgradeUnlockDialog.kt
-msgid "This was a one-time payment.\nYou will not be charged again."
-msgstr "See oli ühekordne makse.\nRohkem sinult raha ei võeta."
+msgid "Start talking"
+msgstr "Hakka rääkima"
 
 #: UpgradeUnlockDialog.kt
 msgid "Use Eqho as much as you like."
