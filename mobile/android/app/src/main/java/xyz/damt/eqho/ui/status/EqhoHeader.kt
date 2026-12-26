@@ -276,6 +276,7 @@ private fun StatusDot(
             StatusPopup(
                 status = status,
                 unlimited = unlimited,
+                motionAllowed = motionAllowed,
                 onAction = onAction,
                 onDismiss = onDismissPopup
             )
@@ -379,6 +380,7 @@ private fun WorkingDot(motionAllowed: Boolean) {
 private fun StatusPopup(
     status: EqhoStatus,
     unlimited: Boolean,
+    motionAllowed: Boolean,
     onAction: (() -> Unit)?,
     onDismiss: () -> Unit
 ) {
@@ -478,7 +480,7 @@ private fun StatusPopup(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                SmallUnlimitedSign()
+                                UnlimitedDot(motionAllowed, staysOpen = true)
                                 Text(
                                     text = "Eqho Unlimited",
                                     color = colors.text,
