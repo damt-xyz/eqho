@@ -1051,6 +1051,90 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         let general_2x = render_dashboard_rgba(&window_adapter, &win, 1880, 1120, true);
         maybe_save_png(dump_dir.as_ref(), "store_general_dark_2x", &general_2x, 1880, 1120);
 
+        // The pictures of the website and the README, in both themes (tools/site_pictures.py).
+        let entry = |ts: f64, text: &str, original: Option<&str>, lang: &str, model: &str, source: Option<&str>| {
+            TranscriptEntry {
+                ts,
+                text: text.into(),
+                original_text: original.map(Into::into),
+                lang: lang.into(),
+                model: model.into(),
+                duration: 9.0,
+                paste_failed: false,
+                deleted_at: None,
+                audio_path: None,
+                source_file: source.map(Into::into),
+                voice_note: None,
+            }
+        };
+        let site_entries = [
+            entry(
+                1_797_930_600.0,
+                "I'm running ten minutes late. Can you order me the soup and keep the table by the window?",
+                None,
+                "en",
+                "parakeet-tdt-v2",
+                Some("Ana Horvat \u{b7} WhatsApp \u{b7} Chrome"),
+            ),
+            entry(
+                1_797_926_100.0,
+                "Let's move the design review to Friday and ask the support team to join.",
+                Some("Um, let's move the the design review to Thursday, no, Friday and ask the support team to join."),
+                "en",
+                "parakeet-tdt-v2",
+                None,
+            ),
+            entry(
+                1_797_919_800.0,
+                "Danke f\u{fc}r das schnelle Feedback, ich schicke dir die \u{fc}berarbeitete Version heute Abend.",
+                None,
+                "de",
+                "parakeet-tdt-v3",
+                None,
+            ),
+            entry(
+                1_797_843_000.0,
+                "The biggest change for us was the first hour of the day. We talk through the plan once, and the notes are already there when we sit down.",
+                None,
+                "en",
+                "parakeet-tdt-v2",
+                Some("interview.m4a"),
+            ),
+        ];
+        win.set_history_rows(ModelRc::new(VecModel::from(build_history_rows(&site_entries))));
+        win.set_transcribe_rows(ModelRc::new(VecModel::from(build_transcribe_rows(&site_entries, "", false))));
+        store_settings.export_targets.truncate(2);
+        sync_export_targets_with_icons(&win, &store_settings, None, |_| None);
+        let counts = |dictations, dictated_words, dictated_secs, files, file_words, file_secs| {
+            eqho_core::activity::ActivityCounts { dictations, dictated_words, dictated_secs, files, file_words, file_secs }
+        };
+        eqho_ui::sync_activity_to_window(
+            &win,
+            &eqho_core::activity::ActivitySummary {
+                days: [1_900, 1_450, 2_100, 1_300, 2_350, 1_100, 2_200]
+                    .into_iter()
+                    .zip(20..)
+                    .map(|(words, day)| (jiff::civil::date(2026, 12, day), counts(30, words, 600.0, 0, 0, 0.0)))
+                    .collect(),
+                week: counts(212, 9_300, 4_200.0, 9, 3_100, 1_300.0),
+                total: counts(2_480, 104_000, 47_000.0, 61, 38_000, 15_400.0),
+            },
+        );
+        for dark in [true, false] {
+            win.set_logo_image(wordmark_image(dark));
+            for (tab, name) in [
+                ("general", "dictation"),
+                ("models", "language"),
+                ("transcribe", "audio"),
+                ("history", "history"),
+            ] {
+                win.set_active_tab(tab.into());
+                let picture = render_dashboard_rgba(&window_adapter, &win, 1880, 1200, dark);
+                let theme = if dark { "dark" } else { "light" };
+                maybe_save_png(dump_dir.as_ref(), &format!("site_{name}_{theme}"), &picture, 1880, 1200);
+            }
+        }
+
         window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
             scale_factor: 1.0,
         });

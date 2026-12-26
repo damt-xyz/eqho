@@ -1,0 +1,36 @@
+---
+// Every translated page in every language: /, /features/, /de/, /de/features/ and so on.
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FeaturesPage from '../components/FeaturesPage.astro';
+import HelpPage from '../components/HelpPage.astro';
+import HomePage from '../components/HomePage.astro';
+import LanguagesPage from '../components/LanguagesPage.astro';
+import PricingPage from '../components/PricingPage.astro';
+import PrivacyPage from '../components/PrivacyPage.astro';
+import VoiceNotesPage from '../components/VoiceNotesPage.astro';
+import { LOCALIZED_PAGES, pageLangs, pagePath, t } from '../lib/i18n';
+
+export function getStaticPaths() {
+  return LOCALIZED_PAGES.flatMap((page) => pageLangs(page).map((lang) => ({
+    params: { path: pagePath(lang, page).replace(/^\/|\/$/g, '') || undefined }, props: { lang, page },
+  })));
+}
+// i18n-keys: features.metaTitle features.metaDescription notes.metaTitle notes.metaDescription langs.metaTitle langs.metaDescription
+// i18n-keys: pricing.metaTitle pricing.metaDescription help.metaTitle help.metaDescription privacy.metaTitle privacy.metaDescription
+const PAGES: Record<string, { component: any; keys: string }> = {
+  '': { component: HomePage, keys: '' },
+  features: { component: FeaturesPage, keys: 'features' },
+  'voice-notes': { component: VoiceNotesPage, keys: 'notes' },
+  languages: { component: LanguagesPage, keys: 'langs' },
+  pricing: { component: PricingPage, keys: 'pricing' },
+  help: { component: HelpPage, keys: 'help' },
+  privacy: { component: PrivacyPage, keys: 'privacy' },
+};
+const { lang, page } = Astro.props;
+const { component: Page, keys } = PAGES[page];
+const title = keys ? t(lang, `${keys}.metaTitle`) : t(lang, 'meta.title');
+const description = keys ? t(lang, `${keys}.metaDescription`) : t(lang, 'meta.description');
+---
+<BaseLayout lang={lang} page={page} title={title} description={description} ogType={page === 'privacy' ? 'article' : 'website'}>
+  <Page lang={lang} />
+</BaseLayout>
