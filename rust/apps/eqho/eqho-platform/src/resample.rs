@@ -9,23 +9,174 @@ use std::f64::consts::PI;
 
 /// Number of output-domain zero-crossings per side of the sinc kernel.
 /// At 48 kHz -> 16 kHz (`ratio = 3.0`), `half_len = 24` (49 taps), yielding > 55 dB
-/// stopband attenuation above Nyquist while using < 0.2 ms CPU per second of audio.
+/// stopband attenuation above Nyquist.
 const KERNEL_LOBES: f64 = 8.0;
 
 /// Fractional cutoff relative to `min(src_rate, dst_rate) / 2` (0.90 = 7.2 kHz at 16 kHz).
 const CUTOFF_FRAC: f64 = 0.90;
 
+/// The filter for one pair of rates. `src_rate / dst_rate` is a fraction, so the filter only has
+/// as many different positions as its denominator (1 for 48 kHz, 160 for 44.1 kHz). Calculating
+/// them once instead of for every sample makes reading an hour of audio take a second.
+#[derive(Debug, Clone)]
+struct Kernel {
+    /// The rates in lowest terms: one step in the output is `num / den` samples of the input.
+    num: usize,
+    den: usize,
+    half_len: usize,
+    /// `2 * half_len` weights for every position. Each group adds up to 1.
+    weights: Vec<f32>,
+}
+
+impl Kernel {
+    fn new(src_rate: u32, dst_rate: u32) -> Self {
+        let divisor = gcd(src_rate, dst_rate).max(1);
+        let (num, den) = ((src_rate / divisor) as usize, (dst_rate / divisor) as usize);
+        let ratio = f64::from(src_rate) / f64::from(dst_rate);
+        let cutoff_norm = if dst_rate < src_rate { CUTOFF_FRAC / ratio } else { 1.0 };
+        let half_len = ((KERNEL_LOBES * ratio.max(1.0)).ceil() as usize).clamp(8, 64);
+        let mut weights = Vec::with_capacity(den * half_len * 2);
+        for phase in 0..den {
+            let offset = phase as f64 / den as f64;
+            let group: Vec<f64> = (0..half_len * 2)
+                .map(|k| {
+                    let distance = offset + half_len as f64 - 1.0 - k as f64;
+                    blackman_sinc(distance, half_len as f64, cutoff_norm)
+                })
+                .collect();
+            let sum: f64 = group.iter().sum();
+            let scale = if sum.abs() > 1e-12 { 1.0 / sum } else { 0.0 };
+            weights.extend(group.iter().map(|w| (w * scale) as f32));
+        }
+        Self { num, den, half_len, weights }
+    }
+
+    /// One output sample at `center + phase / den`. Needs `half_len - 1` samples before `center`
+    /// and `half_len` after it.
+    #[inline]
+    fn sample(&self, buf: &[f32], center: usize, phase: usize) -> f32 {
+        const LANES: usize = 8;
+        let taps = self.half_len * 2;
+        let weights = &self.weights[phase * taps..(phase + 1) * taps];
+        let first = center + 1 - self.half_len;
+        let input = &buf[first..first + taps];
+        // Eight sums side by side, which the compiler turns into vector instructions.
+        let mut sums = [0.0_f32; LANES];
+        let mut input_groups = input.chunks_exact(LANES);
+        let mut weight_groups = weights.chunks_exact(LANES);
+        for (xs, ws) in input_groups.by_ref().zip(weight_groups.by_ref()) {
+            for lane in 0..LANES {
+                sums[lane] += xs[lane] * ws[lane];
+            }
+        }
+        let rest: f32 = input_groups
+            .remainder()
+            .iter()
+            .zip(weight_groups.remainder())
+            .map(|(x, w)| x * w)
+            .sum();
+        sums.iter().sum::<f32>() + rest
+    }
+
+    /// The position after `(center, phase)`.
+    #[inline]
+    fn advance(&self, center: usize, phase: usize) -> (usize, usize) {
+        let next = phase + self.num;
+        (center + next / self.den, next % self.den)
+    }
+}
+
+fn gcd(a: u32, b: u32) -> u32 {
+    if b == 0 { a } else { gcd(b, a % b) }
+}
+
+/// Resamples a recording that arrives in blocks. The result is the same as [`resample_mono`] of
+/// the whole recording, without ever holding more than a block of it.
+#[derive(Debug, Clone)]
+pub struct BlockResampler {
+    /// `None` when both rates are the same.
+    kernel: Option<Kernel>,
+    ratio: f64,
+    buf: Vec<f32>,
+    center: usize,
+    phase: usize,
+    taken: usize,
+    given: usize,
+}
+
+impl BlockResampler {
+    #[must_use]
+    pub fn new(src_rate: u32, dst_rate: u32) -> Self {
+        let same = src_rate == dst_rate || src_rate == 0 || dst_rate == 0;
+        Self {
+            kernel: (!same).then(|| Kernel::new(src_rate, dst_rate)),
+            ratio: if same { 1.0 } else { f64::from(src_rate) / f64::from(dst_rate) },
+            buf: Vec::new(),
+            center: 0,
+            phase: 0,
+            taken: 0,
+            given: 0,
+        }
+    }
+
+    /// Add the next block to the recording and what is ready of the result to `out`.
+    pub fn push(&mut self, input: &[f32], out: &mut Vec<f32>) {
+        let Some(kernel) = &self.kernel else {
+            out.extend_from_slice(input);
+            return;
+        };
+        let Some(&first) = input.first() else {
+            return;
+        };
+        if self.taken == 0 {
+            // The recording goes on with its first sample before the start.
+            self.buf.resize(kernel.half_len, first);
+            self.center = kernel.half_len;
+        }
+        self.taken += input.len();
+        self.buf.extend_from_slice(input);
+        while self.center + kernel.half_len < self.buf.len() {
+            out.push(kernel.sample(&self.buf, self.center, self.phase));
+            self.given += 1;
+            (self.center, self.phase) = kernel.advance(self.center, self.phase);
+        }
+        let used = (self.center + 1).saturating_sub(kernel.half_len).min(self.buf.len());
+        if used >= 4_096 {
+            self.buf.drain(..used);
+            self.center -= used;
+        }
+    }
+
+    /// The recording is over: add the rest of the result to `out`.
+    pub fn finish(mut self, out: &mut Vec<f32>) {
+        let (Some(kernel), Some(&last)) = (&self.kernel, self.buf.last()) else {
+            return;
+        };
+        let whole = ((self.taken as f64 / self.ratio).round() as usize).max(usize::from(self.taken == 1));
+        while self.given < whole {
+            // And it goes on with its last sample after the end.
+            let needed = self.center + kernel.half_len + 1;
+            if self.buf.len() < needed {
+                self.buf.resize(needed, last);
+            }
+            out.push(kernel.sample(&self.buf, self.center, self.phase));
+            self.given += 1;
+            (self.center, self.phase) = kernel.advance(self.center, self.phase);
+        }
+        let extra = self.given - whole;
+        out.truncate(out.len().saturating_sub(extra));
+    }
+}
+
 /// Stateful streaming anti-aliased mono resampler that maintains continuous filter history
 /// and exact fractional phase across arbitrary-sized OS capture packets.
 #[derive(Debug, Clone)]
 pub struct StreamingResampler {
-    src_rate: u32,
-    dst_rate: u32,
-    ratio: f64,
-    cutoff_norm: f64,
-    half_len: usize,
+    /// `None` when both rates are the same.
+    kernel: Option<Kernel>,
     buf: Vec<f32>,
-    src_pos: f64,
+    center: usize,
+    phase: usize,
 }
 
 impl StreamingResampler {
@@ -33,36 +184,15 @@ impl StreamingResampler {
     #[must_use]
     pub fn new(src_rate: u32, dst_rate: u32) -> Self {
         if src_rate == 0 || dst_rate == 0 || src_rate == dst_rate {
-            return Self {
-                src_rate,
-                dst_rate,
-                ratio: 1.0,
-                cutoff_norm: 1.0,
-                half_len: 0,
-                buf: Vec::new(),
-                src_pos: 0.0,
-            };
+            return Self { kernel: None, buf: Vec::new(), center: 0, phase: 0 };
         }
-        let ratio = f64::from(src_rate) / f64::from(dst_rate);
-        let cutoff_norm = if dst_rate < src_rate {
-            CUTOFF_FRAC * (f64::from(dst_rate) / f64::from(src_rate))
-        } else {
-            1.0
-        };
-        let half_len = ((KERNEL_LOBES * ratio.max(1.0)).ceil() as usize).clamp(8, 64);
+        let kernel = Kernel::new(src_rate, dst_rate);
         // Pre-pad with `half_len` silent samples so the very first captured sample is centered
-        // cleanly at `src_pos = half_len` with ~0.5 ms causal group delay at 48 kHz.
+        // cleanly at `center = half_len` with ~0.5 ms causal group delay at 48 kHz.
+        let half_len = kernel.half_len;
         let mut buf = Vec::with_capacity(half_len * 4 + 1024);
         buf.resize(half_len, 0.0);
-        Self {
-            src_rate,
-            dst_rate,
-            ratio,
-            cutoff_norm,
-            half_len,
-            buf,
-            src_pos: half_len as f64,
-        }
+        Self { kernel: Some(kernel), buf, center: half_len, phase: 0 }
     }
 
     /// Feeds the next mono capture packet and returns all newly ready output samples.
@@ -70,12 +200,11 @@ impl StreamingResampler {
         if input.is_empty() {
             return Vec::new();
         }
-        if self.src_rate == 0 || self.dst_rate == 0 || self.src_rate == self.dst_rate {
+        let Some(kernel) = &self.kernel else {
             return input.to_vec();
-        }
-
+        };
         self.buf.extend_from_slice(input);
-        let est = ((input.len() as f64) / self.ratio).ceil() as usize + 2;
+        let est = input.len() * kernel.den / kernel.num + 2;
         let mut out = Vec::with_capacity(est);
         self.drain_available(&mut out);
         out
@@ -83,33 +212,28 @@ impl StreamingResampler {
 
     /// Flushes remaining buffered tail samples at end-of-stream.
     pub fn flush(&mut self) -> Vec<f32> {
-        if self.src_rate == 0 || self.dst_rate == 0 || self.src_rate == self.dst_rate {
+        let Some(half_len) = self.kernel.as_ref().map(|k| k.half_len) else {
             return Vec::new();
-        }
-        let pad = self.half_len + 2;
-        self.buf.resize(self.buf.len() + pad, 0.0);
-        let mut out = Vec::with_capacity(self.half_len + 4);
+        };
+        self.buf.resize(self.buf.len() + half_len + 2, 0.0);
+        let mut out = Vec::with_capacity(half_len + 4);
         self.drain_available(&mut out);
         out
     }
 
     fn drain_available(&mut self, out: &mut Vec<f32>) {
-        let half = self.half_len;
-        let half_f = half as f64;
-        while ((self.src_pos + half_f).ceil() as usize) < self.buf.len() {
-            out.push(eval_sinc_sample(
-                &self.buf,
-                self.src_pos,
-                half,
-                self.cutoff_norm,
-            ));
-            self.src_pos += self.ratio;
+        let Some(kernel) = &self.kernel else {
+            return;
+        };
+        while self.center + kernel.half_len + usize::from(self.phase > 0) < self.buf.len() {
+            out.push(kernel.sample(&self.buf, self.center, self.phase));
+            (self.center, self.phase) = kernel.advance(self.center, self.phase);
         }
 
-        let consumed = (self.src_pos.floor() as usize).saturating_sub(half + 1);
+        let consumed = self.center.saturating_sub(kernel.half_len + 1).min(self.buf.len());
         if consumed >= 256 {
             self.buf.drain(..consumed);
-            self.src_pos -= consumed as f64;
+            self.center -= consumed;
         }
     }
 }
@@ -123,28 +247,11 @@ pub fn resample_mono(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> {
     if src_rate == dst_rate {
         return input.to_vec();
     }
-    let out_len = ((input.len() as f64 * f64::from(dst_rate)) / f64::from(src_rate)).round();
-    let out_len = (out_len as usize).max(usize::from(input.len() == 1));
-    if out_len == 0 {
-        return Vec::new();
-    }
-    if input.len() == 1 {
-        return vec![input[0]; out_len];
-    }
-
-    let ratio = f64::from(src_rate) / f64::from(dst_rate);
-    let cutoff_norm = if dst_rate < src_rate {
-        CUTOFF_FRAC * (f64::from(dst_rate) / f64::from(src_rate))
-    } else {
-        1.0
-    };
-    let half_len = ((KERNEL_LOBES * ratio.max(1.0)).ceil() as usize).clamp(8, 64);
-
-    let mut out = Vec::with_capacity(out_len);
-    for i in 0..out_len {
-        let pos = (i as f64) * ratio;
-        out.push(eval_sinc_sample_clamped(input, pos, half_len, cutoff_norm));
-    }
+    let estimate = input.len() as f64 * f64::from(dst_rate) / f64::from(src_rate);
+    let mut out = Vec::with_capacity(estimate as usize + 256);
+    let mut resampler = BlockResampler::new(src_rate, dst_rate);
+    resampler.push(input, &mut out);
+    resampler.finish(&mut out);
     out
 }
 
@@ -165,51 +272,6 @@ fn blackman_sinc(d: f64, half_f: f64, cutoff_norm: f64) -> f64 {
     sinc * win
 }
 
-#[inline]
-fn eval_sinc_sample(buf: &[f32], pos: f64, half_len: usize, cutoff_norm: f64) -> f32 {
-    let half_f = half_len as f64;
-    let center = pos.floor() as isize;
-    let lo = (center - half_len as isize + 1).max(0) as usize;
-    let hi = ((center + half_len as isize) as usize).min(buf.len() - 1);
-
-    let mut acc = 0.0_f64;
-    let mut wsum = 0.0_f64;
-    for (k, &sample) in buf[lo..=hi].iter().enumerate() {
-        let idx = lo + k;
-        let w = blackman_sinc(pos - idx as f64, half_f, cutoff_norm);
-        acc += f64::from(sample) * w;
-        wsum += w;
-    }
-    if wsum.abs() > 1e-12 {
-        (acc / wsum) as f32
-    } else {
-        0.0
-    }
-}
-
-#[inline]
-fn eval_sinc_sample_clamped(buf: &[f32], pos: f64, half_len: usize, cutoff_norm: f64) -> f32 {
-    let half_f = half_len as f64;
-    let center = pos.floor() as isize;
-    let lo = center - half_len as isize + 1;
-    let hi = center + half_len as isize;
-    let last = (buf.len() - 1) as isize;
-
-    let mut acc = 0.0_f64;
-    let mut wsum = 0.0_f64;
-    for k in lo..=hi {
-        let clamped = k.clamp(0, last) as usize;
-        let w = blackman_sinc(pos - k as f64, half_f, cutoff_norm);
-        acc += f64::from(buf[clamped]) * w;
-        wsum += w;
-    }
-    if wsum.abs() > 1e-12 {
-        (acc / wsum) as f32
-    } else {
-        0.0
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -220,6 +282,70 @@ mod tests {
         }
         let sum: f64 = xs.iter().map(|&x| f64::from(x) * f64::from(x)).sum();
         (sum / xs.len() as f64).sqrt()
+    }
+
+    /// The filter written out for one sample at a time, slow but easy to check.
+    fn by_the_book(input: &[f32], src_rate: u32, dst_rate: u32) -> Vec<f32> {
+        let ratio = f64::from(src_rate) / f64::from(dst_rate);
+        let cutoff = if dst_rate < src_rate { CUTOFF_FRAC / ratio } else { 1.0 };
+        let half = ((KERNEL_LOBES * ratio.max(1.0)).ceil() as isize).clamp(8, 64);
+        (0..(input.len() as f64 / ratio).round() as usize)
+            .map(|i| {
+                let pos = i as f64 * ratio;
+                let center = pos.floor() as isize;
+                let (mut acc, mut sum) = (0.0, 0.0);
+                for k in center - half + 1..=center + half {
+                    let w = blackman_sinc(pos - k as f64, half as f64, cutoff);
+                    acc += f64::from(input[k.clamp(0, input.len() as isize - 1) as usize]) * w;
+                    sum += w;
+                }
+                (acc / sum) as f32
+            })
+            .collect()
+    }
+
+    fn noise(len: usize) -> Vec<f32> {
+        let mut state = 0x1234_5678_u32;
+        (0..len)
+            .map(|_| {
+                state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+                (state >> 8) as f32 / 8_388_608.0 - 1.0
+            })
+            .collect()
+    }
+
+    #[test]
+    fn the_table_gives_the_same_sound_as_the_formula() {
+        for rate in [8_000, 11_025, 22_050, 32_000, 44_100, 48_000, 96_000] {
+            for len in [2, 7, 1_000, 5_003] {
+                let input = noise(len);
+                let expected = by_the_book(&input, rate, 16_000);
+                let got = resample_mono(&input, rate, 16_000);
+                assert_eq!(got.len(), expected.len(), "{rate} Hz, {len} samples");
+                for (i, (a, b)) in got.iter().zip(&expected).enumerate() {
+                    assert!((a - b).abs() < 2e-5, "{rate} Hz, {len} samples, at {i}: {a} and {b}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn blocks_give_exactly_the_same_as_the_whole_recording() {
+        let input = noise(60_000);
+        for rate in [8_000, 16_000, 44_100, 48_000] {
+            let whole = resample_mono(&input, rate, 16_000);
+            for sizes in [[1, 2, 3], [1_024, 1_024, 1_024], [5_760, 17, 40_000]] {
+                let mut resampler = BlockResampler::new(rate, 16_000);
+                let (mut out, mut at, mut turn) = (Vec::new(), 0, 0);
+                while at < input.len() {
+                    let end = (at + sizes[turn % 3]).min(input.len());
+                    resampler.push(&input[at..end], &mut out);
+                    (at, turn) = (end, turn + 1);
+                }
+                resampler.finish(&mut out);
+                assert!(out == whole, "{rate} Hz in blocks of {sizes:?}");
+            }
+        }
     }
 
     #[test]
