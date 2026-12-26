@@ -28,6 +28,7 @@ import java.nio.ByteBuffer
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.random.Random
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -46,8 +47,14 @@ private val PICTURE_HEIGHT = 20.dp
 private const val FIRST_PAUSE_S = 0.9f
 private const val PAUSE_S = 25f
 
-/** The dot rests most of the time, then 20 pictures a second are enough for its light. */
-private const val REST_MS = 45L
+/** Room for the dot and its glow. */
+private val DOT_PICTURE = 18.dp
+
+/** The light in the open sign needs 20 pictures a second. */
+private const val SIGN_PAUSE_MS = 45L
+
+/** The colours in the resting dot change slowly, 10 pictures a second are enough. */
+private const val REST_PAUSE_MS = 85L
 
 /** One round of the dot, in seconds: it opens into the infinity sign, stays for a moment and closes again. */
 internal object UnlimitedDotMotion {
@@ -77,7 +84,8 @@ private class DotPicture(val image: ImageBitmap, val morph: Float)
 
 /**
  * The "ready" dot of someone who has Eqho Unlimited: a small ball of the same glass as the infinity sign
- * on the unlock screen, with the same light in it. From time to time it opens into that sign.
+ * on the unlock screen. Random colours melt into each other in it, never the same twice, and from time to
+ * time it opens into that sign.
  *
  * With [staysOpen] it is the sign all the time. Without [motionAllowed] it is one still picture of it.
  */
@@ -88,7 +96,8 @@ internal fun UnlimitedDot(motionAllowed: Boolean, staysOpen: Boolean = false) {
     val isDark by rememberUpdatedState(colors.isDark)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     val painter = remember(density) { DotPainter(density) }
-    val clock = remember { SignClock() }
+    // Somewhere else each time the app starts, so that it does not begin with the same colours either.
+    val clock = remember { SignClock().apply { seconds = Random.nextFloat() * 3600f } }
     var picture by remember { mutableStateOf<DotPicture?>(null) }
 
     LaunchedEffect(painter, lifecycle, motionAllowed, staysOpen) {
@@ -101,8 +110,9 @@ internal fun UnlimitedDot(motionAllowed: Boolean, staysOpen: Boolean = false) {
             var time = 0f
             var last = 0L
             while (true) {
-                val rests = staysOpen || untilSign > 0f
-                if (rests && last != 0L) delay(REST_MS)
+                val isDot = !staysOpen && untilSign > 0f
+                val rests = staysOpen || isDot
+                if (rests && last != 0L) delay(if (isDot) REST_PAUSE_MS else SIGN_PAUSE_MS)
                 val now = withFrameNanos { it }
                 if (!rests && !OverlaySnapMath.shouldRenderPillFrame(last, now)) continue
                 val passed = if (last == 0L) 0f else ((now - last) / 1_000_000_000f).coerceAtMost(0.1f)
@@ -117,7 +127,10 @@ internal fun UnlimitedDot(motionAllowed: Boolean, staysOpen: Boolean = false) {
                         untilSign = PAUSE_S
                     }
                 }
-                picture = painter.draw(clock.seconds, if (staysOpen) 1f else UnlimitedDotMotion.morph(time), isDark)
+                picture = when {
+                    staysOpen -> painter.draw(clock.seconds, 1f, isDark)
+                    else -> painter.draw(clock.seconds, UnlimitedDotMotion.morph(time), isDark)
+                }
             }
         }
     }
@@ -142,18 +155,13 @@ internal fun UnlimitedDot(motionAllowed: Boolean, staysOpen: Boolean = false) {
 
 private class DotPainter(density: Density) {
     private val unit = with(density) { SIGN_WIDTH.toPx() } / 2 / UnlimitedDotMotion.OPEN_REACH
-    private var next = 0
+    private val sign = with(density) { Pictures(PICTURE_WIDTH.toPx().roundToInt(), PICTURE_HEIGHT.toPx().roundToInt()) }
 
-    /** Three in turn, because the screen may still read the last two. */
-    private val bitmaps = with(density) {
-        Array(3) {
-            Bitmap.createBitmap(PICTURE_WIDTH.toPx().roundToInt(), PICTURE_HEIGHT.toPx().roundToInt(), Bitmap.Config.ARGB_8888)
-        }
-    }
+    /** The dot is on screen as long as the app is, so it gets a smaller picture. */
+    private val dot = with(density) { Pictures(DOT_PICTURE.toPx().roundToInt(), DOT_PICTURE.toPx().roundToInt()) }
 
     suspend fun draw(clock: Float, morph: Float, isDark: Boolean): DotPicture? = withContext(Dispatchers.Default) {
-        val target = bitmaps[next]
-        next = (next + 1) % bitmaps.size
+        val target = (if (morph == 0f) dot else sign).next()
         val drawn = runCatching {
             renderUnlimitedDot(
                 width = target.width.toUInt(),
@@ -167,5 +175,17 @@ private class DotPainter(density: Density) {
         }.getOrNull()?.takeIf { it.size == target.byteCount } ?: return@withContext null
         target.copyPixelsFromBuffer(ByteBuffer.wrap(drawn))
         DotPicture(target.asImageBitmap(), morph)
+    }
+
+    /** Three in turn, because the screen may still read the last two. */
+    private class Pictures(private val width: Int, private val height: Int) {
+        private val bitmaps = arrayOfNulls<Bitmap>(3)
+        private var index = 0
+
+        fun next(): Bitmap {
+            index = (index + 1) % bitmaps.size
+            return bitmaps[index]
+                ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { bitmaps[index] = it }
+        }
     }
 }

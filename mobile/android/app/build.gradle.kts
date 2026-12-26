@@ -9,7 +9,7 @@ val eqhoVersionName = "0.2.2"
 
 // Goes up with every test build and starts at 1 again with every new version name. Only debug builds
 // show it, as 0.2.2.10.
-val eqhoInternalBuild = 20
+val eqhoInternalBuild = 23
 
 base {
     archivesName.set("eqho-android-v$eqhoVersionName")
