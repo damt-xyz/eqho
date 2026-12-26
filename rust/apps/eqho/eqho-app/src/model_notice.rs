@@ -11,7 +11,8 @@ use eqho_ui::{ModelNotice, ModelNoticeAction, NoticeCard, Theme};
 use slint::{ComponentHandle, Timer, TimerMode};
 
 use crate::corner_card::{
-    CardAction, CardPhase, CardSize, FIRST_LOOK_DELAY, POLL_INTERVAL, card_step, present_card,
+    CardAction, CardPhase, CardSize, FIRST_LOOK_DELAY, HAS_SHADOW, POLL_INTERVAL, card_step,
+    present_card,
 };
 
 pub(crate) struct ModelNoticeDeps {
@@ -64,8 +65,9 @@ pub(crate) fn start(deps: ModelNoticeDeps) -> ModelNoticeScheduler {
             }
             CardAction::Show => match NoticeCard::new() {
                 Ok(card) => {
-                    #[cfg(target_os = "macos")]
-                    card.set_card_inset(0.0);
+                    if !HAS_SHADOW {
+                        card.set_card_inset(0.0);
+                    }
                     connect(&card, &card_slot, &deps);
                     show(&card, notice, &deps);
                     *card_slot.borrow_mut() = Some(card);

@@ -218,7 +218,7 @@ pub fn model_notice(
     let ready = cached_keys.contains(&change.now.model_key);
     let old_works = s.model_size == change.old_model && cached_keys.contains(&change.old_model);
     let heading = if change.now.quality == change.quality {
-        format!("{language} uses a different {title} model now")
+        format!("Different {title} model for {language}")
     } else {
         format!("{language} only has a {title} model now")
     };
@@ -289,10 +289,12 @@ mod tests {
         check_models_after_update(&mut s, &cached, SPECS);
         assert_eq!(s.model_size, "small-q5", "the old model stays in use until the new one is there");
         let n = model_notice(&s, &cached, SPECS).unwrap();
-        assert_eq!(n.heading, "German uses a different Light model now");
+        assert_eq!(n.heading, "Different Light model for German");
         assert!(n.body.contains("keeps working until"), "{}", n.body);
         assert_eq!(n.action, ModelNoticeAction::Download(light("de")));
-        assert_eq!((n.primary.as_str(), n.secondary.as_str()), ("Download (37 MB)", "Later"));
+        let size = quality_options_for_language_and_hardware("de", false)[0].size_mb;
+        assert_eq!(n.primary, format!("Download ({})", model_size_label(size)));
+        assert_eq!(n.secondary, "Later");
 
         acknowledge_model_notice(&mut s, &cached, SPECS);
         assert_eq!(model_notice(&s, &cached, SPECS), None);
@@ -330,7 +332,7 @@ mod tests {
             own_speech_card(&mut s, card.to_owned(), "small-q5", false);
         }
         let n = model_notice(&s, &["small-q5"], SPECS).unwrap();
-        assert!(n.heading.starts_with("German"), "{}", n.heading);
+        assert!(n.heading.ends_with("German"), "{}", n.heading);
         assert!(n.body.ends_with(" Turkish and Polish changed too."), "{}", n.body);
 
         // The language in use kept its model.

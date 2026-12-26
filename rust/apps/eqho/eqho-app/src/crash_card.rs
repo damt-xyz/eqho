@@ -21,7 +21,8 @@ use eqho_ui::{CrashPreviewItem, CrashReportCard, Theme};
 use slint::{ComponentHandle, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::corner_card::{
-    CardAction, CardPhase, CardSize, FIRST_LOOK_DELAY, POLL_INTERVAL, card_step, place_card, present_card,
+    CardAction, CardPhase, CardSize, FIRST_LOOK_DELAY, HAS_SHADOW, POLL_INTERVAL, card_step,
+    place_card, present_card,
 };
 use crate::crash_reports::{CrashFrame, CrashKind, CrashReport};
 
@@ -340,8 +341,9 @@ fn show_card(
     demo: bool,
 ) -> Result<CrashReportCard, slint::PlatformError> {
     let card = CrashReportCard::new()?;
-    #[cfg(target_os = "macos")]
-    card.set_card_inset(0.0);
+    if !HAS_SHADOW {
+        card.set_card_inset(0.0);
+    }
 
     fill_card(&card, &reports, (deps.is_dark)(), (deps.ui_scale)());
     card.set_show_preview(open_preview);

@@ -11,6 +11,9 @@ pub(crate) const POLL_INTERVAL: Duration = Duration::from_secs(2);
 pub(crate) const FIRST_LOOK_DELAY: Duration = Duration::from_secs(3);
 const CARD_WIDTH: f32 = 368.0;
 const CORNER_MARGIN_PX: i32 = 16;
+/// Only Windows shows the see-through edge that a shadow needs. The software renderer has no such
+/// windows on Linux, where the edge would be a black frame, and macOS draws its own shadow.
+pub(crate) const HAS_SHADOW: bool = cfg!(windows);
 
 /// Lifecycle phase of the once-per-start card.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
