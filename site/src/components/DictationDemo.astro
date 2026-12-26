@@ -1,0 +1,106 @@
+---
+// The first thing people see: words typed into a notes window while the pill moves. Runs in scripts/demo.ts.
+import { shortTag, t } from '../lib/i18n';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const demoKeys = t(lang, 'hero.demoKey').split('+').map((k) => k.trim());
+---
+<div class="stage" role="img" aria-label={t(lang, 'hero.demoLabel')} data-wf-anchor id="demo">
+  <div class="window" aria-hidden="true">
+    <div class="win-bar">
+      <svg class="notes-ico" viewBox="0 0 16 16" width="16" height="16"><rect x="1.5" y="1.5" width="13" height="13" rx="3.5" fill="#E0A63A"/><rect x="4.25" y="3.75" width="7.5" height="8.5" rx="1" fill="#FFF8E8"/><path d="M5.6 6h4.8M5.6 8h4.8M5.6 10h3" stroke="#B07A1C" stroke-width="0.9" stroke-linecap="round"/></svg>
+      <span>{t(lang, 'hero.demoApp')} · {t(lang, 'hero.demoTitle')}</span>
+    </div>
+    <div class="win-body">
+      <span class="ghost">{t(lang, 'hero.demoText')}</span>
+      <span class="note" id="note" data-text={t(lang, 'hero.demoText')} data-lang={lang}>{t(lang, 'hero.demoText')}<span class="caret"></span></span>
+    </div>
+  </div>
+  <div class="overlay" id="overlay" aria-hidden="true">
+    <div class="pill" data-wf-centre>
+      <picture class="for-dark">
+        <source media="(prefers-reduced-motion: reduce)" srcset="/assets/pill/pill-dark-still.webp" />
+        <img src="/assets/pill/pill-dark.webp" alt="" width="840" height="153" loading="lazy" decoding="async" />
+      </picture>
+      <picture class="for-light">
+        <source media="(prefers-reduced-motion: reduce)" srcset="/assets/pill/pill-light-still.webp" />
+        <img src="/assets/pill/pill-light.webp" alt="" width="840" height="153" loading="lazy" decoding="async" />
+      </picture>
+    </div>
+    <div class="underbar">
+      <span class="ub-btn ub-muted">✕</span>
+      <span class="ub-div"></span>
+      <span class="ub-timer" id="ub-timer">0:00</span>
+      <span class="ub-chip"><span>{shortTag(lang)}</span><svg class="ub-chev" viewBox="0 0 12 12" width="10" height="10"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+      <span class="ub-chip mode">{t(lang, 'hero.demoMode')}</span>
+      <span class="ub-btn ub-pin-on"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9.5 2.5L13.5 6.5L11.5 8.5L10.5 11.5L4.5 5.5L7.5 4.5L9.5 2.5Z"/><path d="M7.5 8.5L3 13"/></svg></span>
+      <span class="ub-done">✓</span>
+    </div>
+  </div>
+  <div class="keytoast" id="keytoast" aria-hidden="true">{demoKeys.map((k, i) => (<>{i > 0 && <span class="plus">+</span>}<kbd>{k}</kbd></>))}</div>
+</div>
+<script>import '../scripts/demo.ts';</script>
+
+<style>
+  .stage { position: relative; isolation: isolate; padding-block-end: clamp(64px, 7vw, 84px); }
+  .window { background: var(--win, var(--panel)); border-radius: 10px; overflow: hidden; box-shadow: var(--shot-shadow); }
+  .win-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding-block: 9px; padding-inline: 14px; font-size: 0.8125rem; color: var(--muted);
+    border-block-end: 1px solid var(--line); white-space: nowrap; overflow: hidden;
+  }
+  .win-bar > span { overflow: hidden; text-overflow: ellipsis; }
+  .notes-ico { flex: none; }
+  .win-body { overflow-wrap: anywhere;
+    display: grid; padding-block: clamp(22px, 3vw, 32px) clamp(72px, 8vw, 96px); padding-inline: clamp(20px, 3vw, 32px);
+    font-size: clamp(1.0625rem, 1.5vw, 1.25rem); line-height: 1.6; color: var(--text);
+  }
+  .win-body > span { grid-area: 1 / 1; }
+  .ghost { visibility: hidden; }
+  :global(.caret) {
+    display: inline-block; inline-size: 2px; block-size: 1.1em; margin-inline-start: 1px;
+    vertical-align: -0.17em; background: var(--accent); animation: caret 1.05s steps(1) infinite;
+  }
+  @keyframes caret { 50% { opacity: 0; } }
+  :global(.ph) { animation: ph-in 0.12s ease-out both; }
+  @keyframes ph-in { from { opacity: 0; } }
+
+  /* Pill centred on the window's bottom edge, the under-pill bar pinned below it. */
+  .overlay {
+    position: absolute; inset-inline: 0; inset-block-end: 0; margin-inline: auto;
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    inline-size: min(84%, 440px);
+    transition: opacity 0.2s ease-out, transform 0.18s ease-out;
+  }
+  .live .overlay { opacity: 0; transform: scale(0.92); }
+  .live.pill-on .overlay { opacity: 1; transform: none; transition: opacity 0.18s ease-out, transform 0.18s ease-out; }
+  .pill { inline-size: 100%; }
+  .pill img { inline-size: 100%; aspect-ratio: 840 / 153; filter: var(--pill-shadow); }
+  .underbar {
+    display: inline-flex; align-items: center; gap: 4px; block-size: 34px; padding-inline: 5px;
+    border-radius: 999px; background: var(--ub-bg); border: 1px solid var(--ub-line);
+    box-shadow: var(--ub-shadow); color: var(--ub-text); font-size: 13px; line-height: 1; white-space: nowrap;
+  }
+  .ub-btn { inline-size: 24px; block-size: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; }
+  .ub-muted { color: var(--ub-muted); }
+  .ub-pin-on { color: var(--ub-blue); }
+  .ub-div { inline-size: 1px; block-size: 14px; background: var(--ub-div); }
+  .ub-timer { color: var(--ub-muted); font-variant-numeric: tabular-nums; padding-inline: 5px; min-inline-size: 3.2ch; }
+  .ub-chip { display: inline-flex; align-items: center; gap: 4px; block-size: 24px; padding-inline: 8px; border-radius: 999px; color: var(--ub-text); }
+  .ub-chip.mode { color: var(--ub-blue); }
+  .ub-chev { color: var(--ub-muted); }
+  .ub-done { inline-size: 30px; block-size: 24px; border-radius: 999px; background: var(--ub-done); color: #FFF; display: grid; place-items: center; font-size: 13px; font-weight: 600; }
+
+  /* Keycap toast near the stage's lower start corner. */
+  .keytoast {
+    position: absolute; inset-inline-start: 14px; inset-block-end: calc(clamp(64px, 7vw, 84px) + 56px);
+    display: none; align-items: center; gap: 6px; padding-block: 6px; padding-inline: 8px;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+    box-shadow: var(--pop-shadow); font-size: 0.8125rem; color: var(--muted);
+    opacity: 0; transition: opacity 0.15s ease-out;
+  }
+  .live .keytoast { display: inline-flex; }
+  .live.toast-on .keytoast { opacity: 1; }
+  .keytoast kbd { transition: transform 0.08s ease-out, background-color 0.08s ease-out; }
+  .toast-press .keytoast kbd { transform: translateY(1px); background: var(--btn); border-color: var(--btn); color: #fff; }
+</style>

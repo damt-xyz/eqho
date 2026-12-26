@@ -1,8 +1,8 @@
 ---
 import Wordmark from './Wordmark.astro';
 import Mark from './Mark.astro';
-import { REPO_URL, STORE_URL } from '../lib/site';
-import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, flagFor, languageEndonym, pageLangs, pagePath, shortTag, t } from '../lib/i18n';
+import { DOWNLOAD_PAGE, REPO_URL } from '../lib/site';
+import { DEFAULT_LANG, LANGS, LOCALIZED_PAGES, languageEndonym, pageLangs, pageLink, pagePath, shortTag, t } from '../lib/i18n';
 interface Props { lang?: string; page?: string }
 const { lang = DEFAULT_LANG, page = '' } = Astro.props;
 const langTarget = LOCALIZED_PAGES.includes(page) ? page : '';
@@ -11,25 +11,26 @@ const SCRIPT_ORDER: [RegExp, number][] = [[/\p{Script=Latin}/u, 0], [/\p{Script=
   [/\p{Script=Hebrew}/u, 3], [/\p{Script=Arabic}/u, 4], [/\p{Script=Devanagari}/u, 5], [/\p{Script=Thai}/u, 6]];
 const scriptRank = (name: string) => { const ch = [...name].find((c) => /\p{L}/u.test(c)) ?? ''; return SCRIPT_ORDER.find(([re]) => re.test(ch))?.[1] ?? 7; };
 const collator = new Intl.Collator('en', { sensitivity: 'base' });
-const langItems = (LOCALIZED_PAGES.includes(page) ? pageLangs(page) : LANGS)
-  .map((l) => ({ lang: l, name: languageEndonym(l), href: pagePath(l, langTarget) }))
+// A page that a language does not have yet leads to the start page of that language.
+const langItems = LANGS
+  .map((l) => ({ lang: l, name: languageEndonym(l), href: pagePath(l, pageLangs(langTarget).includes(l) ? langTarget : '') }))
   .sort((x, y) => (x.lang === DEFAULT_LANG ? -1 : y.lang === DEFAULT_LANG ? 1 : scriptRank(x.name) - scriptRank(y.name) || collator.compare(x.name, y.name)));
 const home = pagePath(lang);
+// i18n-keys: nav.features nav.notes nav.languages nav.pricing nav.help
+const links = [['features', 'features'], ['voice-notes', 'notes'], ['languages', 'languages'], ['pricing', 'pricing'], ['help', 'help']]
+  .map(([p, key]) => ({ page: p, ...pageLink(lang, p), text: t(lang, `nav.${key}`) }));
 const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.light'), dark: t(lang, 'theme.dark') };
 ---
 <header class="topbar" id="topbar">
-  <nav class="bar" aria-label="Main">
+  <nav class="bar frame-row" aria-label="Main">
     <a class="brand" href={home} aria-label={t(lang, 'nav.home')}><Mark size={28} /><span class="brand-word"><Wordmark height={20} /></span></a>
     <div class="anchors">
-      <a href={`${home}#how`}>{t(lang, 'nav.how')}</a>
-      <a href={`${home}#features`}>{t(lang, 'nav.features')}</a>
-      <a href={`${home}#languages`}>{t(lang, 'nav.languages')}</a>
-      <a href={`${home}#faq`}>{t(lang, 'nav.faq')}</a>
+      {links.map((l) => <a href={l.href} hreflang={l.hreflang} aria-current={l.page === page ? 'page' : undefined}>{l.text}</a>)}
     </div>
     <div class="tools">
       {langItems.length > 1 && (
-        <div class="lang-menu" id="lang-menu">
-          <button class="lang-btn" type="button" id="lang-btn" aria-expanded="false" aria-controls="lang-list"
+        <div class="menu lang-menu">
+          <button class="lang-btn" type="button" aria-expanded="false" aria-controls="lang-list"
             aria-label={`${t(lang, 'nav.language')}: ${languageEndonym(lang)}`}>
             <span class="lang-long">{languageEndonym(lang)}</span><span class="lang-short">{shortTag(lang)}</span>
             <svg class="chev" viewBox="0 0 12 12" width="12" height="12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
@@ -38,14 +39,13 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
             <p class="lang-title" id="lang-title">{t(lang, 'nav.languageMenu')}</p>
             <ul aria-labelledby="lang-title">
               {langItems.map((i) => (
-                <li><a href={i.href} lang={i.lang} hreflang={i.lang} aria-current={i.lang === lang ? 'true' : undefined}><img class="flag" src={flagFor(i.lang)} alt="" width="21" height="14" loading="lazy" /><span>{i.name}</span></a></li>
+                <li><a href={i.href} lang={i.lang} hreflang={i.lang} aria-current={i.lang === lang ? 'true' : undefined}><span>{i.name}</span></a></li>
               ))}
             </ul>
           </div>
         </div>
       )}
-      <a class="btn btn-fill cta ms-only" href={STORE_URL} aria-label={t(lang, 'nav.storeAria')}><img class="ms-logo" src="/assets/brand/ms-store.svg" alt="" width="18" height="18" /><span class="cta-long">{t(lang, 'nav.store')}</span><span class="cta-short">{t(lang, 'nav.storeShort')}</span></a>
-      <span class="icon-btn play-icon play-only" role="img" aria-label={t(lang, 'play.soonAria')}><img src="/assets/brand/google-play.svg" alt="" width="17" height="18" /></span>
+      <a class="btn btn-fill cta" href={DOWNLOAD_PAGE} hreflang={lang === 'en' ? undefined : 'en'}><span>{t(lang, 'nav.download')}</span></a>
       <a class="icon-btn" href={REPO_URL} aria-label={t(lang, 'nav.github')} title={t(lang, 'nav.github')}>
         <svg viewBox="0 0 16 16" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></svg>
       </a>
@@ -57,6 +57,14 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
         <svg class="ti ti-light" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><circle cx="10" cy="10" r="3.6" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4M4.2 4.2l1.7 1.7M14.1 14.1l1.7 1.7M4.2 15.8l1.7-1.7M14.1 5.9l1.7-1.7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
         <svg class="ti ti-dark" viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M16.5 12.4A7 7 0 0 1 7.6 3.5a7 7 0 1 0 8.9 8.9z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
       </button>
+      <div class="menu nav-menu">
+        <button class="icon-btn" type="button" aria-expanded="false" aria-controls="nav-list" aria-label={t(lang, 'nav.menu')}>
+          <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+        </button>
+        <div class="lang-pop nav-pop" id="nav-list" hidden>
+          <ul><li><a href={DOWNLOAD_PAGE} hreflang={lang === 'en' ? undefined : 'en'} aria-current={page === 'download' ? 'page' : undefined}>{t(lang, 'nav.download')}</a></li>{links.map((l) => <li><a href={l.href} hreflang={l.hreflang} aria-current={l.page === page ? 'page' : undefined}>{l.text}</a></li>)}</ul>
+        </div>
+      </div>
     </div>
   </nav>
 </header>
@@ -82,9 +90,8 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
         document.dispatchEvent(new CustomEvent('eqho-theme'));
       });
     }
-    var menu = document.getElementById('lang-menu');
-    if (menu) {
-      var lb = document.getElementById('lang-btn'), pop = document.getElementById('lang-list');
+    Array.prototype.forEach.call(document.querySelectorAll('.topbar .menu'), function (menu) {
+      var lb = menu.querySelector('button'), pop = menu.querySelector('.lang-pop');
       var links = function () { return Array.prototype.slice.call(pop.querySelectorAll('a')); };
       var setOpen = function (open, focusBtn) {
         pop.hidden = !open; lb.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -104,7 +111,7 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
         }
       });
       menu.addEventListener('focusout', function (e) { if (!pop.hidden && e.relatedTarget && !menu.contains(e.relatedTarget)) setOpen(false); });
-    }
+    });
     var bar = document.getElementById('topbar');
     if (!bar) return;
     var last = window.pageYOffset || 0, ticking = false;
@@ -125,23 +132,27 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
 <style>
   .topbar {
     position: sticky; inset-block-start: 0; z-index: 50;
-    background: var(--canvas); border-block-end: 1px solid transparent;
+    background: var(--canvas); border-block-end: 1px solid var(--line);
     transition: transform 0.2s ease-out, border-color var(--ease);
   }
   .topbar.is-hidden { transform: translateY(-100%); }
-  .topbar.is-pinned { border-block-end-color: var(--line); }
-  .bar { display: flex; align-items: center; gap: 24px; min-height: 64px; padding-inline: var(--pad-x); }
-  .brand { display: inline-flex; align-items: center; gap: 10px; flex: none; padding-block: 6px; color: var(--text); border-radius: 6px; }
+  .bar { align-items: center; min-height: 64px; }
+  /* The links start on the second line of the page and take the space they need, the tools get the rest. */
+  @media (min-width: 1024px) { .bar { grid-template-columns: 25% auto minmax(0, 1fr); } }
+  .brand { margin-inline-start: var(--cell-x); }
+  .brand { display: inline-flex; align-items: center; justify-self: start; gap: 10px; padding-block: 6px; color: var(--text); border-radius: 6px; }
   .brand :global(svg) { display: block; width: auto; }
   .brand-word { display: inline-flex; }
   .brand-word :global(svg) { height: 20px; }
-  .anchors { display: flex; gap: 4px; margin-inline-end: auto; }
+  /* The first link stands on the frame's first inner line, like the text below it. */
+  .anchors { display: flex; gap: 4px; padding-inline-start: calc(var(--cell-x) - 10px); }
   .anchors a {
     color: var(--muted); text-decoration: none; font-size: 0.9375rem; font-weight: 500; white-space: nowrap;
-    padding-block: 6px; padding-inline: 10px; border-radius: 4px; transition: color var(--ease), background-color var(--ease);
+    padding-block: 6px; padding-inline: 10px; border-radius: 8px; transition: color var(--ease), background-color var(--ease);
   }
+  .anchors a[aria-current] { color: var(--text); background: var(--raised); }
   .anchors a:hover { color: var(--text); background: var(--hover); transition-duration: 0s; }
-  .tools { display: flex; align-items: center; gap: 8px; margin-inline-start: auto; }
+  .tools { display: flex; align-items: center; justify-content: flex-end; gap: 8px; grid-column: 3; padding-inline-end: var(--cell-x); }
   .icon-btn {
     display: inline-grid; place-items: center; inline-size: 36px; block-size: 36px; flex: none;
     border: 1px solid var(--line-ctl); border-radius: 9px; background: var(--btn2); color: var(--muted); cursor: pointer; padding: 0;
@@ -154,9 +165,11 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
   .tools { min-width: 0; }
   .cta { min-width: 0; overflow: hidden; text-overflow: ellipsis;
     min-height: 36px; padding-block: 6px; padding-inline: 12px 14px; gap: 8px; font-size: 0.875rem; white-space: nowrap; }
-  .cta-short { display: none; }
 
-  .lang-menu { position: relative; }
+  .menu { position: relative; }
+  .nav-menu { display: none; }
+  .lang-pop.nav-pop { min-inline-size: 200px; }
+  .lang-pop.nav-pop ul { columns: 1; }
   .lang-btn {
     display: inline-flex; align-items: center; gap: 8px; block-size: 36px; padding-inline: 10px;
     border: 1px solid var(--line-ctl); border-radius: 9px; background: var(--btn2); color: var(--text);
@@ -187,13 +200,11 @@ const themeNames = { system: t(lang, 'theme.system'), light: t(lang, 'theme.ligh
   }
   .lang-pop a:hover { background: var(--hover); transition-duration: 0s; }
   .lang-pop a[aria-current] { color: var(--accent); font-weight: 600; }
-  .flag { inline-size: 21px; block-size: 14px; flex: none; border-radius: 2px; }
-  @media (max-width: 860px) { .anchors { display: none; } }
+  @media (min-width: 1024px) and (max-width: 1180px) { .anchors a { font-size: 0.875rem; padding-inline: 7px; } .anchors { padding-inline-start: calc(var(--cell-x) - 7px); } }
+  @media (max-width: 1023px) { .anchors { display: none; } .nav-menu { display: block; } .tools { grid-column: 2; } }
   @media (max-width: 559px) { .brand-word { display: none; } }
   @media (max-width: 559px) {
-    .bar { gap: 12px; }
-    .cta-long { display: none; }
-    .cta-short { display: inline; }
+    .bar { grid-template-columns: auto minmax(0, 1fr); }
     .cta > span { overflow: hidden; text-overflow: ellipsis; }
     .lang-long { display: none; }
     .lang-short { display: inline; }

@@ -5,3 +5,7 @@ export const ANALYTICS_OPT_IN = true;
 // Set to true once every language has the privacy.* keys. While false the privacy page is English only:
 // no /<lang>/privacy/ pages, and translated pages link to the English /privacy/.
 export const PRIVACY_TRANSLATED = false;
+
+// The same for the pages behind the start page (features, voice notes, languages, pricing, help).
+// While false, the other languages have their own start page and link to the English pages.
+export const SUBPAGES_TRANSLATED = false;

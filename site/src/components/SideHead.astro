@@ -1,0 +1,13 @@
+---
+// The first column of a section: what it is about. It stays in view while the rest scrolls.
+interface Props { title: string; body?: string; id: string; link?: { href: string; text: string; hreflang?: string } }
+const { title, body, id, link } = Astro.props;
+---
+<div class="cell head-cell">
+  <div class="stick">
+    <h2 id={id}>{title}</h2>
+    {body && <p class="sub">{body}</p>}
+    {link && <p class="more"><a href={link.href} hreflang={link.hreflang}>{link.text}</a></p>}
+    <slot />
+  </div>
+</div>
