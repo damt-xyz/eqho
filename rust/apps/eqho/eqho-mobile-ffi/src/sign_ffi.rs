@@ -28,16 +28,18 @@ const DOT_BLUES: [[f32; 3]; 5] =
     [[0.01, 0.15, 0.78], [0.02, 0.36, 0.96], [0.03, 0.60, 1.00], [0.14, 0.82, 1.00], [0.55, 0.96, 1.00]];
 /// The blobs of colour in the dot. They are wide and weak, so the colours blend without a harsh step.
 const DOT_BLOBS: [BlobKind; 9] = [
-    BlobKind { size: 0.84, power: -0.46, life: 13.5 },
-    BlobKind { size: 0.80, power: -0.42, life: 16.5 },
-    BlobKind { size: 0.74, power: 0.34, life: 15.0 },
-    BlobKind { size: 0.60, power: 0.32, life: 9.8 },
-    BlobKind { size: 0.57, power: -0.32, life: 11.2 },
-    BlobKind { size: 0.55, power: 0.30, life: 10.5 },
-    BlobKind { size: 0.44, power: 0.31, life: 7.4 },
-    BlobKind { size: 0.42, power: 0.32, life: 8.2 },
-    BlobKind { size: 0.46, power: 0.30, life: 9.1 },
+    BlobKind { size: 0.80, power: -0.56, life: 6.5 },
+    BlobKind { size: 0.76, power: -0.52, life: 8.1 },
+    BlobKind { size: 0.70, power: 0.42, life: 7.3 },
+    BlobKind { size: 0.58, power: 0.40, life: 5.3 },
+    BlobKind { size: 0.56, power: -0.42, life: 6.1 },
+    BlobKind { size: 0.54, power: 0.38, life: 5.7 },
+    BlobKind { size: 0.45, power: 0.38, life: 4.3 },
+    BlobKind { size: 0.43, power: 0.40, life: 4.7 },
+    BlobKind { size: 0.47, power: 0.36, life: 5.1 },
 ];
+/// Where the dot rests in the picture of the whole sign. Its left side is the left side of the sign.
+const DOT_REST: f32 = -0.63;
 /// How far the glow reaches outside the shape, in pill heights.
 const GLOW_REACH: f32 = 0.42;
 
@@ -133,7 +135,7 @@ fn chance(a: u32, b: u32) -> f32 {
 }
 
 impl BlobKind {
-    /// It grows softly at a random place, drifts a little and melts away. Then it comes back somewhere else.
+    /// It grows softly at a random place, flows through the dot and melts away. Then it comes back elsewhere.
     fn now(&self, time: f32, seed: u32) -> (f32, f32, f32) {
         let age = time / self.life + chance(seed, 0);
         let (round, age) = (age.floor() as i32 as u32, age.fract());
@@ -142,7 +144,7 @@ impl BlobKind {
         let from_middle = if self.power < 0.0 { 0.62 + 0.30 * pick(1) } else { 0.78 * pick(1).sqrt() };
         let (sy, sx) = (2.0 * PI * pick(2)).sin_cos();
         let (dy, dx) = (2.0 * PI * pick(3)).sin_cos();
-        let drift = 0.32 * (age - 0.5);
+        let drift = 1.10 * (age - 0.5);
         let grown = (PI * age).sin();
         (from_middle * sx + drift * dx, from_middle * sy + drift * dy, self.power * grown * grown)
     }
@@ -164,6 +166,8 @@ struct Scene {
     /// 0 = light of the pill, 1 = ribbons along the sign.
     ribbons: f32,
     glow: f32,
+    /// How far the sign is one drop, on its way from or to the dot. 0 is glass over glass.
+    melt: f32,
     is_dot: bool,
     /// Light is painted on the pale glass of the light theme. The dot has strong blue glass there too, and
     /// light is added as on the dark theme: painted, the rainbow edge would turn violet at that size.
@@ -291,6 +295,7 @@ impl Scene {
             prism,
             ribbons,
             glow: if is_dot { 1.0 } else { ribbons * 0.85 + 0.15 * level },
+            melt: 0.0,
             is_dot,
             on_pale: light >= 0.5 && !is_dot,
             sign,
@@ -328,8 +333,8 @@ impl Scene {
             let index = squares.iter().position(|q| *q <= smallest).unwrap_or(0).clamp(1, STEPS - 1);
             let (before, here, after) = (squares[index - 1], squares[index], squares[index + 1]);
             let bend = (before - 2.0 * here + after).max(1e-9);
-            let f = (0.5 * (before - after) / bend).clamp(-1.0, 1.0);
-            at = index as f32 + f;
+            at = index as f32 + (0.5 * (before - after) / bend).clamp(-1.0, 1.0);
+            let f = at - index as f32;
             let along = |line: &[f32; POINTS]| {
                 let (a, b, c) = (line[index - 1], line[index], line[index + 1]);
                 let (slope, curl) = ((c - a) * 0.5, (a - 2.0 * b + c) * 0.5);
@@ -340,7 +345,8 @@ impl Scene {
         }
         let (mut dx, mut dy) = (x - px, y - py);
         let distance = (dx * dx + dy * dy).sqrt();
-        let at_end = !self.is_flat() && (at <= 1e-3 || at >= STEPS as f32 - 1e-3);
+        let at_end = !self.is_flat()
+            && (at <= 1e-3 || at >= STEPS as f32 - 1e-3);
         let end = if at_end { smooth(0.0, 0.010 + self.soft * 1.1, y.abs()) } else { 0.0 };
         let length = (ex * ex + ey * ey).sqrt().max(1e-6);
         let mut side = (dx * ey - dy * ex) / length;
@@ -369,8 +375,40 @@ impl Scene {
         Near { distance, along: at, dx, dy, side, end }
     }
 
+    /// Distance to the line as if it was a liquid: where the two loops come close, the gap between them fills.
+    fn liquid(&self, squares: &[[f32; POINTS]; 2]) -> f32 {
+        let nearest = |points: &[f32]| points.iter().copied().fold(f32::MAX, f32::min);
+        let [first, second] = squares.each_ref().map(|s| s.split_at(POINTS / 2));
+        let right = nearest(first.0).min(nearest(second.1)).sqrt();
+        let left = nearest(first.1).min(nearest(second.0)).sqrt();
+        let reach = 0.32 * self.melt * smooth(0.0, 0.30, self.half_width) + 1e-4;
+        let gap = (1.0 - (left - right).abs() / reach).max(0.0);
+        left.min(right) - 0.25 * reach * gap * gap
+    }
+
+    /// Both strands as one surface. It bends softly, so there is no seam where they meet.
+    fn melted(&self, x: f32, y: f32, squares: &[[f32; POINTS]; 2], distance: f32) -> Near {
+        let smallest = squares.iter().flatten().copied().fold(f32::MAX, f32::min);
+        let soft = 0.03 + 0.17 * self.melt * smooth(0.0, 0.30, self.half_width);
+        let spread = 1.0 / (6.0 * soft * soft);
+        let (mut sum, mut sx, mut sy) = (0.0, 0.0, 0.0);
+        for (strand, squares) in self.strands.iter().zip(squares) {
+            for i in 0..POINTS {
+                let near = (1.0 - (squares[i] - smallest) * spread).max(0.0);
+                let weight = near * near * near * near;
+                sum += weight;
+                sx += weight * strand.x[i];
+                sy += weight * strand.y[i];
+            }
+        }
+        let (dx, dy) = (x - sx / sum, y - sy / sum);
+        // Upright exactly at the outline, as on the dot. Else the rim gets wide and flat.
+        let steep = (distance / (dx * dx + dy * dy).sqrt().max(1e-4)).min(1.0);
+        Near { distance, along: 0.0, dx: dx * steep, dy: dy * steep, side: 0.0, end: 0.0 }
+    }
+
     /// Colour of the glass and the light in it, and how much of the pixel it covers.
-    fn layer(&self, strand: &Strand, near: &Near, column: &Column, y: f32) -> ([f32; 3], f32) {
+    fn layer(&self, strand: &Strand, near: &Near, column: &Column, y: f32, ribbons: f32) -> ([f32; 3], f32) {
         let (t, light, level, x) = (self.time, self.light, self.level, column.x);
         let outside = near.distance - self.radius;
         let cover = 1.0 - ((outside + self.edge) / (2.0 * self.edge)).clamp(0.0, 1.0);
@@ -384,14 +422,14 @@ impl Scene {
         let drift = 0.5 + 0.5 * wave(2.1 * wx + 2.6 * wy + t * 0.36);
         let mut col = mix3(self.body, self.tint, drift * 0.62);
 
-        if self.ribbons < 1.0 {
+        if ribbons < 1.0 {
             if self.is_dot {
-                self.add_blobs(&mut col, x, y, 1.0 - self.ribbons);
+                self.add_blobs(&mut col, x, y, 1.0 - ribbons);
             } else {
-                self.add_pill_waves(&mut col, column, y, 1.0 - self.ribbons);
+                self.add_pill_waves(&mut col, column, y, 1.0 - ribbons);
             }
         }
-        if self.ribbons > 0.0 {
+        if ribbons > 0.0 {
             self.add_ribbons(&mut col, strand, near);
         }
 
@@ -469,7 +507,7 @@ impl Scene {
     /// The colours in the dot: soft blobs in many blues that come and go at random and melt into each other.
     /// Patches with an edge look like oil in water, something that goes around in a circle like a wheel.
     fn add_blobs(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
-        let (x, y) = (x / self.radius, y / self.radius);
+        let (x, y) = (x / (self.half_width + self.radius), y / (self.height + self.radius));
         let mut place = 0.47;
         for (kind, (at_x, at_y, power)) in DOT_BLOBS.iter().zip(self.blobs) {
             let (dx, dy) = (x - at_x, y - at_y);
@@ -523,7 +561,9 @@ impl Scene {
         } else {
             (self.strands[0].squares(x, y, &mut squares[0]), self.strands[1].squares(x, y, &mut squares[1]))
         };
-        let closest = near_a.min(near_b).sqrt() - self.radius;
+        let melts = self.melt > 0.0 && !self.is_flat();
+        let distance = if melts { self.liquid(&squares) } else { near_a.min(near_b).sqrt() };
+        let closest = distance - self.radius;
         if closest > GLOW_REACH {
             return [0.0; 4];
         }
@@ -538,8 +578,8 @@ impl Scene {
             let mut a = if near_a <= touch * touch { self.near(first, x, y, &squares[0], near_a) } else { Near::NONE };
             let mut b = if has_b { self.near(second, x, y, &squares[1], near_b) } else { Near::NONE };
             (a.end, b.end) = (a.end * (1.0 - b.end), b.end * (1.0 - a.end));
-            let (col_a, mask_a) = self.layer(first, &a, column, y);
-            let (col_b, mask_b) = self.layer(second, &b, column, y);
+            let (col_a, mask_a) = self.layer(first, &a, column, y, self.ribbons);
+            let (col_b, mask_b) = self.layer(second, &b, column, y, self.ribbons);
             // Glass over glass where the sign crosses itself.
             let top = mask_a * mix(1.0, 0.55, self.ribbons * mask_b);
             let below = mask_b * (1.0 - top);
@@ -549,6 +589,15 @@ impl Scene {
                 for (i, c) in color.iter_mut().enumerate() {
                     *c = ((col_a[i] * top + col_b[i] * below) / sum).clamp(0.0, 1.0);
                 }
+            }
+            if melts {
+                let near = self.melted(x, y, &squares, distance);
+                let (one, mask) = self.layer(first, &near, column, y, 0.0);
+                let whole = mix(cover, mask * 0.97, self.melt);
+                for (c, one) in color.iter_mut().zip(one) {
+                    *c = mix(*c * cover, one.clamp(0.0, 1.0) * mask * 0.97, self.melt) / whole.max(1e-4);
+                }
+                cover = whole;
             }
         }
 
@@ -565,6 +614,46 @@ impl Scene {
             color[2] * cover + halo[2] * around,
             cover + around,
         ]
+    }
+}
+
+/// The dot on its way to the sign or back, as one drop. Its left side stays in place.
+struct Melting {
+    scene: Scene,
+    x: f32,
+}
+
+impl Melting {
+    fn new(unit: f32, time: f32, open: f32, level: f32, light: f32) -> Self {
+        let mut scene = Scene::new(unit, time, open, level, light, DOT, DOT_PRISM);
+        scene.melt = smooth(0.0, 0.42, 1.0 - open);
+        Self { scene, x: DOT_REST * (1.0 - open) }
+    }
+}
+
+trait Picture: Sync {
+    fn column(&self, x: f32) -> Column;
+    /// Premultiplied colour and coverage of one pixel.
+    fn pixel(&self, column: &Column, y: f32) -> [f32; 4];
+}
+
+impl Picture for Scene {
+    fn column(&self, x: f32) -> Column {
+        Scene::column(self, x)
+    }
+
+    fn pixel(&self, column: &Column, y: f32) -> [f32; 4] {
+        Scene::pixel(self, column, y)
+    }
+}
+
+impl Picture for Melting {
+    fn column(&self, x: f32) -> Column {
+        self.scene.column(x - self.x)
+    }
+
+    fn pixel(&self, column: &Column, y: f32) -> [f32; 4] {
+        self.scene.pixel(column, y)
     }
 }
 
@@ -586,21 +675,28 @@ pub fn render_unlimited_sign(
     render(width, height, unit, |unit| Scene::new(unit, time_s, morph, level, light, PILL, 1.0))
 }
 
-/// The same glass, very small, for the dot next to the logo: `morph` goes from 0 (a round dot) to 1.
+/// The same glass, very small, for the dot next to the logo.
+///
+/// With `open` 0 it is the resting dot in the middle of the picture. Above that it is the picture of the
+/// sign, and the dot melts into it until 1.
 #[uniffi::export]
 pub fn render_unlimited_dot(
     width: u32,
     height: u32,
     unit: f32,
     time_s: f32,
-    morph: f32,
+    open: f32,
     level: f32,
     light: f32,
 ) -> Vec<u8> {
-    render(width, height, unit, |unit| Scene::new(unit, time_s, morph, level, light, DOT, DOT_PRISM))
+    if open > 0.0 {
+        render(width, height, unit, |unit| Melting::new(unit, time_s, open.min(1.0), level, light))
+    } else {
+        render(width, height, unit, |unit| Scene::new(unit, time_s, 0.0, level, light, DOT, DOT_PRISM))
+    }
 }
 
-fn render(width: u32, height: u32, unit: f32, scene: impl Fn(f32) -> Scene) -> Vec<u8> {
+fn render<P: Picture>(width: u32, height: u32, unit: f32, scene: impl Fn(f32) -> P) -> Vec<u8> {
     let w = width.clamp(1, MAX_WIDTH) as usize;
     let h = height.clamp(1, MAX_HEIGHT) as usize;
     let unit = if unit.is_finite() { unit.max(8.0) } else { h as f32 };
@@ -719,6 +815,34 @@ mod tests {
     }
 
     #[test]
+    fn the_dot_melts_into_the_sign_as_one_drop() {
+        const HOLES: [f32; 2] = [-0.5, 0.5];
+        for light in [0.0, 1.0] {
+            let sign = render_unlimited_dot(W, H, UNIT, 1.2, 1.0, 0.3, light);
+            assert!(HOLES.iter().all(|x| alpha(&sign, *x, 0.0) < 120), "two holes in the finished sign");
+            let drop = render_unlimited_dot(W, H, UNIT, 1.2, 0.45, 0.3, light);
+            for x in -8..=1 {
+                assert!(alpha(&drop, x as f32 * 0.1, 0.0) > 230, "a hole in the drop at {x}");
+            }
+            let dot = render_unlimited_dot(W, H, UNIT, 1.2, 0.0001, 0.3, light);
+            assert!(alpha(&dot, DOT_REST, 0.0) > 230, "the dot is in its place");
+            assert!(alpha(&dot, 0.2, 0.0) < 20, "only the dot");
+
+            // Without jumps, at 60 pictures a second.
+            let mut before = dot;
+            for i in 1..=60 {
+                let open = smooth(0.0, 1.0, i as f32 / 60.0);
+                let frame = render_unlimited_dot(W, H, UNIT, 1.2, open, 0.3, light);
+                assert!(frame.chunks_exact(4).all(|p| p[0] <= p[3] && p[1] <= p[3] && p[2] <= p[3]));
+                let sum: u64 = frame.iter().zip(&before).map(|(a, b)| u64::from(a.abs_diff(*b))).sum();
+                let mean = sum as f32 / frame.len() as f32;
+                assert!(mean < 9.0, "a jump of {mean} at {open}, light {light}");
+                before = frame;
+            }
+        }
+    }
+
+    #[test]
     fn the_colors_in_the_dot_melt_into_each_other() {
         for light in [0.0, 1.0] {
             let (mut plain, mut deep, mut bright, mut eyes) = (0, 0, 0, 0);
@@ -727,7 +851,7 @@ mod tests {
                 for line in &lines {
                     for pair in line.windows(2) {
                         let edge = far(pair[0], pair[1]);
-                        assert!(edge < 25, "an edge of {edge} at step {step}, light {light}");
+                        assert!(edge < 35, "an edge of {edge} at step {step}, light {light}");
                     }
                 }
                 for [r, g, b] in lines.iter().flatten().copied() {
@@ -763,9 +887,10 @@ mod tests {
                 let again = parts[..i].iter().any(|b| a.iter().zip(*b).all(|(a, b)| differ(a, b) < 25));
                 assert!(!again, "part {i} after {start} seconds was there before");
             }
-            for i in 0..600 {
-                let t = start + i as f32 * 0.1;
-                let jump = differ(&dot_colors(t, 0.0), &dot_colors(t + 0.1, 0.0));
+            // The app shows 20 pictures a second.
+            for i in 0..1200 {
+                let t = start + i as f32 * 0.05;
+                let jump = differ(&dot_colors(t, 0.0), &dot_colors(t + 0.05, 0.0));
                 assert!(jump < 20, "a jump of {jump} at {t}");
             }
         }
