@@ -8,17 +8,18 @@ use std::collections::BTreeMap;
 use eqho_core::modelpick::{HardwareSpecs, HardwareTier};
 use eqho_core::modelstore::{MODELS, is_parakeet_v3_language, model_info};
 use eqho_core::script::{resolve_script_for_language, script_options_for_language};
-use eqho_core::tinypacks::tiny_pack_for_language;
 use eqho_core::settings::{
     LANGUAGE_TIERS, Settings, has_one_small_model, language_own_name, supported_language_name,
 };
+use eqho_core::tinypacks::tiny_pack_for_language;
+use slint::{Model, ModelRc, VecModel};
 
 use crate::model_notice::{forget_card_model, own_speech_card};
 use crate::viewmodel::{
     effective_uses_gpu, model_size_label, ordered_languages_with_favorites,
 };
 use crate::{
-    DownloadedModelItem, HeaderStatusState, LanguageNoticeState, LanguageSheetRow, QualityCardItem,
+    DashboardWindow, DownloadedModelItem, HeaderStatusState, LanguageNoticeState, LanguageSheetRow, QualityCardItem,
     ScriptOptionItem,
 };
 
@@ -632,6 +633,48 @@ pub struct SpeechLanguageTabState {
     pub general_summary_quality: String,
 }
 
+/// The part of a download message after "Downloading 42%", which the card shows by itself.
+fn download_amount(detail: &str) -> &str {
+    match detail.split_once(" · ") {
+        Some((first, rest)) if first.starts_with("Downloading") => rest,
+        _ => detail,
+    }
+}
+
+/// Put `rows` on the screen. While the number of rows stays the same, only the changed ones are
+/// drawn again. A new list would build every row anew, which is far too much work for something
+/// that happens several times a second, like the progress of a download.
+pub fn update_rows<T: Clone + PartialEq + 'static>(
+    shown: &ModelRc<T>,
+    rows: Vec<T>,
+    replace: impl FnOnce(ModelRc<T>),
+) {
+    if shown.row_count() != rows.len() {
+        replace(ModelRc::new(VecModel::from(rows)));
+        return;
+    }
+    for (i, row) in rows.into_iter().enumerate() {
+        if shown.row_data(i).as_ref() != Some(&row) {
+            shown.set_row_data(i, row);
+        }
+    }
+}
+
+/// Show `cards`. Cards of the same models change in place, so they can grow smoothly and keep the
+/// pointer and the keyboard focus while a download runs.
+pub fn show_speech_quality_cards(dash: &DashboardWindow, cards: Vec<QualityCardItem>) {
+    let shown = dash.get_speech_quality_cards();
+    let same_models = shown
+        .iter()
+        .zip(&cards)
+        .all(|(a, b)| a.model_key == b.model_key && a.quality_id == b.quality_id);
+    if same_models {
+        update_rows(&shown, cards, |rows| dash.set_speech_quality_cards(rows));
+    } else {
+        dash.set_speech_quality_cards(ModelRc::new(VecModel::from(cards)));
+    }
+}
+
 fn format_free_storage_label(bytes: u64) -> String {
     let mb = bytes / BYTES_PER_MIB;
     model_size_label(mb)
@@ -692,24 +735,23 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
                 .free_storage_bytes
                 .is_some_and(|free| free < opt.size_mb * BYTES_PER_MIB);
 
-        let (kind, error_kind, bottom_text, progress, indeterminate) = if is_downloading {
+        let (kind, error_kind, bottom_text, progress) = if is_downloading {
             let pct = input.download_progress.clamp(0.0, 1.0);
-            ("downloading", "", size_label.clone(), pct, pct <= 0.005)
+            ("downloading", "", size_label.clone(), pct)
         } else if !is_chosen {
             if is_cached {
-                ("idle_downloaded", "", "Downloaded".to_owned(), 1.0, false)
+                ("idle_downloaded", "", "Downloaded".to_owned(), 1.0)
             } else if let Some(HardwareConstraint::Vram { need_gb, .. }) = constraint {
                 (
                     "unavailable",
                     "ram",
                     format!("Needs {need_gb} GB VRAM"),
                     0.0,
-                    false,
                 )
             } else if matches!(constraint, Some(HardwareConstraint::SlowOnCpu)) {
-                ("unavailable", "slow", size_label.clone(), 0.0, false)
+                ("unavailable", "slow", size_label.clone(), 0.0)
             } else {
-                ("idle", "", size_label.clone(), 0.0, false)
+                ("idle", "", size_label.clone(), 0.0)
             }
         } else if is_cached {
             let bottom = if is_loading {
@@ -724,70 +766,43 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
             } else {
                 "idle_downloaded"
             };
-            (card_kind, "", bottom, 1.0, false)
+            (card_kind, "", bottom, 1.0)
         } else if is_failed {
-            ("error", "stopped", size_label.clone(), 0.0, false)
+            ("error", "stopped", size_label.clone(), 0.0)
         } else if storage_short {
-            ("error", "storage", size_label.clone(), 0.0, false)
+            ("error", "storage", size_label.clone(), 0.0)
         } else if let Some(HardwareConstraint::Vram { need_gb, .. }) = constraint {
             (
                 "error",
                 "ram",
                 format!("Needs {need_gb} GB VRAM"),
                 0.0,
-                false,
             )
         } else if matches!(constraint, Some(HardwareConstraint::SlowOnCpu)) {
-            ("error", "slow", size_label.clone(), 0.0, false)
+            ("error", "slow", size_label.clone(), 0.0)
         } else {
-            ("chosen_needs_download", "", size_label.clone(), 0.0, false)
+            ("chosen_needs_download", "", size_label.clone(), 0.0)
+        };
+
+        // The bottom line of the card. Only the chosen card and a running download open it.
+        let (foot_kind, foot_text, foot_open) = match (kind, error_kind) {
+            ("downloading", _) => (
+                "progress",
+                format!("Downloading {}%", (progress * 100.0).round() as i32),
+                true,
+            ),
+            ("chosen_needs_download", _) => ("download", "Download".to_owned(), true),
+            ("error", "stopped") => ("download", "Try again".to_owned(), true),
+            ("error", "storage") => ("off", "Not enough space".to_owned(), true),
+            ("error", _) => ("download", "Download anyway".to_owned(), true),
+            ("idle", _) => ("other", "Download".to_owned(), false),
+            ("unavailable", _) => ("choose", "Download".to_owned(), false),
+            _ => ("done", "Downloaded".to_owned(), false),
         };
 
         if is_chosen {
             let card_name = opt.title();
             let candidate_notice = match kind {
-                "downloading" => {
-                    let body1 = if input.download_detail.trim().is_empty() {
-                        format!(
-                            "{} of {size_label}",
-                            model_size_label(((opt.size_mb as f32) * progress).round() as u64)
-                        )
-                    } else {
-                        input.download_detail.to_owned()
-                    };
-                    Some((
-                        "downloading",
-                        LanguageNoticeState {
-                            card_index: 0,
-                            visible: true,
-                            kind: "downloading".into(),
-                            card_name: card_name.into(),
-                            title_prefix: "Downloading ".into(),
-                            title_suffix: "".into(),
-                            body1: body1.into(),
-                            body2: "Keeps going while you use other tabs.".into(),
-                            action_label: "Cancel".into(),
-                            action_kind: "cancel".into(),
-                            progress,
-                        },
-                    ))
-                }
-                "chosen_needs_download" => Some((
-                    "need_download",
-                    LanguageNoticeState {
-                        card_index: 0,
-                        visible: true,
-                        kind: "need_download".into(),
-                        card_name: card_name.into(),
-                        title_prefix: "".into(),
-                        title_suffix: " needs a download".into(),
-                        body1: "Download it once and it works offline.".into(),
-                        body2: "".into(),
-                        action_label: "".into(),
-                        action_kind: "".into(),
-                        progress: 0.0,
-                    },
-                )),
                 "error" => match error_kind {
                     "storage" => {
                         let free_label =
@@ -833,8 +848,8 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
                                 body1: format!("It needs a graphics card with {need_gb} GB of VRAM.")
                                     .into(),
                                 body2: have_line.into(),
-                                action_label: "Download anyway".into(),
-                                action_kind: "download".into(),
+                                action_label: "".into(),
+                                action_kind: "".into(),
                                 progress: 0.0,
                             },
                         ))
@@ -855,8 +870,8 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
                                 title_suffix: " may feel slow on this PC".into(),
                                 body1: "This model is built for faster hardware.".into(),
                                 body2: body2.into(),
-                                action_label: "Download anyway".into(),
-                                action_kind: "download".into(),
+                                action_label: "".into(),
+                                action_kind: "".into(),
                                 progress: 0.0,
                             },
                         ))
@@ -872,8 +887,8 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
                             title_suffix: " download stopped".into(),
                             body1: "Check your internet connection.".into(),
                             body2: "".into(),
-                            action_label: "Try again".into(),
-                            action_kind: "download".into(),
+                            action_label: "".into(),
+                            action_kind: "".into(),
                             progress: 0.0,
                         },
                     )),
@@ -935,9 +950,21 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
             chosen: is_chosen,
             bottom_text: bottom_text.into(),
             progress,
-            indeterminate,
+            detail: if is_downloading {
+                download_amount(input.download_detail).into()
+            } else {
+                "".into()
+            },
             info: opt.size_info(use_gpu).into(),
+            foot_kind: foot_kind.into(),
+            foot_text: foot_text.into(),
+            foot_open,
+            row_open: false,
         });
+    }
+    let row_open = cards.iter().any(|c| c.foot_open);
+    for card in &mut cards {
+        card.row_open = row_open;
     }
 
     let downloaded = build_downloaded_speech_items(
@@ -1522,6 +1549,17 @@ mod tests {
     use eqho_core::modelpick::HardwareClass;
 
     #[test]
+    fn rows_change_in_place_until_their_number_changes() {
+        let shown = ModelRc::new(VecModel::from(vec![1, 2, 3]));
+        update_rows(&shown, vec![1, 5, 3], |_| panic!("the same number of rows needs no new list"));
+        assert_eq!(shown.iter().collect::<Vec<_>>(), [1, 5, 3]);
+        let mut new = None;
+        update_rows(&shown, vec![1], |rows| new = Some(rows));
+        assert_eq!(new.unwrap().iter().collect::<Vec<_>>(), [1]);
+        assert_eq!(shown.row_count(), 3);
+    }
+
+    #[test]
     fn every_language_uses_two_cards_max_and_verified_models() {
         assert!(all_curated_languages_have_options());
 
@@ -1689,11 +1727,10 @@ mod tests {
         });
         assert_eq!(need.cards.len(), 2);
         assert_eq!(need.cards[1].kind.as_str(), "chosen_needs_download");
-        assert!(need.notice.visible);
-        assert_eq!(need.notice.kind.as_str(), "need_download");
-        assert_eq!(need.notice.card_index, 1);
-        // The Download button is on the card the notice points at, not in the notice as well.
-        assert_eq!(need.notice.action_label.as_str(), "");
+        // The card asks for the download itself, so there is no message below it.
+        assert!(!need.notice.visible);
+        assert_eq!(feet(&need), [("done", "Downloaded", false), ("download", "Download", true)]);
+        assert!(need.cards.iter().all(|c| c.row_open));
 
         let dl = resolve_speech_language_tab(&SpeechLanguageTabInput {
             language_code: "en",
@@ -1704,7 +1741,7 @@ mod tests {
             downloading_key: Some("parakeet-tdt-v2"),
             loading_key: None,
             download_progress: 0.42,
-            download_detail: "265 MB of 631 MB",
+            download_detail: "Downloading 42% · 265 MB / 631 MB · 14.2 MB/s",
             error_key: None,
             ready_key: None,
             free_storage_bytes: Some(20 * 1024 * BYTES_PER_MIB),
@@ -1716,8 +1753,9 @@ mod tests {
         });
         assert_eq!(dl.cards[1].kind.as_str(), "downloading");
         assert!((dl.cards[1].progress - 0.42).abs() < 0.001);
-        assert_eq!(dl.notice.kind.as_str(), "downloading");
-        assert_eq!(dl.notice.action_label.as_str(), "Cancel");
+        assert!(!dl.notice.visible);
+        assert_eq!(feet(&dl), [("done", "Downloaded", false), ("progress", "Downloading 42%", true)]);
+        assert_eq!(dl.cards[1].detail.as_str(), "265 MB / 631 MB · 14.2 MB/s");
 
         let low_disk = resolve_speech_language_tab(&SpeechLanguageTabInput {
             language_code: "de",
@@ -1741,6 +1779,81 @@ mod tests {
         assert_eq!(low_disk.cards[1].kind.as_str(), "error");
         assert_eq!(low_disk.cards[1].error_kind.as_str(), "storage");
         assert_eq!(low_disk.notice.kind.as_str(), "storage");
+        assert_eq!(low_disk.notice.card_index, 1);
+        assert_eq!(feet(&low_disk)[1], ("off", "Not enough space", true));
+    }
+
+    fn feet(state: &SpeechLanguageTabState) -> Vec<(&str, &str, bool)> {
+        state
+            .cards
+            .iter()
+            .map(|c| (c.foot_kind.as_str(), c.foot_text.as_str(), c.foot_open))
+            .collect()
+    }
+
+    /// A card grows only when it, or the card beside it, has something to download.
+    #[test]
+    fn cards_open_only_for_a_download() {
+        let state = |quality: &str, cached: &[&str], downloading: Option<&str>, specs| {
+            resolve_speech_language_tab(&SpeechLanguageTabInput {
+                language_code: "en",
+                language_scripts: &BTreeMap::new(),
+                stored_quality: quality,
+                active_model_key: "parakeet-110m-en",
+                cached_keys: cached,
+                downloading_key: downloading,
+                loading_key: None,
+                download_progress: 0.0,
+                download_detail: "",
+                error_key: None,
+                ready_key: None,
+                free_storage_bytes: Some(20 * 1024 * BYTES_PER_MIB),
+                specs,
+                engine_backend: "auto",
+                owned_cards: &[],
+                recent_languages: &[],
+                dismissed_notice_key: None,
+            })
+        };
+        let gpu = HardwareSpecs::from_class(HardwareClass::Gpu);
+
+        // The chosen model is there. The other one is not, but nobody asked for it.
+        let ready = state("light", &["parakeet-110m-en"], None, gpu);
+        assert_eq!(feet(&ready), [("done", "Downloaded", false), ("other", "Download", false)]);
+        assert!(ready.cards.iter().all(|c| !c.row_open));
+
+        // Neither is there: both cards can be downloaded, the chosen one stands out.
+        let none = state("light", &[], None, gpu);
+        assert_eq!(feet(&none), [("download", "Download", true), ("other", "Download", false)]);
+        assert!(none.cards.iter().all(|c| c.row_open));
+
+        // A download keeps running, and can be stopped, after going back to the other card.
+        let big = quality_options_for_language_and_hardware("en", true)[1].model_key;
+        let other = state("light", &["parakeet-110m-en"], Some(big), gpu);
+        assert_eq!(feet(&other), [("done", "Downloaded", false), ("progress", "Downloading 0%", true)]);
+        assert!(other.cards.iter().all(|c| c.row_open));
+
+        // Too slow for this computer: the warning stays, and the button is on the card.
+        let old_pc = HardwareSpecs {
+            cpu_threads: 2,
+            cpu_fast_simd: false,
+            ..HardwareSpecs::from_class(HardwareClass::Cpu)
+        };
+        let slow = state(
+            "high",
+            &["parakeet-110m-en"],
+            None,
+            old_pc,
+        );
+        assert_eq!(feet(&slow)[1], ("download", "Download anyway", true));
+        assert_eq!(slow.notice.kind.as_str(), "slow");
+        assert!(slow.notice.visible);
+        assert_eq!(slow.notice.action_label.as_str(), "");
+
+        // The same model beside a chosen card: its button chooses it first, which shows the warning.
+        let beside = state("light", &[], None, old_pc);
+        assert_eq!(feet(&beside), [("download", "Download", true), ("choose", "Download", false)]);
+        assert!(!beside.notice.visible);
     }
 
     #[test]

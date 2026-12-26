@@ -695,7 +695,7 @@ export component ThemedTextEdit inherits Rectangle {
 // zero bitmap downscaling or pixelation at any zoom 100% to 200%).
 export component EqhoWordmark inherits Rectangle {
     // One color for all letters. Same as `logo.rs`.
-    property <color> ink: Theme.dark ? #029cff : #0062b1;
+    property <color> ink: Theme.logo;
 
     width: 62px * Theme.scale;
     height: 26.5px * Theme.scale;
@@ -743,12 +743,17 @@ component HeaderStatusDot inherits Rectangle {
         ? ((root.status.title != "" ? root.status.title : "Ready") + " · " + root.status.detail)
         : (root.status.title != "" ? root.status.title : "Ready");
 
-    property <float> pulse: root.is-listening
-        ? Math.mod(animation-tick() / 1ms, 1300) / 1300
-        : 0.0;
-    property <float> spin-deg: root.is-working
-        ? Math.mod(animation-tick() / 1ms, 1100) / 1100 * 360.0
-        : 0.0;
+    // 20 steps a second. animation-tick() would redraw on every display frame, which is a lot of
+    // work for a small dot, and it runs exactly when the computer is busy with something else.
+    property <int> step: 0;
+    Timer {
+        interval: 50ms;
+        running: root.is-listening || root.is-working;
+        // 26 steps for the pulse and 22 for a full turn: both fit into 286.
+        triggered => { root.step = Math.mod(root.step + 1, 286); }
+    }
+    property <float> pulse: root.is-listening ? Math.mod(root.step, 26) / 26 : 0.0;
+    property <float> spin-deg: root.is-working ? Math.mod(root.step, 22) / 22 * 360.0 : 0.0;
 
     property <angle> arc-start: -60deg + root.spin-deg * 1deg;
     property <angle> arc-end: root.arc-start + 300deg;
@@ -1037,12 +1042,9 @@ export component TopBar inherits Rectangle {
 
                 height: self.pill-h + self.pad-outer * 2;
                 border-radius: self.height / 2;
-                background: Theme.surface;
+                background: Theme.nav-bg;
                 border-width: 1px;
-                border-color: Theme.dark ? Theme.border : Theme.border-subtle;
-                drop-shadow-blur: 14px;
-                drop-shadow-offset-y: 3px;
-                drop-shadow-color: Theme.dark ? #00000050 : #00000014;
+                border-color: Theme.nav-border;
 
                 HorizontalLayout {
                     padding: nav-bar.pad-outer;
@@ -1058,7 +1060,7 @@ export component TopBar inherits Rectangle {
                         width: pill-row.preferred-width;
                         height: nav-bar.pill-h;
                         border-radius: self.height / 2;
-                        background: pill.is-active ? Theme.accent
+                        background: pill.is-active ? Theme.nav-selected
                             : nav-touch.pressed ? Theme.button-outline-pressed
                             : nav-touch.has-hover ? Theme.surface-hover
                             : transparent;
@@ -1087,7 +1089,7 @@ export component TopBar inherits Rectangle {
                                         : nav-item.id == "transcribe" ? Icons.waveform
                                         : Icons.history;
                                     size: nav-bar.compact ? 12px : 14px;
-                                    icon-color: Theme.on-accent;
+                                    icon-color: Theme.text;
                                 }
                             }
 
@@ -1095,7 +1097,7 @@ export component TopBar inherits Rectangle {
                                 text: nav-item.label;
                                 font-size: nav-bar.compact ? 11px * Math.min(1.3, Theme.scale) : Theme.font-size-base;
                                 font-weight: pill.is-active ? 600 : 500;
-                                color: pill.is-active ? Theme.on-accent : (nav-touch.has-hover ? Theme.text : Theme.text-muted);
+                                color: pill.is-active || nav-touch.has-hover ? Theme.text : Theme.text-muted;
                                 horizontal-alignment: center;
                                 vertical-alignment: center;
                                 accessible-role: none;
@@ -1285,7 +1287,7 @@ export component FlagDropdown inherits Rectangle {
     background: !root.enabled ? Theme.surface-tertiary
         : touch.pressed ? Theme.button-outline-pressed
         : touch.has-hover ? Theme.surface-hover
-        : Theme.dark ? #25252C : Theme.surface;
+        : Theme.dark ? #262626 : Theme.surface;
     opacity: root.enabled ? 1.0 : 0.45;
 
     accessible-role: combobox;
@@ -1562,7 +1564,7 @@ export component FlagDropdown inherits Rectangle {
                                             text: item.label;
                                             font-size: Theme.font-size-label;
                                             font-weight: i == root.current-index ? 700 : 400;
-                                            color: i == root.current-index ? Theme.accent-text : Theme.text;
+                                            color: Theme.text;
                                             vertical-alignment: center;
                                             overflow: elide;
                                             horizontal-stretch: 1;
@@ -1644,9 +1646,14 @@ component QualityDownloadGlyph inherits Rectangle {
     in property <bool> is-downloading: false;
     in property <bool> accented: false;
 
-    property <float> dl-t: root.is-downloading
-        ? Math.mod(Math.mod(animation-tick() / 1ms, 1200) / 1200.0 + 0.45, 1.0)
-        : 0.45;
+    // 20 steps a second, not one for every display frame.
+    property <int> step: 0;
+    Timer {
+        interval: 50ms;
+        running: root.is-downloading;
+        triggered => { root.step = Math.mod(root.step + 1, 24); }
+    }
+    property <float> dl-t: root.is-downloading ? Math.mod(root.step / 24 + 0.45, 1.0) : 0.45;
     property <length> arrow-dy: (-4.5 + root.dl-t * 8.5) * 1px;
     property <float> arrow-alpha: root.dl-t < 0.18
         ? (root.dl-t / 0.18)
@@ -1706,7 +1713,7 @@ component QualityDownloadGlyph inherits Rectangle {
     if !root.is-downloading : PhIcon {
         glyph: Icons.download;
         size: 13px;
-        icon-color: root.accented ? Theme.accent-text : (Theme.dark ? #7E7E8C : #8E95A2);
+        icon-color: root.accented ? Theme.accent-text : (Theme.dark ? #7F7F7F : #8E95A2);
     }
 }
 
@@ -1752,7 +1759,7 @@ export component QualityDropdown inherits Rectangle {
     background: !root.enabled ? Theme.surface-tertiary
         : touch.pressed ? Theme.button-outline-pressed
         : touch.has-hover ? Theme.surface-hover
-        : Theme.dark ? #25252C : Theme.surface;
+        : Theme.dark ? #262626 : Theme.surface;
     opacity: root.enabled ? 1.0 : 0.45;
 
     accessible-role: combobox;
@@ -1991,7 +1998,7 @@ export component QualityDropdown inherits Rectangle {
                         border-radius: 6px;
                         background: row.has-hover || i == root.hl
                             ? Theme.surface-hover
-                            : (i == root.current-index ? Theme.accent-muted : transparent);
+                            : (i == root.current-index ? Theme.surface-tertiary : transparent);
 
                         HorizontalLayout {
                             padding-left: 10px;
@@ -2008,7 +2015,7 @@ export component QualityDropdown inherits Rectangle {
                                     text: item.label;
                                     font-size: Theme.font-size-label;
                                     font-weight: i == root.current-index ? 600 : 400;
-                                    color: i == root.current-index ? Theme.accent-text : Theme.text;
+                                    color: Theme.text;
                                     vertical-alignment: center;
                                     horizontal-stretch: 0;
                                     accessible-role: none;

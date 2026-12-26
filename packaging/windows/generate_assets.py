@@ -30,7 +30,7 @@ SCALES: tuple[int, ...] = (100, 125, 150, 200, 400)
 TARGET_SIZES: tuple[int, ...] = (16, 20, 24, 32, 40, 48, 64, 256)
 MIN_PREFERRED_SIZE = 256
 # Logo color on light backgrounds, see docs/ai/BRAND_STYLE_GUIDE.md. The source icon has the dark mode color.
-LIGHT_COLOR = (0x00, 0x62, 0xB1)
+LIGHT_COLOR = (0x00, 0x78, 0xD4)
 
 
 def ceil_scale(base: int, scale_pct: int) -> int:

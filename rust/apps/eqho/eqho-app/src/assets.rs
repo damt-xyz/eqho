@@ -169,8 +169,8 @@ mod tests {
             }
             seen
         };
-        assert_eq!(colors(false), [[0x02, 0x9C, 0xFF]]);
-        assert_eq!(colors(true), [[0x00, 0x62, 0xB1]]);
+        assert_eq!(colors(false), [[0x3D, 0xB2, 0xFF]]);
+        assert_eq!(colors(true), [[0x00, 0x78, 0xD4]]);
 
         let (_, _, light_idle) = build_tray_icon_rgba(true, false).unwrap();
         let (_, _, light_active) = build_tray_icon_rgba(true, true).unwrap();

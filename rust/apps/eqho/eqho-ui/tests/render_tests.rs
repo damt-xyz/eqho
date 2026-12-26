@@ -13,8 +13,10 @@ use eqho_ui::{
     SpeechLanguageTabInput, Theme, Tour, apply_settings_to_window, blur_snapshot, blur_snapshot_strong,
     build_history_rows, build_language_sheet_rows, build_model_cards,
     build_onboarding_model_options_for_specs, build_transcribe_rows,
-    format_active_driver_display, onboarding_pill_frames, resolve_header_status,
-    resolve_speech_language_tab, split_model_cards, sync_export_targets_with_icons,
+    format_active_driver_display, onboarding_pill_frames,
+    quality_options_for_language_and_hardware, resolve_header_status,
+    resolve_speech_language_tab, show_speech_quality_cards, split_model_cards,
+    sync_export_targets_with_icons,
     ui_window_size_for_scale, ui_zoom_factor, wordmark_image,
 };
 use slint::platform::software_renderer::{
@@ -192,6 +194,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
         TranscriptEntry {
             ts: 1_763_816_400.0,
@@ -206,6 +209,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             deleted_at: None,
             audio_path: Some("rec_demo.wav".into()),
             source_file: Some("voice_note.m4a".into()),
+            voice_note: None,
         },
         TranscriptEntry {
             ts: 1_763_816_100.0,
@@ -218,6 +222,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
     ];
     win.set_history_rows(ModelRc::new(VecModel::from(build_history_rows(
@@ -282,7 +287,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     win.set_tour_active(false);
     win.set_tour_backdrop(slint::Image::default());
 
-    // 2. Language tab (ready dark & light, downloading ring + gradient notice, narrow)
+    // 2. Language tab (ready dark & light, downloading, narrow)
     win.set_active_tab("models".into());
     win.set_logo_image(dark_logo.clone());
     let models_dark = render_dashboard_rgba(&window_adapter, &win, 940, 560, true);
@@ -294,7 +299,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     assert_non_uniform_and_valid_png(&models_light, 940, 560);
     maybe_save_png(dump_dir.as_ref(), "03b_language_ready_light_940x560", &models_light, 940, 560);
 
-    // Downloading state (German High quality downloading 42% with DownloadRing + 5px gradient NoticeBox)
+    // Downloading state (German High quality at 42%, progress and Cancel on its card)
     let speech_dl = resolve_speech_language_tab(&SpeechLanguageTabInput {
         language_code: "de",
         language_scripts: &no_scripts,
@@ -568,6 +573,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         deleted_at: Some(1_763_816_100.0),
         audio_path: None,
         source_file: None,
+        voice_note: None,
     }];
     win.set_history_rows(ModelRc::new(VecModel::from(
         eqho_ui::build_history_rows_with_trash_meta(&trash_entries, 30, 1_763_816_100.0 + 3.0 * 86_400.0),
@@ -875,6 +881,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             deleted_at: None,
             audio_path: Some("rec_meeting.wav".into()),
             source_file: Some("team_meeting.m4a".into()),
+            voice_note: None,
         },
         TranscriptEntry {
             ts: 1_765_778_200.0,
@@ -887,6 +894,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             deleted_at: None,
             audio_path: Some("rec_interview.wav".into()),
             source_file: Some("client_interview.mp3".into()),
+            voice_note: None,
         },
         TranscriptEntry {
             ts: 1_765_775_900.0,
@@ -901,6 +909,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             deleted_at: None,
             audio_path: None,
             source_file: None,
+            voice_note: None,
         },
     ];
     win.set_transcribe_language_options(ModelRc::new(VecModel::from(vec![
@@ -1264,4 +1273,134 @@ fn scrolled_cards_keep_their_distance_from_the_dashboard() {
             assert!(row(&still, y) == row(&scrolled, y), "{width}: row {y} of {start}..{end} is covered");
         }
     }
+}
+
+/// The model cards of the Language page in every state that has a button at the bottom.
+#[test]
+fn model_cards_grow_together_for_a_download() {
+    let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    let settings = Settings {
+        onboarding_done: true,
+        ..Settings::default()
+    };
+    apply_settings_to_window(&win, &settings, HardwareClass::Gpu, true);
+    win.set_active_tab("models".into());
+    win.set_tour_active(false);
+    win.show().unwrap();
+
+    let small = "parakeet-110m-en";
+    let big = quality_options_for_language_and_hardware("en", true)[1].model_key;
+    // Name, chosen quality, models that are there, running download, failed download, free GB.
+    type Case<'a> = (&'a str, &'a str, &'a [&'a str], Option<&'a str>, Option<&'a str>, u64);
+    let cases: [Case; 8] = [
+        ("closed", "light", &[small], None, None, 50),
+        ("needed", "high", &[small], None, None, 50),
+        ("neither", "light", &[], None, None, 50),
+        ("running", "high", &[small], Some(big), None, 50),
+        ("running_behind", "light", &[small], Some(big), None, 50),
+        ("stopped", "high", &[small], None, Some(big), 50),
+        ("no_space", "high", &[small], None, None, 0),
+        // German on an old computer.
+        ("too_slow", "high", &["small-q5"], None, None, 50),
+    ];
+    let mut closed = Vec::new();
+    for (name, quality, cached, downloading, failed, free_gb) in cases {
+        let weak = name == "too_slow";
+        let state = resolve_speech_language_tab(&SpeechLanguageTabInput {
+            language_code: if weak { "de" } else { "en" },
+            language_scripts: &BTreeMap::new(),
+            stored_quality: quality,
+            active_model_key: if weak { "small-q5" } else { small },
+            cached_keys: cached,
+            downloading_key: downloading,
+            loading_key: None,
+            download_progress: if downloading.is_some() { 0.42 } else { 0.0 },
+            download_detail: "Downloading 42% · 614 MB / 1.5 GB · 14.2 MB/s",
+            error_key: failed,
+            ready_key: None,
+            free_storage_bytes: Some(free_gb << 30),
+            specs: if weak {
+                HardwareSpecs {
+                    cpu_threads: 2,
+                    cpu_fast_simd: false,
+                    ..HardwareSpecs::from_class(HardwareClass::Cpu)
+                }
+            } else {
+                HardwareSpecs::from_class(HardwareClass::Gpu)
+            },
+            engine_backend: "auto",
+            owned_cards: &[],
+            recent_languages: &[],
+            dismissed_notice_key: None,
+        });
+        if weak {
+            assert_eq!(state.cards[1].foot_text.as_str(), "Download anyway");
+            assert!(state.notice.visible && state.notice.action_label.is_empty());
+        }
+        win.set_lang_own_name(state.own_name.into());
+        win.set_speech_quality_cards(ModelRc::new(VecModel::from(state.cards)));
+        win.set_speech_notice(state.notice);
+        for (w, h) in [(1180, 480), (700, 480)] {
+            for dark in [false, true] {
+                let px = render_dashboard_rgba(&window_adapter, &win, w, h, dark);
+                assert_non_uniform_and_valid_png(&px, w, h);
+                let theme = if dark { "dark" } else { "light" };
+                maybe_save_png(dump_dir.as_ref(), &format!("cards_{name}_{theme}_{w}"), &px, w, h);
+                if name == "closed" {
+                    closed.push(px);
+                } else {
+                    let i = usize::from(w == 700) * 2 + usize::from(dark);
+                    assert_ne!(closed[i], px, "{name} must look different from closed cards");
+                }
+            }
+        }
+    }
+}
+
+/// While a download runs the cards stay the same elements, so nothing jumps under the pointer.
+#[test]
+fn a_running_download_changes_the_cards_in_place() {
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter,
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    let cards = |code: &str, active: &str, progress: f32| {
+        resolve_speech_language_tab(&SpeechLanguageTabInput {
+            language_code: code,
+            language_scripts: &BTreeMap::new(),
+            stored_quality: "high",
+            active_model_key: active,
+            cached_keys: &[active],
+            downloading_key: Some(quality_options_for_language_and_hardware("en", true)[1].model_key),
+            loading_key: None,
+            download_progress: progress,
+            download_detail: "",
+            error_key: None,
+            ready_key: None,
+            free_storage_bytes: None,
+            specs: HardwareSpecs::from_class(HardwareClass::Gpu),
+            engine_backend: "auto",
+            owned_cards: &[],
+            recent_languages: &[],
+            dismissed_notice_key: None,
+        })
+        .cards
+    };
+    show_speech_quality_cards(&win, cards("en", "parakeet-110m-en", 0.1));
+    let first = win.get_speech_quality_cards();
+    show_speech_quality_cards(&win, cards("en", "parakeet-110m-en", 0.6));
+    assert!(first == win.get_speech_quality_cards(), "the same list is kept");
+    assert_eq!(first.row_data(1).unwrap().foot_text.as_str(), "Downloading 60%");
+
+    // Another language has other models, so it gets a new list.
+    show_speech_quality_cards(&win, cards("de", "small-q5", 0.6));
+    assert!(first != win.get_speech_quality_cards());
 }

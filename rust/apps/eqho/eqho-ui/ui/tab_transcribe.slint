@@ -73,9 +73,64 @@ component SmallIconAction inherits Rectangle {
     }
 }
 
+// The main button of the Audio tab: grey. Under the mouse white on dark, and a darker grey on the
+// white card of the light theme.
+export component SelectAudioButton inherits Rectangle {
+    in property <bool> busy;
+    in property <bool> lit: !root.busy && (touch.has-hover || touch.pressed);
+    callback clicked();
+
+    property <color> ink: root.busy ? Theme.text-muted : root.lit && Theme.dark ? #1A1C1F : Theme.text;
+
+    min-width: lay.preferred-width;
+    height: 40px * Theme.scale;
+    border-radius: 10px * Theme.scale;
+    border-width: 1px;
+    border-color: !root.lit ? Theme.nav-border : Theme.dark ? #FFFFFF : Theme.selected-outline;
+    background: root.lit
+        ? (Theme.dark ? #FFFFFF : touch.pressed ? #CBD0D9 : Theme.choice-selected)
+        : Theme.dark && !root.busy ? Theme.nav-selected : Theme.nav-bg;
+
+    accessible-role: button;
+    accessible-enabled: !root.busy;
+    accessible-label: root.busy ? "Transcribing audio" : "Select audio file";
+    accessible-action-default => { if (!root.busy) { root.clicked(); } }
+
+    lay := HorizontalLayout {
+        padding-left: 16px * Theme.scale;
+        padding-right: 16px * Theme.scale;
+        spacing: 7px * Theme.scale;
+        alignment: center;
+
+        VerticalLayout {
+            alignment: center;
+            PhIcon {
+                glyph: Icons.file-audio;
+                size: 16px;
+                icon-color: root.ink;
+            }
+        }
+
+        Text {
+            text: root.busy ? "Transcribing…" : "Select audio";
+            font-size: Theme.font-size-base;
+            font-weight: 600;
+            color: root.ink;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: !root.busy;
+        mouse-cursor: root.busy ? default : pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 /// Covers the window while audio files are held over it.
 export component FileDropOverlay inherits Rectangle {
-    background: Theme.dark ? #0B0B0DF7 : #F4F5F7F7;
+    background: Theme.dark ? #0B0B0BF7 : #F4F5F7F7;
 
     Rectangle {
         x: 14px * Theme.scale;
@@ -84,7 +139,7 @@ export component FileDropOverlay inherits Rectangle {
         height: parent.height - 28px * Theme.scale;
         border-radius: 14px * Theme.scale;
         border-width: 1.5px;
-        border-color: Theme.dark ? #85858F : #74747E;
+        border-color: Theme.dark ? #888888 : #74747E;
 
         VerticalLayout {
             alignment: center;
@@ -240,60 +295,9 @@ export component TranscribeTab inherits Rectangle {
                             horizontal-stretch: 0;
                             alignment: center;
 
-                            cta-btn := Rectangle {
-                                min-width: cta-lay.preferred-width;
-                                height: 40px * Theme.scale;
-                                border-radius: 10px * Theme.scale;
-                                background: root.transcribing-file
-                                    ? Theme.accent-muted
-                                    : cta-touch.pressed ? Theme.accent.darker(0.10)
-                                    : cta-touch.has-hover ? Theme.accent.brighter(0.08)
-                                    : Theme.accent;
-                                border-width: root.transcribing-file ? 1px : 0px;
-                                border-color: Theme.accent;
-
-                                accessible-role: button;
-                                accessible-enabled: !root.transcribing-file;
-                                accessible-label: root.transcribing-file ? "Transcribing audio" : "Select audio file";
-                                accessible-action-default => {
-                                    if (!root.transcribing-file) {
-                                        root.transcribe-audio-file();
-                                    }
-                                }
-
-                                cta-lay := HorizontalLayout {
-                                    padding-left: 16px * Theme.scale;
-                                    padding-right: 16px * Theme.scale;
-                                    spacing: 7px * Theme.scale;
-                                    alignment: center;
-
-                                    VerticalLayout {
-                                        alignment: center;
-                                        PhIcon {
-                                            glyph: Icons.file-audio;
-                                            size: 16px;
-                                            icon-color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
-                                        }
-                                    }
-
-                                    Text {
-                                        text: root.transcribing-file ? "Transcribing…" : "Select audio";
-                                        font-size: Theme.font-size-base;
-                                        font-weight: 600;
-                                        color: root.transcribing-file ? Theme.accent-text : Theme.on-accent;
-                                        vertical-alignment: center;
-                                        accessible-role: none;
-                                    }
-                                }
-
-                                cta-touch := TouchArea {
-                                    mouse-cursor: root.transcribing-file ? default : pointer;
-                                    clicked => {
-                                        if (!root.transcribing-file) {
-                                            root.transcribe-audio-file();
-                                        }
-                                    }
-                                }
+                            SelectAudioButton {
+                                busy: root.transcribing-file;
+                                clicked => { root.transcribe-audio-file(); }
                             }
                         }
                     }
@@ -362,17 +366,24 @@ export component TranscribeTab inherits Rectangle {
                         if root.transcribing-file : Rectangle {
                             height: 4px * Theme.scale;
                             border-radius: 2px * Theme.scale;
-                            background: Theme.dark ? #FFFFFF18 : #2563EB20;
+                            background: Theme.progress-track;
                             clip: true;
 
-                            property <float> t: Math.mod(animation-tick() / 1ms, 1400) / 1400.0;
+                            // 25 steps a second, not one for every display frame.
+                            property <int> step: 0;
+                            Timer {
+                                interval: 40ms;
+                                running: true;
+                                triggered => { step = Math.mod(step + 1, 35); }
+                            }
+                            property <float> t: step / 35;
 
                             Rectangle {
                                 width: parent.width * 0.34;
                                 height: parent.height;
                                 x: (parent.width + self.width) * parent.t - self.width;
                                 border-radius: parent.border-radius;
-                                background: Theme.accent;
+                                background: @linear-gradient(90deg, Theme.accent 0%, Theme.accent-bright 100%);
                             }
                         }
 

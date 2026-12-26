@@ -148,8 +148,96 @@ pub fn is_beside(button: Box4, bar: Box4) -> bool {
     (bar[1]..=bar[3]).contains(&middle) && (-size / 2..=2 * size).contains(&gap)
 }
 
+/// The times in a text, such as `14:32` in "At 14:32, Ana sent a voice message" or `0:07`. Some
+/// languages write `14.32`, and some have their own digits. Nothing else of the text is kept.
+#[must_use]
+pub fn times_in(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let digits = |from: usize| chars[from..].iter().take_while(|c| c.is_numeric()).count();
+    let mut times = Vec::new();
+    let mut at = 0;
+    while at < chars.len() {
+        let start = at;
+        at += digits(at);
+        if !(1..=2).contains(&(at - start)) {
+            at = at.max(start + 1);
+            continue;
+        }
+        let mut parts = 0;
+        while matches!(chars.get(at), Some(':' | '.')) && digits(at + 1) == 2 {
+            at += 3;
+            parts += 1;
+        }
+        // 24.12.26 is a date.
+        let is_date = parts == 2 && chars[start..at].contains(&'.');
+        if parts > 0 && !is_date {
+            times.push(chars[start..at].iter().collect());
+        }
+    }
+    times
+}
+
+/// Tells one voice note of a chat from the others, even after the chat was closed: by when it came
+/// and how long it is. `beside` are the names of the boxes around the message, `inside` the texts in
+/// it and `length` the end of its sound bar. `None` when that is not enough to be sure.
+#[must_use]
+pub fn note_key(beside: &[String], inside: &[String], length: Option<f64>) -> Option<String> {
+    /// A longer text is something people wrote.
+    const MAX_TIME_CHARS: usize = 16;
+    let unique = |mut times: Vec<String>| {
+        times.sort();
+        times.dedup();
+        times
+    };
+    let came = unique(beside.iter().flat_map(|name| times_in(name)).collect());
+    let shown = unique(
+        inside
+            .iter()
+            .filter(|text| text.chars().count() <= MAX_TIME_CHARS)
+            .flat_map(|text| times_in(text))
+            .collect(),
+    );
+    // Some bars count from 0 to 1 or to 100, whatever the length.
+    let seconds = length.filter(|&l| l.is_finite() && l > 1.0 && l != 100.0).map(|l| l.floor());
+    match (came.is_empty(), seconds) {
+        (false, Some(seconds)) => Some(format!("{} {seconds}s", came.join(" "))),
+        (false, None) if !shown.is_empty() => {
+            Some(format!("{} {}", came.join(" "), shown.join(" ")))
+        }
+        // One of them is when it came, the other how long it is.
+        (true, _) if shown.len() >= 2 => Some(shown.join(" ")),
+        _ => None,
+    }
+}
+
+/// Whether the tab with the page called `page` is the one in front, judging by the title of the
+/// browser window. Browsers do not say it in any other way.
+#[must_use]
+pub fn shows_page(window_title: &str, page: &str) -> bool {
+    /// Enough to tell pages apart, as very long titles are cut off.
+    const COMPARED_CHARS: usize = 60;
+    let plain = |text: &str| -> String {
+        text.split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+            .chars()
+            .filter(|c| !matches!(c, '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'))
+            .take(COMPARED_CHARS)
+            .collect()
+    };
+    plain(window_title).starts_with(&plain(page))
+}
+
 /// `[left, top, right, bottom]` in screen pixels.
 type Box4 = [i32; 4];
+
+/// The host in a web address: `https://web.whatsapp.com/` is `web.whatsapp.com`.
+#[must_use]
+pub fn host_of(address: &str) -> Option<String> {
+    let rest = address.strip_prefix("https://").or_else(|| address.strip_prefix("http://"))?;
+    let host = rest.split(['/', '?', '#', ':']).next()?.to_lowercase();
+    (!host.is_empty() && !host.contains('@')).then_some(host)
+}
 
 /// The message, its row and the visible part of the chat, from the boxes around a play button,
 /// inside first.
@@ -186,9 +274,29 @@ pub fn message_around(button: Box4, boxes: &[Box4]) -> [Box4; 3] {
     [bubble, [row[0].max(view[0]), bubble[1], row[2].min(view[2]), bubble[3]], view]
 }
 
+/// Which of the `boxes` around a play button holds one message, with `bubble` from `message_around`.
+/// Some pages only have a box for the line the message is in.
+#[must_use]
+pub fn message_box(button: Box4, bubble: Box4, boxes: &[Box4]) -> Option<usize> {
+    // Play buttons often have a box of the same size around them.
+    let is_wide = |b: &Box4| b[2] - b[0] >= 3 * (button[2] - button[0]);
+    let is_low = |b: &Box4| b[3] - b[1] <= 3 * (button[3] - button[1]);
+    let whole = boxes.iter().rposition(|b| *b == bubble && is_wide(b));
+    whole.or_else(|| boxes.iter().position(is_wide).filter(|&i| is_low(&boxes[i])))
+}
+
+/// Whether something is scrolled out of sight: one of the boxes around it starts below it.
+#[must_use]
+pub fn is_scrolled_away(item: Box4, boxes_around: &[Box4]) -> bool {
+    boxes_around.iter().any(|b| b[3] > b[1] && (b[1] >= item[3] || b[3] <= item[1]))
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Label, is_beside, is_sound_bar, label, message_around};
+    use super::{
+        Label, host_of, is_beside, is_scrolled_away, is_sound_bar, label, message_around,
+        message_box, note_key, shows_page, times_in,
+    };
 
     /// The boxes around a voice note in WhatsApp Web, measured in Chrome.
     const WHATSAPP: [[i32; 4]; 12] = [
@@ -205,6 +313,92 @@ mod tests {
         [0, 121, 1920, 1032],
         [0, 121, 1920, 1032],
     ];
+
+    /// Older messages lie behind the name of the chat. Eqho once took one of them for the name.
+    #[test]
+    fn the_box_of_a_message_is_wider_than_its_play_button() {
+        let (button, list) = ([626, 561, 660, 595], [12, 147, 1012, 704]);
+        let bubble = message_around(button, &[button, [12, 540, 1012, 616], list])[0];
+        // Only the line of the message has a box.
+        assert_eq!(message_box(button, bubble, &[button, [12, 540, 1012, 616], list]), Some(1));
+        // Nothing around it but the whole chat.
+        assert_eq!(message_box(button, button, &[button, list]), None);
+        assert_eq!(message_box(button, button, &[]), None);
+        let play = [1593, 894, 1627, 929];
+        let bubble = message_around(play, &WHATSAPP)[0];
+        let found = message_box(play, bubble, &WHATSAPP);
+        assert_eq!(found.map(|i| WHATSAPP[i]), Some(bubble));
+    }
+
+    #[test]
+    fn only_times_are_taken_from_a_text() {
+        for (text, times) in [
+            ("At 14:32, Ana: You sent a voice message", vec!["14:32"]),
+            ("2:32 PM", vec!["2:32"]),
+            ("klo 14.32", vec!["14.32"]),
+            ("오후 2:32", vec!["2:32"]),
+            ("٢:٣٢ م", vec!["٢:٣٢"]),
+            ("0:07 / 1:02:15", vec!["0:07", "1:02:15"]),
+            ("December 24, 2026 at 9:05", vec!["9:05"]),
+            ("24.12.26, 14:32", vec!["14:32"]),
+            ("Room 12:345, 7 people, 100:20, 5:1", vec![]),
+            ("", vec![]),
+            ("12:", vec![]),
+        ] {
+            assert_eq!(times_in(text), times, "{text}");
+        }
+    }
+
+    #[test]
+    fn a_note_is_known_by_its_time_and_length() {
+        let key = |beside: &[&str], inside: &[&str], length| {
+            let own = |list: &[&str]| list.iter().map(|&s| s.to_owned()).collect::<Vec<_>>();
+            note_key(&own(beside), &own(inside), length)
+        };
+        // Messenger: the time is in the name of the row, also when that names the day later on.
+        let today = key(&["At 14:32, Ana: You sent a voice message"], &["0:07"], Some(7.0));
+        assert_eq!(today.as_deref(), Some("14:32 7s"));
+        let later = "December 24, 2026 at 14:32, Ana: You sent a voice message";
+        // Halfway through, the text shows another time.
+        assert_eq!(key(&[later], &["0:03"], Some(7.0)), today);
+        // WhatsApp and Telegram: both are texts in the message.
+        assert_eq!(key(&[], &["0:07", "14:32"], None).as_deref(), Some("0:07 14:32"));
+        assert_eq!(key(&[], &["14:32", "0:07"], Some(100.0)).as_deref(), Some("0:07 14:32"));
+        assert_eq!(key(&["", "14:32"], &["0:07"], Some(1.0)).as_deref(), Some("14:32 0:07"));
+        // The length alone does not tell two notes apart.
+        assert_eq!(key(&[], &["0:07"], Some(7.0)), None);
+        assert_eq!(key(&["14:32"], &[], None), None);
+        // A message somebody wrote is not looked at.
+        assert_eq!(key(&[], &["0:07", "See you at 14:32 at the station"], None), None);
+    }
+
+    #[test]
+    fn the_title_tells_which_tab_is_in_front() {
+        let page = "Ana Horvat | Messenger";
+        for title in [
+            "Ana Horvat | Messenger \u{2014} Mozilla Firefox",
+            "Ana Horvat | Messenger - Google Chrome",
+            "Ana Horvat | Messenger and 1 more page - Personal - Microsoft\u{200B} Edge",
+            "Ana  Horvat |\u{200E} Messenger - Google Chrome",
+        ] {
+            assert!(shows_page(title, page), "{title}");
+        }
+        assert!(!shows_page("News - Google Chrome", page));
+        assert!(!shows_page("", page));
+        // A page without a title cannot be told apart.
+        assert!(shows_page("News - Google Chrome", ""));
+        assert!(shows_page(&"x".repeat(80), &"x".repeat(200)));
+    }
+
+    #[test]
+    fn a_message_behind_the_header_is_not_the_header() {
+        let old_message = [660, 130, 900, 170];
+        assert!(is_scrolled_away(old_message, &WHATSAPP[4..]));
+        let name = [700, 140, 860, 165];
+        assert!(!is_scrolled_away(name, &WHATSAPP[8..]));
+        // A box without a size says nothing.
+        assert!(!is_scrolled_away(name, &[[0, 400, 0, 400]]));
+    }
 
     #[test]
     fn the_message_is_the_box_before_the_jump() {
@@ -285,6 +479,17 @@ mod tests {
         // Languages that are written from right to left.
         let [mirrored] = boxes([[-484, 986, 186, 50]]);
         assert!(is_beside(button, mirrored));
+    }
+
+    #[test]
+    fn only_the_host_of_an_address_is_kept() {
+        let host = |address| host_of(address).unwrap_or_default();
+        assert_eq!(host("https://web.whatsapp.com/"), "web.whatsapp.com");
+        assert_eq!(host("https://www.Facebook.com/messages/t/123?x=1"), "www.facebook.com");
+        assert_eq!(host("http://localhost:8000/chat.html"), "localhost");
+        for address in ["", "about:blank", "file:///C:/chat.html", "https://me@example.com/"] {
+            assert_eq!(host(address), "", "{address}");
+        }
     }
 
     #[test]

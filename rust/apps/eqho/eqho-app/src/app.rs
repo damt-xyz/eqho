@@ -53,7 +53,7 @@ use eqho_ui::{
     build_onboarding_model_options_for_specs,
     build_transcribe_language_options, build_transcribe_model_options_for_language,
     build_transcribe_rows, check_models_after_update, chosen_speech_option,
-    dashboard_window_title,
+    dashboard_window_title, update_rows,
     delivery_mode_index, delivery_mode_key,
     effective_uses_gpu, engine_backend_key, filter_history_entries_with_model,
     filter_speech_model_cards, format_active_driver_display, group_speech_model_cards,
@@ -64,7 +64,7 @@ use eqho_ui::{
     overlay_monitor_key, overlay_position_key, overlay_subtitle_style_key, parse_paste_rules_text,
     parse_replacements_text,
     remove_speech_card, resolve_header_status,
-    resolve_speech_language_tab, split_model_cards,
+    resolve_speech_language_tab, show_speech_quality_cards, split_model_cards,
     status_summary_title, switch_speech_language, switch_speech_quality, sync_activity_to_window,
     sync_export_targets_with_icons, sync_overlay_settings_to_window,
     theme_mode_key, transcribe_language_code_for_index, transcribe_language_hint_for_quality,
@@ -93,6 +93,51 @@ use crate::paths::{
 };
 
 const SINGLE_INSTANCE_ID: &str = "xyz.damt.eqho";
+
+/// Says whether the rows on the screen have to be shown anew.
+type HistoryChange = Box<dyn FnOnce(&TranscriptHistory) -> bool + Send>;
+
+/// Changes the history one after the other, away from the window. Writing it can take seconds
+/// while the disk is busy.
+struct HistoryWorker {
+    changes: Option<std::sync::mpsc::Sender<HistoryChange>>,
+    thread: Option<thread::JoinHandle<()>>,
+}
+
+impl HistoryWorker {
+    /// `changed` is called after every change that shows.
+    fn start(history: TranscriptHistory, changed: impl Fn() + Send + 'static) -> Self {
+        let (changes, todo) = std::sync::mpsc::channel::<HistoryChange>();
+        let thread = thread::Builder::new()
+            .name("eqho-history".into())
+            .spawn(move || {
+                for change in todo {
+                    if change(&history) {
+                        changed();
+                    }
+                }
+            })
+            .ok();
+        Self {
+            changes: Some(changes),
+            thread,
+        }
+    }
+
+    fn change(&self, change: impl FnOnce(&TranscriptHistory) -> bool + Send + 'static) {
+        if let Some(changes) = &self.changes {
+            let _ = changes.send(Box::new(change));
+        }
+    }
+
+    /// Wait until every change is on the disk.
+    fn finish(&mut self) {
+        self.changes = None;
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
+}
 
 fn read_speech_model_filter(dash: &DashboardWindow) -> SpeechModelFilter {
     SpeechModelFilter {
@@ -386,11 +431,15 @@ fn sync_language_tab_to_dash(
     });
     dash.set_lang_own_name(speech_state.own_name.into());
     dash.set_lang_english_name(speech_state.english_name.into());
-    dash.set_language_script_options(ModelRc::new(VecModel::from(speech_state.script_options)));
+    update_rows(&dash.get_language_script_options(), speech_state.script_options, |rows| {
+        dash.set_language_script_options(rows);
+    });
     dash.set_general_quality_summary(speech_state.general_summary_quality.into());
-    dash.set_speech_quality_cards(ModelRc::new(VecModel::from(speech_state.cards)));
+    show_speech_quality_cards(dash, speech_state.cards);
     dash.set_speech_notice(speech_state.notice);
-    dash.set_downloaded_speech_items(ModelRc::new(VecModel::from(speech_state.downloaded)));
+    update_rows(&dash.get_downloaded_speech_items(), speech_state.downloaded, |rows| {
+        dash.set_downloaded_speech_items(rows);
+    });
 
     let query = dash.get_language_sheet_query().to_string();
     let sheet_rows = build_language_sheet_rows_for_specs(
@@ -400,7 +449,7 @@ fn sync_language_tab_to_dash(
         specs,
         &settings.engine_backend,
     );
-    dash.set_language_sheet_rows(ModelRc::new(VecModel::from(sheet_rows)));
+    update_rows(&dash.get_language_sheet_rows(), sheet_rows, |rows| dash.set_language_sheet_rows(rows));
 
     let header_status = resolve_header_status(&HeaderStatusInput {
         has_mic: snap.has_mic,
@@ -433,6 +482,9 @@ struct AppUiSink {
     hw_specs: HardwareSpecs,
     /// Audio files on their way to the user interface thread.
     file_inbox: Mutex<Vec<PathBuf>>,
+    /// A refresh of the models is on its way to the window. Another one would only show the same,
+    /// and on a busy computer they would pile up until the window stops answering.
+    models_refresh_waiting: Arc<AtomicBool>,
 }
 
 impl AppUiSink {
@@ -561,18 +613,18 @@ impl AppUiSink {
         let Some(dash_weak) = dash_weak_opt else {
             return;
         };
-        let snap = self
-            .snapshot
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
-        let settings = self
-            .settings
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .clone();
+        if self.models_refresh_waiting.swap(true, Ordering::AcqRel) {
+            return;
+        }
+        let waiting = Arc::clone(&self.models_refresh_waiting);
+        let snapshot = Arc::clone(&self.snapshot);
+        let settings = Arc::clone(&self.settings);
         let specs = self.hw_specs;
         let _ = slint::invoke_from_event_loop(move || {
+            // From here on a new change needs a new refresh, this one reads the state now.
+            waiting.store(false, Ordering::Release);
+            let snap = snapshot.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            let settings = settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
             if let Some(dash) = dash_weak.upgrade() {
                 let model_dir = settings.resolve_model_dir();
                 let cached = cached_model_keys(&model_dir);
@@ -1078,6 +1130,7 @@ struct AppController {
     settings_path: PathBuf,
     config_dir: PathBuf,
     history: TranscriptHistory,
+    history_worker: HistoryWorker,
     coordinator: DictationCoordinator,
     overlay: Arc<OverlayHandle>,
     overlay_preview_shown: Arc<AtomicBool>,
@@ -1238,9 +1291,6 @@ impl AppController {
 
     fn save_settings(&self, reload_model: bool) {
         let s = self.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
-        if let Err(err) = s.save_to_path(&self.settings_path) {
-            self.error_log.log_error("save_settings", &err);
-        }
         if !self.is_isolated {
             crate::usage_stats::apply_consent_from_settings(&s);
             crate::crash_reports::apply_crash_consent_from_settings(&s);
@@ -1815,7 +1865,7 @@ impl AppController {
                                     s.record_recent_language("en");
                                 }
                             }
-                            let _ = s.save_to_path(&settings_path);
+                            s.save_soon(&settings_path);
                             (s.clone(), activate)
                         };
                         if should_activate {
@@ -1933,11 +1983,12 @@ fn start_voice_notes(
     coord: &DictationCoordinator,
     ui: &Arc<AppUiSink>,
     platform: Arc<EqhoPlatformImpl>,
-    settings_path: PathBuf,
     config_dir: PathBuf,
 ) -> Option<crate::voice_notes::VoiceNotes> {
     let (coord_blocked, coord_text, coord_hide) = (coord.clone(), coord.clone(), coord.clone());
+    let coord_saved = coord.clone();
     let (ui_text, ui_open, ui_hide) = (Arc::clone(ui), Arc::clone(ui), Arc::clone(ui));
+    let log = ui.error_log.clone();
     crate::voice_notes::VoiceNotes::start(
         dark,
         crate::voice_notes::Hooks {
@@ -1951,8 +2002,12 @@ fn start_voice_notes(
                 (coord_blocked.is_running() || coord_blocked.is_finishing())
                     .then(|| "Finish your dictation first, then try again.".to_owned())
             }),
-            transcribe: Box::new(move |samples, app| {
-                write_down_voice_note(&coord_text, &ui_text, &samples, app)
+            transcribe: Box::new(move |samples, name, note| {
+                write_down_voice_note(&coord_text, &ui_text, &samples, name, note)
+            }),
+            saved: Box::new(move |notes| {
+                let found = coord_saved.history().find_voice_notes(notes);
+                found.into_iter().map(|entry| entry.map(saved_voice_note)).collect()
             }),
             copy: Box::new(move |text| {
                 let _ = platform.clipboard().set_text(text, false);
@@ -1967,15 +2022,23 @@ fn start_voice_notes(
                     }
                 });
             }),
+            log: Box::new(move |problem| log.log(Some("voice_note"), problem)),
+            report: Box::new(|problem| {
+                open_link(&eqho_core::share::issue_link(
+                    "Voice note could not be transcribed",
+                    &format!(
+                        "What went wrong: {problem}\nEqho {}, Windows {}\n\nAnything to add? This page is public, so please leave out names and messages.\n",
+                        env!("EQHO_DISPLAY_VERSION"),
+                        crate::usage_stats::os_version()
+                    ),
+                ));
+            }),
             hide_in: Box::new(move |program| {
                 let settings = {
                     let mut s = ui_hide.settings.lock().unwrap_or_else(|e| e.into_inner());
                     s.hide_voice_note_button_in(program);
                     s.clone()
                 };
-                if let Err(err) = settings.save_to_path(&settings_path) {
-                    ui_hide.error_log.log_error("voice_note_hide", &err);
-                }
                 coord_hide.apply_settings(settings, false);
                 let dash = ui_hide.dash_weak.lock().unwrap_or_else(|e| e.into_inner()).clone();
                 let settings = Arc::clone(&ui_hide.settings);
@@ -1989,14 +2052,25 @@ fn start_voice_notes(
     )
 }
 
-/// Turn a voice note from `app` into `(language, text)` and keep it in the Audio tab.
+#[cfg(windows)]
+fn saved_voice_note(entry: TranscriptEntry) -> crate::voice_notes::SavedNote {
+    crate::voice_notes::SavedNote {
+        name: entry.source_file.unwrap_or_default(),
+        language: supported_language_name(&entry.lang).unwrap_or_default().to_owned(),
+        text: entry.text,
+    }
+}
+
+/// Turn a voice note into text and keep it in the Audio tab under `name`. `note` tells it from
+/// other voice notes, so that its chat can show that the text is there.
 #[cfg(windows)]
 fn write_down_voice_note(
     coord: &DictationCoordinator,
     ui: &AppUiSink,
     samples: &[f32],
-    app: &str,
-) -> Result<(String, String), String> {
+    name: &str,
+    note: &str,
+) -> Result<crate::voice_notes::SavedNote, String> {
     let s = ui.settings.lock().unwrap_or_else(|e| e.into_inner()).clone();
     let use_gpu = effective_uses_gpu(&s.engine_backend, ui.hw_specs);
     let models = s.resolve_model_dir();
@@ -2006,9 +2080,8 @@ fn write_down_voice_note(
         .into_iter()
         .find(|model| is_speech_model_cached(&models, model))
         .map_or((s.language.as_str(), s.model_size.as_str()), |model| ("auto", model));
-    let name = format!("Voice note from {app}");
     let entry =
-        coord.transcribe_samples(samples, Some(&name), None, Some(language), Some(model), |_| {})?;
+        coord.transcribe_samples(samples, Some(name), None, Some(language), Some(model), |_| {})?;
     #[cfg(feature = "store")]
     {
         let seconds = entry.duration;
@@ -2016,8 +2089,10 @@ fn write_down_voice_note(
     }
     ui.activity.record_file(&entry.text, entry.duration, local_today());
     ui.refresh_activity();
-    let language = supported_language_name(&entry.lang).unwrap_or_default().to_owned();
-    Ok((language, entry.text))
+    if let Err(err) = coord.history().set_voice_note(entry.ts, note) {
+        ui.error_log.log_error("voice_note_mark", &err);
+    }
+    Ok(saved_voice_note(entry))
 }
 
 fn present_dashboard(dash: &DashboardWindow) {
@@ -2920,7 +2995,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             let new_settings = {
                 let mut s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
                 s.hotkey = combo.clone();
-                let _ = s.save_to_path(&c.settings_path);
+                s.save_soon(&c.settings_path);
                 s.clone()
             };
             c.coordinator.apply_settings(new_settings, false);
@@ -3379,47 +3454,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
-        dash.on_speech_notice_action(move |action_kind| match action_kind.as_str() {
-            "download" | "retry" => {
-                let target_key = {
-                    let c = ctrl_w.borrow();
-                    let s = c.settings.lock().unwrap_or_else(|e| e.into_inner());
-                    let use_gpu = effective_uses_gpu(&s.engine_backend, c.hw_specs);
-                    let eff_specs = if use_gpu {
-                        c.hw_specs
-                    } else {
-                        HardwareSpecs {
-                            gpu_vram_mb: 0,
-                            ..c.hw_specs
-                        }
-                    };
-                    chosen_speech_option(
-                        &s.language,
-                        &s.dictation_quality,
-                        &s.model_size,
-                        eff_specs,
-                        use_gpu,
-                    )
-                    .map(|o| o.model_key.to_owned())
-                };
-                if let Some(k) = target_key {
-                    {
-                        let c = ctrl_w.borrow();
-                        let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
-                        snap.dismissed_speech_notice_key = None;
-                    }
-                    ctrl_w.borrow_mut().start_download(k);
-                }
-            }
-            "cancel" => {
-                let key = {
-                    let c = ctrl_w.borrow();
-                    let snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
-                    snap.downloading_key.clone().unwrap_or_default()
-                };
-                ctrl_w.borrow_mut().cancel_download(&key);
-            }
-            "open_folder" => {
+        // "Open folder" is the only button a message has. Downloads start on the cards.
+        dash.on_speech_notice_action(move |action_kind| {
+            if action_kind.as_str() == "open_folder" {
                 let model_dir = ctrl_w
                     .borrow()
                     .settings
@@ -3429,7 +3466,6 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let _ = std::fs::create_dir_all(&model_dir);
                 open_folder(&model_dir);
             }
-            _ => {}
         });
     }
     {
@@ -3575,6 +3611,12 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     {
         let ctrl_w = Rc::clone(ctrl);
         dash.on_download_model(move |key| {
+            {
+                // Trying again shows the message again, also when the last one was closed.
+                let c = ctrl_w.borrow();
+                let mut snap = c.snapshot.lock().unwrap_or_else(|e| e.into_inner());
+                snap.dismissed_speech_notice_key = None;
+            }
             ctrl_w.borrow_mut().start_download(key.to_string());
         });
     }
@@ -3632,9 +3674,9 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 let c = ctrl_w.borrow();
                 let _ = c.platform.set_text(&txt, false);
                 let base_key = ts_key.strip_suffix(":orig").unwrap_or(ts_key.as_str());
-                if matches!(c.history.clear_paste_failed_by_key(base_key), Ok(true)) {
-                    c.refresh_history();
-                }
+                let key = base_key.to_owned();
+                c.history_worker
+                    .change(move |h| matches!(h.clear_paste_failed_by_key(&key), Ok(true)));
             }
             if let Some(d) = dash_w.upgrade() {
                 d.set_copied_ts_key(ts_key.clone());
@@ -3660,9 +3702,8 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
             let key_owned = ts_key.to_string();
             slint::Timer::single_shot(std::time::Duration::from_millis(50), move || {
                 let c = ctrl_defer.borrow();
-                if matches!(c.history.clear_paste_failed_by_key(&key_owned), Ok(true)) {
-                    c.refresh_history();
-                }
+                c.history_worker
+                    .change(move |h| matches!(h.clear_paste_failed_by_key(&key_owned), Ok(true)));
             });
         });
     }
@@ -3672,8 +3713,10 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         dash.on_delete_history_entry(move |ts_key| {
             if let Ok(ts) = ts_key.parse::<f64>() {
                 let c = ctrl_w.borrow();
-                let _ = c.history.move_to_trash(ts);
-                c.refresh_history();
+                c.history_worker.change(move |h| {
+                    let _ = h.move_to_trash(ts);
+                    true
+                });
                 if let Some(d) = dash_w.upgrade() {
                     d.set_history_status("Moved to Trash".into());
                 }
@@ -3685,8 +3728,10 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_clear_history(move || {
             let c = ctrl_w.borrow();
-            let _ = c.history.move_all_to_trash();
-            c.refresh_history();
+            c.history_worker.change(|h| {
+                let _ = h.move_all_to_trash();
+                true
+            });
             if let Some(d) = dash_w.upgrade() {
                 d.set_history_status("Moved all to Trash".into());
             }
@@ -3709,8 +3754,10 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         dash.on_restore_trash_entry(move |ts_key| {
             if let Ok(ts) = ts_key.parse::<f64>() {
                 let c = ctrl_w.borrow();
-                let _ = c.history.restore_from_trash(ts);
-                c.refresh_history();
+                c.history_worker.change(move |h| {
+                    let _ = h.restore_from_trash(ts);
+                    true
+                });
                 if let Some(d) = dash_w.upgrade() {
                     d.set_history_status("Restored to History".into());
                 }
@@ -3723,8 +3770,10 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         dash.on_delete_trash_permanently(move |ts_key| {
             if let Ok(ts) = ts_key.parse::<f64>() {
                 let c = ctrl_w.borrow();
-                let _ = c.history.delete(ts);
-                c.refresh_history();
+                c.history_worker.change(move |h| {
+                    let _ = h.delete(ts);
+                    true
+                });
                 if let Some(d) = dash_w.upgrade() {
                     d.set_history_status("Deleted permanently".into());
                 }
@@ -3736,8 +3785,10 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         let dash_w = dash.as_weak();
         dash.on_empty_trash(move || {
             let c = ctrl_w.borrow();
-            let _ = c.history.empty_trash();
-            c.refresh_history();
+            c.history_worker.change(|h| {
+                let _ = h.empty_trash();
+                true
+            });
             if let Some(d) = dash_w.upgrade() {
                 d.set_history_status("Trash emptied".into());
             }
@@ -4147,7 +4198,7 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                         };
                         (s.clone(), msg)
                     };
-                    let _ = updated.save_to_path(&settings_path);
+                    updated.save_soon(&settings_path);
                     coord.apply_settings(updated.clone(), false);
                     let _ = slint::invoke_from_event_loop(move || {
                         if let Some(d) = dash_w2.upgrade() {
@@ -4311,8 +4362,10 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 .unwrap_or_else(|e| e.into_inner())
                 .history_trash_days = days;
             c.save_settings(false);
-            let _ = c.history.purge_expired_trash(days, now_epoch_secs());
-            c.refresh_history();
+            c.history_worker.change(move |h| {
+                let _ = h.purge_expired_trash(days, now_epoch_secs());
+                true
+            });
         });
     }
     {
@@ -5683,7 +5736,7 @@ fn spawn_hotkey_capture(
                     let new_settings = {
                         let mut s = settings.lock().unwrap_or_else(|e| e.into_inner());
                         s.hotkey = combo.clone();
-                        let _ = s.save_to_path(&settings_path);
+                        s.save_soon(&settings_path);
                         s.clone()
                     };
                     coordinator.apply_settings(new_settings, false);
@@ -6012,6 +6065,10 @@ pub fn run_desktop_app(
         return ExitCode::from(1);
     }
 
+    {
+        let error_log = error_log.clone();
+        eqho_core::settings::on_save_error(move |err| error_log.log_error("save_settings", err));
+    }
     let is_first_run = !paths.settings_path.exists();
     let mut settings = Settings::load_from_path(&paths.settings_path);
     if is_isolated {
@@ -6034,10 +6091,8 @@ pub fn run_desktop_app(
         if settings.onboarding_done && !is_isolated {
             let before = settings.clone();
             check_models_after_update(&mut settings, &cached, hw_specs);
-            if settings != before
-                && let Err(err) = settings.save_to_path(&paths.settings_path)
-            {
-                error_log.log_error("save_card_models", &err);
+            if settings != before {
+                settings.save_soon(&paths.settings_path);
             }
         }
     }
@@ -6084,9 +6139,7 @@ pub fn run_desktop_app(
         let open_history_requested = Arc::clone(&open_history_requested);
         let overlay_preview_shown = Arc::clone(&overlay_preview_shown);
         let settings_arc = Arc::clone(&settings_arc);
-        let settings_path = paths.settings_path.clone();
         let dash_weak = Arc::clone(&dash_weak);
-        let error_log = error_log.clone();
         Arc::new(move |action| {
             let coord_slot = Arc::clone(&coord_slot);
             let overlay_slot = Arc::clone(&overlay_slot);
@@ -6095,9 +6148,7 @@ pub fn run_desktop_app(
             let open_history_requested = Arc::clone(&open_history_requested);
             let overlay_preview_shown = Arc::clone(&overlay_preview_shown);
             let settings_arc = Arc::clone(&settings_arc);
-            let settings_path = settings_path.clone();
             let dash_weak = Arc::clone(&dash_weak);
-            let error_log = error_log.clone();
             let _ = thread::Builder::new()
                 .name("eqho-overlay-action".into())
                 .spawn(move || {
@@ -6139,9 +6190,6 @@ pub fn run_desktop_app(
                                 s.overlay_controls_pinned = pinned;
                                 s.clone()
                             };
-                            if let Err(err) = updated.save_to_path(&settings_path) {
-                                error_log.log_error("overlay_toggle_pin", &err);
-                            }
                             coord.apply_settings(updated.clone(), false);
                             if let Some(ov) = overlay_slot.get() {
                                 ov.update_session_meta(
@@ -6304,16 +6352,17 @@ pub fn run_desktop_app(
         dash_weak: Arc::clone(&dash_weak),
         snapshot: Arc::clone(&snapshot),
         activity: ActivityLog::open(paths.config_dir.join("activity.json"), || history.read_all()),
-        history: TranscriptHistory::with_default_cap(&paths.history_path),
+        history: history.clone(),
         settings: Arc::clone(&settings_arc),
         hw_specs,
         file_inbox: Mutex::new(Vec::new()),
+        models_refresh_waiting: Arc::new(AtomicBool::new(false)),
     });
 
     let coordinator = DictationCoordinator::new(
         settings.clone(),
         paths.settings_path.clone(),
-        history,
+        history.clone(),
         platform.clone(),
         Box::new(model_host),
         ui_sink.clone(),
@@ -6363,7 +6412,6 @@ pub fn run_desktop_app(
         &coordinator,
         &ui_sink,
         Arc::clone(&platform),
-        paths.settings_path.clone(),
         paths.config_dir.clone(),
     );
 
@@ -6371,7 +6419,11 @@ pub fn run_desktop_app(
         settings: settings_arc,
         settings_path: paths.settings_path,
         config_dir: paths.config_dir.clone(),
-        history: TranscriptHistory::with_default_cap(&paths.history_path),
+        history_worker: HistoryWorker::start(history.clone(), {
+            let ui = Arc::clone(&ui_sink);
+            move || ui.on_history_changed()
+        }),
+        history,
         coordinator: coordinator.clone(),
         overlay: Arc::clone(&overlay),
         overlay_preview_shown,
@@ -6491,13 +6543,13 @@ pub fn run_desktop_app(
     {
         let ctrl_w = Rc::clone(&ctrl);
         tray.on_quit_clicked(move || {
+            // The window goes first. Everything else is saved and stopped after the event loop,
+            // where a busy disk can not leave a window behind that does not answer.
             let mut c = ctrl_w.borrow_mut();
-            c.flush_dashboard_active_time();
             c.stop_mic_test();
-            c.coordinator.shutdown();
-            c.overlay.shutdown();
-            #[cfg(feature = "store")]
-            store_license::clear();
+            if let Some(dash) = &c.dashboard {
+                let _ = dash.hide();
+            }
             let _ = slint::quit_event_loop();
         });
     }
@@ -6609,6 +6661,13 @@ pub fn run_desktop_app(
         }
     }
 
+    if !is_isolated {
+        let model_dir = settings.resolve_model_dir();
+        let _ = thread::Builder::new()
+            .name("eqho-model-tidy".into())
+            .spawn(move || eqho_host::downloader::remove_unfinished_downloads(&model_dir));
+    }
+
     let run_result = slint::run_event_loop_until_quit();
     // It uses the window's own connection, so it has to stop first.
     #[cfg(target_os = "linux")]
@@ -6621,6 +6680,7 @@ pub fn run_desktop_app(
     }
 
     ctrl.borrow_mut().flush_dashboard_active_time();
+    ctrl.borrow_mut().history_worker.finish();
     drop(model_notice_scheduler);
     drop(crash_card_scheduler);
     #[cfg(feature = "store")]

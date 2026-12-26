@@ -1684,7 +1684,7 @@ impl LinuxOverlayState {
             self.panel_logical_canvas.fill_rounded_rect(
                 LocalRect::new(0, 0, lw, lh),
                 10.0,
-                Rgba::new(0x0A, 0x0A, 0x0F, 206),
+                Rgba::new(0x0A, 0x0A, 0x0A, 206),
                 None,
             );
         } else {
@@ -1700,7 +1700,7 @@ impl LinuxOverlayState {
                 .round()
                 .clamp(0.0, 255.0) as u8;
             let panel_bg = if dark {
-                Rgba::new(0x14, 0x14, 0x18, bg_alpha)
+                Rgba::new(0x15, 0x15, 0x15, bg_alpha)
             } else {
                 Rgba::new(0xFF, 0xFF, 0xFF, bg_alpha)
             };

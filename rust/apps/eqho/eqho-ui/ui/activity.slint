@@ -145,7 +145,7 @@ component PeriodButton inherits Rectangle {
     min-width: label.preferred-width + 16px * Theme.scale;
     height: 22px * Theme.scale;
     border-radius: 6px * Theme.scale;
-    background: root.selected ? (Theme.dark ? #2E2E37 : #E2E4E9)
+    background: root.selected ? (Theme.dark ? #2F2F2F : #E2E4E9)
         : touch.has-hover ? Theme.surface-hover
         : transparent;
     accessible-role: button;
@@ -243,7 +243,7 @@ export component ActivitySection inherits Rectangle {
                         width: example-text.preferred-width + 14px * Theme.scale;
                         height: 20px * Theme.scale;
                         border-radius: 6px * Theme.scale;
-                        background: Theme.dark ? #2E2E37 : #E2E4E9;
+                        background: Theme.dark ? #2F2F2F : #E2E4E9;
                         example-text := Text {
                             text: "Example numbers";
                             font-size: Theme.font-size-xs;

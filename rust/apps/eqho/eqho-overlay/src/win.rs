@@ -13,7 +13,7 @@ use windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, ANTIALIASED_QUALITY, BI_RGB, BITMAPINFO, BITMAPINFOHEADER,
     BLENDFUNCTION, CLIP_DEFAULT_PRECIS, CreateCompatibleDC, CreateDIBSection, CreateFontW,
     DEFAULT_CHARSET, DEFAULT_PITCH, DIB_RGB_COLORS, DRAW_TEXT_FORMAT, DT_CALCRECT, DT_CENTER,
-    DT_END_ELLIPSIS, DT_LEFT, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, DeleteDC,
+    DT_END_ELLIPSIS, DT_LEFT, DT_NOCLIP, DT_NOPREFIX, DT_SINGLELINE, DT_VCENTER, DT_WORDBREAK, DeleteDC,
     DeleteObject, DrawTextW, FF_MODERN, FF_ROMAN, FF_SWISS, GdiFlush, GetDC, GetDeviceCaps,
     GetMonitorInfoW, HBITMAP,
     HDC, HFONT, HGDIOBJ, HMONITOR, LOGPIXELSY, MONITOR_DEFAULTTOPRIMARY, MONITOR_DEFAULTTONEAREST,
@@ -411,6 +411,122 @@ impl LayeredDib {
         }
     }
 
+    /// Draw text in larger letters and scale it down. GDI fits small letters to whole pixels, which
+    /// makes them look bold and uneven. `font` must be [`TEXT_DETAIL`] times as high as shown.
+    pub(crate) fn draw_text_smooth(
+        &mut self,
+        canvas: &mut PremulCanvas,
+        text: &str,
+        rect: LocalRect,
+        font: HFONT,
+        color: Rgba,
+        flags: DRAW_TEXT_FORMAT,
+    ) {
+        /// Long texts are drawn in parts, so the large copy stays small in memory.
+        const BAND: i32 = 128;
+        let (width, height) = (rect.width as i32, rect.height as i32);
+        if text.is_empty() || width <= 0 || height <= 0 {
+            return;
+        }
+        for top in (0..height).step_by(BAND as usize) {
+            let rows = BAND.min(height - top);
+            let area = RECT {
+                left: 0,
+                top: -top * TEXT_DETAIL,
+                right: width * TEXT_DETAIL,
+                bottom: (height - top) * TEXT_DETAIL,
+            };
+            let part = LocalRect::new(rect.x, rect.y + top, rect.width, rows as u32);
+            if let Some((large, stride)) = self.draw_large(text, part, area, font, flags) {
+                shrink_text(canvas, large, stride, part, color);
+            }
+        }
+    }
+
+    /// Draw the short label of a button. The letters themselves are centered in height, not the
+    /// line with its empty room for accents and tails, and start or end exactly at the edge.
+    pub(crate) fn draw_label(
+        &mut self,
+        canvas: &mut PremulCanvas,
+        text: &str,
+        rect: LocalRect,
+        font: HFONT,
+        color: Rgba,
+        side: LabelSide,
+    ) {
+        let flags = DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | DT_NOCLIP;
+        let (width, height) = (rect.width as i32 * TEXT_DETAIL, rect.height as i32 * TEXT_DETAIL);
+        let area = RECT { left: 0, top: 0, right: width, bottom: height };
+        // "H" is as high as every capital letter, so labels side by side share one line.
+        let Some([_, top, _, bottom]) = self.letters("H", rect, area, font, flags) else { return };
+        let Some([left, _, right, _]) = self.letters(text, rect, area, font, flags) else { return };
+        let x = match side {
+            LabelSide::Left => -left,
+            LabelSide::Center => (width - left - right) / 2,
+            LabelSide::Right => width - right,
+        };
+        let y = (height - top - bottom) / 2;
+        let area = RECT { left: x, top: y, right: x + width, bottom: y + height };
+        if let Some((large, stride)) = self.draw_large(text, rect, area, font, flags) {
+            shrink_text(canvas, large, stride, rect, color);
+        }
+    }
+
+    /// The box around the letters of `text`, in large pixels: left, top, right, bottom.
+    fn letters(
+        &mut self,
+        text: &str,
+        rect: LocalRect,
+        area: RECT,
+        font: HFONT,
+        flags: DRAW_TEXT_FORMAT,
+    ) -> Option<[i32; 4]> {
+        let (large, stride) = self.draw_large(text, rect, area, font, flags)?;
+        let mut found: Option<[i32; 4]> = None;
+        for (y, row) in large.chunks_exact(stride).enumerate() {
+            for (x, pixel) in row.chunks_exact(4).enumerate() {
+                if pixel[1] > 127 {
+                    let (x, y) = (x as i32, y as i32);
+                    let [l, t, r, b] = found.unwrap_or([x, y, x, y]);
+                    found = Some([l.min(x), t.min(y), r.max(x + 1), b.max(y + 1)]);
+                }
+            }
+        }
+        found
+    }
+
+    /// Draw text in white on black, [`TEXT_DETAIL`] times as large as `rect`. Returns the pixels
+    /// and how many bytes one row has.
+    fn draw_large(
+        &mut self,
+        text: &str,
+        rect: LocalRect,
+        mut area: RECT,
+        font: HFONT,
+        flags: DRAW_TEXT_FORMAT,
+    ) -> Option<(&[u8], usize)> {
+        let detail = TEXT_DETAIL as u32;
+        let (width, height) = (rect.width * detail, rect.height * detail);
+        if !self.ensure_at_least(width, height) || self.bits.is_null() {
+            return None;
+        }
+        let mut wide: Vec<u16> = text.encode_utf16().collect();
+        let stride = self.width as usize * 4;
+        let used = stride * height as usize;
+        // SAFETY: the bitmap has at least `height` rows of `stride` bytes. GDI has finished drawing
+        // after `GdiFlush`, and nothing else can write to it while the result borrows `self`.
+        unsafe {
+            std::ptr::write_bytes(self.bits as *mut u8, 0, used);
+            let old = SelectObject(self.mem_dc, font.into());
+            SetBkMode(self.mem_dc, TRANSPARENT);
+            SetTextColor(self.mem_dc, COLORREF(0x00FF_FFFF));
+            DrawTextW(self.mem_dc, &mut wide, &mut area, flags);
+            let _ = SelectObject(self.mem_dc, old);
+            let _ = GdiFlush();
+            Some((std::slice::from_raw_parts(self.bits as *const u8, used), stride))
+        }
+    }
+
     pub(crate) fn draw_text_with_flags(
         &mut self,
         canvas: &mut PremulCanvas,
@@ -537,6 +653,38 @@ impl Drop for UiFonts {
             let _ = DeleteObject(self.chip_regular.into());
             let _ = DeleteObject(self.row_regular.into());
             let _ = DeleteObject(self.row_bold.into());
+        }
+    }
+}
+
+/// How much larger than shown [`LayeredDib::draw_text_smooth`] draws its text.
+pub(crate) const TEXT_DETAIL: i32 = 4;
+
+/// Which edge of its box the label of a button touches.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum LabelSide {
+    Left,
+    Center,
+    Right,
+}
+
+/// Bring text from [`LayeredDib::draw_large`] to its real size at `rect`.
+fn shrink_text(canvas: &mut PremulCanvas, large: &[u8], stride: usize, rect: LocalRect, color: Rgba) {
+    const DETAIL: usize = TEXT_DETAIL as usize;
+    for y in 0..rect.height as usize {
+        for x in 0..rect.width as usize {
+            let sum: u32 = (0..DETAIL)
+                .flat_map(|dy| {
+                    let start = (y * DETAIL + dy) * stride + x * DETAIL * 4;
+                    // White on black, so one color channel is enough.
+                    large[start..start + DETAIL * 4].iter().skip(1).step_by(4)
+                })
+                .map(|&v| u32::from(v))
+                .sum();
+            if sum > 0 {
+                let cover = sum as f32 / (255 * DETAIL * DETAIL) as f32;
+                canvas.blend_pixel(rect.x + x as i32, rect.y + y as i32, color, cover);
+            }
         }
     }
 }
@@ -926,7 +1074,7 @@ impl OverlayState {
         }
         if !drew_glass {
             let card_bg = if dark {
-                Rgba::new(0x16, 0x16, 0x1B, 224)
+                Rgba::new(0x16, 0x16, 0x16, 224)
             } else {
                 Rgba::new(0xFC, 0xFC, 0xFE, 232)
             };
@@ -1592,7 +1740,7 @@ impl OverlayState {
                 self.panel_canvas.fill_rounded_rect(
                     LocalRect::new(0, 0, w, h),
                     10.0,
-                    Rgba::new(0x0A, 0x0A, 0x0F, 206),
+                    Rgba::new(0x0A, 0x0A, 0x0A, 206),
                     None,
                 );
             } else {
@@ -1609,7 +1757,7 @@ impl OverlayState {
                     .round()
                     .clamp(0.0, 255.0) as u8;
                 let panel_bg = if dark {
-                    Rgba::new(0x14, 0x15, 0x1B, bg_alpha)
+                    Rgba::new(0x15, 0x15, 0x15, bg_alpha)
                 } else {
                     Rgba::new(0xFF, 0xFF, 0xFF, bg_alpha)
                 };

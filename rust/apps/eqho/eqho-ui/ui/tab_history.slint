@@ -26,18 +26,18 @@ component ToolbarIconButton inherits Rectangle {
     border-radius: 9px * Theme.scale;
     border-width: 1px;
     border-color: root.active
-        ? Theme.accent
+        ? Theme.selected-outline
         : root.emphasized
-            ? (Theme.dark ? #4A4C5E : #BFC6D4)
+            ? (Theme.dark ? #4D4D4D : #BFC6D4)
             : Theme.border;
     background: !root.enabled
         ? (Theme.dark ? #FFFFFF04 : #00000004)
         : touch.pressed ? Theme.button-outline-pressed
-        : root.active ? Theme.accent-muted
+        : root.active ? Theme.choice-selected
         : root.emphasized
             ? (touch.has-hover
-                ? (Theme.dark ? #363846 : #DCE1EB)
-                : (Theme.dark ? #2B2D38 : #E7EBF2))
+                ? (Theme.dark ? #393939 : #DCE1EB)
+                : (Theme.dark ? #2D2D2D : #E7EBF2))
         : touch.has-hover ? Theme.surface-hover
         : Theme.dark ? #FFFFFF08 : Theme.surface;
     opacity: root.enabled ? 1.0 : 0.45;
@@ -62,9 +62,8 @@ component ToolbarIconButton inherits Rectangle {
             PhIcon {
                 glyph: root.glyph;
                 size: 15px;
-                icon-color: root.active
-                    ? Theme.accent-text
-                    : (root.emphasized || touch.has-hover) && root.enabled ? Theme.text : Theme.text-muted;
+                icon-color: (root.active || root.emphasized || touch.has-hover) && root.enabled
+                    ? Theme.text : Theme.text-muted;
             }
         }
 
@@ -72,7 +71,7 @@ component ToolbarIconButton inherits Rectangle {
             text: root.badge-count;
             font-size: Theme.font-size-xs;
             font-weight: 600;
-            color: root.active ? Theme.accent-text : (root.emphasized ? Theme.text : Theme.text-muted);
+            color: root.active || root.emphasized ? Theme.text : Theme.text-muted;
             vertical-alignment: center;
             accessible-role: none;
         }
@@ -116,15 +115,15 @@ export component PlusTargetButton inherits Rectangle {
     border-radius: 9px * Theme.scale;
     border-width: 1px;
     border-color: root.active
-        ? Theme.accent
-        : (Theme.dark ? #4A4C5E : #BFC6D4);
+        ? Theme.selected-outline
+        : (Theme.dark ? #4D4D4D : #BFC6D4);
     background: root.active
-        ? Theme.accent-muted
+        ? Theme.choice-selected
         : touch.pressed
             ? Theme.button-outline-pressed
             : touch.has-hover
-                ? (Theme.dark ? #363846 : #DCE1EB)
-                : (Theme.dark ? #2B2D38 : #E7EBF2);
+                ? (Theme.dark ? #393939 : #DCE1EB)
+                : (Theme.dark ? #2D2D2D : #E7EBF2);
 
     accessible-role: button;
     accessible-label: root.tip;
@@ -133,7 +132,7 @@ export component PlusTargetButton inherits Rectangle {
     PhIcon {
         glyph: Icons.plus;
         size: 14px;
-        icon-color: root.active ? Theme.accent-text : Theme.text;
+        icon-color: Theme.text;
     }
 
     touch := TouchArea {
@@ -497,7 +496,7 @@ export component TranscriptVersionControl inherits HorizontalLayout {
         min-width: seg-toggle-lay.preferred-width;
         height: 24px * Theme.scale;
         border-radius: 7px * Theme.scale;
-        background: Theme.dark ? #14141A : Theme.surface-tertiary;
+        background: Theme.dark ? #141414 : Theme.surface-tertiary;
         border-width: 1px;
         border-color: Theme.border-subtle;
 
@@ -626,7 +625,7 @@ export component TranscriptCompareView inherits VerticalLayout {
             width: (parent.width - 10px * Theme.scale) / 2;
             horizontal-stretch: 0;
             border-radius: 9px * Theme.scale;
-            background: Theme.dark ? #131317 : Theme.bg;
+            background: Theme.dark ? #131313 : Theme.bg;
             border-width: 1px;
             border-color: Theme.border-subtle;
             min-height: orig-col.preferred-height;
@@ -662,7 +661,7 @@ export component TranscriptCompareView inherits VerticalLayout {
             width: (parent.width - 10px * Theme.scale) / 2;
             horizontal-stretch: 0;
             border-radius: 9px * Theme.scale;
-            background: Theme.dark ? #131317 : Theme.bg;
+            background: Theme.dark ? #131313 : Theme.bg;
             border-width: 1px;
             border-color: Theme.border;
             min-height: clean-col.preferred-height;
@@ -697,7 +696,7 @@ export component TranscriptCompareView inherits VerticalLayout {
     // Concise "What changed" edit strip showing exact word-level substitutions/additions/deletions
     if root.diff-summary != "" : Rectangle {
         border-radius: 8px * Theme.scale;
-        background: Theme.dark ? #131317 : Theme.bg;
+        background: Theme.dark ? #131313 : Theme.bg;
         border-width: 1px;
         border-color: Theme.border-subtle;
         min-height: diff-lay.preferred-height;

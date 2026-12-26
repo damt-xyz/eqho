@@ -13,6 +13,41 @@ pub struct NoteSpot {
     pub row: OverlayRect,
     /// Other buttons nearby, which must stay reachable.
     pub others: Vec<OverlayRect>,
+    /// Room beside the message for buttons the app only shows while the mouse is on it.
+    pub own_buttons: i32,
+    /// Its text is there already.
+    pub done: bool,
+}
+
+/// The note a card belongs to.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct NotePlace {
+    /// The same as in its [`NoteSpot`].
+    pub id: u64,
+    /// The handle of the window with the chat.
+    pub window: usize,
+    pub bubble: OverlayRect,
+}
+
+/// Where the note on the card comes from.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct NoteSource {
+    /// Who the chat is with, or empty.
+    pub person: String,
+    /// The chat, such as "Messenger".
+    pub place: String,
+}
+
+impl NoteSource {
+    /// Label of the button that turns Eqho's button off in this chat.
+    #[must_use]
+    pub fn hide_label(&self) -> String {
+        if self.place.is_empty() || self.place.chars().count() > 10 {
+            "Hide here".to_owned()
+        } else {
+            format!("Hide in {}", self.place)
+        }
+    }
 }
 
 /// What the card shows.
@@ -21,8 +56,12 @@ pub enum NoteCard {
     /// The note plays, but only Eqho hears it.
     Listening,
     Writing,
-    Text { language: String, text: String },
+    /// `saved` when the text was there before and nothing had to be played.
+    Text { language: String, text: String, saved: bool },
+    /// It went wrong.
     Problem(String),
+    /// It cannot start now, for a reason the user can change.
+    Blocked(String),
 }
 
 impl NoteCard {
@@ -30,31 +69,46 @@ impl NoteCard {
     pub fn kind(&self) -> NoteCardKind {
         match self {
             Self::Listening | Self::Writing => NoteCardKind::Working,
-            Self::Text { .. } => NoteCardKind::Text,
+            Self::Text { saved: false, .. } => NoteCardKind::Text,
+            Self::Text { saved: true, .. } => NoteCardKind::Saved,
             Self::Problem(_) => NoteCardKind::Problem,
+            Self::Blocked(_) => NoteCardKind::Blocked,
         }
     }
 
     /// Heading, with the time spent listening so far.
     #[must_use]
-    pub fn title(&self, seconds: u64) -> String {
+    pub fn title(&self, source: &NoteSource, seconds: u64) -> String {
         match self {
             Self::Listening => format!("Listening · {}:{:02}", seconds / 60, seconds % 60),
             Self::Writing => "Writing it down".to_owned(),
-            Self::Text { language, .. } if !language.is_empty() => {
-                format!("Voice note · {language}")
-            }
+            Self::Text { .. } if !source.person.is_empty() => source.person.clone(),
             Self::Text { .. } => "Voice note".to_owned(),
             Self::Problem(_) => "That did not work".to_owned(),
+            Self::Blocked(_) => "Not right now".to_owned(),
+        }
+    }
+
+    /// The quiet line below the heading.
+    #[must_use]
+    pub fn subtitle(&self, source: &NoteSource) -> String {
+        match self {
+            Self::Listening => "Only Eqho hears it. You can keep working.".to_owned(),
+            Self::Writing => "Just a moment.".to_owned(),
+            Self::Text { language, .. } => [source.place.as_str(), language]
+                .into_iter()
+                .filter(|part| !part.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · "),
+            Self::Problem(_) | Self::Blocked(_) => source.place.clone(),
         }
     }
 
     #[must_use]
     pub fn body(&self) -> &str {
         match self {
-            Self::Listening => "Only Eqho hears it. You can keep working.",
-            Self::Writing => "Just a moment.",
-            Self::Text { text, .. } | Self::Problem(text) => text,
+            Self::Listening | Self::Writing => "",
+            Self::Text { text, .. } | Self::Problem(text) | Self::Blocked(text) => text,
         }
     }
 }
@@ -117,14 +171,30 @@ mod tests {
     }
 
     #[test]
-    fn titles_say_what_happens() {
-        assert_eq!(NoteCard::Listening.title(0), "Listening · 0:00");
-        assert_eq!(NoteCard::Listening.title(75), "Listening · 1:15");
-        let card = NoteCard::Text { language: "Croatian".into(), text: "Bok".into() };
-        assert_eq!(card.title(3), "Voice note · Croatian");
+    fn titles_say_what_happens_and_who_sent_it() {
+        let ana = NoteSource { person: "Ana Horvat".into(), place: "Messenger".into() };
+        let nobody = NoteSource { person: String::new(), place: "WhatsApp".into() };
+        assert_eq!(NoteCard::Listening.title(&ana, 0), "Listening · 0:00");
+        assert_eq!(NoteCard::Listening.title(&ana, 75), "Listening · 1:15");
+        let card = NoteCard::Text { language: "Croatian".into(), text: "Bok".into(), saved: false };
+        assert_eq!(card.title(&ana, 3), "Ana Horvat");
+        assert_eq!(card.subtitle(&ana), "Messenger · Croatian");
+        assert_eq!(card.title(&nobody, 0), "Voice note");
         assert_eq!(card.body(), "Bok");
-        let card = NoteCard::Text { language: String::new(), text: "?".into() };
-        assert_eq!(card.title(0), "Voice note");
+        let card = NoteCard::Text { language: String::new(), text: "?".into(), saved: true };
+        assert_eq!(card.subtitle(&nobody), "WhatsApp");
+        assert_eq!(card.subtitle(&NoteSource::default()), "");
+        assert_eq!(NoteCard::Problem("No sound".into()).subtitle(&ana), "Messenger");
+    }
+
+    #[test]
+    fn the_hide_button_names_the_chat_when_there_is_room() {
+        let label = |place: &str| {
+            NoteSource { person: String::new(), place: place.into() }.hide_label()
+        };
+        assert_eq!(label("Messenger"), "Hide in Messenger");
+        assert_eq!(label("a-long-address.example.com"), "Hide here");
+        assert_eq!(label(""), "Hide here");
     }
 
     #[test]

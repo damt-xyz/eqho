@@ -18,6 +18,7 @@ mod open_requests;
 pub mod paths;
 pub mod posthog;
 pub mod usage_stats;
+mod chats;
 mod voice_notes;
 
 pub use license::STORE_FEATURE_ENABLED;
