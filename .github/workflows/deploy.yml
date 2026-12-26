@@ -16,7 +16,7 @@ jobs:
     steps:
       - name: Checkout your repository
         uses: actions/checkout@v7
-      # The new website is shown at https://eqho.damt.xyz/preview/ until it replaces this one.
+      # The next website is shown at https://eqho.damt.xyz/preview/ before it goes live.
       # To update it: push to feat/site-grid, then start this workflow by hand on main.
       - name: Checkout the new website
         uses: actions/checkout@v7

@@ -1,17 +1,29 @@
 import en from '../i18n/en.json';
-import { PRIVACY_TRANSLATED } from './features';
+import { PRIVACY_TRANSLATED, SUBPAGES_TRANSLATED } from './features';
 
-/** The 33 site languages, in menu order: tag, endonym, Open Graph locale. */
+/**
+ * The 21 languages of the website (Eqho itself dictates in 43, see languages.ts),
+ * in menu order: tag, endonym, Open Graph locale.
+ */
 export const SITE_LANGS: { tag: string; name: string; og: string }[] = [
   ['en', 'English', 'en_US'], ['es', 'Español', 'es_ES'], ['zh-Hans', '简体中文', 'zh_CN'], ['ja', '日本語', 'ja_JP'],
   ['ko', '한국어', 'ko_KR'], ['vi', 'Tiếng Việt', 'vi_VN'], ['ar', 'العربية', 'ar_AR'], ['uk', 'Українська', 'uk_UA'],
   ['fr', 'Français', 'fr_FR'], ['de', 'Deutsch', 'de_DE'], ['pt-BR', 'Português (Brasil)', 'pt_BR'],
   ['ru', 'Русский', 'ru_RU'], ['it', 'Italiano', 'it_IT'], ['nl', 'Nederlands', 'nl_NL'], ['pl', 'Polski', 'pl_PL'],
-  ['tr', 'Türkçe', 'tr_TR'], ['sv', 'Svenska', 'sv_SE'], ['da', 'Dansk', 'da_DK'], ['nb', 'Norsk bokmål', 'nb_NO'],
-  ['fi', 'Suomi', 'fi_FI'], ['cs', 'Čeština', 'cs_CZ'], ['ro', 'Română', 'ro_RO'], ['hu', 'Magyar', 'hu_HU'],
-  ['el', 'Ελληνικά', 'el_GR'], ['bg', 'Български', 'bg_BG'], ['hr', 'Hrvatski', 'hr_HR'], ['sk', 'Slovenčina', 'sk_SK'],
-  ['ca', 'Català', 'ca_ES'], ['hi', 'हिन्दी', 'hi_IN'], ['id', 'Bahasa Indonesia', 'id_ID'],
-  ['ms', 'Bahasa Melayu', 'ms_MY'], ['th', 'ไทย', 'th_TH'], ['he', 'עברית', 'he_IL'],
+  ['tr', 'Türkçe', 'tr_TR'], ['fi', 'Suomi', 'fi_FI'], ['bg', 'Български', 'bg_BG'], ['sk', 'Slovenčina', 'sk_SK'],
+  ['id', 'Bahasa Indonesia', 'id_ID'], ['ms', 'Bahasa Melayu', 'ms_MY'],
+].map(([tag, name, og]) => ({ tag, name, og }));
+
+/**
+ * Website languages paused since v0.9.6.
+ * Their translation JSON files are preserved in `src/i18n/_archived/<tag>.json`.
+ * To recall a locale, move its JSON back to `src/i18n/` and move its tuple into `SITE_LANGS`.
+ */
+export const ARCHIVED_SITE_LANGS: { tag: string; name: string; og: string }[] = [
+  ['sv', 'Svenska', 'sv_SE'], ['da', 'Dansk', 'da_DK'], ['nb', 'Norsk bokmål', 'nb_NO'],
+  ['cs', 'Čeština', 'cs_CZ'], ['ro', 'Română', 'ro_RO'], ['hu', 'Magyar', 'hu_HU'],
+  ['el', 'Ελληνικά', 'el_GR'], ['hr', 'Hrvatski', 'hr_HR'], ['ca', 'Català', 'ca_ES'],
+  ['hi', 'हिन्दी', 'hi_IN'], ['th', 'ไทย', 'th_TH'], ['he', 'עברית', 'he_IL'],
   ['mk', 'Македонски', 'mk_MK'], ['sr-Latn', 'Srpski', 'sr_RS'],
 ].map(([tag, name, og]) => ({ tag, name, og }));
 
@@ -81,12 +93,13 @@ export function pagePath(lang: Lang, page = ''): string {
   return lang === DEFAULT_LANG ? `/${p}` : `/${lang}/${p}`;
 }
 
-/** Pages that exist in every language (the changelog stays English only). */
-export const LOCALIZED_PAGES = ['', 'privacy'];
+/** Pages that exist in every language (the changelog and the business page stay English only). */
+export const LOCALIZED_PAGES = ['', 'features', 'voice-notes', 'languages', 'pricing', 'help', 'privacy'];
 
-/** Languages a localized page is built in (the privacy page stays English until PRIVACY_TRANSLATED). */
+/** Languages a localized page is built in (see the switches in features.ts). */
 export function pageLangs(page = ''): string[] {
-  return page === 'privacy' && !PRIVACY_TRANSLATED ? [DEFAULT_LANG] : LANGS;
+  const translated = page === '' || (page === 'privacy' ? PRIVACY_TRANSLATED : SUBPAGES_TRANSLATED);
+  return translated ? LANGS : [DEFAULT_LANG];
 }
 
 /** Link to a page as seen from `lang`: its own version if built, else English (with hreflang="en"). */
@@ -97,12 +110,6 @@ export function pageLink(lang: Lang, page = ''): { href: string; hreflang?: stri
 
 export function otherLangPaths(page = '') {
   return pageLangs(page).filter((l) => l !== DEFAULT_LANG).map((lang) => ({ params: { lang }, props: { lang } }));
-}
-
-/** Flag file (public/assets/flags/<code>.svg) for a site language tag, using the app's flag set. */
-export function flagFor(lang: Lang): string {
-  const map: Record<string, string> = { 'zh-Hans': 'zh', nb: 'no', 'pt-BR': 'br', mk: 'x/mk', 'sr-Latn': 'x/sr' };
-  return `/assets/flags/${map[lang] ?? lang}.svg`;
 }
 
 /** Short tag for compact buttons: "EN", "ZH", "PT". */

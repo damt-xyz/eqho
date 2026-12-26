@@ -1,0 +1,54 @@
+---
+import GetRow from './GetRow.astro';
+import NoteDemo from './NoteDemo.astro';
+import Points from './Points.astro';
+import Shot from './Shot.astro';
+import SideHead from './SideHead.astro';
+import DownloadButton from './DownloadButton.astro';
+import { t } from '../lib/i18n';
+interface Props { lang: string }
+const { lang } = Astro.props;
+// i18n-keys: notes.how.s1.title notes.how.s1.body notes.how.s2.title notes.how.s2.body notes.how.s3.title notes.how.s3.body
+// i18n-keys: notes.good.f1.title notes.good.f1.body notes.good.f2.title notes.good.f2.body notes.good.f3.title notes.good.f3.body notes.good.f4.title notes.good.f4.body notes.good.f5.title notes.good.f5.body notes.good.f6.title notes.good.f6.body
+// i18n-keys: notes.files.f1.title notes.files.f1.body notes.files.f2.title notes.files.f2.body notes.files.f3.title notes.files.f3.body
+---
+<section class="band">
+  <div class="frame-row">
+    <div class="cell span-2 hero-text notes">
+      <h1>{t(lang, 'notes.title')}</h1>
+      <p class="lede">{t(lang, 'notes.lede')}</p>
+      <div class="cta-row"><DownloadButton lang={lang} /></div>
+      <p class="small">{t(lang, 'notes.apps')}<br />{t(lang, 'notes.where')}</p>
+      <p class="small">{t(lang, 'start.soon')}</p>
+    </div>
+    <div class="cell span-2 staged show"><NoteDemo lang={lang} /></div>
+  </div>
+</section>
+
+<section class="band" aria-labelledby="how-h">
+  <div class="frame-row">
+    <SideHead id="how-h" title={t(lang, 'notes.how.title')} />
+    <Points lang={lang} prefix="notes.how.s" count={3} />
+  </div>
+</section>
+
+<section class="band" aria-labelledby="good-h">
+  <div class="frame-row">
+    <SideHead id="good-h" title={t(lang, 'notes.good.title')} />
+    <Points lang={lang} prefix="notes.good.f" icons={['speaker-low', 'app-window', 'user', 'check-circle', 'seal-check', 'sliders']} />
+  </div>
+</section>
+
+<section class="band" id="files" aria-labelledby="files-h">
+  <div class="frame-row with-points">
+    <SideHead id="files-h" title={t(lang, 'notes.files.title')} body={t(lang, 'notes.files.body')} />
+    <div class="cell span-3 staged"><Shot name="ui-audio" alt={t(lang, 'notes.files.alt')} /></div>
+    <Points lang={lang} prefix="notes.files.f" icons={['file-audio', 'export', 'waveform']} />
+  </div>
+</section>
+
+<GetRow lang={lang} />
+
+<style>
+  .band .notes h1 { font-size: clamp(2.25rem, 4.2vw, 3.5rem); }
+</style>

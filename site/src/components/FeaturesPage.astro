@@ -1,0 +1,48 @@
+---
+import CleanDemo from './CleanDemo.astro';
+import GetRow from './GetRow.astro';
+import PageHead from './PageHead.astro';
+import Points from './Points.astro';
+import Shot from './Shot.astro';
+import SideHead from './SideHead.astro';
+import { t } from '../lib/i18n';
+interface Props { lang: string }
+const { lang } = Astro.props;
+// i18n-keys: features.talk.f1.title features.talk.f1.body features.talk.f2.title features.talk.f2.body features.talk.f3.title features.talk.f3.body features.talk.f4.title features.talk.f4.body features.talk.f5.title features.talk.f5.body features.talk.f6.title features.talk.f6.body
+// i18n-keys: features.clean.f1.title features.clean.f1.body features.clean.f2.title features.clean.f2.body features.clean.f3.title features.clean.f3.body
+// i18n-keys: features.history.f1.title features.history.f1.body features.history.f2.title features.history.f2.body features.history.f3.title features.history.f3.body features.history.f4.title features.history.f4.body features.history.f5.title features.history.f5.body features.history.f6.title features.history.f6.body
+// i18n-keys: features.pc.f1.title features.pc.f1.body features.pc.f2.title features.pc.f2.body features.pc.f3.title features.pc.f3.body features.pc.f4.title features.pc.f4.body features.pc.f5.title features.pc.f5.body features.pc.f6.title features.pc.f6.body
+---
+<PageHead title={t(lang, 'features.title')} note={t(lang, 'start.soon')}>{t(lang, 'features.lede')}</PageHead>
+
+<section class="band" aria-labelledby="talk-h">
+  <div class="frame-row">
+    <SideHead id="talk-h" title={t(lang, 'features.talk.title')} body={t(lang, 'features.talk.body')} />
+    <Points lang={lang} prefix="features.talk.f" icons={['microphone', 'keyboard', 'waveform', 'clock-counter-clockwise', 'palette', 'app-window']} />
+  </div>
+</section>
+
+<section class="band" aria-labelledby="clean-h">
+  <div class="frame-row with-points">
+    <SideHead id="clean-h" title={t(lang, 'features.clean.title')} body={t(lang, 'features.clean.body')} />
+    <div class="cell span-3 staged show"><CleanDemo lang={lang} /></div>
+    <Points lang={lang} prefix="features.clean.f" icons={['broom', 'book-open-text', 'pencil-line']} />
+  </div>
+</section>
+
+<section class="band" aria-labelledby="history-h">
+  <div class="frame-row with-points">
+    <SideHead id="history-h" title={t(lang, 'features.history.title')} body={t(lang, 'features.history.body')} />
+    <div class="cell span-3 staged"><Shot name="ui-history" alt={t(lang, 'features.history.alt')} /></div>
+    <Points lang={lang} prefix="features.history.f" icons={['magnifying-glass', 'export', 'lifebuoy', 'scales', 'play', 'chart-bar']} />
+  </div>
+</section>
+
+<section class="band" aria-labelledby="pc-h">
+  <div class="frame-row">
+    <SideHead id="pc-h" title={t(lang, 'features.pc.title')} body={t(lang, 'features.pc.body')} />
+    <Points lang={lang} prefix="features.pc.f" icons={['graphics-card', 'speaker-low', 'clipboard-text', 'circle-half', 'compass', 'desktop']} />
+  </div>
+</section>
+
+<GetRow lang={lang} />

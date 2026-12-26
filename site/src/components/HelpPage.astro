@@ -1,0 +1,47 @@
+---
+import PageHead from './PageHead.astro';
+import SideHead from './SideHead.astro';
+import { DOWNLOAD_PAGE, SUPPORT_EMAIL } from '../lib/site';
+import { pageLink, t, tSplit } from '../lib/i18n';
+interface Props { lang: string }
+const { lang } = Astro.props;
+const [ledeA, ledeB] = tSplit(lang, 'help.lede');
+// i18n-keys: help.start help.talk help.notes help.private
+// i18n-keys: help.start.q1 help.start.a1 help.start.q2 help.start.a2 help.start.q3 help.start.a3 help.start.a3Link help.start.q4 help.start.a4
+// i18n-keys: help.talk.q1 help.talk.a1 help.talk.q2 help.talk.a2 help.talk.q3 help.talk.a3 help.talk.q4 help.talk.a4
+// i18n-keys: help.notes.q1 help.notes.a1 help.notes.q2 help.notes.a2
+// i18n-keys: help.private.q1 help.private.a1 help.private.a1Link help.private.q2 help.private.a2 help.private.q3 help.private.a3
+const LINKS: Record<string, { href: string; hreflang?: string }> = {
+  'help.start.a3': { href: DOWNLOAD_PAGE },
+  'help.private.a1': pageLink(lang, 'privacy'),
+};
+const groups = ([['start', 4], ['talk', 4], ['notes', 2], ['private', 3]] as [string, number][]).map(([id, count]) => ({
+  id, title: t(lang, `help.${id}`),
+  items: Array.from({ length: count }, (_, i) => {
+    const key = `help.${id}.a${i + 1}`;
+    const [a, b] = tSplit(lang, key);
+    const link = LINKS[key] && { ...LINKS[key], text: t(lang, `${key}Link`) };
+    return { q: t(lang, `help.${id}.q${i + 1}`), a, b, link, plain: t(lang, key, { link: link?.text ?? '' }) };
+  }),
+}));
+const faqLd = {
+  '@context': 'https://schema.org',
+  '@type': 'FAQPage',
+  mainEntity: groups.flatMap((g) => g.items).map((f) => ({ '@type': 'Question', name: f.q, acceptedAnswer: { '@type': 'Answer', text: f.plain } })),
+};
+---
+<script type="application/ld+json" set:html={JSON.stringify(faqLd).replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')} />
+<PageHead title={t(lang, 'help.title')}>{ledeA}<a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>{ledeB}</PageHead>
+
+{groups.map((g) => (
+  <section class="band" id={g.id} aria-labelledby={`${g.id}-h`}>
+    <div class="frame-row">
+      <SideHead id={`${g.id}-h`} title={g.title} />
+      <dl class="qa span-3">
+        {g.items.map((f) => (
+          <div><dt>{f.q}</dt><dd>{f.a}{f.link && <a href={f.link.href} hreflang={f.link.hreflang}>{f.link.text}</a>}{f.b}</dd></div>
+        ))}
+      </dl>
+    </div>
+  </section>
+))}
