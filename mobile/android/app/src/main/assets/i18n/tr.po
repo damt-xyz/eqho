@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Ses dosyası okunuyor…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Konuşma modeli yükleniyor…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Dil algılanıyor ve yazıya dökülüyor…"
 
@@ -99,14 +103,6 @@ msgstr "60 dakikadan uzun kayıtlar için Eqho Unlimited gerekir."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Bu ses dosyası yazıya dökülemedi."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Konuşma modeli yükleniyor…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Konuşma modeli yüklenemedi."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Luetaan äänitiedostoa…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Ladataan puhemallia…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Tunnistetaan kieltä ja litteroidaan…"
 
@@ -99,14 +103,6 @@ msgstr "Yli 60 minuutin tallenteisiin tarvitaan Eqho Unlimited."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Tätä äänitiedostoa ei voitu litteroida."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Ladataan puhemallia…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Puhemallia ei voitu ladata."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

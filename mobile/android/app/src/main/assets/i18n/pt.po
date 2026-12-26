@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Lendo o arquivo de áudio…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Carregando o modelo de voz…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Detectando o idioma e transcrevendo…"
 
@@ -99,14 +103,6 @@ msgstr "Gravações com mais de 60 minutos precisam do Eqho Unlimited."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Não foi possível transcrever este arquivo de áudio."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Carregando o modelo de voz…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Não foi possível carregar o modelo de voz."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

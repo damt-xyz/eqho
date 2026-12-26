@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Po lexohet skedari audio…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Po ngarkohet modeli i të folurit…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Po gjendet gjuha dhe po kthehet në tekst…"
 
@@ -99,14 +103,6 @@ msgstr "Regjistrimet mbi 60 minuta kërkojnë Eqho Unlimited."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Ky skedar audio nuk u kthye dot në tekst."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Po ngarkohet modeli i të folurit…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Modeli i të folurit në telefon nuk u ngarkua dot."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

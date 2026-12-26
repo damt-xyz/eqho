@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Helifaili lugemine…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Kõnemudeli laadimine…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Keele tuvastamine ja tekstiks kirjutamine…"
 
@@ -99,14 +103,6 @@ msgstr "Üle 60-minutiliste salvestiste jaoks on vaja Eqho Unlimitedit."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Seda helifaili ei õnnestunud tekstiks kirjutada."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Kõnemudeli laadimine…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Telefonis olevat kõnemudelit ei õnnestunud laadida."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

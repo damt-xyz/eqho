@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Skaitomas garso failas…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Įkeliamas kalbos modelis…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Aptinkama kalba ir transkribuojama…"
 
@@ -99,14 +103,6 @@ msgstr "Ilgesniems nei 60 minučių įrašams reikia „Eqho Unlimited“."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Šio garso failo transkribuoti nepavyko."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Įkeliamas kalbos modelis…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Nepavyko įkelti kalbos modelio."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Membaca file audio…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Memuat model suara…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Mendeteksi bahasa dan mentranskripsi…"
 
@@ -99,14 +103,6 @@ msgstr "Rekaman lebih dari 60 menit memerlukan Eqho Unlimited."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "File audio ini tidak dapat ditranskripsi."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Memuat model suara…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Model suara tidak dapat dimuat."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

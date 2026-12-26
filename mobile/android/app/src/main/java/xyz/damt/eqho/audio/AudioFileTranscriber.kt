@@ -238,38 +238,47 @@ class AudioFileTranscriber(
                         isLong = (opened.durationSeconds ?: 0.0) >= LONG_SECONDS
                     )
                 }.collect { chunk ->
-                    if (pieces == 0) loadModel(modelPath, resolvedKey, selectedLanguageCode, settings.useGpuAcceleration)
+                    if (pieces == 0) {
+                        _state.value = _state.value.copy(statusText = tr("Loading speech model…"), progressFraction = null)
+                    }
                     pieces++
                     coroutineContext.ensureActive()
                     awake.acquire(PIECE_AWAKE_MS)
                     val chunkLang = lockedLang ?: "auto"
                     val total = file.durationSeconds
                     val isLong = total != null && total * AudioChunkSplitter.TARGET_SAMPLE_RATE > AudioChunkSplitter.MAX_CHUNK_SAMPLES
-                    _state.value = _state.value.copy(
-                        statusText = when {
-                            isLong -> progressText(
-                                doneSeconds = seconds,
-                                totalSeconds = total!!,
-                                detectedLanguage = lockedLang?.takeIf { autoMode }?.let { code ->
-                                    languages.firstOrNull { it.code.equals(code, ignoreCase = true) }?.name ?: code.uppercase()
-                                }
-                            )
-                            autoMode && lockedLang == null -> tr("Detecting language & transcribing…")
-                            else -> tr("Transcribing audio…")
-                        },
-                        progressFraction = when {
-                            total != null -> (seconds / total).toFloat().coerceIn(0.02f, 0.98f)
-                            else -> null
-                        }
-                    )
-
-                    val result = EngineRuntimeManager.engine.transcribePcm16(
-                        samples = chunk,
-                        language = chunkLang,
-                        initialPrompt = "",
-                        removeFillers = settings.removeFillers,
-                        voiceCommands = false
-                    )
+                    val result = EngineRuntimeManager.withFileModel(
+                        modelPath = modelPath,
+                        modelKey = resolvedKey,
+                        languageCode = selectedLanguageCode,
+                        useGpu = settings.useGpuAcceleration
+                    ) {
+                        _state.value = _state.value.copy(
+                            statusText = when {
+                                isLong -> progressText(
+                                    doneSeconds = seconds,
+                                    totalSeconds = total!!,
+                                    detectedLanguage = lockedLang?.takeIf { autoMode }?.let { code ->
+                                        languages.firstOrNull { it.code.equals(code, ignoreCase = true) }?.name ?: code.uppercase()
+                                    }
+                                )
+                                autoMode && lockedLang == null -> tr("Detecting language & transcribing…")
+                                else -> tr("Transcribing audio…")
+                            },
+                            progressFraction = when {
+                                total != null -> (seconds / total).toFloat().coerceIn(0.02f, 0.98f)
+                                else -> null
+                            }
+                        )
+                        EngineRuntimeManager.engine.transcribePcm16(
+                            samples = chunk,
+                            language = chunkLang,
+                            initialPrompt = "",
+                            removeFillers = settings.removeFillers,
+                            voiceCommands = false
+                        )
+                    }
+                    coroutineContext.ensureActive()
                     val transcript = result.getOrElse { err ->
                         throw IllegalStateException(err.message ?: tr("Offline transcription failed."), err)
                     }
@@ -397,12 +406,5 @@ class AudioFileTranscriber(
             }
         }
         return true
-    }
-
-    private suspend fun loadModel(path: String, key: String, languageCode: String, useGpu: Boolean) {
-        _state.value = _state.value.copy(statusText = tr("Loading speech model…"), progressFraction = null)
-        EngineRuntimeManager.engine.chooseLanguage(languageCode)
-        EngineRuntimeManager.ensureLoadedMeasured(modelPath = path, modelKey = key, threads = 0, useGpu = useGpu)
-            .onFailure { throw IllegalStateException(it.message ?: tr("Could not load local speech model."), it) }
     }
 }

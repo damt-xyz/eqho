@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "正在读取音频文件…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "正在加载语音模型…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "正在检测语言并转写…"
 
@@ -99,14 +103,6 @@ msgstr "超过 60 分钟的录音需要 Eqho Unlimited。"
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "无法转写此音频文件。"
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "正在加载语音模型…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "无法加载语音模型。"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

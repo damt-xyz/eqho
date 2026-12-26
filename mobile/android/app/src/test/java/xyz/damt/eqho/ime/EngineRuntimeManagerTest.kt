@@ -3,6 +3,8 @@ package xyz.damt.eqho.ime
 import android.content.ComponentCallbacks2
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -131,6 +133,58 @@ class EngineRuntimeManagerTest {
         DictationSessionGate.release(DictationSessionGate.Owner.IME)
         advanceMinutes(1)
         assertFalse(engine.loaded)
+    }
+
+    private suspend fun filePiece(text: String): String? = EngineRuntimeManager.withFileModel(
+        modelPath = MODEL_A,
+        modelKey = "a",
+        languageCode = "lv",
+        useGpu = false
+    ) { Result.success("$text with ${engine.loadedPaths.last()}") }.getOrNull()
+
+    @Test
+    fun audioFileGetsItsOwnModelBackAfterADictationWithAnother() = managerTest {
+        assertEquals("one with $MODEL_A", filePiece("one"))
+        assertEquals("two with $MODEL_A", filePiece("two"))
+        assertEquals("Loaded once for both pieces", listOf(MODEL_A), engine.loadedPaths)
+
+        EngineRuntimeManager.ensureLoaded(MODEL_B)
+        assertEquals("three with $MODEL_A", filePiece("three"))
+    }
+
+    @Test
+    fun audioFileWaitsWhileSomebodyDictates() = managerTest {
+        assertTrue(DictationSessionGate.tryAcquire(DictationSessionGate.Owner.OVERLAY))
+        EngineRuntimeManager.ensureLoaded(MODEL_B)
+        var text: String? = null
+        val piece = launch { text = filePiece("one") }
+        advanceTimeBy(60_000L)
+        assertNull("The dictation keeps its model", text)
+        assertEquals(listOf(MODEL_B), engine.loadedPaths)
+
+        DictationSessionGate.release(DictationSessionGate.Owner.OVERLAY)
+        piece.join()
+        assertEquals("one with $MODEL_A", text)
+    }
+
+    @Test
+    fun audioFileTriesAPieceAgainWhenADictationTookTheModel() = managerTest {
+        var tries = 0
+        val piece = async {
+            EngineRuntimeManager.withFileModel(MODEL_A, "a", "lv", useGpu = false) {
+                tries++
+                if (tries == 1) {
+                    DictationSessionGate.tryAcquire(DictationSessionGate.Owner.IME)
+                    Result.failure(IllegalStateException("No model"))
+                } else {
+                    Result.success("done")
+                }
+            }
+        }
+        advanceTimeBy(1_000L)
+        assertEquals(1, tries)
+        DictationSessionGate.release(DictationSessionGate.Owner.IME)
+        assertEquals("done", piece.await().getOrNull())
     }
 
     @Test

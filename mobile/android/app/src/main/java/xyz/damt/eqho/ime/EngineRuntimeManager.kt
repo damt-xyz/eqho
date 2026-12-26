@@ -9,7 +9,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -71,6 +73,7 @@ data class EngineLoadOutcome(
 object EngineRuntimeManager {
 
     private const val MIN_PREWARM_AVAIL_MEM_BYTES = 300L * 1024L * 1024L
+    private const val DICTATION_CHECK_MS = 200L
     private const val DEFAULT_IDLE_UNLOAD_MINUTES = 5
 
     private val mutex = Mutex()
@@ -261,6 +264,35 @@ object EngineRuntimeManager {
             }
         } finally {
             scheduleIdleUnload()
+        }
+    }
+
+    /**
+     * Runs [transcribe] for one piece of an audio file, with the file's own model. A file can take
+     * minutes, and meanwhile a dictation or a voice note may need another model or language, so
+     * the model is checked before every piece and nobody can switch it until the piece is done.
+     * Waits while somebody dictates.
+     */
+    suspend fun <T> withFileModel(
+        modelPath: String,
+        modelKey: String,
+        languageCode: String,
+        useGpu: Boolean,
+        transcribe: () -> Result<T>
+    ): Result<T> {
+        while (true) {
+            while (!DictationSessionGate.isFree()) delay(DICTATION_CHECK_MS)
+            mutex.withLock {
+                if (DictationSessionGate.isFree()) {
+                    engine.chooseLanguage(languageCode)
+                    loadLocked(modelPath = modelPath, modelKey = modelKey, threads = 0, useGpu = useGpu)
+                        .onFailure { return Result.failure(it) }
+                    currentCoroutineContext().ensureActive()
+                    val result = transcribe()
+                    // A dictation that starts right now can take the model away: then try again after it.
+                    if (result.isSuccess || DictationSessionGate.isFree()) return result
+                }
+            }
         }
     }
 

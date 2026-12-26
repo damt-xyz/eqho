@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "ກຳລັງອ່ານໄຟລ໌ສຽງ…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "ກຳລັງໂຫຼດໂມເດວສຽງເວົ້າ…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "ກຳລັງກວດຫາພາສາ ແລະ ຖອດສຽງ…"
 
@@ -99,14 +103,6 @@ msgstr "ການບັນທຶກທີ່ຍາວກວ່າ 60 ນາທ�
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "ຖອດສຽງໄຟລ໌ນີ້ບໍ່ໄດ້."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "ກຳລັງໂຫຼດໂມເດວສຽງເວົ້າ…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "ໂຫຼດໂມເດວສຽງເວົ້າໃນໂທລະສັບບໍ່ໄດ້."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

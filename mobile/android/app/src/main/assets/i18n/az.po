@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Səs faylı oxunur…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Nitq modeli yüklənir…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Dil müəyyən edilir və mətnə çevrilir…"
 
@@ -99,14 +103,6 @@ msgstr "60 dəqiqədən uzun yazılar üçün Eqho Unlimited lazımdır."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Bu səs faylını mətnə çevirmək alınmadı."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Nitq modeli yüklənir…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Telefondakı nitq modelini yükləmək alınmadı."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

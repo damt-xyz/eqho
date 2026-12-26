@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Читання аудіофайлу…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Завантаження мовної моделі…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Визначення мови й розшифрування…"
 
@@ -99,14 +103,6 @@ msgstr "Для записів понад 60 хвилин потрібен Eqho U
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Не вдалося розшифрувати цей аудіофайл."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Завантаження мовної моделі…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Не вдалося завантажити мовну модель."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

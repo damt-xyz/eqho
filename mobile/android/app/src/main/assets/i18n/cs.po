@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Načítá se zvukový soubor…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Načítá se řečový model…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Zjišťuje se jazyk a přepisuje se…"
 
@@ -99,14 +103,6 @@ msgstr "Nahrávky delší než 60 minut vyžadují Eqho Unlimited."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Tento zvukový soubor se nepodařilo přepsat."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Načítá se řečový model…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Řečový model se nepodařilo načíst."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

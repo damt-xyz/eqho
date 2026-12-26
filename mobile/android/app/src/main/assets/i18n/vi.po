@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Đang đọc tệp âm thanh…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Đang nạp mô hình giọng nói…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Đang nhận diện ngôn ngữ và chép lời…"
 
@@ -99,14 +103,6 @@ msgstr "Bản ghi âm dài hơn 60 phút cần có Eqho Unlimited."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Không chép lời được tệp âm thanh này."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Đang nạp mô hình giọng nói…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Không nạp được mô hình giọng nói."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Hangfájl beolvasása…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Beszédmodell betöltése…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Nyelvfelismerés és leirat készítése…"
 
@@ -99,14 +103,6 @@ msgstr "A 60 percnél hosszabb felvételekhez Eqho Unlimited szükséges."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Nem sikerült leiratot készíteni ebből a hangfájlból."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Beszédmodell betöltése…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Nem sikerült betölteni a beszédmodellt a telefonról."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

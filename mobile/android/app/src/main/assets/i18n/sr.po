@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Čitanje audio datoteke…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Učitavanje govornog modela…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Otkrivanje jezika i transkribovanje…"
 
@@ -99,14 +103,6 @@ msgstr "Za snimke duže od 60 minuta potreban je Eqho Unlimited."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Ova audio datoteka nije mogla da se transkribuje."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Učitavanje govornog modela…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Govorni model nije mogao da se učita."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

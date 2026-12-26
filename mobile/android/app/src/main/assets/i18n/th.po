@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "กำลังอ่านไฟล์เสียง…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "กำลังโหลดโมเดลเสียงพูด…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "กำลังตรวจหาภาษาและถอดเสียง…"
 
@@ -99,14 +103,6 @@ msgstr "การบันทึกที่ยาวกว่า 60 นาท�
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "ถอดเสียงไฟล์นี้ไม่ได้"
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "กำลังโหลดโมเดลเสียงพูด…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "โหลดโมเดลเสียงพูดในโทรศัพท์ไม่ได้"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

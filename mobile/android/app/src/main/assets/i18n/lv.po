@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "Lasa audio failu…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Ielādē runas modeli…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "Nosaka valodu un transkribē…"
 
@@ -99,14 +103,6 @@ msgstr "Ierakstiem, kas garāki par 60 minūtēm, nepieciešams Eqho Unlimited."
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Šo audio failu neizdevās transkribēt."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Ielādē runas modeli…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Runas modeli neizdevās ielādēt."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"

@@ -69,6 +69,10 @@ msgid "Decoding audio file…"
 msgstr "آڈیو فائل پڑھی جا رہی ہے…"
 
 #: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "آواز کا ماڈل لوڈ ہو رہا ہے…"
+
+#: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
 msgstr "زبان پہچانی جا رہی ہے اور متن بن رہا ہے…"
 
@@ -99,14 +103,6 @@ msgstr "60 منٹ سے لمبی ریکارڈنگز کے لیے Eqho Unlimited د
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "اس آڈیو فائل سے متن نہیں بن سکا۔"
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "آواز کا ماڈل لوڈ ہو رہا ہے…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "فون پر موجود آواز کا ماڈل لوڈ نہیں ہو سکا۔"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
