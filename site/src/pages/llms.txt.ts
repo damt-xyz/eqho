@@ -15,6 +15,7 @@ const body = `# Eqho
 - Help: https://eqho.damt.xyz/help/
 - Privacy: https://eqho.damt.xyz/privacy/
 - Download (Windows, Linux, macOS): https://eqho.damt.xyz/download/
+- Eqho for Android: in a closed beta on Google Play, how to join: https://eqho.damt.xyz/download/#android
 - Price: the versions on the download page have no limit. The Microsoft Store version comes with 1.0: 60 minutes every 7 days (dictation, voice notes and audio files), unlimited use is a one-time unlock ($9.99). No subscription, no ads.
 - Source code: ${REPO_URL} (AGPL-3.0)
 - All releases: ${RELEASES_URL}

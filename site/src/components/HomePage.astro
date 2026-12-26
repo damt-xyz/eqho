@@ -5,11 +5,12 @@ import DownloadButton from './DownloadButton.astro';
 import DictationDemo from './DictationDemo.astro';
 import GetRow from './GetRow.astro';
 import NoteDemo from './NoteDemo.astro';
+import Phones from './Phones.astro';
 import Points from './Points.astro';
 import Shot from './Shot.astro';
 import SideHead from './SideHead.astro';
 import WaveField from './WaveField.astro';
-import { DOWNLOAD_PAGE, VERSION } from '../lib/site';
+import { ANDROID_BETA, DOWNLOAD_PAGE, VERSION } from '../lib/site';
 import { SITE, pageLink, pagePath, t } from '../lib/i18n';
 
 interface Props { lang: string }
@@ -119,9 +120,21 @@ const appLd = {
   </div>
 </section>
 
+<section class="band" aria-labelledby="android-h">
+  <div class="frame-row">
+    <div class="cell span-2 half">
+      <h2 id="android-h">{t(lang, 'home.android.title')}</h2>
+      <p class="sub">{t(lang, 'home.android.body')}</p>
+      <div class="cta-row"><a class="btn btn-line" href={ANDROID_BETA} hreflang={lang === 'en' ? undefined : 'en'}>{t(lang, 'home.android.link')}</a></div>
+    </div>
+    <div class="cell span-2 staged phones-cell"><Phones alt={t(lang, 'home.android.alt')} /></div>
+  </div>
+</section>
+
 <GetRow lang={lang} />
 
 <style>
+  .phones-cell { display: grid; overflow: hidden; padding-block: clamp(36px, 5vw, 72px) 0; }
   .hero-text .meta { margin-block-start: 18px; }
   .next { margin-block-start: 10px; font-size: 0.875rem; line-height: 1.5; color: var(--muted); max-width: 48ch; }
   .stats > div { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
