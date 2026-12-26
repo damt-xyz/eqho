@@ -8,8 +8,14 @@ const body = `# Eqho
 > Offline dictation for Windows: press Alt + Q in any app, talk, and your words appear at the cursor. Speech recognition runs locally on your graphics card or processor, in ${ACTIVE_LANGUAGE_COUNT} languages. Free for 60 minutes every 7 days on the Microsoft Store, with a one-time unlock for unlimited use.
 
 - Site: https://eqho.damt.xyz/
+- Features: https://eqho.damt.xyz/features/
+- Voice notes in chats: https://eqho.damt.xyz/voice-notes/
+- Languages: https://eqho.damt.xyz/languages/
+- Pricing: https://eqho.damt.xyz/pricing/ (teams: https://eqho.damt.xyz/business/, in preparation)
+- Help: https://eqho.damt.xyz/help/
+- Privacy: https://eqho.damt.xyz/privacy/
 - Get it: Microsoft Store (publisher page until the listing is live), ${STORE_URL}
-- Price: free for 60 minutes of dictation every 7 days. Unlimited use is a one-time unlock ($9.99). No subscription, no ads. The builds on GitHub are free and have no limit.
+- Price: free for 60 minutes every 7 days (dictation, voice notes and audio files). Unlimited use is a one-time unlock ($9.99). No subscription, no ads. The builds on GitHub are free and have no limit.
 - Source code: ${REPO_URL} (AGPL-3.0)
 - Linux and macOS builds: ${RELEASES_URL}
 - Support: support@damt.xyz

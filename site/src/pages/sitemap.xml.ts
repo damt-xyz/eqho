@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { LOCALIZED_PAGES, SITE, pageLangs, pagePath } from '../lib/i18n';
 
-const LASTMOD = '2026-11-27';
+const LASTMOD = '2026-12-26';
 const META: Record<string, { freq: string; prio: string }> = {
   '': { freq: 'monthly', prio: '1.0' },
   features: { freq: 'monthly', prio: '0.8' },
