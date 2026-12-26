@@ -9,6 +9,8 @@ use std::f32::consts::PI;
 
 const MAX_WIDTH: u32 = 720;
 const MAX_HEIGHT: u32 = 400;
+/// Pictures with fewer pixels are drawn by one worker.
+const SMALL: usize = 5000;
 /// Points per strand. The sign is two strands, from one outer end to the other and back.
 const STEPS: usize = 39;
 const POINTS: usize = STEPS + 1;
@@ -21,6 +23,16 @@ const DOT_PRISM: f32 = 1.5;
 /// The dot's glass on the light theme.
 const DOT_BODY: [f32; 3] = [0.040, 0.215, 0.520];
 const DOT_TINT: [f32; 3] = [0.050, 0.320, 0.800];
+/// The colours of the dot, for dark and for light surroundings, in the order of a rainbow. Blue and gold
+/// next to each other would mix to mauve.
+const DOT_SPECTRUM: [[[f32; 3]; 2]; 6] = [
+    [[0.01, 0.13, 1.00], [0.01, 0.22, 0.88]],
+    [[0.03, 0.72, 1.75], [0.02, 0.52, 1.00]],
+    [[0.06, 1.55, 2.05], [0.04, 0.86, 1.00]],
+    [[0.55, 2.10, 1.35], [0.40, 0.96, 0.76]],
+    [[2.60, 1.95, 0.75], [1.00, 0.88, 0.48]],
+    [[2.80, 1.15, 0.42], [1.00, 0.62, 0.34]],
+];
 /// How far the glow reaches outside the shape, in pill heights.
 const GLOW_REACH: f32 = 0.42;
 
@@ -98,6 +110,25 @@ fn mix(a: f32, b: f32, t: f32) -> f32 {
 #[inline]
 fn mix3(a: [f32; 3], b: [f32; 3], t: f32) -> [f32; 3] {
     [mix(a[0], b[0], t), mix(a[1], b[1], t), mix(a[2], b[2], t)]
+}
+
+/// Soft random values from -1 to 1 that change with place and time and never repeat.
+fn noise(x: f32, y: f32, t: f32, seed: u32) -> f32 {
+    let floor = [x, y, t].map(f32::floor);
+    let [u, v, w] = [x - floor[0], y - floor[1], t - floor[2]].map(|f| f * f * f * (f * (f * 6.0 - 15.0) + 10.0));
+    let [ix, iy, it] = floor.map(|f| f as i32 as u32);
+    let corner = |dx: u32, dy: u32, dt: u32| {
+        let mut hash = ix.wrapping_add(dx).wrapping_mul(0x9E37_79B1)
+            ^ iy.wrapping_add(dy).wrapping_mul(0x85EB_CA77)
+            ^ it.wrapping_add(dt).wrapping_mul(0xC2B2_AE3D)
+            ^ seed.wrapping_mul(0x27D4_EB2F);
+        hash = (hash ^ (hash >> 15)).wrapping_mul(0x2C1B_3C6D);
+        hash = (hash ^ (hash >> 12)).wrapping_mul(0x297A_2D39);
+        ((hash ^ (hash >> 15)) >> 8) as f32 / 8_388_608.0 - 1.0
+    };
+    let plane =
+        |dt| mix(mix(corner(0, 0, dt), corner(1, 0, dt), u), mix(corner(0, 1, dt), corner(1, 1, dt), u), v);
+    mix(plane(0), plane(1), w)
 }
 
 #[inline]
@@ -335,7 +366,7 @@ impl Scene {
 
         if self.ribbons < 1.0 {
             if self.is_dot {
-                self.add_crescents(&mut col, x, y, 1.0 - self.ribbons);
+                self.add_flow(&mut col, x, y, 1.0 - self.ribbons);
             } else {
                 self.add_pill_waves(&mut col, column, y, 1.0 - self.ribbons);
             }
@@ -415,17 +446,29 @@ impl Scene {
         }
     }
 
-    /// The same two lights in the dot, as crescents that circle in the ball. Bands across it would look
-    /// like a "no entry" sign.
-    fn add_crescents(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
-        for (ribbon, (speed, start, size)) in RIBBONS.iter().zip([(0.9, 0.6, 0.60), (-0.6, 3.4, 0.42)]) {
-            let (sin, cos) = (speed * self.time + start).sin_cos();
-            let (dx, dy) = (x / self.radius - 0.26 * cos, y / self.radius - 0.26 * sin);
-            let far = (dx * dx + dy * dy).sqrt();
-            let facing = (dx * cos + dy * sin) / far.max(1e-3);
-            let bright = (0.55 + 0.45 * facing) * ribbon.strength * 1.25 * strength;
-            self.paint(col, ribbon, far - size, bright);
-        }
+    /// The colours in the dot: random soft clouds that melt into each other, never the same twice. Nothing
+    /// goes around in a circle, that looks like a wheel or, with a dark middle, like an eye.
+    fn add_flow(&self, col: &mut [f32; 3], x: f32, y: f32, strength: f32) {
+        let (x, y) = (x / self.radius, y / self.radius);
+        // Not the same time everywhere, so the whole dot never holds still at once.
+        let t = 0.50 * self.time + 0.35 * x + 0.22 * y;
+        let bend_x = noise(0.9 * x, 0.9 * y, 0.8 * t, 1);
+        let bend_y = noise(0.9 * x, 0.9 * y, 0.8 * t + 0.5, 2);
+        let (px, py) = (0.90 * (x + 0.70 * bend_x), 0.90 * (y + 0.70 * bend_y));
+        // The finer clouds lie at an angle to the others, or the grid behind them would show.
+        let fine = noise(1.5 * px + 1.1 * py, 1.5 * py - 1.1 * px, 1.3 * t, 4);
+        let clouds = noise(px, py, t, 3) + 0.28 * fine;
+        // Slowly the whole dot turns more blue or more golden.
+        let mood = noise(0.5, 0.5, 0.17 * self.time, 5);
+
+        // A dark cloud in the middle looks like the pupil of an eye, so the middle is a little brighter.
+        let middle = 0.28 * (1.0 - x * x - y * y).max(0.0);
+
+        let steps = (DOT_SPECTRUM.len() - 1) as f32;
+        let place = (0.23 + 0.55 * clouds + 0.30 * mood + middle).clamp(0.0, 0.9999) * steps;
+        let [from, to] = [place as usize, place as usize + 1]
+            .map(|i| mix3(DOT_SPECTRUM[i][0], DOT_SPECTRUM[i][1], self.light));
+        *col = mix3(*col, mix3(from, to, smooth(0.0, 1.0, place.fract())), strength);
     }
 
     /// Adds one band of light with its rainbow edge. `off` is the distance to its middle in tube radii.
@@ -450,8 +493,13 @@ impl Scene {
             return [0.0; 4];
         }
         let mut squares = [[0.0_f32; POINTS]; 2];
-        let near_a = self.strands[0].squares(x, y, &mut squares[0]);
-        let near_b = self.strands[1].squares(x, y, &mut squares[1]);
+        let (near_a, near_b) = if self.is_flat() {
+            // Both strands are the same straight line. The dot is drawn all the time and must be cheap.
+            let past = (x.abs() - self.half_width).max(0.0);
+            (past * past + y * y, past * past + y * y)
+        } else {
+            (self.strands[0].squares(x, y, &mut squares[0]), self.strands[1].squares(x, y, &mut squares[1]))
+        };
         let closest = near_a.min(near_b).sqrt() - self.radius;
         if closest > GLOW_REACH {
             return [0.0; 4];
@@ -537,10 +585,12 @@ fn render(width: u32, height: u32, unit: f32, scene: impl Fn(f32) -> Scene) -> V
     let columns: Vec<Column> =
         (0..w).map(|xi| scene.column((xi as f32 + 0.5 - w as f32 / 2.0) / unit)).collect();
     let mut out = vec![0_u8; w * h * 4];
-    // Rows in the middle cost the most, so three workers take turns row by row.
+    // Rows in the middle cost the most, so three workers take turns row by row. For a small picture it
+    // takes longer to start them than to draw.
+    let workers = if w * h < SMALL { 1 } else { 3 };
     let mut lanes: [Vec<(usize, &mut [u8])>; 3] = [Vec::new(), Vec::new(), Vec::new()];
     for (y, row) in out.chunks_exact_mut(w * 4).enumerate() {
-        lanes[y % 3].push((y, row));
+        lanes[y % workers].push((y, row));
     }
     let draw = |lane: Vec<(usize, &mut [u8])>| {
         for (yi, row) in lane {
@@ -555,6 +605,10 @@ fn render(width: u32, height: u32, unit: f32, scene: impl Fn(f32) -> Scene) -> V
         }
     };
     let [first, second, third] = lanes;
+    if workers == 1 {
+        draw(first);
+        return out;
+    }
     std::thread::scope(|scope| {
         scope.spawn(|| draw(second));
         scope.spawn(|| draw(third));
@@ -627,6 +681,59 @@ mod tests {
             }
             assert!(alpha(&sign, 0.55, 0.0) < 120, "the sign has a hole");
             assert!(alpha(&sign, 0.92, 0.0) > 230, "the sign has its full width");
+        }
+    }
+
+    /// Colours at the middle and in a ring around it.
+    fn dot_colors(time: f32, light: f32) -> [[i32; 3]; 13] {
+        let dot = render_unlimited_dot(60, 60, 60.0, time, 0.0, 0.3, light);
+        std::array::from_fn(|k| {
+            let (s, c) = (k as f32 * PI / 6.0).sin_cos();
+            let ring = if k == 12 { 0.0 } else { 0.24 };
+            let i = (((30.0 + s * ring * 60.0) as usize) * 60 + (30.0 + c * ring * 60.0) as usize) * 4;
+            [dot[i] as i32, dot[i + 1] as i32, dot[i + 2] as i32]
+        })
+    }
+
+    #[test]
+    fn the_dot_has_many_colors_but_no_purple_and_is_not_an_eye() {
+        for light in [0.0, 1.0] {
+            let (mut eyes, mut blue, mut warm) = (0, 0, 0);
+            for step in 0..600 {
+                let colors = dot_colors(step as f32 * 0.7, light);
+                for [r, g, b] in colors {
+                    assert!(g + 30 >= r.min(b), "purple at step {step}, light {light}: {r} {g} {b}");
+                    blue += i32::from(b > g && g > r);
+                    warm += i32::from(r > b);
+                }
+                let bright = |[r, g, b]: [i32; 3]| r + 2 * g + b / 2;
+                let around = colors[..12].iter().filter(|c| bright(**c) > bright(colors[12]) + 70).count();
+                eyes += i32::from(around >= 10);
+            }
+            let all = 600 * 13;
+            assert!(blue > all / 2, "mostly blue, light {light}: {blue} of {all}");
+            assert!(warm > all / 20, "some gold, light {light}: {warm} of {all}");
+            assert!(eyes <= 20, "a dark middle in {eyes} of 600 pictures, light {light}");
+        }
+    }
+
+    #[test]
+    fn the_dot_never_shows_the_same_picture_again_and_never_jumps() {
+        let far = |a: &[[i32; 3]; 13], b: &[[i32; 3]; 13]| {
+            a.iter().flatten().zip(b.iter().flatten()).map(|(x, y)| (x - y).abs()).sum::<i32>() / 39
+        };
+        // Three quarters of an hour, and a phone that has shown the dot for two days.
+        for start in [0.0, 172_800.0] {
+            let pictures: Vec<_> = (0..400).map(|i| dot_colors(start + i as f32 * 6.7, 0.0)).collect();
+            for (i, a) in pictures.iter().enumerate() {
+                let same = pictures[..i].iter().filter(|b| far(a, b) < 2).count();
+                assert_eq!(same, 0, "picture {i} after {start} seconds was there before");
+            }
+            for i in 0..600 {
+                let t = start + i as f32 * 0.1;
+                let jump = far(&dot_colors(t, 0.0), &dot_colors(t + 0.1, 0.0));
+                assert!(jump < 24, "a jump of {jump} at {t}");
+            }
         }
     }
 

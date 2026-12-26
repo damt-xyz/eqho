@@ -104,6 +104,17 @@ class TypingTest {
                 assertEquals("${layout.code} ${layer.id}", keys.size, keys.toSet().size)
             }
         }
+        // Letters and symbols have the same comma, and none of the two pages has a Latin one left.
+        for (code in listOf("fa", "ur")) {
+            val layout = typingLayouts.getValue(code)
+            for (layer in listOf(KeyboardLayouts.letters, KeyboardLayouts.symbols1)) {
+                val typed = layout.rowsFor(layer).flatMap { it.keys }.map { it.output }
+                assertTrue("$code ${layer.id}", "،" in typed)
+                assertFalse("$code ${layer.id}", "," in typed)
+            }
+        }
+        val hungarian = typingLayouts.getValue("hu").rowsFor(KeyboardLayouts.letters).flatMap { it.keys }.map { it.output }
+        assertTrue(hungarian.containsAll("öüóőúéáű".map { it.toString() }))
         // An address keeps its Latin full stop.
         val urdu = typingLayouts.getValue("ur")
         assertEquals("۔", urdu.rowsFor(KeyboardLayouts.letters).last().keys.single { it.id == "letter_period" }.output)

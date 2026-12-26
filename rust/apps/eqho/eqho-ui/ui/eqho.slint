@@ -255,6 +255,7 @@ export component DashboardWindow inherits Window {
     in property <[string]> transcribe-language-options: ["Auto-detect", "English"];
     in-out property <int> transcribe-language-index: 1;
     in property <string> transcribe-language-hint: "";
+    in property <bool> transcribe-hint-is-calm: false;
     in property <[HistoryRowItem]> transcribe-rows: [];
     in property <image> word-export-icon;
     in property <[ExportTargetItem]> export-targets: [];
@@ -614,6 +615,7 @@ export component DashboardWindow inherits Window {
                 language-options: root.transcribe-language-options;
                 language-index <=> root.transcribe-language-index;
                 language-hint: root.transcribe-language-hint;
+                hint-is-calm: root.transcribe-hint-is-calm;
                 transcribing-file: root.transcribing-file;
                 transcribe-status <=> root.transcribe-status;
                 files-waiting: root.files-waiting;

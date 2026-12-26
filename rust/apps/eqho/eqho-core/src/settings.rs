@@ -1157,8 +1157,10 @@ impl Settings {
         self.vad_sensitivity = self.vad_sensitivity.clamp(0.5, 2.0);
         self.ui_scale = self.ui_scale.clamp(1.0, 2.0);
         self.history_trash_days = self.history_trash_days.clamp(0, 365);
-        self.model_size =
-            crate::modelstore::normalize_speech_model_key(&self.model_size).to_owned();
+        if !crate::modelstore::is_earlier_model_cached(&self.resolve_model_dir(), &self.model_size) {
+            self.model_size =
+                crate::modelstore::normalize_speech_model_key(&self.model_size).to_owned();
+        }
         let norm_lang = self.language.trim().to_ascii_lowercase();
         if supported_language_name(&norm_lang).is_some() {
             self.language = norm_lang;
@@ -1813,13 +1815,20 @@ mod tests {
             ("nonexistent-model", "large-v3-turbo-q5"),
         ];
         for (old_key, expected_key) in cases {
-            let raw: Value =
-                serde_json::from_str(&format!(r#"{{"model_size": "{old_key}"}}"#)).unwrap();
+            let raw = serde_json::json!({ "model_size": old_key, "model_dir": dir });
             let loaded = Settings::from_json_object(raw.as_object().unwrap());
             assert_eq!(
                 loaded.model_size, expected_key,
                 "legacy model {old_key} should migrate to {expected_key}"
             );
+        }
+        // One that is still on the PC keeps working.
+        fs::create_dir_all(dir.join("whispercpp")).unwrap();
+        fs::write(dir.join("whispercpp/ggml-medium.bin"), vec![0; 1_100_000]).unwrap();
+        for (old_key, expected_key) in [("medium", "medium"), ("small", "small-q5")] {
+            let raw = serde_json::json!({ "model_size": old_key, "model_dir": dir });
+            let loaded = Settings::from_json_object(raw.as_object().unwrap());
+            assert_eq!(loaded.model_size, expected_key);
         }
         let _ = fs::remove_dir_all(&dir);
     }

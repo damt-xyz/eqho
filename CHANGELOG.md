@@ -12,7 +12,7 @@
 - White buttons such as "Download" are readable on Xiaomi phones. Their dark mode painted the dark text white.
 - The two quality cards stay next to each other when Android's text size is a bit larger.
 - New unlock screen with a living infinity sign: light flows through it for as long as you look at it. The buy screen grows to the full screen, and the sign stays in sight above Google's payment window. Once you have paid, it springs up to its full size. If you cancel, it leads back. With Android's "Remove animations" on, nothing moves.
-- With Eqho Unlimited, the dot next to the logo is a small ball of blue glass with a rainbow line in it. Now and then it opens into the infinity sign.
+- With Eqho Unlimited, the dot next to the logo is a small ball of glass with colours that melt into each other and never repeat. Now and then it opens into the infinity sign.
 - Clearer words about what you buy: "No weekly limit for dictation and voice notes", "Pay once, no subscription, no ads". After the payment: "No more weekly limit" and a button that takes you to dictation, "Start talking".
 - Messages about a purchase come in the app's language too, and are shorter.
 - The script choice, "Cyrillic" or "Latin", is translated. Small headings use the right Turkish capitals, "DİLİ" instead of "DILI".
@@ -290,6 +290,8 @@ Eqho leaves the beta. 43 offline languages, each measured on recordings of real 
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
 
 ### Fixed
+- **The hotkey never downloads anything by itself.** Without a speech model on the PC it started to record and downloaded up to 1.6 GB in the background, while your words got lost. Now it says that the language is not ready and where to download it, before you speak.
+- **Models from version 0.9.5 keep working.** After an update, Medium, Small, Base and Tiny were not found any more, and the Audio tab started a new download although a working model was there. Eqho now uses what you have until you download something newer, says so, and lists old models under Downloaded models, so you can remove them.
 - **Thai and Lao: the vowel "am" is one letter again.** The model wrote it as two signs, so a search in History did not find words such as the ones for "water" or "work". Now it is written the way everybody types it.
 - **The open tab keeps its round end.** Moving the pointer over the next tab, most visibly from Dictation to Language, shaved off the end of the chip.
 - **"Chinese" finds Mandarin.** The search in the language list only knew the name "Mandarin".

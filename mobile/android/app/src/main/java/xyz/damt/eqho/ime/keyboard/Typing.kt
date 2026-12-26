@@ -89,6 +89,9 @@ class TypingLayout(
         !rightToLeft -> key
         key.output == "?" -> key.copy(label = "؟", output = "؟", ownLetters = "?")
         key.output == ";" -> key.copy(label = "؛", output = "؛", ownLetters = ";")
+        // The comma next to the space bar opens the emoji with a long press, so only the other one has the Latin comma.
+        key.output == "," && key.id == "symbols_comma" -> key.copy(label = "،", output = "،")
+        key.output == "," -> key.copy(label = "،", output = "،", ownLetters = ",")
         else -> key
     }
 
@@ -266,7 +269,7 @@ val typingLayouts = listOf(
     TypingLayout("lv","Latviešu",Q,"sveiki paldies lūdzu labdien labrīt labvakar šodien rīt labi kā kas ļoti tagad vēl jā nē varu kad atā", "ludzu=lūdzu paldeis=paldies",
         "a=ā c=č e=ē g=ģ i=ī k=ķ l=ļ n=ņ s=š u=ū z=ž"),
     TypingLayout("tr","Türkçe","qwertyuıopğü asdfghjklşi zxcvbnmöç","merhaba teşekkürler lütfen günaydın iyi günler akşamlar bugün yarın nasıl nasılsın çok tamam evet hayır şimdi daha var için", "tesekkurler=teşekkürler lutfen=lütfen gunaydin=günaydın"),
-    TypingLayout("hu","Magyar","qwertzuiopőú asdfghjkléáű yxcvbnmöó","szia köszönöm kérlek jó reggelt napot estét éjszakát ma holnap hogy vagy nagyon igen nem most később mikor hol miért rendben", "koszonom=köszönöm kerlek=kérlek köszönm=köszönöm",
+    TypingLayout("hu","Magyar","qwertzuiopőú asdfghjkléáű yxcvbnmöüó","szia köszönöm kérlek jó reggelt napot estét éjszakát ma holnap hogy vagy nagyon igen nem most később mikor hol miért rendben", "koszonom=köszönöm kerlek=kérlek köszönm=köszönöm",
         "a=á e=é i=í o=óöő u=üúű"),
     TypingLayout("et","Eesti","qwertyuiopüõ asdfghjklöä zxcvbnm","tere aitäh palun hommikust päevast õhtust täna homme kuidas läheb väga jah ei nüüd hiljem millal kus miks hästi", "aitah=aitäh aitähh=aitäh palnu=palun",
         "s=š z=ž"),

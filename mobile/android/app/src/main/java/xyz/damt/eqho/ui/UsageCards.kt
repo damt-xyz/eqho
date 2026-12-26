@@ -60,6 +60,7 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -348,7 +349,15 @@ private fun LineCard(stats: DictationStats) {
 @Composable
 private fun CardTitle(text: String, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
-        Text(text = text, color = color, fontSize = 13.sp, lineHeight = 18.sp, fontWeight = FontWeight.Medium)
+        // A long title goes over two lines rather than squeeze the arrow.
+        Text(
+            text = text,
+            color = color,
+            fontSize = 13.sp,
+            lineHeight = 18.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.weight(1f, fill = false)
+        )
         EqhoChevronIcon(tint = color, direction = ChevronDirection.RIGHT, size = 12.dp, modifier = Modifier.size(12.dp))
     }
 }
@@ -514,7 +523,8 @@ private fun DrawScope.drawSpacedTexts(
     val gap = 4.dp.toPx()
     for ((index, text, style) in texts) {
         if (text.isEmpty()) continue
-        val measured = measurer.measure(text, style, softWrap = false, maxLines = 1)
+        // The bars are laid out left to right in every language, the texts keep their own direction.
+        val measured = measurer.measure(text, style.copy(textDirection = TextDirection.Content), softWrap = false, maxLines = 1)
         val width = measured.size.width.toFloat()
         val left = (slot * (index + 0.5f) - width / 2f).coerceIn(0f, maxOf(0f, size.width - width))
         if (taken.any { left - gap < it.endInclusive && left + width + gap > it.start }) continue
