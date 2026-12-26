@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.AppLanguage
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -487,7 +488,7 @@ internal fun EqhoSectionLabel(
             PhIcon(glyph = glyph, tint = colors.textMuted, size = 14.dp, modifier = Modifier.clearAndSetSemantics {})
         }
         Text(
-            text = text.uppercase(),
+            text = text.uppercase(AppLanguage.locale),
             color = colors.textMuted,
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,

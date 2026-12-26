@@ -550,6 +550,22 @@ msgstr "Réessayer"
 msgid "Floating popup"
 msgstr "Bouton flottant"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Latin"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Cyrillique"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Simplifié"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Traditionnel"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Transcrire"
@@ -1181,12 +1197,12 @@ msgid "Most accurate"
 msgstr "La plus précise"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Rapide et légère"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "Fichier plus petit"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Rapide et légère"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2568,6 +2584,38 @@ msgstr "Choisir la langue"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Choisir un autre modèle"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Vérification de vos achats…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Connexion à Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "L’achat n’est possible que si Eqho a été installé depuis Google Play."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play est injoignable. Vérifiez votre connexion internet et réessayez."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play doit encore confirmer l’achat."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Aucun achat antérieur trouvé sur ce compte Google."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Vous avez déjà Eqho Unlimited. Un instant…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "L’achat n’a pas abouti. Veuillez réessayer."
 
 #: strings.xml
 msgid "Eqho Keyboard"

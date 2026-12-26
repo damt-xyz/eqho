@@ -550,6 +550,22 @@ msgstr "Yritä uudelleen"
 msgid "Floating popup"
 msgstr "Kelluva painike"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Latinalainen"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Kyrillinen"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Yksinkertaistettu"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Perinteinen"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Litteroi"
@@ -1181,12 +1197,12 @@ msgid "Most accurate"
 msgstr "Tarkin"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Nopea ja pieni"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "Pienempi tiedosto"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Nopea ja pieni"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2568,6 +2584,38 @@ msgstr "Valitse kieli"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Valitse toinen malli"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Tarkistetaan ostoksia…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Yhdistetään Google Playhin…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Ostaminen onnistuu vain, jos Eqho on asennettu Google Playsta."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Playhin ei saada yhteyttä. Tarkista internetyhteys ja yritä uudelleen."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Playn pitää vielä vahvistaa ostos."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Tältä Google-tililtä ei löytynyt aiempaa ostosta."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Sinulla on jo Eqho Unlimited. Hetkinen…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Ostos ei onnistunut. Yritä uudelleen."
 
 #: strings.xml
 msgid "Eqho Keyboard"

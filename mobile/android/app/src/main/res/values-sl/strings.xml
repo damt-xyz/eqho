@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/sl.po -->
+<resources>
+    <string name="share_target_label">Prepiši</string>
+    <string name="ime_name">Tipkovnica Eqho</string>
+    <string name="qs_tile_label">Eqho narekovanje</string>
+    <string name="accessibility_service_description" formatted="false">Pokaže plavajoči mikrofon Eqho samo, ko je tipkovnica odprta, in vpiše narekovano besedilo, 100 % brez povezave, v besedilno polje, ki ga uporabljaš. Če to vklopiš, pokaže tudi gumb ob glasovnih sporočilih v WhatsAppu. Preveri, ali je odprta tipkovnica ali WhatsApp in katero polje je aktivno, ter prebere besedilo tega polja, da vstavi tvoje besede, samo v pomnilniku. V WhatsAppu išče samo glasovna sporočila, njihovo dolžino in čas, nikoli pisnih sporočil. Preskoči polja za geslo in PIN. Prebrano besedilo se nikoli ne shrani in ne pošlje.</string>
+    <string name="ime_subtype_keyboard">Glas in tipkanje</string>
+</resources>

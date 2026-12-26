@@ -175,7 +175,7 @@ fun EqhoKeyboardUi(
         val rows = keyboardLayer.rows.mapIndexed { index, row ->
             if (index == 3 || layer == KeyboardLayerId.SYMBOLS_1 || layer == KeyboardLayerId.SYMBOLS_2) row
             else {
-                val letters = typing.layout.letters[index].map { textKey(it.toString()) }
+                val letters = typing.layout.letters[index].map(typing.layout::key)
                 when (index) {
                     2 -> KeyRow(listOf(row.keys.first()) + letters + row.keys.last())
                     1 -> if (letters.size < typing.layout.letters.first().length)
@@ -694,9 +694,9 @@ private fun RowScope.KeySlot(
     val currentOnBackspaceRepeat by rememberUpdatedState(onBackspaceRepeat)
     val currentOnShowKeyboardPicker by rememberUpdatedState(onShowKeyboardPicker)
 
-    val longPressOptions = remember(key.output, longPressHint, isCommaOrAt) {
+    val longPressOptions = remember(key.output, key.ownLetters, longPressHint, isCommaOrAt) {
         if (key.type == KeyType.TEXT && !isCommaOrAt) {
-            KeyboardLayouts.longPressOptions(key.output, longPressHint)
+            KeyboardLayouts.longPressOptions(key.output, longPressHint, key.ownLetters)
         } else {
             ""
         }
@@ -930,7 +930,7 @@ private fun RowScope.KeySlot(
                         )
                     }
                     // Shift uppercases letters: "π" stays "π".
-                    val label = if (isShifted) KeyboardLayouts.applyShiftToLabel(key.label) else key.label
+                    val label = if (isShifted) KeyboardLayouts.shiftedLabel(key) else key.label
                     val keyFontSize = with(density) {
                         if (denseRow) 20.dp.toSp() else 23.dp.toSp()
                     }
@@ -1026,7 +1026,7 @@ private fun RowScope.KeySlot(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = if (isShifted) KeyboardLayouts.applyShiftToLabel(key.label) else key.label,
+                        text = if (isShifted) KeyboardLayouts.shiftedLabel(key) else key.label,
                         fontSize = with(density) { 24.dp.toSp() },
                         fontWeight = FontWeight.Normal
                     )

@@ -550,6 +550,22 @@ msgstr "Opnieuw"
 msgid "Floating popup"
 msgstr "Zwevende knop"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Latijns"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Cyrillisch"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Vereenvoudigd"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Traditioneel"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Uitschrijven"
@@ -1181,12 +1197,12 @@ msgid "Most accurate"
 msgstr "Het nauwkeurigst"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Snel en klein"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "Kleiner bestand"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Snel en klein"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2568,6 +2584,38 @@ msgstr "Taal kiezen"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Ander model kiezen"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Je aankopen worden gecontroleerd…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Verbinden met Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Je kunt het alleen kopen als Eqho via Google Play is geïnstalleerd."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play is niet bereikbaar. Controleer je internetverbinding en probeer het opnieuw."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play moet de aankoop nog bevestigen."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Geen eerdere aankoop gevonden op dit Google-account."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Je hebt Eqho Unlimited al. Een ogenblik…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "De aankoop is niet gelukt. Probeer het opnieuw."
 
 #: strings.xml
 msgid "Eqho Keyboard"

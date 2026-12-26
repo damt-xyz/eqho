@@ -551,6 +551,22 @@ msgstr "Reîncearcă"
 msgid "Floating popup"
 msgstr "Buton flotant"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Latin"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Chirilic"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Simplificat"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Tradițional"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Transcrie"
@@ -1188,12 +1204,12 @@ msgid "Most accurate"
 msgstr "Cea mai precisă"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Rapidă și mică"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "Fișier mai mic"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Rapidă și mică"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2586,6 +2602,38 @@ msgstr "Alege limba"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Alege alt model"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Se verifică achizițiile…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Se conectează la Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Îl poți cumpăra doar dacă Eqho a fost instalat din Google Play."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play nu poate fi accesat. Verifică conexiunea la internet și încearcă din nou."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play trebuie încă să confirme achiziția."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Nicio achiziție anterioară în acest cont Google."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Ai deja Eqho Unlimited. O clipă…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Achiziția nu a reușit. Încearcă din nou."
 
 #: strings.xml
 msgid "Eqho Keyboard"

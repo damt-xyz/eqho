@@ -47,7 +47,11 @@ data class KeyDef(
     val output: String,
     /** Relative width; 1.0 is a standard key. */
     val widthWeight: Float,
-    val type: KeyType
+    val type: KeyType,
+    /** Label and text with Shift where the usual capital is wrong: Turkish "i" becomes "İ". */
+    val shifted: String? = null,
+    /** Letters of the typing language that have no key of their own. They come first on a long press. */
+    val ownLetters: String = ""
 )
 
 /** One row of keys. */
@@ -252,6 +256,8 @@ object KeyboardLayouts {
         label.map { ch -> if (ch != 'π' && ch.isLetter()) ch.uppercaseChar() else ch }
             .joinToString(separator = "")
 
+    fun shiftedLabel(key: KeyDef): String = key.shifted ?: applyShiftToLabel(key.label)
+
     /**
      * Top-right superscript long-press hint for letter keys on [KeyboardLayerId.LETTERS]
      * and [KeyboardLayerId.LETTERS_EMAIL], matching Gboard's 3-row hint map.
@@ -266,16 +272,16 @@ object KeyboardLayouts {
     }
 
     /**
-     * Combines the superscript [hint] (if present) first, followed by any
-     * [variants] characters for [output] not already included, preserving order.
+     * Combines the superscript [hint] (if present) first, followed by the language's own
+     * letters and any [variants] characters for [output] not already included, preserving order.
      */
-    fun longPressOptions(output: String, hint: String?): String = buildString {
+    fun longPressOptions(output: String, hint: String?, ownLetters: String = ""): String = buildString {
         if (!hint.isNullOrEmpty()) {
             for (ch in hint) {
                 if (indexOf(ch) < 0) append(ch)
             }
         }
-        for (ch in variants(output)) {
+        for (ch in ownLetters + variants(output)) {
             if (indexOf(ch) < 0) append(ch)
         }
     }

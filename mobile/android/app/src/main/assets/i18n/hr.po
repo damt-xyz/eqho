@@ -551,6 +551,22 @@ msgstr "Ponovi"
 msgid "Floating popup"
 msgstr "Plutajući gumb"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Latinica"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Ćirilica"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Pojednostavljeno"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Tradicionalno"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Prepiši"
@@ -1188,12 +1204,12 @@ msgid "Most accurate"
 msgstr "Najtočnija"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Brza i mala"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "Manja datoteka"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Brza i mala"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2586,6 +2602,38 @@ msgstr "Odaberi jezik"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Odaberi drugi model"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Provjeravam kupnje…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Povezujem se s Google Playem…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Kupnja je moguća samo ako je Eqho instaliran s Google Playa."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play nije dostupan. Provjeri internetsku vezu i pokušaj ponovno."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play još mora potvrditi kupnju."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Na ovom Google računu nema ranije kupnje."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Već imaš Eqho Unlimited. Trenutak…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Kupnja nije uspjela. Pokušaj ponovno."
 
 #: strings.xml
 msgid "Eqho Keyboard"

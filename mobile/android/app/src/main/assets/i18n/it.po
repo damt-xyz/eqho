@@ -550,6 +550,22 @@ msgstr "Riprova"
 msgid "Floating popup"
 msgstr "Pulsante mobile"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Latino"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Cirillico"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Semplificato"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Tradizionale"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Trascrivi"
@@ -1181,12 +1197,12 @@ msgid "Most accurate"
 msgstr "La più precisa"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Veloce e piccola"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "File più piccolo"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Veloce e piccola"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2568,6 +2584,38 @@ msgstr "Scegli lingua"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Scegli un altro modello"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Controllo degli acquisti…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Connessione a Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Puoi acquistarlo solo se Eqho è stato installato da Google Play."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play non è raggiungibile. Controlla la connessione a internet e riprova."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play deve ancora confermare l’acquisto."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Nessun acquisto precedente su questo account Google."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Hai già Eqho Unlimited. Un momento…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "L’acquisto non è andato a buon fine. Riprova."
 
 #: strings.xml
 msgid "Eqho Keyboard"

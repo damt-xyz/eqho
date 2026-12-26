@@ -25,8 +25,9 @@ class Translations private constructor(
 
         /** How many forms a counted text has in [code]. */
         fun pluralForms(code: String): Int = when (code) {
-            "zh", "ja", "ko", "vi", "id" -> 1
-            "pl", "ru", "uk", "cs", "sk", "hr", "ro" -> 3
+            "zh", "ja", "ko", "vi", "id", "tr" -> 1
+            "pl", "ru", "uk", "cs", "sk", "hr", "ro", "sr", "lt", "lv" -> 3
+            "sl" -> 4
             else -> 2
         }
 
@@ -36,9 +37,12 @@ class Translations private constructor(
             val hundred = n % 100
             val few = ten in 2..4 && hundred !in 12..14
             return when (code) {
-                "zh", "ja", "ko", "vi", "id" -> 0
+                "zh", "ja", "ko", "vi", "id", "tr" -> 0
                 "fr", "pt" -> if (n > 1) 1 else 0
-                "ru", "uk", "hr" -> if (ten == 1L && hundred != 11L) 0 else if (few) 1 else 2
+                "ru", "uk", "hr", "sr" -> if (ten == 1L && hundred != 11L) 0 else if (few) 1 else 2
+                "mk" -> if (ten == 1L && hundred != 11L) 0 else 1
+                "lt", "lv" -> if (ten == 1L && hundred != 11L) 0 else if (ten >= 2 && hundred !in 11..19) 1 else 2
+                "sl" -> when (hundred) { 1L -> 0; 2L -> 1; 3L, 4L -> 2; else -> 3 }
                 "pl" -> if (n == 1L) 0 else if (few) 1 else 2
                 "cs", "sk" -> if (n == 1L) 0 else if (n in 2..4) 1 else 2
                 "ro" -> if (n == 1L) 0 else if (n == 0L || hundred in 1..19) 1 else 2

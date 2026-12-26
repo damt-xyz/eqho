@@ -29,6 +29,14 @@ class SpokenCleanupTest {
         check("ru", "Эм, я я думаю, поезд, ээ, идёт в в Москву.", "Я думаю, поезд, идёт в Москву.")
         check("uk", "Гм, я я думаю, що потяг, еее, їде в в Київ.", "Я думаю, що потяг, їде в Київ.")
         check("bg", "Ъъъ, аз аз мисля, че че влакът, ъм, пътува за за София.", "Аз мисля, че влакът, пътува за София.")
+        check("mk", "Ъъм, јас јас мислам дека дека возот, хм, оди во во Скопје.", "Јас мислам дека возот, оди во Скопје.")
+        check("sr", "Hm, ja ja mislim da voz, ehm, ide u u Beograd.", "Ja mislim da voz, ide u Beograd.")
+        check("sr", "Хм, ја ја мислим да воз, ъм, иде у у Београд.", "Ја мислим да воз, иде у Београд.")
+        check("sl", "Ehm, jaz jaz mislim, da vlak, eem, pelje v v Ljubljano.", "Jaz mislim, da vlak, pelje v Ljubljano.")
+        check("lt", "Ėė, mes mes manome, kad kad traukinys, hm, važiuoja į į Vilnių.", "Mes manome, kad traukinys, važiuoja į Vilnių.")
+        check("lv", "Ēē, es es domāju, ka ka vilciens, hm, brauc uz uz Rīgu.", "Es domāju, ka vilciens, brauc uz Rīgu.")
+        check("tr", "Iıı, ben ben trenin, eee, dokuzda kalktığını düşünüyorum.", "Ben trenin, dokuzda kalktığını düşünüyorum.")
+        check("tr", "Hımm, istersen yarın gidelim.", "İstersen yarın gidelim.")
     }
 
     @Test
@@ -47,6 +55,8 @@ class SpokenCleanupTest {
         check("ru", "Гласные: у, э, я.", "Гласные: у, э, я.")
         check("ru", "Это буква э в слове.", "Это буква э в слове.")
         check("ru", "Я, э, думаю.", "Я, думаю.")
+        check("tr", "II. Dünya Savaşı 1945'te bitti.", "II. Dünya Savaşı 1945'te bitti.")
+        check("tr", "III. Selim ve II. Mahmud.", "III. Selim ve II. Mahmud.")
     }
 
     @Test
@@ -67,6 +77,8 @@ class SpokenCleanupTest {
         check("pl", "Eee tam! To nieważne.", "Eee tam! To nieważne.")
         check("es", "El tren para para que suban.", "El tren para para que suban.")
         check("pt", "Li a obra de de Saussure.", "Li a obra de de Saussure.")
+        check("lt", "Tai ne aš, aš prisiekiu!", "Tai ne aš, aš prisiekiu!")
+        check("tr", "O benim benim!", "O benim benim!")
     }
 
     @Test

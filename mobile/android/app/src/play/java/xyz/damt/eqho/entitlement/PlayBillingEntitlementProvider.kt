@@ -1,5 +1,6 @@
 package xyz.damt.eqho.entitlement
 
+import xyz.damt.eqho.i18n.trKey
 import android.app.Activity
 import android.content.Context
 import android.content.SharedPreferences
@@ -174,7 +175,7 @@ class PlayBillingEntitlementProvider(
         if (userInitiated) {
             pendingUserRestore = true
             updateLiveOfferState {
-                it.copy(statusMessage = "Checking Google Play purchases…")
+                it.copy(statusMessage = trKey("Checking your purchases…"))
             }
         }
         if (billingClient.isReady) {
@@ -188,14 +189,14 @@ class PlayBillingEntitlementProvider(
     override fun launchPurchase(activity: Activity) {
         if (_isPro.value) {
             updateLiveOfferState {
-                it.copy(statusMessage = "Eqho Unlimited is already unlocked.")
+                it.copy(statusMessage = null)
             }
             return
         }
 
         if (!billingClient.isReady) {
             updateLiveOfferState {
-                it.copy(statusMessage = "Connecting to Google Play…")
+                it.copy(statusMessage = trKey("Connecting to Google Play…"))
             }
             connectAndSync(userInitiated = false)
             return
@@ -210,7 +211,7 @@ class PlayBillingEntitlementProvider(
                     updateLiveOfferState {
                         it.copy(
                             isPurchaseInProgress = false,
-                            statusMessage = "Google Play purchase is unavailable on this build. Install from Google Play to unlock."
+                            statusMessage = trKey("You can only buy it if Eqho was installed from Google Play.")
                         )
                     }
                 }
@@ -282,7 +283,7 @@ class PlayBillingEntitlementProvider(
                             pendingUserRestore = false
                             updateLiveOfferState {
                                 it.copy(
-                                    statusMessage = "Could not connect to Google Play. Check your connection and try again."
+                                    statusMessage = trKey("Google Play can't be reached. Check your internet connection and try again.")
                                 )
                             }
                         }
@@ -385,7 +386,7 @@ class PlayBillingEntitlementProvider(
                 if (userInitiated) {
                     updateLiveOfferState {
                         it.copy(
-                            statusMessage = "Unable to verify purchases right now. Try again when online."
+                            statusMessage = trKey("Google Play can't be reached. Check your internet connection and try again.")
                         )
                     }
                 }
@@ -407,7 +408,7 @@ class PlayBillingEntitlementProvider(
                         updateLiveOfferState {
                             it.copy(
                                 isPendingPurchase = false,
-                                statusMessage = "Purchase restored. Eqho Unlimited is active."
+                                statusMessage = null
                             )
                         }
                     }
@@ -418,7 +419,7 @@ class PlayBillingEntitlementProvider(
                         it.copy(
                             isPendingPurchase = true,
                             isPurchaseInProgress = false,
-                            statusMessage = "Purchase is pending confirmation from Google Play."
+                            statusMessage = trKey("Google Play still has to confirm the purchase.")
                         )
                     }
                 }
@@ -430,7 +431,7 @@ class PlayBillingEntitlementProvider(
                     updateLiveOfferState { current ->
                         current.copy(
                             isPendingPurchase = false,
-                            statusMessage = if (userInitiated) "No previous Eqho Unlimited purchase found on this Google account." else current.statusMessage
+                            statusMessage = if (userInitiated) trKey("No earlier purchase found on this Google account.") else current.statusMessage
                         )
                     }
                 }
@@ -492,10 +493,17 @@ class PlayBillingEntitlementProvider(
                     statusMessage = when (result.responseCode) {
                         BillingClient.BillingResponseCode.ITEM_ALREADY_OWNED -> {
                             queryOwnedPurchasesInternal(userInitiated = true)
-                            "You already own Eqho Unlimited. Restoring now…"
+                            trKey("You already have Eqho Unlimited. One moment…")
                         }
                         BillingClient.BillingResponseCode.USER_CANCELED -> null
-                        else -> "Could not start Google Play checkout (code ${result.responseCode})."
+                        else -> {
+                            EqhoDiagnostics.record(
+                                "Billing",
+                                "Checkout did not start (code=${result.responseCode})",
+                                DiagnosticLevel.WARN
+                            )
+                            trKey("The purchase didn't go through. Please try again.")
+                        }
                     }
                 )
             }
@@ -524,7 +532,7 @@ class PlayBillingEntitlementProvider(
                             it.copy(
                                 isPurchaseInProgress = false,
                                 isPendingPurchase = false,
-                                statusMessage = "Thank you! Eqho Unlimited is unlocked."
+                                statusMessage = null
                             )
                         }
                     }
@@ -533,7 +541,7 @@ class PlayBillingEntitlementProvider(
                             it.copy(
                                 isPurchaseInProgress = false,
                                 isPendingPurchase = true,
-                                statusMessage = "Purchase pending confirmation from Google Play."
+                                statusMessage = trKey("Google Play still has to confirm the purchase.")
                             )
                         }
                     }
@@ -566,7 +574,7 @@ class PlayBillingEntitlementProvider(
                 updateLiveOfferState {
                     it.copy(
                         isPurchaseInProgress = false,
-                        statusMessage = "Google Play could not complete the purchase. Please try again."
+                        statusMessage = trKey("The purchase didn't go through. Please try again.")
                     )
                 }
             }

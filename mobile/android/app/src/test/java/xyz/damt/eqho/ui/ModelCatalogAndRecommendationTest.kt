@@ -56,15 +56,15 @@ class ModelCatalogAndRecommendationTest {
         )
         assertEquals(18, EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size)
 
-        // Curated: the 18 plus the Parakeet-only cs, hr, ro (pickers of a sherpa-less build drop those).
+        // Curated: the 18, the Parakeet-only cs, hr, ro and the six with a small pack only (pickers drop those without a model).
         val curated = curateUltraCleanLanguages(FallbackEqhoEngine().listLanguages())
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, curated.map { it.code })
         assertEquals(
-            EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES + listOf("cs", "hr", "ro"),
+            EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES + listOf("cs", "hr", "ro", "mk", "sr", "sl", "lt", "lv", "tr"),
             curated.map { it.code }
         )
         // Removed languages are gone everywhere and never offered again.
-        listOf("ar", "tr", "ms").forEach { removed ->
+        listOf("ar", "he", "ms").forEach { removed ->
             assertFalse(curated.any { it.code == removed })
             assertEquals("en", normalizeToVerifiedLanguageCode(removed))
         }
@@ -219,7 +219,7 @@ class ModelCatalogAndRecommendationTest {
             "parakeet-110m-en",
             migrateSavedModelKey("large-v3-turbo-q5", catalogKeys, normalized, 4096)
         )
-        listOf("tr", "ms", "", "unknown-code").forEach { code ->
+        listOf("he", "ms", "", "unknown-code").forEach { code ->
             assertEquals("en", normalizeToVerifiedLanguageCode(code))
         }
         // Never crashes on odd inputs.
@@ -278,14 +278,16 @@ class ModelCatalogAndRecommendationTest {
     @Test
     fun playLanguageListHasEveryLanguageThatHasAModel() {
         val languages = FallbackEqhoEngine().listLanguages()
+        val tinyOnly = listOf("mk", "sr", "sl", "lt", "lv", "tr")
+        assertEquals(tinyOnly, EqhoVerifiedCatalog.TINY_ONLY_LANGUAGE_CODES)
         val play = filterLanguagesForPicker(languages, "", 8192L, catalogKeys).map { it.code }
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, play)
-        assertEquals((listOf("en") + euroKeys + globalMiniOnly).toSet(), play.toSet())
+        assertEquals((listOf("en") + euroKeys + globalMiniOnly + tinyOnly).toSet(), play.toSet())
         // The packs need 2 GB, so a 3 GB phone gets every language too.
         assertEquals(play, filterLanguagesForPicker(languages, "", 3000L, catalogKeys).map { it.code })
-        // Without the packs the old rules stay: no Asian languages, and below 6 GB only English.
+        // Without the packs the old rules stay: no Asian languages, none of the six, and below 6 GB only English.
         val noPacks = catalogKeys.filterNot(TinyAsrCatalog::isTinyModelKey)
-        assertEquals(play - globalMiniOnly.toSet(), filterLanguagesForPicker(languages, "", 8192L, noPacks).map { it.code })
+        assertEquals(play - globalMiniOnly.toSet() - tinyOnly.toSet(), filterLanguagesForPicker(languages, "", 8192L, noPacks).map { it.code })
         assertEquals(listOf("en"), filterLanguagesForPicker(languages, "", 3000L, noPacks).map { it.code })
         // A build without sherpa models, or no keys given, lists all 18 as before.
         assertEquals(18, filterLanguagesForPicker(languages, "", 8192L, listOf("small-q5")).size)

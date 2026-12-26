@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/tr.po -->
+<resources>
+    <string name="share_target_label">Yazıya dök</string>
+    <string name="ime_name">Eqho Klavyesi</string>
+    <string name="qs_tile_label">Eqho Dikte</string>
+    <string name="accessibility_service_description" formatted="false">Kayan Eqho mikrofonunu yalnızca klavye açıkken gösterir ve dikte ettiğin metni %100 çevrimdışı olarak kullandığın metin kutusuna yazar. Açarsan WhatsApp\'taki sesli mesajların yanında da bir düğme gösterir. Klavyenin veya WhatsApp\'ın açık olup olmadığına ve hangi kutunun etkin olduğuna bakar, kelimelerini yerleştirmek için o kutudaki metni yalnızca bellekte okur. WhatsApp\'ta yalnızca sesli mesajları, sürelerini ve saatlerini arar, yazılı mesajlarına asla bakmaz. Şifre ve PIN alanlarını atlar. Okuduğu metin asla saklanmaz ve gönderilmez.</string>
+    <string name="ime_subtype_keyboard">Ses ve yazma</string>
+</resources>

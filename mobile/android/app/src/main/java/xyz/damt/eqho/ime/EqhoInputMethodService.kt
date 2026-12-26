@@ -313,6 +313,7 @@ class EqhoInputMethodService : InputMethodService(),
         }
 
         return ComposeView(this).apply {
+            isForceDarkAllowed = false
             setContent {
                 val settings by preferencesStore.settings.collectAsState()
                 val uiState by dictationController.uiState.collectAsState()

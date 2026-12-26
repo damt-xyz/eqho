@@ -144,6 +144,10 @@ internal fun overlayColors(context: Context, settings: EqhoSettings): EqhoColors
  */
 @SuppressLint("ViewConstructor")
 private class NoteButtonView(context: Context, val colors: EqhoColors) : View(context) {
+    init {
+        isForceDarkAllowed = false
+    }
+
     private val density = resources.displayMetrics.density
     private val fill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val line = Paint(Paint.ANTI_ALIAS_FLAG).apply {

@@ -24,7 +24,8 @@ object AppLanguage {
         "fr" to "Français", "nl" to "Nederlands", "pl" to "Polski", "ru" to "Русский", "uk" to "Українська",
         "bg" to "Български", "sk" to "Slovenčina", "cs" to "Čeština", "hr" to "Hrvatski", "ro" to "Română",
         "fi" to "Suomi", "zh" to "简体中文", "ja" to "日本語", "ko" to "한국어", "vi" to "Tiếng Việt",
-        "id" to "Bahasa Indonesia"
+        "id" to "Bahasa Indonesia", "mk" to "Македонски", "sr" to "Srpski", "sl" to "Slovenščina", "lt" to "Lietuvių",
+        "lv" to "Latviešu", "tr" to "Türkçe"
     )
 
     private var table by mutableStateOf(Translations.ENGLISH)
@@ -33,7 +34,12 @@ object AppLanguage {
     val code: String get() = table.code
 
     /** For dates, numbers and language names. English keeps the formats the app always had. */
-    val locale: Locale get() = if (table.code == "en") Locale.US else Locale.forLanguageTag(table.code)
+    val locale: Locale get() = when (table.code) {
+        "en" -> Locale.US
+        // Eqho's Serbian is in Latin letters, Android's "sr" alone means Cyrillic.
+        "sr" -> Locale.forLanguageTag("sr-Latn")
+        else -> Locale.forLanguageTag(table.code)
+    }
 
     /** Shows the language [choice], or with an empty [choice] the first language of the phone that Eqho has. */
     fun show(context: Context, choice: String) {

@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.AppLanguage
 import xyz.damt.eqho.i18n.trCount
 import xyz.damt.eqho.i18n.dateLocale
 import xyz.damt.eqho.i18n.languageName
@@ -783,7 +784,7 @@ private fun HistorySheetChip(
 private fun FilterSectionHeading(title: String) {
     val colors = LocalEqhoColors.current
     Text(
-        text = title.uppercase(Locale.ROOT),
+        text = title.uppercase(AppLanguage.locale),
         color = colors.textMuted,
         fontSize = 11.sp,
         fontWeight = FontWeight.SemiBold,
