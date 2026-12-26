@@ -8,7 +8,7 @@ export const VERSION_DATE = 'December 1, 2026';
 export const DOWNLOAD_PAGE = '/download/';
 // The Android app is in a closed test on Google Play. People join the group first, then the test.
 export const ANDROID_BETA = `${DOWNLOAD_PAGE}#android`;
-export const ANDROID_GROUP = 'https://groups.google.com/g/eqho-testers';
+export const ANDROID_GROUP = 'https://groups.google.com/g/eqho-testers/about';
 export const ANDROID_TEST = 'https://play.google.com/apps/testing/xyz.damt.eqho';
 const file = (name: string) => `${REPO_URL}/releases/download/v${VERSION}/${name}`;
 // The files of the release named above. Change names and sizes together with VERSION.
