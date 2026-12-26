@@ -99,9 +99,20 @@ class TinyAsrCatalogTest {
         val balkan = requireNotNull(TinyAsrCatalog.packForLanguage("hr")).key
         assertEquals("bg", TinyAsrCatalog.languageFor(balkan, "bg", "hr"))
         assertEquals("hr", TinyAsrCatalog.languageFor(balkan, "auto", "hr"))
-        assertTrue(TinyAsrCatalog.languageFor(balkan, "auto", "de") in listOf("bg", "sr", "hr", "sl", "mk"))
+        assertTrue(TinyAsrCatalog.languageFor(balkan, "auto", "de") in listOf("bg", "sr", "hr", "bs", "sl", "mk"))
         assertEquals("auto", TinyAsrCatalog.languageFor(SherpaOnnxCatalog.PARAKEET_TDT_V3, "auto", "hr"))
         assertFalse(TinyAsrCatalog.isTinyModelKey("tiny-q5"))
+    }
+
+    @Test
+    fun aPackIsNeverUsedForALanguageItDoesNotKnow() {
+        val balkan = requireNotNull(TinyAsrCatalog.packForLanguage("bs")).key
+        val albanian = requireNotNull(TinyAsrCatalog.packForLanguage("sq")).key
+        assertEquals(albanian, TinyAsrCatalog.keyForLanguage(balkan, "sq"))
+        assertEquals(balkan, TinyAsrCatalog.keyForLanguage(balkan, "hr"))
+        assertEquals("no language known", balkan, TinyAsrCatalog.keyForLanguage(balkan, ""))
+        val turbo = SherpaOnnxCatalog.PARAKEET_TDT_V3
+        assertEquals(turbo, TinyAsrCatalog.keyForLanguage(turbo, "sq"))
     }
 
     @Test

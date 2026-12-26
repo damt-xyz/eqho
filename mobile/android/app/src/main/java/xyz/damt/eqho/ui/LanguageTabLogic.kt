@@ -53,6 +53,11 @@ val LANGUAGE_OWN_NAMES: Map<String, String> = mapOf(
     "ur" to "اردو",
     "ar" to "العربية",
     "tr" to "Türkçe",
+    "sq" to "Shqip",
+    "bs" to "Bosanski",
+    "az" to "Azərbaycan",
+    "lo" to "ລາວ",
+    "fa" to "فارسی",
     "mr" to "मराठी",
     "ta" to "தமிழ்",
     "te" to "తెలుగు"

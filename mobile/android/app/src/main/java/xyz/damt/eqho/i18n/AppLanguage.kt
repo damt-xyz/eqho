@@ -25,19 +25,35 @@ object AppLanguage {
         "bg" to "Български", "sk" to "Slovenčina", "cs" to "Čeština", "hr" to "Hrvatski", "ro" to "Română",
         "fi" to "Suomi", "zh" to "简体中文", "ja" to "日本語", "ko" to "한국어", "vi" to "Tiếng Việt",
         "id" to "Bahasa Indonesia", "mk" to "Македонски", "sr" to "Srpski", "sl" to "Slovenščina", "lt" to "Lietuvių",
-        "lv" to "Latviešu", "tr" to "Türkçe"
+        "lv" to "Latviešu", "tr" to "Türkçe", "hu" to "Magyar", "et" to "Eesti", "sq" to "Shqip", "bs" to "Bosanski",
+        "az" to "Azərbaycan", "th" to "ไทย", "lo" to "ລາວ", "fa" to "فارسی", "ur" to "اردو"
     )
+
+    private val RIGHT_TO_LEFT = setOf("fa", "ur")
 
     private var table by mutableStateOf(Translations.ENGLISH)
 
     /** Code of the language on the screen now. */
     val code: String get() = table.code
 
+    /** True for texts that are read from right to left. The whole screen turns around with them. */
+    val rightToLeft: Boolean get() = table.code in RIGHT_TO_LEFT
+
+    /** Between two parts of a list, with the space that belongs to it. */
+    val comma: String get() = when (table.code) {
+        "fa", "ur" -> "، "
+        "zh" -> "，"
+        "ja" -> "、"
+        else -> ", "
+    }
+
     /** For dates, numbers and language names. English keeps the formats the app always had. */
     val locale: Locale get() = when (table.code) {
         "en" -> Locale.US
         // Eqho's Serbian is in Latin letters, Android's "sr" alone means Cyrillic.
         "sr" -> Locale.forLanguageTag("sr-Latn")
+        // The texts have the digits 0 to 9, so counted numbers have them too.
+        "fa" -> Locale.forLanguageTag("fa-u-nu-latn")
         else -> Locale.forLanguageTag(table.code)
     }
 

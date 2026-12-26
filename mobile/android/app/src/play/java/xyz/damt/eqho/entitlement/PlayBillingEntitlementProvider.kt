@@ -231,7 +231,7 @@ class PlayBillingEntitlementProvider(
     }
 
     /**
-     * Debug builds with "Sim Launch Offer" on: takes as long as Google's window would.
+     * Debug builds with "Sim Launch Offer" on: a short stand-in for Google's window.
      * The first try is cancelled, the second one is paid, the third one cancelled again.
      */
     private fun simulatePurchase() {
@@ -240,7 +240,7 @@ class PlayBillingEntitlementProvider(
         Handler(Looper.getMainLooper()).postDelayed({
             if (pays) setDebugProOverride(true)
             setDebugOfferOverride(debugOfferOverride?.copy(isPurchaseInProgress = false))
-        }, 2_500L)
+        }, 900L)
     }
 
     override fun clearStatusMessage() {

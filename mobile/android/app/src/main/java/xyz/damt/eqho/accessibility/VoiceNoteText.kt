@@ -23,6 +23,7 @@ import android.widget.TextView
 import androidx.compose.ui.graphics.toArgb
 import xyz.damt.eqho.R
 import xyz.damt.eqho.data.EqhoSettings
+import xyz.damt.eqho.i18n.AppLanguage
 import xyz.damt.eqho.share.SharedNote
 import xyz.damt.eqho.share.noteDetails
 import xyz.damt.eqho.theme.EqhoColors
@@ -186,6 +187,7 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
     init {
         isForceDarkAllowed = false
         orientation = VERTICAL
+        layoutDirection = if (AppLanguage.rightToLeft) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         // GradientDrawable has its own "colors".
         val palette = colors
         background = GradientDrawable().apply {
@@ -194,7 +196,7 @@ private class TextBox(context: Context, private val colors: EqhoColors) : Linear
             setStroke(density.toInt().coerceAtLeast(1), palette.border.toArgb())
         }
         val side = (14 * density).toInt()
-        words.setPadding(side, (12 * density).toInt(), 0, (2 * density).toInt())
+        words.setPaddingRelative(side, (12 * density).toInt(), 0, (2 * density).toInt())
         // The text scrolls by itself, so it passes a plain tap on to the box.
         words.setOnClickListener { performClick() }
         scroll.addView(words, MATCH_PARENT, WRAP_CONTENT)

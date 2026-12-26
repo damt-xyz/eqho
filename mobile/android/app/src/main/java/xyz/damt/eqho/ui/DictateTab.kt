@@ -602,7 +602,7 @@ private fun Scratchpad(
     val colors = LocalEqhoColors.current
     val shape = RoundedCornerShape(12.dp)
     val field = remember { FocusRequester() }
-    val textStyle = EqhoTextStyles.Base.copy(color = colors.text, fontSize = 14.sp, lineHeight = 20.sp)
+    val textStyle = EqhoTextStyles.Spoken.copy(color = colors.text, fontSize = 14.sp, lineHeight = 20.sp)
     val maxHeight = with(LocalDensity.current) { (20.sp * SCRATCHPAD_LINES).toDp() }
     // Clear and Copy stay above the keyboard, also while the text grows.
     val inView = remember { BringIntoViewRequester() }

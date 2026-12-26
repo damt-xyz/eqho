@@ -1,6 +1,6 @@
-- Six new languages: Macedonian, Serbian, Slovenian, Lithuanian, Latvian and Turkish. For dictation, voice notes, the keyboard and the app's own menus.
-- Light and High quality stand next to each other again on phones with larger text.
+- 15 new languages: Macedonian, Serbian, Slovenian, Bosnian, Albanian, Lithuanian, Latvian, Estonian, Hungarian, Turkish, Azerbaijani, Persian, Urdu, Thai and Lao. For dictation, voice notes, the keyboard and Eqho's menus.
+- The two quality cards stay side by side with larger text.
 - White buttons are readable on Xiaomi phones.
-- New screen when you unlock Eqho Unlimited, and clearer words about what you get.
+- New unlock screen that says clearly what you get.
 
 Do you speak one of the new languages? Please tell us how well Eqho writes it.

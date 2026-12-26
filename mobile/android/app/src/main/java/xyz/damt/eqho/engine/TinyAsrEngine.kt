@@ -1,5 +1,6 @@
 package xyz.damt.eqho.engine
 
+import xyz.damt.eqho.script.joinAmVowel
 import xyz.damt.eqho.script.joinPhrases
 import xyz.damt.eqho.models.SherpaModelFiles
 import java.io.File
@@ -76,7 +77,7 @@ class TinyAsrEngine(
         return sentences.map { heard ->
             TranscriptResult(
                 text = postProcessor.formatTranscript(
-                    rawText = joinPhrases(heard),
+                    rawText = joinAmVowel(joinPhrases(heard)),
                     language = language,
                     removeFillers = removeFillers,
                     voiceCommands = voiceCommands

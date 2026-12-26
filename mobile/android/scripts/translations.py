@@ -11,8 +11,8 @@ import sys
 
 APP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "app", "src", "main")
 PO_DIR = os.path.join(APP, "assets", "i18n")
-LANGUAGES = "es de it pt fr nl pl ru uk bg sk cs hr ro fi zh ja ko vi id mk sr sl lt lv tr".split()
-FORMS = {**{c: 1 for c in "zh ja ko vi id tr".split()}, **{c: 3 for c in "pl ru uk cs sk hr ro sr lt lv".split()}, "sl": 4}
+LANGUAGES = "es de it pt fr nl pl ru uk bg sk cs hr ro fi zh ja ko vi id mk sr sl lt lv tr hu et sq bs az th lo fa ur".split()
+FORMS = {**{c: 1 for c in "zh ja ko vi id tr hu az th lo fa".split()}, **{c: 3 for c in "pl ru uk cs sk hr ro sr lt lv bs".split()}, "sl": 4}
 RULES = {
     1: "nplurals=1; plural=0;",
     2: "nplurals=2; plural=(n != 1);",
@@ -27,7 +27,7 @@ RULES.update({
     "lt": "nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && (n%100<10 || n%100>=20) ? 1 : 2);",
     "sl": "nplurals=4; plural=(n%100==1 ? 0 : n%100==2 ? 1 : n%100==3 || n%100==4 ? 2 : 3);",
 })
-RULES.update(sr=RULES["ru"], lv=RULES["lt"], pt=RULES["fr"], uk=RULES["ru"], hr=RULES["ru"], sk=RULES["cs"])
+RULES.update(sr=RULES["ru"], lv=RULES["lt"], pt=RULES["fr"], uk=RULES["ru"], hr=RULES["ru"], bs=RULES["ru"], sk=RULES["cs"])
 TEXT = r'"((?:[^"\\]|\\.)*)"'
 # Texts in res/values/strings.xml, which Android shows by itself.
 ANDROID = "share_target_label ime_name qs_tile_label accessibility_service_description ime_subtype_keyboard".split()

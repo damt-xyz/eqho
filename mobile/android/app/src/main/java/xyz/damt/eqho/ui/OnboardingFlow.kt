@@ -92,6 +92,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.net.toUri
@@ -1557,7 +1558,7 @@ private fun PageTryLiveSandbox(
                 BasicTextField(
                     value = testTextState.value,
                     onValueChange = { testTextState.value = it },
-                    textStyle = EqhoTextStyles.Base.copy(
+                    textStyle = EqhoTextStyles.Spoken.copy(
                         color = colors.text,
                         fontSize = 14.sp,
                         lineHeight = 20.sp
@@ -1747,7 +1748,7 @@ private fun StatsRow(glyph: String, title: String, body: String) {
 }
 
 /**
- * Draws a subtle vertical scrollbar thumb on the right edge of a scrollable [LazyColumn]
+ * Draws a subtle vertical scrollbar thumb on the far edge of a scrollable [LazyColumn]
  * so users immediately see there are more items below.
  */
 internal fun Modifier.eqhoVerticalScrollbar(
@@ -1769,7 +1770,7 @@ internal fun Modifier.eqhoVerticalScrollbar(
         val thumbWidth = 3.dp.toPx()
         drawRoundRect(
             color = thumbColor,
-            topLeft = Offset(size.width - thumbWidth, thumbTop),
+            topLeft = Offset(if (layoutDirection == LayoutDirection.Rtl) 0f else size.width - thumbWidth, thumbTop),
             size = Size(thumbWidth, thumbHeight),
             cornerRadius = CornerRadius(thumbWidth / 2f, thumbWidth / 2f)
         )
@@ -1950,7 +1951,7 @@ private fun OnboardingLanguagePickerDialog(
                                     value = query,
                                     onValueChange = { query = it },
                                     singleLine = true,
-                                    textStyle = EqhoTextStyles.Base.copy(color = colors.text, fontSize = 14.sp),
+                                    textStyle = EqhoTextStyles.Spoken.copy(color = colors.text, fontSize = 14.sp),
                                     cursorBrush = SolidColor(colors.accentLine),
                                     modifier = Modifier.fillMaxWidth()
                                 )

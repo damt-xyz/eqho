@@ -12,9 +12,9 @@ class TypingTest {
     private val english = typingLayouts.getValue("en")
 
     @Test fun layoutsAndCase() {
-        assertEquals(22, typingLayouts.size)
+        assertEquals(31, typingLayouts.size)
         typingLayouts.values.forEach {
-            assertEquals(3, it.letters.size)
+            assertEquals(it.code, if (it.code == "th" || it.code == "lo") 4 else 3, it.letters.size)
             val letters = it.letters.joinToString("")
             assertEquals(it.code, letters.length, letters.toSet().size)
         }
@@ -47,6 +47,97 @@ class TypingTest {
         assertTrue("İyi" in turkish.suggestions("İy", emptyMap()))
     }
 
+    @Test fun azerbaijaniHasTheTurkishCapitals() {
+        val azerbaijani = typingLayouts.getValue("az")
+        assertEquals("İ", KeyboardLayouts.shiftedLabel(azerbaijani.key('i')))
+        assertEquals("I", KeyboardLayouts.shiftedLabel(azerbaijani.key('ı')))
+        assertEquals("Ə", KeyboardLayouts.shiftedLabel(azerbaijani.key('ə')))
+        assertTrue("w" in azerbaijani.key('ü').ownLetters)
+    }
+
+    @Test fun everyLetterOfTheNewLanguagesCanBeTyped() {
+        val alphabets = mapOf(
+            "hu" to "aábcdeéfghiíjklmnoóöőpqrstuúüűvwxyz", "et" to "abcdefghijklmnopqrsšzžtuvwõäöüxy",
+            "sq" to "abcçdeëfghijklmnopqrstuvxyz", "bs" to "abcčćdđefghijklmnoprsštuvzž",
+            "az" to "abcçdeəfgğhxıijkqlmnoöprsştuüvyz", "fa" to "آابپتثجچحخدذرزژسشصضطظعغفقکگلمنوهیئءأؤ",
+            "ur" to "آابپتٹثجچحخدڈذرڑزژسشصضطظعغفقکگلمنںوہھءیےئؤ",
+            // Every consonant, vowel and tone mark in use.
+            "th" to "กขคฆงจฉชซฌญฎฏฐฑฒณดตถทธนบปผฝพฟภมยรฤลฦวศษสหฬอฮฯะ\u0E31าำ\u0E34\u0E35\u0E36\u0E37\u0E38\u0E39เแโใไๆ\u0E47\u0E48\u0E49\u0E4A\u0E4B\u0E4C",
+            "lo" to "ກຂຄງຈສຊຍດຕຖທນບປຜຝພຟມຢຣລວຫອຮຯະ\u0EB1າຳ\u0EB4\u0EB5\u0EB6\u0EB7\u0EB8\u0EB9\u0EBB\u0EBCຽເແໂໃໄໆ\u0EC8\u0EC9\u0ECA\u0ECB\u0ECC\u0ECDໜໝ"
+        )
+        alphabets.forEach { (code, alphabet) ->
+            val layout = typingLayouts.getValue(code)
+            val keys = layout.letters.joinToString("").map(layout::key)
+            val typed = keys.joinToString("") { it.output + it.shifted.orEmpty() + it.ownLetters }.toSet()
+            assertEquals(code, "", alphabet.filterNot { it in typed })
+        }
+        // The second layer has one sign for every key.
+        for (code in listOf("ur", "th", "lo")) {
+            val layout = typingLayouts.getValue(code)
+            assertTrue(code, layout.letters.joinToString("").all { layout.key(it).shifted != null })
+            assertFalse(code, layout.hasCapitals)
+        }
+        assertTrue(typingLayouts.values.filterNot { it.code in listOf("fa", "ur", "th", "lo") }.all { it.hasCapitals })
+    }
+
+    @Test fun rowsOfTheKeyboard() {
+        fun ids(code: String, layer: KeyboardLayer = KeyboardLayouts.letters) =
+            typingLayouts.getValue(code).rowsFor(layer).map { row -> row.keys.map { it.id } }
+        assertEquals(KeyboardLayouts.letters.rows.map { row -> row.keys.map { it.id } }, ids("en"))
+        // The symbols are the same for everyone who writes from left to right.
+        assertEquals(KeyboardLayouts.symbols1.rows, english.rowsFor(KeyboardLayouts.symbols1))
+        for (code in listOf("th", "lo")) {
+            val rows = ids(code)
+            assertEquals(code, 5, rows.size)
+            assertEquals(code, KeyboardLayouts.KEY_ID_SHIFT, rows[3].first())
+            assertEquals(code, KeyboardLayouts.KEY_ID_BACKSPACE, rows[3].last())
+            assertEquals(code, KeyboardLayouts.letters.rows[3].keys.map { it.id }, rows[4])
+        }
+        // Persian has no capitals and no second layer, so no Shift, and a key for the half-space.
+        val persian = ids("fa")
+        assertFalse(persian.flatten().contains(KeyboardLayouts.KEY_ID_SHIFT))
+        assertEquals(1, persian.last().count { it == KeyboardLayouts.KEY_ID_HALF_SPACE })
+        assertEquals(KeyboardLayouts.KEY_ID_SHIFT, ids("ur")[2].first())
+        typingLayouts.values.forEach { layout ->
+            listOf(KeyboardLayouts.letters, KeyboardLayouts.lettersEmail, KeyboardLayouts.symbols1, KeyboardLayouts.symbols2).forEach { layer ->
+                val keys = layout.rowsFor(layer).flatMap { it.keys }.map { it.id }
+                assertEquals("${layout.code} ${layer.id}", keys.size, keys.toSet().size)
+            }
+        }
+        // An address keeps its Latin full stop.
+        val urdu = typingLayouts.getValue("ur")
+        assertEquals("۔", urdu.rowsFor(KeyboardLayouts.letters).last().keys.single { it.id == "letter_period" }.output)
+        assertEquals(".", urdu.rowsFor(KeyboardLayouts.lettersEmail).last().keys.single { it.id == "letter_period" }.output)
+    }
+
+    @Test fun bracketsLookLikeTheirKeyInRightToLeftText() {
+        val persian = typingLayouts.getValue("fa")
+        assertEquals(")", persian.typed(textKey("(")).output)
+        assertEquals("(", persian.typed(textKey("(")).label)
+        assertEquals("«", persian.typed(textKey("»")).output)
+        assertEquals("س", persian.typed(textKey("س")).output)
+        assertEquals("(", english.typed(textKey("(")).output)
+        assertEquals("۱", persian.hint("1"))
+        assertEquals("۰", persian.hint("0"))
+        assertEquals("1", typingLayouts.getValue("ur").hint("1"))
+        assertEquals("◌\u0E48", KeyboardLayouts.visible("\u0E48"))
+        assertEquals("ก", KeyboardLayouts.visible("ก"))
+    }
+
+    @Test fun wordsAreFollowedInEveryScript() {
+        val persian = typingLayouts.getValue("fa")
+        assertTrue(persian.continuesWord("س", inWord = false))
+        assertTrue(persian.continuesWord("\u200C", inWord = true))
+        assertFalse(persian.continuesWord("\u200C", inWord = false))
+        assertFalse(persian.continuesWord("،", inWord = true))
+        assertTrue(typingLayouts.getValue("ur").continuesWord("\u0654", inWord = true))
+        assertTrue(english.continuesWord("’", inWord = true))
+        // No spaces between words, so there is no word to follow.
+        assertFalse(typingLayouts.getValue("th").continuesWord("ก", inWord = false))
+        assertEquals(emptyList<String>(), typingLayouts.getValue("lo").suggestions("ກ", emptyMap()))
+        assertNull(typingLayouts.getValue("th").correction("ก"))
+    }
+
     @Test fun guardedCorrections() {
         assertEquals("The", english.correction("Teh"))
         assertEquals("THE", english.correction("TEH"))
@@ -62,7 +153,7 @@ class TypingTest {
     }
 
     @Test fun everydayCompletionsAndTypoRepairs() {
-        assertEquals(typingLayouts.keys, everydayWords.keys)
+        assertEquals(typingLayouts.values.filter { it.hasWords }.map { it.code }.toSet(), everydayWords.keys)
         everydayWords.forEach { (code, words) ->
             assertTrue(code, words.distinct().size >= 85)
         }
@@ -78,7 +169,14 @@ class TypingTest {
             Triple("sr", "prijattelji", "prijatelji"),
             Triple("lt", "susitikmas", "susitikimas"),
             Triple("lv", "informācjia", "informācija"),
-            Triple("tr", "teşekürler", "teşekkürler")
+            Triple("tr", "teşekürler", "teşekkürler"),
+            Triple("hu", "köszönömm", "köszönöm"),
+            Triple("et", "suurepäarne", "suurepärane"),
+            Triple("sq", "faleminderitt", "faleminderit"),
+            Triple("bs", "prijattelji", "prijatelji"),
+            Triple("az", "təşəkür", "təşəkkür"),
+            Triple("fa", "خانوداه", "خانواده"),
+            Triple("ur", "معلوامت", "معلومات")
         )
         examples.forEach { (code, typed, expected) ->
             val layout = typingLayouts.getValue(code)

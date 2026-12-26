@@ -60,7 +60,9 @@ class ModelCatalogAndRecommendationTest {
         val curated = curateUltraCleanLanguages(FallbackEqhoEngine().listLanguages())
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, curated.map { it.code })
         assertEquals(
-            EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES + listOf("cs", "hr", "ro", "mk", "sr", "sl", "lt", "lv", "tr"),
+            EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES + listOf(
+                "cs", "hr", "ro", "mk", "sr", "sl", "lt", "lv", "tr", "hu", "et", "sq", "bs", "az", "th", "lo", "fa", "ur"
+            ),
             curated.map { it.code }
         )
         // Removed languages are gone everywhere and never offered again.
@@ -278,7 +280,7 @@ class ModelCatalogAndRecommendationTest {
     @Test
     fun playLanguageListHasEveryLanguageThatHasAModel() {
         val languages = FallbackEqhoEngine().listLanguages()
-        val tinyOnly = listOf("mk", "sr", "sl", "lt", "lv", "tr")
+        val tinyOnly = listOf("mk", "sr", "sl", "lt", "lv", "tr", "hu", "et", "sq", "bs", "az", "th", "lo", "fa", "ur")
         assertEquals(tinyOnly, EqhoVerifiedCatalog.TINY_ONLY_LANGUAGE_CODES)
         val play = filterLanguagesForPicker(languages, "", 8192L, catalogKeys).map { it.code }
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, play)

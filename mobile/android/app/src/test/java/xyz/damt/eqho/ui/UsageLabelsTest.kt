@@ -5,6 +5,8 @@ import org.junit.Test
 import xyz.damt.eqho.data.DictationAmount
 import xyz.damt.eqho.data.DictationStats
 import xyz.damt.eqho.data.StatsPeriod
+import xyz.damt.eqho.i18n.AppLanguage
+import xyz.damt.eqho.i18n.Translations
 import java.time.LocalDate
 
 class UsageLabelsTest {
@@ -45,5 +47,21 @@ class UsageLabelsTest {
     fun unitsStayWithTheirNumber() {
         assertEquals("3\u00A0h 53\u00A0min", bigFigure("3 h 53 min").text)
         assertEquals("11,400", bigFigure("11,400").text)
+    }
+
+    @Test
+    fun everyDayInTheSmallChartHasOneLetterInItsOwnScript() {
+        val sunday = LocalDate.of(2026, 12, 20).toEpochDay()
+        fun week(code: String): String {
+            AppLanguage.useForTest(Translations.parse(code, ""))
+            return (0L..6L).joinToString("") { weekdayLetter(sunday + it) }
+        }
+        try {
+            assertEquals("BBÇÇCCŞ", week("az"))
+            assertEquals("اپمبججہ", week("ur"))
+            for (code in listOf("hu", "sq", "th", "lo")) assertEquals(code, 7, week(code).length)
+        } finally {
+            AppLanguage.useForTest(Translations.ENGLISH)
+        }
     }
 }

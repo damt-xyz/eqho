@@ -284,7 +284,16 @@ class FallbackEqhoEngine : EqhoNativeEngine {
         LanguageInfo("sl", "Slovenian", "Verified"),
         LanguageInfo("lt", "Lithuanian", "Verified"),
         LanguageInfo("lv", "Latvian", "Verified"),
-        LanguageInfo("tr", "Turkish", "Verified")
+        LanguageInfo("tr", "Turkish", "Verified"),
+        LanguageInfo("hu", "Hungarian", "Verified"),
+        LanguageInfo("et", "Estonian", "Verified"),
+        LanguageInfo("sq", "Albanian", "Verified"),
+        LanguageInfo("bs", "Bosnian", "Verified"),
+        LanguageInfo("az", "Azerbaijani", "Verified"),
+        LanguageInfo("th", "Thai", "Verified"),
+        LanguageInfo("lo", "Lao", "Verified"),
+        LanguageInfo("fa", "Persian", "Verified"),
+        LanguageInfo("ur", "Urdu", "Verified")
     )
 
     override fun listMobileModels(deviceRamMb: Long): List<MobileModelInfo> {

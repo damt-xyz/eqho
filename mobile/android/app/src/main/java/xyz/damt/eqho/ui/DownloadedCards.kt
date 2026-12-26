@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.AppLanguage
 import xyz.damt.eqho.i18n.languageName
 import xyz.damt.eqho.i18n.trIn
 import xyz.damt.eqho.data.canonicalCardIds
@@ -9,7 +10,7 @@ import xyz.damt.eqho.engine.SherpaOnnxCatalog
 /** Persisted ownership is independent of the shared files. */
 data class DownloadedCard(val language: String, val quality: DictationQuality, val modelKey: String) {
     val id: String get() = "$language|${quality.token}"
-    val title: String get() = "${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language]?.let { languageName(language, it) } ?: language}, ${qualityLabel(quality)}"
+    val title: String get() = "${EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[language]?.let { languageName(language, it) } ?: language}${AppLanguage.comma}${qualityLabel(quality)}"
 }
 
 fun qualityLabel(quality: DictationQuality): String = if (quality == DictationQuality.HIGH) trIn("quality", "High quality") else trIn("quality", "Light")

@@ -793,6 +793,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_func_render_pill_rgba_frame(
     ): Int
+    external fun uniffi_eqho_mobile_ffi_checksum_func_render_unlimited_dot(
+    ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_func_render_unlimited_sign(
     ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_func_tiny_load(
@@ -943,6 +945,8 @@ internal object UniffiLib {
     external fun uniffi_eqho_mobile_ffi_fn_func_history_search(`historyPath`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_eqho_mobile_ffi_fn_func_render_pill_rgba_frame(`width`: Int,`height`: Int,`timeS`: Float,`level`: Float,`light`: Float,`opacity`: Float,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_eqho_mobile_ffi_fn_func_render_unlimited_dot(`width`: Int,`height`: Int,`unit`: Float,`timeS`: Float,`morph`: Float,`level`: Float,`light`: Float,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_eqho_mobile_ffi_fn_func_render_unlimited_sign(`width`: Int,`height`: Int,`unit`: Float,`timeS`: Float,`morph`: Float,`level`: Float,`light`: Float,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1156,6 +1160,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_eqho_mobile_ffi_checksum_func_render_pill_rgba_frame() and 0xFFFF) != 17696) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_eqho_mobile_ffi_checksum_func_render_unlimited_dot() and 0xFFFF) != 33949) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_eqho_mobile_ffi_checksum_func_render_unlimited_sign() and 0xFFFF) != 8407) {
@@ -4129,6 +4136,26 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
         FfiConverterFloat.lower(`level`),
         FfiConverterFloat.lower(`light`),
         FfiConverterFloat.lower(`opacity`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * The same glass, very small, for the dot next to the logo: `morph` goes from 0 (a round dot) to 1.
+         */ fun `renderUnlimitedDot`(`width`: kotlin.UInt, `height`: kotlin.UInt, `unit`: kotlin.Float, `timeS`: kotlin.Float, `morph`: kotlin.Float, `level`: kotlin.Float, `light`: kotlin.Float): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_eqho_mobile_ffi_fn_func_render_unlimited_dot(
+    
+        
+        FfiConverterUInt.lower(`width`),
+        FfiConverterUInt.lower(`height`),
+        FfiConverterFloat.lower(`unit`),
+        FfiConverterFloat.lower(`timeS`),
+        FfiConverterFloat.lower(`morph`),
+        FfiConverterFloat.lower(`level`),
+        FfiConverterFloat.lower(`light`),_status)
 }
     )
     }

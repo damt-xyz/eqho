@@ -1,5 +1,6 @@
 package xyz.damt.eqho.ui
 
+import xyz.damt.eqho.i18n.AppLanguage
 import xyz.damt.eqho.i18n.languageName
 import xyz.damt.eqho.i18n.tr
 import xyz.damt.eqho.engine.FolderModels
@@ -244,9 +245,9 @@ fun installedModelLabel(modelKey: String): String = when (modelKey.trim().lowerc
     SherpaOnnxCatalog.PARAKEET_TDT_V2 -> INSTALLED_MODEL_LABEL_ENGLISH_HIGH
     GLOBAL_MINI_KEY -> INSTALLED_MODEL_LABEL_MANY_STANDARD
     SherpaOnnxCatalog.PARAKEET_TDT_V3 -> INSTALLED_MODEL_LABEL_EUROPEAN_HIGH
-    else -> TinyAsrCatalog.packForKey(modelKey)?.let { "${packLanguageNames(it)}, ${qualityForModel(it.key)}" } ?: modelKey
+    else -> TinyAsrCatalog.packForKey(modelKey)?.let { "${packLanguageNames(it)}${AppLanguage.comma}${qualityForModel(it.key)}" } ?: modelKey
 }
 
 /** The languages of a pack for people: "Croatian, Bulgarian". */
 internal fun packLanguageNames(pack: TinyPack): String =
-    pack.languages.map { languageName(it, EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[it] ?: it) }.sorted().joinToString(", ")
+    pack.languages.map { languageName(it, EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[it] ?: it) }.sorted().joinToString(AppLanguage.comma)

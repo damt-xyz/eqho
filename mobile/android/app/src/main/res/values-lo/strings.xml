@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Written by scripts/translations.py from assets/i18n/lo.po -->
+<resources>
+    <string name="share_target_label">ຖອດສຽງ</string>
+    <string name="ime_name">ແປ້ນພິມ Eqho</string>
+    <string name="qs_tile_label">ພິມດ້ວຍສຽງກັບ Eqho</string>
+    <string name="accessibility_service_description" formatted="false">ສະແດງໄມລອຍຂອງ Eqho ສະເພາະຕອນທີ່ແປ້ນພິມເປີດຢູ່ ແລະ ພິມຄຳເວົ້າຂອງທ່ານແບບອອບລາຍ 100% ໃສ່ຫ້ອງຂໍ້ຄວາມທີ່ໃຊ້ຢູ່. ຖ້າທ່ານເປີດໃຊ້ ຈະສະແດງປຸ່ມຢູ່ຂ້າງຂໍ້ຄວາມສຽງໃນ WhatsApp ນຳ. Eqho ຈະເບິ່ງວ່າແປ້ນພິມ ຫຼື WhatsApp ເປີດຢູ່ບໍ່ ແລະ ຫ້ອງໃດກຳລັງໃຊ້ງານ ແລ້ວອ່ານຂໍ້ຄວາມໃນຫ້ອງນັ້ນເພື່ອວາງຄຳຂອງທ່ານ, ທັງໝົດຢູ່ໃນໜ່ວຍຄວາມຈຳເທົ່ານັ້ນ. ໃນ WhatsApp ຈະຊອກຫາສະເພາະຂໍ້ຄວາມສຽງ, ຄວາມຍາວ ແລະ ເວລາ, ບໍ່ເບິ່ງຂໍ້ຄວາມຂອງທ່ານ. ຂ້າມຫ້ອງລະຫັດຜ່ານ ແລະ PIN. ຂໍ້ຄວາມທີ່ອ່ານຈະບໍ່ຖືກເກັບ ຫຼື ສົ່ງໄປບ່ອນໃດ.</string>
+    <string name="ime_subtype_keyboard">ສຽງ ແລະ ການພິມ</string>
+</resources>

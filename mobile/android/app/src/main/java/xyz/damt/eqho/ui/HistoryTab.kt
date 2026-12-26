@@ -69,6 +69,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -628,7 +629,7 @@ private fun HistorySearchField(
                     value = searchQuery,
                     onValueChange = onSearchQueryChange,
                     singleLine = true,
-                    textStyle = EqhoTextStyles.Base.copy(color = colors.text, fontSize = 14.sp),
+                    textStyle = EqhoTextStyles.Spoken.copy(color = colors.text, fontSize = 14.sp),
                     cursorBrush = SolidColor(colors.accentLine),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -1270,6 +1271,7 @@ private fun HistoryListItem(
             fontSize = 14.sp,
             lineHeight = 19.sp,
             maxLines = if (expanded) Int.MAX_VALUE else 2,
+            style = EqhoTextStyles.Spoken,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier
                 .padding(end = 6.dp)
@@ -1393,7 +1395,7 @@ private fun TrashHistoryCard(
                 color = colors.text,
                 fontSize = 14.sp,
                 lineHeight = 20.sp,
-                style = EqhoTextStyles.Paragraph
+                style = EqhoTextStyles.Spoken.copy(lineBreak = LineBreak.Paragraph)
             )
             Row(
                 modifier = Modifier.fillMaxWidth(),

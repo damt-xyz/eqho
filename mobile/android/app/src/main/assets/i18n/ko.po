@@ -2158,8 +2158,8 @@ msgid "Dictate and transcribe voice notes as much as you like."
 msgstr "원하는 만큼 받아쓰고 음성 메시지를 텍스트로 변환하세요."
 
 #: UpgradeUnlockDialog.kt
-msgid "This was a one-time payment.\nYou will not be charged again."
-msgstr "한 번만 내는 결제였어요.\n다시 청구되지 않아요."
+msgid "Start talking"
+msgstr "말하기 시작"
 
 #: UpgradeUnlockDialog.kt
 msgid "Use Eqho as much as you like."

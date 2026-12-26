@@ -37,6 +37,15 @@ class SpokenCleanupTest {
         check("lv", "Ēē, es es domāju, ka ka vilciens, hm, brauc uz uz Rīgu.", "Es domāju, ka vilciens, brauc uz Rīgu.")
         check("tr", "Iıı, ben ben trenin, eee, dokuzda kalktığını düşünüyorum.", "Ben trenin, dokuzda kalktığını düşünüyorum.")
         check("tr", "Hımm, istersen yarın gidelim.", "İstersen yarın gidelim.")
+        check("hu", "Ööö, én én azt hiszem, hogy a a vonat, őő, kilenckor indul.", "Én azt hiszem, hogy a vonat, kilenckor indul.")
+        check("et", "Eee, ma ma arvan, et et rong, õõ, väljub kell üheksa.", "Ma arvan, et rong, väljub kell üheksa.")
+        check("sq", "Ëëë, unë unë mendoj që treni, ëmm, niset në në orën nëntë.", "Unë mendoj që treni, niset në orën nëntë.")
+        check("bs", "Ehm, ja ja mislim da voz, uhm, kreće u u devet.", "Ja mislim da voz, kreće u devet.")
+        check("az", "Iıı, mən mən düşünürəm ki, əəə, qatar doqquzda gedir.", "Mən düşünürəm ki, qatar doqquzda gedir.")
+        check("fa", "امم، من من فکر می‌کنم که که قطار ساعت نه حرکت می‌کند.", "من فکر می‌کنم که قطار ساعت نه حرکت می‌کند.")
+        check("ur", "اممم، مجھے لگتا ہے کہ کہ ٹرین نو بجے جاتی ہے۔", "مجھے لگتا ہے کہ ٹرین نو بجے جاتی ہے۔")
+        check("th", "เอ่อ ฉันคิดว่ารถไฟออกเก้าโมง", "ฉันคิดว่ารถไฟออกเก้าโมง")
+        check("lo", "ເອີ່ ຂ້ອຍຄິດວ່າລົດໄຟອອກເກົ້າໂມງ", "ຂ້ອຍຄິດວ່າລົດໄຟອອກເກົ້າໂມງ")
     }
 
     @Test

@@ -1,0 +1,2642 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: sq\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+#: VoiceNoteButtons.kt
+msgid "Eqho is transcribing"
+msgstr "Eqho po e kthen në tekst"
+
+#: VoiceNoteButtons.kt
+msgid "Hide the text"
+msgstr "Fshih tekstin"
+
+#: VoiceNoteButtons.kt
+msgid "Show the text"
+msgstr "Shfaq tekstin"
+
+#: VoiceNoteButtons.kt
+msgid "Transcribe with Eqho"
+msgstr "Ktheje në tekst me Eqho"
+
+#: VoiceNoteText.kt
+msgid "Close"
+msgstr "Mbyll"
+
+#: VoiceNoteText.kt
+msgid "Listening"
+msgstr "Po dëgjon"
+
+#: VoiceNoteText.kt
+msgid "Copied"
+msgstr "U kopjua"
+
+#: VoiceNoteText.kt
+msgid "Copy"
+msgstr "Kopjo"
+
+#: AudioFileDecoder.kt
+msgid "Eqho cannot open this file. Try it with Choose file."
+msgstr "Eqho nuk mund ta hapë këtë skedar. Provoje me Zgjidh skedarin."
+
+#: AudioFileDecoder.kt
+msgid "Audio recording"
+msgstr "Regjistrim zanor"
+
+#: AudioFileTranscriber.kt
+msgid "Download a speech model in the Language tab first."
+msgstr "Shkarko më parë një model të të folurit te skeda Gjuha."
+
+#: AudioFileTranscriber.kt
+msgid "Transcription canceled."
+msgstr "Kthimi në tekst u anulua."
+
+#: AudioFileTranscriber.kt
+msgid "Decoding audio file…"
+msgstr "Po lexohet skedari audio…"
+
+#: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Skedari audio duket bosh."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Po ngarkohet modeli i të folurit…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Modeli i të folurit në telefon nuk u ngarkua dot."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "U gjet gjuha: {0} · po kthehet në tekst ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Audioja po kthehet në tekst ({0} / {1})…"
+
+#: AudioFileTranscriber.kt
+msgid "Detecting language & transcribing…"
+msgstr "Po gjendet gjuha dhe po kthehet në tekst…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio…"
+msgstr "Audioja po kthehet në tekst…"
+
+#: AudioFileTranscriber.kt
+msgid "Offline transcription failed."
+msgstr "Kthimi në tekst pa internet dështoi."
+
+#: AudioFileTranscriber.kt
+msgid "No speech detected in {0}."
+msgstr "Nuk u gjet e folur te {0}."
+
+#: AudioFileTranscriber.kt
+msgid "Done · saved to History"
+msgstr "Gati · u ruajt te Historiku"
+
+#: AudioFileTranscriber.kt
+msgid "Could not transcribe this audio file."
+msgstr "Ky skedar audio nuk u kthye dot në tekst."
+
+#: WeeklyQuotaStore.kt
+msgid "{0} / {1} min used"
+msgstr "{0} / {1} min të përdorura"
+
+#: WeeklyQuotaStore.kt
+msgid "Weekly limit reached"
+msgstr "U arrit kufiri javor"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min free / 7 days"
+msgstr "{0} min falas / 7 ditë"
+
+#: WeeklyQuotaStore.kt
+msgid "{0} min left"
+msgstr "Edhe {0} min"
+
+#: WeeklyQuotaStore.kt
+msgid "Starts on first use"
+msgstr "Nis me përdorimin e parë"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets now"
+msgstr "Rinovohet tani"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d {1}h"
+msgstr "Rinovohet pas {0} d {1} orë"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}d"
+msgstr "Rinovohet pas {0} d"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h {1}m"
+msgstr "Rinovohet pas {0} orë {1} min"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}h"
+msgstr "Rinovohet pas {0} orë"
+
+#: WeeklyQuotaStore.kt
+msgid "Resets in {0}m"
+msgstr "Rinovohet pas {0} min"
+
+#: DictationSessionController.kt
+msgid "Failed to load offline speech engine"
+msgstr "Motori i të folurit pa internet nuk u ngarkua"
+
+#: DictationSessionController.kt
+msgid "Transcription failed"
+msgstr "Kthimi në tekst dështoi"
+
+#: DictationSessionController.kt
+msgid "Check your microphone and model"
+msgstr "Kontrollo mikrofonin dhe modelin"
+
+#: DictationSessionController.kt
+msgid "Failed to initialize audio capture"
+msgstr "Regjistrimi i zërit nuk nisi dot"
+
+#: DictionaryActivity.kt
+msgid "Personal words"
+msgstr "Fjalët e mia"
+
+#: DictionaryActivity.kt
+msgid "Preview · {0} entry"
+msgid_plural "Preview · {0} entries"
+msgstr[0] "Pamja paraprake · {0} zë"
+msgstr[1] "Pamja paraprake · {0} zëra"
+
+#: DictionaryActivity.kt
+msgid "Word or phrase"
+msgstr "Fjalë ose shprehje"
+
+#: DictionaryActivity.kt
+msgid "Shortcut (optional)"
+msgstr "Shkurtore (sipas dëshirës)"
+
+#: DictionaryActivity.kt
+msgid "Add"
+msgstr "Shto"
+
+#: DictionaryActivity.kt
+msgid "Import"
+msgstr "Importo"
+
+#: DictionaryActivity.kt
+msgid "Clear all"
+msgstr "Fshiji të gjitha"
+
+#: DictionaryActivity.kt
+msgid "Personal words apply to all typing languages."
+msgstr "Fjalët e tua vlejnë për të gjitha gjuhët e shkrimit."
+
+#: DictionaryActivity.kt
+msgid "Choose a text file or Gboard ZIP up to 512 KiB."
+msgstr "Zgjidh një skedar teksti ose ZIP nga Gboard deri në 512 KiB."
+
+#: DictionaryActivity.kt
+msgid "Dictionary credits"
+msgstr "Burimet e fjalorëve"
+
+#: DictionaryActivity.kt
+msgid "Confirm clear"
+msgstr "Konfirmo fshirjen"
+
+#: DictionaryActivity.kt
+msgid "Cancel"
+msgstr "Anulo"
+
+#: DictionaryActivity.kt
+msgid "Couldn’t read this dictionary."
+msgstr "Ky fjalor nuk u lexua dot."
+
+#: DictionaryActivity.kt
+msgid "Confirm import"
+msgstr "Konfirmo importimin"
+
+#: DictionaryActivity.kt
+msgid "Limit of 3,000 entries exceeded."
+msgstr "U kalua kufiri prej 3000 zërash."
+
+#: DictionaryActivity.kt
+msgid "Remove"
+msgstr "Hiq"
+
+#: EqhoKeyboardUi.kt
+msgid "Cancel dictation"
+msgstr "Anulo diktimin"
+
+#: EqhoKeyboardUi.kt
+msgid "Finish dictation"
+msgstr "Përfundo diktimin"
+
+#: EqhoKeyboardUi.kt
+msgid "Transcribing…"
+msgstr "Po kthehet në tekst…"
+
+#: EqhoKeyboardUi.kt
+msgid "Loading model…"
+msgstr "Po ngarkohet modeli…"
+
+#: EqhoKeyboardUi.kt
+msgid "Microphone permission required"
+msgstr "Duhet leja e mikrofonit"
+
+#: EqhoKeyboardUi.kt
+msgid "Open Eqho"
+msgstr "Hap Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Speech model required"
+msgstr "Duhet një model i të folurit"
+
+#: EqhoKeyboardUi.kt
+msgid "Weekly free limit reached"
+msgstr "U arrit kufiri javor falas"
+
+#: EqhoKeyboardUi.kt
+msgid "Unlock"
+msgstr "Zhblloko"
+
+#: EqhoKeyboardUi.kt
+msgid "Dismiss"
+msgstr "Mbyll"
+
+#: EqhoKeyboardUi.kt
+msgid "Saved & copied. Paste to insert."
+msgstr "U ruajt dhe u kopjua. Ngjite tekstin."
+
+#: EqhoKeyboardUi.kt
+msgid "Keyboard tools"
+msgstr "Mjetet e tastierës"
+
+#: EqhoKeyboardUi.kt
+msgid "Dictate with Eqho"
+msgstr "Dikto me Eqho"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift"
+msgstr "Shift"
+
+#: EqhoKeyboardUi.kt
+msgid "Shift on"
+msgstr "Shift aktiv"
+
+#: EqhoKeyboardUi.kt
+msgid "Caps lock"
+msgstr "Vetëm shkronja të mëdha"
+
+#: EqhoKeyboardUi.kt
+msgid "Backspace"
+msgstr "Fshi prapa"
+
+#: EqhoKeyboardUi.kt
+msgid "Emoji"
+msgstr "Emoji"
+
+#: EqhoKeyboardUi.kt
+msgid "Next language. Touch and hold to switch keyboards."
+msgstr "Gjuha tjetër. Mbaje shtypur për të ndërruar tastierën."
+
+#: EqhoKeyboardUi.kt
+msgid "Space. Touch and hold to switch keyboards."
+msgstr "Hapësirë. Mbaje shtypur për të ndërruar tastierën."
+
+#: EqhoKeyboardUi.kt
+msgid "Numbers and symbols"
+msgstr "Numra dhe simbole"
+
+#: EqhoKeyboardUi.kt
+msgid "More symbols"
+msgstr "Më shumë simbole"
+
+#: EqhoKeyboardUi.kt
+msgid "Letters"
+msgstr "Shkronja"
+
+#: EqhoKeyboardUi.kt
+msgid "At sign. Touch and hold for emoji."
+msgstr "Shenja @. Mbaje shtypur për emoji."
+
+#: EqhoKeyboardUi.kt
+msgid "Comma. Touch and hold for emoji."
+msgstr "Presje. Mbaje shtypur për emoji."
+
+#: EqhoKeyboardUi.kt
+msgid "Switch keyboard"
+msgstr "Ndërro tastierën"
+
+#: EqhoKeyboardUi.kt
+msgid "Open emoji"
+msgstr "Hap emojit"
+
+#: EqhoKeyboardUi.kt
+msgid "Insert {0}"
+msgstr "Fut {0}"
+
+#: EqhoKeyboardUi.kt
+msgid "Show variants"
+msgstr "Shfaq variantet"
+
+#: EqhoKeyboardUi.kt
+msgid "Enter"
+msgstr "Enter"
+
+#: EqhoKeyboardUi.kt
+msgid "Go"
+msgstr "Shko"
+
+#: EqhoKeyboardUi.kt
+msgid "Search"
+msgstr "Kërko"
+
+#: EqhoKeyboardUi.kt
+msgid "Send"
+msgstr "Dërgo"
+
+#: EqhoKeyboardUi.kt
+msgid "Next"
+msgstr "Tjetra"
+
+#: EqhoKeyboardUi.kt
+msgid "Done"
+msgstr "Gati"
+
+#: EqhoKeyboardUi.kt
+msgid "Previous"
+msgstr "E mëparshmja"
+
+#: KeyboardPanel.kt
+msgid "Typing languages"
+msgstr "Gjuhët e shkrimit"
+
+#: KeyboardPanel.kt
+msgid "Text correction"
+msgstr "Korrigjimi i tekstit"
+
+#: KeyboardPanel.kt
+msgid "Android languages"
+msgstr "Gjuhët e Android"
+
+#: KeyboardPanel.kt
+msgid "None exposed"
+msgstr "Nuk ka asnjë"
+
+#: KeyboardPanel.kt
+msgid "Use supported Android layouts"
+msgstr "Përdor tastierat e mbështetura të Android"
+
+#: KeyboardPanel.kt
+msgid "Move first"
+msgstr "Vendose të parën"
+
+#: KeyboardPanel.kt
+msgid "Suggestions"
+msgstr "Sugjerime"
+
+#: KeyboardPanel.kt
+msgid "Autocorrect"
+msgstr "Korrigjim automatik"
+
+#: KeyboardPanel.kt
+msgid "Android shared words"
+msgstr "Fjalët e përbashkëta të Android"
+
+#: KeyboardPanel.kt
+msgid "Remember recent emoji"
+msgstr "Mbaj mend emojit e fundit"
+
+#: KeyboardPanel.kt
+msgid "Personal words and import"
+msgstr "Fjalët e mia dhe importimi"
+
+#: KeyboardPanel.kt
+msgid "Languages"
+msgstr "Gjuhët"
+
+#: KeyboardPanel.kt
+msgid "Settings"
+msgstr "Cilësimet"
+
+#: KeyboardPanel.kt
+msgid "Recent"
+msgstr "Të fundit"
+
+#: KeyboardPanel.kt
+msgid "Faces"
+msgstr "Fytyra"
+
+#: KeyboardPanel.kt
+msgid "People"
+msgstr "Njerëz"
+
+#: KeyboardPanel.kt
+msgid "Nature"
+msgstr "Natyra"
+
+#: KeyboardPanel.kt
+msgid "Food"
+msgstr "Ushqim"
+
+#: KeyboardPanel.kt
+msgid "Places"
+msgstr "Vende"
+
+#: KeyboardPanel.kt
+msgid "Activities"
+msgstr "Aktivitete"
+
+#: KeyboardPanel.kt
+msgid "Objects"
+msgstr "Objekte"
+
+#: KeyboardPanel.kt
+msgid "Symbols"
+msgstr "Simbole"
+
+#: KeyboardPanel.kt
+msgid "Flags"
+msgstr "Flamuj"
+
+#: KeyboardPanel.kt
+msgid "Delete search letter"
+msgstr "Fshi shkronjën e kërkimit"
+
+#: KeyboardPanel.kt
+msgid "Recent emoji"
+msgstr "Emojit e fundit"
+
+#: KeyboardPanel.kt
+msgid "Default"
+msgstr "Parazgjedhur"
+
+#: KeyboardPanel.kt
+msgid "Light"
+msgstr "E çelët"
+
+#: KeyboardPanel.kt
+msgid "Medium light"
+msgstr "Mesatarisht e çelët"
+
+#: KeyboardPanel.kt
+msgid "Medium"
+msgstr "Mesatare"
+
+#: KeyboardPanel.kt
+msgid "Medium dark"
+msgstr "Mesatarisht e errët"
+
+#: KeyboardPanel.kt
+msgid "Dark"
+msgstr "E errët"
+
+#: KeyboardPanel.kt
+msgid "Skin tone: {0}"
+msgstr "Ngjyra e lëkurës: {0}"
+
+#: TypingSession.kt
+msgid "Unavailable on this device"
+msgstr "Nuk ofrohet në këtë pajisje"
+
+#: TypingSession.kt
+msgid "No shared words found"
+msgstr "Nuk u gjetën fjalë të përbashkëta"
+
+#: TypingSession.kt
+msgid "Shared words available"
+msgstr "Ka fjalë të përbashkëta"
+
+#: EqhoOverlayService.kt
+msgid "Eqho Floating Dictation"
+msgstr "Diktimi pluskues i Eqho"
+
+#: EqhoOverlayService.kt
+msgid "Floating Eqho bubble for offline voice-to-text dictation"
+msgstr "Butoni pluskues i Eqho për diktim pa internet"
+
+#: EqhoOverlayService.kt
+msgid "Tap the floating button in any app to dictate"
+msgstr "Prek butonin pluskues në çdo aplikacion për të diktuar"
+
+#: EqhoOverlayService.kt
+msgid "Hide"
+msgstr "Fshih"
+
+#: EqhoOverlayUi.kt
+msgid "Dictate"
+msgstr "Dikto"
+
+#: EqhoOverlayUi.kt
+msgid "Download model"
+msgstr "Shkarko modelin"
+
+#: EqhoOverlayUi.kt
+msgid "Allow mic"
+msgstr "Lejo mikrofonin"
+
+#: EqhoOverlayUi.kt
+msgid "60 min limit · Unlock"
+msgstr "Kufiri 60 min · Zhblloko"
+
+#: EqhoOverlayUi.kt
+msgid "Retry"
+msgstr "Provo sërish"
+
+#: EqhoTileService.kt
+msgid "Floating popup"
+msgstr "Dritare pluskuese"
+
+#: Script.kt
+msgid "Latin"
+msgstr "Latin"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Cirilik"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "I thjeshtuar"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Tradicional"
+
+#: ShareShortcut.kt
+msgid "Transcribe"
+msgstr "Ktheje në tekst"
+
+#: TranscribeCard.kt
+msgid "Finish setup first"
+msgstr "Përfundo më parë konfigurimin"
+
+#: TranscribeCard.kt
+msgid "Free minutes used up"
+msgstr "Minutat falas mbaruan"
+
+#: TranscribeCard.kt
+msgid "Transcribing {0} of {1}"
+msgstr "Në tekst: {0} nga {1}"
+
+#: TranscribeCard.kt
+msgid "Transcribing"
+msgstr "Po kthehet në tekst"
+
+#: TranscribeCard.kt
+msgid "Transcript"
+msgstr "Teksti"
+
+#: TranscribeCard.kt
+msgid "Eqho needs a speech model before it can read voice notes."
+msgstr "Eqho ka nevojë për një model të të folurit që të lexojë mesazhet zanore."
+
+#: TranscribeCard.kt
+msgid "Unlock Eqho once, or wait until your free minutes come back."
+msgstr "Zhblloko Eqho një herë ose prit derisa të rikthehen minutat falas."
+
+#: TranscribeCard.kt
+msgid "See options"
+msgstr "Shih mundësitë"
+
+#: TranscribeCard.kt
+msgid "Back to voice notes"
+msgstr "Kthehu te mesazhet zanore"
+
+#: TranscribeCard.kt
+msgid "Which voice note?"
+msgstr "Cili mesazh zanor?"
+
+#: TranscribeCard.kt
+msgid "Newest from WhatsApp"
+msgstr "Më të rejat nga WhatsApp"
+
+#: TranscribeCard.kt
+msgid "Eqho found no voice notes."
+msgstr "Eqho nuk gjeti mesazhe zanore."
+
+#: TranscribeCard.kt
+msgid "Share"
+msgstr "Ndaj"
+
+#: VoiceNotesFolder.kt
+msgid "WhatsApp voice note"
+msgstr "Mesazh zanor nga WhatsApp"
+
+#: VoiceNotesFolder.kt
+msgid "Today"
+msgstr "Sot"
+
+#: VoiceNotesFolder.kt
+msgid "Yesterday"
+msgstr "Dje"
+
+#: WhatsAppCard.kt
+msgid "Please choose the folder WhatsApp Voice Notes."
+msgstr "Zgjidh dosjen WhatsApp Voice Notes."
+
+#: WhatsAppCard.kt
+msgid "Button in WhatsApp"
+msgstr "Butoni në WhatsApp"
+
+#: WhatsAppCard.kt
+msgid "Shows next to each voice note in a chat"
+msgstr "Shfaqet pranë çdo mesazhi zanor në bisedë"
+
+#: WhatsAppCard.kt
+msgid "Allow it over other apps"
+msgstr "Lejoje mbi aplikacionet e tjera"
+
+#: WhatsAppCard.kt
+msgid "Turn on Auto-Insert to see it"
+msgstr "Aktivizo Futjen automatike për ta parë"
+
+#: WhatsAppCard.kt
+msgid "This phone has no folder screen."
+msgstr "Ky telefon nuk ka ekran për zgjedhjen e dosjeve."
+
+#: WhatsAppCard.kt
+msgid "Read voice notes in WhatsApp"
+msgstr "Lexo mesazhet zanore në WhatsApp"
+
+#: WhatsAppCard.kt
+msgid "Android now shows WhatsApp's voice note folder."
+msgstr "Android tani shfaq dosjen e mesazheve zanore të WhatsApp."
+
+#: WhatsAppCard.kt
+msgid "Tap Use this folder, then Allow."
+msgstr "Prek Përdor këtë dosje, pastaj Lejo."
+
+#: WhatsAppCard.kt
+msgid "Eqho transcribes a voice note only when you tap it."
+msgstr "Eqho e kthen në tekst një mesazh zanor vetëm kur e prek ti."
+
+#: WhatsAppCard.kt
+msgid "It never reads your messages, and nothing leaves your phone."
+msgstr "Nuk i lexon kurrë mesazhet e tua dhe asgjë nuk del nga telefoni yt."
+
+#: WhatsAppCard.kt
+msgid "Choose folder"
+msgstr "Zgjidh dosjen"
+
+#: WhatsAppCard.kt
+msgid "Not now"
+msgstr "Jo tani"
+
+#: EqhoTheme.kt
+msgid "{0} s"
+msgstr "{0} s"
+
+#: EqhoTheme.kt
+msgid "Reset"
+msgstr "Rivendos"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Enable Eqho Auto-Insert"
+msgstr "Aktivizo Futjen automatike të Eqho"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Eqho uses Android's optional Accessibility service for three features:"
+msgstr "Eqho përdor shërbimin opsional të Qasshmërisë së Android për tri funksione:"
+
+#: AccessibilityDisclosureDialog.kt
+msgid "1. Show the floating Eqho button only while your keyboard is open, and hide it automatically when you are not typing."
+msgstr "1. E shfaq butonin pluskues të Eqho vetëm kur tastiera është e hapur dhe e fsheh kur nuk po shkruan."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "2. Type your 100% offline speech directly into the active text box (with clipboard fallback if an app blocks direct input)."
+msgstr "2. E shkruan të folurën tënde, 100% pa internet, drejtpërdrejt në fushën aktive të tekstit (nëse një aplikacion nuk e lejon, teksti kopjohet)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "3. Show a button next to voice notes in WhatsApp, if you turn that on in the Audio tab."
+msgstr "3. Shfaq një buton pranë mesazheve zanore në WhatsApp, nëse e aktivizon te skeda Audio."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Privacy: Eqho skips password and PIN fields. To show the button at the right moment it notes whether a keyboard or WhatsApp is open and which box has focus. In WhatsApp it looks only for voice notes, their length and time, never at your messages. To insert your words it reads that box's text, all in memory. The text it reads is never stored or sent anywhere."
+msgstr "Privatësia: Eqho i kapërcen fushat e fjalëkalimeve dhe të PIN-it. Që butoni të shfaqet në çastin e duhur, ai vëren nëse është hapur tastiera ose WhatsApp dhe cila fushë është aktive. Në WhatsApp kërkon vetëm mesazhet zanore, gjatësinë dhe orën e tyre, kurrë mesazhet e tua. Për të futur fjalët e tua lexon tekstin e asaj fushe, gjithçka vetëm në memorie. Teksti që lexon nuk ruhet dhe nuk dërgohet kurrë askund."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Next step: Tap Downloaded apps → Eqho and turn on Use Eqho (you can leave the Shortcut toggle off)."
+msgstr "Hapi tjetër: prek Aplikacionet e shkarkuara → Eqho dhe aktivizo përdorimin e Eqho (shkurtorja mund të mbetet e çaktivizuar)."
+
+#: AccessibilityDisclosureDialog.kt
+msgid "Open settings"
+msgstr "Hap cilësimet"
+
+#: DashboardScreen.kt
+msgid "Language"
+msgstr "Gjuha"
+
+#: DashboardScreen.kt
+msgid "Audio"
+msgstr "Audio"
+
+#: DashboardScreen.kt
+msgid "History"
+msgstr "Historiku"
+
+#: DashboardScreen.kt
+msgid "Your numbers"
+msgstr "Numrat e tu"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Kërkon {0} GB RAM"
+
+#: DictateTab.kt
+msgid "Too slow for this phone"
+msgstr "Tepër i ngadaltë për këtë telefon"
+
+#: DictateTab.kt
+msgid "In use · {0} MB"
+msgstr "Në përdorim · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloaded · {0} MB"
+msgstr "I shkarkuar · {0} MB"
+
+#: DictateTab.kt
+msgid "Downloading…"
+msgstr "Po shkarkohet…"
+
+#: DictateTab.kt
+msgid "Downloading {0}%"
+msgstr "Po shkarkohet {0}%"
+
+#: DictateTab.kt
+msgid "Download · {0} MB"
+msgstr "Shkarko · {0} MB"
+
+#: DictateTab.kt
+msgid "Auto-detect"
+msgstr "Gjeje automatikisht"
+
+#: DictateTab.kt
+msgid "Unpin {0}"
+msgstr "Hiq nga kreu: {0}"
+
+#: DictateTab.kt
+msgid "Pin {0} to top"
+msgstr "Vendos në krye: {0}"
+
+#: DictateTab.kt
+msgid "Needs {0} GB RAM"
+msgstr "Kërkon {0} GB RAM"
+
+#: DictateTab.kt
+msgid "Manage downloads…"
+msgstr "Menaxho shkarkimet…"
+
+#: DictateTab.kt
+msgid "Available after setup."
+msgstr "Ofrohet pas konfigurimit."
+
+#: DictateTab.kt
+msgid "Speak or type"
+msgstr "Fol ose shkruaj"
+
+#: DictateTab.kt
+msgid "Try dictation here"
+msgstr "Provo diktimin këtu"
+
+#: DictateTab.kt
+msgid "Clear"
+msgstr "Pastro"
+
+#: DictateTab.kt
+msgid "Downloading, {0}%"
+msgstr "Po shkarkohet, {0}%"
+
+#: DictateTab.kt
+msgid "Choose a model"
+msgstr "Zgjidh një model"
+
+#: DictateTab.kt
+msgid "Change language or model"
+msgstr "Ndrysho gjuhën ose modelin"
+
+#: DictationSelection.kt
+msgid "English, Light"
+msgstr "Anglisht, I lehtë"
+
+#: DictationSelection.kt
+msgid "English, High quality"
+msgstr "Anglisht, Cilësi e lartë"
+
+#: DictationSelection.kt
+msgid "Many languages, Light"
+msgstr "Shumë gjuhë, I lehtë"
+
+#: DictationSelection.kt
+msgid "European languages, High quality"
+msgstr "Gjuhë evropiane, Cilësi e lartë"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "High quality"
+msgstr "Cilësi e lartë"
+
+#: DownloadedCards.kt
+msgctxt "quality"
+msgid "Light"
+msgstr "I lehtë"
+
+#: HistoryFilter.kt
+msgid "Any time"
+msgstr "Kurdo"
+
+#: HistoryFilter.kt
+msgid "This week"
+msgstr "Këtë javë"
+
+#: HistoryFilter.kt
+msgid "This month"
+msgstr "Këtë muaj"
+
+#: HistoryFilter.kt
+msgid "Pick dates"
+msgstr "Zgjidh datat"
+
+#: HistoryFilter.kt
+msgid "All"
+msgstr "Të gjitha"
+
+#: HistoryFilter.kt
+msgid "Auto-inserted"
+msgstr "Të futura automatikisht"
+
+#: HistoryFilter.kt
+msgid "Copied only"
+msgstr "Vetëm të kopjuara"
+
+#: HistoryFilter.kt
+msgid "Dictation"
+msgstr "Diktim"
+
+#: HistoryFilter.kt
+msgid "Audio files"
+msgstr "Skedarë audio"
+
+#: HistoryFilter.kt
+msgid "Any"
+msgstr "Çdo gjatësi"
+
+#: HistoryFilter.kt
+msgid "Under 10 s"
+msgstr "Nën 10 s"
+
+#: HistoryFilter.kt
+msgid "10 s to 1 min"
+msgstr "10 s deri në 1 min"
+
+#: HistoryFilter.kt
+msgid "Over 1 min"
+msgstr "Mbi 1 min"
+
+#: HistoryFilter.kt
+msgid "Newest"
+msgstr "Më të rejat"
+
+#: HistoryFilter.kt
+msgid "Oldest"
+msgstr "Më të vjetrat"
+
+#: HistoryFilter.kt
+msgid "Longest"
+msgstr "Më të gjatat"
+
+#: HistoryTab.kt
+msgid "Audio file"
+msgstr "Skedar audio"
+
+#: HistoryTab.kt
+msgid "All time"
+msgstr "Gjithë kohës"
+
+#: HistoryTab.kt
+msgid "No dictations yet."
+msgstr "Ende nuk ka diktime."
+
+#: HistoryTab.kt
+msgid "No matching transcripts."
+msgstr "Asnjë tekst nuk përputhet."
+
+#: HistoryTab.kt
+msgid "No matches found."
+msgstr "Nuk u gjet asgjë."
+
+#: HistoryTab.kt
+msgid "Clear filters"
+msgstr "Pastro filtrat"
+
+#: HistoryTab.kt
+msgid "Stored only on this phone"
+msgstr "Ruhet vetëm në këtë telefon"
+
+#: HistoryTab.kt
+msgid "Recently deleted ({0})"
+msgstr "Të fshira së fundi ({0})"
+
+#: HistoryTab.kt
+msgid "Back"
+msgstr "Prapa"
+
+#: HistoryTab.kt
+msgid "Empty Trash"
+msgstr "Zbraz koshin"
+
+#: HistoryTab.kt
+msgid "Auto-clears after {0} day"
+msgid_plural "Auto-clears after {0} days"
+msgstr[0] "Zbrazet pas {0} dite"
+msgstr[1] "Zbrazet pas {0} ditësh"
+
+#: HistoryTab.kt
+msgid "Auto-clear off"
+msgstr "Zbrazja automatike e çaktivizuar"
+
+#: HistoryTab.kt
+msgid "Trash is empty."
+msgstr "Koshi është bosh."
+
+#: HistoryTab.kt
+msgid "Empty Trash?"
+msgstr "Të zbrazet koshi?"
+
+#: HistoryTab.kt
+msgid "Delete {0} item permanently?"
+msgid_plural "Delete {0} items permanently?"
+msgstr[0] "Të fshihet përgjithmonë {0} element?"
+msgstr[1] "Të fshihen përgjithmonë {0} elemente?"
+
+#: HistoryTab.kt
+msgid "Delete forever"
+msgstr "Fshi përgjithmonë"
+
+#: HistoryTab.kt
+msgid "Search your dictations"
+msgstr "Kërko te diktimet e tua"
+
+#: HistoryTab.kt
+msgid "Clear search"
+msgstr "Pastro kërkimin"
+
+#: HistoryTab.kt
+msgid "Filters"
+msgstr "Filtrat"
+
+#: HistoryTab.kt
+msgid "Date"
+msgstr "Data"
+
+#: HistoryTab.kt
+msgid "Source"
+msgstr "Burimi"
+
+#: HistoryTab.kt
+msgid "All languages"
+msgstr "Të gjitha gjuhët"
+
+#: HistoryTab.kt
+msgid "Length"
+msgstr "Gjatësia"
+
+#: HistoryTab.kt
+msgid "Sort by"
+msgstr "Rendit sipas"
+
+#: HistoryTab.kt
+msgid "Show {0} result"
+msgid_plural "Show {0} results"
+msgstr[0] "Shfaq {0} rezultat"
+msgstr[1] "Shfaq {0} rezultate"
+
+#: HistoryTab.kt
+msgid "Show less"
+msgstr "Shfaq më pak"
+
+#: HistoryTab.kt
+msgid "Show more"
+msgstr "Shfaq më shumë"
+
+#: HistoryTab.kt
+msgid "Delete"
+msgstr "Fshi"
+
+#: HistoryTab.kt
+msgid "Restore"
+msgstr "Rikthe"
+
+#: ImeSystemStatus.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageModelSuitability.kt
+msgid "{0} language"
+msgid_plural "{0} languages"
+msgstr[0] "{0} gjuhë"
+msgstr[1] "{0} gjuhë"
+
+#: LanguageModelSuitability.kt
+msgid "English only"
+msgstr "Vetëm anglisht"
+
+#: LanguageModelSuitability.kt
+msgid "Multilingual"
+msgstr "Shumëgjuhësh"
+
+#: LanguageModelSuitability.kt
+msgid "Fast · Great everyday accuracy"
+msgstr "I shpejtë · Saktësi shumë e mirë për çdo ditë"
+
+#: LanguageModelSuitability.kt
+msgid "Offline speech model"
+msgstr "Model i të folurit pa internet"
+
+#: LanguageModelSuitability.kt
+msgid "English-only model active"
+msgstr "Është aktiv modeli vetëm për anglisht"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English. Switch to {0} for {1}."
+msgstr "Kjo cilësi shkruan vetëm anglisht. Për {1} kalo te {0}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes English."
+msgstr "Kjo cilësi shkruan vetëm anglisht."
+
+#: LanguageModelSuitability.kt
+msgid "Legacy model active"
+msgstr "Është aktiv një model i vjetër"
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing. Switch to {0} for clean results."
+msgstr "Kjo cilësi u hoq pas testeve të saktësisë. Kalo te {0} për rezultat të pastër."
+
+#: LanguageModelSuitability.kt
+msgid "This quality was retired after accuracy testing."
+msgstr "Kjo cilësi u hoq pas testeve të saktësisë."
+
+#: LanguageModelSuitability.kt
+msgid "Choose quality for {0}"
+msgstr "Zgjidh cilësinë për {0}"
+
+#: LanguageModelSuitability.kt
+msgid "Choose the recommended quality in Language for cleaner {0} dictation."
+msgstr "Zgjidh cilësinë e rekomanduar te Gjuha për diktim më të pastër ({0})."
+
+#: LanguageModelSuitability.kt
+msgid "Language not supported by this model"
+msgstr "Ky model nuk e mbështet gjuhën"
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages. Switch to {0} for {1}."
+msgstr "Kjo cilësi shkruan vetëm gjuhët që mbështet. Për {1} kalo te {0}."
+
+#: LanguageModelSuitability.kt
+msgid "This quality only transcribes its supported languages."
+msgstr "Kjo cilësi shkruan vetëm gjuhët që mbështet."
+
+#: LanguageModelSuitability.kt
+msgid "{0} gives cleaner results for {1}."
+msgstr "{0} jep rezultat më të pastër për {1}."
+
+#: LanguageTab.kt
+msgid "Dictation language"
+msgstr "Gjuha e diktimit"
+
+#: LanguageTab.kt
+msgid "Quality"
+msgstr "Cilësia"
+
+#: LanguageTab.kt
+msgid "Downloaded"
+msgstr "I shkarkuar"
+
+#: LanguageTab.kt
+msgid "Old download"
+msgstr "Shkarkim i vjetër"
+
+#: LanguageTab.kt
+msgid "Remove {0}?"
+msgstr "Të hiqet {0}?"
+
+#: LanguageTab.kt
+msgid "This frees {0} MB."
+msgstr "Kjo liron {0} MB."
+
+#: LanguageTab.kt
+msgid "Shared offline download"
+msgstr "Shkarkim i përbashkët pa internet"
+
+#: LanguageTab.kt
+msgid "{1} MB · shared by {0} language"
+msgid_plural "{1} MB · shared by {0} languages"
+msgstr[0] "{1} MB · e përdor {0} gjuhë"
+msgstr[1] "{1} MB · e përdorin {0} gjuhë"
+
+#: LanguageTab.kt
+msgid "Removing one language keeps the file until the last language is removed."
+msgstr "Kur heq një gjuhë, skedari mbetet derisa të hiqet gjuha e fundit."
+
+#: LanguageTab.kt
+msgid "Other languages still use this download."
+msgstr "Gjuhë të tjera e përdorin ende këtë shkarkim."
+
+#: LanguageTab.kt
+msgid "Dictation language, {0}. Tap to change."
+msgstr "Gjuha e diktimit, {0}. Prek për ta ndryshuar."
+
+#: LanguageTab.kt
+msgid "{0} MB"
+msgstr "{0} MB"
+
+#: LanguageTab.kt
+msgid "Details of {0}"
+msgstr "Hollësi për {0}"
+
+#: LanguageTab.kt
+msgid "Remove {0}"
+msgstr "Hiq {0}"
+
+#: LanguageTab.kt
+msgid "Also used by {0} other language"
+msgid_plural "Also used by {0} other languages"
+msgstr[0] "E përdor edhe {0} gjuhë tjetër"
+msgstr[1] "E përdorin edhe {0} gjuhë të tjera"
+
+#: LanguageTab.kt
+msgid "{0}. Tap to see all languages sharing this download."
+msgstr "{0}. Prek për të parë të gjitha gjuhët që e përdorin këtë shkarkim."
+
+#: LanguageTab.kt
+msgid "Search languages"
+msgstr "Kërko gjuhë"
+
+#: LanguageTab.kt
+msgid "{0}, needs {1} GB of RAM"
+msgstr "{0}, kërkon {1} GB RAM"
+
+#: LanguageTab.kt
+msgid "{0}, current language"
+msgstr "{0}, gjuha e tanishme"
+
+#: LanguageTab.kt
+msgid "Script"
+msgstr "Shkrimi"
+
+#: LanguageTabCards.kt
+msgid "Larger file"
+msgstr "Skedar më i madh"
+
+#: LanguageTabCards.kt
+msgid "Most accurate"
+msgstr "Më i sakti"
+
+#: LanguageTabCards.kt
+msgid "Smaller file"
+msgstr "Skedar më i vogël"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "I shpejtë, i vogël"
+
+#: LanguageTabCards.kt
+msgid "{0}, in use"
+msgstr "{0}, në përdorim"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloading, {1} percent"
+msgstr "{0}, po shkarkohet, {1} për qind"
+
+#: LanguageTabCards.kt
+msgid "{0}, downloaded"
+msgstr "{0}, i shkarkuar"
+
+#: LanguageTabCards.kt
+msgid "{0}, chosen, not downloaded, {1} MB"
+msgstr "{0}, i zgjedhur, i pashkarkuar, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, not downloaded, {1} MB"
+msgstr "{0}, i pashkarkuar, {1} MB"
+
+#: LanguageTabCards.kt
+msgid "{0}, too slow for this phone"
+msgstr "{0}, tepër i ngadaltë për këtë telefon"
+
+#: LanguageTabCards.kt
+msgid "{0}, not enough storage"
+msgstr "{0}, nuk ka hapësirë të mjaftueshme"
+
+#: LanguageTabCards.kt
+msgid "{0}, download stopped"
+msgstr "{0}, shkarkimi u ndal"
+
+#: LanguageTabCards.kt
+msgid "Download {0}"
+msgstr "Shkarko {0}"
+
+#: LanguageTabCards.kt
+msgid "Download"
+msgstr "Shkarko"
+
+#: LanguageTabCards.kt
+msgid "In use"
+msgstr "Në përdorim"
+
+#: LanguageTabCards.kt
+msgid "{0} GB RAM"
+msgstr "{0} GB RAM"
+
+#: LanguageTabCards.kt
+msgid "{0} needs a download"
+msgstr "{0} duhet shkarkuar"
+
+#: LanguageTabCards.kt
+msgid "Tap the download button on the card."
+msgstr "Prek butonin e shkarkimit te karta."
+
+#: LanguageTabCards.kt
+msgid "Or tap Download below."
+msgstr "Ose prek Shkarko më poshtë."
+
+#: LanguageTabCards.kt
+msgid "Downloading {0}"
+msgstr "Po shkarkohet {0}"
+
+#: LanguageTabCards.kt
+msgid "{0} MB of {1} MB"
+msgstr "{0} MB nga {1} MB"
+
+#: LanguageTabCards.kt
+msgid "Keeps going if you leave the app."
+msgstr "Vazhdon edhe nëse del nga aplikacioni."
+
+#: LanguageTabCards.kt
+msgid "{0} needs storage"
+msgstr "{0} kërkon hapësirë"
+
+#: LanguageTabCards.kt
+msgid "It needs {0} MB of free storage."
+msgstr "Duhen {0} MB hapësirë e lirë."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} MB free."
+msgstr "Ky telefon ka {0} MB të lira."
+
+#: LanguageTabCards.kt
+msgid "Free up space"
+msgstr "Liro hapësirë"
+
+#: LanguageTabCards.kt
+msgid "{0} needs more RAM"
+msgstr "{0} kërkon më shumë RAM"
+
+#: LanguageTabCards.kt
+msgid "It needs a phone with {0} GB of RAM."
+msgstr "Duhet një telefon me {0} GB RAM."
+
+#: LanguageTabCards.kt
+msgid "This phone has {0} GB of RAM."
+msgstr "Ky telefon ka {0} GB RAM."
+
+#: LanguageTabCards.kt
+msgid "{0} is ready"
+msgstr "{0} është gati"
+
+#: LanguageTabCards.kt
+msgid "Works offline."
+msgstr "Punon pa internet."
+
+#: LanguageTabCards.kt
+msgid "{0} is slow on this phone"
+msgstr "{0} është i ngadaltë në këtë telefon"
+
+#: LanguageTabCards.kt
+msgid "This phone is too slow for it."
+msgstr "Ky telefon është tepër i ngadaltë për të."
+
+#: LanguageTabCards.kt
+msgid "{0} works well here."
+msgstr "{0} punon mirë këtu."
+
+#: LanguageTabCards.kt
+msgid "{0} download stopped"
+msgstr "{0}: shkarkimi u ndal"
+
+#: LanguageTabCards.kt
+msgid "Check the connection."
+msgstr "Kontrollo lidhjen."
+
+#: LanguageTabCards.kt
+msgid "Try again"
+msgstr "Provo sërish"
+
+#: LastDictationCard.kt
+msgid "Last dictation · {0}"
+msgstr "Diktimi i fundit · {0}"
+
+#: ModelDetails.kt
+msgid "More details"
+msgstr "Më shumë hollësi"
+
+#: OnboardingFlow.kt
+msgid "Step {0} of {1}"
+msgstr "Hapi {0} nga {1}"
+
+#: OnboardingFlow.kt
+msgid "Skip"
+msgstr "Kapërce"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model…"
+msgstr "Po shkarkohet modeli i zërit…"
+
+#: OnboardingFlow.kt
+msgid "Downloading voice model · {0}%"
+msgstr "Po shkarkohet modeli i zërit · {0}%"
+
+#: OnboardingFlow.kt
+msgid "Get started"
+msgstr "Fillo"
+
+#: OnboardingFlow.kt
+msgid "No thanks"
+msgstr "Jo, faleminderit"
+
+#: OnboardingFlow.kt
+msgid "Share anonymously"
+msgstr "Ndaj në mënyrë anonime"
+
+#: OnboardingFlow.kt
+msgid "Start using Eqho"
+msgstr "Fillo të përdorësh Eqho"
+
+#: OnboardingFlow.kt
+msgid "Continue"
+msgstr "Vazhdo"
+
+#: OnboardingFlow.kt
+msgid "Speak anywhere."
+msgstr "Fol kudo."
+
+#: OnboardingFlow.kt
+msgid "100% offline."
+msgstr "100% pa internet."
+
+#: OnboardingFlow.kt
+msgid "Tap the Eqho button above"
+msgstr "Prek butonin e Eqho mbi"
+
+#: OnboardingFlow.kt
+msgid "your keyboard, then talk."
+msgstr "tastierën, pastaj fol."
+
+#: OnboardingFlow.kt
+msgid "Or use the Eqho keyboard"
+msgstr "Ose përdor tastierën Eqho"
+
+#: OnboardingFlow.kt
+msgid "A keyboard like the one you know,"
+msgstr "Një tastierë si ajo që njeh,"
+
+#: OnboardingFlow.kt
+msgid "with a talk button built in."
+msgstr "me buton për të folur."
+
+#: OnboardingFlow.kt
+msgid "Read your voice notes"
+msgstr "Lexo mesazhet zanore"
+
+#: OnboardingFlow.kt
+msgid "Share one from your chat app,"
+msgstr "Ndaj një nga biseda jote"
+
+#: OnboardingFlow.kt
+msgid "and Eqho writes it down."
+msgstr "dhe Eqho e kthen në tekst."
+
+#: OnboardingFlow.kt
+msgid "Eqho keyboard is in use"
+msgstr "Tastiera Eqho është në përdorim"
+
+#: OnboardingFlow.kt
+msgid "Added"
+msgstr "E shtuar"
+
+#: OnboardingFlow.kt
+msgid "Add keyboard"
+msgstr "Shto tastierën"
+
+#: OnboardingFlow.kt
+msgid "Optional"
+msgstr "Sipas dëshirës"
+
+#: OnboardingFlow.kt
+msgid "{0} is on"
+msgstr "{0}: aktiv"
+
+#: OnboardingFlow.kt
+msgid "On"
+msgstr "Aktiv"
+
+#: OnboardingFlow.kt
+msgid "Allow three things"
+msgstr "Lejo tri gjëra"
+
+#: OnboardingFlow.kt
+msgid "Allow them once,"
+msgstr "Lejoji një herë"
+
+#: OnboardingFlow.kt
+msgid "and change them later."
+msgstr "dhe ndryshoji kur të duash."
+
+#: OnboardingFlow.kt
+msgid "Required"
+msgstr "E nevojshme"
+
+#: OnboardingFlow.kt
+msgid "Microphone"
+msgstr "Mikrofoni"
+
+#: OnboardingFlow.kt
+msgid "Hears your voice when you speak."
+msgstr "Të dëgjon kur flet."
+
+#: OnboardingFlow.kt
+msgid "Allow"
+msgstr "Lejo"
+
+#: OnboardingFlow.kt
+msgid "Floating button"
+msgstr "Butoni pluskues"
+
+#: OnboardingFlow.kt
+msgid "Shows the talk button over any app."
+msgstr "Shfaq butonin e të folurit mbi çdo aplikacion."
+
+#: OnboardingFlow.kt
+msgid "Auto-Insert"
+msgstr "Futja automatike"
+
+#: OnboardingFlow.kt
+msgid "Types your words straight into the text box."
+msgstr "I shkruan fjalët e tua drejt e në fushën e tekstit."
+
+#: OnboardingFlow.kt
+msgid "Enable"
+msgstr "Aktivizo"
+
+#: OnboardingFlow.kt
+msgid "Choose a model"
+msgstr "Zgjidh një model"
+
+#: OnboardingFlow.kt
+msgid "Downloaded once over Wi-Fi."
+msgstr "Shkarkohet një herë me Wi-Fi."
+
+#: OnboardingFlow.kt
+msgid "After that, dictation works offline."
+msgstr "Pastaj diktimi punon pa internet."
+
+#: OnboardingFlow.kt
+msgid "Choose another dictation language."
+msgstr "Zgjidh një gjuhë tjetër diktimi."
+
+#: OnboardingFlow.kt
+msgid "{0} needs at least {1} GB of RAM."
+msgstr "{0} kërkon të paktën {1} GB RAM."
+
+#: OnboardingFlow.kt
+msgid "Cancel download of {0}"
+msgstr "Anulo shkarkimin e {0}"
+
+#: OnboardingFlow.kt
+msgid "Hide other qualities"
+msgstr "Fshih cilësitë e tjera"
+
+#: OnboardingFlow.kt
+msgid "Choose another quality"
+msgstr "Zgjidh një cilësi tjetër"
+
+#: OnboardingFlow.kt
+msgid "Recommended"
+msgstr "I rekomanduar"
+
+#: OnboardingFlow.kt
+msgid "Installed"
+msgstr "I instaluar"
+
+#: OnboardingFlow.kt
+msgid "Use"
+msgstr "Përdor"
+
+#: OnboardingFlow.kt
+msgid "Select"
+msgstr "Zgjidh"
+
+#: OnboardingFlow.kt
+msgid "Starting download…"
+msgstr "Po nis shkarkimi…"
+
+#: OnboardingFlow.kt
+msgid "{0} / {1} MB"
+msgstr "{0} / {1} MB"
+
+#: OnboardingFlow.kt
+msgid "Try it"
+msgstr "Provoje"
+
+#: OnboardingFlow.kt
+msgid "Three quick steps."
+msgstr "Tre hapa të shpejtë."
+
+#: OnboardingFlow.kt
+msgid "Tap the box below"
+msgstr "Prek fushën më poshtë"
+
+#: OnboardingFlow.kt
+msgid "Tap the floating Eqho button"
+msgstr "Prek butonin pluskues të Eqho"
+
+#: OnboardingFlow.kt
+msgid "Say a sentence, then tap the check"
+msgstr "Thuaj një fjali, pastaj prek shenjën ✓"
+
+#: OnboardingFlow.kt
+msgid "The floating button needs the permissions first."
+msgstr "Butoni pluskues kërkon më parë lejet."
+
+#: OnboardingFlow.kt
+msgid "Voice model is downloading. Try it once it finishes."
+msgstr "Modeli i zërit po shkarkohet. Provoje sapo të mbarojë."
+
+#: OnboardingFlow.kt
+msgid "Download your chosen quality first."
+msgstr "Shkarko më parë cilësinë që zgjodhe."
+
+#: OnboardingFlow.kt
+msgid "Scratchpad"
+msgstr "Fletore shënimesh"
+
+#: OnboardingFlow.kt
+msgid "Tap to test dictation…"
+msgstr "Prek për të provuar diktimin…"
+
+#: OnboardingFlow.kt
+msgid "Set up"
+msgstr "Konfiguro"
+
+#: OnboardingFlow.kt
+msgid "Help make Eqho better"
+msgstr "Ndihmo që Eqho të bëhet më i mirë"
+
+#: OnboardingFlow.kt
+msgid "Optional, anonymous, and"
+msgstr "Sipas dëshirës, anonim dhe"
+
+#: OnboardingFlow.kt
+msgid "off until you say yes."
+msgstr "i fikur derisa të thuash po."
+
+#: OnboardingFlow.kt
+msgid "Shared"
+msgstr "Ndahet"
+
+#: OnboardingFlow.kt
+msgid "App version, phone tier, models and languages used, lengths, and unlock events."
+msgstr "Versioni i aplikacionit, lloji i telefonit, modelet dhe gjuhët e përdorura, gjatësitë dhe zhbllokimet."
+
+#: OnboardingFlow.kt
+msgid "Never collected"
+msgstr "Nuk mblidhet kurrë"
+
+#: OnboardingFlow.kt
+msgid "Audio, text, passwords, or apps."
+msgstr "Zëri, teksti, fjalëkalimet ose aplikacionet."
+
+#: OnboardingFlow.kt
+msgid "See exactly what is sent"
+msgstr "Shih saktësisht çfarë dërgohet"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language · {1} MB"
+msgid_plural "{0} verified languages · {1} MB"
+msgstr[0] "{0} gjuhë e verifikuar · {1} MB"
+msgstr[1] "{0} gjuhë të verifikuara · {1} MB"
+
+#: OnboardingFlow.kt
+msgid "{0} verified language"
+msgid_plural "{0} verified languages"
+msgstr[0] "{0} gjuhë e verifikuar"
+msgstr[1] "{0} gjuhë të verifikuara"
+
+#: OnboardingFlow.kt
+msgid "Search…"
+msgstr "Kërko…"
+
+#: SettingsTab.kt
+msgid "Appearance"
+msgstr "Pamja"
+
+#: SettingsTab.kt
+msgid "Keyboard"
+msgstr "Tastiera"
+
+#: SettingsTab.kt
+msgid "Data and privacy"
+msgstr "Të dhënat dhe privatësia"
+
+#: SettingsTab.kt
+msgid "Privacy"
+msgstr "Privatësia"
+
+#: SettingsTab.kt
+msgid "About"
+msgstr "Rreth aplikacionit"
+
+#: SettingsTab.kt
+msgid "Language, theme, floating button"
+msgstr "Gjuha, tema, butoni pluskues"
+
+#: SettingsTab.kt
+msgid "Mic button, pauses, filler words, speed"
+msgstr "Butoni i mikrofonit, pauzat, fjalët mbushëse, shpejtësia"
+
+#: SettingsTab.kt
+msgid "Auto-Insert, Eqho keyboard"
+msgstr "Futja automatike, tastiera Eqho"
+
+#: SettingsTab.kt
+msgid "Deleted items, models"
+msgstr "Elementet e fshira, modelet"
+
+#: SettingsTab.kt
+msgid "Deleted items, models, anonymous stats"
+msgstr "Elementet e fshira, modelet, statistikat anonime"
+
+#: SettingsTab.kt
+msgid "Setup guide, version"
+msgstr "Udhëzuesi i konfigurimit, versioni"
+
+#: SettingsTab.kt
+msgid "Setup guide, license, version"
+msgstr "Udhëzuesi i konfigurimit, licenca, versioni"
+
+#: SettingsTab.kt
+msgid "Same as phone"
+msgstr "Si telefoni"
+
+#: SettingsTab.kt
+msgid "Look"
+msgstr "Pamja"
+
+#: SettingsTab.kt
+msgid "App language"
+msgstr "Gjuha e aplikacionit"
+
+#: SettingsTab.kt
+msgid "For menus and buttons"
+msgstr "Për menytë dhe butonat"
+
+#: SettingsTab.kt
+msgid "Theme"
+msgstr "Tema"
+
+#: SettingsTab.kt
+msgid "System"
+msgstr "Sistemi"
+
+#: SettingsTab.kt
+msgid "Touch feedback"
+msgstr "Dridhja në prekje"
+
+#: SettingsTab.kt
+msgid "Vibrate lightly when you tap"
+msgstr "Dridhet lehtë kur prek"
+
+#: SettingsTab.kt
+msgid "Vibration is off in Android."
+msgstr "Dridhja është e fikur në Android."
+
+#: SettingsTab.kt
+msgid "Open Android settings"
+msgstr "Hap cilësimet e Android"
+
+#: SettingsTab.kt
+msgid "Show floating button"
+msgstr "Shfaq butonin pluskues"
+
+#: SettingsTab.kt
+msgid "Appears over other apps"
+msgstr "Shfaqet mbi aplikacionet e tjera"
+
+#: SettingsTab.kt
+msgid "Only while I am typing"
+msgstr "Vetëm kur po shkruaj"
+
+#: SettingsTab.kt
+msgid "Hides when the keyboard is closed"
+msgstr "Fshihet kur mbyllet tastiera"
+
+#: SettingsTab.kt
+msgid "Types straight into the text box"
+msgstr "Shkruan drejt e në fushën e tekstit"
+
+#: SettingsTab.kt
+msgid "Open Auto-Insert settings"
+msgstr "Hap cilësimet e Futjes automatike"
+
+#: SettingsTab.kt
+msgid "Eqho keyboard"
+msgstr "Tastiera Eqho"
+
+#: SettingsTab.kt
+msgid "Enabled in Android"
+msgstr "E aktivizuar në Android"
+
+#: SettingsTab.kt
+msgid "Not enabled in Android yet"
+msgstr "Ende e paaktivizuar në Android"
+
+#: SettingsTab.kt
+msgid "Switch back after dictating"
+msgstr "Kthehu prapa pas diktimit"
+
+#: SettingsTab.kt
+msgid "Return to your usual keyboard"
+msgstr "Kthim te tastiera jote e zakonshme"
+
+#: SettingsTab.kt
+msgid "Input settings"
+msgstr "Cilësimet e shkrimit"
+
+#: SettingsTab.kt
+msgid "Choose and manage your keyboards"
+msgstr "Zgjidh dhe menaxho tastierat"
+
+#: SettingsTab.kt
+msgid "Opens Android settings"
+msgstr "Hap cilësimet e Android"
+
+#: SettingsTab.kt
+msgid "How it listens"
+msgstr "Si dëgjon"
+
+#: SettingsTab.kt
+msgid "Mic button"
+msgstr "Butoni i mikrofonit"
+
+#: SettingsTab.kt
+msgid "Tap to start and stop, or hold to talk"
+msgstr "Prek për të nisur e ndalur, ose mbaje shtypur kur flet"
+
+#: SettingsTab.kt
+msgid "Tap"
+msgstr "Prek"
+
+#: SettingsTab.kt
+msgid "Hold"
+msgstr "Mbaj"
+
+#: SettingsTab.kt
+msgid "Live streaming"
+msgstr "Tekst i drejtpërdrejtë"
+
+#: SettingsTab.kt
+msgid "Words appear as you speak"
+msgstr "Fjalët shfaqen ndërsa flet"
+
+#: SettingsTab.kt
+msgid "Stop when I pause"
+msgstr "Ndalo kur bëj pauzë"
+
+#: SettingsTab.kt
+msgid "Ends dictation after a short silence"
+msgstr "E mbyll diktimin pas një heshtjeje të shkurtër"
+
+#: SettingsTab.kt
+msgid "Pause length"
+msgstr "Gjatësia e pauzës"
+
+#: SettingsTab.kt
+msgid "How long a pause counts"
+msgstr "Sa heshtje quhet pauzë"
+
+#: SettingsTab.kt
+msgid "Quick"
+msgstr "E shkurtër"
+
+#: SettingsTab.kt
+msgid "Patient"
+msgstr "E gjatë"
+
+#: SettingsTab.kt
+msgid "Mic sensitivity"
+msgstr "Ndjeshmëria e mikrofonit"
+
+#: SettingsTab.kt
+msgid "Low"
+msgstr "E ulët"
+
+#: SettingsTab.kt
+msgid "High"
+msgstr "E lartë"
+
+#: SettingsTab.kt
+msgid "Clean-up"
+msgstr "Pastrimi"
+
+#: SettingsTab.kt
+msgid "Remove filler words"
+msgstr "Hiq fjalët mbushëse"
+
+#: SettingsTab.kt
+msgid "Drops \"um\", \"uh\" and doubled words"
+msgstr "Heq „ëëë“ dhe fjalët e përsëritura"
+
+#: SettingsTab.kt
+msgid "Voice commands"
+msgstr "Komandat me zë"
+
+#: SettingsTab.kt
+msgid "Say \"new paragraph\" or \"period\""
+msgstr "Thuaj në anglisht „new paragraph“ ose „period“"
+
+#: SettingsTab.kt
+msgid "Advanced"
+msgstr "Të përparuara"
+
+#: SettingsTab.kt
+msgid "Free memory when idle"
+msgstr "Liro memorien kur nuk përdoret"
+
+#: SettingsTab.kt
+msgid "GPU acceleration"
+msgstr "Përshpejtimi me GPU"
+
+#: SettingsTab.kt
+msgid "Vulkan, experimental"
+msgstr "Vulkan, eksperimentale"
+
+#: SettingsTab.kt
+msgid "{0} min"
+msgstr "{0} min"
+
+#: SettingsTab.kt
+msgid "After {0} minute of no use"
+msgid_plural "After {0} minutes of no use"
+msgstr[0] "Pas {0} minute pa përdorim"
+msgstr[1] "Pas {0} minutash pa përdorim"
+
+#: SettingsTab.kt
+msgid "Show last dictation"
+msgstr "Shfaq diktimin e fundit"
+
+#: SettingsTab.kt
+msgid "On the Dictate screen, with a Copy button"
+msgstr "Te ekrani Dikto, me buton Kopjo"
+
+#: SettingsTab.kt
+msgid "Deleted dictations"
+msgstr "Diktimet e fshira"
+
+#: SettingsTab.kt
+msgid "Models"
+msgstr "Modelet"
+
+#: SettingsTab.kt
+msgid "Offline models"
+msgstr "Modelet pa internet"
+
+#: SettingsTab.kt
+msgid "{0} used"
+msgstr "{0} të përdorura"
+
+#: SettingsTab.kt
+msgid "Manage"
+msgstr "Menaxho"
+
+#: SettingsTab.kt
+msgid "Anonymous stats"
+msgstr "Statistikat anonime"
+
+#: SettingsTab.kt
+msgid "Share anonymous stats"
+msgstr "Ndaj statistika anonime"
+
+#: SettingsTab.kt
+msgid "Never audio or text. See what is sent in the privacy policy."
+msgstr "Kurrë zë ose tekst. Shih te politika e privatësisë çfarë dërgohet."
+
+#: SettingsTab.kt
+msgid "Never"
+msgstr "Kurrë"
+
+#: SettingsTab.kt
+msgid "{0} day"
+msgid_plural "{0} days"
+msgstr[0] "{0} ditë"
+msgstr[1] "{0} ditë"
+
+#: SettingsTab.kt
+msgid "Kept until you erase them"
+msgstr "Ruhen derisa t'i fshish"
+
+#: SettingsTab.kt
+msgid "Kept for {0} day, then erased"
+msgid_plural "Kept for {0} days, then erased"
+msgstr[0] "Ruhen {0} ditë, pastaj fshihen"
+msgstr[1] "Ruhen {0} ditë, pastaj fshihen"
+
+#: SettingsTab.kt
+msgid "Eqho anonymous ID"
+msgstr "ID anonime e Eqho"
+
+#: SettingsTab.kt
+msgid "Your anonymous ID"
+msgstr "ID-ja jote anonime"
+
+#: SettingsTab.kt
+msgid "Copy anonymous ID"
+msgstr "Kopjo ID-në anonime"
+
+#: SettingsTab.kt
+msgid "Request deletion"
+msgstr "Kërko fshirjen"
+
+#: SettingsTab.kt
+msgid "No email app found. ID copied."
+msgstr "Nuk u gjet aplikacion emaili. ID-ja u kopjua."
+
+#: SettingsTab.kt
+msgid "No email app found."
+msgstr "Nuk u gjet aplikacion emaili."
+
+#: SettingsTab.kt
+msgid "A random number, not linked to you. It lets us delete your data if you ask. Turning sharing off clears it."
+msgstr "Një numër i rastit, i palidhur me ty. Na lejon t'i fshijmë të dhënat e tua nëse e kërkon. Kur e fik ndarjen, ai fshihet."
+
+#: SettingsTab.kt
+msgid "Help"
+msgstr "Ndihma"
+
+#: SettingsTab.kt
+msgid "Setup guide"
+msgstr "Udhëzuesi i konfigurimit"
+
+#: SettingsTab.kt
+msgid "Run the first-time setup again"
+msgstr "Bëje sërish konfigurimin e parë"
+
+#: SettingsTab.kt
+msgid "Voice test"
+msgstr "Prova e zërit"
+
+#: SettingsTab.kt
+msgid "One-time purchase · unlimited dictation"
+msgstr "Blerje njëherëshe · diktim pa kufi"
+
+#: SettingsTab.kt
+msgid "Restore purchase"
+msgstr "Rikthe blerjen"
+
+#: SettingsTab.kt
+msgid "Already bought it? Get it back here"
+msgstr "E ke blerë tashmë? Merre sërish këtu"
+
+#: SettingsTab.kt
+msgid "Version"
+msgstr "Versioni"
+
+#: SettingsTab.kt
+msgid "Diagnostics unlocked · tap to open"
+msgstr "Diagnostika u zhbllokua · prek për ta hapur"
+
+#: SettingsTab.kt
+msgid "{0} more tap for Diagnostics"
+msgid_plural "{0} more taps for Diagnostics"
+msgstr[0] "Edhe {0} prekje për Diagnostikën"
+msgstr[1] "Edhe {0} prekje për Diagnostikën"
+
+#: SettingsTab.kt
+msgid "Open Source (FOSS)"
+msgstr "Me kod të hapur (FOSS)"
+
+#: SettingsTab.kt
+msgid "Free and unlimited · GNU AGPL-3.0"
+msgstr "Falas dhe pa kufi · GNU AGPL-3.0"
+
+#: SettingsTab.kt
+msgid "Privacy policy"
+msgstr "Politika e privatësisë"
+
+#: SettingsTab.kt
+msgid "Opens in your browser"
+msgstr "Hapet në shfletues"
+
+#: SettingsTab.kt
+msgid "Open-source licenses"
+msgstr "Licencat e kodit të hapur"
+
+#: SettingsTab.kt
+msgid "Made by damt.xyz"
+msgstr "Krijuar nga damt.xyz"
+
+#: SettingsTab.kt
+msgid "You used your {0} free minutes.\n{1}"
+msgstr "I përdore {0} minutat e tua falas.\n{1}"
+
+#: SettingsTab.kt
+msgid "{0} of {1} min used this week"
+msgstr "{0} nga {1} min të përdorura këtë javë"
+
+#: SettingsTab.kt
+msgid "Free version"
+msgstr "Versioni falas"
+
+#: ShareTranscript.kt
+msgid "Could not share this text. Try Copy."
+msgstr "Ky tekst nuk u nda dot. Provo Kopjo."
+
+#: TranscribeTab.kt
+msgid "Light (English)"
+msgstr "I lehtë (anglisht)"
+
+#: TranscribeTab.kt
+msgid "High quality (English)"
+msgstr "Cilësi e lartë (anglisht)"
+
+#: TranscribeTab.kt
+msgid "High quality ({0} language)"
+msgid_plural "High quality ({0} languages)"
+msgstr[0] "Cilësi e lartë ({0} gjuhë)"
+msgstr[1] "Cilësi e lartë ({0} gjuhë)"
+
+#: TranscribeTab.kt
+msgid "Light (Multilingual)"
+msgstr "I lehtë (shumëgjuhësh)"
+
+#: TranscribeTab.kt
+msgid "Download a speech model first."
+msgstr "Shkarko më parë një model të të folurit."
+
+#: TranscribeTab.kt
+msgid "Saved transcript (.txt)"
+msgstr "Teksti u ruajt (.txt)"
+
+#: TranscribeTab.kt
+msgid "Could not export transcript."
+msgstr "Teksti nuk u eksportua dot."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for Auto-detect."
+msgstr "Është aktiv modeli vetëm për anglisht. Për gjetjen automatike kalo te një model shumëgjuhësh."
+
+#: TranscribeTab.kt
+msgid "English-only model active. Switch to a Multilingual model for this language."
+msgstr "Është aktiv modeli vetëm për anglisht. Për këtë gjuhë kalo te një model shumëgjuhësh."
+
+#: TranscribeTab.kt
+msgid "Transcribe audio files"
+msgstr "Kthe skedarët audio në tekst"
+
+#: TranscribeTab.kt
+msgid "Voice notes and recordings, offline."
+msgstr "Mesazhe dhe regjistrime, pa internet."
+
+#: TranscribeTab.kt
+msgid "Choose quality"
+msgstr "Zgjidh cilësinë"
+
+#: TranscribeTab.kt
+msgid "Choose file"
+msgstr "Zgjidh skedarin"
+
+#: TranscribeTab.kt
+msgid "Or hold a voice note in another app, tap Share and choose Eqho."
+msgstr "Ose mbaj shtypur një mesazh zanor në një aplikacion tjetër, prek Ndaj dhe zgjidh Eqho."
+
+#: TranscribeTab.kt
+msgid "Transcribed files"
+msgstr "Skedarët e kthyer në tekst"
+
+#: TranscribeTab.kt
+msgid "No transcribed files yet"
+msgstr "Ende asnjë skedar i kthyer në tekst"
+
+#: TranscribeTab.kt
+msgid "No matching files"
+msgstr "Asnjë skedar nuk përputhet"
+
+#: TranscribeTab.kt
+msgid "Their text will show up here."
+msgstr "Teksti i tyre do të shfaqet këtu."
+
+#: TranscribeTab.kt
+msgid "Try a different search."
+msgstr "Provo një kërkim tjetër."
+
+#: TranscribeTab.kt
+msgid "Export"
+msgstr "Eksporto"
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset soon."
+msgstr "Rinovohen së shpejti."
+
+#: UpgradeUnlockDialog.kt
+msgid "They reset in {0} day."
+msgid_plural "They reset in {0} days."
+msgstr[0] "Rinovohen pas {0} dite."
+msgstr[1] "Rinovohen pas {0} ditësh."
+
+#: UpgradeUnlockDialog.kt
+msgid "You used your {0} free minutes this week.\n{1}"
+msgstr "I përdore {0} minutat falas të kësaj jave.\n{1}"
+
+#: UpgradeUnlockDialog.kt
+msgid "Opening Google Play…"
+msgstr "Po hapet Google Play…"
+
+#: UpgradeUnlockDialog.kt
+msgid "No more weekly limit"
+msgstr "Pa kufi javor"
+
+#: UpgradeUnlockDialog.kt
+msgid "Dictate and transcribe voice notes as much as you like."
+msgstr "Dikto dhe ktheji mesazhet zanore në tekst sa të duash."
+
+#: UpgradeUnlockDialog.kt
+msgid "Start talking"
+msgstr "Fillo të flasësh"
+
+#: UpgradeUnlockDialog.kt
+msgid "Use Eqho as much as you like."
+msgstr "Përdore Eqho sa të duash."
+
+#: UpgradeUnlockDialog.kt
+msgid "No weekly limit for dictation and voice notes"
+msgstr "Pa kufi javor për diktimin dhe mesazhet zanore"
+
+#: UpgradeUnlockDialog.kt
+msgid "Pay once, no subscription, no ads"
+msgstr "Paguaj një herë, pa abonim, pa reklama"
+
+#: UpgradeUnlockDialog.kt
+msgid "Purchase pending…"
+msgstr "Blerja është në pritje…"
+
+#: UpgradeUnlockDialog.kt
+msgid "One-time purchase through Google Play"
+msgstr "Blerje njëherëshe në Google Play"
+
+#: UpgradeUnlockDialog.kt
+msgid "Launch price, for a limited time"
+msgstr "Çmim fillestar, për kohë të kufizuar"
+
+#: UpgradeUnlockDialog.kt
+msgid "Was {0}. Launch price, for a limited time."
+msgstr "Ishte {0}. Çmim fillestar, për kohë të kufizuar."
+
+#: UsageCards.kt
+msgid "{0} h"
+msgstr "{0} orë"
+
+#: UsageCards.kt
+msgid "{0} h {1} min"
+msgstr "{0} orë {1} min"
+
+#: UsageCards.kt
+msgid "word"
+msgid_plural "words"
+msgstr[0] "fjalë"
+msgstr[1] "fjalë"
+
+#: UsageCards.kt
+msgid "Saved"
+msgstr "Kursyer"
+
+#: UsageCards.kt
+msgid "Words"
+msgstr "Fjalë"
+
+#: UsageCards.kt
+msgid "Spoken"
+msgstr "Folur"
+
+#: UsageCards.kt
+msgid "saved"
+msgstr "të kursyera"
+
+#: UsageCards.kt
+msgid "spoken"
+msgstr "të folura"
+
+#: UsageCards.kt
+msgid "in {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "from {0} to {1}"
+msgstr "nga {0} deri {1}"
+
+#: UsageCards.kt
+msgid "today"
+msgstr "sot"
+
+#: UsageCards.kt
+msgctxt "weekday"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgctxt "date"
+msgid "on {0}"
+msgstr "· {0}"
+
+#: UsageCards.kt
+msgid "in 7 days"
+msgstr "në 7 ditë"
+
+#: UsageCards.kt
+msgid "in 30 days"
+msgstr "në 30 ditë"
+
+#: UsageCards.kt
+msgid "in 13 weeks"
+msgstr "në 13 javë"
+
+#: UsageCards.kt
+msgid "in 12 months"
+msgstr "në 12 muaj"
+
+#: UsageCards.kt
+msgid "Show your numbers"
+msgstr "Shfaq numrat e tu"
+
+#: UsageCards.kt
+msgid "Saved in 7 days"
+msgstr "Kursyer në 7 ditë"
+
+#: UsageCards.kt
+msgid "word in 7 days"
+msgid_plural "words in 7 days"
+msgstr[0] "fjalë në 7 ditë"
+msgstr[1] "fjalë në 7 ditë"
+
+#: UsageCards.kt
+msgid "Last 7 days"
+msgstr "7 ditët e fundit"
+
+#: UsageCards.kt
+msgid "You saved {0}"
+msgstr "Kurseve {0}"
+
+#: UsageCards.kt
+msgid "{0} saved"
+msgstr "{0} të kursyera"
+
+#: UsageCards.kt
+msgid "{1} word in 7 days"
+msgid_plural "{1} words in 7 days"
+msgstr[0] "{1} fjalë në 7 ditë"
+msgstr[1] "{1} fjalë në 7 ditë"
+
+#: UsageCards.kt
+msgid "Speaking"
+msgstr "Duke folur"
+
+#: UsageCards.kt
+msgid "Typing the same"
+msgstr "E njëjta gjë duke shkruar"
+
+#: YourNumbersScreen.kt
+msgid "Week"
+msgstr "Java"
+
+#: YourNumbersScreen.kt
+msgid "Month"
+msgstr "Muaji"
+
+#: YourNumbersScreen.kt
+msgid "Quarter"
+msgstr "Tremujori"
+
+#: YourNumbersScreen.kt
+msgid "Year"
+msgstr "Viti"
+
+#: YourNumbersScreen.kt
+msgid "Big number"
+msgstr "Numër i madh"
+
+#: YourNumbersScreen.kt
+msgid "Week chart"
+msgstr "Grafiku i javës"
+
+#: YourNumbersScreen.kt
+msgid "Speaking or typing"
+msgstr "Të folurit apo të shkruarit"
+
+#: YourNumbersScreen.kt
+msgid "Blue card"
+msgstr "Karta blu"
+
+#: YourNumbersScreen.kt
+msgid "One line"
+msgstr "Një rresht"
+
+#: YourNumbersScreen.kt
+msgid "Why you save time"
+msgstr "Pse kursen kohë"
+
+#: YourNumbersScreen.kt
+msgid "Based on typing {0} words a minute, the average on phones."
+msgstr "Llogaritur me {0} fjalë të shkruara në minutë, mesatarja në telefon."
+
+#: YourNumbersScreen.kt
+msgid "Voice notes read"
+msgstr "Mesazhe zanore të lexuara"
+
+#: YourNumbersScreen.kt
+msgctxt "unit and time"
+msgid "{0} {1}"
+msgstr "{0} {1}"
+
+#: YourNumbersScreen.kt
+msgid "Before {0}, only the all time total was kept."
+msgstr "Para {0} u ruajt vetëm shuma e përgjithshme."
+
+#: YourNumbersScreen.kt
+msgid "Change the time span"
+msgstr "Ndrysho periudhën"
+
+#: YourNumbersScreen.kt
+msgid "Card on Dictate"
+msgstr "Karta te Dikto"
+
+#: YourNumbersScreen.kt
+msgid "Pick how your numbers look there."
+msgstr "Zgjidh si duken numrat e tu atje."
+
+#: OnboardingDemos.kt
+msgid "Running ten minutes late, start without me."
+msgstr "Do të vonohem dhjetë minuta, filloni pa mua."
+
+#: OnboardingDemos.kt
+msgid "Can we move our call to three today?"
+msgstr "A mund ta kalojmë telefonatën sot në orën tre?"
+
+#: OnboardingDemos.kt
+msgid "The keys are under the blue flower pot."
+msgstr "Çelësat janë nën saksinë blu."
+
+#: OnboardingDemos.kt
+msgid "Tap the Eqho button above your keyboard."
+msgstr "Prek butonin e Eqho mbi tastierë."
+
+#: OnboardingDemos.kt
+msgid "Speak, and your words appear as you talk."
+msgstr "Fol dhe fjalët e tua shfaqen ndërkohë."
+
+#: OnboardingDemos.kt
+msgid "Tap the check."
+msgstr "Prek shenjën ✓."
+
+#: OnboardingDemos.kt
+msgid "The text is inserted."
+msgstr "Teksti futet në fushë."
+
+#: OnboardingDemos.kt
+msgid "Tap the talk button in the top row."
+msgstr "Prek butonin e të folurit në rreshtin e sipërm."
+
+#: OnboardingDemos.kt
+msgid "Talk, and your words appear as you speak."
+msgstr "Fol dhe fjalët e tua shfaqen ndërkohë."
+
+#: OnboardingDemos.kt
+msgid "Tap the blue button, and you are done."
+msgstr "Prek butonin blu dhe mbarove."
+
+#: OnboardingDemos.kt
+msgid "Hold a voice note in your chat app."
+msgstr "Mbaj shtypur një mesazh zanor në bisedë."
+
+#: OnboardingDemos.kt
+msgid "Tap Share and choose Eqho."
+msgstr "Prek Ndaj dhe zgjidh Eqho."
+
+#: OnboardingDemos.kt
+msgid "Read it instead of listening."
+msgstr "Lexoje në vend që ta dëgjosh."
+
+#: OnboardingDemos.kt
+msgid "Recordings on your phone work too."
+msgstr "Punon edhe me regjistrimet në telefonin tënd."
+
+#: OnboardingDemos.kt
+msgid "Speak"
+msgstr "Fol"
+
+#: OnboardingDemos.kt
+msgid "Check"
+msgstr "Shenja ✓"
+
+#: OnboardingDemos.kt
+msgid "Animation: a keyboard opens, you tap the Eqho button, speak, and tap the check to insert the text."
+msgstr "Animacion: hapet tastiera, prek butonin e Eqho, flet dhe prek shenjën ✓ për të futur tekstin."
+
+#: OnboardingDemos.kt
+msgid "Animation: on the Eqho keyboard you tap the talk button, speak, and tap again to insert the text."
+msgstr "Animacion: në tastierën Eqho prek butonin e të folurit, flet dhe prek sërish për të futur tekstin."
+
+#: OnboardingDemos.kt
+msgid "Where are the keys?"
+msgstr "Ku janë çelësat?"
+
+#: OnboardingDemos.kt
+msgid "Animation: in a chat you hold a voice note, share it to Eqho, and read it as text."
+msgstr "Animacion: në një bisedë mban shtypur një mesazh zanor, e ndan me Eqho dhe e lexon si tekst."
+
+#: OnboardingDemos.kt
+msgid "Read"
+msgstr "Lexo"
+
+#: OnboardingDemos.kt
+msgid "Share with"
+msgstr "Ndaj me"
+
+#: EqhoHeader.kt
+msgid "Toggle theme"
+msgstr "Ndërro temën"
+
+#: EqhoHeader.kt
+msgid "Finish setup >"
+msgstr "Përfundo konfigurimin >"
+
+#: EqhoStatus.kt
+msgid "Download stopped"
+msgstr "Shkarkimi u ndal"
+
+#: EqhoStatus.kt
+msgid "The offline model did not finish downloading. Your progress is kept."
+msgstr "Modeli pa internet nuk u shkarkua plotësisht. Pjesa e shkarkuar u ruajt."
+
+#: EqhoStatus.kt
+msgid "Eqho status: ready"
+msgstr "Gjendja e Eqho: gati"
+
+#: EqhoStatus.kt
+msgid "Eqho status: listening"
+msgstr "Gjendja e Eqho: po dëgjon"
+
+#: EqhoStatus.kt
+msgid "Eqho status: working"
+msgstr "Gjendja e Eqho: po punon"
+
+#: EqhoStatus.kt
+msgid "Eqho status: setup needed, {0} of {1} steps done"
+msgstr "Gjendja e Eqho: duhet konfigurim, {0} nga {1} hapa të kryer"
+
+#: EqhoStatus.kt
+msgid "Eqho status: problem, {0}"
+msgstr "Gjendja e Eqho: problem, {0}"
+
+#: EqhoStatus.kt
+msgid "Ready"
+msgstr "Gati"
+
+#: EqhoStatus.kt
+msgid "Working · {0}%"
+msgstr "Po punon · {0}%"
+
+#: EqhoStatus.kt
+msgid "Working"
+msgstr "Po punon"
+
+#: EqhoStatus.kt
+msgid "Setup needed · {0} of {1}"
+msgstr "Duhet konfigurim · {0} nga {1}"
+
+#: EqhoStatus.kt
+msgid "Dictation works offline on this phone."
+msgstr "Diktimi punon pa internet në këtë telefon."
+
+#: EqhoStatus.kt
+msgid "Eqho is turning your speech into text."
+msgstr "Eqho po e kthen të folurën tënde në tekst."
+
+#: EqhoStatus.kt
+msgid "A download or transcription is running."
+msgstr "Po bëhet një shkarkim ose kthim në tekst."
+
+#: EqhoStatus.kt
+msgid "Microphone and the offline model get you started."
+msgstr "Për të filluar duhen mikrofoni dhe modeli pa internet."
+
+#: SetupChecklistCard.kt
+msgid "Finish setup"
+msgstr "Përfundo konfigurimin"
+
+#: SetupChecklistCard.kt
+msgid "{0} of {1}"
+msgstr "{0} nga {1}"
+
+#: SetupChecklistCard.kt
+msgid "Close setup reminder"
+msgstr "Mbyll kujtesën e konfigurimit"
+
+#: SetupChecklistCard.kt
+msgid "Allowed"
+msgstr "E lejuar"
+
+#: SetupChecklistCard.kt
+msgid "To hear you dictate"
+msgstr "Që të dëgjojë çfarë dikton"
+
+#: SetupChecklistCard.kt
+msgid "Dictate in any app"
+msgstr "Dikto në çdo aplikacion"
+
+#: SetupChecklistCard.kt
+msgid "Offline model"
+msgstr "Modeli pa internet"
+
+#: SetupChecklistCard.kt
+msgid "This language needs {0} GB of RAM."
+msgstr "Kjo gjuhë kërkon {0} GB RAM."
+
+#: SetupChecklistCard.kt
+msgid "Choose a supported language."
+msgstr "Zgjidh një gjuhë të mbështetur."
+
+#: SetupChecklistCard.kt
+msgid "{0}% of {1} MB"
+msgstr "{0}% nga {1} MB"
+
+#: SetupChecklistCard.kt
+msgid "{0} MB · stays on your phone"
+msgstr "{0} MB · mbetet në telefonin tënd"
+
+#: SetupChecklistCard.kt
+msgid "Choose language"
+msgstr "Zgjidh gjuhën"
+
+#: SetupChecklistCard.kt
+msgid "Choose another model"
+msgstr "Zgjidh një model tjetër"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Po kontrollohen blerjet e tua…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Po lidhet me Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Mund ta blesh vetëm nëse Eqho është instaluar nga Google Play."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play nuk arrihet. Kontrollo internetin dhe provo sërish."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play duhet ta konfirmojë ende blerjen."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Nuk u gjet blerje e mëparshme në këtë llogari Google."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "E ke tashmë Eqho Unlimited. Një çast…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Blerja nuk u krye. Provo sërish."
+
+#: strings.xml
+msgid "Eqho Keyboard"
+msgstr "Tastiera Eqho"
+
+#: strings.xml
+msgid "Eqho Dictate"
+msgstr "Diktimi Eqho"
+
+#: strings.xml
+msgid "Shows the floating Eqho mic only while your keyboard is open and types your 100% offline speech-to-text into the text box you are using. If you turn it on, it also shows a button next to voice notes in WhatsApp. It notes whether a keyboard or WhatsApp is open and which box has focus, and reads that box's text to place your words, in memory only. In WhatsApp it looks only for voice notes, their length and time, never at your messages. Skips password and PIN fields. The text it reads is never stored or sent."
+msgstr "E shfaq mikrofonin pluskues të Eqho vetëm kur tastiera është e hapur dhe e shkruan të folurën tënde, 100% pa internet, në fushën e tekstit që po përdor. Nëse e aktivizon, shfaq edhe një buton pranë mesazheve zanore në WhatsApp. Vëren nëse është hapur tastiera ose WhatsApp dhe cila fushë është aktive, dhe lexon tekstin e asaj fushe për t'i vendosur fjalët e tua, vetëm në memorie. Në WhatsApp kërkon vetëm mesazhet zanore, gjatësinë dhe orën e tyre, kurrë mesazhet e tua. I kapërcen fushat e fjalëkalimeve dhe të PIN-it. Teksti që lexon nuk ruhet dhe nuk dërgohet kurrë."
+
+#: strings.xml
+msgid "Voice & typing"
+msgstr "Zëri dhe shkrimi"

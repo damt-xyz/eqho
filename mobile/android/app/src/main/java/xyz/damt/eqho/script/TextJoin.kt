@@ -25,3 +25,14 @@ internal fun joinPhrases(phrases: List<String>): String = buildString {
         append(phrase)
     }
 }
+
+private val splitAm = Regex("([\\u0E48-\\u0E4B\\u0EC8-\\u0ECB]?)[\\u0E4D\\u0ECD]([\\u0E48-\\u0E4B\\u0EC8-\\u0ECB]?)([\\u0E32\\u0EB2])")
+
+/**
+ * The speech models write the Thai and Lao vowel "am" as two signs. Everybody types it as one, and a
+ * search for "\u0E19\u0E49\u0E33" (water) would not find the other spelling.
+ */
+internal fun joinAmVowel(text: String): String = splitAm.replace(text) { match ->
+    val (before, after, vowel) = match.destructured
+    before + after + if (vowel == "\u0E32") "\u0E33" else "\u0EB3"
+}

@@ -283,10 +283,38 @@ fn join_words(words: &[tinyasr::Word]) -> Option<TinySegment> {
     }
     let ms = |seconds: f32| (f64::from(seconds.max(0.0)) * 1000.0).round() as u64;
     Some(TinySegment {
-        text,
+        text: with_whole_am(&text),
         start_ms: words.first().map_or(0, |w| ms(w.start)),
         end_ms: words.last().map_or(0, |w| ms(w.end)),
     })
+}
+
+/// The model writes the Thai and Lao vowel "am" as two signs, a ring and a long "a". Everybody types
+/// it as one, and a search for the word for water would not find the other spelling. A tone mark can
+/// stand before or after the ring; in front of the joined vowel is its normal place.
+fn with_whole_am(text: &str) -> String {
+    let is_tone = |c: char| matches!(c, '\u{0E48}'..='\u{0E4B}' | '\u{0EC8}'..='\u{0ECB}');
+    let whole = |ring: char, a: Option<char>| match (ring, a) {
+        ('\u{0E4D}', Some('\u{0E32}')) => Some('\u{0E33}'),
+        ('\u{0ECD}', Some('\u{0EB2}')) => Some('\u{0EB3}'),
+        _ => None,
+    };
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.chars();
+    while let Some(c) = rest.next() {
+        let mut ahead = rest.clone();
+        let next = ahead.next();
+        if let Some(am) = whole(c, next) {
+            out.push(am);
+            rest = ahead;
+        } else if let (Some(tone), Some(am)) = (next.filter(|&n| is_tone(n)), whole(c, ahead.next())) {
+            out.extend([tone, am]);
+            rest = ahead;
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -319,6 +347,28 @@ mod tests {
         // Chinese and Japanese have no spaces between the parts.
         let line = join_words(&[word("你", 0.0, 0.2, false), word("好", 0.2, 0.4, true)]).unwrap();
         assert_eq!(line.text, "你好");
+    }
+
+    #[test]
+    fn the_thai_and_lao_am_is_one_sign() {
+        for (heard, written) in [
+            ("\u{0E17}\u{0E4D}\u{0E32}", "\u{0E17}\u{0E33}"),
+            // The tone mark before and after the ring: "water".
+            ("\u{0E19}\u{0E49}\u{0E4D}\u{0E32}", "\u{0E19}\u{0E49}\u{0E33}"),
+            ("\u{0E19}\u{0E4D}\u{0E49}\u{0E32}", "\u{0E19}\u{0E49}\u{0E33}"),
+            ("\u{0E99}\u{0EC9}\u{0ECD}\u{0EB2}", "\u{0E99}\u{0EC9}\u{0EB3}"),
+            // Already one sign, a ring without the "a", and other languages stay as they are.
+            ("\u{0E17}\u{0E33}", "\u{0E17}\u{0E33}"),
+            ("\u{0E9A}\u{0ECD}\u{0EC8}", "\u{0E9A}\u{0ECD}\u{0EC8}"),
+            ("Dobar dan.", "Dobar dan."),
+        ] {
+            assert_eq!(with_whole_am(heard), written, "{heard}");
+            // The two signs can also come in two parts.
+            let parts: Vec<_> = heard.chars().map(|c| word(&c.to_string(), 0.0, 0.1, true)).collect();
+            if !heard.contains(' ') {
+                assert_eq!(join_words(&parts).unwrap().text, written);
+            }
+        }
     }
 
     #[test]

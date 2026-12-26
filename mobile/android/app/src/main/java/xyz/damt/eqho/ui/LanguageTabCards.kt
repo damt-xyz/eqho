@@ -53,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import java.util.Locale
@@ -547,7 +548,7 @@ internal fun NoticeBox(
             val halfStroke = strokeW / 2f
             val baseY = pointerH + halfStroke
             val fillBottomY = pointerH + 1.5.dp.toPx()
-            val tipX = size.width * tipAt
+            val tipX = size.width * if (layoutDirection == LayoutDirection.Rtl) 1f - tipAt else tipAt
 
             val legLen = hypot(halfW, pointerH).coerceAtLeast(1f)
             val tipBack = NoticePointerTipRadius.toPx().coerceAtMost(legLen * 0.45f)
