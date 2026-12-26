@@ -85,8 +85,9 @@ Top: progress dots (active one is a 22 dp pill) and "Skip". **Page content is ve
 5. **Try it** (the existing live sandbox): "Three quick steps": 1 Tap the box below, 2 Tap the floating Eqho button, 3 Say a sentence, then tap the check; then the scratchpad.
 6. **Anonymous stats** (play flavor only): "Help make Eqho better / Optional. Anonymous, and off until you say yes.", rows Shared / Never collected (short texts in the board), link "See exactly what is sent".
 
-## 9. Eqho Unlimited (unlock): bottom sheet
-A bottom sheet (handle, rounded 24 dp top corners): emblem in a rounded tile, title "Eqho Unlimited", message ("You used your 60 free minutes this week. They reset in 3 days." when the limit is reached, otherwise "Dictate as much as you like. Pay once and keep it."), the price row, two check lines ("Unlimited dictation, paid once", "No subscription, no ads"), two EQUAL buttons "Not now" + "Unlock · $price", and the footer "One-time purchase through Google Play" + link "Restore purchase". All centered on one axis.
+## 9. Eqho Unlimited (unlock): bottom sheet that grows to the full screen
+What happens after "Unlock" is described in `docs/ai/DECISIONS.md` ("pill to infinity", 2026-12-26).
+A bottom sheet (handle, rounded 24 dp top corners): emblem in a rounded tile, title "Eqho Unlimited", message ("You used your 60 free minutes this week. They reset in 3 days." when the limit is reached, otherwise "Use Eqho as much as you like."), the price row, two check lines ("No weekly limit for dictation and voice notes", "Pay once, no subscription, no ads"), two EQUAL buttons "Not now" + "Unlock · $price", and the footer "One-time purchase through Google Play" + link "Restore purchase". All centered on one axis.
 **Launch discount:** regular price is $7.99; the launch price is $4.99. When Play reports a discount (an offer cheaper than the full price), the price row shows the full price struck through (`$7.99`), the current price large (`$4.99`) and a tag "Launch price", and the footer starts with "Launch price, for a limited time". Never hardcode prices: use the formatted prices Play Billing returns (the app already selects the lowest offer; see `entitlement/` and `EqhoBillingConfig`).
 
 ## 10. Eqho keyboard (new input method, phase 1)

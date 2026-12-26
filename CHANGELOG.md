@@ -7,6 +7,8 @@
 - Serbian, Lithuanian, Latvian and Turkish have their own keyboard layout. Lithuanian and Latvian letters such as "ė" or "ļ" come up when you hold a key.
 - White buttons such as "Download" are readable on Xiaomi phones. Their dark mode painted the dark text white.
 - The two quality cards stay next to each other when Android's text size is a bit larger.
+- New unlock screen: the buy screen grows to the full screen, the dictation pill stays in sight above Google's payment window and opens into an infinity sign once you have paid. If you cancel, it leads back. With Android's "Remove animations" on, nothing moves.
+- Clearer words about what you buy: "No weekly limit for dictation and voice notes", "Pay once, no subscription, no ads". After the payment: "This was a one-time payment. You will not be charged again."
 - Messages about a purchase come in the app's language too, and are shorter.
 - The script choice, "Cyrillic" or "Latin", is translated. Small headings use the right Turkish capitals, "DİLİ" instead of "DILI".
 - The check marks in the keyboard's language list are Eqho's blue, not purple.

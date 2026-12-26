@@ -793,6 +793,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_func_render_pill_rgba_frame(
     ): Int
+    external fun uniffi_eqho_mobile_ffi_checksum_func_render_unlimited_sign(
+    ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_func_tiny_load(
     ): Int
     external fun uniffi_eqho_mobile_ffi_checksum_func_tiny_transcribe(
@@ -941,6 +943,8 @@ internal object UniffiLib {
     external fun uniffi_eqho_mobile_ffi_fn_func_history_search(`historyPath`: RustBuffer.ByValue,`query`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_eqho_mobile_ffi_fn_func_render_pill_rgba_frame(`width`: Int,`height`: Int,`timeS`: Float,`level`: Float,`light`: Float,`opacity`: Float,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_eqho_mobile_ffi_fn_func_render_unlimited_sign(`width`: Int,`height`: Int,`unit`: Float,`timeS`: Float,`morph`: Float,`level`: Float,`light`: Float,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_eqho_mobile_ffi_fn_func_tiny_load(`packDir`: RustBuffer.ByValue,`threads`: Int,uniffi_out_err: Pointer, 
     ): Unit
@@ -1152,6 +1156,9 @@ private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_eqho_mobile_ffi_checksum_func_render_pill_rgba_frame() and 0xFFFF) != 17696) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if ((lib.uniffi_eqho_mobile_ffi_checksum_func_render_unlimited_sign() and 0xFFFF) != 8407) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if ((lib.uniffi_eqho_mobile_ffi_checksum_func_tiny_load() and 0xFFFF) != 18077) {
@@ -4122,6 +4129,30 @@ public object FfiConverterMapStringString: FfiConverterRustBuffer<Map<kotlin.Str
         FfiConverterFloat.lower(`level`),
         FfiConverterFloat.lower(`light`),
         FfiConverterFloat.lower(`opacity`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * One premultiplied RGBA8 frame (`width * height * 4` bytes) for `Bitmap.copyPixelsFromBuffer`.
+         *
+         * `unit` is the height in pixels of the canvas the dictation pill would have at this size, `morph`
+         * goes from 0 (pill) to 1 (infinity sign; a little more swings over), `level` is the energy of the
+         * light and `light` is 0 on the dark and 1 on the light theme.
+         */ fun `renderUnlimitedSign`(`width`: kotlin.UInt, `height`: kotlin.UInt, `unit`: kotlin.Float, `timeS`: kotlin.Float, `morph`: kotlin.Float, `level`: kotlin.Float, `light`: kotlin.Float): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_eqho_mobile_ffi_fn_func_render_unlimited_sign(
+    
+        
+        FfiConverterUInt.lower(`width`),
+        FfiConverterUInt.lower(`height`),
+        FfiConverterFloat.lower(`unit`),
+        FfiConverterFloat.lower(`timeS`),
+        FfiConverterFloat.lower(`morph`),
+        FfiConverterFloat.lower(`level`),
+        FfiConverterFloat.lower(`light`),_status)
 }
     )
     }
