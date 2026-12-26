@@ -202,11 +202,11 @@ pub fn samples_from_i16(pcm: &[i16]) -> Vec<f32> {
     pcm.iter().map(|&s| f32::from(s) / 32768.0).collect()
 }
 
-/// All pieces as one text. Chinese, Japanese and Thai do not put spaces between sentences.
+/// All pieces as one text. Chinese, Japanese, Thai and Lao do not put spaces between sentences.
 #[must_use]
 pub fn plain_text(pieces: &[TinySegment], language: &str) -> String {
     let gap = match language.trim().to_ascii_lowercase().as_str() {
-        "zh" | "ja" | "th" => "",
+        "zh" | "ja" | "th" | "lo" => "",
         _ => " ",
     };
     let texts: Vec<&str> = pieces.iter().map(|p| p.text.as_str()).collect();

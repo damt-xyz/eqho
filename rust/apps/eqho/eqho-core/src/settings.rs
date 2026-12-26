@@ -283,9 +283,10 @@ pub struct LanguageEntry {
     pub tier: LanguageTier,
 }
 
-/// All 32 empirically verified languages (`<= 14%` clean WER/CER) across two hardware tiers:
+/// All languages Eqho offers, every one measured on recordings of real people:
 /// - Tuned: GPU + CPU ready (27)
 /// - Strong: GPU recommended (5)
+/// - Experimental: only one small model so far, see [`has_one_small_model`]
 pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
     // Tuned: GPU + CPU ready (27)
     LanguageEntry { code: "en", name: "English", tier: LanguageTier::Tuned },
@@ -321,7 +322,32 @@ pub const LANGUAGE_TIERS: &[LanguageEntry] = &[
     LanguageEntry { code: "sr", name: "Serbian", tier: LanguageTier::Strong },
     LanguageEntry { code: "tr", name: "Turkish", tier: LanguageTier::Strong },
     LanguageEntry { code: "ms", name: "Malay", tier: LanguageTier::Strong },
+    // Experimental: one small model, no bigger one that is good enough yet
+    LanguageEntry { code: "lv", name: "Latvian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "lt", name: "Lithuanian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "et", name: "Estonian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "hu", name: "Hungarian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "th", name: "Thai", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "bs", name: "Bosnian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "sq", name: "Albanian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "is", name: "Icelandic", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "az", name: "Azerbaijani", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "lo", name: "Lao", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "ur", name: "Urdu", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "fa", name: "Persian", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "af", name: "Afrikaans", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "he", name: "Hebrew", tier: LanguageTier::Experimental },
+    LanguageEntry { code: "mr", name: "Marathi", tier: LanguageTier::Experimental },
 ];
+
+/// `true` for languages that only have their small TinyASR pack. A weak model would be worse than
+/// none, so there is no "High quality" until a good one exists.
+#[must_use]
+pub fn has_one_small_model(code: &str) -> bool {
+    LANGUAGE_TIERS
+        .iter()
+        .any(|entry| entry.code == code && entry.tier == LanguageTier::Experimental)
+}
 
 pub fn supported_language_name(code: &str) -> Option<&'static str> {
     LANGUAGE_TIERS
@@ -366,6 +392,21 @@ pub fn language_own_name(code: &str) -> &'static str {
         "ar" => "العربية",
         "tr" => "Türkçe",
         "ms" => "Bahasa Melayu",
+        "lv" => "Latviešu",
+        "lt" => "Lietuvių",
+        "et" => "Eesti",
+        "hu" => "Magyar",
+        "th" => "ไทย",
+        "bs" => "Bosanski",
+        "sq" => "Shqip",
+        "is" => "Íslenska",
+        "az" => "Azərbaycanca",
+        "lo" => "ລາວ",
+        "ur" => "اردو",
+        "fa" => "فارسی",
+        "af" => "Afrikaans",
+        "he" => "עברית",
+        "mr" => "मराठी",
         _ => supported_language_name(code).unwrap_or("English"),
     }
 }
@@ -1489,7 +1530,7 @@ mod tests {
 
     #[test]
     fn language_tiers_have_exact_counts_and_unique_codes() {
-        assert_eq!(LANGUAGE_TIERS.len(), 32);
+        assert_eq!(LANGUAGE_TIERS.len(), 47);
         let tuned = LANGUAGE_TIERS
             .iter()
             .filter(|e| e.tier == LanguageTier::Tuned)
@@ -1504,10 +1545,19 @@ mod tests {
             .count();
         assert_eq!(tuned, 27);
         assert_eq!(strong, 5);
-        assert_eq!(exp, 0);
+        assert_eq!(exp, 15);
 
         let codes: HashSet<&str> = LANGUAGE_TIERS.iter().map(|e| e.code).collect();
-        assert_eq!(codes.len(), 32);
+        assert_eq!(codes.len(), 47);
+        // Everybody finds their language by its own name.
+        for entry in LANGUAGE_TIERS {
+            assert!(
+                matches!(entry.code, "en" | "af") || language_own_name(entry.code) != entry.name,
+                "{} has no name of its own",
+                entry.name
+            );
+        }
+        assert!(has_one_small_model("lv") && !has_one_small_model("mk") && !has_one_small_model("xx"));
         assert_eq!(supported_language_name("en"), Some("English"));
         assert_eq!(supported_language_name("cs"), Some("Czech"));
         assert_eq!(supported_language_name("hr"), Some("Croatian"));

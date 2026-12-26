@@ -10,7 +10,7 @@
 
 **Does Eqho change what I said?** **Clean up speech** takes out "um", repeated words and spoken corrections such as "Monday, no, Friday". It uses fixed rules, not AI, so it never rephrases a sentence. The original stays in **History**, and you can turn the switch off in the Dictation tab.
 
-**How many languages are supported?** Eqho offers **32 verified languages**, with starred Favorites synced between **General -> Language** and the 3-column mid-dictation language menu. See [Languages](languages.md).
+**How many languages are supported?** Eqho offers **47 languages**, 15 of them with one small model so far, with starred Favorites synced between **General -> Language** and the 3-column mid-dictation language menu. See [Languages](languages.md).
 
 **What do I need to run it?** A 64-bit system (Windows 10 1809 or later, Windows 11, Linux x64, or macOS) and 118 MB to 1.6 GB of disk space for a speech model. A dedicated graphics card helps but is not required.
 
