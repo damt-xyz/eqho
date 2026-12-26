@@ -280,11 +280,11 @@ fun UpgradeUnlockDialog(
                 )
             }
 
-            if (!offer.statusMessage.isNullOrBlank()) {
+            if (!isPro && !offer.statusMessage.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    text = offer.statusMessage!!,
-                    color = if (isPro) colors.accentLine else colors.textMuted,
+                    text = tr(offer.statusMessage!!),
+                    color = colors.textMuted,
                     fontSize = 12.sp,
                     lineHeight = 17.sp,
                     textAlign = TextAlign.Center,

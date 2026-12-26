@@ -1,6 +1,17 @@
 # Changelog
 
-## Android 0.2.1 (47)
+## Android 0.2.2 (48)
+
+- Six new languages: Macedonian, Serbian, Slovenian, Lithuanian, Latvian and Turkish. You can dictate and transcribe voice notes in them, type them with the Eqho keyboard, and Eqho's own menus come in them too. They use one small model each, "Light", about 35 MB. That makes 27 languages.
+- Serbian is written in Latin letters. For Cyrillic, change the script next to the language.
+- Serbian, Lithuanian, Latvian and Turkish have their own keyboard layout. Lithuanian and Latvian letters such as "ė" or "ļ" come up when you hold a key.
+- White buttons such as "Download" are readable on Xiaomi phones. Their dark mode painted the dark text white.
+- The two quality cards stay next to each other when Android's text size is a bit larger.
+- Messages about a purchase come in the app's language too, and are shorter.
+- The script choice, "Cyrillic" or "Latin", is translated. Small headings use the right Turkish capitals, "DİLİ" instead of "DILI".
+- The check marks in the keyboard's language list are Eqho's blue, not purple.
+
+## Android 0.2.1 (47) — 2026-12-26
 
 - Eqho now speaks your language: menus, buttons, the guide, the keyboard's own texts and Android's screens about Eqho come in the same 21 languages you can dictate in. It follows the language of your phone. To choose another one, go to Settings, Appearance, App language.
 - Dates, numbers and language names follow the app's language too.

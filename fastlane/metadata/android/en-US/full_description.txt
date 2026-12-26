@@ -13,8 +13,8 @@ Tap the floating button or the microphone on the Eqho keyboard, speak, and your 
 - Optional: a button next to each voice note in WhatsApp. Eqho never looks at your messages
 - Or open a recording from your phone and export the text
 
-<b>21 languages</b>
-English, Spanish, German, Italian, Portuguese, French, Dutch, Polish, Russian, Ukrainian, Bulgarian, Slovak, Czech, Croatian, Romanian, Finnish, Chinese, Japanese, Korean, Vietnamese and Indonesian.
+<b>27 languages</b>
+English, Spanish, German, Italian, Portuguese, French, Dutch, Polish, Russian, Ukrainian, Bulgarian, Slovak, Czech, Croatian, Romanian, Finnish, Chinese, Japanese, Korean, Vietnamese, Indonesian, Turkish, Serbian, Macedonian, Slovenian, Lithuanian and Latvian.
 
 <b>Private by design</b>
 - No account, no ads, no tracking, no time limit

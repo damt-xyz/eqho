@@ -4,6 +4,8 @@
         <item name="android:windowBackground">@color/canvas_dark</item>
         <item name="android:statusBarColor">@color/canvas_dark</item>
         <item name="android:navigationBarColor">@color/canvas_dark</item>
+        <!-- Eqho has its own dark look. Xiaomi phones otherwise paint dark text white, also on white buttons. -->
+        <item name="android:forceDarkAllowed">false</item>
     </style>
     <style name="Theme.Eqho.Card">
         <item name="android:windowIsTranslucent">true</item>

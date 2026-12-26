@@ -148,17 +148,17 @@ class EqhoV015FeaturesTest {
     @Test
     fun ultraCleanCatalog_prunesToExact18LanguagesAndEnforcesSub4GbEnglishOnly() {
         val curated = curateUltraCleanLanguages(rawMixedLanguages)
-        // The 18 Global Mini languages plus the 3 European Turbo only ones (cs, hr, ro).
-        assertEquals(21, curated.size)
+        // The 18 Global Mini languages, the 3 European Turbo only ones (cs, hr, ro) and 6 with a small pack only.
+        assertEquals(27, curated.size)
         assertEquals(EqhoVerifiedCatalog.OFFERED_LANGUAGE_CODES, curated.map { it.code })
         assertEquals(18, EqhoVerifiedCatalog.ULTRA_CLEAN_LANGUAGE_CODES.size)
 
-        // Pruned languages (mk, sr, ar, tr, ms) must never appear and must migrate cleanly to English
-        assertFalse(curated.any { it.code in setOf("mk", "sr", "ar", "tr", "ms") })
+        // Pruned languages (ar, he, ms) must never appear and must migrate cleanly to English
+        assertFalse(curated.any { it.code in setOf("ar", "he", "ms") })
         assertEquals("hr", normalizeToVerifiedLanguageCode("hr"))
-        assertEquals("en", normalizeToVerifiedLanguageCode("mk"))
+        for (code in EqhoVerifiedCatalog.TINY_ONLY_LANGUAGE_CODES) assertEquals(code, normalizeToVerifiedLanguageCode(code))
         assertEquals("en", normalizeToVerifiedLanguageCode("ar"))
-        assertEquals("en", normalizeToVerifiedLanguageCode("tr"))
+        assertEquals("en", normalizeToVerifiedLanguageCode("he"))
         assertEquals("en", normalizeToVerifiedLanguageCode("ms"))
         assertEquals("bg", normalizeToVerifiedLanguageCode("bg"))
 

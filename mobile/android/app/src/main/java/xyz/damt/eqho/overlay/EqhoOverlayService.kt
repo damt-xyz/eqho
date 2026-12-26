@@ -646,6 +646,7 @@ class EqhoOverlayService : Service(),
         }
 
         val composeView = ComposeView(this).apply {
+            isForceDarkAllowed = false
             setViewTreeLifecycleOwner(this@EqhoOverlayService)
             setViewTreeViewModelStoreOwner(this@EqhoOverlayService)
             setViewTreeSavedStateRegistryOwner(this@EqhoOverlayService)

@@ -1,17 +1,24 @@
 package xyz.damt.eqho.script
 
-data class ScriptOption(val id: String, val label: String)
+import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.i18n.trKey
 
-private val cyrillic = ScriptOption("cyrillic", "Cyrillic")
-private val casual = ScriptOption("latin-casual", "Latin (sh, ch)")
-private val slavic = listOf(cyrillic, casual, ScriptOption("latin-iso", "Latin (š, č)"))
+data class ScriptOption(val id: String, private val name: String, private val letters: String = "") {
+    val label: String get() = if (letters.isEmpty()) tr(name) else tr(name) + " (${letters.replace(' ', '\u00A0')})"
+}
+
+private val latin = trKey("Latin")
+
+private val cyrillic = ScriptOption("cyrillic", trKey("Cyrillic"))
+private val casual = ScriptOption("latin-casual", latin, "sh, ch")
+private val slavic = listOf(cyrillic, casual, ScriptOption("latin-iso", latin, "š, č"))
 private val options = mapOf(
-    "mk" to listOf(cyrillic, casual, ScriptOption("latin-official", "Latin (š, č)")),
-    "sr" to listOf(ScriptOption("latin", "Latin (č, š)"), cyrillic, ScriptOption("latin-ascii", "Latin (c, s)")),
+    "mk" to listOf(cyrillic, casual, ScriptOption("latin-official", latin, "š, č")),
+    "sr" to listOf(ScriptOption("latin", latin, "č, š"), cyrillic, ScriptOption("latin-ascii", latin, "c, s")),
     "ru" to slavic, "uk" to slavic, "bg" to slavic,
     "el" to listOf(ScriptOption("greek", "Greek"), ScriptOption("latin-casual", "Greeklish"),
-        ScriptOption("latin-iso", "Latin (ELOT)")),
-    "zh" to listOf(ScriptOption("simplified", "Simplified"), ScriptOption("traditional", "Traditional"))
+        ScriptOption("latin-iso", latin, "ELOT")),
+    "zh" to listOf(ScriptOption("simplified", trKey("Simplified")), ScriptOption("traditional", trKey("Traditional")))
 )
 
 fun scriptKey(value: String) = value.trim { it.isWhitespace() && it.code !in 28..31 || it == '\u0085' }.let { key ->

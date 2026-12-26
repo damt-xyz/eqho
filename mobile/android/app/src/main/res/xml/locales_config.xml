@@ -21,4 +21,10 @@
     <locale android:name="ko" />
     <locale android:name="vi" />
     <locale android:name="id" />
+    <locale android:name="mk" />
+    <locale android:name="sr-Latn" />
+    <locale android:name="sl" />
+    <locale android:name="lt" />
+    <locale android:name="lv" />
+    <locale android:name="tr" />
 </locale-config>

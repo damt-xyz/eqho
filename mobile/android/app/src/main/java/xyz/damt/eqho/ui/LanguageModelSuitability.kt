@@ -46,9 +46,12 @@ object EqhoVerifiedCatalog {
     val PARAKEET_ONLY_LANGUAGE_CODES: List<String> =
         SherpaOnnxCatalog.PARAKEET_V3_LANGUAGES.filter { it !in ULTRA_CLEAN_LANGUAGE_SET }
 
-    /** Every language the app can offer in any build: the 18 above, then the Parakeet-only ones. */
+    /** Languages only a small TinyASR pack knows well enough. Light is their one quality. */
+    val TINY_ONLY_LANGUAGE_CODES: List<String> = listOf("mk", "sr", "sl", "lt", "lv", "tr")
+
+    /** Every language the app can offer in any build: the 18 above, then the Parakeet-only and TinyASR-only ones. */
     val OFFERED_LANGUAGE_CODES: List<String> =
-        ULTRA_CLEAN_LANGUAGE_CODES + PARAKEET_ONLY_LANGUAGE_CODES
+        ULTRA_CLEAN_LANGUAGE_CODES + PARAKEET_ONLY_LANGUAGE_CODES + TINY_ONLY_LANGUAGE_CODES
 
     val OFFERED_LANGUAGE_SET: Set<String> = OFFERED_LANGUAGE_CODES.toSet()
 
@@ -105,6 +108,12 @@ object EqhoVerifiedCatalog {
         "cs" to "Czech",
         "hr" to "Croatian",
         "ro" to "Romanian",
+        "mk" to "Macedonian",
+        "sr" to "Serbian",
+        "sl" to "Slovenian",
+        "lt" to "Lithuanian",
+        "lv" to "Latvian",
+        "tr" to "Turkish",
         "zh" to "Mandarin",
         "ja" to "Japanese",
         "ko" to "Korean",
@@ -211,11 +220,13 @@ fun modelLanguageCountLabel(modelKey: String): String {
 }
 
 /**
- * Compact inline language chip label for model title rows (`EN`, `16 lang`, `18 lang`).
+ * Compact inline language chip label for model title rows (`EN`, `TR`, `16 lang`, `18 lang`).
  */
 fun modelCompactLanguageLabel(modelKey: String): String {
     val key = modelKey.trim().lowercase(Locale.ROOT)
-    TinyAsrCatalog.packForKey(key)?.let { return "${it.languages.size} lang" }
+    TinyAsrCatalog.packForKey(key)?.let { pack ->
+        return pack.languages.singleOrNull()?.uppercase(Locale.ROOT) ?: "${pack.languages.size} lang"
+    }
     if (SherpaOnnxCatalog.isSherpaModelKey(key)) {
         return when (key) {
             SherpaOnnxCatalog.PARAKEET_TDT_V3 ->
@@ -390,7 +401,7 @@ fun isMultilingualRamEligible(deviceRamMb: Long): Boolean =
 /**
  * Filter any raw language list (e.g. 99 languages from Rust FFI) down to the exact
  * verified dictation languages in canonical order: the 18 Global Mini languages, then the
- * Parakeet-only ones (cs, hr, ro). Pickers of a build without sherpa models drop the latter.
+ * Parakeet-only ones (cs, hr, ro) and the TinyASR-only ones. Pickers drop those without a model.
  */
 fun curateUltraCleanLanguages(rawLanguages: List<LanguageInfo>): List<LanguageInfo> {
     val byCode = rawLanguages.associateBy { it.code.trim().lowercase(Locale.ROOT) }
@@ -399,7 +410,7 @@ fun curateUltraCleanLanguages(rawLanguages: List<LanguageInfo>): List<LanguageIn
         val displayName = raw?.name?.takeIf { it.isNotBlank() }
             ?: EqhoVerifiedCatalog.DEFAULT_LANGUAGE_NAMES[code]
             ?: code.uppercase(Locale.ROOT)
-        val tierLabel = if (code in EqhoVerifiedCatalog.SMALL_Q5_CLEAN_CODES) {
+        val tierLabel = if (code in EqhoVerifiedCatalog.SMALL_Q5_CLEAN_CODES || code in EqhoVerifiedCatalog.TINY_ONLY_LANGUAGE_CODES) {
             LanguageQualityTier.VERIFIED.label
         } else {
             LanguageQualityTier.TURBO_RECOMMENDED.label

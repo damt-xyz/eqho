@@ -1404,7 +1404,7 @@ private fun HelpSection(
                     below = offerState.statusMessage?.takeIf { it.isNotBlank() }?.let { message ->
                         {
                             Text(
-                                text = message,
+                                text = tr(message),
                                 color = colors.textMuted,
                                 fontSize = 12.sp,
                                 lineHeight = 16.sp

@@ -550,6 +550,22 @@ msgstr "Erneut versuchen"
 msgid "Floating popup"
 msgstr "Schwebender Knopf"
 
+#: Script.kt
+msgid "Latin"
+msgstr "Lateinisch"
+
+#: Script.kt
+msgid "Cyrillic"
+msgstr "Kyrillisch"
+
+#: Script.kt
+msgid "Simplified"
+msgstr "Vereinfacht"
+
+#: Script.kt
+msgid "Traditional"
+msgstr "Traditionell"
+
 #: ShareShortcut.kt
 msgid "Transcribe"
 msgstr "Transkribieren"
@@ -1181,12 +1197,12 @@ msgid "Most accurate"
 msgstr "Am genauesten"
 
 #: LanguageTabCards.kt
-msgid "Fast and small"
-msgstr "Schnell und klein"
-
-#: LanguageTabCards.kt
 msgid "Smaller file"
 msgstr "Kleinere Datei"
+
+#: LanguageTabCards.kt
+msgid "Fast and small"
+msgstr "Schnell und klein"
 
 #: LanguageTabCards.kt
 msgid "{0}, in use"
@@ -2568,6 +2584,38 @@ msgstr "Sprache wählen"
 #: SetupChecklistCard.kt
 msgid "Choose another model"
 msgstr "Anderes Modell wählen"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Checking your purchases…"
+msgstr "Käufe werden geprüft…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Connecting to Google Play…"
+msgstr "Verbindung zu Google Play…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You can only buy it if Eqho was installed from Google Play."
+msgstr "Der Kauf geht nur, wenn Eqho aus Google Play installiert wurde."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play can't be reached. Check your internet connection and try again."
+msgstr "Google Play ist nicht erreichbar. Bitte Internetverbindung prüfen und noch einmal versuchen."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "Google Play still has to confirm the purchase."
+msgstr "Google Play muss den Kauf noch bestätigen."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "No earlier purchase found on this Google account."
+msgstr "Auf diesem Google-Konto gibt es keinen früheren Kauf."
+
+#: PlayBillingEntitlementProvider.kt
+msgid "You already have Eqho Unlimited. One moment…"
+msgstr "Eqho Unlimited ist schon gekauft. Einen Moment…"
+
+#: PlayBillingEntitlementProvider.kt
+msgid "The purchase didn't go through. Please try again."
+msgstr "Der Kauf hat nicht geklappt. Bitte noch einmal versuchen."
 
 #: strings.xml
 msgid "Eqho Keyboard"

@@ -23,6 +23,12 @@ class ScriptTest {
         assertEquals("Ш", convertScript("Ш", "en", "latin-casual"))
     }
 
+    @Test fun namesShowTheirLetters() {
+        assertEquals(listOf("Latin (č,\u00A0š)", "Cyrillic", "Latin (c,\u00A0s)"), scriptOptions("sr").map { it.label })
+        assertEquals(listOf("Cyrillic", "Latin (sh,\u00A0ch)", "Latin (š,\u00A0č)"), scriptOptions("mk").map { it.label })
+        assertEquals(listOf("Simplified", "Traditional"), scriptOptions("zh").map { it.label })
+    }
+
     @Test fun casePunctuationAndDigraphs() {
         assertEquals("Shto, KJJ!", convertScript("Што, ЌЈ!", " MK ", " LATIN-CASUAL "))
         assertEquals("Što ḱ", convertScript("Што ќ", "mk", "latin-official"))

@@ -13,12 +13,16 @@ ALPHABETS = {
     'ru': 'абвгдеёжзийклмнопрстуфхцчшщъыьэюя',
     'bg': 'абвгдежзийклмнопрстуфхцчшщъьюя',
     'uk': 'абвгґдеєжзиіїйклмнопрстуфхцчшщьюя',
+    'sr': 'abcčćdđefghijklmnoprsštuvzž',
+    'lt': 'aąbcčdeęėfghiįyjklmnoprsštuųūvzž',
+    'lv': 'aābcčdeēfgģhiījkķlļmnņoprsštuūvzž',
+    'tr': 'abcçdefgğhıijklmnoöprsştuüvyzâîû',
 }
 # The Ukrainian subtitle list mixes in Russian source dialogue.
 RUSSIAN = set('что это мне как меня нет его она тебя если они чтобы есть просто кто почему спасибо тебя было только когда мой очень сейчас уже еще или тебя тоже здесь хорошо тебя все для того хочу будет знаю давай так надо быть потому хочу тогда это'.split())
 ROOT.mkdir(parents=True, exist_ok=True)
 manifest = []
-for code in 'en mk sl de it es pt ru nl pl fr uk bg sk fi cs hr ro'.split():
+for code in 'en mk sl de it es pt ru nl pl fr uk bg sk fi cs hr ro sr lt lv tr'.split():
     path = ROOT / f'{code}.txt'
     if '--check' not in sys.argv:
         with urllib.request.urlopen(f'{URL}/{code}/{code}_50k.txt', timeout=30) as stream:

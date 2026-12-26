@@ -3,13 +3,35 @@ package xyz.damt.eqho.ime.keyboard
 import java.util.Locale
 
 // An automatic edit must resolve to a reviewed correction or one unambiguous common word.
-class TypingLayout(val code: String, val name: String, rows: String, words: String, pairs: String) {
+class TypingLayout(
+    val code: String,
+    val name: String,
+    rows: String,
+    words: String,
+    pairs: String,
+    /** Letters under a long press, by key: `e=ėę`. Only for layouts without keys for them. */
+    ownLetters: String = ""
+) {
+    // Turkish has two letters i, and "i" becomes "İ".
+    private val locale = if (code == "tr") Locale.forLanguageTag("tr") else Locale.ROOT
+    private val own = ownLetters.split(" ").filter { '=' in it }.associate { it.first() to it.substringAfter("=") }
+
+    fun key(letter: Char) = KeyDef(
+        id = "letter_$letter",
+        label = letter.toString(),
+        output = letter.toString(),
+        widthWeight = 1f,
+        type = KeyType.TEXT,
+        shifted = if (letter == 'i' && code == "tr") "İ" else null,
+        ownLetters = own[letter].orEmpty()
+    )
+
     val letters = rows.split(" ")
     private val vocabulary = (words.split(" ") + everydayWords.getValue(code)).toSet()
     private val repairs = pairs.split(" ").associate { it.substringBefore("=") to it.substringAfter("=") }
 
     fun correction(input: String, known: Set<String> = emptySet(), personal: Set<String> = emptySet()): String? {
-        val key = input.lowercase()
+        val key = input.lowercase(locale)
         if (key in known || key in personal || key in vocabulary) return null
         if (input.drop(1).any(Char::isUpperCase) && !input.all(Char::isUpperCase)) return null
         repairs[key]?.let { return it.matchCase(input) }
@@ -38,14 +60,14 @@ class TypingLayout(val code: String, val name: String, rows: String, words: Stri
     }
 
     private fun String.matchCase(input: String) = when {
-        input.length > 1 && input.all(Char::isUpperCase) -> uppercase()
-        input.firstOrNull()?.isUpperCase() == true -> replaceFirstChar { it.uppercase() }
+        input.length > 1 && input.all(Char::isUpperCase) -> uppercase(locale)
+        input.firstOrNull()?.isUpperCase() == true -> replaceFirstChar { it.uppercase(locale) }
         else -> this
     }
 
     fun suggestions(input: String, personal: Map<String, String>, known: Set<String> = emptySet()): List<String> {
         if (input.isEmpty()) return emptyList()
-        val prefix = input.lowercase(Locale.ROOT)
+        val prefix = input.lowercase(locale)
         val options = sequence {
             personal[prefix]?.let { yield(it) }
             correction(input, known, personal.keys)?.let { yield(it) }
@@ -141,7 +163,13 @@ val typingLayouts = listOf(
     TypingLayout("fi","Suomi","qwertyuiopå asdfghjklöä zxcvbnm","hei moi kiitos paljon hyvää päivää huomenta iltaa tänään huomenna kyllä miten mitä kuuluu hyvin myös nyt sitten", "kiits=kiitos kiitso=kiitos"),
     TypingLayout("cs","Čeština",Z,"ahoj dobrý den ráno večer děkuji díky moc dnes zítra prosím dobře jak mám teď ještě bude všechno", "dekuji=děkuji prosmi=prosím"),
     TypingLayout("hr","Hrvatski","qwertzuiopšđ asdfghjklčćž yxcvbnm","bok zdravo hvala puno molim dobar dan dobro jutro večer danas sutra kako što može lijepo sada vrijeme još sam", "hvla=hvala molmi=molim"),
-    TypingLayout("ro","Română",Q,"bună salut mulțumesc foarte mult bine dimineața seara astăzi mâine pentru când este acum mai sunt frumos ziua bun", "multumesc=mulțumesc mulțmesc=mulțumesc")
+    TypingLayout("ro","Română",Q,"bună salut mulțumesc foarte mult bine dimineața seara astăzi mâine pentru când este acum mai sunt frumos ziua bun", "multumesc=mulțumesc mulțmesc=mulțumesc"),
+    TypingLayout("sr","Srpski","qwertzuiopšđ asdfghjklčćž yxcvbnm","zdravo hvala puno molim dobar dan dobro jutro veče danas sutra kako šta može lepo sada vreme još sam gde", "hvla=hvala molmi=molim"),
+    TypingLayout("lt","Lietuvių",Q,"labas ačiū prašau laba diena rytas vakaras šiandien rytoj gerai kaip kas labai dabar dar taip ne galiu kada iki", "aciu=ačiū prasau=prašau",
+        "a=ą c=č e=ėę i=į s=š u=ųū z=ž"),
+    TypingLayout("lv","Latviešu",Q,"sveiki paldies lūdzu labdien labrīt labvakar šodien rīt labi kā kas ļoti tagad vēl jā nē varu kad atā", "ludzu=lūdzu paldeis=paldies",
+        "a=ā c=č e=ē g=ģ i=ī k=ķ l=ļ n=ņ s=š u=ū z=ž"),
+    TypingLayout("tr","Türkçe","qwertyuıopğü asdfghjklşi zxcvbnmöç","merhaba teşekkürler lütfen günaydın iyi günler akşamlar bugün yarın nasıl nasılsın çok tamam evet hayır şimdi daha var için", "tesekkurler=teşekkürler lutfen=lütfen gunaydin=günaydın")
 ).associateBy { it.code }
 
 fun variants(letter: String) = when (letter) {

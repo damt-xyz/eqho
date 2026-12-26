@@ -1,7 +1,5 @@
 package xyz.damt.eqho.ui
 
-import xyz.damt.eqho.engine.TinyAsrCatalog
-import xyz.damt.eqho.i18n.tr
 import android.content.Context
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -17,6 +15,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,25 +38,31 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.text
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.BaselineShift
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Locale
+import kotlin.math.hypot
+import xyz.damt.eqho.engine.TinyAsrCatalog
+import xyz.damt.eqho.i18n.tr
 import xyz.damt.eqho.theme.EqhoBlueGradient
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.LanguageTabColors
 import xyz.damt.eqho.theme.languageTabColors
-import kotlin.math.hypot
 
 private val BodyTextStyle = EqhoTextStyles.Paragraph
 
@@ -90,8 +97,9 @@ internal fun qualityDescription(high: Boolean, languageCode: String): String = w
     // Only said where our recordings show it.
     high && TinyAsrCatalog.isFirstChoice(languageCode) -> tr("Larger file")
     high -> tr("Most accurate")
-    languageCode.trim().equals("en", ignoreCase = true) -> tr("Fast and small")
-    else -> tr("Smaller file")
+    // "Smaller" needs a larger one to choose instead.
+    languageCode.trim().lowercase(Locale.ROOT) in EqhoVerifiedCatalog.EUROPEAN_TURBO_LANGUAGE_CODES -> tr("Smaller file")
+    else -> tr("Fast and small")
 }
 
 /**
@@ -100,6 +108,7 @@ internal fun qualityDescription(high: Boolean, languageCode: String): String = w
  * Neutral in every state; a chosen card has a brighter outline, and only the
  * check of the model in use is blue. The whole card chooses, Download is its own button.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun QualityCard(
     card: CardUi,
@@ -170,16 +179,23 @@ internal fun QualityCard(
     val downloadedButton = besideDownload && kind == CardKind.IDLE_DOWNLOADED
 
     if (column) {
+        // Half a row is narrow: the one-line labels grow less than the rest when Android's text is large.
+        val density = LocalDensity.current
+        val most = if (LocalConfiguration.current.screenWidthDp >= 380) 1.1f else 1f
+        val labels = Density(density.density, density.fontScale.coerceAtMost(most))
         Column(modifier = frame.padding(12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(
+            // A state that is still too long for the space beside the icon goes below it.
+            FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 icon()
                 if (!needsDownload && !downloadedButton) {
-                    Box(modifier = Modifier.padding(end = 6.dp)) {
-                        CardState(card = card, animationsOn = animationsOn, c = c)
+                    Box(modifier = Modifier.align(Alignment.CenterVertically).padding(end = 6.dp)) {
+                        CompositionLocalProvider(LocalDensity provides labels) {
+                            CardState(card = card, animationsOn = animationsOn, c = c)
+                        }
                     }
                 }
             }
@@ -187,16 +203,18 @@ internal fun QualityCard(
             line(description)
             line(size)
             if (needsDownload || downloadedButton) Spacer(modifier = Modifier.weight(1f))
-            if (needsDownload) {
-                CardDownloadButton(title, onDownload, Modifier.fillMaxWidth().padding(top = 8.dp))
-            } else if (downloadedButton) {
-                // More a label than a button: a tap on it chooses the card like everywhere else on it.
-                EqhoNeutralButton(
-                    text = tr("Downloaded"),
-                    onClick = onChoose,
-                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics {},
-                    grey = true
-                )
+            CompositionLocalProvider(LocalDensity provides labels) {
+                if (needsDownload) {
+                    CardDownloadButton(title, onDownload, Modifier.fillMaxWidth().padding(top = 8.dp))
+                } else if (downloadedButton) {
+                    // More a label than a button: a tap on it chooses the card like everywhere else on it.
+                    EqhoNeutralButton(
+                        text = tr("Downloaded"),
+                        onClick = onChoose,
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp).clearAndSetSemantics {},
+                        grey = true
+                    )
+                }
             }
         }
     } else {
