@@ -12,7 +12,7 @@
 3. Speak naturally. Hover the pill, or pin the under-pill bar open, to cancel silently, switch language, or flip between Batch and Live.
 4. Press **Alt+Q** again, or click the checkmark on the under-pill bar. Your words land in the focused app, cleaned up and capitalized.
 
-Use toggle or hold-to-talk; the hotkey can be changed in the General tab. If you briefly click away from your text box mid-thought and click right back, Eqho buffers your words and resumes pasting automatically.
+Use toggle or hold-to-talk; the hotkey can be changed in the Dictation tab. If you briefly click away from your text box mid-thought and click right back, Eqho buffers your words and resumes pasting automatically.
 
 ## Everything Eqho does
 
@@ -29,4 +29,4 @@ Use toggle or hold-to-talk; the hotkey can be changed in the General tab. If you
 - **Settings dashboard** with Obsidian dark, crisp light, and system themes, Liquid Glass overlay presets, and in-window UI zoom from 100% to 200%.
 - **Volume ducking** lowers or mutes other audio while you dictate.
 
-See [Languages](languages.md) for the curated 21-language list.
+See [Languages](languages.md) for all 43 languages and how they were measured.

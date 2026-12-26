@@ -71,9 +71,6 @@ pub enum OverlayAction {
 /// Callback invoked when the user clicks an interactive control in the overlay.
 pub type OverlayActionCallback = Arc<dyn Fn(OverlayAction) + Send + Sync>;
 
-/// Optional provider returning straight RGBA8 `(width, height, bytes)` flag bitmaps for language codes.
-pub type FlagBitmapProvider = Arc<dyn Fn(&str) -> Option<(u32, u32, Vec<u8>)> + Send + Sync>;
-
 #[cfg(not(windows))]
 struct NonWinState {
     config: OverlayConfig,
@@ -83,7 +80,6 @@ struct NonWinState {
     warning: bool,
     visibility: UnderbarVisibility,
     on_action: Option<OverlayActionCallback>,
-    flag_provider: Option<FlagBitmapProvider>,
 }
 
 #[cfg(not(windows))]
@@ -97,7 +93,6 @@ impl fmt::Debug for NonWinState {
             .field("warning", &self.warning)
             .field("visibility", &self.visibility)
             .field("has_on_action", &self.on_action.is_some())
-            .field("has_flag_provider", &self.flag_provider.is_some())
             .finish()
     }
 }
@@ -121,21 +116,20 @@ impl OverlayHandle {
     /// Start the overlay backend (native layered Win32/X11/NSPanel window + headless state recorder).
     #[must_use]
     pub fn start(config: OverlayConfig) -> Self {
-        Self::start_with_callbacks(config, None, None)
+        Self::start_with_callbacks(config, None)
     }
 
-    /// Start the overlay backend with optional interactive action and flag bitmap callbacks.
+    /// Start the overlay backend with an optional callback for its controls.
     #[must_use]
     pub fn start_with_callbacks(
         config: OverlayConfig,
         on_action: Option<OverlayActionCallback>,
-        flag_provider: Option<FlagBitmapProvider>,
     ) -> Self {
         let enabled = Arc::new(AtomicBool::new(config.enabled));
         let visible = Arc::new(AtomicBool::new(false));
         #[cfg(windows)]
         {
-            let client = win::WinOverlayClient::start(config, on_action, flag_provider);
+            let client = win::WinOverlayClient::start(config, on_action);
             Self {
                 visible,
                 enabled,
@@ -146,11 +140,7 @@ impl OverlayHandle {
         {
             let visibility = UnderbarVisibility::new(config.controls_enabled, config.controls_pinned);
             #[cfg(target_os = "linux")]
-            let linux_client = linux::LinuxOverlayClient::start(
-                config.clone(),
-                on_action.clone(),
-                flag_provider.clone(),
-            );
+            let linux_client = linux::LinuxOverlayClient::start(config.clone(), on_action.clone());
             #[cfg(target_os = "macos")]
             let macos_client = macos::MacOverlayClient::start(config.clone());
             Self {
@@ -168,7 +158,6 @@ impl OverlayHandle {
                     warning: false,
                     visibility,
                     on_action,
-                    flag_provider,
                 }),
             }
         }
@@ -582,19 +571,8 @@ mod tests {
                 list.push(act);
             }
         });
-        let flag_provider: FlagBitmapProvider = Arc::new(|code| {
-            if code == "bg" {
-                Some((2, 2, vec![255; 16]))
-            } else {
-                None
-            }
-        });
 
-        let handle = OverlayHandle::start_with_callbacks(
-            OverlayConfig::default(),
-            Some(on_action),
-            Some(flag_provider),
-        );
+        let handle = OverlayHandle::start_with_callbacks(OverlayConfig::default(), Some(on_action));
         assert!(!handle.is_visible());
 
         handle.show(PLACEHOLDER);
@@ -621,7 +599,6 @@ mod tests {
             assert!(guard.visibility.visible);
             assert!(guard.visibility.finishing);
             assert!(guard.on_action.is_some());
-            assert!(guard.flag_provider.as_ref().unwrap()("bg").is_some());
             // Verify callback closure works end-to-end.
             (guard.on_action.as_ref().unwrap())(OverlayAction::TogglePin(true));
         }

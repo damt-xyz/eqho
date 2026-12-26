@@ -1,4 +1,4 @@
-# Microsoft Store Submission Guide (Eqho 0.10.0)
+# Microsoft Store Submission Guide (Eqho 1.0.0)
 
 Paste-ready reference for every Microsoft Partner Center field, the Partner Center identity values you must set in your shell, and how to build, test, and upload Eqho's `.msix` package.
 
@@ -93,7 +93,7 @@ Reference: <https://learn.microsoft.com/en-us/windows/apps/publish/publish-your-
 |---|---|---|
 | Identity Name | `__IDENTITY_NAME__` (stamped at build) | Partner Center package identity |
 | Publisher | `__PUBLISHER__` (stamped at build) | Partner Center publisher GUID |
-| Version | `<major>.<minor>.<patch>.0` (stamped from `rust/Cargo.toml`) | Four-part MSIX version (`0.10.0.0`) |
+| Version | `<major>.<minor>.<patch>.0` (stamped from `rust/Cargo.toml`) | Four-part MSIX version (`1.0.0.0`) |
 | ProcessorArchitecture | `x64` | 64-bit Windows desktop |
 | Min OS / Max tested | `10.0.17763.0` / `10.0.26100.0` | Windows 10 1809 through Windows 11 24H2 |
 | Entry point | `Windows.FullTrustApplication` (`Eqho.exe`) | Packaged Win32 desktop application |
@@ -141,7 +141,7 @@ Build with `--features store` and launch isolated demo sessions (each uses a thr
 ---
 
 ## 12. Build & Upload Steps (Windows)
-1. Ensure Windows 10/11 SDK (`makeappx.exe`, `makepri.exe`, `signtool.exe`), Rust 1.95+, and the clean-PC `0.10.0` runtime DLL folder (`whisper.cpp 1.9.6` + `onnx/` `sherpa-onnx` post-2.0.4) are present.
+1. Ensure Windows 10/11 SDK (`makeappx.exe`, `makepri.exe`, `signtool.exe`), Rust 1.95+, and the clean-PC `1.0.0` runtime DLL folder (`whisper.cpp 1.9.6` + `onnx/` `sherpa-onnx` post-2.0.4) are present.
 2. Verify committed MSIX logo assets match `generate_assets.py`:
    ```bash
    python3 packaging/windows/generate_assets.py --check
@@ -159,14 +159,14 @@ Build with `--features store` and launch isolated demo sessions (each uses a thr
    ```powershell
    powershell -ExecutionPolicy Bypass -File packaging\windows\build_msix.ps1 `
      -Store `
-     -DllDir "D:\Vibe Coding\_vm\eqho\0.10.0\dlls"
+     -DllDir "D:\Vibe Coding\_vm\eqho\1.0.0\dlls"
    ```
    *(If cross-compiling `Eqho.exe` from WSL with `cargo xwin`, export `EQHO_STORE_ID="<RealStoreId>"` and `EQHO_UNLIMITED_ADDON_ID="9PBMDXC339T9"` in the WSL build command first, then pass `-ExePath <built-store-Eqho.exe> -SkipBuild` to `build_msix.ps1 -Store`.)*
-5. Upload `dist\store\Eqho-0.10.0-store.msix` (unsigned; Microsoft signs Store packages during certification) on the **Packages** tab in Partner Center.
+5. Upload `dist\store\Eqho-1.0.0-store.msix` (unsigned; Microsoft signs Store packages during certification) on the **Packages** tab in Partner Center.
 6. Optional local sideload & Windows App Certification Kit (WACK) check before upload (keep test `.pfx` outside the repo):
    ```powershell
    powershell -ExecutionPolicy Bypass -File packaging\windows\build_msix.ps1 `
      -SignForSideload C:\temp\eqho-test.pfx `
-     -DllDir "D:\Vibe Coding\_vm\eqho\0.10.0\dlls"
-   Add-AppxPackage dist\store\Eqho-0.10.0-sideload.msix
+     -DllDir "D:\Vibe Coding\_vm\eqho\1.0.0\dlls"
+   Add-AppxPackage dist\store\Eqho-1.0.0-sideload.msix
    ```

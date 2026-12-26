@@ -1,6 +1,6 @@
 [package]
 name = "eqho-host"
-description = "Out-of-process whisper.cpp 1.8.4 model host (IPC protocol, dynamic whisper.dll FFI, GGML HuggingFace downloader, kill-on-switch/timeout)."
+description = "Out-of-process whisper.cpp 1.9.6 model host (IPC protocol, dynamic whisper.dll FFI, GGML HuggingFace downloader, kill-on-switch/timeout)."
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true

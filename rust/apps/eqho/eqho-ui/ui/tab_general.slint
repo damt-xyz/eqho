@@ -4,7 +4,7 @@ import { Theme } from "@app-theme/theme.slint";
 import { Dropdown, Slider, TabList, Toggle, CompactRow } from "@damt-ui/kit.slint";
 import { ActivityDayItem, ActivityFigures, LanguageOption, QualityOption } from "types.slint";
 import { ActivitySection } from "activity.slint";
-import { FlagDropdown, InfoHoverBadge, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
+import { LanguageDropdown, InfoHoverBadge, ScrollArea, SectionCard, StackedSettingRow, ThemedTextEdit } from "components.slint";
 import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 
 // Compact square settings/models button placed beside the Dictation Language dropdown.
@@ -383,7 +383,7 @@ export component GeneralTab inherits Rectangle {
                             help: root.general-quality-summary;
                             HorizontalLayout {
                                 spacing: Theme.space-8;
-                                FlagDropdown {
+                                LanguageDropdown {
                                     horizontal-stretch: 1;
                                     min-width: 0px;
                                     preferred-width: 0px;
@@ -643,7 +643,7 @@ export component GeneralTab inherits Rectangle {
                     help: root.general-quality-summary;
                     HorizontalLayout {
                         spacing: Theme.space-8;
-                        FlagDropdown {
+                        LanguageDropdown {
                             horizontal-stretch: 1;
                             min-width: 0px;
                             preferred-width: 0px;

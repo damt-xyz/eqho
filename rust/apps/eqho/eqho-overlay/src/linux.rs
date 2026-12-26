@@ -3,7 +3,7 @@
 //! - Upward-growing live transcription panel above (or below) the pill
 //! - Hover-reveal & pinnable under-pill interactive control bar (`✕`, timer/`Writing…`,
 //!   language picker, `Batch`/`Live`, pin, `✓`)
-//! - Searchable 99-language popup menu with flag bitmaps and peeking recent-language chips
+//! - Searchable language popup menu with peeking recent-language chips
 //! - Floating failed-paste recovery action card (`Show text` / `Copy` / `Discard`)
 //!
 //! Dynamically loads `libX11.so.6`, optional `libXrandr.so.2` / `libXext.so.6`, and optional
@@ -33,7 +33,7 @@ use crate::underbar::{
     UNDERBAR_LIGHT_REST_ALPHA_RATIO, UNDERBAR_RADIUS, UNDERBAR_REST_ALPHA_RATIO, UnderbarControl,
     UnderbarLayout, UnderbarPlacement, UnderbarTheme, UnderbarVisibility,
 };
-use crate::{FlagBitmapProvider, OverlayAction, OverlayActionCallback};
+use crate::{OverlayAction, OverlayActionCallback};
 
 const INPUT_OUTPUT: c_uint = 1;
 const TRUE_COLOR: c_int = 4;
@@ -268,13 +268,12 @@ impl LinuxOverlayClient {
     pub(crate) fn start(
         config: OverlayConfig,
         on_action: Option<OverlayActionCallback>,
-        flag_provider: Option<FlagBitmapProvider>,
     ) -> Option<Self> {
         std::env::var_os("DISPLAY")?;
         let (tx, rx) = mpsc::channel::<LinuxOverlayCmd>();
         let handle = thread::Builder::new()
             .name("eqho-overlay-linux".to_owned())
-            .spawn(move || run_linux_overlay_thread(config, on_action, flag_provider, rx))
+            .spawn(move || run_linux_overlay_thread(config, on_action, rx))
             .ok()?;
         Some(Self {
             tx,
@@ -3249,7 +3248,6 @@ impl LinuxOverlayState {
 fn run_linux_overlay_thread(
     config: OverlayConfig,
     on_action: Option<OverlayActionCallback>,
-    _flag_provider: Option<FlagBitmapProvider>,
     rx: mpsc::Receiver<LinuxOverlayCmd>,
 ) {
     let Some(api) = X11OverlayApi::load() else {

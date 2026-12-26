@@ -1031,8 +1031,8 @@ export component TopBar inherits Rectangle {
             }
         }
 
-        // Center: compact floating capsule pill with content-fitted tab widths and zero inter-tab
-        // gap so short tabs ("Audio") never bloat and zoomed UIs (150%) never turn into squares.
+        // Center: compact floating capsule pill with content-fitted tab widths, so short tabs
+        // ("Audio") never bloat and zoomed UIs (150%) never turn into squares.
         VerticalLayout {
             alignment: center;
             nav-bar := Rectangle {
@@ -1048,7 +1048,9 @@ export component TopBar inherits Rectangle {
 
                 HorizontalLayout {
                     padding: nav-bar.pad-outer;
-                    spacing: 0px;
+                    // Tabs that touch on a fraction of a pixel shave each other's round end off when
+                    // only one of them is drawn again. Whole pixels and a hair of space prevent it.
+                    spacing: 2phx;
 
                     for nav-item in [
                         { id: "general", label: "Dictation" },
@@ -1057,7 +1059,7 @@ export component TopBar inherits Rectangle {
                         { id: "history", label: "History" },
                     ] : pill := Rectangle {
                         property <bool> is-active: root.active-tab == nav-item.id;
-                        width: pill-row.preferred-width;
+                        width: Math.ceil(pill-row.preferred-width / 1phx) * 1phx;
                         height: nav-bar.pill-h;
                         border-radius: self.height / 2;
                         background: pill.is-active ? Theme.nav-selected
@@ -1105,6 +1107,9 @@ export component TopBar inherits Rectangle {
                         }
 
                         nav-touch := TouchArea {
+                            // Covers the space between the tabs too.
+                            x: -1phx;
+                            width: parent.width + 2phx;
                             mouse-cursor: pointer;
                             clicked => {
                                 root.status-popup-open = false;
@@ -1180,7 +1185,7 @@ export component TopBar inherits Rectangle {
 }
 
 // Searchable language dropdown displaying clean text-only language names with starred favorites.
-export component FlagDropdown inherits Rectangle {
+export component LanguageDropdown inherits Rectangle {
     in property <[LanguageOption]> model: [];
     in-out property <int> current-index: 0;
     in property <bool> enabled: true;

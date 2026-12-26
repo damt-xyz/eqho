@@ -1658,7 +1658,7 @@ pub fn transcribe_language_code_for_index(idx: i32, favorites: &[String]) -> &'s
     }
 }
 
-/// Build Slint `LanguageOption` rows (clean text-only) for all 21 verified languages,
+/// Build Slint `LanguageOption` rows (names only, no flags) for all languages,
 /// with starred `favorites` pinned at the top.
 pub fn build_language_options_with_favorites(favorites: &[String]) -> Vec<LanguageOption> {
     ordered_languages_with_favorites(favorites)
@@ -1670,14 +1670,13 @@ pub fn build_language_options_with_favorites(favorites: &[String]) -> Vec<Langua
             LanguageOption {
                 code: e.code.into(),
                 label: e.name.into(),
-                flag: slint::Image::default(),
                 is_favorite,
             }
         })
         .collect()
 }
 
-/// Build Slint `LanguageOption` rows (clean text-only) for all 21 verified languages.
+/// Build Slint `LanguageOption` rows (names only, no flags) for all languages.
 pub fn build_language_options() -> Vec<LanguageOption> {
     build_language_options_with_favorites(&[])
 }
