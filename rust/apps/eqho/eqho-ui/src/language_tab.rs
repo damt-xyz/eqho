@@ -130,7 +130,7 @@ pub fn build_script_options_for_language(
 }
 
 /// Build the ordered speech quality options for every language Eqho offers: `Light` and
-/// `High quality`, or only `Light` where no bigger model is good enough yet.
+/// `High quality`, or only one of them where no other model is good enough yet.
 #[must_use]
 pub fn quality_options_for_language_and_hardware(
     lang: &str,
@@ -161,20 +161,19 @@ pub fn quality_options_for_language_and_hardware(
         // Everywhere below, Light is the small TinyASR pack and High quality the bigger model that Eqho
         // had before. In our tests the small one often won, but only real use can decide that, so both
         // stay and neither is called the most accurate.
-        "cs" | "hr" | "sl" | "ro" | "da" => {
+        "cs" | "hr" | "sl" | "ro" => {
             return tiny_and(&code, "canary-1b-v2", "Accurate offline");
         }
+        // No small model is good enough for these two: it makes 15 mistakes in 100 words.
+        "da" => &[("canary-1b-v2", DictationQuality::High, "Accurate offline")],
+        "sv" => &[
+            ("large-v3-turbo-q5", DictationQuality::Light, "Fast everyday"),
+            ("kb-whisper-large-sv-q5", DictationQuality::High, "Dedicated Swedish"),
+        ],
         "mk" => return tiny_and(&code, "buzzasr-macedonian-q5", "Dedicated Macedonian"),
         "sr" => return tiny_and(&code, "cminja-serbian-q5", "Dedicated Serbian"),
         "hi" => return tiny_and(&code, "indicconformer-hi", "Dedicated Hindi"),
         "no" => return tiny_and(&code, "nb-whisper-large-no-q5", "Dedicated Norwegian"),
-        "sv" => {
-            let mut options = tiny_and(&code, "kb-whisper-large-sv-q5", "Dedicated Swedish");
-            if use_gpu {
-                options[0] = option("large-v3-turbo-q5", DictationQuality::Light, "Fast everyday");
-            }
-            return options;
-        }
         "ar" | "ja" | "el" | "ko" | "vi" => {
             return tiny_and(&code, "cohere-transcribe-2.0-nano", "Bigger model");
         }
@@ -234,7 +233,7 @@ fn tiny_and(
     ]
 }
 
-/// The TinyASR language pack for `code` (every language of the app has one).
+/// The TinyASR language pack for `code` (every language has one, except Swedish and Danish).
 fn tiny_option(
     code: &str,
     quality: DictationQuality,
@@ -1527,14 +1526,14 @@ pub fn resolve_header_status(input: &HeaderStatusInput<'_>) -> HeaderStatusState
     }
 }
 
-/// Every language has valid models with and without a graphics card: two, or one small one.
+/// Every language has valid models with and without a graphics card: two, or only one.
 #[must_use]
 pub fn all_curated_languages_have_options() -> bool {
     !LANGUAGE_TIERS.is_empty()
         && LANGUAGE_TIERS.iter().all(|l| {
             let g = quality_options_for_language_and_hardware(l.code, true);
             let c = quality_options_for_language_and_hardware(l.code, false);
-            let models = if has_one_small_model(l.code) { 1 } else { 2 };
+            let models = if has_one_small_model(l.code) || l.code == "da" { 1 } else { 2 };
             g.len() == models
                 && c.len() == models
                 && g.iter().all(|o| model_info(o.model_key).is_some())
@@ -1547,6 +1546,25 @@ pub fn all_curated_languages_have_options() -> bool {
 mod tests {
     use super::*;
     use eqho_core::modelpick::HardwareClass;
+
+    /// The small pack makes 15 mistakes in 100 words in these two, and the limit is 14.
+    #[test]
+    fn swedish_and_danish_have_no_weak_small_model() {
+        for gpu in [true, false] {
+            let keys = |code: &str| -> Vec<_> {
+                quality_options_for_language_and_hardware(code, gpu).iter().map(|o| (o.model_key, o.title())).collect()
+            };
+            assert_eq!(keys("da"), [("canary-1b-v2", "High quality")]);
+            assert_eq!(keys("sv"), [("large-v3-turbo-q5", "Balanced"), ("kb-whisper-large-sv-q5", "High quality")]);
+        }
+        for class in [HardwareClass::Gpu, HardwareClass::Cpu] {
+            for code in ["sv", "da"] {
+                let picked = eqho_core::modelpick::recommend_model(class, code);
+                let offered = quality_options_for_language_and_hardware(code, class == HardwareClass::Gpu);
+                assert!(offered.iter().any(|o| o.model_key == picked), "{code}: {picked}");
+            }
+        }
+    }
 
     #[test]
     fn rows_change_in_place_until_their_number_changes() {

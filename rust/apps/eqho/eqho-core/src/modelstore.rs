@@ -1081,7 +1081,10 @@ mod tests {
     #[test]
     fn language_packs_are_models_like_the_others() {
         for lang in crate::settings::LANGUAGE_TIERS {
-            let pack = crate::tinypacks::tiny_pack_for_language(lang.code).unwrap();
+            let Some(pack) = crate::tinypacks::tiny_pack_for_language(lang.code) else {
+                assert!(["sv", "da"].contains(&lang.code), "{} has no pack", lang.name);
+                continue;
+            };
             let model = model_info(pack.key).unwrap();
             assert_eq!(model.engine, ModelEngine::TinyAsr);
             assert_eq!(model.onnx_files, pack.files);

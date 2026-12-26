@@ -169,9 +169,10 @@ pub const TINY_PACKS: &[TinyPack] = &[
         "908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991",
         "908d833e27a77289c20ff114b9567e45836d33eb7b79af037df649906b7d6991"
     ),
+    // It knows Swedish and Danish too, but with 15.3 and 15.2 wrong words in 100. The limit is 14.
     tiny_pack!(
         "nl-sv-no-da-is-af",
-        ["nl", "sv", "no", "da", "is", "af"],
+        ["nl", "no", "is", "af"],
         38_278_216,
         "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234",
         "f3953e13b986071c11fc333ae6d9ca973fc0a67e9364fb5203e4ac7082e8d234"
@@ -320,11 +321,12 @@ mod tests {
         assert!(!is_wrong_pack("small-q5", "hr"));
     }
 
-    /// Every language Eqho offers has a pack.
+    /// Every language Eqho offers has a pack, except the two where it makes too many mistakes.
     #[test]
-    fn all_eqho_languages_have_a_pack() {
+    fn eqho_languages_have_a_pack_when_it_is_good_enough() {
         for lang in crate::settings::LANGUAGE_TIERS {
-            assert!(tiny_pack_for_language(lang.code).is_some(), "{}", lang.name);
+            let too_weak = ["sv", "da"].contains(&lang.code);
+            assert_eq!(tiny_pack_for_language(lang.code).is_none(), too_weak, "{}", lang.name);
         }
     }
 }

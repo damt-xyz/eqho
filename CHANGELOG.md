@@ -285,6 +285,7 @@ Eqho leaves the beta. 43 offline languages, each measured on recordings of real 
 - **Microsoft Store Free Weekly Quota + `$9.99` Durable Add-On (`eqho_unlimited_unlock` / `9PBMDXC339T9`):** Switched Microsoft Store builds from a 15-day time trial to **Free (60 minutes per rolling 7-day window, never cutting off mid-sentence)** plus an optional one-time `$9.99` Unlimited unlock Durable Add-On. Existing paid `0.9.x` Store owners keep `Full` Unlimited status automatically; open-source builds remain 100% unlocked.
 
 ### Changed
+- **No weak small model for Swedish and Danish.** It made 15 mistakes per 100 words, and a model has to stay at 14 or below. Danish has **High quality**, Swedish has **Balanced** and **High quality**.
 - **Languages are shown by name, without flags.** A language is not a country, and no single flag is right for everyone who speaks English or Spanish. This is the same in the app and on the website.
 - **Engine Upgrades:** Upgraded `whisper.cpp` from `v1.8.4` to **`v1.9.6`** and `sherpa-onnx` from `v2.0.3` to pinned post-`v2.0.4` commit `bf08db5e63` (adding native `Canary-1B-v2`, `Cohere Transcribe 2.0 Nano`, `NeMo CTC`, and `Zipformer` ONNX support with 0 ms per-stream language switching and an explicit Mandarin guard on Cohere `int8`).
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.

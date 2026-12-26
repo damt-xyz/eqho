@@ -4,15 +4,17 @@ Eqho offers **43 languages**. Every one was measured on recordings of real peopl
 
 You can star **Favorite languages** in the **Language** tab or directly inside the under-pill language menu to keep your most-used languages pinned at the top, and switch languages mid-dictation in a compact 3-column grid.
 
-## 32 languages with two models
+## 31 languages with two models
 
-Arabic, Bulgarian, Croatian, Czech, Danish, Dutch, English, Finnish, French, German, Greek, Hindi, Indonesian, Italian, Japanese, Korean, Macedonian, Malay, Mandarin, Norwegian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian, Vietnamese.
+Arabic, Bulgarian, Croatian, Czech, Dutch, English, Finnish, French, German, Greek, Hindi, Indonesian, Italian, Japanese, Korean, Macedonian, Malay, Mandarin, Norwegian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Turkish, Ukrainian, Vietnamese.
 
-## 11 languages with one small model
+## 12 languages with one model
 
 Albanian, Azerbaijani, Bosnian, Estonian, Hungarian, Lao, Latvian, Lithuanian, Persian, Thai, Urdu.
 
 These have only a **Light** model (about 37 MB), because we have no bigger model that is better yet.
+
+Danish has only a **High quality** model, because the small one makes 15 mistakes per 100 words and the limit is 14. Swedish has no small model for the same reason: its two choices are **Balanced** and **High quality**.
 
 ## Model language coverage
 
