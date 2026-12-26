@@ -45,7 +45,7 @@ private val PICTURE_WIDTH = 32.dp
 private val PICTURE_HEIGHT = 20.dp
 
 private const val FIRST_PAUSE_S = 0.9f
-private const val PAUSE_S = 25f
+private const val PAUSE_S = 15f
 
 /** Room for the dot and its glow. */
 private val DOT_PICTURE = 18.dp
@@ -84,8 +84,8 @@ private class DotPicture(val image: ImageBitmap, val morph: Float)
 
 /**
  * The "ready" dot of someone who has Eqho Unlimited: a small ball of the same glass as the infinity sign
- * on the unlock screen. Random colours melt into each other in it, never the same twice, and from time to
- * time it opens into that sign.
+ * on the unlock screen. Random colours melt into each other in it, and from time to time it opens into
+ * that sign.
  *
  * With [staysOpen] it is the sign all the time. Without [motionAllowed] it is one still picture of it.
  */
