@@ -505,12 +505,13 @@ private fun BuyContent(
             }
         }
 
-        // Two check lines
+        // Three check lines
         Column(
             modifier = Modifier.padding(top = 14.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             UnlockCheckLine(text = tr("No weekly limit for dictation and voice notes"))
+            UnlockCheckLine(text = tr("Meetings, podcasts, lectures of any length"))
             UnlockCheckLine(text = tr("Pay once, no\u00A0subscription, no\u00A0ads"))
         }
 

@@ -1,7 +1,7 @@
 package xyz.damt.eqho.audio
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -10,13 +10,15 @@ import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import kotlin.math.abs
+import kotlin.math.sin
+import kotlin.random.Random
 
 class AudioFileTranscriptionTest {
 
     @Test
     fun shortAudioReturnsSingleUntouchedChunk() {
         val samples = ShortArray(AudioChunkSplitter.TARGET_SAMPLE_RATE * 10) { 1000 }
-        val chunks = AudioChunkSplitter.splitIntoChunks(samples)
+        val chunks = cut(samples, samples.size)
         assertEquals(1, chunks.size)
         assertEquals(samples.size, chunks[0].size)
     }
@@ -30,13 +32,42 @@ class AudioFileTranscriptionTest {
             if (sec == 21 || sec == 45) 0 else 8000
         }
 
-        val chunks = AudioChunkSplitter.splitIntoChunks(samples)
+        val chunks = cut(samples, samples.size)
         assertEquals(3, chunks.size)
         assertEquals(samples.size, chunks.sumOf { it.size })
 
         // First split should land cleanly inside the 21s silence window (21.0s .. 22.0s)
         val firstSplitSec = chunks[0].size.toDouble() / sr.toDouble()
         assertTrue("Expected split inside 21s pause, got $firstSplitSec", firstSplitSec in 20.9..22.1)
+    }
+
+    @Test
+    fun cutsAreTheSameHoweverTheRecordingIsReadAndMemoryStaysSmall() {
+        val sr = AudioChunkSplitter.TARGET_SAMPLE_RATE
+        val random = Random(7)
+        val samples = ShortArray(sr * 200) { i -> (random.nextInt(-9000, 9000) * (1.1 + sin(i / 9000.0))).toInt().toShort() }
+
+        val whole = cut(samples, samples.size)
+        for (block in listOf(371, 4096, sr)) {
+            val pieces = cut(samples, block)
+            assertEquals(whole.map { it.size }, pieces.map { it.size })
+            assertArrayEquals(samples, pieces.reduce { a, b -> a + b })
+        }
+        assertTrue(whole.dropLast(1).all { it.size in AudioChunkSplitter.MIN_SPLIT_SAMPLES..AudioChunkSplitter.MAX_CHUNK_SAMPLES })
+    }
+
+    @Test
+    fun progressIsShownAsTime() {
+        assertEquals("Transcribing audio (3:20 / 1:10:00)…", AudioFileTranscriber.progressText(200.0, 4200.0, null))
+        assertEquals("Detected Thai · transcribing (1:10:00 / 1:10:00)…", AudioFileTranscriber.progressText(4205.0, 4200.0, "Thai"))
+    }
+
+    private fun cut(samples: ShortArray, block: Int): List<ShortArray> {
+        val cutter = AudioChunkSplitter.Cutter()
+        val pieces = (samples.indices step block).flatMap { from ->
+            cutter.add(samples.copyOfRange(from, minOf(from + block, samples.size)))
+        }
+        return pieces + listOfNotNull(cutter.finish())
     }
 
     @Test
@@ -60,27 +91,41 @@ class AudioFileTranscriptionTest {
         val pcm16Bytes = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN)
             .putShort(10_000).putShort(-5_000).array()
         val wav16 = buildWav(formatTag = 1, channels = 1, sampleRate = 16_000, bits = 16, data = pcm16Bytes)
-        val dec16 = AudioPcmResampler.tryDecodeWavTo16kMono(wav16)
-        assertNotNull(dec16)
-        assertEquals(2, dec16!!.size)
+        val dec16 = samplesOf(wav16)!!
+        assertEquals(2, dec16.size)
         assertEquals(10_000, dec16[0].toInt())
         assertEquals(-5_000, dec16[1].toInt())
 
         // PCM24 mono 16 kHz (+0.5 = 0x400000 -> 16384 in PCM16)
         val wav24 = buildWav(formatTag = 1, channels = 1, sampleRate = 16_000, bits = 24, data = byteArrayOf(0x00, 0x00, 0x40))
-        val dec24 = AudioPcmResampler.tryDecodeWavTo16kMono(wav24)!!
+        val dec24 = samplesOf(wav24)!!
         assertEquals(1, dec24.size)
         assertEquals(16384, dec24[0].toInt())
 
         // IEEE Float32 mono 16 kHz (-0.25f)
         val f32Bytes = ByteBuffer.allocate(4).order(ByteOrder.LITTLE_ENDIAN).putFloat(-0.25f).array()
         val wav32 = buildWav(formatTag = 3, channels = 1, sampleRate = 16_000, bits = 32, data = f32Bytes)
-        val dec32 = AudioPcmResampler.tryDecodeWavTo16kMono(wav32)!!
+        val dec32 = samplesOf(wav32)!!
         assertEquals(1, dec32.size)
         assertTrue(abs(dec32[0] - (-8192)) <= 2)
 
         // Non-WAV returns null for MediaCodec fallback
-        assertNull(AudioPcmResampler.tryDecodeWavTo16kMono(byteArrayOf(0, 1, 2, 3)))
+        assertNull(samplesOf(byteArrayOf(0, 1, 2, 3)))
+        assertNull(samplesOf(buildWav(formatTag = 6, channels = 1, sampleRate = 8_000, bits = 8, data = ByteArray(8))))
+    }
+
+    @Test
+    fun wavLayoutKnowsTheLengthFromTheBeginningOfAHugeFile() {
+        val threeHours = 3L * 3600 * 44_100 * 4
+        val head = buildWav(formatTag = 1, channels = 2, sampleRate = 44_100, bits = 16, data = ByteArray(64))
+        ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN).putInt(40, threeHours.toInt())
+        val wav = WavLayout.parse(head, fileBytes = 44 + threeHours)!!
+        assertEquals(10_800.0, wav.durationSeconds, 0.001)
+        assertEquals(44L, wav.dataOffset)
+    }
+
+    private fun samplesOf(wav: ByteArray): ShortArray? = WavLayout.parse(wav, wav.size.toLong())?.let {
+        it.samples(wav.copyOfRange(it.dataOffset.toInt(), (it.dataOffset + it.dataBytes).toInt()))
     }
 
     @Test

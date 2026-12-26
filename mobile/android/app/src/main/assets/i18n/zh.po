@@ -44,6 +44,18 @@ msgstr "Eqho 无法打开此文件。请试试“选择文件”。"
 msgid "Audio recording"
 msgstr "录音"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "可用空间不足，无法处理此文件。"
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "检测到{0} · 正在转写（{1} / {2}）…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "正在转写音频（{0} / {1}）…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "请先在“语言”标签页下载语音模型。"
@@ -55,26 +67,6 @@ msgstr "已取消转写。"
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "正在读取音频文件…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "音频文件似乎是空的。"
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "正在加载语音模型…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "无法加载语音模型。"
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "检测到{0} · 正在转写（{1} / {2}）…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "正在转写音频（{0} / {1}）…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "离线转写失败。"
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "音频文件似乎是空的。"
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "在 {0} 中未检测到语音。"
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "完成 · 已保存到历史记录"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "超过 60 分钟的录音需要 Eqho Unlimited。"
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "无法转写此音频文件。"
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "正在加载语音模型…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "无法加载语音模型。"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "选择质量"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "完成前请保持 Eqho 打开。"
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "选择文件"
 
@@ -2168,6 +2180,10 @@ msgstr "Eqho 想用多少就用多少。"
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "听写和语音消息没有每周上限"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "会议、播客和讲座，时长不限"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

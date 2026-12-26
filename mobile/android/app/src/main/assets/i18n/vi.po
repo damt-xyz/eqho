@@ -44,6 +44,18 @@ msgstr "Eqho không mở được tệp này. Hãy thử bằng Chọn tệp."
 msgid "Audio recording"
 msgstr "Bản ghi âm"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Không đủ dung lượng trống cho tệp này."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Phát hiện {0} · đang chép lời ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Đang chép lời âm thanh ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Trước tiên hãy tải một mô hình giọng nói trong thẻ Ngôn ngữ."
@@ -55,26 +67,6 @@ msgstr "Đã hủy chép lời."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Đang đọc tệp âm thanh…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Tệp âm thanh có vẻ trống."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Đang nạp mô hình giọng nói…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Không nạp được mô hình giọng nói."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Phát hiện {0} · đang chép lời ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Đang chép lời âm thanh ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Chép lời ngoại tuyến không thành công."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Tệp âm thanh có vẻ trống."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "Không tìm thấy lời nói trong {0}."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Xong · đã lưu vào Lịch sử"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Bản ghi âm dài hơn 60 phút cần có Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Không chép lời được tệp âm thanh này."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Đang nạp mô hình giọng nói…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Không nạp được mô hình giọng nói."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "Chọn chất lượng"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Hãy để Eqho mở cho đến khi xong."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Chọn tệp"
 
@@ -2168,6 +2180,10 @@ msgstr "Dùng Eqho bao nhiêu tùy thích."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Không giới hạn hằng tuần khi đọc nhập chữ và chép tin nhắn thoại"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Cuộc họp, podcast và bài giảng với độ dài bất kỳ"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

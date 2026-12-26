@@ -44,6 +44,18 @@ msgstr "Eqho ເປີດໄຟລ໌ນີ້ບໍ່ໄດ້. ລອງໃ�
 msgid "Audio recording"
 msgstr "ສຽງບັນທຶກ"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "ພື້ນທີ່ຫວ່າງບໍ່ພໍສຳລັບໄຟລ໌ນີ້"
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "ພົບພາສາ {0} · ກຳລັງຖອດສຽງ ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "ກຳລັງຖອດສຽງ ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "ດາວໂຫຼດໂມເດວສຽງເວົ້າໃນແຖບພາສາກ່ອນ."
@@ -55,26 +67,6 @@ msgstr "ຍົກເລີກການຖອດສຽງແລ້ວ."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "ກຳລັງອ່ານໄຟລ໌ສຽງ…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "ໄຟລ໌ສຽງເບິ່ງຄືວ່າຫວ່າງເປົ່າ."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "ກຳລັງໂຫຼດໂມເດວສຽງເວົ້າ…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "ໂຫຼດໂມເດວສຽງເວົ້າໃນໂທລະສັບບໍ່ໄດ້."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "ພົບພາສາ {0} · ກຳລັງຖອດສຽງ ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "ກຳລັງຖອດສຽງ ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "ຖອດສຽງແບບອອບລາຍບໍ່ສຳເລັດ."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "ໄຟລ໌ສຽງເບິ່ງຄືວ່າຫວ່າງເປົ່າ."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "ບໍ່ພົບສຽງເວົ້າໃນ {0}."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "ແລ້ວໆ · ບັນທຶກໄວ້ໃນປະຫວັດ"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "ການບັນທຶກທີ່ຍາວກວ່າ 60 ນາທີ ຕ້ອງໃຊ້ Eqho Unlimited"
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "ຖອດສຽງໄຟລ໌ນີ້ບໍ່ໄດ້."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "ກຳລັງໂຫຼດໂມເດວສຽງເວົ້າ…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "ໂຫຼດໂມເດວສຽງເວົ້າໃນໂທລະສັບບໍ່ໄດ້."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "ເລືອກຄຸນນະພາບ"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "ເປີດ Eqho ໄວ້ຈົນກວ່າຈະສຳເລັດ."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "ເລືອກໄຟລ໌"
 
@@ -2168,6 +2180,10 @@ msgstr "ໃຊ້ Eqho ໄດ້ຫຼາຍເທົ່າທີ່ທ່ານ
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "ບໍ່ມີຂີດຈຳກັດຕໍ່ອາທິດສຳລັບການພິມດ້ວຍສຽງ ແລະ ຂໍ້ຄວາມສຽງ"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "ກອງປະຊຸມ, ພອດແຄສ ແລະ ການບັນຍາຍ ຍາວເທົ່າໃດກໍໄດ້"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

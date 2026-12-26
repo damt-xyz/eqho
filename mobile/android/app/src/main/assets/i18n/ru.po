@@ -44,6 +44,18 @@ msgstr "Eqho не может открыть этот файл. Попробуй�
 msgid "Audio recording"
 msgstr "Аудиозапись"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Недостаточно свободного места для этого файла."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Обнаружен язык: {0} · расшифровка ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Расшифровка аудио ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Сначала скачайте речевую модель на вкладке «Язык»."
@@ -55,26 +67,6 @@ msgstr "Расшифровка отменена."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Чтение аудиофайла…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Похоже, аудиофайл пуст."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Загрузка речевой модели…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Не удалось загрузить речевую модель."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Обнаружен язык: {0} · расшифровка ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Расшифровка аудио ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Не удалось расшифровать без интернета."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Похоже, аудиофайл пуст."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "В файле {0} не найдена речь."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Готово · сохранено в «Истории»"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Для записей длиннее 60 минут нужен Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Не удалось расшифровать этот аудиофайл."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Загрузка речевой модели…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Не удалось загрузить речевую модель."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2129,6 +2137,10 @@ msgid "Choose quality"
 msgstr "Выбрать качество"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Не закрывайте Eqho, пока всё не будет готово."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Выбрать файл"
 
@@ -2198,6 +2210,10 @@ msgstr "Пользуйтесь Eqho сколько угодно."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Без недельного лимита на диктовку и голосовые сообщения"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Встречи, подкасты и лекции любой длины"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

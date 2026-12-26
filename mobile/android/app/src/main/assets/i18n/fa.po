@@ -44,6 +44,18 @@ msgstr "Eqho نمی‌تواند این فایل را باز کند. با دکم
 msgid "Audio recording"
 msgstr "صدای ضبط‌شده"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "فضای خالی کافی برای این فایل وجود ندارد."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "زبان {0} شناسایی شد · در حال تبدیل به متن ({1} از {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "در حال تبدیل صدا به متن ({0} از {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "ابتدا در برگهٔ زبان یک مدل گفتار دانلود کنید."
@@ -55,26 +67,6 @@ msgstr "تبدیل به متن لغو شد."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "در حال خواندن فایل صوتی…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "به نظر می‌رسد فایل صوتی خالی است."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "در حال بارگذاری مدل گفتار…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "مدل گفتار روی گوشی بارگذاری نشد."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "زبان {0} شناسایی شد · در حال تبدیل به متن ({1} از {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "در حال تبدیل صدا به متن ({0} از {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "تبدیل آفلاین به متن انجام نشد."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "به نظر می‌رسد فایل صوتی خالی است."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "در {0} گفتاری پیدا نشد."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "انجام شد · در تاریخچه ذخیره شد"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "ضبط‌های بیش از 60 دقیقه به Eqho Unlimited نیاز دارند."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "این فایل صوتی به متن تبدیل نشد."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "در حال بارگذاری مدل گفتار…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "مدل گفتار روی گوشی بارگذاری نشد."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "انتخاب کیفیت"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "تا پایان کار Eqho را باز نگه دارید."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "انتخاب فایل"
 
@@ -2168,6 +2180,10 @@ msgstr "هر قدر می‌خواهید از Eqho استفاده کنید."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "بدون سقف هفتگی برای تایپ صوتی و پیام‌های صوتی"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "جلسه‌ها، پادکست‌ها و سخنرانی‌ها با هر مدت"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

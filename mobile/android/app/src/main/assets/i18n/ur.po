@@ -44,6 +44,18 @@ msgstr "Eqho یہ فائل نہیں کھول سکتا۔ فائل منتخب کر
 msgid "Audio recording"
 msgstr "آواز کی ریکارڈنگ"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "اس فائل کے لیے کافی خالی جگہ نہیں ہے۔"
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "زبان ملی: {0} · متن بن رہا ہے ({1} از {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "آڈیو سے متن بن رہا ہے ({0} از {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "پہلے زبان کے ٹیب میں آواز کا ماڈل ڈاؤن لوڈ کریں۔"
@@ -55,26 +67,6 @@ msgstr "متن بنانا منسوخ کر دیا گیا۔"
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "آڈیو فائل پڑھی جا رہی ہے…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "لگتا ہے آڈیو فائل خالی ہے۔"
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "آواز کا ماڈل لوڈ ہو رہا ہے…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "فون پر موجود آواز کا ماڈل لوڈ نہیں ہو سکا۔"
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "زبان ملی: {0} · متن بن رہا ہے ({1} از {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "آڈیو سے متن بن رہا ہے ({0} از {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "آف لائن متن نہیں بن سکا۔"
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "لگتا ہے آڈیو فائل خالی ہے۔"
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "{0} میں کوئی گفتگو نہیں ملی۔"
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "مکمل · ہسٹری میں محفوظ ہو گیا"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "60 منٹ سے لمبی ریکارڈنگز کے لیے Eqho Unlimited درکار ہے۔"
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "اس آڈیو فائل سے متن نہیں بن سکا۔"
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "آواز کا ماڈل لوڈ ہو رہا ہے…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "فون پر موجود آواز کا ماڈل لوڈ نہیں ہو سکا۔"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2115,6 +2123,10 @@ msgid "Choose quality"
 msgstr "معیار منتخب کریں"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "کام مکمل ہونے تک Eqho کو کھلا رکھیں۔"
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "فائل منتخب کریں"
 
@@ -2183,6 +2195,10 @@ msgstr "Eqho جتنا چاہیں استعمال کریں۔"
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "املا اور صوتی پیغامات کے لیے کوئی ہفتہ وار حد نہیں"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "کسی بھی طوالت کی میٹنگز، پوڈکاسٹس اور لیکچرز"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

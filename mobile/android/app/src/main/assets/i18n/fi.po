@@ -44,6 +44,18 @@ msgstr "Eqho ei voi avata tätä tiedostoa. Kokeile kohtaa Valitse tiedosto."
 msgid "Audio recording"
 msgstr "Äänitallenne"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Tälle tiedostolle ei ole tarpeeksi vapaata tilaa."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Tunnistettu kieli: {0} · litteroidaan ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Litteroidaan ääntä ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Lataa ensin puhemalli Kieli-välilehdeltä."
@@ -55,26 +67,6 @@ msgstr "Litterointi peruttu."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Luetaan äänitiedostoa…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Äänitiedosto vaikuttaa tyhjältä."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Ladataan puhemallia…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Puhemallia ei voitu ladata."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Tunnistettu kieli: {0} · litteroidaan ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Litteroidaan ääntä ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Offline-litterointi epäonnistui."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Äänitiedosto vaikuttaa tyhjältä."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "Tiedostosta {0} ei löytynyt puhetta."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Valmis · tallennettu historiaan"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Yli 60 minuutin tallenteisiin tarvitaan Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Tätä äänitiedostoa ei voitu litteroida."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Ladataan puhemallia…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Puhemallia ei voitu ladata."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2115,6 +2123,10 @@ msgid "Choose quality"
 msgstr "Valitse laatu"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Pidä Eqho auki, kunnes se on valmis."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Valitse tiedosto"
 
@@ -2183,6 +2195,10 @@ msgstr "Käytä Eqhoa niin paljon kuin haluat."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Ei viikkorajaa sanelulle eikä ääniviesteille"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Kokoukset, podcastit ja luennot pituudesta riippumatta"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

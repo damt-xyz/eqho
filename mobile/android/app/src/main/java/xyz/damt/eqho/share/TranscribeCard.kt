@@ -69,6 +69,7 @@ import xyz.damt.eqho.ui.EqhoNeutralButton
 import xyz.damt.eqho.ui.EqhoPrimaryButton
 import xyz.damt.eqho.ui.EqhoSecondaryButton
 import xyz.damt.eqho.ui.EqhoWaveformIcon
+import xyz.damt.eqho.ui.KeepScreenOn
 import xyz.damt.eqho.ui.LocalEqhoHapticsEnabled
 import xyz.damt.eqho.ui.formatAudioFileDurationLabel
 import xyz.damt.eqho.ui.shareTranscript
@@ -159,6 +160,7 @@ private fun CardContent(
     onClose: () -> Unit
 ) {
     val colors = LocalEqhoColors.current
+    KeepScreenOn(state.working)
     Column(modifier = Modifier.animateContentSize().padding(bottom = 16.dp)) {
         CardHeader(
             title = cardTitle(state),

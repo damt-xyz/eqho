@@ -44,6 +44,18 @@ msgstr "Eqho bu faylı aça bilmir. Fayl seç düyməsi ilə yoxlayın."
 msgid "Audio recording"
 msgstr "Səs yazısı"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Bu fayl üçün kifayət qədər boş yer yoxdur."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Tapılan dil: {0} · mətnə çevrilir ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Səs mətnə çevrilir ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Əvvəlcə Dil bölməsindən nitq modeli endirin."
@@ -55,26 +67,6 @@ msgstr "Mətnə çevirmə ləğv edildi."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Səs faylı oxunur…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Səs faylı boş görünür."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Nitq modeli yüklənir…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Telefondakı nitq modelini yükləmək alınmadı."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Tapılan dil: {0} · mətnə çevrilir ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Səs mətnə çevrilir ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "İnternetsiz mətnə çevirmə alınmadı."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Səs faylı boş görünür."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "{0} faylında nitq tapılmadı."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Hazırdır · Tarixçədə saxlanıldı"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "60 dəqiqədən uzun yazılar üçün Eqho Unlimited lazımdır."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Bu səs faylını mətnə çevirmək alınmadı."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Nitq modeli yüklənir…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Telefondakı nitq modelini yükləmək alınmadı."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "Keyfiyyət seç"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Bitənə qədər Eqho açıq qalsın."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Fayl seç"
 
@@ -2168,6 +2180,10 @@ msgstr "Eqho-dan istədiyiniz qədər istifadə edin."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Diktə və səsli mesajlar üçün həftəlik limit yoxdur"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "İstənilən uzunluqda iclaslar, podkastlar və mühazirələr"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

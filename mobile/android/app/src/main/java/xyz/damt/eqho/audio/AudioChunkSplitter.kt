@@ -9,7 +9,7 @@ import kotlin.math.roundToInt
  * Pure-Kotlin audio utilities mirroring Desktop `eqho-engine::wav_source`:
  * - Silence-aware chunk splitting (~18s..28s) so long recordings never cut mid-word
  * - Multi-channel downmix and linear resampling to 16 kHz mono PCM16
- * - Direct PCM16 / PCM24 / IEEE Float32 WAV decoding
+ * - Direct PCM16 / PCM24 / IEEE Float32 WAV reading
  */
 object AudioChunkSplitter {
     const val TARGET_SAMPLE_RATE = 16_000
@@ -19,49 +19,56 @@ object AudioChunkSplitter {
     private const val ENERGY_WINDOW_SAMPLES = TARGET_SAMPLE_RATE / 5 // 200 ms
 
     /**
-     * Splits 16 kHz mono PCM16 samples into ~18s..28s chunks at the quietest 200 ms pause.
+     * Cuts 16 kHz mono speech into pieces of about 18 to 28 seconds, at the quietest 200 ms,
+     * while the recording is still being read. Never holds more than one piece.
      */
-    fun splitIntoChunks(samples: ShortArray): List<ShortArray> {
-        if (samples.isEmpty()) return emptyList()
-        if (samples.size <= MAX_CHUNK_SAMPLES) return listOf(samples)
+    class Cutter {
+        private var held = ShortArray(MAX_CHUNK_SAMPLES * 2)
+        private var size = 0
 
-        val chunks = mutableListOf<ShortArray>()
-        var start = 0
-        while (start < samples.size) {
-            val remaining = samples.size - start
-            if (remaining <= MAX_CHUNK_SAMPLES) {
-                chunks += samples.copyOfRange(start, samples.size)
-                break
+        /** Takes in what was read and hands back the pieces that are complete now. */
+        fun add(samples: ShortArray): List<ShortArray> {
+            if (size + samples.size > held.size) held = held.copyOf(size + samples.size)
+            samples.copyInto(held, destinationOffset = size)
+            size += samples.size
+            if (size <= MAX_CHUNK_SAMPLES) return emptyList()
+
+            val pieces = mutableListOf<ShortArray>()
+            var start = 0
+            while (size - start > MAX_CHUNK_SAMPLES) {
+                val cut = quietestCut(held, start)
+                pieces += held.copyOfRange(start, cut)
+                start = cut
             }
-
-            val searchLo = start + MIN_SPLIT_SAMPLES
-            val searchHi = minOf(start + MAX_CHUNK_SAMPLES, samples.size) - ENERGY_WINDOW_SAMPLES
-            var bestPos = minOf(start + TARGET_CHUNK_SAMPLES, samples.size)
-            var bestEnergy = Double.POSITIVE_INFINITY
-
-            var pos = searchLo
-            val step = ENERGY_WINDOW_SAMPLES / 2
-            while (pos + ENERGY_WINDOW_SAMPLES <= searchHi) {
-                var energy = 0.0
-                val end = pos + ENERGY_WINDOW_SAMPLES
-                for (i in pos until end) {
-                    val norm = samples[i] / 32768.0
-                    energy += norm * norm
-                }
-                if (energy < bestEnergy) {
-                    bestEnergy = energy
-                    bestPos = pos + step
-                }
-                pos += step
-            }
-
-            if (bestPos <= start) {
-                bestPos = minOf(start + TARGET_CHUNK_SAMPLES, samples.size)
-            }
-            chunks += samples.copyOfRange(start, bestPos)
-            start = bestPos
+            held.copyInto(held, destinationOffset = 0, startIndex = start, endIndex = size)
+            size -= start
+            return pieces
         }
-        return chunks
+
+        /** What is left at the end of the recording. */
+        fun finish(): ShortArray? = held.copyOf(size).takeIf { it.isNotEmpty() }.also { size = 0 }
+    }
+
+    /** Needs more than [MAX_CHUNK_SAMPLES] samples after [start]. */
+    private fun quietestCut(samples: ShortArray, start: Int): Int {
+        val searchHi = start + MAX_CHUNK_SAMPLES - ENERGY_WINDOW_SAMPLES
+        val step = ENERGY_WINDOW_SAMPLES / 2
+        var bestPos = start + TARGET_CHUNK_SAMPLES
+        var bestEnergy = Double.POSITIVE_INFINITY
+        var pos = start + MIN_SPLIT_SAMPLES
+        while (pos + ENERGY_WINDOW_SAMPLES <= searchHi) {
+            var energy = 0.0
+            for (i in pos until pos + ENERGY_WINDOW_SAMPLES) {
+                val norm = samples[i] / 32768.0
+                energy += norm * norm
+            }
+            if (energy < bestEnergy) {
+                bestEnergy = energy
+                bestPos = pos + step
+            }
+            pos += step
+        }
+        return bestPos
     }
 }
 
@@ -109,87 +116,67 @@ object AudioPcmResampler {
             interpolated.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
         }
     }
+}
 
-    /**
-     * Fast pure-Kotlin RIFF/WAVE decoder supporting PCM16, PCM24, and IEEE Float32.
-     * Returns null if [bytes] is not a standard uncompressed WAV file (allowing MediaCodec fallback).
-     */
-    fun tryDecodeWavTo16kMono(bytes: ByteArray): ShortArray? {
-        if (bytes.size < 44) return null
-        if (bytes[0] != 'R'.code.toByte() || bytes[1] != 'I'.code.toByte() ||
-            bytes[2] != 'F'.code.toByte() || bytes[3] != 'F'.code.toByte() ||
-            bytes[8] != 'W'.code.toByte() || bytes[9] != 'A'.code.toByte() ||
-            bytes[10] != 'V'.code.toByte() || bytes[11] != 'E'.code.toByte()
-        ) {
+/**
+ * Uncompressed WAV files (PCM16, PCM24 and IEEE Float32), read in blocks.
+ * [parse] returns null for anything else, so Android's own decoder can try.
+ */
+data class WavLayout(
+    val formatTag: Int,
+    val bitsPerSample: Int,
+    val channels: Int,
+    val sampleRate: Int,
+    val dataOffset: Long,
+    val dataBytes: Long
+) {
+    val frameBytes: Int get() = bitsPerSample / 8 * channels
+    val durationSeconds: Double get() = dataBytes / frameBytes / sampleRate.toDouble()
+
+    /** The samples of all channels in the first [length] bytes of [bytes]. */
+    fun samples(bytes: ByteArray, length: Int = bytes.size): ShortArray {
+        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+        return when (bitsPerSample) {
+            16 -> ShortArray(length / 2) { i -> buf.getShort(i * 2) }
+            // The upper two bytes of the 24-bit sample
+            24 -> ShortArray(length / 3) { i -> buf.getShort(i * 3 + 1) }
+            else -> ShortArray(length / 4) { i ->
+                (buf.getFloat(i * 4).coerceIn(-1f, 1f) * 32767f).roundToInt()
+                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
+            }
+        }
+    }
+
+    companion object {
+        /** [head] is the beginning of the file, long enough to reach the start of the sound. */
+        fun parse(head: ByteArray, fileBytes: Long): WavLayout? {
+            fun tag(at: Int) = String(head, at, 4, Charsets.ISO_8859_1)
+            if (head.size < 44 || tag(0) != "RIFF" || tag(8) != "WAVE") return null
+            val buf = ByteBuffer.wrap(head).order(ByteOrder.LITTLE_ENDIAN)
+            var formatTag = -1
+            var channels = 0
+            var sampleRate = 0
+            var bits = 0
+            var offset = 12L
+            while (offset + 8 <= head.size) {
+                val at = offset.toInt()
+                val size = buf.getInt(at + 4).toLong() and 0xFFFFFFFFL
+                val body = offset + 8
+                if (tag(at) == "fmt " && size >= 16 && body + 16 <= head.size) {
+                    formatTag = buf.getShort(at + 8).toInt() and 0xFFFF
+                    channels = buf.getShort(at + 10).toInt() and 0xFFFF
+                    sampleRate = buf.getInt(at + 12)
+                    bits = buf.getShort(at + 22).toInt() and 0xFFFF
+                } else if (tag(at) == "data") {
+                    val dataBytes = minOf(size, fileBytes - body)
+                    val known = formatTag == 1 && (bits == 16 || bits == 24) || formatTag == 3 && bits == 32
+                    if (!known || dataBytes <= 0 || channels <= 0 || sampleRate <= 0) return null
+                    return WavLayout(formatTag, bits, channels, sampleRate, body, dataBytes)
+                }
+                offset = body + size + (size and 1)
+            }
             return null
         }
-
-        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-        var offset = 12
-        var formatTag = -1
-        var channels = 0
-        var sampleRate = 0
-        var bitsPerSample = 0
-        var dataOffset = -1
-        var dataSize = 0
-
-        while (offset + 8 <= bytes.size) {
-            val id0 = bytes[offset].toInt().toChar()
-            val id1 = bytes[offset + 1].toInt().toChar()
-            val id2 = bytes[offset + 2].toInt().toChar()
-            val id3 = bytes[offset + 3].toInt().toChar()
-            val chunkSize = buf.getInt(offset + 4).coerceAtLeast(0)
-            val chunkDataStart = offset + 8
-            if (chunkDataStart > bytes.size) break
-
-            if (id0 == 'f' && id1 == 'm' && id2 == 't' && id3 == ' ' && chunkSize >= 16 &&
-                chunkDataStart + 16 <= bytes.size
-            ) {
-                formatTag = buf.getShort(chunkDataStart).toInt() and 0xFFFF
-                channels = buf.getShort(chunkDataStart + 2).toInt() and 0xFFFF
-                sampleRate = buf.getInt(chunkDataStart + 4)
-                bitsPerSample = buf.getShort(chunkDataStart + 14).toInt() and 0xFFFF
-            } else if (id0 == 'd' && id1 == 'a' && id2 == 't' && id3 == 'a') {
-                dataOffset = chunkDataStart
-                dataSize = minOf(chunkSize, bytes.size - chunkDataStart)
-                break
-            }
-
-            val paddedSize = chunkSize + (chunkSize and 1)
-            val next = chunkDataStart + paddedSize
-            if (next <= offset) break
-            offset = next
-        }
-
-        if (dataOffset < 0 || dataSize <= 0 || channels <= 0 || sampleRate <= 0) return null
-
-        val interleaved: ShortArray = when {
-            formatTag == 1 && bitsPerSample == 16 -> {
-                val count = dataSize / 2
-                ShortArray(count) { i -> buf.getShort(dataOffset + i * 2) }
-            }
-            formatTag == 1 && bitsPerSample == 24 -> {
-                val count = dataSize / 3
-                ShortArray(count) { i ->
-                    val p = dataOffset + i * 3
-                    val b0 = bytes[p].toInt() and 0xFF
-                    val b1 = bytes[p + 1].toInt() and 0xFF
-                    val b2 = bytes[p + 2].toInt() // signed high byte
-                    val sample24 = (b2 shl 16) or (b1 shl 8) or b0
-                    (sample24 shr 8).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-                }
-            }
-            formatTag == 3 && bitsPerSample == 32 -> {
-                val count = dataSize / 4
-                ShortArray(count) { i ->
-                    val f = buf.getFloat(dataOffset + i * 4).coerceIn(-1f, 1f)
-                    (f * 32767f).roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-                }
-            }
-            else -> return null
-        }
-
-        return toMono16k(interleaved, sampleRate = sampleRate, channelCount = channels)
     }
 }
 

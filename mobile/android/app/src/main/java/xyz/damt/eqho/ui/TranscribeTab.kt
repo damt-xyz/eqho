@@ -34,6 +34,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -47,6 +48,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -64,6 +66,7 @@ import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.EqhoTextStyles
+import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.share.WhatsAppCard
 import xyz.damt.eqho.share.audioFileTitle
 import xyz.damt.eqho.share.isWhatsAppInstalled
@@ -136,6 +139,9 @@ fun TranscribeTab(
 
     val state by transcriber.state.collectAsState()
     val archive by transcriber.archive.collectAsState()
+
+    // A long recording needs a while; the phone should not go to sleep over it.
+    KeepScreenOn(state.isTranscribing)
 
     val soldGb = remember(deviceRamMb) { soldMemoryGb(deviceRamMb) }
     val phone = remember(deviceRamMb) { readPhoneProfile(deviceRamMb) }
@@ -555,6 +561,18 @@ fun TranscribeTab(
                                     compact = true
                                 )
                             }
+                            // Android stops an app that is not on the screen, unless one of these two is on.
+                            val goesOnInBackground = EqhoOverlayService.isRunning.collectAsState().value ||
+                                remember(state.isLong) { isEqhoAccessibilityEnabled(context) }
+                            if (state.isLong && !goesOnInBackground) {
+                                Text(
+                                    text = tr("Keep Eqho open until it is done."),
+                                    color = colors.textMuted,
+                                    fontSize = 12.sp,
+                                    lineHeight = 17.sp,
+                                    style = EqhoTextStyles.Paragraph
+                                )
+                            }
                         }
                     } else {
                         // Formats line + compact "Choose file" at the right (nearest the thumb)
@@ -596,11 +614,14 @@ fun TranscribeTab(
                     if (!state.isTranscribing && !state.errorMessage.isNullOrBlank()) {
                         Text(
                             text = diagnosticPresentation(state.errorMessage!!),
-                            color = colors.error,
+                            color = if (state.needsUnlimited) colors.text else colors.error,
                             fontSize = 12.sp,
                             lineHeight = 16.sp,
                             style = EqhoTextStyles.Paragraph
                         )
+                        if (state.needsUnlimited) {
+                            EqhoSecondaryButton(text = tr("See options"), onClick = onOpenUpgrade, compact = true)
+                        }
                     } else if (!state.isTranscribing && state.statusText.isNotBlank()) {
                         Text(
                             text = state.statusText,
@@ -977,6 +998,16 @@ private fun TranscribedFileCard(
                 compact = true
             )
         }
+    }
+}
+
+/** Keeps the screen on for as long as [active] is true. */
+@Composable
+internal fun KeepScreenOn(active: Boolean) {
+    val view = LocalView.current
+    DisposableEffect(view, active) {
+        view.keepScreenOn = active
+        onDispose { view.keepScreenOn = false }
     }
 }
 

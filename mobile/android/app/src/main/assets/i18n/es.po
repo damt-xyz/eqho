@@ -44,6 +44,18 @@ msgstr "Eqho no puede abrir este archivo. Prueba con Elegir archivo."
 msgid "Audio recording"
 msgstr "Grabación de audio"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "No hay suficiente espacio libre para este archivo."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "{0} detectado · transcribiendo ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Transcribiendo audio ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Primero descarga un modelo de voz en la pestaña Idioma."
@@ -55,26 +67,6 @@ msgstr "Transcripción cancelada."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Leyendo el archivo de audio…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "El archivo de audio parece estar vacío."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Cargando el modelo de voz…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "No se pudo cargar el modelo de voz."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "{0} detectado · transcribiendo ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Transcribiendo audio ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "La transcripción sin conexión ha fallado."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "El archivo de audio parece estar vacío."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "No se detectó voz en {0}."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Listo · guardado en Historial"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Las grabaciones de más de 60 minutos necesitan Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "No se pudo transcribir este archivo de audio."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Cargando el modelo de voz…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "No se pudo cargar el modelo de voz."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2115,6 +2123,10 @@ msgid "Choose quality"
 msgstr "Elegir calidad"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Deja Eqho abierto hasta que termine."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Elegir archivo"
 
@@ -2183,6 +2195,10 @@ msgstr "Usa Eqho todo lo que quieras."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Sin límite semanal para dictado y notas de voz"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Reuniones, pódcasts y clases de cualquier duración"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

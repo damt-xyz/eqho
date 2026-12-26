@@ -44,6 +44,18 @@ msgstr "Eqho tidak dapat membuka file ini. Coba lewat Pilih file."
 msgid "Audio recording"
 msgstr "Rekaman audio"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Ruang penyimpanan tidak cukup untuk file ini."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "{0} terdeteksi · mentranskripsi ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Mentranskripsi audio ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Unduh dulu model suara di tab Bahasa."
@@ -55,26 +67,6 @@ msgstr "Transkripsi dibatalkan."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Membaca file audio…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "File audio tampaknya kosong."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Memuat model suara…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Model suara tidak dapat dimuat."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "{0} terdeteksi · mentranskripsi ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Mentranskripsi audio ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Transkripsi offline gagal."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "File audio tampaknya kosong."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "Tidak ada ucapan yang ditemukan di {0}."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Selesai · disimpan ke Riwayat"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Rekaman lebih dari 60 menit memerlukan Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "File audio ini tidak dapat ditranskripsi."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Memuat model suara…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Model suara tidak dapat dimuat."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "Pilih kualitas"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Biarkan Eqho terbuka sampai selesai."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Pilih file"
 
@@ -2168,6 +2180,10 @@ msgstr "Gunakan Eqho sebanyak yang Anda mau."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Tanpa batas mingguan untuk dikte dan pesan suara"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Rapat, podcast, dan kuliah dengan durasi berapa pun"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

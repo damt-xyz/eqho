@@ -44,6 +44,18 @@ msgstr "Eqho에서 이 파일을 열 수 없어요. ‘파일 선택’으로 �
 msgid "Audio recording"
 msgstr "오디오 녹음"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "이 파일을 위한 저장 공간이 부족해요."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "{0} 감지됨 · 변환 중({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "오디오 변환 중({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "먼저 ‘언어’ 탭에서 음성 모델을 다운로드하세요."
@@ -55,26 +67,6 @@ msgstr "변환을 취소했어요."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "오디오 파일을 읽는 중…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "오디오 파일이 비어 있는 것 같아요."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "음성 모델을 불러오는 중…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "음성 모델을 불러올 수 없어요."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "{0} 감지됨 · 변환 중({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "오디오 변환 중({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "오프라인 변환에 실패했어요."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "오디오 파일이 비어 있는 것 같아요."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "{0}에서 음성을 찾지 못했어요."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "완료 · 기록에 저장됨"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "60분이 넘는 녹음에는 Eqho Unlimited가 필요해요."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "이 오디오 파일을 변환할 수 없어요."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "음성 모델을 불러오는 중…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "음성 모델을 불러올 수 없어요."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "품질 선택"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "끝날 때까지 Eqho를 열어 두세요."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "파일 선택"
 
@@ -2168,6 +2180,10 @@ msgstr "Eqho를 원하는 만큼 사용하세요."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "받아쓰기와 음성 메시지에 주간 한도 없음"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "회의, 팟캐스트, 강의를 길이 제한 없이"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

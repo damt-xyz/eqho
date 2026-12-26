@@ -44,6 +44,18 @@ msgstr "Eqho nuk mund ta hapë këtë skedar. Provoje me Zgjidh skedarin."
 msgid "Audio recording"
 msgstr "Regjistrim zanor"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Nuk ka hapësirë të lirë të mjaftueshme për këtë skedar."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "U gjet gjuha: {0} · po kthehet në tekst ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Audioja po kthehet në tekst ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Shkarko më parë një model të të folurit te skeda Gjuha."
@@ -55,26 +67,6 @@ msgstr "Kthimi në tekst u anulua."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Po lexohet skedari audio…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Skedari audio duket bosh."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Po ngarkohet modeli i të folurit…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Modeli i të folurit në telefon nuk u ngarkua dot."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "U gjet gjuha: {0} · po kthehet në tekst ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Audioja po kthehet në tekst ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Kthimi në tekst pa internet dështoi."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Skedari audio duket bosh."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "Nuk u gjet e folur te {0}."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Gati · u ruajt te Historiku"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Regjistrimet mbi 60 minuta kërkojnë Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Ky skedar audio nuk u kthye dot në tekst."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Po ngarkohet modeli i të folurit…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Modeli i të folurit në telefon nuk u ngarkua dot."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2115,6 +2123,10 @@ msgid "Choose quality"
 msgstr "Zgjidh cilësinë"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Mbaje Eqho të hapur derisa të mbarojë."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Zgjidh skedarin"
 
@@ -2183,6 +2195,10 @@ msgstr "Përdore Eqho sa të duash."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Pa kufi javor për diktimin dhe mesazhet zanore"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Takime, podkaste dhe leksione të çdo gjatësie"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

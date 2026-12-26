@@ -44,6 +44,18 @@ msgstr "Eqho tento soubor neumí otevřít. Zkuste to přes Vybrat soubor."
 msgid "Audio recording"
 msgstr "Zvuková nahrávka"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Pro tento soubor není dost volného místa."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Zjištěný jazyk: {0} · přepisuje se ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Přepisuje se zvuk ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Nejdřív si na kartě Jazyk stáhněte řečový model."
@@ -55,26 +67,6 @@ msgstr "Přepis byl zrušen."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Načítá se zvukový soubor…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Zvukový soubor je nejspíš prázdný."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Načítá se řečový model…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Řečový model se nepodařilo načíst."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Zjištěný jazyk: {0} · přepisuje se ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Přepisuje se zvuk ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Offline přepis selhal."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Zvukový soubor je nejspíš prázdný."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "V souboru {0} nebyla nalezena žádná řeč."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Hotovo · uloženo v Historii"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Nahrávky delší než 60 minut vyžadují Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Tento zvukový soubor se nepodařilo přepsat."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Načítá se řečový model…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Řečový model se nepodařilo načíst."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2129,6 +2137,10 @@ msgid "Choose quality"
 msgstr "Vybrat kvalitu"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Nechte Eqho otevřené, dokud neskončí."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Vybrat soubor"
 
@@ -2198,6 +2210,10 @@ msgstr "Používejte Eqho, kolik chcete."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Žádný týdenní limit pro diktování a hlasové zprávy"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Schůzky, podcasty a přednášky libovolné délky"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

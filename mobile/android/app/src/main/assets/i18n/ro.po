@@ -44,6 +44,18 @@ msgstr "Eqho nu poate deschide acest fișier. Încearcă prin Alege fișierul."
 msgid "Audio recording"
 msgstr "Înregistrare audio"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Nu este suficient spațiu liber pentru acest fișier."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Limbă detectată: {0} · se transcrie ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Se transcrie sunetul ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Descarcă mai întâi un model vocal din fila Limbă."
@@ -55,26 +67,6 @@ msgstr "Transcrierea a fost anulată."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Se citește fișierul audio…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Fișierul audio pare gol."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Se încarcă modelul vocal…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Modelul vocal nu a putut fi încărcat."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Limbă detectată: {0} · se transcrie ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Se transcrie sunetul ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Transcrierea offline nu a reușit."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Fișierul audio pare gol."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "Nu s-a găsit voce în {0}."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Gata · salvat în Istoric"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Înregistrările de peste 60 de minute necesită Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Acest fișier audio nu a putut fi transcris."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Se încarcă modelul vocal…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Modelul vocal nu a putut fi încărcat."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2129,6 +2137,10 @@ msgid "Choose quality"
 msgstr "Alege calitatea"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Lasă Eqho deschis până termină."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Alege fișierul"
 
@@ -2198,6 +2210,10 @@ msgstr "Folosește Eqho cât vrei."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Fără limită săptămânală la dictare și mesaje vocale"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Ședințe, podcasturi și cursuri de orice durată"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

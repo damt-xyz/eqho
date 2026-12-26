@@ -44,6 +44,18 @@ msgstr "Eqho เปิดไฟล์นี้ไม่ได้ ลองใช
 msgid "Audio recording"
 msgstr "เสียงบันทึก"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "พื้นที่ว่างไม่พอสำหรับไฟล์นี้"
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "ตรวจพบภาษา{0} · กำลังถอดเสียง ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "กำลังถอดเสียง ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "ดาวน์โหลดโมเดลเสียงพูดในแท็บภาษาก่อน"
@@ -55,26 +67,6 @@ msgstr "ยกเลิกการถอดเสียงแล้ว"
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "กำลังอ่านไฟล์เสียง…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "ไฟล์เสียงดูเหมือนจะว่างเปล่า"
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "กำลังโหลดโมเดลเสียงพูด…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "โหลดโมเดลเสียงพูดในโทรศัพท์ไม่ได้"
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "ตรวจพบภาษา{0} · กำลังถอดเสียง ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "กำลังถอดเสียง ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "ถอดเสียงแบบออฟไลน์ไม่สำเร็จ"
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "ไฟล์เสียงดูเหมือนจะว่างเปล่า"
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "ไม่พบเสียงพูดใน {0}"
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "เสร็จแล้ว · บันทึกไว้ในประวัติ"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "การบันทึกที่ยาวกว่า 60 นาทีต้องใช้ Eqho Unlimited"
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "ถอดเสียงไฟล์นี้ไม่ได้"
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "กำลังโหลดโมเดลเสียงพูด…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "โหลดโมเดลเสียงพูดในโทรศัพท์ไม่ได้"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "เลือกคุณภาพ"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "เปิด Eqho ไว้จนกว่าจะเสร็จ"
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "เลือกไฟล์"
 
@@ -2168,6 +2180,10 @@ msgstr "ใช้ Eqho ได้มากเท่าที่ต้องกา
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "ไม่จำกัดรายสัปดาห์ทั้งการพิมพ์ด้วยเสียงและข้อความเสียง"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "การประชุม พอดแคสต์ และการบรรยาย ยาวเท่าไรก็ได้"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

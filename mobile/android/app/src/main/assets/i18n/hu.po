@@ -44,6 +44,18 @@ msgstr "Az Eqho nem tudja megnyitni ezt a fájlt. Próbáld a Fájl kiválasztá
 msgid "Audio recording"
 msgstr "Hangfelvétel"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Nincs elég szabad tárhely ehhez a fájlhoz."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Felismert nyelv: {0} · leirat készül ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Hangfájl leirata készül ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Előbb tölts le egy beszédmodellt a Nyelv lapon."
@@ -55,26 +67,6 @@ msgstr "A leirat készítése megszakítva."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Hangfájl beolvasása…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Úgy tűnik, a hangfájl üres."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Beszédmodell betöltése…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Nem sikerült betölteni a beszédmodellt a telefonról."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Felismert nyelv: {0} · leirat készül ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Hangfájl leirata készül ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Az offline leirat nem sikerült."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Úgy tűnik, a hangfájl üres."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "Nincs beszéd ebben: {0}."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Kész · mentve az Előzményekbe"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "A 60 percnél hosszabb felvételekhez Eqho Unlimited szükséges."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Nem sikerült leiratot készíteni ebből a hangfájlból."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Beszédmodell betöltése…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Nem sikerült betölteni a beszédmodellt a telefonról."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2101,6 +2109,10 @@ msgid "Choose quality"
 msgstr "Minőség kiválasztása"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Hagyd nyitva az Eqhót, amíg elkészül."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Fájl kiválasztása"
 
@@ -2168,6 +2180,10 @@ msgstr "Használd az Eqhót, amennyit csak szeretnéd."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Nincs heti korlát a diktálásra és a hangüzenetekre"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Bármilyen hosszú megbeszélések, podcastok és előadások"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

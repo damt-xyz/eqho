@@ -9,35 +9,43 @@ import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.buffer
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOn
+import java.io.DataInputStream
 import java.io.File
 import java.io.FileNotFoundException
 import java.io.FileOutputStream
+import java.io.RandomAccessFile
 import java.nio.ByteOrder
 import kotlin.math.roundToInt
 
-data class DecodedAudioFile(
+data class OpenedAudioFile(
     val fileName: String,
     val formatBadge: String,
-    val samples16kMono: ShortArray,
-    val durationSeconds: Double
+    /** The length the file gives itself. Null when it does not say. */
+    val durationSeconds: Double?
 )
 
 /**
- * Decodes local or shared audio files (WAV, MP3, M4A, AAC, OGG, OPUS, FLAC, AMR, 3GP, MP4/WEBM)
- * completely offline using Android's built-in MediaExtractor + MediaCodec into 16 kHz mono PCM16.
+ * Reads local or shared audio files (WAV, MP3, M4A, AAC, OGG, OPUS, FLAC, AMR, 3GP, MP4/WEBM)
+ * completely offline using Android's built-in MediaExtractor + MediaCodec as 16 kHz mono PCM16.
+ *
+ * A recording is read piece by piece, so its length does not matter for the memory.
  *
  * Copies incoming content:// URIs into an app-private seekable temp file first (deleted in finally)
  * so non-seekable FileProvider streams (such as WhatsApp/Telegram voice notes) always decode reliably.
  */
 object AudioFileDecoder {
 
-    private const val MAX_DURATION_SECONDS = 60 * 60 // 60 min ceiling for mobile RAM safety
-    private const val MAX_OUTPUT_SAMPLES = AudioChunkSplitter.TARGET_SAMPLE_RATE * MAX_DURATION_SECONDS
     private val CANNOT_OPEN: String get() = tr("Eqho cannot open this file. Try it with Choose file.")
-    private const val MAX_INPUT_FILE_BYTES = 120L * 1024L * 1024L
-    private const val MAX_FAST_WAV_BYTES = 48L * 1024L * 1024L
+    private const val KEEP_FREE_BYTES = 200L * 1024L * 1024L
+    private const val STORAGE_CHECK_BYTES = 8L * 1024L * 1024L
+    private const val WAV_HEAD_BYTES = 256 * 1024
     private const val CODEC_TIMEOUT_US = 10_000L
 
     fun queryDisplayName(context: Context, uri: Uri): String {
@@ -59,42 +67,54 @@ object AudioFileDecoder {
             ?: tr("Audio recording")
     }
 
-    suspend fun decodeTo16kMono(context: Context, uri: Uri): DecodedAudioFile {
-        val resolver = context.contentResolver
+    /**
+     * The recording in pieces of up to 28 seconds. [onOpened] runs once before the first piece
+     * and may refuse the file by throwing. The next pieces are read while one is written down.
+     */
+    fun pieces(context: Context, uri: Uri, onOpened: (OpenedAudioFile) -> Unit): Flow<ShortArray> = flow {
         val fileName = queryDisplayName(context, uri)
-        val mimeHint = runCatching { resolver.getType(uri) }.getOrNull()
-
+        val mimeHint = runCatching { context.contentResolver.getType(uri) }.getOrNull()
         val tempFile = File(context.cacheDir, "eqho_audio_${System.nanoTime()}.tmp")
         try {
             copyUriToTempFile(context, uri, tempFile)
             val formatBadge = detectFormatBadge(tempFile, fileName, mimeHint)
+            val cutter = AudioChunkSplitter.Cutter()
+            val opened = { seconds: Double? -> onOpened(OpenedAudioFile(fileName, formatBadge, seconds)) }
+            val take: suspend (ShortArray) -> Unit = { samples -> cutter.add(samples).forEach { emit(it) } }
 
-            // Fast lossless WAV path (handles PCM16/PCM24/Float32 regardless of file extension)
-            if (formatBadge == "WAV" && tempFile.length() <= MAX_FAST_WAV_BYTES) {
-                val wavBytes = tempFile.readBytes()
-                val fastDecoded = AudioPcmResampler.tryDecodeWavTo16kMono(wavBytes)
-                if (fastDecoded != null && fastDecoded.isNotEmpty()) {
-                    val trimmed = if (fastDecoded.size > MAX_OUTPUT_SAMPLES) {
-                        fastDecoded.copyOf(MAX_OUTPUT_SAMPLES)
-                    } else {
-                        fastDecoded
-                    }
-                    return DecodedAudioFile(
-                        fileName = fileName,
-                        formatBadge = "WAV",
-                        samples16kMono = trimmed,
-                        durationSeconds = trimmed.size.toDouble() / AudioChunkSplitter.TARGET_SAMPLE_RATE
-                    )
-                }
+            // Lossless WAV path (handles PCM16/PCM24/Float32 regardless of file extension)
+            val wav = if (formatBadge == "WAV") wavLayout(tempFile) else null
+            if (wav != null) {
+                opened(wav.durationSeconds)
+                readWav(tempFile, wav, take)
+            } else {
+                readWithMediaCodec(tempFile, fileName, opened, take)
             }
-
-            return decodeWithMediaCodec(
-                file = tempFile,
-                fileName = fileName,
-                formatBadge = formatBadge
-            )
+            cutter.finish()?.let { emit(it) }
         } finally {
             runCatching { tempFile.delete() }
+        }
+    }.buffer(2).flowOn(Dispatchers.IO)
+
+    private fun wavLayout(file: File): WavLayout? = file.inputStream().use { input ->
+        val head = ByteArray(minOf(WAV_HEAD_BYTES.toLong(), file.length()).toInt())
+        DataInputStream(input).readFully(head)
+        WavLayout.parse(head, file.length())
+    }
+
+    private suspend fun readWav(file: File, wav: WavLayout, take: suspend (ShortArray) -> Unit) {
+        RandomAccessFile(file, "r").use { input ->
+            input.seek(wav.dataOffset)
+            // One second at a time, which is a whole number of samples at 16 kHz.
+            val block = ByteArray(wav.frameBytes * wav.sampleRate)
+            var left = wav.dataBytes
+            while (left >= wav.frameBytes) {
+                currentCoroutineContext().ensureActive()
+                val bytes = minOf(left, block.size.toLong()).toInt() / wav.frameBytes * wav.frameBytes
+                input.readFully(block, 0, bytes)
+                take(AudioPcmResampler.toMono16k(wav.samples(block, bytes), wav.sampleRate, wav.channels))
+                left -= bytes
+            }
         }
     }
 
@@ -121,10 +141,12 @@ object AudioFileDecoder {
                     currentCoroutineContext().ensureActive()
                     val read = input.read(buf)
                     if (read <= 0) break
-                    total += read
-                    if (total > MAX_INPUT_FILE_BYTES) {
-                        throw IllegalArgumentException("Audio file exceeds the 120 MB limit.")
+                    if (total / STORAGE_CHECK_BYTES != (total + read) / STORAGE_CHECK_BYTES &&
+                        dest.usableSpace < KEEP_FREE_BYTES
+                    ) {
+                        throw IllegalArgumentException(tr("There is not enough free storage for this file."))
                     }
+                    total += read
                     output.write(buf, 0, read)
                 }
                 if (total == 0L) {
@@ -166,11 +188,12 @@ object AudioFileDecoder {
         return AudioFormatHelper.inferFormatBadge(fileName, mimeHint)
     }
 
-    private suspend fun decodeWithMediaCodec(
+    private suspend fun readWithMediaCodec(
         file: File,
         fileName: String,
-        formatBadge: String
-    ): DecodedAudioFile {
+        opened: (Double?) -> Unit,
+        take: suspend (ShortArray) -> Unit
+    ) {
         val extractor = MediaExtractor()
         var codec: MediaCodec? = null
         try {
@@ -201,14 +224,17 @@ object AudioFileDecoder {
                 AudioFormat.ENCODING_PCM_16BIT
             }
 
+            opened(
+                runCatching { trackFormat.getLong(MediaFormat.KEY_DURATION) }.getOrNull()
+                    ?.takeIf { it > 0 }?.let { it / 1_000_000.0 }
+            )
+
             extractor.selectTrack(audioTrackIndex)
             codec = MediaCodec.createDecoderByType(mime).apply {
                 configure(trackFormat, null, null, 0)
                 start()
             }
 
-            val resampledChunks = ArrayList<ShortArray>()
-            var totalOutSamples = 0
             val bufferInfo = MediaCodec.BufferInfo()
             var inputEos = false
             var outputEos = false
@@ -216,27 +242,18 @@ object AudioFileDecoder {
             while (!outputEos) {
                 currentCoroutineContext().ensureActive()
 
-                if (!inputEos) {
-                    val inIndex = codec.dequeueInputBuffer(CODEC_TIMEOUT_US)
-                    if (inIndex >= 0) {
-                        val inputBuffer = codec.getInputBuffer(inIndex)
-                        if (inputBuffer != null) {
-                            val sampleSize = extractor.readSampleData(inputBuffer, 0)
-                            if (sampleSize < 0) {
-                                codec.queueInputBuffer(
-                                    inIndex,
-                                    0,
-                                    0,
-                                    0L,
-                                    MediaCodec.BUFFER_FLAG_END_OF_STREAM
-                                )
-                                inputEos = true
-                            } else {
-                                val ptsUs = extractor.sampleTime.coerceAtLeast(0L)
-                                codec.queueInputBuffer(inIndex, 0, sampleSize, ptsUs, 0)
-                                extractor.advance()
-                            }
-                        }
+                // Hand over everything the decoder has room for, then wait for what comes out.
+                while (!inputEos) {
+                    val inIndex = codec.dequeueInputBuffer(0L)
+                    if (inIndex < 0) break
+                    val inputBuffer = codec.getInputBuffer(inIndex)
+                    val sampleSize = inputBuffer?.let { extractor.readSampleData(it, 0) } ?: -1
+                    if (sampleSize < 0) {
+                        codec.queueInputBuffer(inIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                        inputEos = true
+                    } else {
+                        codec.queueInputBuffer(inIndex, 0, sampleSize, extractor.sampleTime.coerceAtLeast(0L), 0)
+                        extractor.advance()
                     }
                 }
 
@@ -253,51 +270,22 @@ object AudioFileDecoder {
                     MediaCodec.INFO_TRY_AGAIN_LATER -> Unit
 
                     else -> if (outIndex >= 0) {
+                        var mono16k = ShortArray(0)
                         val outBuf = codec.getOutputBuffer(outIndex)
                         if (outBuf != null && bufferInfo.size > 0) {
                             outBuf.position(bufferInfo.offset)
                             outBuf.limit(bufferInfo.offset + bufferInfo.size)
                             val rawPcm16 = extractPcm16FromBuffer(outBuf, bufferInfo.size, pcmEncoding)
-                            val mono16k = AudioPcmResampler.toMono16k(rawPcm16, sampleRate, channelCount)
-                            if (mono16k.isNotEmpty()) {
-                                val remainingBudget = MAX_OUTPUT_SAMPLES - totalOutSamples
-                                if (remainingBudget <= 0) {
-                                    outputEos = true
-                                } else if (mono16k.size > remainingBudget) {
-                                    resampledChunks += mono16k.copyOf(remainingBudget)
-                                    totalOutSamples += remainingBudget
-                                    outputEos = true
-                                } else {
-                                    resampledChunks += mono16k
-                                    totalOutSamples += mono16k.size
-                                }
-                            }
+                            mono16k = AudioPcmResampler.toMono16k(rawPcm16, sampleRate, channelCount)
                         }
                         codec.releaseOutputBuffer(outIndex, false)
                         if ((bufferInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                             outputEos = true
                         }
+                        if (mono16k.isNotEmpty()) take(mono16k)
                     }
                 }
             }
-
-            if (totalOutSamples == 0) {
-                throw IllegalArgumentException("Could not decode any audio samples from $fileName.")
-            }
-
-            val merged = ShortArray(totalOutSamples)
-            var cursor = 0
-            for (part in resampledChunks) {
-                part.copyInto(merged, destinationOffset = cursor)
-                cursor += part.size
-            }
-
-            return DecodedAudioFile(
-                fileName = fileName,
-                formatBadge = formatBadge,
-                samples16kMono = merged,
-                durationSeconds = merged.size.toDouble() / AudioChunkSplitter.TARGET_SAMPLE_RATE
-            )
         } finally {
             runCatching { codec?.stop() }
             runCatching { codec?.release() }

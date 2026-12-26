@@ -1,7 +1,12 @@
 # Changelog
 
-## Android 0.2.2 (48)
+## Android 0.2.2 (49)
 
+- Long recordings such as meetings, podcasts and lectures work. Eqho reads a file piece by piece, so its length no longer matters for the memory. Before, a recording of an hour could end with an error.
+- The free version reads recordings up to 60 minutes and says so before it starts. Before, everything after 60 minutes was left out without a word. With Eqho Unlimited there is no limit for the length, and the 120 MB limit is gone for everyone.
+- The progress of a long recording is shown as time, "3:20 / 1:10:00", and the first text is there sooner.
+- The screen stays on while a recording is written down. With the floating button or Auto-Insert on, Eqho also goes on when you use another app or turn the screen off. Otherwise it asks you to keep it open.
+- The unlock screen names long recordings too: "Meetings, podcasts, lectures of any length".
 - Fifteen new languages: Macedonian, Serbian, Slovenian, Bosnian, Albanian, Lithuanian, Latvian, Estonian, Hungarian, Turkish, Azerbaijani, Persian, Urdu, Thai and Lao. You can dictate and transcribe voice notes in them, type them with the Eqho keyboard, and Eqho's own menus come in them too. They use one small model each, "Light", about 35 MB. That makes 36 languages.
 - In Persian and Urdu the whole app runs from right to left. Your own texts always run in the direction of their language, whatever language the app has.
 - New keyboard layouts. Thai and Lao have four rows and a second layer behind Shift, in the order of Android's own keyboard. Urdu has a second layer too. Persian has a key for the half-space next to the space bar.

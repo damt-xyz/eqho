@@ -44,6 +44,18 @@ msgstr "Eqho ei saa seda faili avada. Proovi nupuga Vali fail."
 msgid "Audio recording"
 msgstr "Helisalvestis"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Selle faili jaoks pole piisavalt vaba ruumi."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Tuvastatud keel: {0} · tekstiks kirjutamine ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Heli tekstiks kirjutamine ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Laadi kõigepealt vahekaardil Keel alla kõnemudel."
@@ -55,26 +67,6 @@ msgstr "Tekstiks kirjutamine tühistati."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Helifaili lugemine…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Helifail tundub olevat tühi."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Kõnemudeli laadimine…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Telefonis olevat kõnemudelit ei õnnestunud laadida."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Tuvastatud keel: {0} · tekstiks kirjutamine ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Heli tekstiks kirjutamine ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Võrguta tekstiks kirjutamine ebaõnnestus."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Helifail tundub olevat tühi."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "Kõnet ei leitud: {0}."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Valmis · salvestatud ajalukku"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Üle 60-minutiliste salvestiste jaoks on vaja Eqho Unlimitedit."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Seda helifaili ei õnnestunud tekstiks kirjutada."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Kõnemudeli laadimine…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Telefonis olevat kõnemudelit ei õnnestunud laadida."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2115,6 +2123,10 @@ msgid "Choose quality"
 msgstr "Vali kvaliteet"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Hoia Eqho avatuna, kuni kõik on valmis."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Vali fail"
 
@@ -2183,6 +2195,10 @@ msgstr "Kasuta Eqhot nii palju, kui soovid."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Dikteerimisel ja häälsõnumitel pole nädala piirangut"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Igas pikkuses koosolekud, taskuhäälingud ja loengud"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

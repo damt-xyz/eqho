@@ -44,6 +44,18 @@ msgstr "Eqho nevar atvērt šo failu. Pamēģini ar Izvēlēties failu."
 msgid "Audio recording"
 msgstr "Audio ieraksts"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Šim failam nepietiek brīvas vietas."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Noteikta valoda: {0} · transkribē ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Transkribē audio ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Vispirms cilnē Valoda lejupielādē runas modeli."
@@ -55,26 +67,6 @@ msgstr "Transkribēšana atcelta."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Lasa audio failu…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Audio fails izskatās tukšs."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Ielādē runas modeli…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Runas modeli neizdevās ielādēt."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Noteikta valoda: {0} · transkribē ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Transkribē audio ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Bezsaistes transkribēšana neizdevās."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Audio fails izskatās tukšs."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "Failā {0} runa nav atrasta."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Gatavs · saglabāts vēsturē"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Ierakstiem, kas garāki par 60 minūtēm, nepieciešams Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Šo audio failu neizdevās transkribēt."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Ielādē runas modeli…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Runas modeli neizdevās ielādēt."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2129,6 +2137,10 @@ msgid "Choose quality"
 msgstr "Izvēlēties kvalitāti"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Atstāj Eqho atvērtu, līdz viss ir gatavs."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Izvēlēties failu"
 
@@ -2198,6 +2210,10 @@ msgstr "Lieto Eqho, cik gribi."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Bez nedēļas limita diktēšanai un balss ziņām"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Jebkura garuma sapulces, podkāsti un lekcijas"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

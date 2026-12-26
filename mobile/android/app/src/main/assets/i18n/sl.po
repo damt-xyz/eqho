@@ -44,6 +44,18 @@ msgstr "Eqho ne more odpreti te datoteke. Poskusi z možnostjo Izberi datoteko."
 msgid "Audio recording"
 msgstr "Zvočni posnetek"
 
+#: AudioFileDecoder.kt
+msgid "There is not enough free storage for this file."
+msgstr "Za to datoteko ni dovolj prostega prostora."
+
+#: AudioFileTranscriber.kt
+msgid "Detected {0} · transcribing ({1} / {2})…"
+msgstr "Zaznan jezik: {0} · prepisovanje ({1} / {2})…"
+
+#: AudioFileTranscriber.kt
+msgid "Transcribing audio ({0} / {1})…"
+msgstr "Prepisovanje zvoka ({0} / {1})…"
+
 #: AudioFileTranscriber.kt
 msgid "Download a speech model in the Language tab first."
 msgstr "Najprej prenesi govorni model na zavihku Jezik."
@@ -55,26 +67,6 @@ msgstr "Prepisovanje je preklicano."
 #: AudioFileTranscriber.kt
 msgid "Decoding audio file…"
 msgstr "Branje zvočne datoteke…"
-
-#: AudioFileTranscriber.kt
-msgid "Audio file appears to be empty."
-msgstr "Zvočna datoteka je videti prazna."
-
-#: AudioFileTranscriber.kt
-msgid "Loading speech model…"
-msgstr "Nalaganje govornega modela…"
-
-#: AudioFileTranscriber.kt
-msgid "Could not load local speech model."
-msgstr "Govornega modela ni bilo mogoče naložiti."
-
-#: AudioFileTranscriber.kt
-msgid "Detected {0} · transcribing ({1} / {2})…"
-msgstr "Zaznan jezik: {0} · prepisovanje ({1} / {2})…"
-
-#: AudioFileTranscriber.kt
-msgid "Transcribing audio ({0} / {1})…"
-msgstr "Prepisovanje zvoka ({0} / {1})…"
 
 #: AudioFileTranscriber.kt
 msgid "Detecting language & transcribing…"
@@ -89,6 +81,10 @@ msgid "Offline transcription failed."
 msgstr "Prepisovanje brez povezave ni uspelo."
 
 #: AudioFileTranscriber.kt
+msgid "Audio file appears to be empty."
+msgstr "Zvočna datoteka je videti prazna."
+
+#: AudioFileTranscriber.kt
 msgid "No speech detected in {0}."
 msgstr "V datoteki {0} ni zaznanega govora."
 
@@ -97,8 +93,20 @@ msgid "Done · saved to History"
 msgstr "Končano · shranjeno v Zgodovino"
 
 #: AudioFileTranscriber.kt
+msgid "Recordings over 60 minutes need Eqho Unlimited."
+msgstr "Za posnetke, daljše od 60 minut, je potreben Eqho Unlimited."
+
+#: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Te zvočne datoteke ni bilo mogoče prepisati."
+
+#: AudioFileTranscriber.kt
+msgid "Loading speech model…"
+msgstr "Nalaganje govornega modela…"
+
+#: AudioFileTranscriber.kt
+msgid "Could not load local speech model."
+msgstr "Govornega modela ni bilo mogoče naložiti."
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2143,6 +2151,10 @@ msgid "Choose quality"
 msgstr "Izberi kakovost"
 
 #: TranscribeTab.kt
+msgid "Keep Eqho open until it is done."
+msgstr "Pusti Eqho odprt, dokler ne konča."
+
+#: TranscribeTab.kt
 msgid "Choose file"
 msgstr "Izberi datoteko"
 
@@ -2213,6 +2225,10 @@ msgstr "Uporabljaj Eqho, kolikor želiš."
 #: UpgradeUnlockDialog.kt
 msgid "No weekly limit for dictation and voice notes"
 msgstr "Brez tedenske omejitve za narekovanje in glasovna sporočila"
+
+#: UpgradeUnlockDialog.kt
+msgid "Meetings, podcasts, lectures of any length"
+msgstr "Sestanki, podkasti in predavanja poljubne dolžine"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"
