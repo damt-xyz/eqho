@@ -2151,7 +2151,7 @@ msgstr "กำลังเปิด Google Play…"
 
 #: UpgradeUnlockDialog.kt
 msgid "No more weekly limit"
-msgstr "ไม่มีขีดจำกัดรายสัปดาห์อีกต่อไป"
+msgstr "ไม่มีขีดจำกัดราย⁠สัปดาห์อีกต่อไป"
 
 #: UpgradeUnlockDialog.kt
 msgid "Dictate and transcribe voice notes as much as you like."

@@ -429,10 +429,21 @@ private fun DemoSteps(items: List<DemoStepItem>, captions: List<List<String>>, s
     ) {
         BoxWithConstraints(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
             // Long words in other languages: first the icons go, then the text gets a little smaller.
-            val words = with(LocalDensity.current) { items.sumOf { measurer.measure(it.label, labelStyle, softWrap = false).size.width }.toDp() }
-            val aroundWords = 16.dp * items.size + 20.dp * (items.size - 1) + 2.dp
-            val showIcons = words + aroundWords + 18.dp * items.size <= maxWidth
-            val scale = ((maxWidth - aroundWords) / words).coerceIn(0.7f, 1f)
+            val density = LocalDensity.current
+            val aroundWords = 16.dp * items.size + 22.dp * (items.size - 1) + 2.dp
+            // Letters do not shrink exactly with the font size, so every size is measured.
+            val (scale, showIcons) = remember(items, maxWidth, density, labelStyle) {
+                fun fits(scale: Float, icons: Dp): Boolean {
+                    val style = labelStyle.copy(fontSize = 12.sp * scale)
+                    val words = items.sumOf { measurer.measure(it.label, style, softWrap = false).size.width }
+                    return with(density) { words.toDp() } + aroundWords + icons <= maxWidth
+                }
+                if (fits(1f, 18.dp * items.size)) {
+                    1f to true
+                } else {
+                    ((20 downTo 13).map { it / 20f }.firstOrNull { fits(it, 0.dp) } ?: 0.6f) to false
+                }
+            }
             Row(
                 horizontalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally),
                 verticalAlignment = Alignment.CenterVertically
