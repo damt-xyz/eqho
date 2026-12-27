@@ -89,6 +89,8 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 
 Owner rule (2026-12-27) for everything people read: store texts and pictures, texts in the app, website, release notes, messages to testers. People decide in seconds, and Eqho is new to them.
 
+**The one rule above all others: after reading, people have fewer questions than before, never more.** Eqho is an unusual product and hard to picture. The text has one job: to explain it, clearly and in few words. It is not there to sound good. A phrase that sounds nice but makes people ask "what does that mean?" goes out.
+
 ### What to write
 
 1. **Say what the app does, first.** "Turn your voice into text."

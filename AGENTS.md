@@ -27,6 +27,7 @@
 - Do not modify anything outside this repository.
 
 ## Writing (owner rule, 2026-12-27)
+- **After reading, people have fewer questions than before, never more.** The text explains an unusual product in few, clear words. It is not there to sound good.
 - Everything people read (app, stores, pictures, website, release notes) must be so plain that a five-year-old understands it. First say what the app does: "Turn your voice into text."
 - **Before you show or publish a text, test every sentence alone:** Where? What exactly? How? Can it mean something else? Is it always true? Would you say it to a friend? If a question is open, put the answer into the sentence. The test with examples: `docs/ai/BRAND_STYLE_GUIDE.md`, section 6.
 - Name the real things. Not "Your voice is not sent to anyone" (sent where?), but "There is no cloud, and your voice is never uploaded to a server."
