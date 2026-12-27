@@ -31,12 +31,13 @@ use eqho_core::vad::{
     AdaptiveVoiceEnvelope, BlockAssembler, FINE_CHUNK_SAMPLES, NEAR_SILENCE_FACTOR,
     PARTIAL_MAX_INFER_S, PhraseSegmenter, SAMPLE_RATE, Segment, VadEvent, filter_segments,
 };
-use eqho_host::{ModelHostError, ModelInfo};
+use eqho_host::{HostSegment, ModelHostError, ModelInfo};
 use eqho_platform::{
     AudioBlockCallback, AudioStreamHandle, HotkeyEvent, HotkeyMode, HotkeyRegistration,
     HotkeySpec, WindowHandle,
 };
 
+use crate::audio_reader::{AudioFile, LoadedRecording, Recording};
 use crate::traits::{EqhoPlatform, SpeechBackend, UiEventSink};
 use crate::wav_source::TestAudioStream;
 
@@ -59,6 +60,103 @@ const FOCUS_RESTORE_FAILED_TEXT: &str = "Couldn't return focus to your target wi
 const MIC_PRIVACY_BLOCKED_TEXT: &str = "Windows is blocking the microphone. Turn on microphone access for desktop apps — the settings page is opening now.";
 const MIC_UNAVAILABLE_TEXT: &str =
     "No microphone found. Plug one in, or choose another one in Eqho → Dictation → Input device.";
+
+/// The person ended a file before there was any text.
+pub const FILE_STOPPED: &str = "Stopped.";
+/// The same sentence as in Eqho for Android.
+pub const RECORDING_TOO_LONG: &str = "Recordings over 60 minutes need Eqho Unlimited.";
+
+/// Language code and how sure the model is of it.
+type DetectedLanguage = Option<(String, f32)>;
+
+/// How far an audio file is.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileProgress {
+    pub text: String,
+    /// From 0 to 1, for recordings that take longer than a moment.
+    pub fraction: Option<f32>,
+}
+
+impl FileProgress {
+    fn text(text: &str) -> Self {
+        Self { text: text.to_owned(), fraction: None }
+    }
+
+    /// `busy` is the time the speech model took for the first `done_s` seconds.
+    fn at(done_s: f64, total_s: Option<f64>, busy: Duration, detected: Option<&str>, is_auto: bool) -> Self {
+        let is_short = total_s.map_or(done_s < 1.0, |total| total <= 30.0);
+        if is_short {
+            return Self::text(if is_auto {
+                "Detecting language & transcribing…"
+            } else {
+                "Transcribing audio…"
+            });
+        }
+        let mut text = match detected {
+            Some(name) => format!("Detected {name} · "),
+            None if is_auto => "Detecting language · ".to_owned(),
+            None => "Transcribing ".to_owned(),
+        };
+        text.push_str(&clock_label(done_s));
+        // The length of an MP3 is only an estimate, so the end can come later.
+        let Some(total_s) = total_s.filter(|total| done_s < *total) else {
+            return Self { text, fraction: None };
+        };
+        text.push_str(&format!(" / {}", clock_label(total_s)));
+        if total_s >= 600.0 && done_s >= 60.0 {
+            let left_s = busy.as_secs_f64() * (total_s - done_s).max(0.0) / done_s;
+            text.push_str(&format!(" · {}", time_left_label(left_s)));
+        }
+        Self { text, fraction: Some((done_s / total_s).clamp(0.0, 1.0) as f32) }
+    }
+}
+
+/// What became of an audio file.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FileTranscript {
+    pub entry: TranscriptEntry,
+    /// The person ended it early.
+    pub stopped: bool,
+    /// What the person should know when not all of the file became text.
+    pub note: Option<String>,
+}
+
+/// `3:20` or `1:10:00`.
+#[must_use]
+pub fn clock_label(secs: f64) -> String {
+    let secs = secs.max(0.0) as u64;
+    let (h, m, s) = (secs / 3600, secs / 60 % 60, secs % 60);
+    if h > 0 { format!("{h}:{m:02}:{s:02}") } else { format!("{m}:{s:02}") }
+}
+
+fn time_left_label(secs: f64) -> String {
+    let mins = (secs / 60.0).ceil() as u64;
+    match mins {
+        0 | 1 => "less than a minute left".to_owned(),
+        2..=90 => format!("about {mins} min left"),
+        _ => format!("about {} h {:02} min left", mins / 60, mins % 60),
+    }
+}
+
+/// Someone who quits Eqho in the middle of a long file keeps the text so far. The speech model
+/// needs a moment to end its chunk.
+const FILE_SAVE_WAIT: Duration = Duration::from_secs(30);
+
+/// Marks a file as running for as long as it lives.
+struct FileRun<'a>(&'a AtomicBool);
+
+impl<'a> FileRun<'a> {
+    fn start(inner: &'a CoordinatorInner) -> Self {
+        inner.file_running.store(true, Ordering::Release);
+        Self(&inner.file_running)
+    }
+}
+
+impl Drop for FileRun<'_> {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::Release);
+    }
+}
 
 #[derive(Debug)]
 enum InjectError {
@@ -199,6 +297,10 @@ struct CoordinatorInner {
     dictation_suspended: AtomicBool,
     /// Program that decodes audio files in a helper process.
     audio_reader: OnceLock<PathBuf>,
+    /// Asks the file that is being transcribed to end early.
+    stop_file: AtomicBool,
+    /// A file is being transcribed. Held by [`FileRun`].
+    file_running: AtomicBool,
 }
 
 /// Pure-Rust dictation coordinator orchestrating audio capture, VAD,
@@ -253,6 +355,8 @@ impl DictationCoordinator {
                 last_hotkey_toggle: Mutex::new(None),
                 dictation_suspended: AtomicBool::new(false),
                 audio_reader: OnceLock::new(),
+                stop_file: AtomicBool::new(false),
+                file_running: AtomicBool::new(false),
             }),
         }
     }
@@ -277,59 +381,49 @@ impl DictationCoordinator {
         &self,
         path: &Path,
         existing_recording_rel: Option<&str>,
-        on_progress: impl FnMut(&str),
+        on_progress: impl FnMut(&FileProgress),
     ) -> Result<TranscriptEntry, String> {
         self.transcribe_audio_file_with_options(
             path,
             existing_recording_rel,
             None,
             None,
-            on_progress,
-        )
-    }
-
-    /// Same as [`Self::transcribe_audio_file`], with an optional `language_override` such as
-    /// `Some("auto")` (Whisper acoustic auto-detection across chunks) or `Some("es")`.
-    pub fn transcribe_audio_file_with_language(
-        &self,
-        path: &Path,
-        existing_recording_rel: Option<&str>,
-        language_override: Option<&str>,
-        on_progress: impl FnMut(&str),
-    ) -> Result<TranscriptEntry, String> {
-        self.transcribe_audio_file_with_options(
-            path,
-            existing_recording_rel,
-            language_override,
             None,
             on_progress,
         )
+        .map(|done| done.entry)
     }
 
-    /// Same as [`Self::transcribe_audio_file`], with optional `language_override` and
-    /// `model_override` so the Audio tab can use the exact Light / High quality model chosen
-    /// for a file's language without overwriting live dictation settings.
+    /// Same as [`Self::transcribe_audio_file`], with optional `language_override` (`"auto"` lets
+    /// Whisper detect it) and `model_override` so the Audio tab can use the exact Light / High
+    /// quality model chosen for a file's language without overwriting live dictation settings.
+    /// A file longer than `max_seconds` is not started.
     pub fn transcribe_audio_file_with_options(
         &self,
         path: &Path,
         existing_recording_rel: Option<&str>,
         language_override: Option<&str>,
         model_override: Option<&str>,
-        mut on_progress: impl FnMut(&str),
-    ) -> Result<TranscriptEntry, String> {
+        max_seconds: Option<f64>,
+        mut on_progress: impl FnMut(&FileProgress),
+    ) -> Result<FileTranscript, String> {
         if self.is_running() || self.is_finishing() {
             return Err("Stop active dictation before transcribing an audio file.".to_owned());
         }
-        on_progress("Reading audio file…");
+        self.inner.stop_file.store(false, Ordering::Release);
+        let _run = FileRun::start(&self.inner);
+        on_progress(&FileProgress::text("Reading audio file…"));
         let helper = self.inner.audio_reader.get().map(PathBuf::as_path);
-        let samples = crate::audio_reader::read_audio_file(helper, path)?;
+        let mut recording = AudioFile::open(helper, path)?;
         let source_name = path.file_name().and_then(|n| n.to_str());
-        self.transcribe_samples(
-            &samples,
+        self.transcribe_recording(
+            &mut recording,
             source_name,
             existing_recording_rel,
             language_override,
             model_override,
+            max_seconds,
+            &|| self.inner.stop_file.load(Ordering::Acquire),
             on_progress,
         )
     }
@@ -340,18 +434,45 @@ impl DictationCoordinator {
         &self,
         samples: &[f32],
         source_name: Option<&str>,
-        existing_recording_rel: Option<&str>,
         language_override: Option<&str>,
         model_override: Option<&str>,
-        mut on_progress: impl FnMut(&str),
     ) -> Result<TranscriptEntry, String> {
         if self.is_running() || self.is_finishing() {
             return Err("Stop active dictation before transcribing an audio file.".to_owned());
         }
-        if samples.is_empty() {
-            return Err("Audio file is empty.".to_owned());
-        }
-        let duration_s = samples.len() as f64 / SAMPLE_RATE as f64;
+        self.transcribe_recording(
+            &mut LoadedRecording::new(samples),
+            source_name,
+            None,
+            language_override,
+            model_override,
+            None,
+            &|| false,
+            |_| {},
+        )
+        .map(|done| done.entry)
+    }
+
+    /// End the file that is being transcribed after the chunk it is at. The text up to there is
+    /// kept.
+    pub fn stop_file(&self) {
+        self.inner.stop_file.store(true, Ordering::Release);
+    }
+
+    /// Takes a recording chunk by chunk, so its length does not matter. When something goes wrong
+    /// on the way, everything up to there is kept.
+    #[allow(clippy::too_many_arguments)]
+    fn transcribe_recording(
+        &self,
+        recording: &mut dyn Recording,
+        source_name: Option<&str>,
+        existing_recording_rel: Option<&str>,
+        language_override: Option<&str>,
+        model_override: Option<&str>,
+        max_seconds: Option<f64>,
+        is_stopped: &dyn Fn() -> bool,
+        mut on_progress: impl FnMut(&FileProgress),
+    ) -> Result<FileTranscript, String> {
         let mut settings = lock_unpoisoned(&self.inner.settings).clone();
         if let Some(mk) = model_override.map(str::trim).filter(|s| !s.is_empty()) {
             settings.model_size = mk.to_owned();
@@ -362,13 +483,18 @@ impl DictationCoordinator {
             return Err(language_not_ready_text(wanted_lang));
         }
 
-        on_progress("Loading speech model…");
-        self.inner.ensure_model_loaded(&settings)?;
-
-        let chunks = crate::wav_source::split_audio_into_chunks(samples);
-        if chunks.is_empty() {
-            return Err("Audio file is empty.".to_owned());
+        // The first chunk also tells whether the file can be read, and how long it is.
+        let Some(first) = recording.next_chunk(is_stopped)? else {
+            return Err(if is_stopped() { FILE_STOPPED } else { "Audio file is empty." }.to_owned());
+        };
+        if let (Some(max), Some(seconds)) = (max_seconds, recording.seconds())
+            && seconds > max
+        {
+            return Err(RECORDING_TOO_LONG.to_owned());
         }
+
+        on_progress(&FileProgress::text("Loading speech model…"));
+        self.inner.ensure_model_loaded(&settings)?;
 
         let english_only = is_english_only_model(&settings.model_size);
         let requested_lang = language_override
@@ -394,39 +520,39 @@ impl DictationCoordinator {
             if is_fast_arch { 1 } else { 2 }
         };
 
-        let total = chunks.len();
         let mut parts = Vec::new();
-        for (idx, chunk) in chunks.iter().enumerate() {
-            let chunk_lang = locked_lang.as_deref().unwrap_or("auto").to_owned();
-            if total > 1 {
-                if auto_mode && let Some(ref detected) = locked_lang {
-                    let name = supported_language_name(detected).unwrap_or(detected.as_str());
-                    on_progress(&format!(
-                        "Detected {name} · transcribing ({} / {total})…",
-                        idx + 1
-                    ));
-                } else {
-                    on_progress(&format!("Transcribing audio ({} / {total})…", idx + 1));
-                }
-            } else if auto_mode {
-                on_progress("Detecting language & transcribing…");
-            } else {
-                on_progress("Transcribing audio…");
+        let mut done_samples = 0_usize;
+        let mut busy = Duration::ZERO;
+        let mut next = Some(first);
+        let mut problem = None;
+        while let Some(chunk) = next {
+            let done_s = done_samples as f64 / SAMPLE_RATE as f64;
+            // Some files do not say how long they are.
+            if max_seconds.is_some_and(|max| done_s >= max) {
+                problem = Some(RECORDING_TOO_LONG.to_owned());
+                break;
             }
-            let (segs, acoustic_lang) = {
-                let mut backend = lock_unpoisoned(&self.inner.speech);
-                let segs = backend
-                    // `"auto"` reports its own detection; a locked language needs none.
-                    .transcribe(
-                        chunk,
-                        &chunk_lang,
-                        beam_size,
-                        &settings.initial_prompt,
-                        false,
-                    )
-                    .map_err(|e| format_transcribe_error(&e))?;
-                let det = backend.last_detected_language();
-                (segs, det)
+            if self.wait_for_dictation(is_stopped, || {
+                on_progress(&FileProgress::text("Waiting while you dictate…"));
+            }) {
+                break;
+            }
+            let detected = locked_lang
+                .as_deref()
+                .filter(|_| auto_mode)
+                .map(|code| supported_language_name(code).unwrap_or(code));
+            on_progress(&FileProgress::at(done_s, recording.seconds(), busy, detected, auto_mode));
+
+            let chunk_lang = locked_lang.as_deref().unwrap_or("auto").to_owned();
+            let started = Instant::now();
+            let written = self.transcribe_chunk(&chunk, &chunk_lang, beam_size, &settings);
+            busy += started.elapsed();
+            let (segs, acoustic_lang) = match written {
+                Ok(written) => written,
+                Err(message) => {
+                    problem = Some(message);
+                    break;
+                }
             };
             if auto_mode
                 && locked_lang.is_none()
@@ -442,7 +568,18 @@ impl DictationCoordinator {
             if let Some(text) = filter_segments(&vad_segs, chunk_dur, None, 0.0) {
                 parts.push(text);
             }
+            done_samples += chunk.len();
+            next = if is_stopped() {
+                None
+            } else {
+                recording.next_chunk(is_stopped).unwrap_or_else(|message| {
+                    problem = Some(message);
+                    None
+                })
+            };
         }
+        let duration_s = done_samples as f64 / SAMPLE_RATE as f64;
+        let stopped = is_stopped() && recording.seconds().is_none_or(|all| duration_s < all - 1.0);
 
         let provisional_lang = locked_lang.clone().unwrap_or_else(|| {
             if auto_mode {
@@ -456,7 +593,9 @@ impl DictationCoordinator {
 
         let raw_text = format_phrase_parts(&parts, &effective_settings);
         if raw_text.is_empty() {
-            return Err("No speech detected in audio file.".to_owned());
+            return Err(problem.unwrap_or_else(|| {
+                if stopped { FILE_STOPPED } else { "No speech detected in audio file." }.to_owned()
+            }));
         }
         let effective_lang = if auto_mode && locked_lang.is_none() {
             if let Some(m) =
@@ -493,7 +632,54 @@ impl DictationCoordinator {
             .map_err(|e| format!("Failed to save transcript to History: {e}"))?
             .ok_or_else(|| "No speech detected in audio file.".to_owned())?;
         self.inner.ui.on_history_changed();
-        Ok(entry)
+        let up_to = clock_label(duration_s);
+        let note = match problem {
+            Some(message) => {
+                Some(format!("{message} The text of the first {up_to} is in History."))
+            }
+            None if recording.is_cut_off() => Some(format!(
+                "The file is damaged after {up_to}. The text up to there is in History."
+            )),
+            None => None,
+        };
+        Ok(FileTranscript { entry, stopped, note })
+    }
+
+    /// Dictation goes first: a file waits until it is over. `true` when the file was stopped
+    /// meanwhile.
+    fn wait_for_dictation(&self, is_stopped: &dyn Fn() -> bool, on_wait: impl FnOnce()) -> bool {
+        let is_dictating = || self.is_running() || self.is_finishing();
+        if is_dictating() {
+            on_wait();
+            while is_dictating() && !is_stopped() {
+                thread::sleep(Duration::from_millis(100));
+            }
+        }
+        is_stopped()
+    }
+
+    /// Dictation can load another model between two chunks, so make sure it is the file's own.
+    fn transcribe_chunk(
+        &self,
+        chunk: &[f32],
+        lang: &str,
+        beam_size: u32,
+        settings: &Settings,
+    ) -> Result<(Vec<HostSegment>, DetectedLanguage), String> {
+        let use_gpu = has_discrete_gpu(self.inner.platform.as_ref(), &settings.engine_backend);
+        for _ in 0..5 {
+            self.inner.ensure_model_loaded(settings)?;
+            let mut backend = lock_unpoisoned(&self.inner.speech);
+            if !backend.is_ready(&settings.model_size, use_gpu) {
+                continue;
+            }
+            let segs = backend
+                // `"auto"` reports its own detection; a locked language needs none.
+                .transcribe(chunk, lang, beam_size, &settings.initial_prompt, false)
+                .map_err(|e| format_transcribe_error(&e))?;
+            return Ok((segs, backend.last_detected_language()));
+        }
+        Err("The speech model is busy. Try again in a moment.".to_owned())
     }
 
     /// Where finished texts are kept.
@@ -2130,6 +2316,7 @@ impl CoordinatorInner {
 
     fn shutdown(&self) {
         self.unregister_hotkey();
+        self.stop_file.store(true, Ordering::Release);
 
         {
             let _guard = lock_unpoisoned(&self.session_lock);
@@ -2147,6 +2334,10 @@ impl CoordinatorInner {
         let _ = self.platform.set_mute(false);
         self.restore_volume();
 
+        let asked = Instant::now();
+        while self.file_running.load(Ordering::Acquire) && asked.elapsed() < FILE_SAVE_WAIT {
+            thread::sleep(Duration::from_millis(20));
+        }
         lock_unpoisoned(&self.speech).shutdown();
         let settings = lock_unpoisoned(&self.settings).clone();
         let _ = settings.save_to_path(&self.settings_path);
@@ -3428,10 +3619,10 @@ mod tests {
         assert!(!coord.is_running());
         let want = "Croatian is not ready yet. Download it in Eqho -> Language.";
         assert_eq!(*ui.notifications.lock().unwrap(), [want]);
-        let file = coord.transcribe_samples(&[0.1; 16_000], None, None, Some("hr"), None, |_| {});
+        let file = coord.transcribe_samples(&[0.1; 16_000], None, Some("hr"), None);
         assert_eq!(file.unwrap_err(), want);
         // The pack's own languages work, whatever the dictation language is.
-        let file = coord.transcribe_samples(&[0.1; 16_000], None, None, Some("cs"), None, |_| {});
+        let file = coord.transcribe_samples(&[0.1; 16_000], None, Some("cs"), None);
         assert_ne!(file.unwrap_err(), want);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -3453,7 +3644,7 @@ mod tests {
         assert!(!coord.is_running());
         let want = "English is not ready yet. Download it in Eqho -> Language.";
         assert_eq!(*ui.notifications.lock().unwrap(), [want]);
-        let file = coord.transcribe_samples(&[0.1; 16_000], None, None, None, None, |_| {});
+        let file = coord.transcribe_samples(&[0.1; 16_000], None, None, None);
         assert_eq!(file.unwrap_err(), want);
         let _ = fs::remove_dir_all(&dir);
     }
@@ -4454,7 +4645,7 @@ mod tests {
         // Feed the saved recording back into `transcribe_audio_file`.
         let mut stages = Vec::new();
         let entry2 = coord
-            .transcribe_audio_file(&wav_path, Some(&rel), |msg| stages.push(msg.to_owned()))
+            .transcribe_audio_file(&wav_path, Some(&rel), |p| stages.push(p.text.clone()))
             .unwrap();
         assert_eq!(entry2.text, "Retranscribed from saved recording");
         assert_eq!(entry2.audio_path.as_deref(), Some(rel.as_str()));
@@ -4469,6 +4660,141 @@ mod tests {
 
         coord.shutdown();
         let _ = fs::remove_dir_all(&dir);
+    }
+
+    /// Hands out as many 25-second chunks as asked for.
+    struct FakeRecording {
+        chunks: usize,
+        seconds: Option<f64>,
+        fails_at_end: bool,
+    }
+
+    impl Recording for FakeRecording {
+        fn next_chunk(&mut self, _is_stopped: &dyn Fn() -> bool) -> Result<Option<Vec<f32>>, String> {
+            if self.chunks == 0 {
+                return if self.fails_at_end { Err("It broke.".to_owned()) } else { Ok(None) };
+            }
+            self.chunks -= 1;
+            Ok(Some(vec![0.1; SAMPLE_RATE * 25]))
+        }
+
+        fn seconds(&self) -> Option<f64> {
+            self.seconds
+        }
+    }
+
+    fn file_coordinator(dir: &Path, answers: usize) -> DictationCoordinator {
+        let answers = (0..answers).map(|i| Ok(vec![seg(&format!("part {i}."))])).collect();
+        DictationCoordinator::new(
+            Settings { language: "en".to_owned(), history_enabled: true, ..Settings::default() },
+            dir.join("settings.json"),
+            TranscriptHistory::with_default_cap(dir.join("history.jsonl")),
+            Arc::new(FakePlatform::new(WindowHandle(1))),
+            Box::new(FakeSpeech::with_responses(answers)),
+            Arc::new(RecordingUi::new()),
+        )
+    }
+
+    fn run_file(
+        coord: &DictationCoordinator,
+        mut recording: FakeRecording,
+        max_seconds: Option<f64>,
+        is_stopped: &dyn Fn() -> bool,
+    ) -> (Result<FileTranscript, String>, Vec<FileProgress>) {
+        let mut seen = Vec::new();
+        let name = Some("talk.m4a");
+        let done = coord.transcribe_recording(
+            &mut recording, name, None, None, None, max_seconds, is_stopped, |p| seen.push(p.clone()),
+        );
+        (done, seen)
+    }
+
+    #[test]
+    fn a_long_file_says_how_far_it_is() {
+        let dir = temp_dir("long_file");
+        let coord = file_coordinator(&dir, 200);
+        // One hour and ten minutes.
+        let long = FakeRecording { chunks: 168, seconds: Some(4_200.0), fails_at_end: false };
+        let (done, seen) = run_file(&coord, long, None, &|| false);
+        let done = done.unwrap();
+        assert_eq!((done.stopped, done.note), (false, None));
+        assert_eq!(done.entry.duration, 4_200.0);
+        assert!(done.entry.text.ends_with("art 167."), "{}", done.entry.text);
+        let texts: Vec<&str> = seen.iter().map(|p| p.text.as_str()).collect();
+        assert!(texts.contains(&"Transcribing 0:00 / 1:10:00"), "{texts:?}");
+        assert!(texts.contains(&"Transcribing 1:00:00 / 1:10:00 · less than a minute left"), "{texts:?}");
+        let at = seen.iter().find(|p| p.text.starts_with("Transcribing 35:00 /")).unwrap();
+        assert_eq!(at.fraction, Some(0.5));
+        coord.shutdown();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn what_was_written_is_kept_when_a_file_ends_early() {
+        let dir = temp_dir("file_ends_early");
+        let coord = file_coordinator(&dir, 50);
+
+        // Stopped by the person after three chunks.
+        let asked = std::cell::Cell::new(0);
+        let is_stopped = || {
+            asked.set(asked.get() + 1);
+            coord.history().read_all().is_empty() && asked.get() > 5
+        };
+        let ten = |fails_at_end| FakeRecording { chunks: 10, seconds: Some(250.0), fails_at_end };
+        let (done, _) = run_file(&coord, ten(false), None, &is_stopped);
+        let done = done.unwrap();
+        assert!(done.stopped && done.note.is_none());
+        assert!((25.0..250.0).contains(&done.entry.duration), "{}", done.entry.duration);
+        assert!(done.entry.text.starts_with("Part 0"), "{}", done.entry.text);
+
+        // Stopped before there was any text.
+        let (done, _) = run_file(&coord, ten(false), None, &|| true);
+        assert_eq!(done, Err(FILE_STOPPED.to_owned()));
+
+        // The file breaks at the end.
+        let (done, _) = run_file(&coord, ten(true), None, &|| false);
+        let done = done.unwrap();
+        assert!(!done.stopped);
+        assert_eq!(done.note.as_deref(), Some("It broke. The text of the first 4:10 is in History."));
+
+        assert_eq!(coord.history().read_all().len(), 2);
+        coord.shutdown();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn a_limit_on_the_length_is_checked_before_and_on_the_way() {
+        let dir = temp_dir("file_limit");
+        let coord = file_coordinator(&dir, 400);
+        let hour = Some(3_600.0);
+        let file = |chunks, seconds| FakeRecording { chunks, seconds, fails_at_end: false };
+
+        let (done, seen) = run_file(&coord, file(200, Some(5_000.0)), hour, &|| false);
+        assert_eq!(done, Err(RECORDING_TOO_LONG.to_owned()));
+        assert!(seen.is_empty(), "{seen:?}");
+        let (done, _) = run_file(&coord, file(144, hour), hour, &|| false);
+        assert_eq!(done.unwrap().note, None);
+        // This one does not say how long it is.
+        let (done, _) = run_file(&coord, file(200, None), hour, &|| false);
+        let done = done.unwrap();
+        assert_eq!(done.entry.duration, 3_600.0);
+        assert!(done.note.unwrap().starts_with(RECORDING_TOO_LONG));
+        coord.shutdown();
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn times_are_easy_to_read() {
+        assert_eq!(clock_label(0.0), "0:00");
+        assert_eq!(clock_label(200.9), "3:20");
+        assert_eq!(clock_label(4_200.0), "1:10:00");
+        assert_eq!(time_left_label(20.0), "less than a minute left");
+        assert_eq!(time_left_label(61.0), "about 2 min left");
+        assert_eq!(time_left_label(6_300.0), "about 1 h 45 min left");
+        let over = FileProgress::at(4_300.0, Some(4_200.0), Duration::ZERO, None, false);
+        assert_eq!(over, FileProgress::text("Transcribing 1:11:40"));
+        let short = FileProgress::at(0.0, Some(12.0), Duration::ZERO, None, false);
+        assert_eq!(short, FileProgress::text("Transcribing audio…"));
     }
 
     #[test]

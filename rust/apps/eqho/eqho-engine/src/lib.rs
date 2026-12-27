@@ -9,7 +9,7 @@ pub mod smoke;
 pub mod traits;
 pub mod wav_source;
 
-pub use coordinator::DictationCoordinator;
+pub use coordinator::{DictationCoordinator, FileProgress, FileTranscript};
 pub use smoke::{SmokeCheck, SmokeReport, run_smoke};
 pub use traits::{
     DictationSessionStats, EqhoPlatform, NoopUiSink, SpeechBackend, UiEventSink,

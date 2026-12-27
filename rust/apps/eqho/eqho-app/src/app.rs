@@ -29,10 +29,9 @@ use eqho_core::settings::{
 };
 use eqho_core::share::{CHATGPT_URL, ShareTarget, email_link, normalize_target_format};
 use eqho_core::vad::MicWave;
+use eqho_engine::coordinator::{FILE_STOPPED, clock_label};
 use eqho_engine::wav_source::AUDIO_EXTENSIONS;
-use eqho_engine::{
-    DictationCoordinator, DictationSessionStats, UiEventSink,
-};
+use eqho_engine::{DictationCoordinator, DictationSessionStats, FileTranscript, UiEventSink};
 use eqho_host::downloader::download_ggml_model_cancellable;
 use eqho_host::{HostError, ModelHost, ModelHostConfig};
 use eqho_overlay::{
@@ -2085,7 +2084,7 @@ fn write_down_voice_note(
         .find(|model| is_speech_model_cached(&models, model))
         .map_or((s.language.as_str(), s.model_size.as_str()), |model| ("auto", model));
     let entry =
-        coord.transcribe_samples(samples, Some(name), None, Some(language), Some(model), |_| {})?;
+        coord.transcribe_samples(samples, Some(name), Some(language), Some(model))?;
     #[cfg(feature = "store")]
     {
         let seconds = entry.duration;
@@ -3995,6 +3994,17 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
         });
     }
     {
+        let coord = ctrl.borrow().coordinator.clone();
+        let dash_w = dash.as_weak();
+        dash.on_stop_audio_file(move || {
+            coord.stop_file();
+            if let Some(d) = dash_w.upgrade() {
+                d.set_can_stop_file(false);
+                set_audio_status(&d, "Stopping…");
+            }
+        });
+    }
+    {
         let ctrl_w = Rc::clone(ctrl);
         let dash_w = dash.as_weak();
         dash.on_retranscribe_history_audio(move |audio_rel| {
@@ -5126,23 +5136,34 @@ fn run_audio_file_transcription(
         existing_recording_rel.as_deref(),
         language_override.as_deref(),
         model_override.as_deref(),
-        move |status| {
-            let msg = format!("{shown_name}{status}");
+        None,
+        move |at| {
+            let msg = format!("{shown_name}{}", at.text);
+            let fraction = at.fraction.unwrap_or(-1.0);
             let dw = dash_prog.clone();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dw.upgrade() {
+                    d.set_can_stop_file(true);
+                    d.set_transcribe_progress(fraction);
                     set_audio_status(&d, &msg);
                 }
             });
         },
     );
+    let dash_end = dash_w.clone();
+    let _ = slint::invoke_from_event_loop(move || {
+        if let Some(d) = dash_end.upgrade() {
+            d.set_can_stop_file(false);
+            d.set_transcribe_progress(-1.0);
+        }
+    });
     {
         let mut snap = ui_sink.snapshot.lock().unwrap_or_else(|e| e.into_inner());
         snap.transcribing_file = false;
     }
     ui_sink.refresh_models_in_dash();
     match res {
-        Ok(entry) => {
+        Ok(FileTranscript { entry, stopped, note }) => {
             #[cfg(feature = "store")]
             {
                 let used_secs = entry.duration;
@@ -5160,10 +5181,10 @@ fn run_audio_file_transcription(
                 ui_sink.refresh_activity();
             }
             let secs = entry.duration.round() as u64;
-            let dur_label = if secs >= 60 {
-                format!("{}m {:02}s", secs / 60, secs % 60)
-            } else {
-                format!("{secs}s")
+            let dur_label = match secs {
+                0..60 => format!("{secs}s"),
+                60..3600 => format!("{}m {:02}s", secs / 60, secs % 60),
+                _ => format!("{}h {:02}m", secs / 3600, secs / 60 % 60),
             };
             let verb = if existing_recording_rel.is_some() {
                 "Re-transcribed"
@@ -5176,12 +5197,17 @@ fn run_audio_file_transcription(
                 .as_deref()
                 .map(|f| format!("{f} ({dur_label} · {lang_label})"))
                 .unwrap_or_else(|| format!("{dur_label} audio · {lang_label}"));
-            let status_msg = format!("{verb} {label}");
+            let status_msg = if stopped {
+                format!("Stopped. The text of the first {} is in History.", clock_label(entry.duration))
+            } else {
+                format!("{verb} {label}")
+            };
+            let note = note.unwrap_or_default();
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
                     set_audio_status(&d, &status_msg);
-                    d.invoke_audio_file_finished(file_name.into(), "".into());
+                    d.invoke_audio_file_finished(file_name.into(), note.into());
                     let dash_clear = dash_w.clone();
                     let expected = SharedString::from(status_msg);
                     slint::Timer::single_shot(std::time::Duration::from_secs(5), move || {
@@ -5198,6 +5224,8 @@ fn run_audio_file_transcription(
             });
         }
         Err(err) => {
+            // Someone who stops a file knows that it did not work.
+            let err = if err == FILE_STOPPED { String::new() } else { err };
             let _ = slint::invoke_from_event_loop(move || {
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);

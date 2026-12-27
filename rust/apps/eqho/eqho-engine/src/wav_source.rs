@@ -1,7 +1,7 @@
 //! Pure-Rust RIFF/WAVE reader and `EQHO_TEST_AUDIO` stream feeder.
 
 use std::fs::{self, File};
-use std::io::Write;
+use std::io::{BufReader, Read, Seek, SeekFrom, Write};
 use std::path::Path;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -9,7 +9,7 @@ use std::thread::{self, JoinHandle};
 use std::time::Duration;
 
 use eqho_core::vad::{SAMPLE_RATE, WAVE_BLOCK_SAMPLES};
-use eqho_platform::resample::resample_mono;
+use eqho_platform::resample::BlockResampler;
 use eqho_platform::{AudioBlockCallback, AudioStreamHandle, PlatformError};
 
 /// File name endings Eqho offers in file pickers and accepts when files are dropped.
@@ -26,79 +26,217 @@ const WAVE_FORMAT_PCM: u16 = 1;
 const WAVE_FORMAT_IEEE_FLOAT: u16 = 3;
 const WAVE_FORMAT_EXTENSIBLE: u16 = 0xFFFE;
 
+/// One piece of news while a recording is read from its start to its end.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum AudioPart<'a> {
+    /// How many seconds the file says it has. Comes first, if at all.
+    Length(f64),
+    /// The next 16 kHz mono samples.
+    Samples(&'a [f32]),
+}
+
+/// How reading ended when it did not fail right away.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AudioEnd {
+    Whole,
+    /// The file is damaged further on. Everything before that was handed over.
+    CutOff,
+}
+
+/// Takes the parts of a recording. `false` means that no more are wanted.
+pub type OnAudioPart<'a> = dyn FnMut(AudioPart<'_>) -> bool + 'a;
+
+/// Turns what a decoder gives into 16 kHz and hands it on in blocks of about a second.
+struct Output<'a, 'b> {
+    on_part: &'a mut OnAudioPart<'b>,
+    resampler: Option<(u32, BlockResampler)>,
+    ready: Vec<f32>,
+    any: bool,
+    wanted: bool,
+    /// Samples handed on so far.
+    given: usize,
+}
+
+impl<'a, 'b> Output<'a, 'b> {
+    fn new(on_part: &'a mut OnAudioPart<'b>) -> Self {
+        Self { on_part, resampler: None, ready: Vec::new(), any: false, wanted: true, given: 0 }
+    }
+
+    fn length(&mut self, seconds: f64) {
+        if seconds.is_finite() && seconds > 0.0 {
+            self.wanted &= (self.on_part)(AudioPart::Length(seconds));
+        }
+    }
+
+    fn push(&mut self, mono: &[f32], rate: u32) {
+        if mono.is_empty() {
+            return;
+        }
+        self.any = true;
+        if self.resampler.as_ref().is_some_and(|(r, _)| *r != rate) {
+            self.end_of_rate();
+        }
+        let (_, resampler) = self
+            .resampler
+            .get_or_insert_with(|| (rate, BlockResampler::new(rate, SAMPLE_RATE as u32)));
+        resampler.push(mono, &mut self.ready);
+        if self.ready.len() >= SAMPLE_RATE {
+            self.hand_on();
+        }
+    }
+
+    fn end_of_rate(&mut self) {
+        if let Some((_, resampler)) = self.resampler.take() {
+            resampler.finish(&mut self.ready);
+        }
+    }
+
+    fn hand_on(&mut self) {
+        if self.wanted && !self.ready.is_empty() {
+            self.given += self.ready.len();
+            self.wanted = (self.on_part)(AudioPart::Samples(&self.ready));
+        }
+        self.ready.clear();
+    }
+
+    fn finish(&mut self) {
+        self.end_of_rate();
+        self.hand_on();
+    }
+
+    /// Whether clearly less came out than the `seconds` the file promised.
+    fn is_short_of(&self, seconds: Option<f64>) -> bool {
+        let read = self.given as f64 / SAMPLE_RATE as f64;
+        self.wanted && seconds.is_some_and(|promised| read < promised * 0.95 - 2.0)
+    }
+}
+
+/// Read a recording of any length from start to end, without holding more than a moment of it.
+pub fn stream_audio_16k_mono(path: &Path, on_part: &mut OnAudioPart<'_>) -> Result<AudioEnd, String> {
+    if has_wav_name(path)
+        && let Ok(wav) = open_wav(path)
+    {
+        return wav.stream(on_part);
+    }
+    stream_with_symphonia(path, on_part)
+}
+
+pub(crate) fn has_wav_name(path: &Path) -> bool {
+    path.extension().is_some_and(|e| e.eq_ignore_ascii_case("wav"))
+}
+
+fn collect(read: impl FnOnce(&mut OnAudioPart<'_>) -> Result<AudioEnd, String>) -> Result<Vec<f32>, String> {
+    let mut all = Vec::new();
+    read(&mut |part| {
+        if let AudioPart::Samples(samples) = part {
+            all.extend_from_slice(samples);
+        }
+        true
+    })?;
+    Ok(all)
+}
+
 /// Decode a RIFF/WAVE file (PCM16, PCM24, or IEEE float32; mono or multi-channel)
 /// into 16 kHz mono `f32` samples in `[-1.0, 1.0]`.
 pub fn load_wav_16k_mono(path: &Path) -> Result<Vec<f32>, String> {
-    let bytes = fs::read(path).map_err(|e| format!("failed to read WAV {}: {e}", path.display()))?;
-    decode_wav_bytes(&bytes)
+    let wav = open_wav(path)?;
+    collect(|on_part| wav.stream(on_part))
 }
 
-fn decode_wav_bytes(bytes: &[u8]) -> Result<Vec<f32>, String> {
-    if bytes.len() < 12 || &bytes[0..4] != b"RIFF" || &bytes[8..12] != b"WAVE" {
-        return Err("not a valid RIFF/WAVE file".into());
-    }
+pub(crate) fn open_wav(path: &Path) -> Result<WavReader<BufReader<File>>, String> {
+    let failed = |e: std::io::Error| format!("failed to read WAV {}: {e}", path.display());
+    WavReader::open(BufReader::new(File::open(path).map_err(failed)?))
+}
 
-    let mut fmt_tag: Option<u16> = None;
-    let mut channels: u16 = 0;
-    let mut sample_rate: u32 = 0;
-    let mut bits_per_sample: u16 = 0;
-    let mut data_slice: Option<&[u8]> = None;
+type DecodeFrames = fn(&[u8], usize) -> Vec<f32>;
 
-    let mut pos = 12_usize;
-    while pos + 8 <= bytes.len() {
-        let chunk_id = &bytes[pos..pos + 4];
-        let chunk_size = u32::from_le_bytes([
-            bytes[pos + 4],
-            bytes[pos + 5],
-            bytes[pos + 6],
-            bytes[pos + 7],
-        ]) as usize;
-        pos += 8;
+/// A WAV file whose header was understood.
+pub(crate) struct WavReader<R> {
+    from: R,
+    decode: DecodeFrames,
+    channels: usize,
+    rate: u32,
+    frame_bytes: usize,
+    data_start: u64,
+    data_bytes: u64,
+}
 
-        let end = pos.saturating_add(chunk_size).min(bytes.len());
-        let payload = &bytes[pos..end];
+impl<R: Read + Seek> WavReader<R> {
+    fn open(mut from: R) -> Result<Self, String> {
+        let io = |e: std::io::Error| format!("failed to read WAV: {e}");
+        let size = from.seek(SeekFrom::End(0)).map_err(io)?;
+        from.seek(SeekFrom::Start(0)).map_err(io)?;
+        let mut riff = [0_u8; 12];
+        if size < 12 || from.read_exact(&mut riff).is_err() || &riff[..4] != b"RIFF" || &riff[8..] != b"WAVE" {
+            return Err("not a valid RIFF/WAVE file".into());
+        }
 
-        if chunk_id == b"fmt " {
-            if payload.len() < 16 {
-                return Err("WAV fmt chunk too short".into());
+        let mut format: Option<(u16, u16, u32, u16)> = None;
+        let mut data: Option<(u64, u64)> = None;
+        let mut pos = 12_u64;
+        while pos + 8 <= size {
+            let mut head = [0_u8; 8];
+            from.seek(SeekFrom::Start(pos)).map_err(io)?;
+            from.read_exact(&mut head).map_err(io)?;
+            let chunk_size = u64::from(u32::from_le_bytes([head[4], head[5], head[6], head[7]]));
+            pos += 8;
+            let there = chunk_size.min(size - pos);
+            if &head[..4] == b"fmt " {
+                if there < 16 {
+                    return Err("WAV fmt chunk too short".into());
+                }
+                let mut payload = [0_u8; 26];
+                let known = there.min(26) as usize;
+                from.read_exact(&mut payload[..known]).map_err(io)?;
+                let word = |at: usize| u16::from_le_bytes([payload[at], payload[at + 1]]);
+                let tag = if word(0) == WAVE_FORMAT_EXTENSIBLE && known >= 26 { word(24) } else { word(0) };
+                let rate = u32::from_le_bytes([payload[4], payload[5], payload[6], payload[7]]);
+                format = Some((tag, word(2), rate, word(14)));
+            } else if &head[..4] == b"data" {
+                data = Some((pos, there));
             }
-            let raw_tag = u16::from_le_bytes([payload[0], payload[1]]);
-            channels = u16::from_le_bytes([payload[2], payload[3]]);
-            sample_rate = u32::from_le_bytes([payload[4], payload[5], payload[6], payload[7]]);
-            bits_per_sample = u16::from_le_bytes([payload[14], payload[15]]);
-
-            let resolved_tag = if raw_tag == WAVE_FORMAT_EXTENSIBLE && payload.len() >= 26 {
-                u16::from_le_bytes([payload[24], payload[25]])
-            } else {
-                raw_tag
-            };
-            fmt_tag = Some(resolved_tag);
-        } else if chunk_id == b"data" {
-            data_slice = Some(payload);
+            // RIFF chunks are padded to an even byte boundary.
+            pos = pos + there + (chunk_size & 1);
         }
 
-        // RIFF chunks are padded to an even byte boundary.
-        pos = end + (chunk_size & 1);
-    }
-
-    let tag = fmt_tag.ok_or_else(|| "WAV missing fmt chunk".to_owned())?;
-    let data = data_slice.ok_or_else(|| "WAV missing data chunk".to_owned())?;
-    if channels == 0 || sample_rate == 0 {
-        return Err("WAV has zero channels or sample rate".into());
-    }
-
-    let mono = match (tag, bits_per_sample) {
-        (WAVE_FORMAT_PCM, 16) => decode_pcm16_mono(data, channels as usize),
-        (WAVE_FORMAT_PCM, 24) => decode_pcm24_mono(data, channels as usize),
-        (WAVE_FORMAT_IEEE_FLOAT, 32) => decode_f32_mono(data, channels as usize),
-        (other_tag, other_bits) => {
-            return Err(format!(
-                "unsupported WAV format (tag={other_tag}, bits_per_sample={other_bits})"
-            ));
+        let (tag, channels, rate, bits) = format.ok_or_else(|| "WAV missing fmt chunk".to_owned())?;
+        let (data_start, data_bytes) = data.ok_or_else(|| "WAV missing data chunk".to_owned())?;
+        if channels == 0 || rate == 0 {
+            return Err("WAV has zero channels or sample rate".into());
         }
-    };
+        let decode: DecodeFrames = match (tag, bits) {
+            (WAVE_FORMAT_PCM, 16) => decode_pcm16_mono,
+            (WAVE_FORMAT_PCM, 24) => decode_pcm24_mono,
+            (WAVE_FORMAT_IEEE_FLOAT, 32) => decode_f32_mono,
+            _ => return Err(format!("unsupported WAV format (tag={tag}, bits_per_sample={bits})")),
+        };
+        let channels = usize::from(channels);
+        let frame_bytes = channels * usize::from(bits / 8);
+        Ok(Self { from, decode, channels, rate, frame_bytes, data_start, data_bytes })
+    }
 
-    Ok(resample_mono(&mono, sample_rate, SAMPLE_RATE as u32))
+    pub(crate) fn stream(mut self, on_part: &mut OnAudioPart<'_>) -> Result<AudioEnd, String> {
+        const FRAMES: usize = 32 * 1024;
+        let mut out = Output::new(on_part);
+        let frames = self.data_bytes / self.frame_bytes as u64;
+        out.length(frames as f64 / f64::from(self.rate));
+        self.from
+            .seek(SeekFrom::Start(self.data_start))
+            .map_err(|e| format!("failed to read WAV: {e}"))?;
+        let mut left = frames;
+        let mut block = vec![0_u8; FRAMES * self.frame_bytes];
+        while left > 0 && out.wanted {
+            let now = left.min(FRAMES as u64) as usize;
+            let bytes = &mut block[..now * self.frame_bytes];
+            if self.from.read_exact(bytes).is_err() {
+                break;
+            }
+            out.push(&(self.decode)(bytes, self.channels), self.rate);
+            left -= now as u64;
+        }
+        out.finish();
+        Ok(if left == 0 || !out.wanted { AudioEnd::Whole } else { AudioEnd::CutOff })
+    }
 }
 
 fn decode_pcm16_mono(data: &[u8], channels: usize) -> Vec<f32> {
@@ -210,18 +348,10 @@ pub fn write_wav_16k_mono(path: &Path, samples: &[f32]) -> Result<(), String> {
 
 /// Decode any supported audio recording (see [`AUDIO_EXTENSIONS`]) into 16 kHz mono `f32` PCM samples in `[-1.0, 1.0]`.
 pub fn load_audio_16k_mono(path: &Path) -> Result<Vec<f32>, String> {
-    if path
-        .extension()
-        .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case("wav"))
-        && let Ok(samples) = load_wav_16k_mono(path)
-    {
-        return Ok(samples);
-    }
-    decode_audio_with_symphonia(path)
+    collect(|on_part| stream_audio_16k_mono(path, on_part))
 }
 
-fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
+fn stream_with_symphonia(path: &Path, on_part: &mut OnAudioPart<'_>) -> Result<AudioEnd, String> {
     use symphonia::core::audio::SampleBuffer;
     use symphonia::core::codecs::{CODEC_TYPE_NULL, CODEC_TYPE_OPUS, DecoderOptions};
     use symphonia::core::errors::Error as SymphoniaError;
@@ -264,19 +394,38 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
         .find(|t| t.codec_params.codec != CODEC_TYPE_NULL)
         .ok_or_else(|| NO_SOUND.to_owned())?;
     let track_id = track.id;
+    let length = match (track.codec_params.time_base, track.codec_params.n_frames) {
+        (Some(base), Some(frames)) => {
+            let time = base.calc_time(frames);
+            Some(time.seconds as f64 + time.frac)
+        }
+        (None, Some(frames)) => {
+            track.codec_params.sample_rate.map(|rate| frames as f64 / f64::from(rate.max(1)))
+        }
+        _ => None,
+    };
+    let mut out = Output::new(on_part);
+    if let Some(seconds) = length {
+        out.length(seconds);
+    }
     if track.codec_params.codec == CODEC_TYPE_OPUS {
         let head = track.codec_params.extra_data.clone();
-        return decode_opus_track(format.as_mut(), track_id, head.as_deref());
+        let end = stream_opus_track(format.as_mut(), track_id, head.as_deref(), &mut out)?;
+        return Ok(if out.is_short_of(length) { AudioEnd::CutOff } else { end });
     }
-    let mut src_rate = track.codec_params.sample_rate.unwrap_or(SAMPLE_RATE as u32);
+    // MP3 and plain AAC files have no length of their own, it is only guessed from their size.
+    let is_guess = path
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("mp3") || e.eq_ignore_ascii_case("aac"));
     let mut decoder = symphonia::default::get_codecs()
         .make(&track.codec_params, &DecoderOptions::default())
         .map_err(|_| "The sound in this file has a format Eqho can't read.".to_owned())?;
 
     let mut mono = Vec::<f32>::new();
     let mut sample_buf: Option<SampleBuffer<f32>> = None;
+    let mut end = AudioEnd::Whole;
 
-    loop {
+    while out.wanted {
         let packet = match format.next_packet() {
             Ok(p) => p,
             Err(SymphoniaError::IoError(err))
@@ -289,7 +438,8 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
                 continue;
             }
             Err(_) => {
-                if !mono.is_empty() {
+                if out.any {
+                    end = AudioEnd::CutOff;
                     break;
                 }
                 return Err(DAMAGED_FILE.to_owned());
@@ -302,14 +452,15 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
             Ok(d) => d,
             Err(SymphoniaError::DecodeError(_)) => continue,
             Err(_) => {
-                if !mono.is_empty() {
+                if out.any {
+                    end = AudioEnd::CutOff;
                     break;
                 }
                 return Err(DAMAGED_FILE.to_owned());
             }
         };
         let spec = *decoded.spec();
-        src_rate = spec.rate;
+        mono.clear();
         let channels = spec.channels.count().max(1);
         let duration = decoded.capacity() as u64;
         let buf = sample_buf.get_or_insert_with(|| SampleBuffer::<f32>::new(duration, spec));
@@ -328,21 +479,26 @@ fn decode_audio_with_symphonia(path: &Path) -> Result<Vec<f32>, String> {
             }
             mono.push((sum * inv_ch).clamp(-1.0, 1.0));
         }
+        out.push(&mono, spec.rate);
     }
 
-    if mono.is_empty() {
+    if !out.any {
         return Err(NO_SOUND.to_owned());
     }
-    Ok(resample_mono(&mono, src_rate, SAMPLE_RATE as u32))
+    out.finish();
+    // Some files just stop, without an error from the decoder.
+    let is_short = !is_guess && out.is_short_of(length);
+    Ok(if is_short { AudioEnd::CutOff } else { end })
 }
 
 /// Decode an Opus track, the format of voice notes in WhatsApp, Telegram and Signal, and of most
 /// WebM recordings. Symphonia opens these files but has no decoder for the sound itself.
-fn decode_opus_track(
+fn stream_opus_track(
     format: &mut dyn symphonia::core::formats::FormatReader,
     track_id: u32,
     head: Option<&[u8]>,
-) -> Result<Vec<f32>, String> {
+    out: &mut Output<'_, '_>,
+) -> Result<AudioEnd, String> {
     const OPUS_RATE: usize = 48_000;
     /// 120 ms at 48 kHz, the longest packet Opus allows.
     const MAX_FRAME: usize = 5_760;
@@ -359,8 +515,21 @@ fn decode_opus_track(
         .map_err(|_| DAMAGED_FILE.to_owned())?;
     let mut buf = vec![0.0_f32; MAX_FRAME * channels];
     let mut mono = Vec::<f32>::new();
-    // A cut-off file ends with an error here. What was read before it is still useful.
-    while let Ok(packet) = format.next_packet() {
+    let mut end = AudioEnd::Whole;
+    while out.wanted {
+        let packet = match format.next_packet() {
+            Ok(packet) => packet,
+            Err(symphonia::core::errors::Error::IoError(e))
+                if e.kind() == std::io::ErrorKind::UnexpectedEof =>
+            {
+                break;
+            }
+            // What was read before this is still useful.
+            Err(_) => {
+                end = AudioEnd::CutOff;
+                break;
+            }
+        };
         if packet.track_id() != track_id {
             continue;
         }
@@ -369,6 +538,7 @@ fn decode_opus_track(
         };
         let skipped = skip.min(frames);
         skip -= skipped;
+        mono.clear();
         mono.extend(
             buf[skipped * channels..frames * channels]
                 .chunks_exact(channels)
@@ -377,51 +547,74 @@ fn decode_opus_track(
                     if mean.is_finite() { mean.clamp(-1.0, 1.0) } else { 0.0 }
                 }),
         );
+        out.push(&mono, OPUS_RATE as u32);
     }
-    if mono.is_empty() {
+    if !out.any {
         return Err(NO_SOUND.to_owned());
     }
-    Ok(resample_mono(&mono, OPUS_RATE as u32, SAMPLE_RATE as u32))
+    out.finish();
+    Ok(end)
+}
+
+const MAX_CHUNK: usize = SAMPLE_RATE * 28;
+
+/// Where to cut the next ~25-second chunk from more than [`MAX_CHUNK`] samples: in the quietest
+/// moment between 18 s and 28 s, so words are not cut mid-syllable.
+fn cut_point(samples: &[f32]) -> usize {
+    const MIN_SPLIT: usize = SAMPLE_RATE * 18;
+    const TARGET_CHUNK: usize = SAMPLE_RATE * 25;
+    const WINDOW: usize = SAMPLE_RATE / 5; // 200 ms RMS window
+
+    let mut best_pos = TARGET_CHUNK;
+    let mut best_energy = f32::INFINITY;
+    let mut pos = MIN_SPLIT;
+    while pos + WINDOW <= MAX_CHUNK - WINDOW {
+        let energy: f32 = samples[pos..pos + WINDOW].iter().map(|s| s * s).sum();
+        if energy < best_energy {
+            best_energy = energy;
+            best_pos = pos + WINDOW / 2;
+        }
+        pos += WINDOW / 2;
+    }
+    best_pos
 }
 
 /// Split a long 16 kHz mono recording into ~25-second chunks, preferring quiet local RMS valleys
 /// between 18 s and 28 s so words are not cut mid-syllable.
 pub fn split_audio_into_chunks(samples: &[f32]) -> Vec<&[f32]> {
-    const MAX_CHUNK: usize = SAMPLE_RATE * 28;
-    const MIN_SPLIT: usize = SAMPLE_RATE * 18;
-    const TARGET_CHUNK: usize = SAMPLE_RATE * 25;
-    const WINDOW: usize = SAMPLE_RATE / 5; // 200 ms RMS window
-
-    if samples.is_empty() {
-        return Vec::new();
-    }
     let mut chunks = Vec::new();
-    let mut start = 0usize;
-    while start < samples.len() {
-        let remaining = samples.len() - start;
-        if remaining <= MAX_CHUNK {
-            chunks.push(&samples[start..]);
-            break;
-        }
-        let search_lo = start + MIN_SPLIT;
-        let search_hi = (start + MAX_CHUNK).min(samples.len()).saturating_sub(WINDOW);
-        let mut best_pos = (start + TARGET_CHUNK).min(samples.len());
-        let mut best_energy = f32::INFINITY;
-
-        let mut pos = search_lo;
-        while pos + WINDOW <= search_hi {
-            let slice = &samples[pos..pos + WINDOW];
-            let energy: f32 = slice.iter().map(|s| s * s).sum();
-            if energy < best_energy {
-                best_energy = energy;
-                best_pos = pos + WINDOW / 2;
-            }
-            pos += WINDOW / 2;
-        }
-        chunks.push(&samples[start..best_pos]);
-        start = best_pos;
+    let mut rest = samples;
+    while rest.len() > MAX_CHUNK {
+        let (chunk, after) = rest.split_at(cut_point(rest));
+        chunks.push(chunk);
+        rest = after;
+    }
+    if !rest.is_empty() {
+        chunks.push(rest);
     }
     chunks
+}
+
+/// [`split_audio_into_chunks`] for a recording that is still being read.
+#[derive(Debug, Default)]
+pub struct Chunker {
+    waiting: Vec<f32>,
+}
+
+impl Chunker {
+    pub fn push(&mut self, samples: &[f32]) {
+        self.waiting.extend_from_slice(samples);
+    }
+
+    /// The next chunk, or `None` when it needs more samples first. `is_over` means that there are
+    /// none left to come.
+    pub fn next(&mut self, is_over: bool) -> Option<Vec<f32>> {
+        if self.waiting.len() > MAX_CHUNK {
+            let after = self.waiting.split_off(cut_point(&self.waiting));
+            return Some(std::mem::replace(&mut self.waiting, after));
+        }
+        (is_over && !self.waiting.is_empty()).then(|| std::mem::take(&mut self.waiting))
+    }
 }
 
 /// Test-only microphone stand-in used when `EQHO_TEST_AUDIO` is set.
@@ -519,6 +712,60 @@ mod tests {
         out.extend_from_slice(&data_len.to_le_bytes());
         out.extend_from_slice(data);
         out
+    }
+
+    fn decode_wav_bytes(bytes: &[u8]) -> Result<Vec<f32>, String> {
+        let wav = WavReader::open(std::io::Cursor::new(bytes))?;
+        collect(|on_part| wav.stream(on_part))
+    }
+
+    #[test]
+    fn a_recording_that_is_still_being_read_is_cut_in_the_same_places() {
+        // Ninety seconds that get quiet for a moment now and then.
+        let samples: Vec<f32> = (0..SAMPLE_RATE * 90)
+            .map(|i| {
+                let t = i as f32 / SAMPLE_RATE as f32;
+                (t * 900.0).sin() * (0.05 + (t * 0.71).sin().abs())
+            })
+            .collect();
+        for len in [0, 100, MAX_CHUNK, MAX_CHUNK + 1, samples.len()] {
+            let expected: Vec<Vec<f32>> =
+                split_audio_into_chunks(&samples[..len]).into_iter().map(<[f32]>::to_vec).collect();
+            let mut chunker = Chunker::default();
+            let mut got = Vec::new();
+            for block in samples[..len].chunks(16_384) {
+                chunker.push(block);
+                while let Some(chunk) = chunker.next(false) {
+                    got.push(chunk);
+                }
+            }
+            while let Some(chunk) = chunker.next(true) {
+                got.push(chunk);
+            }
+            assert!(got == expected, "{len} samples");
+        }
+    }
+
+    #[test]
+    fn a_wav_file_that_ends_too_early_is_read_up_to_there() {
+        let data: Vec<u8> = (0..32_000_i32).flat_map(|i| ((i % 200) as i16 * 50).to_le_bytes()).collect();
+        let whole = build_wav(1, 1, 16_000, 16, &data);
+        assert_eq!(decode_wav_bytes(&whole).unwrap().len(), 32_000);
+        assert_eq!(decode_wav_bytes(&whole[..whole.len() - 20_000]).unwrap().len(), 22_000);
+
+        let mut seconds = None;
+        let mut samples = 0;
+        let wav = WavReader::open(std::io::Cursor::new(&whole[..])).unwrap();
+        let end = wav.stream(&mut |part| {
+            match part {
+                AudioPart::Length(s) => seconds = Some(s),
+                AudioPart::Samples(s) => samples += s.len(),
+            }
+            true
+        });
+        assert_eq!((end, seconds, samples), (Ok(AudioEnd::Whole), Some(2.0), 32_000));
+        assert!(decode_wav_bytes(b"RIFF").is_err());
+        assert!(decode_wav_bytes(&whole[..30]).is_err());
     }
 
     #[test]

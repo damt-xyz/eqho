@@ -986,6 +986,17 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     let line_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
     maybe_save_png(dump_dir.as_ref(), "06d_audio_line_light_940x620", &line_light, 940, 620);
     assert_ne!(audio_light, line_light);
+    // A long recording shows how far it is, and can be stopped.
+    win.set_transcribe_progress(0.42);
+    win.set_can_stop_file(true);
+    win.set_transcribe_status(
+        "meeting.m4a · Transcribing 29:20 / 1:10:00 · about 6 min left".into(),
+    );
+    let long_light = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
+    maybe_save_png(dump_dir.as_ref(), "06e_audio_long_light_940x620", &long_light, 940, 620);
+    assert_ne!(line_light, long_light);
+    win.set_transcribe_progress(-1.0);
+    win.set_can_stop_file(false);
     win.set_transcribing_file(false);
     win.set_files_waiting(0);
     win.set_transcribe_status("".into());
@@ -1113,13 +1124,13 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         eqho_ui::sync_activity_to_window(
             &win,
             &eqho_core::activity::ActivitySummary {
-                days: [1_900, 1_450, 2_100, 1_300, 2_350, 1_100, 2_200]
+                days: [1_842, 1_376, 2_158, 947, 2_413, 614, 1_987]
                     .into_iter()
                     .zip(20..)
                     .map(|(words, day)| (jiff::civil::date(2026, 12, day), counts(30, words, 600.0, 0, 0, 0.0)))
                     .collect(),
-                week: counts(212, 9_300, 4_200.0, 9, 3_100, 1_300.0),
-                total: counts(2_480, 104_000, 47_000.0, 61, 38_000, 15_400.0),
+                week: counts(187, 8_214, 3_620.0, 7, 3_123, 1_274.0),
+                total: counts(2_463, 104_382, 46_870.0, 58, 36_417, 14_950.0),
             },
         );
         for dark in [true, false] {
@@ -1164,6 +1175,13 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
                 maybe_save_png(dump_dir.as_ref(), &format!("store3_{tab}_{theme}"), &picture, 2640, 1650);
             }
         }
+        win.set_history_query("friday".into());
+        let found = eqho_ui::filter_history_entries(&store_rows, "friday", 0, 1_797_940_000.0);
+        assert_eq!(found.len(), 1);
+        win.set_history_rows(ModelRc::new(VecModel::from(build_history_rows(&found))));
+        let picture = render_dashboard_rgba(&window_adapter, &win, 2640, 1650, false);
+        maybe_save_png(dump_dir.as_ref(), "store3_search_light", &picture, 2640, 1650);
+        win.set_history_query("".into());
 
         window_adapter.dispatch_event(slint::platform::WindowEvent::ScaleFactorChanged {
             scale_factor: 1.0,
@@ -1740,4 +1758,49 @@ fn the_dot_of_eqho_unlimited_is_alive_and_rests_when_nobody_looks() {
         let name = format!("unlimited_popup_{}", if dark { "dark" } else { "light" });
         maybe_save_png(dump_dir.as_ref(), &name, &picture(1410, dark), 1410, 560);
     }
+}
+
+/// Three hours of talking are about 27,000 words. On a screen at 200% they are taller than the
+/// numbers of some renderers go.
+#[test]
+fn a_very_long_transcript_is_drawn_to_its_end() {
+    use slint::platform::WindowEvent;
+
+    let dump_dir = std::env::var_os("EQHO_DUMP_SCREENSHOTS").map(PathBuf::from);
+    let window_adapter = MinimalSoftwareWindow::new(RepaintBufferType::NewBuffer);
+    slint::platform::set_platform(Box::new(HeadlessSoftwarePlatform {
+        window: window_adapter.clone(),
+    }))
+    .unwrap();
+    let win = DashboardWindow::new().unwrap();
+    apply_settings_to_window(&win, &Settings::default(), HardwareClass::Gpu, true);
+    win.set_onboarding_active(false);
+    win.set_active_tab("transcribe".into());
+    let entry = TranscriptEntry {
+        ts: 1_797_900_000.0,
+        text: "We talk through the plan once and the notes are already there. ".repeat(27_000 / 12),
+        duration: 10_800.0,
+        model: "parakeet-tdt-v2".into(),
+        lang: "en".into(),
+        paste_failed: false,
+        deleted_at: None,
+        original_text: None,
+        audio_path: None,
+        source_file: Some("lecture.m4a".into()),
+        voice_note: None,
+    };
+    win.set_transcribe_rows(ModelRc::new(VecModel::from(build_history_rows(&[entry]))));
+    win.show().unwrap();
+    window_adapter.dispatch_event(WindowEvent::ScaleFactorChanged { scale_factor: 2.0 });
+    render_dashboard_rgba(&window_adapter, &win, 1880, 1240, false);
+    window_adapter.dispatch_event(WindowEvent::PointerScrolled {
+        position: slint::LogicalPosition::new(470.0, 480.0),
+        delta_x: 0.0,
+        delta_y: -1.0e6,
+    });
+    let end = render_dashboard_rgba(&window_adapter, &win, 1880, 1240, false);
+    maybe_save_png(dump_dir.as_ref(), "06f_audio_long_text_end_1880x1240", &end, 1880, 1240);
+    // The last lines of the text, just above the lower edge of the window.
+    let dark = end[1880 * 4 * 900..].chunks_exact(4).filter(|px| px[0] < 90).count();
+    assert!(dark > 5_000, "{dark} dark pixels");
 }
