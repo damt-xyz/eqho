@@ -6,6 +6,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import xyz.damt.eqho.data.TranscribedFileStore
+import xyz.damt.eqho.engine.SherpaOnnxCatalog
 import java.io.File
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -58,6 +59,12 @@ class AudioFileTranscriptionTest {
         val short = cut(samples, sr, short = true)
         assertArrayEquals(samples, short.reduce { a, b -> a + b })
         assertTrue(short.dropLast(1).all { it.size in AudioChunkSplitter.MIN_SHORT_SAMPLES..AudioChunkSplitter.MAX_SHORT_SAMPLES })
+    }
+
+    @Test
+    fun onlyTheEnglishModelsGetShortPieces() {
+        val short = SherpaOnnxCatalog.SHERPA_MODEL_KEYS.filter(SherpaOnnxCatalog::needsShortPieces)
+        assertEquals(setOf(SherpaOnnxCatalog.PARAKEET_110M_EN, SherpaOnnxCatalog.PARAKEET_TDT_V2), short.toSet())
     }
 
     @Test

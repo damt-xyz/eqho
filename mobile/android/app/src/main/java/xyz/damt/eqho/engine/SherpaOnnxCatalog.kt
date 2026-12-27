@@ -28,6 +28,13 @@ object SherpaOnnxCatalog {
         PARAKEET_TDT_V3
     )
 
+    /**
+     * Both English models leave out sentences when several people speak in one long piece. They get
+     * pieces of 4 to 8 seconds from recordings; the other models do better with long ones.
+     */
+    fun needsShortPieces(modelKey: String): Boolean =
+        modelKey == PARAKEET_110M_EN || modelKey == PARAKEET_TDT_V2
+
     fun isSherpaModelKey(modelKey: String): Boolean =
         modelKey.trim().lowercase() in SHERPA_MODEL_KEYS
 
