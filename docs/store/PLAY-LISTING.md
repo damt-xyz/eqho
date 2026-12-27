@@ -15,9 +15,7 @@ Turn your voice into text. For messages, voice notes and recordings. No cloud.
 
 ## Full description (4000 characters)
 ```
-Eqho turns your voice into text. You talk, and Eqho writes it down.
-
-Your phone does all the work. There is no cloud, and your voice is never uploaded to a server.
+Eqho turns your voice into text. You talk, and Eqho writes it down. Your phone does all the work. There is no cloud, and your voice is never uploaded to a server.
 
 WRITE MESSAGES WITH YOUR VOICE
 Tap the Eqho button above your keyboard and talk. Your words appear in the message you are writing. This works in chats, emails, notes and almost any other app.
