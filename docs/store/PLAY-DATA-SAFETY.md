@@ -28,7 +28,7 @@ Data types to declare, all **collected, optional (user can turn it off), purpose
 
 Not collected, by Google's definitions:
 
-- **Voice or sound recordings:** audio is processed on the device and never leaves it, so it is not "collected".
+- **Voice or sound recordings:** audio is processed on the device and is not sent to anyone, so it is not "collected".
 - **Audio file contents and names, transcripts, history, clipboard, text read by the accessibility service or keyboard,
   and everything typed on the Eqho keyboard:** all stay on the device.
 - **Personal info, location, contacts, messages, photos, files:** none requested (see the permissions below).

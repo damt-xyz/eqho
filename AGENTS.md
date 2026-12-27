@@ -16,7 +16,7 @@
 |------|------|
 | START_HERE.md | Orientation, current priority, how to run |
 | DESIGN_SYSTEM.md | Design tokens, layout laws, theming |
-| BRAND_STYLE_GUIDE.md | Brand rules, accent-only semantic colors (no full-fill warning/status boxes), icon/SVG & Store UI laws |
+| BRAND_STYLE_GUIDE.md | Brand rules, how to write texts, accent-only semantic colors (no full-fill warning/status boxes), icon/SVG & Store UI laws |
 | DECISIONS.md | Durable "why" choices |
 | GOTCHAS.md | Build/run/env traps, known bugs |
 
@@ -25,6 +25,11 @@
 - Each milestone delivers a visible improvement and includes verification (run the app or `--smoke`) + a `CHANGELOG.md` entry.
 - Prefer minimal dependencies; justify each new one.
 - Do not modify anything outside this repository.
+
+## Writing (owner rule, 2026-12-27)
+- Everything people read (app, stores, pictures, website, release notes) must be so plain that a five-year-old understands it. First say what the app does: "Turn your voice into text."
+- No slogans, nothing abstract, nothing that tries to sound smart. Not "Talk instead of typing", not "Your voice never leaves your phone", not "offline". Say what happens: "Your voice is not sent to anyone."
+- Every sentence must be true: check it in the app. Rules and examples: `docs/ai/BRAND_STYLE_GUIDE.md`, section 6.
 
 ## Commit & push
 - Conventional commits: `type(scope): short description`.

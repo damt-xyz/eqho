@@ -1,28 +1,27 @@
-Eqho turns your voice into text in any app. Everything happens on your phone, so your voice never leaves it.
+Eqho turns your voice into text. You talk, and Eqho writes it down. This happens on your phone. Your voice is not sent to anyone.
 
-Tap the floating button or the microphone on the Eqho keyboard, speak, and your words appear where your cursor is.
+<b>Write messages with your voice</b>
+Tap the Eqho button above your keyboard and talk. Eqho writes what you say. This works in messages, emails, notes and almost any other app. You can also use the Eqho keyboard.
 
-<b>Dictate anywhere</b>
-- Floating button that shows only while you type
-- Eqho keyboard with typing, emoji and dictation
-- Words can appear while you are still speaking
-- Optional clean-up of "um" and words said twice
+<b>Turn voice notes into text</b>
+Share a voice note with Eqho and read it. For WhatsApp, you can also turn on a button next to each voice note. Tap it, and the text opens in the chat.
 
-<b>Read your voice notes</b>
-- Share a voice message from any app to Eqho and read it as text, without leaving the chat
-- Optional: a button next to each voice note in WhatsApp. Eqho never looks at your messages
-- Or open a recording from your phone and export the text
+<b>Turn recordings into text</b>
+Choose a recording of a meeting, podcast or lecture. Eqho writes it down, and you can copy, share or export the text.
+
+<b>Privacy</b>
+- Your voice and your texts are not sent to anyone
+- No account, no ads, no tracking, no time limit
+- Eqho only uses the internet to download a language
+- Your texts are saved on your phone, and you can delete them at any time
 
 <b>36 languages</b>
-English, Spanish, German, Italian, Portuguese, French, Dutch, Polish, Russian, Ukrainian, Bulgarian, Slovak, Czech, Croatian, Bosnian, Serbian, Macedonian, Slovenian, Albanian, Romanian, Hungarian, Finnish, Estonian, Lithuanian, Latvian, Turkish, Azerbaijani, Persian, Urdu, Thai, Lao, Vietnamese, Indonesian, Chinese, Japanese and Korean.
+Albanian, Azerbaijani, Bosnian, Bulgarian, Chinese, Croatian, Czech, Dutch, English, Estonian, Finnish, French, German, Hungarian, Indonesian, Italian, Japanese, Korean, Lao, Latvian, Lithuanian, Macedonian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Thai, Turkish, Ukrainian, Urdu and Vietnamese.
 
-<b>Private by design</b>
-- No account, no ads, no tracking, no time limit
-- Internet is only used to download a speech model
-- Password and PIN fields are skipped
-- History stays on your phone, and you can delete it at any time
+<b>When you start</b>
+Choose your language. Eqho downloads it once (32 to 640 MB). After that, Eqho also works without internet.
 
 <b>Good to know</b>
-- You download a speech model once, 130 to 640 MB depending on language and quality
-- Speech models: NVIDIA Parakeet and OpenAI Whisper, run by sherpa-onnx and whisper.cpp
-- The floating button uses Android's accessibility service to know when you are typing and to insert your words. If you turn on the button in WhatsApp, it also looks for voice notes there, their length and time, never at your messages. This is optional, the keyboard works without it.
+- The Eqho button uses Android's accessibility service. It sees when you are writing and reads the text box you are in, so your words go in the right place. If you turn on the WhatsApp button, it also looks for voice notes on the screen, but does not read your chats. It skips password fields. What it reads is not saved or sent.
+- You don't have to use this service. The Eqho keyboard works without it.
+- The AI that writes your words: NVIDIA Parakeet, TinyASR and OpenAI Whisper, run by sherpa-onnx, TinyASR and whisper.cpp.

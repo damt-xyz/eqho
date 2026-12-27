@@ -16,7 +16,7 @@
   - **White marks a choice only inside a grey tray** (tab bar, segmented choices). A chosen or pressed button that stands on a card or on the page is `choice-selected` (`#D8DCE3` / `#373737`): white on white does not show in the light theme (owner, 2026-12-25).
 - Hover changes color only, never font weight.
 - **Logo colors:** The wordmark and the icon have one color for all their parts: **`#3DB2FF` on dark** and **`#0078D4` on light**. Never two blues in one logo, no gradient, no other color. An icon file that is shown on every background (`eqho.ico`, `eqho.icns`) uses `#3DB2FF`. The status dot beside it uses the accent color, not the logo color. Vector files: `logo/eqho_wordmark_{dark,light}.svg` and `logo/eqho_icon_{dark,light}.svg`. The PNG, ICO and ICNS files come from `tools/make_icons.py`.
-- **Copy tone:** Quiet, direct, never alarmist or nagging. State what happened and give one clear action.
+- **Copy tone:** Quiet, direct, never alarmist or nagging. State what happened and give one clear action. How to write is in section 6.
 
 ---
 
@@ -82,3 +82,30 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 - **Calm trial UI:**
   - Active trial: single quiet bottom footer line (`"N day(s) left in your trial · Buy Eqho"` on the left, clickable `"Made by damt.xyz"` on the right; `"Made with Slint"` attribution lives in `Settings → About`).
   - Expired trial: neutral `Theme.surface` top banner with accent `Buy Eqho` button—never red/yellow alarm chrome.
+
+---
+
+## 6. Writing: say it so that a five-year-old understands it
+
+Owner rule (2026-12-27) for everything people read: store texts and pictures, texts in the app, website, release notes, messages to testers. People decide in seconds, and Eqho is new to them.
+
+1. **Say what the app does, first.** "Turn your voice into text." Not how it works, not how it feels.
+2. **Say what happens, not a slogan.** If someone could ask "what does that mean?", write it again.
+3. **Never try to sound smart.** No wordplay, no big claims, no headings that praise us.
+4. **Short sentences, one thing in each.** Everyday words. No technical words without saying what they mean.
+5. **Every sentence must be true.** Check it in the app: numbers, sizes, "any app", and what Eqho reads or sends.
+6. **Use the same words everywhere** for the same thing.
+
+| Do not write | Why | Write |
+|---|---|---|
+| Talk instead of typing | abstract, does not say what you get | Turn your voice into text. Write messages with your voice. |
+| Your voice never leaves your phone. Your voice stays on your phone. | a slogan | Your voice is not sent to anyone. |
+| Offline, 100% offline, local | sounds as if the app has no internet or is limited | This happens on your phone. Or, if that is what you mean: Works without internet. |
+| Private AI | does not say what it does | Turns your voice into text with AI that runs on your phone. |
+| Speech model, offline model | technical | Language: "Choose your language. Eqho downloads it once." |
+| Speaks 36 languages | the app does not speak | Works in 36 languages |
+| Find anything you said | vague | All your texts in one place. Search, copy and share them. |
+| Works in any app | not true, password fields are skipped | Works in almost any app |
+| Why people switch to Eqho | presumptuous | A heading that says what the part is about, for example "Price" |
+
+**Before you publish a text:** read it as someone who has never heard of Eqho. After the first line, they must know what the app does.

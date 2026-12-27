@@ -1,6 +1,6 @@
 # Eqho Android
 
-Offline on-device voice-to-text dictation for Android, sharing `eqho-core` (Rust) and `whisper.cpp` with Desktop Eqho.
+Eqho for Android turns your voice into text on your phone. It shares `eqho-core` (Rust) and `whisper.cpp` with Desktop Eqho.
 
 Licensed under **GNU AGPL-3.0** (`AGPL-3.0-only`). External pull requests require signing the [damt.xyz CLA](https://github.com/damt-xyz/.github/blob/main/CLA.md); see [CONTRIBUTING.md](https://github.com/damt-xyz/.github/blob/main/CONTRIBUTING.md).
 
@@ -42,5 +42,6 @@ Build `libeqho_mobile_ffi.so` and `libwhisper.so` (16 KB page-size aligned for A
 
 ## F-Droid Metadata
 
+- The Google Play texts are in `docs/store/PLAY-LISTING.md`. How to write them: `docs/ai/BRAND_STYLE_GUIDE.md`, section 6.
 - The F-Droid store text and pictures live in `fastlane/metadata/android/en-US/` in the repository root. F-Droid does not look for them anywhere else.
 - A ready-to-submit `fdroiddata` recipe template lives in `mobile/android/fdroid/xyz.damt.eqho.yml`.
