@@ -1,4 +1,6 @@
-Eqho turns your voice into text. You talk, and Eqho writes it down. This happens on your phone. Your voice is not sent to anyone.
+Eqho turns your voice into text. You talk, and Eqho writes it down.
+
+Your phone does all the work. There is no cloud, and your voice is never uploaded to a server.
 
 <b>Write messages with your voice</b>
 Tap the Eqho button above your keyboard and talk. Eqho writes what you say. This works in messages, emails, notes and almost any other app. You can also use the Eqho keyboard.
@@ -10,7 +12,7 @@ Share a voice note with Eqho and read it. For WhatsApp, you can also turn on a b
 Choose a recording of a meeting, podcast or lecture. Eqho writes it down, and you can copy, share or export the text.
 
 <b>Privacy</b>
-- Your voice and your texts are not sent to anyone
+- Your voice and your texts are never uploaded. We cannot hear or read them
 - No account, no ads, no tracking, no time limit
 - Eqho only uses the internet to download a language
 - Your texts are saved on your phone, and you can delete them at any time

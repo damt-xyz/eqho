@@ -99,7 +99,7 @@ Owner rule (2026-12-27) for everything people read: store texts and pictures, te
 | Do not write | Why | Write |
 |---|---|---|
 | Talk instead of typing | abstract, does not say what you get | Turn your voice into text. Write messages with your voice. |
-| Your voice never leaves your phone. Your voice stays on your phone. | a slogan | Your voice is not sent to anyone. |
+| Your voice never leaves your phone. Your voice stays on your phone. Your voice is not sent to anyone. | a slogan, or it leaves open: sent where? | Your phone does all the work. There is no cloud, and your voice is never uploaded to a server. |
 | Offline, 100% offline, local | sounds as if the app has no internet or is limited | This happens on your phone. Or, if that is what you mean: Works without internet. |
 | Private AI | does not say what it does | Turns your voice into text with AI that runs on your phone. |
 | Speech model, offline model | technical | Language: "Choose your language. Eqho downloads it once." |

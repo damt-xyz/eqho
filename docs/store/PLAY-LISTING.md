@@ -15,7 +15,9 @@ Turn your voice into text. For messages, voice notes and recordings.
 
 ## Full description (4000 characters)
 ```
-Eqho turns your voice into text. You talk, and Eqho writes it down. This happens on your phone. Your voice is not sent to anyone.
+Eqho turns your voice into text. You talk, and Eqho writes it down.
+
+Your phone does all the work. There is no cloud, and your voice is never uploaded to a server.
 
 WRITE MESSAGES WITH YOUR VOICE
 Tap the Eqho button above your keyboard and talk. Eqho writes what you say. This works in messages, emails, notes and almost any other app.
@@ -27,8 +29,8 @@ TURN RECORDINGS INTO TEXT
 Choose a recording of a meeting, podcast or lecture. Eqho writes it down, and you can copy or share the text. Works with MP3, M4A, WAV, OPUS, OGG and FLAC files.
 
 PRIVACY
-• Eqho uses AI to write your words. The AI runs on your phone, not in a cloud.
-• Your voice and your texts are not sent to us or to anyone else.
+• Eqho uses AI to write your words. The AI runs on your phone, not on a cloud server.
+• Your voice and your texts are never uploaded. We cannot hear or read them.
 • No account and no ads.
 
 ALL YOUR TEXTS IN ONE PLACE
@@ -69,7 +71,7 @@ Do you speak one of the new languages? Tell us what Eqho gets wrong: contact@dam
 1. **Write messages with your voice.** *Works in almost any app*
 2. **Turn voice notes into text.** *Read them instead of listening*
 3. **Turn recordings into text.** *Meetings, podcasts, lectures*
-4. **Your voice is not sent to anyone.** *No cloud, no account*
+4. **Works without the cloud.** *Your voice is not uploaded to any server*
 5. **Works in 36 languages.** *Pick yours and start talking*
 6. **See how much time you save.** *Talking is faster than typing*
 7. **All your texts in one place.** *Search, copy and share them*
