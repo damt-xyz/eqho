@@ -19,8 +19,8 @@ use eqho_core::vad::{
     FINE_CHUNK_SAMPLES, LIVE_MAX_PHRASE_S, PhraseSegmenter, SAMPLE_RATE, VadEvent,
 };
 use eqho_engine::{
-    DictationCoordinator, EqhoPlatform, SpeechBackend, UiEventSink,
-    split_audio_into_chunks, write_wav_16k_mono,
+    ChunkLength, DictationCoordinator, EqhoPlatform, SpeechBackend, UiEventSink, take_chunk,
+    write_wav_16k_mono,
 };
 use eqho_host::{HostSegment, ModelHostError, ModelInfo};
 use eqho_platform::resample::StreamingResampler;
@@ -734,7 +734,9 @@ fn stress_long_audio_resampling_chunking_and_exports() {
     );
 
     // Silence-aware chunk splitting over full 3-minute audio covers every single sample.
-    let chunks = split_audio_into_chunks(&out_16k);
+    let mut rest = out_16k.as_slice();
+    let chunks: Vec<&[f32]> =
+        std::iter::from_fn(|| take_chunk(&mut rest, ChunkLength::Long)).collect();
     assert!(chunks.len() >= 7 && chunks.len() <= 10);
     let total_chunk_samples: usize = chunks.iter().map(|c| c.len()).sum();
     assert_eq!(total_chunk_samples, out_16k.len());

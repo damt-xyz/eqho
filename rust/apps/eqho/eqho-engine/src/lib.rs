@@ -15,6 +15,6 @@ pub use traits::{
     DictationSessionStats, EqhoPlatform, NoopUiSink, SpeechBackend, UiEventSink,
 };
 pub use wav_source::{
-    ChunkLength, TestAudioStream, load_audio_16k_mono, load_wav_16k_mono,
+    ChunkLength, TestAudioStream, load_audio_16k_mono, load_wav_16k_mono, take_chunk,
     write_wav_16k_mono,
 };

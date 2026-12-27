@@ -634,6 +634,32 @@ fn normalize_hallucination_probe(text: &str) -> String {
         .to_owned()
 }
 
+/// Keep one copy of up to 12 characters that a model writes over and over without a space, as
+/// happens in Japanese. Nobody says something five times in a row that is 24 characters long.
+fn collapse_unspaced_loops(text: &str) -> String {
+    const LONGEST: usize = 12;
+    const MIN_REPEATS: usize = 5;
+    const MIN_CHARS: usize = 24;
+
+    let chars: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let found = (1..=LONGEST).find_map(|n| {
+            let unit = chars.get(i..i + n)?;
+            if unit.iter().any(|c| c.is_whitespace()) || !unit.iter().any(|c| c.is_alphabetic()) {
+                return None;
+            }
+            let repeats = chars[i..].chunks(n).take_while(|next| *next == unit).count();
+            (repeats >= MIN_REPEATS && repeats * n >= MIN_CHARS).then_some((n, repeats))
+        });
+        let (unit, skip) = found.map_or((1, 1), |(n, repeats)| (n, n * repeats));
+        out.extend(&chars[i..i + unit]);
+        i += skip;
+    }
+    out
+}
+
 /// Remove known Whisper subtitle-credit artifacts (e.g. `"Субтитрувальниця Оля Шор"`) case-
 /// insensitively (Unicode-aware) and collapse runaway 3+-consecutive phrase repetition loops.
 fn scrub_segment_hallucinations(raw: &str) -> String {
@@ -659,6 +685,7 @@ fn scrub_segment_hallucinations(raw: &str) -> String {
     }
 
     // 2. Collapse consecutive 1..=24 word Whisper decoder loops when repeated >= 3 times in a row.
+    let text = collapse_unspaced_loops(&text);
     let words: Vec<&str> = text.split_whitespace().collect();
     if words.is_empty() {
         return String::new();
@@ -1168,6 +1195,20 @@ mod tests {
             scrub_segment_hallucinations(&raw),
             sentence.to_owned()
         );
+    }
+
+    #[test]
+    fn loops_without_spaces_collapse_to_once() {
+        // Seen in a Japanese recording: one character 240 times, in the middle of the text.
+        let raw = format!("覚えておいてください。{}提言のうち、最初の点。", "至".repeat(240));
+        assert_eq!(scrub_segment_hallucinations(&raw), "覚えておいてください。至提言のうち、最初の点。");
+        assert_eq!(scrub_segment_hallucinations(&"ありがとう。".repeat(9)), "ありがとう。");
+        // Things people do say or write stay as they are.
+        for fine in
+            ["はい、はい、はい、はい。", "ああああああ", "hahahahaha", "1000000000000000000000000000000", "Bananarama"]
+        {
+            assert_eq!(scrub_segment_hallucinations(fine), fine);
+        }
     }
 
     #[test]

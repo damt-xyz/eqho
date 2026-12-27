@@ -483,7 +483,7 @@ impl DictationCoordinator {
             return Err(language_not_ready_text(wanted_lang));
         }
 
-        recording.set_chunk_length(ChunkLength::for_model(&settings.model_size));
+        recording.set_chunk_length(ChunkLength::for_model(&settings.model_size, wanted_lang.trim()));
         // The first chunk also tells whether the file can be read, and how long it is.
         let Some(first) = recording.next_chunk(is_stopped)? else {
             return Err(if is_stopped() { FILE_STOPPED } else { "Audio file is empty." }.to_owned());
@@ -4736,21 +4736,26 @@ mod tests {
     }
 
     #[test]
-    fn a_meeting_in_english_is_cut_into_short_chunks() {
+    fn chunks_are_as_long_as_the_model_can_take() {
         let dir = temp_dir("short_chunks");
         let minute = vec![0.1; SAMPLE_RATE * 60];
-        for (model, count) in
-            [("parakeet-tdt-v2", 8..=15), ("parakeet-110m-en", 8..=15), ("small-q5", 2..=4)]
-        {
+        let (short, long) = (8..=15, 2..=4);
+        for (model, lang, count) in [
+            ("parakeet-tdt-v2", "en", &short),
+            ("parakeet-110m-en", "en", &short),
+            ("cohere-transcribe-2.0-nano", "ja", &short),
+            ("cohere-transcribe-2.0-nano", "ko", &long),
+            ("small-q5", "en", &long),
+        ] {
             let coord = file_coordinator(&dir, 30);
             let mut recording = LoadedRecording::new(&minute);
             let done = coord
                 .transcribe_recording(
-                    &mut recording, None, None, Some("en"), Some(model), None, &|| false, |_| {},
+                    &mut recording, None, None, Some(lang), Some(model), None, &|| false, |_| {},
                 )
                 .unwrap();
             let chunks = done.entry.text.to_lowercase().matches("part").count();
-            assert!(count.contains(&chunks), "{model}: {chunks}");
+            assert!(count.contains(&chunks), "{model}, {lang}: {chunks}");
             coord.shutdown();
         }
         let _ = fs::remove_dir_all(&dir);

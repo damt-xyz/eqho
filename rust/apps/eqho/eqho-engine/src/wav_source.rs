@@ -587,17 +587,18 @@ pub enum ChunkLength {
     /// 18 to 28 seconds: the more a model hears at once, the better it writes.
     #[default]
     Long,
-    /// 4 to 8 seconds, for models that skip a voice when several people talk in one chunk.
+    /// 4 to 8 seconds, for models that lose words when several people talk in one chunk.
     Short,
 }
 
 impl ChunkLength {
-    /// Parakeet's English models leave out whole sentences when speakers change within a long
-    /// chunk (see `docs/ai/DECISIONS.md`, 2026-12-27).
+    /// With long chunks, Parakeet's English models leave out sentences when speakers change, and
+    /// Japanese loses or repeats some (measured, see `docs/ai/DECISIONS.md`, 2026-12-27).
     #[must_use]
-    pub fn for_model(model: &str) -> Self {
-        match model {
-            "parakeet-110m-en" | "parakeet-tdt-v2" => Self::Short,
+    pub fn for_model(model: &str, language: &str) -> Self {
+        match (model, language) {
+            ("parakeet-110m-en" | "parakeet-tdt-v2" | "reazonspeech-ja", _)
+            | ("cohere-transcribe-2.0-nano", "ja") => Self::Short,
             _ => Self::Long,
         }
     }
