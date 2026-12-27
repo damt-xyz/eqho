@@ -1,6 +1,6 @@
 # Google Play Listing: Eqho for Android (Ready to Paste)
 
-Texts and pictures for the Play Store, version 0.2.2 (49). How to write them: `docs/ai/BRAND_STYLE_GUIDE.md`, section 6. Google does not allow prices, percentages or calls to action in the pictures.
+Texts and pictures for the Play Store, version 0.2.2 (49). How to write them: `docs/ai/BRAND_STYLE_GUIDE.md`, section 6. Google does not allow prices, percentages or calls to action in the pictures. The finished pictures and the banner are in [`play-pictures/`](play-pictures/), and the same ones in `fastlane/metadata/android/en-US/images/`.
 
 ## App name (30 characters)
 ```
