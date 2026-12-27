@@ -63,7 +63,7 @@ Do you speak one of the new languages? Tell us what Eqho gets wrong: contact@dam
 ```
 
 ## Banner ("Feature graphic", 1024x500)
-**Turn your voice into text.** *For messages, voice notes and recordings* (light background, headline on the left, below it a long sound wave that runs up to a tilted, simple email with a grey outline and the written text). The same file is `fastlane/metadata/android/en-US/images/featureGraphic.png`.
+**Turn your voice into text.** *For messages, voice notes and recordings* (light background, headline on the left, below it a long sound wave that runs towards a tilted, simple email with a thin grey outline and the written text). The same file is `fastlane/metadata/android/en-US/images/featureGraphic.png`.
 
 ## Phone pictures (1080x1920)
 1. **Write messages with your voice.** *Works in almost any app*
