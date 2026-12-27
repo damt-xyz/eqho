@@ -1360,6 +1360,10 @@ msgid "Last dictation · {0}"
 msgstr "Последняя диктовка · {0}"
 
 #: ModelDetails.kt
+msgid "Converted by {0}"
+msgstr "Преобразовано проектом {0}"
+
+#: ModelDetails.kt
 msgid "More details"
 msgstr "Подробнее"
 
@@ -2220,12 +2224,12 @@ msgid "Use Eqho as much as you like."
 msgstr "Пользуйтесь Eqho сколько угодно."
 
 #: UpgradeUnlockDialog.kt
-msgid "No weekly limit for dictation and voice notes"
-msgstr "Без недельного лимита на диктовку и голосовые сообщения"
+msgid "No weekly limit"
+msgstr "Без недельного лимита"
 
 #: UpgradeUnlockDialog.kt
-msgid "Meetings, podcasts, lectures of any length"
-msgstr "Встречи, подкасты и лекции любой длины"
+msgid "Transcribe audio of any length"
+msgstr "Расшифровка аудио любой длины"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

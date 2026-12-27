@@ -12,7 +12,7 @@ import xyz.damt.eqho.engine.SherpaOnnxCatalog
 /** The worker's trust checks: catalog equality and the parsed URL allow-list. */
 class ModelFileSetValidatorTest {
 
-    private val key: String = SherpaOnnxCatalog.modelSpecs().first { it.isOnnxModel }.key
+    private val key: String = SherpaOnnxCatalog.PARAKEET_TDT_V2
     private val catalogFiles: List<ModelFileSpec> = SherpaOnnxCatalog.filesForKey(key)!!
 
     private fun trusted(url: String) = ModelFileSetValidator.isTrustedModelUrl(url)

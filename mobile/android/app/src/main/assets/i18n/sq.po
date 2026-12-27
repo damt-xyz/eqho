@@ -1353,6 +1353,10 @@ msgid "Last dictation · {0}"
 msgstr "Diktimi i fundit · {0}"
 
 #: ModelDetails.kt
+msgid "Converted by {0}"
+msgstr "Konvertuar nga {0}"
+
+#: ModelDetails.kt
 msgid "More details"
 msgstr "Më shumë hollësi"
 
@@ -2205,12 +2209,12 @@ msgid "Use Eqho as much as you like."
 msgstr "Përdore Eqho sa të duash."
 
 #: UpgradeUnlockDialog.kt
-msgid "No weekly limit for dictation and voice notes"
-msgstr "Pa kufi javor për diktimin dhe mesazhet zanore"
+msgid "No weekly limit"
+msgstr "Pa kufi javor"
 
 #: UpgradeUnlockDialog.kt
-msgid "Meetings, podcasts, lectures of any length"
-msgstr "Takime, podkaste dhe leksione të çdo gjatësie"
+msgid "Transcribe audio of any length"
+msgstr "Audio të çdo gjatësie në tekst"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

@@ -41,7 +41,7 @@ class SherpaModelFilesTest {
     @Test
     fun encodeDecodeRoundTripsOrderedFallbackUrls() {
         val github = "https://github.com/damt-xyz/eqho-models/releases/download/english-flash-v1/encoder.int8.onnx"
-        val huggingFace = "https://huggingface.co/punitd/sherpa-onnx-parakeet/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/encoder.int8.onnx"
+        val huggingFace = "https://huggingface.co/example/sherpa-onnx-parakeet/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/encoder.int8.onnx"
         val files = listOf(
             ModelFileSpec("encoder.int8.onnx", 131113202L, "aa", github, fallbackUrls = listOf(huggingFace))
         )

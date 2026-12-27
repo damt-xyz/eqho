@@ -78,6 +78,13 @@ class DownloadedCardsTest {
         assertTrue(source.realModelName.startsWith("NVIDIA Parakeet"))
         assertTrue(source.huggingFaceBrowseUrl.startsWith("https://huggingface.co/"))
     }
+    @Test fun nvidiaModelsLinkToNvidiaAndNameTheConverter() {
+        SherpaOnnxCatalog.modelSpecs().forEach { model ->
+            val source = modelSource(model)
+            assertTrue(source.huggingFaceBrowseUrl, source.huggingFaceBrowseUrl.startsWith("https://huggingface.co/nvidia/parakeet-tdt"))
+            assertEquals("sherpa-onnx", source.convertedBy)
+        }
+    }
     @Test fun pendingFailureAndCompletionFollowObservedDownloadLifecycle() {
         val pending = xyz.damt.eqho.data.EqhoSettings(downloadedCardsMigrated = true, pendingDownloadedCards = setOf("de|STANDARD"))
         val stale = reconcileDownloadedCards(pending, available, mapOf(key to xyz.damt.eqho.models.ModelDownloadStatus.FAILED))

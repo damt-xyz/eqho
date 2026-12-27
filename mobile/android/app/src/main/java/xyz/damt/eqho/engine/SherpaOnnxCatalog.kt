@@ -60,13 +60,12 @@ object SherpaOnnxCatalog {
     // Fallback host: Hugging Face, pinned to the exact upstream commits (`sha`) so a
     // repo-side file swap can never silently break the SHA-256-verified file sets below.
     // The SHA-256 check is mandatory and identical on both hosts.
+    // The 110M model has no fallback: its only copy on Hugging Face belongs to a private user.
     private const val GITHUB_RELEASES_BASE_URL =
         "https://github.com/damt-xyz/eqho-models/releases/download"
     private const val PARAKEET_110M_EN_TAG = "english-flash-v1"
     private const val PARAKEET_TDT_V2_TAG = "english-turbo-v1"
     private const val PARAKEET_TDT_V3_TAG = "european-turbo-v1"
-    private const val PARAKEET_110M_EN_HF_URL =
-        "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d"
     private const val PARAKEET_TDT_V2_HF_URL =
         "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8/resolve/84b478d541cdbf0c296a7ab5f1e20a6f8f998114"
     private const val PARAKEET_TDT_V3_HF_URL =
@@ -92,29 +91,25 @@ object SherpaOnnxCatalog {
                     filename = "encoder.int8.onnx",
                     bytes = 131113202L,
                     sha256 = "0f35509ddeb9b39002fb077d979a9fe74f06eb0bc4dd5c34f512f82e5111d657",
-                    url = "$GITHUB_RELEASES_BASE_URL/$PARAKEET_110M_EN_TAG/encoder.int8.onnx",
-                    fallbackUrls = listOf("$PARAKEET_110M_EN_HF_URL/encoder.int8.onnx")
+                    url = "$GITHUB_RELEASES_BASE_URL/$PARAKEET_110M_EN_TAG/encoder.int8.onnx"
                 ),
                 ModelFileSpec(
                     filename = "decoder.int8.onnx",
                     bytes = 3955863L,
                     sha256 = "f7c331c5504c2e593c76ed22b728e3f554af6c4a383dde862e719ced08b1da19",
-                    url = "$GITHUB_RELEASES_BASE_URL/$PARAKEET_110M_EN_TAG/decoder.int8.onnx",
-                    fallbackUrls = listOf("$PARAKEET_110M_EN_HF_URL/decoder.int8.onnx")
+                    url = "$GITHUB_RELEASES_BASE_URL/$PARAKEET_110M_EN_TAG/decoder.int8.onnx"
                 ),
                 ModelFileSpec(
                     filename = "joiner.int8.onnx",
                     bytes = 1411403L,
                     sha256 = "bf7dff69e9f2cdbe9943d70da358f38b361c115ba0105bae7e908e0d6ec782f6",
-                    url = "$GITHUB_RELEASES_BASE_URL/$PARAKEET_110M_EN_TAG/joiner.int8.onnx",
-                    fallbackUrls = listOf("$PARAKEET_110M_EN_HF_URL/joiner.int8.onnx")
+                    url = "$GITHUB_RELEASES_BASE_URL/$PARAKEET_110M_EN_TAG/joiner.int8.onnx"
                 ),
                 ModelFileSpec(
                     filename = "tokens.txt",
                     bytes = 9953L,
                     sha256 = "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10",
-                    url = "$GITHUB_RELEASES_BASE_URL/$PARAKEET_110M_EN_TAG/tokens.txt",
-                    fallbackUrls = listOf("$PARAKEET_110M_EN_HF_URL/tokens.txt")
+                    url = "$GITHUB_RELEASES_BASE_URL/$PARAKEET_110M_EN_TAG/tokens.txt"
                 )
             )
         ),

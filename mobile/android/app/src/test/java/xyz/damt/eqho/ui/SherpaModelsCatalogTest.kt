@@ -54,10 +54,15 @@ class SherpaModelsCatalogTest {
                     "GitHub release URL expected: ${file.url}",
                     file.url.startsWith("https://github.com/damt-xyz/eqho-models/releases/download/${releaseTags[key]}/")
                 )
-                // Fallback host: Hugging Face, exactly one URL per file.
+                // Fallback host: Hugging Face, exactly one URL per file. English Light has none,
+                // because its only copy there belongs to a private user.
+                if (key == SherpaOnnxCatalog.PARAKEET_110M_EN) {
+                    assertTrue(file.fallbackUrls.isEmpty())
+                    return@forEach
+                }
                 assertEquals(1, file.fallbackUrls.size)
                 val hfUrl = file.fallbackUrls.single()
-                assertTrue(hfUrl.startsWith("https://huggingface.co/"))
+                assertTrue(hfUrl.startsWith("https://huggingface.co/csukuangfj/"))
                 assertFalse("URL must not use resolve/main: $hfUrl", hfUrl.contains("/resolve/main/"))
                 val commit = hfUrl.substringAfter("/resolve/", "").substringBefore('/')
                 assertTrue("URL must pin a 40-hex commit: $hfUrl", commit.length == 40 && commit.all { it.isDigit() || it in 'a'..'f' })
@@ -127,13 +132,13 @@ class SherpaModelsCatalogTest {
         assertEquals(6144L, byKey.getValue("parakeet-tdt-v2").ramRequirementMb)
         assertEquals(6144L, byKey.getValue("parakeet-tdt-v3").ramRequirementMb)
         // File sets are complete, sizes match the sum of verified files, URLs are
-        // GitHub-first with one Hugging Face fallback each
+        // GitHub-first
         SherpaOnnxCatalog.SHERPA_MODEL_KEYS.forEach { key ->
             val spec = SherpaOnnxCatalog.specForKey(key)!!
             assertTrue(spec.onnxFiles.isNotEmpty())
             spec.onnxFiles.forEach { file ->
                 assertTrue(file.url.startsWith("https://github.com/damt-xyz/eqho-models/releases/download/"))
-                assertTrue(file.fallbackUrls.single().startsWith("https://huggingface.co/"))
+                assertTrue(file.fallbackUrls.all { it.startsWith("https://huggingface.co/") })
                 assertTrue(file.bytes > 0L)
                 assertEquals(64, file.sha256.length)
             }

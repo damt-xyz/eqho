@@ -32,11 +32,15 @@ import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.theme.EqhoTextStyles
 import xyz.damt.eqho.theme.languageTabColors
 
-/** Real model name + the page it comes from, shown in the model details (the NVIDIA credit lives here). */
+/**
+ * Real model name + the page of the people who made it, shown in the model details (the NVIDIA
+ * credit lives here). [convertedBy] names the project that made the phone version, if there is one.
+ */
 internal data class ModelSource(
     val realModelName: String,
     val huggingFaceBrowseUrl: String,
-    val licence: String = "CC-BY-4.0"
+    val licence: String = "CC-BY-4.0",
+    val convertedBy: String? = null
 )
 
 /** Real model name + Hugging Face link shown in the details. */
@@ -46,15 +50,18 @@ internal fun modelSource(model: MobileModelInfo): ModelSource {
     when (key) {
         SherpaOnnxCatalog.PARAKEET_110M_EN -> return ModelSource(
             realModelName = "NVIDIA Parakeet TDT 110M",
-            huggingFaceBrowseUrl = "https://huggingface.co/punitd/sherpa-onnx-nemo-parakeet_tdt_transducer_110m-en-36000-int8"
+            huggingFaceBrowseUrl = "https://huggingface.co/nvidia/parakeet-tdt_ctc-110m",
+            convertedBy = "sherpa-onnx"
         )
         SherpaOnnxCatalog.PARAKEET_TDT_V2 -> return ModelSource(
             realModelName = "NVIDIA Parakeet TDT 0.6B v2",
-            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v2-int8"
+            huggingFaceBrowseUrl = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v2",
+            convertedBy = "sherpa-onnx"
         )
         SherpaOnnxCatalog.PARAKEET_TDT_V3 -> return ModelSource(
             realModelName = "NVIDIA Parakeet TDT 0.6B v3",
-            huggingFaceBrowseUrl = "https://huggingface.co/csukuangfj/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+            huggingFaceBrowseUrl = "https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3",
+            convertedBy = "sherpa-onnx"
         )
     }
 
@@ -80,8 +87,9 @@ internal fun ModelDetailsPanel(model: MobileModelInfo, modifier: Modifier = Modi
         verticalAlignment = Alignment.CenterVertically
     ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            listOf(
+            listOfNotNull(
                 source.realModelName,
+                source.convertedBy?.let { tr("Converted by {0}", it) },
                 "${tr("{0}\u00A0MB", model.sizeMb.toInt())} · ${source.licence}"
             ).forEach { line ->
                 Text(

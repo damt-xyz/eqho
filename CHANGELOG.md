@@ -1,5 +1,11 @@
 # Changelog
 
+## Android 0.2.3 (50), in progress
+
+- The details of the NVIDIA speech models link to NVIDIA's own pages and say who converted them for phones: "Converted by sherpa-onnx".
+- English Light is downloaded only from Eqho's own GitHub releases. The backup copy on the page of a private user is gone.
+- The Unlimited card is shorter and complete: "No weekly limit", "Transcribe audio of any length", "Pay once, no subscription, no ads". Before, the first line left out recordings, although they have no weekly limit either.
+
 ## Android 0.2.2 (49)
 
 - Long recordings such as meetings, podcasts and lectures work. Eqho reads a file piece by piece, so its length no longer matters for the memory. Before, a recording of an hour could end with an error.

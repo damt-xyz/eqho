@@ -1353,6 +1353,10 @@ msgid "Last dictation · {0}"
 msgstr "Viimane dikteerimine · {0}"
 
 #: ModelDetails.kt
+msgid "Converted by {0}"
+msgstr "Teisendas {0}"
+
+#: ModelDetails.kt
 msgid "More details"
 msgstr "Rohkem üksikasju"
 
@@ -2205,12 +2209,12 @@ msgid "Use Eqho as much as you like."
 msgstr "Kasuta Eqhot nii palju, kui soovid."
 
 #: UpgradeUnlockDialog.kt
-msgid "No weekly limit for dictation and voice notes"
-msgstr "Dikteerimisel ja häälsõnumitel pole nädala piirangut"
+msgid "No weekly limit"
+msgstr "Nädala piirangut pole"
 
 #: UpgradeUnlockDialog.kt
-msgid "Meetings, podcasts, lectures of any length"
-msgstr "Igas pikkuses koosolekud, taskuhäälingud ja loengud"
+msgid "Transcribe audio of any length"
+msgstr "Igas pikkuses heli kirjutamine tekstiks"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

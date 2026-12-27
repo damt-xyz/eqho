@@ -1360,6 +1360,10 @@ msgid "Last dictation · {0}"
 msgstr "Paskutinis diktavimas · {0}"
 
 #: ModelDetails.kt
+msgid "Converted by {0}"
+msgstr "Konvertavo {0}"
+
+#: ModelDetails.kt
 msgid "More details"
 msgstr "Daugiau informacijos"
 
@@ -2220,12 +2224,12 @@ msgid "Use Eqho as much as you like."
 msgstr "Naudok Eqho, kiek nori."
 
 #: UpgradeUnlockDialog.kt
-msgid "No weekly limit for dictation and voice notes"
-msgstr "Be savaitės limito diktavimui ir balso žinutėms"
+msgid "No weekly limit"
+msgstr "Be savaitės limito"
 
 #: UpgradeUnlockDialog.kt
-msgid "Meetings, podcasts, lectures of any length"
-msgstr "Bet kokios trukmės susitikimai, tinklalaidės ir paskaitos"
+msgid "Transcribe audio of any length"
+msgstr "Bet kokios trukmės garso įrašų transkribavimas"
 
 #: UpgradeUnlockDialog.kt
 msgid "Pay once, no subscription, no ads"

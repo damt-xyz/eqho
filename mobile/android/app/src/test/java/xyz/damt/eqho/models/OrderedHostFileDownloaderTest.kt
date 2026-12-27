@@ -27,7 +27,7 @@ class OrderedHostFileDownloaderTest {
     private val githubUrl =
         "https://github.com/damt-xyz/eqho-models/releases/download/english-flash-v1/encoder.int8.onnx"
     private val huggingFaceUrl =
-        "https://huggingface.co/punitd/sherpa-onnx-parakeet/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/encoder.int8.onnx"
+        "https://huggingface.co/example/sherpa-onnx-parakeet/resolve/66a4fa70643dc7ce25c9b38b2f87e1b35ddad33d/encoder.int8.onnx"
     private val pinnedSha = "450e56bd2f036fe5b6aa821865838cc5aa9d8b0106134ce9a9ba0664abe6cd10"
 
     private val noSleep: suspend (Long) -> Unit = {}
