@@ -12,7 +12,7 @@ use eqho_core::modelpick::{HardwareClass, HardwareSpecs};
 use eqho_core::settings::{ExportTarget, Settings};
 use eqho_ui::{
     DashboardWindow, DotLook, HeaderStatusInput, HoverTooltip, ONBOARDING_DEMO_STILL_MS,
-    SpeechLanguageTabInput, Theme, Tour, UnlimitedDot, apply_settings_to_window, blur_snapshot, blur_snapshot_strong,
+    SpeechLanguageTabInput, Theme, Tour, UnlimitedDot, UnlimitedSign, apply_settings_to_window, blur_snapshot, blur_snapshot_strong,
     build_history_rows, build_language_sheet_rows, build_model_cards,
     build_onboarding_model_options_for_specs, build_transcribe_rows,
     format_active_driver_display, onboarding_pill_frames,
@@ -997,7 +997,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     assert_ne!(line_light, long_light);
     win.set_transcribe_progress(-1.0);
     win.set_can_stop_file(false);
-    // The Microsoft Store version: a file is longer than the free limit.
+    // The Microsoft Store version: the window about Eqho Unlimited.
     let store_build = win.get_store_build();
     win.set_store_build(true);
     win.set_buy_label("Unlock Unlimited ($9.99)".into());
@@ -1005,13 +1005,37 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
     win.set_files_waiting(0);
     win.set_transcribe_status("".into());
     let before = render_dashboard_rgba(&window_adapter, &win, 940, 620, false);
-    win.set_file_limit_text("\"lecture.m4a\" is longer than the 60 minutes you get for free. Unlock Eqho Unlimited and transcribe as much as you want: meetings, podcasts and lectures of any length. You pay once, no subscription.".into());
-    for (dark, name) in [(false, "06g_file_limit_light_940x620"), (true, "06g_file_limit_dark_940x620")] {
-        let dialog = render_dashboard_rgba(&window_adapter, &win, 940, 620, dark);
-        maybe_save_png(dump_dir.as_ref(), name, &dialog, 940, 620);
-        assert_ne!(before, dialog);
+    let file = "\"lecture.m4a\" is longer than your 60 free minutes.";
+    for dark in [false, true] {
+        let mut seen = vec![before.clone()];
+        for (name, dialog, body, since) in [
+            ("offer", "offer", "", 0.0),
+            ("file", "file", file, 0.0),
+            ("on_the_way", "unlocked", "", 0.6),
+            ("unlocked", "unlocked", "", 1.15),
+        ] {
+            let look = DotLook { scale: 1.0, dark, moves: true, opens: true };
+            let mut sign = UnlimitedSign::new(1200);
+            let start = std::time::Instant::now();
+            let mut frame = sign.frame(start, look, false);
+            let mut at = 0;
+            while dialog == "unlocked" && frame.since_s < since {
+                at += 48;
+                frame = sign.frame(start + std::time::Duration::from_millis(at), look, true);
+            }
+            win.set_unlimited_hero(slint::Image::from_rgba8_premultiplied(frame.picture));
+            win.set_unlimited_since(frame.since_s);
+            win.set_unlimited_body(body.into());
+            win.set_unlimited_dialog(dialog.into());
+            let picture = render_dashboard_rgba(&window_adapter, &win, 940, 620, dark);
+            let theme = if dark { "dark" } else { "light" };
+            maybe_save_png(dump_dir.as_ref(), &format!("06g_unlimited_{name}_{theme}"), &picture, 940, 620);
+            assert!(!seen.contains(&picture), "{name} looks like another one");
+            seen.push(picture);
+        }
     }
-    win.set_file_limit_text("".into());
+    win.set_unlimited_dialog("".into());
+    win.set_unlimited_body("".into());
     assert!(before == render_dashboard_rgba(&window_adapter, &win, 940, 620, false), "it closes");
     win.set_store_build(store_build);
     win.set_transcribing_file(false);

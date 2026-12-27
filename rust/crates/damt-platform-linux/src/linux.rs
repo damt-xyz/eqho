@@ -242,6 +242,30 @@ impl Notifier for LinuxNotifier {
             .spawn();
         Ok(())
     }
+
+    /// `notify-send` 0.8 and later waits for the click and then prints the name of the action.
+    fn notify_with_click(
+        &self,
+        title: &str,
+        body: &str,
+        on_click: Box<dyn Fn() + Send + Sync>,
+    ) -> Result<(), PlatformError> {
+        let answer = Command::new("notify-send")
+            .args(["--app-name", &self.app_name, "--icon", &self.icon_name])
+            .args(["--action", "default=Open", "--", title, body])
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output();
+        match answer {
+            Ok(answer) if answer.status.success() => {
+                if answer.stdout.trim_ascii() == b"default" {
+                    on_click();
+                }
+                Ok(())
+            }
+            _ => self.notify(title, body),
+        }
+    }
 }
 
 /// Active monitor bounds via dynamic `libX11.so.6` + `libXrandr.so.2` (zero link-time dependency).
