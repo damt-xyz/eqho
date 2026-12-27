@@ -1139,7 +1139,7 @@ mod tests {
         assert!(looks_like_memory_error("std::bad_alloc in whisper"));
         assert!(!looks_like_memory_error("network timeout"));
         let msg = low_memory_warning(1024, 2048);
-        assert!(msg.contains("1.0 GB free"));
+        assert!(msg.contains("about 1.0 GB, and Eqho needs"));
         assert!(msg.contains("2.0 GB"));
     }
 }
