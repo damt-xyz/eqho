@@ -39,7 +39,7 @@ use eqho_platform::{
 
 use crate::audio_reader::{AudioFile, LoadedRecording, Recording};
 use crate::traits::{EqhoPlatform, SpeechBackend, UiEventSink};
-use crate::wav_source::TestAudioStream;
+use crate::wav_source::{ChunkLength, TestAudioStream};
 
 const AUDIO_QUEUE_CAPACITY: usize = 128;
 const CLIPBOARD_RESTORE_DELAY: Duration = Duration::from_millis(200);
@@ -483,6 +483,7 @@ impl DictationCoordinator {
             return Err(language_not_ready_text(wanted_lang));
         }
 
+        recording.set_chunk_length(ChunkLength::for_model(&settings.model_size));
         // The first chunk also tells whether the file can be read, and how long it is.
         let Some(first) = recording.next_chunk(is_stopped)? else {
             return Err(if is_stopped() { FILE_STOPPED } else { "Audio file is empty." }.to_owned());
@@ -4667,9 +4668,14 @@ mod tests {
         chunks: usize,
         seconds: Option<f64>,
         fails_at_end: bool,
+        length: ChunkLength,
     }
 
     impl Recording for FakeRecording {
+        fn set_chunk_length(&mut self, length: ChunkLength) {
+            self.length = length;
+        }
+
         fn next_chunk(&mut self, _is_stopped: &dyn Fn() -> bool) -> Result<Option<Vec<f32>>, String> {
             if self.chunks == 0 {
                 return if self.fails_at_end { Err("It broke.".to_owned()) } else { Ok(None) };
@@ -4714,7 +4720,7 @@ mod tests {
         let dir = temp_dir("long_file");
         let coord = file_coordinator(&dir, 200);
         // One hour and ten minutes.
-        let long = FakeRecording { chunks: 168, seconds: Some(4_200.0), fails_at_end: false };
+        let long = FakeRecording { chunks: 168, seconds: Some(4_200.0), fails_at_end: false, length: ChunkLength::Long };
         let (done, seen) = run_file(&coord, long, None, &|| false);
         let done = done.unwrap();
         assert_eq!((done.stopped, done.note), (false, None));
@@ -4730,6 +4736,27 @@ mod tests {
     }
 
     #[test]
+    fn a_meeting_in_english_is_cut_into_short_chunks() {
+        let dir = temp_dir("short_chunks");
+        let minute = vec![0.1; SAMPLE_RATE * 60];
+        for (model, count) in
+            [("parakeet-tdt-v2", 8..=15), ("parakeet-110m-en", 8..=15), ("small-q5", 2..=4)]
+        {
+            let coord = file_coordinator(&dir, 30);
+            let mut recording = LoadedRecording::new(&minute);
+            let done = coord
+                .transcribe_recording(
+                    &mut recording, None, None, Some("en"), Some(model), None, &|| false, |_| {},
+                )
+                .unwrap();
+            let chunks = done.entry.text.to_lowercase().matches("part").count();
+            assert!(count.contains(&chunks), "{model}: {chunks}");
+            coord.shutdown();
+        }
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
     fn what_was_written_is_kept_when_a_file_ends_early() {
         let dir = temp_dir("file_ends_early");
         let coord = file_coordinator(&dir, 50);
@@ -4740,7 +4767,7 @@ mod tests {
             asked.set(asked.get() + 1);
             coord.history().read_all().is_empty() && asked.get() > 5
         };
-        let ten = |fails_at_end| FakeRecording { chunks: 10, seconds: Some(250.0), fails_at_end };
+        let ten = |fails_at_end| FakeRecording { chunks: 10, seconds: Some(250.0), fails_at_end, length: ChunkLength::Long };
         let (done, _) = run_file(&coord, ten(false), None, &is_stopped);
         let done = done.unwrap();
         assert!(done.stopped && done.note.is_none());
@@ -4767,7 +4794,7 @@ mod tests {
         let dir = temp_dir("file_limit");
         let coord = file_coordinator(&dir, 400);
         let hour = Some(3_600.0);
-        let file = |chunks, seconds| FakeRecording { chunks, seconds, fails_at_end: false };
+        let file = |chunks, seconds| FakeRecording { chunks, seconds, fails_at_end: false, length: ChunkLength::Long };
 
         let (done, seen) = run_file(&coord, file(200, Some(5_000.0)), hour, &|| false);
         assert_eq!(done, Err(RECORDING_TOO_LONG.to_owned()));

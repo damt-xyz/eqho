@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use eqho_core::vad::SAMPLE_RATE;
 
 use crate::wav_source::{
-    AudioEnd, AudioPart, Chunker, DAMAGED_FILE, has_wav_name, open_wav, split_audio_into_chunks,
+    AudioEnd, AudioPart, ChunkLength, Chunker, DAMAGED_FILE, has_wav_name, open_wav, take_chunk,
     stream_audio_16k_mono,
 };
 
@@ -132,7 +132,9 @@ fn read_news(from: &mut impl Read) -> Option<News> {
 
 /// A recording that is given to the speech model one chunk at a time.
 pub trait Recording {
-    /// The next chunk of about 25 seconds, or `None` at the end. `is_stopped` is asked while
+    /// How long the chunks are from now on. The coordinator asks for what suits the model.
+    fn set_chunk_length(&mut self, length: ChunkLength);
+    /// The next chunk, or `None` at the end. `is_stopped` is asked while
     /// waiting, and ends the recording early.
     fn next_chunk(&mut self, is_stopped: &dyn Fn() -> bool) -> Result<Option<Vec<f32>>, String>;
     /// The length in seconds, once it is known.
@@ -146,7 +148,8 @@ pub trait Recording {
 /// Sound that is in memory already.
 #[derive(Debug)]
 pub struct LoadedRecording<'a> {
-    chunks: std::vec::IntoIter<&'a [f32]>,
+    rest: &'a [f32],
+    length: ChunkLength,
     seconds: f64,
 }
 
@@ -154,15 +157,20 @@ impl<'a> LoadedRecording<'a> {
     #[must_use]
     pub fn new(samples: &'a [f32]) -> Self {
         Self {
-            chunks: split_audio_into_chunks(samples).into_iter(),
+            rest: samples,
+            length: ChunkLength::default(),
             seconds: samples.len() as f64 / SAMPLE_RATE as f64,
         }
     }
 }
 
 impl Recording for LoadedRecording<'_> {
+    fn set_chunk_length(&mut self, length: ChunkLength) {
+        self.length = length;
+    }
+
     fn next_chunk(&mut self, _is_stopped: &dyn Fn() -> bool) -> Result<Option<Vec<f32>>, String> {
-        Ok(self.chunks.next().map(<[f32]>::to_vec))
+        Ok(take_chunk(&mut self.rest, self.length).map(<[f32]>::to_vec))
     }
 
     fn seconds(&self) -> Option<f64> {
@@ -222,6 +230,10 @@ impl Drop for AudioFile {
 }
 
 impl Recording for AudioFile {
+    fn set_chunk_length(&mut self, length: ChunkLength) {
+        self.chunker.set_length(length);
+    }
+
     fn next_chunk(&mut self, is_stopped: &dyn Fn() -> bool) -> Result<Option<Vec<f32>>, String> {
         let mut waiting_since = Instant::now();
         loop {

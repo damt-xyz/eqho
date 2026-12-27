@@ -581,19 +581,45 @@ fn stream_opus_track(
     Ok(end)
 }
 
-const MAX_CHUNK: usize = SAMPLE_RATE * 28;
+/// How long the chunks of a recording are.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ChunkLength {
+    /// 18 to 28 seconds: the more a model hears at once, the better it writes.
+    #[default]
+    Long,
+    /// 4 to 8 seconds, for models that skip a voice when several people talk in one chunk.
+    Short,
+}
 
-/// Where to cut the next ~25-second chunk from more than [`MAX_CHUNK`] samples: in the quietest
-/// moment between 18 s and 28 s, so words are not cut mid-syllable.
-fn cut_point(samples: &[f32]) -> usize {
-    const MIN_SPLIT: usize = SAMPLE_RATE * 18;
-    const TARGET_CHUNK: usize = SAMPLE_RATE * 25;
+impl ChunkLength {
+    /// Parakeet's English models leave out whole sentences when speakers change within a long
+    /// chunk (see `docs/ai/DECISIONS.md`, 2026-12-27).
+    #[must_use]
+    pub fn for_model(model: &str) -> Self {
+        match model {
+            "parakeet-110m-en" | "parakeet-tdt-v2" => Self::Short,
+            _ => Self::Long,
+        }
+    }
+
+    const fn min(self) -> usize {
+        SAMPLE_RATE * if matches!(self, Self::Long) { 18 } else { 4 }
+    }
+
+    const fn max(self) -> usize {
+        SAMPLE_RATE * if matches!(self, Self::Long) { 28 } else { 8 }
+    }
+}
+
+/// Where to cut the next chunk from more than `length.max()` samples: in the quietest moment of
+/// the allowed stretch, so words are not cut mid-syllable.
+fn cut_point(samples: &[f32], length: ChunkLength) -> usize {
     const WINDOW: usize = SAMPLE_RATE / 5; // 200 ms RMS window
 
-    let mut best_pos = TARGET_CHUNK;
+    let mut best_pos = length.min();
     let mut best_energy = f32::INFINITY;
-    let mut pos = MIN_SPLIT;
-    while pos + WINDOW <= MAX_CHUNK - WINDOW {
+    let mut pos = length.min();
+    while pos + WINDOW <= length.max() - WINDOW {
         let energy: f32 = samples[pos..pos + WINDOW].iter().map(|s| s * s).sum();
         if energy < best_energy {
             best_energy = energy;
@@ -604,29 +630,26 @@ fn cut_point(samples: &[f32]) -> usize {
     best_pos
 }
 
-/// Split a long 16 kHz mono recording into ~25-second chunks, preferring quiet local RMS valleys
-/// between 18 s and 28 s so words are not cut mid-syllable.
-pub fn split_audio_into_chunks(samples: &[f32]) -> Vec<&[f32]> {
-    let mut chunks = Vec::new();
-    let mut rest = samples;
-    while rest.len() > MAX_CHUNK {
-        let (chunk, after) = rest.split_at(cut_point(rest));
-        chunks.push(chunk);
-        rest = after;
-    }
-    if !rest.is_empty() {
-        chunks.push(rest);
-    }
-    chunks
+/// Take the next chunk off a 16 kHz mono recording that is in memory. `None` when it is over.
+pub fn take_chunk<'a>(rest: &mut &'a [f32], length: ChunkLength) -> Option<&'a [f32]> {
+    let end = if rest.len() > length.max() { cut_point(rest, length) } else { rest.len() };
+    let (chunk, after) = rest.split_at(end);
+    *rest = after;
+    (!chunk.is_empty()).then_some(chunk)
 }
 
-/// [`split_audio_into_chunks`] for a recording that is still being read.
+/// [`take_chunk`] for a recording that is still being read.
 #[derive(Debug, Default)]
 pub struct Chunker {
     waiting: Vec<f32>,
+    length: ChunkLength,
 }
 
 impl Chunker {
+    pub fn set_length(&mut self, length: ChunkLength) {
+        self.length = length;
+    }
+
     pub fn push(&mut self, samples: &[f32]) {
         self.waiting.extend_from_slice(samples);
     }
@@ -634,8 +657,8 @@ impl Chunker {
     /// The next chunk, or `None` when it needs more samples first. `is_over` means that there are
     /// none left to come.
     pub fn next(&mut self, is_over: bool) -> Option<Vec<f32>> {
-        if self.waiting.len() > MAX_CHUNK {
-            let after = self.waiting.split_off(cut_point(&self.waiting));
+        if self.waiting.len() > self.length.max() {
+            let after = self.waiting.split_off(cut_point(&self.waiting, self.length));
             return Some(std::mem::replace(&mut self.waiting, after));
         }
         (is_over && !self.waiting.is_empty()).then(|| std::mem::take(&mut self.waiting))
@@ -744,6 +767,10 @@ mod tests {
         collect(|on_part| wav.stream(on_part))
     }
 
+    fn all_chunks(mut samples: &[f32], length: ChunkLength) -> Vec<&[f32]> {
+        std::iter::from_fn(|| take_chunk(&mut samples, length)).collect()
+    }
+
     #[test]
     fn a_recording_that_is_still_being_read_is_cut_in_the_same_places() {
         // Ninety seconds that get quiet for a moment now and then.
@@ -753,10 +780,15 @@ mod tests {
                 (t * 900.0).sin() * (0.05 + (t * 0.71).sin().abs())
             })
             .collect();
-        for len in [0, 100, MAX_CHUNK, MAX_CHUNK + 1, samples.len()] {
+        let max = ChunkLength::Long.max();
+        for (len, length) in [0, 100, max, max + 1, samples.len()]
+            .into_iter()
+            .flat_map(|len| [(len, ChunkLength::Long), (len, ChunkLength::Short)])
+        {
             let expected: Vec<Vec<f32>> =
-                split_audio_into_chunks(&samples[..len]).into_iter().map(<[f32]>::to_vec).collect();
+                all_chunks(&samples[..len], length).into_iter().map(<[f32]>::to_vec).collect();
             let mut chunker = Chunker::default();
+            chunker.set_length(length);
             let mut got = Vec::new();
             for block in samples[..len].chunks(16_384) {
                 chunker.push(block);
@@ -767,7 +799,7 @@ mod tests {
             while let Some(chunk) = chunker.next(true) {
                 got.push(chunk);
             }
-            assert!(got == expected, "{len} samples");
+            assert!(got == expected, "{len} samples, {length:?}");
         }
     }
 
@@ -883,12 +915,15 @@ mod tests {
         assert_eq!(decoded.len(), input.len());
         assert!((decoded[100] - input[100]).abs() < 1e-3);
 
-        // Long 60-second recording splits into clean ~25s chunks covering all samples.
+        // A recording of a minute is cut into chunks that cover all samples.
         let long = vec![0.1_f32; SAMPLE_RATE * 60];
-        let chunks = split_audio_into_chunks(&long);
-        assert!(chunks.len() >= 2 && chunks.len() <= 4);
-        let total: usize = chunks.iter().map(|c| c.len()).sum();
-        assert_eq!(total, long.len());
+        for (length, count) in [(ChunkLength::Long, 2..=4), (ChunkLength::Short, 8..=15)] {
+            let chunks = all_chunks(&long, length);
+            assert!(count.contains(&chunks.len()), "{length:?}: {}", chunks.len());
+            assert!(chunks.iter().all(|c| c.len() <= length.max()));
+            let total: usize = chunks.iter().map(|c| c.len()).sum();
+            assert_eq!(total, long.len());
+        }
 
         let _ = fs::remove_dir_all(&dir);
     }
