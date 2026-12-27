@@ -286,7 +286,7 @@ Eqho leaves the beta. 43 offline languages, each measured on recordings of real 
 - **Your activity: every day has color.** The six days before today are a paler blue instead of grey, in the colors of Eqho for Android. Today stays the strongest.
 - **Website icons in the final logo blue.** The icon in the browser tab and on a phone's home screen had the two blues from before the last choice.
 - **"Transcript ready".** When an audio file is done and you are in another app, a notification says so with the name of the file. A click opens the text.
-- **Microsoft Store version: a window for Eqho Unlimited.** It shows the living infinity sign from Eqho for Android and what you get before the Store asks for anything. Once it is paid, the sign springs up to its full size: "No more weekly limit". If the Store does not answer, the window says so. Before, nothing visible happened.
+- **Microsoft Store version: a window for Eqho Unlimited.** It shows the living infinity sign from Eqho for Android and what you get before the Store asks for anything. Once it is paid, the sign springs up to its full size: "No more weekly limit". If the Store does not answer, the window says so, and while it waits for the Store you can read that too. Before, nothing visible happened.
 - **Microsoft Store version: free files are up to 60 minutes long.** When a recording is longer, the same window says so before anything starts. After unlocking, Eqho goes on with that recording by itself. The versions from the website have no limit.
 - **Stop a file.** A new "Stop" in the Audio tab ends the file that is being transcribed. The text up to there is kept, also when you quit Eqho in the middle or when the file turns out to be damaged further on. Before, all of it was lost.
 - **With Eqho Unlimited, the dot next to the logo is alive.** It is a small ball in which light and dark blues melt into each other. A second after the window opens, and then every 15 seconds, it melts into an infinity sign, one calm band in the same blues, and back. It stands still while another window is in front, and with less motion set in the system it is a still sign.
@@ -309,6 +309,8 @@ Eqho leaves the beta. 43 offline languages, each measured on recordings of real 
 - **Languages are shown by name, without flags.** A language is not a country, and no single flag is right for everyone who speaks English or Spanish. This is the same in the app and on the website.
 - **Engine Upgrades:** Upgraded `whisper.cpp` from `v1.8.4` to **`v1.9.6`** and `sherpa-onnx` from `v2.0.3` to pinned post-`v2.0.4` commit `bf08db5e63` (adding native `Canary-1B-v2`, `Cohere Transcribe 2.0 Nano`, `NeMo CTC`, and `Zipformer` ONNX support with 0 ms per-stream language switching and an explicit Mandarin guard on Cohere `int8`).
 - **Updated Privacy Policy (`https://eqho.damt.xyz/privacy/`):** Published updated desktop + Android privacy copy reflecting both Microsoft Store weekly free quota / Unlimited add-on and GitHub Releases / Hugging Face model downloads.
+
+- **New Microsoft Store texts and pictures, ready for this version.** Eight new pictures, each with its own composition, and texts in plain words with the 43 languages, voice notes and long recordings. The sources are in `docs/store/`. The old script for the pictures of 0.10.0 is gone.
 
 ### Fixed
 - **The length of an MP3 is right.** These files do not say how long they are, and the usual guess can be off by half. Eqho now counts it before it starts.

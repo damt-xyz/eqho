@@ -1011,6 +1011,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
         for (name, dialog, body, since) in [
             ("offer", "offer", "", 0.0),
             ("file", "file", file, 0.0),
+            ("waiting", "offer", "", 0.0),
             ("on_the_way", "unlocked", "", 0.6),
             ("unlocked", "unlocked", "", 1.15),
         ] {
@@ -1026,6 +1027,7 @@ fn software_renders_dark_and_light_frames_at_wide_and_narrow_sizes() {
             win.set_unlimited_hero(slint::Image::from_rgba8_premultiplied(frame.picture));
             win.set_unlimited_since(frame.since_s);
             win.set_unlimited_body(body.into());
+            win.set_unlimited_buying(name == "waiting");
             win.set_unlimited_dialog(dialog.into());
             let picture = render_dashboard_rgba(&window_adapter, &win, 940, 620, dark);
             let theme = if dark { "dark" } else { "light" };

@@ -132,13 +132,27 @@ export component UnlimitedDialog inherits Rectangle {
                     enabled: !root.unlocked;
                     clicked => { root.close-requested(); }
                 }
-                Button {
+                if !root.buying: Button {
                     horizontal-stretch: 1;
-                    text: root.buying ? "Waiting for the Microsoft Store…" : root.buy-label;
+                    text: root.buy-label;
                     kind: ButtonKind.accent;
                     fixed-height: 36px * Theme.scale;
-                    enabled: !root.unlocked && !root.buying;
+                    enabled: !root.unlocked;
                     clicked => { root.buy-clicked(); }
+                }
+                // Not a pale button: this has to be read.
+                if root.buying: Rectangle {
+                    horizontal-stretch: 1;
+                    height: 36px * Theme.scale;
+                    border-radius: 9px * Theme.scale;
+                    background: Theme.surface-tertiary;
+                    Text {
+                        text: "Waiting for the Microsoft Store…";
+                        font-size: Theme.font-size-label;
+                        color: Theme.text-muted;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
                 }
             }
             Rectangle { height: 10px * Theme.scale; }
