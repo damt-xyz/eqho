@@ -311,6 +311,8 @@ Eqho leaves the beta. 43 offline languages, each measured on recordings of real 
 - **Microsoft Store Free Weekly Quota + `$9.99` Durable Add-On (`eqho_unlimited_unlock` / `9PBMDXC339T9`):** Switched Microsoft Store builds from a 15-day time trial to **Free (60 minutes per rolling 7-day window, never cutting off mid-sentence)** plus an optional one-time `$9.99` Unlimited unlock Durable Add-On. Existing paid `0.9.x` Store owners keep `Full` Unlimited status automatically; open-source builds remain 100% unlocked.
 
 ### Changed
+- **Plain words everywhere in the app.** The setup, the Language tab, Settings and all messages say what happens: "Eqho downloads it once. After that, it works without internet", not "speech model" and "offline".
+- **The Microsoft Store version names its real license.** Eqho is open source (AGPL-3.0) in every version. The full license texts of everything inside Eqho come with every package, in `THIRD_PARTY_LICENSES.txt`.
 - **New website (1.5):** short pages for features, voice notes, languages, prices and help, a download page with every version for Windows, macOS and Linux, and start pages in 21 languages.
 - **Languages are shown by name, without flags.** A language is not a country, and no single flag is right for everyone who speaks English or Spanish. This is the same in the app and on the website.
 - **Engine Upgrades:** Upgraded `whisper.cpp` from `v1.8.4` to **`v1.9.6`** and `sherpa-onnx` from `v2.0.3` to pinned post-`v2.0.4` commit `bf08db5e63` (adding native `Canary-1B-v2`, `Cohere Transcribe 2.0 Nano`, `NeMo CTC`, and `Zipformer` ONNX support with 0 ms per-stream language switching and an explicit Mandarin guard on Cohere `int8`).

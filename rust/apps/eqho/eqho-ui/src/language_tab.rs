@@ -2059,7 +2059,7 @@ mod tests {
                 .unwrap()
         };
         let german = info("de", "High quality");
-        assert!(german.contains("works for 12:"), "{german}");
+        assert!(german.contains("works for 12 languages:"), "{german}");
         assert!(german.contains("Finnish, French, German"), "{german}");
         assert!(!german.contains("Croatian"));
         // Small, or made for one language.

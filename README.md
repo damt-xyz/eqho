@@ -6,7 +6,7 @@
 
 <h1 align="center">Eqho</h1>
 
-<p align="center">Free, 100% offline voice-to-text dictation for Windows, Linux, and macOS.</p>
+<p align="center">Turn your voice into text on Windows, Linux and macOS. There is no cloud.</p>
 
 <p align="center">
   <a href="https://apps.microsoft.com/search/publisher?name=damt.xyz&hl=en-US"><strong>Microsoft Store</strong></a> ·
@@ -23,7 +23,7 @@
   </picture>
 </p>
 
-Press `Alt+Q` in any app, talk, and your words appear where your cursor is. Speech recognition runs strictly on your own graphics card or processor via `whisper.cpp`, `sherpa-onnx` and TinyASR, so your voice never leaves your computer. There is no account, no cloud service, and no word limit.
+Eqho turns your voice into text. Press `Alt+Q`, talk, and your words appear where your cursor is, in almost any app. Your computer does all the work, with `whisper.cpp`, `sherpa-onnx` and TinyASR. There is no cloud, and your voice is never uploaded to a server. You need no account.
 
 ## What you get
 

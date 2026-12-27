@@ -1,6 +1,6 @@
 # Eqho documentation
 
-Eqho is free, offline voice-to-text dictation for Windows, Linux and macOS. Start with the [README](../README.md) for
+Eqho turns your voice into text on Windows, Linux and macOS. There is no cloud. Start with the [README](../README.md) for
 the short version; the pages below have the details.
 
 ## Using Eqho
