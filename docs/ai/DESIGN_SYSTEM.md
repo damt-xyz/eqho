@@ -14,6 +14,8 @@
 
 - **Desktop app (Rust and Slint):** all colors come from `rust/apps/eqho/theme/tokens.toml`. Tab bar, segmented choices and chosen cards use `nav-bg`, `nav-border`, `nav-selected` and `selected-outline`; a chosen button without a grey tray around it uses `choice-selected`; the square behind an icon on a card uses `icon-tile` and `icon-tile-hover`; gradients run from `accent` to `accent-bright`. A slider with a `default-value` shows a small "Reset" beside its value while it differs. The palettes in this file's token list above belong to the old Python app.
 
+- **Bars of "Your activity" (owner decision, 2026-12-27):** today is `chart-strong`, the days before are `chart-soft`, a paler but clearly blue tone. The values are those of Eqho for Android (`EqhoTheme.kt`); change both or none. A day without words is a thin `border` line.
+
 - **Cards:** `RADIUS_LG`, `border_width=1`, `border_color=colors.border_subtle`. Hairline-bordered panels, no shadows (customtkinter can't).
 - **Buttons** (recipes in `src/ui/widgets.py`): `primary_button` (accent fill, `on_accent` text), `secondary_button` (bg_tertiary + 1px border), `ghost_button` (transparent + hover). Height 28, `RADIUS_SM`, `font("sm")`.
 - **ThemedDropdown** (`src/ui/widgets.py`): closed state = 1px-bordered frame, value left, chevron `▾` pinned right; popup = `RADIUS_MD` + 1px border + DWM rounding, ≤8 items visible then scrolls; keyboard: Up/Down/Enter/Escape, selected item scrolled into view.

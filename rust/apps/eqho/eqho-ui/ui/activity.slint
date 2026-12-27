@@ -105,8 +105,8 @@ component WeekBars inherits Rectangle {
                         border-top-left-radius: day.fraction > 0 ? 3px * Theme.scale : 1px;
                         border-top-right-radius: self.border-top-left-radius;
                         background: day.fraction <= 0 ? Theme.border
-                            : day.is_today ? Theme.accent-line
-                            : Theme.text-subtle;
+                            : day.is_today ? Theme.chart-strong
+                            : Theme.chart-soft;
                     }
                 }
                 Text {

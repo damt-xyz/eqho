@@ -243,7 +243,10 @@ impl Notifier for LinuxNotifier {
         Ok(())
     }
 
-    /// `notify-send` 0.8 and later waits for the click and then prints the name of the action.
+    /// `notify-send` 0.8 and later waits for the click and then prints the name of the action. With
+    /// `--print-id` it prints a number as soon as the notification is on the screen, also when it
+    /// says that clicks are not possible and ends with an error. Only without that number the
+    /// notification is missing. The desktop entry lets the desktop open the app by itself then.
     fn notify_with_click(
         &self,
         title: &str,
@@ -252,13 +255,14 @@ impl Notifier for LinuxNotifier {
     ) -> Result<(), PlatformError> {
         let answer = Command::new("notify-send")
             .args(["--app-name", &self.app_name, "--icon", &self.icon_name])
-            .args(["--action", "default=Open", "--", title, body])
+            .args(["--hint", &format!("string:desktop-entry:{}", self.icon_name)])
+            .args(["--print-id", "--action", "default=Open", "--", title, body])
             .stdin(Stdio::null())
             .stderr(Stdio::null())
             .output();
         match answer {
-            Ok(answer) if answer.status.success() => {
-                if answer.stdout.trim_ascii() == b"default" {
+            Ok(answer) if !answer.stdout.trim_ascii().is_empty() => {
+                if answer.stdout.trim_ascii().ends_with(b"default") {
                     on_click();
                 }
                 Ok(())
