@@ -3,10 +3,13 @@ package xyz.damt.eqho.ui
 import xyz.damt.eqho.i18n.trCount
 import xyz.damt.eqho.i18n.languageName
 import xyz.damt.eqho.i18n.tr
+import xyz.damt.eqho.overlay.EqhoOverlayService
+import android.Manifest
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
+import android.os.Build
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -54,6 +57,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.NotificationManagerCompat
 import kotlinx.coroutines.delay
 import xyz.damt.eqho.audio.AudioFileTranscriber
 import xyz.damt.eqho.data.EqhoSettings
@@ -66,7 +70,6 @@ import xyz.damt.eqho.engine.TinyAsrCatalog
 import xyz.damt.eqho.models.ModelDownloadProgress
 import xyz.damt.eqho.models.ModelDownloadStatus
 import xyz.damt.eqho.theme.EqhoTextStyles
-import xyz.damt.eqho.overlay.EqhoOverlayService
 import xyz.damt.eqho.share.WhatsAppCard
 import xyz.damt.eqho.share.audioFileTitle
 import xyz.damt.eqho.share.isWhatsAppInstalled
@@ -142,6 +145,19 @@ fun TranscribeTab(
 
     // A long recording needs a while; the phone should not go to sleep over it.
     KeepScreenOn(state.isTranscribing)
+    // Phones like the OnePlus freeze an app that is not on the screen, unless one of these two is on.
+    val goesOnInBackground = EqhoOverlayService.isRunning.collectAsState().value ||
+        remember(state.isLong) { isEqhoAccessibilityEnabled(context) }
+    var canNotify by remember { mutableStateOf(NotificationManagerCompat.from(context).areNotificationsEnabled()) }
+    val askToNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { canNotify = it }
+    LaunchedEffect(state.isLong, goesOnInBackground) {
+        // Asked where it makes sense, and not again after a no.
+        if (state.isLong && goesOnInBackground && !canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.findActivity()?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS) == false
+        ) {
+            askToNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     val soldGb = remember(deviceRamMb) { soldMemoryGb(deviceRamMb) }
     val phone = remember(deviceRamMb) { readPhoneProfile(deviceRamMb) }
@@ -561,12 +577,13 @@ fun TranscribeTab(
                                     compact = true
                                 )
                             }
-                            // Android stops an app that is not on the screen, unless one of these two is on.
-                            val goesOnInBackground = EqhoOverlayService.isRunning.collectAsState().value ||
-                                remember(state.isLong) { isEqhoAccessibilityEnabled(context) }
-                            if (state.isLong && !goesOnInBackground) {
+                            if (state.isLong) {
                                 Text(
-                                    text = tr("Keep Eqho open until it is done."),
+                                    text = when {
+                                        !goesOnInBackground -> tr("Keep Eqho open until it is done.")
+                                        canNotify -> tr("You can leave Eqho. You get a notification.")
+                                        else -> tr("You can leave Eqho until it is done.")
+                                    },
                                     color = colors.textMuted,
                                     fontSize = 12.sp,
                                     lineHeight = 17.sp,

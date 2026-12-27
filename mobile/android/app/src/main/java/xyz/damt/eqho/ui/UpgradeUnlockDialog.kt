@@ -1,8 +1,5 @@
 package xyz.damt.eqho.ui
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.provider.Settings
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector1D
@@ -89,12 +86,6 @@ import kotlin.math.ceil
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
 
 private val DAY_MS = 24L * 60L * 60L * 1000L
 

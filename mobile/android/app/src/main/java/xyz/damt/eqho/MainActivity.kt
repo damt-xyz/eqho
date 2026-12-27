@@ -32,6 +32,7 @@ import xyz.damt.eqho.analytics.AnalyticsConfig
 import xyz.damt.eqho.analytics.AnalyticsProp
 import xyz.damt.eqho.analytics.EqhoAnalyticsClient
 import xyz.damt.eqho.audio.AudioFileTranscriber
+import xyz.damt.eqho.audio.RecordingInBackground
 import xyz.damt.eqho.data.DictationStatsStore
 import xyz.damt.eqho.data.EqhoHistoryRepository
 import xyz.damt.eqho.data.EqhoHistoryRepositoryFactory
@@ -208,14 +209,19 @@ class MainActivity : ComponentActivity() {
         // Strictly no-op when analyticsEnabled == false or POSTHOG_KEY is blank
         analyticsClient.capture("app_started")
 
-        audioFileTranscriber = AudioFileTranscriber(
-            appContext = applicationContext,
-            historyRepository = historyRepository,
-            archiveStore = TranscribedFileStore(File(filesDir, TranscribedFileStore.FILE_NAME)),
-            entitlementProvider = entitlementProvider,
-            quotaStore = quotaStore,
-            onAnalyticsEvent = { event, props -> analyticsClient.capture(event, props) }
-        )
+        val analytics = analyticsClient
+        audioFileTranscriber = AudioFileTranscriber.shared {
+            AudioFileTranscriber(
+                appContext = applicationContext,
+                historyRepository = historyRepository,
+                archiveStore = TranscribedFileStore(File(filesDir, TranscribedFileStore.FILE_NAME)),
+                entitlementProvider = entitlementProvider,
+                quotaStore = quotaStore,
+                background = RecordingInBackground(applicationContext),
+                onAnalyticsEvent = { _, _ -> }
+            )
+        }
+        audioFileTranscriber.onAnalyticsEvent = { event, props -> analytics.capture(event, props) }
 
         lifecycleScope.launch(Dispatchers.IO) { publishTranscribeShortcut(applicationContext) }
 
@@ -549,6 +555,17 @@ class MainActivity : ComponentActivity() {
         DictationStatsStore.get(this).refresh()
         // The share card may have added a voice note while the app was in the background.
         if (::audioFileTranscriber.isInitialized) audioFileTranscriber.refreshArchive()
+    }
+
+    override fun onStart() {
+        super.onStart()
+        RecordingInBackground.appOnScreen = true
+        RecordingInBackground(applicationContext).clear()
+    }
+
+    override fun onStop() {
+        RecordingInBackground.appOnScreen = false
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

@@ -65,12 +65,21 @@ class AudioFileTranscriber(
     private val archiveStore: TranscribedFileStore,
     private val entitlementProvider: EntitlementProvider,
     private val quotaStore: WeeklyQuotaStore,
-    private val onAnalyticsEvent: (String, List<Pair<String, AnalyticsProp>>) -> Unit
+    /** Set for recordings that go on when the user leaves Eqho. */
+    private val background: RecordingInBackground? = null,
+    var onAnalyticsEvent: (String, List<Pair<String, AnalyticsProp>>) -> Unit
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var activeJob: Job? = null
 
     companion object {
+        @Volatile
+        private var shared: AudioFileTranscriber? = null
+
+        /** One for the whole app: a recording outlives the screen that started it, and the next screen shows it. */
+        fun shared(create: () -> AudioFileTranscriber): AudioFileTranscriber =
+            shared ?: synchronized(this) { shared ?: create().also { shared = it } }
+
         /** An hour, and a little more so that a recording of "60 minutes" always fits. */
         internal const val FREE_FILE_SECONDS = 60 * 60 + 30
 
@@ -207,6 +216,7 @@ class AudioFileTranscriber(
         activeJob = scope.launch {
             // Keeps idle and low-memory unloads away until the whole file is done.
             EngineRuntimeManager.beginUse()
+            val backgroundId = background?.begin(displayName)
             // Goes on when the screen is turned off. Lets go by itself if anything gets stuck.
             val awake = appContext.getSystemService(PowerManager::class.java)
                 .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "eqho:audio-file")
@@ -380,6 +390,7 @@ class AudioFileTranscriber(
                     progressFraction = 1f,
                     lastCompletedId = savedEntry.id
                 )
+                background?.tell(tr("Transcript ready"), file.fileName)
             } catch (ce: CancellationException) {
                 throw ce
             } catch (_: NeedsUnlimitedException) {
@@ -401,6 +412,8 @@ class AudioFileTranscriber(
                         ?: tr("Could not transcribe this audio file.")
                 )
             } finally {
+                _state.value.errorMessage?.let { background?.tell(it, displayName) }
+                backgroundId?.let { background?.end(it) }
                 awake.release()
                 EngineRuntimeManager.endUse()
             }

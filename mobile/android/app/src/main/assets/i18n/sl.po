@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "Končano · shranjeno v Zgodovino"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "Prepis je pripravljen"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "Za posnetke, daljše od 60 minut, je potreben Eqho Unlimited."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Te zvočne datoteke ni bilo mogoče prepisati."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "Prepisi"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2149,6 +2157,14 @@ msgstr "Izberi kakovost"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "Pusti Eqho odprt, dokler ne konča."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Eqho lahko zapustiš. Dobiš obvestilo."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "Eqho lahko zapustiš, dokler ne konča."
 
 #: TranscribeTab.kt
 msgid "Choose file"

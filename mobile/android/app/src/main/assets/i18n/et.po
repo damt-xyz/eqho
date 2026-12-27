@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "Valmis · salvestatud ajalukku"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "Tekst on valmis"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "Üle 60-minutiliste salvestiste jaoks on vaja Eqho Unlimitedit."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Seda helifaili ei õnnestunud tekstiks kirjutada."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "Tekstid"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2121,6 +2129,14 @@ msgstr "Vali kvaliteet"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "Hoia Eqho avatuna, kuni kõik on valmis."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Võid Eqhost lahkuda. Saad teavituse."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "Võid Eqhost lahkuda, kuni kõik on valmis."
 
 #: TranscribeTab.kt
 msgid "Choose file"

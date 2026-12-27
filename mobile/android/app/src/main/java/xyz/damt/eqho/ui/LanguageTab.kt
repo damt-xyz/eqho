@@ -575,7 +575,7 @@ fun LanguageTab(
     }
 }
 
-private tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
+internal tailrec fun Context.findActivity(): ComponentActivity? = when (this) {
     is ComponentActivity -> this
     is ContextWrapper -> baseContext.findActivity()
     else -> null

@@ -4,8 +4,8 @@
 
 - Long recordings such as meetings, podcasts and lectures work. Eqho reads a file piece by piece, so its length no longer matters for the memory. Before, a recording of an hour could end with an error.
 - The free version reads recordings up to 60 minutes and says so before it starts. Before, everything after 60 minutes was left out without a word. With Eqho Unlimited there is no limit for the length, and the 120 MB limit is gone for everyone.
-- A dictation or voice note in another language no longer switches the speech model for
-  the rest of a recording that is still running. The recording waits while you dictate.
+- A dictation or voice note in another language no longer switches the speech model for the rest of a recording that is still running. The recording waits while you dictate.
+- "Transcript ready": a notification tells you when a recording is done and you are in another app. A tap opens the text. Eqho asks for the permission when your first long recording starts, not before. Eqho's notifications show the Eqho logo.
 - The progress of a long recording is shown as time, "3:20 / 1:10:00", and the first text is there sooner.
 - The screen stays on while a recording is written down. With the floating button or Auto-Insert on, Eqho also goes on when you use another app or turn the screen off. Otherwise it asks you to keep it open.
 - The unlock screen names long recordings too: "Meetings, podcasts, lectures of any length".

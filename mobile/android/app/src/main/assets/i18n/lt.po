@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "Baigta · išsaugota istorijoje"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "Transkripcija paruošta"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "Ilgesniems nei 60 minučių įrašams reikia „Eqho Unlimited“."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Šio garso failo transkribuoti nepavyko."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "Transkripcijos"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2135,6 +2143,14 @@ msgstr "Pasirinkti kokybę"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "Laikyk „Eqho“ atidarytą, kol baigs."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Gali išeiti iš „Eqho“. Gausi pranešimą."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "Gali išeiti iš „Eqho“, kol baigs."
 
 #: TranscribeTab.kt
 msgid "Choose file"

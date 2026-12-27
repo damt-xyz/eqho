@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "Klaar · opgeslagen in Geschiedenis"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "Tekst klaar"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "Voor opnames langer dan 60 minuten is Eqho Unlimited nodig."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Dit audiobestand kon niet worden uitgeschreven."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "Uitgeschreven teksten"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2121,6 +2129,14 @@ msgstr "Kwaliteit kiezen"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "Houd Eqho open tot het klaar is."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Je kunt Eqho verlaten. Je krijgt een melding."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "Je kunt Eqho verlaten tot het klaar is."
 
 #: TranscribeTab.kt
 msgid "Choose file"

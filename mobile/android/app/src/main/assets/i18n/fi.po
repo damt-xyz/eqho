@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "Valmis · tallennettu historiaan"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "Litterointi on valmis"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "Yli 60 minuutin tallenteisiin tarvitaan Eqho Unlimited."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Tätä äänitiedostoa ei voitu litteroida."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "Litteroinnit"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2121,6 +2129,14 @@ msgstr "Valitse laatu"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "Pidä Eqho auki, kunnes se on valmis."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Voit poistua Eqhosta. Saat ilmoituksen."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "Voit poistua Eqhosta, kunnes se on valmis."
 
 #: TranscribeTab.kt
 msgid "Choose file"

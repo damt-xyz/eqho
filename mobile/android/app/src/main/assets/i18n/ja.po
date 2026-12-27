@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "完了 · 履歴に保存しました"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "文字起こしが完了しました"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "60 分を超える録音には Eqho Unlimited が必要です。"
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "この音声ファイルを文字起こしできませんでした。"
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "文字起こし"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2107,6 +2115,14 @@ msgstr "品質を選択"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "終わるまで Eqho を開いたままにしてください。"
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Eqho を離れても大丈夫です。完了したら通知します。"
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "終わるまで Eqho を離れても大丈夫です。"
 
 #: TranscribeTab.kt
 msgid "Choose file"

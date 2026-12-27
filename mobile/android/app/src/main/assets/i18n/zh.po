@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "完成 · 已保存到历史记录"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "转写已完成"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "超过 60 分钟的录音需要 Eqho Unlimited。"
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "无法转写此音频文件。"
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "转写结果"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2107,6 +2115,14 @@ msgstr "选择质量"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "完成前请保持 Eqho 打开。"
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "可以离开 Eqho，完成后会通知您。"
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "完成前可以离开 Eqho。"
 
 #: TranscribeTab.kt
 msgid "Choose file"

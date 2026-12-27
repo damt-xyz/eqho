@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "Bitti · Geçmişe kaydedildi"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "Metin hazır"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "60 dakikadan uzun kayıtlar için Eqho Unlimited gerekir."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Bu ses dosyası yazıya dökülemedi."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "Metinler"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2107,6 +2115,14 @@ msgstr "Kalite seç"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "Bitene kadar Eqho açık kalsın."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Eqho'dan çıkabilirsin. Bitince bildirim alırsın."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "Bitene kadar Eqho'dan çıkabilirsin."
 
 #: TranscribeTab.kt
 msgid "Choose file"

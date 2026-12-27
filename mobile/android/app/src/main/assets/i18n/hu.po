@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "Kész · mentve az Előzményekbe"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "Elkészült a leirat"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "A 60 percnél hosszabb felvételekhez Eqho Unlimited szükséges."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "Nem sikerült leiratot készíteni ebből a hangfájlból."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "Leiratok"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2107,6 +2115,14 @@ msgstr "Minőség kiválasztása"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "Hagyd nyitva az Eqhót, amíg elkészül."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Kiléphetsz az Eqhóból. Értesítést kapsz."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "Kiléphetsz az Eqhóból, amíg elkészül."
 
 #: TranscribeTab.kt
 msgid "Choose file"

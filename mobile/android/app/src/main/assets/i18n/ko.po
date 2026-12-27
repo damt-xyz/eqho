@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "완료 · 기록에 저장됨"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "텍스트가 준비됐어요"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "60분이 넘는 녹음에는 Eqho Unlimited가 필요해요."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "이 오디오 파일을 변환할 수 없어요."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "변환한 텍스트"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2107,6 +2115,14 @@ msgstr "품질 선택"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "끝날 때까지 Eqho를 열어 두세요."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Eqho에서 나가도 돼요. 끝나면 알려 드려요."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "끝날 때까지 Eqho에서 나가도 돼요."
 
 #: TranscribeTab.kt
 msgid "Choose file"

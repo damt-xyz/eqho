@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "مکمل · ہسٹری میں محفوظ ہو گیا"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "متن تیار ہے"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "60 منٹ سے لمبی ریکارڈنگز کے لیے Eqho Unlimited درکار ہے۔"
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "اس آڈیو فائل سے متن نہیں بن سکا۔"
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "متن"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2121,6 +2129,14 @@ msgstr "معیار منتخب کریں"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "کام مکمل ہونے تک Eqho کو کھلا رکھیں۔"
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "آپ Eqho سے باہر جا سکتے ہیں۔ آپ کو اطلاع ملے گی۔"
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "کام مکمل ہونے تک آپ Eqho سے باہر جا سکتے ہیں۔"
 
 #: TranscribeTab.kt
 msgid "Choose file"

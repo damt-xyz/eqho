@@ -1,5 +1,6 @@
 package xyz.damt.eqho.overlay
 
+import xyz.damt.eqho.audio.EQHO_BLUE
 import xyz.damt.eqho.i18n.tr
 import android.animation.ValueAnimator
 import android.Manifest
@@ -593,7 +594,8 @@ class EqhoOverlayService : Service(),
         )
 
         return NotificationCompat.Builder(this, NOTIFICATION_CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_eqho_mic_tile)
+            .setSmallIcon(R.drawable.ic_eqho_mark)
+            .setColor(EQHO_BLUE)
             .setContentTitle(tr("Eqho Floating Dictation"))
             .setContentText(if (listening) tr("Listening") else tr("Tap the floating button in any app to dictate"))
             .setOngoing(true)

@@ -97,12 +97,20 @@ msgid "Done · saved to History"
 msgstr "Selesai · disimpan ke Riwayat"
 
 #: AudioFileTranscriber.kt
+msgid "Transcript ready"
+msgstr "Transkrip siap"
+
+#: AudioFileTranscriber.kt
 msgid "Recordings over 60 minutes need Eqho Unlimited."
 msgstr "Rekaman lebih dari 60 menit memerlukan Eqho Unlimited."
 
 #: AudioFileTranscriber.kt
 msgid "Could not transcribe this audio file."
 msgstr "File audio ini tidak dapat ditranskripsi."
+
+#: RecordingInBackground.kt
+msgid "Transcripts"
+msgstr "Transkrip"
 
 #: WeeklyQuotaStore.kt
 msgid "{0} / {1} min used"
@@ -2107,6 +2115,14 @@ msgstr "Pilih kualitas"
 #: TranscribeTab.kt
 msgid "Keep Eqho open until it is done."
 msgstr "Biarkan Eqho terbuka sampai selesai."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho. You get a notification."
+msgstr "Anda bisa keluar dari Eqho. Anda akan mendapat notifikasi."
+
+#: TranscribeTab.kt
+msgid "You can leave Eqho until it is done."
+msgstr "Anda bisa keluar dari Eqho sampai selesai."
 
 #: TranscribeTab.kt
 msgid "Choose file"
