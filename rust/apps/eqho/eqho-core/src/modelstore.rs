@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use crate::tinypacks::tiny_pack;
 
-pub const LOW_MEMORY_LOAD_TEXT: &str = "Not enough free memory to load the speech model. Close some programs, or pick a smaller option in Eqho -> Language.";
+pub const LOW_MEMORY_LOAD_TEXT: &str = "Your computer has too little free memory. Close some programs, or choose Light in Eqho -> Language.";
 
 const MEMORY_ERROR_MARKERS: [&str; 5] = [
     "memoryerror",
@@ -1004,7 +1004,7 @@ pub fn required_memory_mb(model_key: &str) -> u64 {
 
 pub fn low_memory_warning(free_mb: u64, need_mb: u64) -> String {
     format!(
-        "Your computer is short on free memory (about {:.1} GB free; this speech model needs about {:.1} GB). Close some programs, or pick a smaller option in Eqho -> Language.",
+        "Your computer has too little free memory: about {:.1} GB, and Eqho needs about {:.1} GB for this language. Close some programs, or choose Light in Eqho -> Language.",
         free_mb as f64 / 1024.0,
         need_mb as f64 / 1024.0
     )

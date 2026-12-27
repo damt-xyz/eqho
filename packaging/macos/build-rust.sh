@@ -64,6 +64,7 @@ chmod 755 "$APP_BUNDLE/Contents/MacOS/Eqho"
 cp "$ROOT/assets/eqho.icns" "$APP_BUNDLE/Contents/Resources/Eqho.icns"
 cp "$ROOT/LICENSE" "$APP_BUNDLE/Contents/Resources/LICENSE.txt"
 cp "$ROOT/THIRD_PARTY_NOTICES.txt" "$APP_BUNDLE/Contents/Resources/THIRD_PARTY_NOTICES.txt"
+cp "$ROOT/THIRD_PARTY_LICENSES.txt" "$APP_BUNDLE/Contents/Resources/THIRD_PARTY_LICENSES.txt"
 
 if [[ -n "$LIB_DIR" && -d "$LIB_DIR" ]]; then
   find "$LIB_DIR" -maxdepth 2 \( -name 'libwhisper*.dylib' -o -name 'libggml*.dylib' -o -name 'libggml*.so' \) -exec cp -a {} "$APP_BUNDLE/Contents/Frameworks/" \;

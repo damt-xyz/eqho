@@ -103,7 +103,7 @@ impl DesktopQualityOption {
         }
         names.sort_unstable();
         format!(
-            "Bigger, because one model knows many languages. This one download works for {}:\n{}",
+            "Bigger, because this one download works for {} languages:\n{}",
             names.len(),
             names.join(", ")
         )
@@ -164,7 +164,7 @@ pub fn quality_options_for_language_and_hardware(
         // had before. In our tests the small one often won, but only real use can decide that, so both
         // stay and neither is called the most accurate.
         "cs" | "hr" | "sl" | "ro" | "da" => {
-            return tiny_and(&code, "canary-1b-v2", "Accurate offline");
+            return tiny_and(&code, "canary-1b-v2", "Bigger model");
         }
         "mk" => return tiny_and(&code, "buzzasr-macedonian-q5", "Dedicated Macedonian"),
         "sr" => return tiny_and(&code, "cminja-serbian-q5", "Dedicated Serbian"),
@@ -908,9 +908,9 @@ pub fn resolve_speech_language_tab(input: &SpeechLanguageTabInput<'_>) -> Speech
                                 title_prefix: "".into(),
                                 title_suffix: " is ready".into(),
                                 body1: if shared_with.is_empty() {
-                                    "Works offline.".into()
+                                    "It works without internet.".into()
                                 } else {
-                                    format!("{own_english} uses the same model as {shared_with}, so there is nothing to download.").into()
+                                    format!("{own_english} uses the same download as {shared_with}, so there is nothing to download.").into()
                                 },
                                 body2: "".into(),
                                 action_label: "".into(),
@@ -1500,7 +1500,7 @@ pub fn resolve_header_status(input: &HeaderStatusInput<'_>) -> HeaderStatusState
             progress: 0.0,
             indeterminate: false,
             title: "Download stopped".into(),
-            detail: "The offline model did not finish downloading.".into(),
+            detail: "Your language did not finish downloading.".into(),
             action_label: "Retry >".into(),
             action_kind: "retry".into(),
             spoken_label: "Eqho status: problem, Download stopped".into(),
@@ -1551,11 +1551,11 @@ pub fn resolve_header_status(input: &HeaderStatusInput<'_>) -> HeaderStatusState
     let steps_done = i32::from(input.has_mic) + i32::from(input.any_model_installed);
     if steps_done < 2 {
         let detail = if !input.any_model_installed && input.has_mic {
-            "The offline model is still to download."
+            "Your language is not downloaded yet."
         } else if !input.has_mic && input.any_model_installed {
             "Connect a microphone to start dictating."
         } else {
-            "Microphone and an offline model get you started."
+            "You need a microphone and one downloaded language."
         };
         return HeaderStatusState {
             kind: "setup".into(),
@@ -1574,7 +1574,7 @@ pub fn resolve_header_status(input: &HeaderStatusInput<'_>) -> HeaderStatusState
         progress: 1.0,
         indeterminate: false,
         title: "Ready".into(),
-        detail: "Dictation works offline on this PC.".into(),
+        detail: "Dictation works without internet.".into(),
         action_label: "".into(),
         action_kind: "".into(),
         spoken_label: "Eqho status: ready".into(),
@@ -2229,7 +2229,7 @@ mod tests {
         assert_eq!(state.notice.card_index, 0);
         assert_eq!(
             state.notice.body1.as_str(),
-            "French uses the same model as German, so there is nothing to download."
+            "French uses the same download as German, so there is nothing to download."
         );
 
         // Choosing it again is not news.

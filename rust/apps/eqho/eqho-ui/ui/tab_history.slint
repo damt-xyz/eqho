@@ -816,7 +816,7 @@ export component HistoryTab inherits Rectangle {
                     active: root.show-filter-panel || root.active-filter-count > 0;
                     tooltip: root.active-filter-count > 0
                         ? "Filters (" + root.active-filter-count + " active)"
-                        : "Filter by time period or speech model";
+                        : "Filter by time or model";
                     clicked => {
                         root.show-filter-panel = !root.show-filter-panel;
                     }
@@ -1288,7 +1288,7 @@ export component HistoryTab inherits Rectangle {
                             }
                             if row.audio_path != "" : ToolbarIconButton {
                                 glyph: Icons.retry;
-                                tooltip: "Re-transcribe with current speech model";
+                                tooltip: "Transcribe again";
                                 enabled: !root.transcribing-file;
                                 clicked => { root.retranscribe-history-audio(row.audio_path); }
                             }

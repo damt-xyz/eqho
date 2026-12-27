@@ -154,7 +154,7 @@ component DownloadedLine inherits HorizontalLayout {
     }
     Text {
         horizontal-stretch: 1;
-        text: "Speech model downloaded";
+        text: "Language downloaded";
         font-size: Theme.font-size-help;
         font-weight: 500;
         color: Theme.text;
@@ -438,14 +438,14 @@ export component OnboardingView inherits Rectangle {
         : root.step == 4 ? "Yes, share"
         : root.step == root.page-count - 1 ? "Start using Eqho"
         : "Continue";
-    property <string> page-title: root.step == 0 ? "Talk instead of typing"
+    property <string> page-title: root.step == 0 ? "Turn your voice into text"
         : root.step == 1 ? "Check your microphone"
         : root.step == 2 ? "Choose your language"
         : root.step == 3 ? "Try it"
         : "Help improve Eqho?";
-    property <string> page-text: root.step == 0 ? "Eqho writes what you say, in any app. It works offline, and your voice stays on this computer."
+    property <string> page-text: root.step == 0 ? "Your computer does all the work. There is no cloud, and your voice is never uploaded to a server."
         : root.step == 1 ? "Say a few words. The line should move with your voice."
-        : root.step == 2 ? "Pick the one you speak most. The model downloads once and then works offline."
+        : root.step == 2 ? "Pick the one you speak most. Eqho downloads it once. After that, it works without internet."
         : root.step == 3 ? (root.hold-mode
             ? "Click the box and hold " + root.hotkey-display + " while you say a sentence. Let go to finish."
             : "Click the box, press " + root.hotkey-display + " and say a sentence. Press it again to finish.")
@@ -565,22 +565,22 @@ export component OnboardingView inherits Rectangle {
                         spacing: 4px * Theme.scale;
                         FeatureRow {
                             glyph: Icons.mic;
-                            title: "Dictate in any app";
-                            note: "Press a key, talk, done";
+                            title: "Write with your voice";
+                            note: "Press a key and talk, in almost any app";
                             selected: root.demo-scene == 0;
                             clicked => { root.show-example(0); }
                         }
                         FeatureRow {
                             glyph: Icons.waveform;
-                            title: "Transcribe audio files";
-                            note: "Calls, lectures, voice notes";
+                            title: "Turn recordings into text";
+                            note: "Meetings, lectures, voice notes";
                             selected: root.demo-scene == 1;
                             clicked => { root.show-example(1); }
                         }
                         FeatureRow {
                             glyph: Icons.pencil-line;
-                            title: "Speak naturally";
-                            note: "No \"um\", no repeated words";
+                            title: "Leaves out \"um\"";
+                            note: "And words you say twice";
                             selected: root.demo-scene == 2;
                             clicked => { root.show-example(2); }
                         }
@@ -674,7 +674,7 @@ export component OnboardingView inherits Rectangle {
                         vertical-stretch: 0;
                         spacing: Theme.space-12;
                         HelpText {
-                            text: "Sent under a random ID and stored in the EU by PostHog, without a profile. You can change this any time in Settings.";
+                            text: "PostHog, a statistics service, stores it in the EU under a random number, not under your name. You can change this any time in Settings.";
                         }
                         HorizontalLayout {
                             alignment: start;
@@ -694,7 +694,7 @@ export component OnboardingView inherits Rectangle {
                         vertical-stretch: 0;
                         spacing: Theme.space-10;
                         if root.bg-download-active : DownloadLine {
-                            label: "Downloading the speech model";
+                            label: "Downloading your language";
                             progress: root.bg-download-progress;
                         }
                         if !root.bg-download-active && root.has-model && root.step >= 2 : DownloadedLine { }
@@ -817,9 +817,9 @@ export component OnboardingView inherits Rectangle {
                             Text {
                                 horizontal-stretch: 1;
                                 text: root.is-dictating ? "Go ahead, say a sentence."
-                                    : root.bg-download-active ? "You can try it once the speech model is ready."
-                                    : !root.has-model ? "The speech model is missing."
-                                    : root.model-loading ? "Getting the speech model ready..."
+                                    : root.bg-download-active ? "You can try it as soon as the download is done."
+                                    : !root.has-model ? "Your language is not downloaded yet."
+                                    : root.model-loading ? "Getting ready..."
                                     : root.try-hint;
                                 font-size: Theme.font-size-help;
                                 color: root.is-dictating ? Theme.accent-text : Theme.text-muted;
@@ -835,7 +835,7 @@ export component OnboardingView inherits Rectangle {
                                     clicked => { root.toggle-test-dictation(); }
                                 }
                                 if !root.has-model && !root.bg-download-active : Button {
-                                    text: "Choose a model";
+                                    text: "Choose your language";
                                     clicked => { root.go(2); }
                                 }
                             }

@@ -56,6 +56,7 @@ cp "$BIN_SRC" "$BUNDLE_DIR/Eqho"
 chmod 755 "$BUNDLE_DIR/Eqho"
 cp "$ROOT/LICENSE" "$BUNDLE_DIR/LICENSE"
 cp "$ROOT/THIRD_PARTY_NOTICES.txt" "$BUNDLE_DIR/THIRD_PARTY_NOTICES.txt"
+cp "$ROOT/THIRD_PARTY_LICENSES.txt" "$BUNDLE_DIR/THIRD_PARTY_LICENSES.txt"
 cp "$ROOT/assets/logo_64_dark.png" "$BUNDLE_DIR/share/icons/eqho.png"
 cp "$ROOT/packaging/linux/eqho.desktop" "$BUNDLE_DIR/eqho.desktop"
 
@@ -232,6 +233,7 @@ PY
   fi
   cp "$ROOT/LICENSE" "$DEB_STAGE/usr/share/doc/eqho/LICENSE"
   cp "$ROOT/THIRD_PARTY_NOTICES.txt" "$DEB_STAGE/usr/share/doc/eqho/THIRD_PARTY_NOTICES.txt"
+  cp "$ROOT/THIRD_PARTY_LICENSES.txt" "$DEB_STAGE/usr/share/doc/eqho/THIRD_PARTY_LICENSES.txt"
 
   INSTALLED_KB="$(du -sk "$DEB_STAGE/usr" | awk '{print $1}')"
   cat > "$DEB_STAGE/DEBIAN/control" <<CONTROL

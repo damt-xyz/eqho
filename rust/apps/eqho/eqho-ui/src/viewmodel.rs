@@ -214,7 +214,7 @@ pub fn model_tagline(model_key: &str) -> &'static str {
         "indicconformer-hi" => "Ultra-light 132 MB Hindi CPU dictation",
         "reazonspeech-ja" => "Compact 155 MB Japanese CPU dictation",
         _ if tiny_pack(model_key).is_some() => "Small and accurate on any PC",
-        _ => "Offline speech recognition model",
+        _ => "Turns speech into text",
     }
 }
 
@@ -691,7 +691,7 @@ pub fn hardware_summary_for_specs(specs: HardwareSpecs, gpu_name: Option<&str>) 
         HardwareTier::CpuFast => {
             let simd = if specs.cpu_fast_simd { " · fast SIMD" } else { "" };
             format!(
-                "Detected: {} CPU threads{simd}{ram_str}. Speech models run on the processor.",
+                "Detected: {} CPU threads{simd}{ram_str}. Eqho uses the processor.",
                 specs.cpu_threads
             )
         }
@@ -705,9 +705,9 @@ pub fn hardware_summary_for_specs(specs: HardwareSpecs, gpu_name: Option<&str>) 
 /// Hardware summary banner text for the Models tab (coarse [`HardwareClass`] wrapper).
 pub fn hardware_summary_text(hw: HardwareClass) -> String {
     match hw {
-        HardwareClass::Gpu => "On this PC, speech models run on your graphics card.".to_owned(),
+        HardwareClass::Gpu => "On this PC, Eqho uses your graphics card.".to_owned(),
         HardwareClass::Cpu => {
-            "On this PC, speech models run on the processor."
+            "On this PC, Eqho uses the processor."
                 .to_owned()
         }
     }
@@ -1348,7 +1348,7 @@ pub fn language_warning_text(language: &str, model_size: &str) -> String {
     if language != "en" && is_english_only_model(model_size) {
         let lang_name = supported_language_name(language).unwrap_or(language);
         return format!(
-            "The current speech model only understands English. Choose {lang_name} in the Language tab."
+            "What you use now only understands English. Choose {lang_name} in the Language tab."
         );
     }
     speech_model_language_warning(model_size, language)

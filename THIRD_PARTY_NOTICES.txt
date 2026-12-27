@@ -1,9 +1,9 @@
 Eqho: Third-Party Software Notices
 ====================================
 
-Eqho itself is licensed under the GNU Affero General Public License v3.0
-(open-source builds) and commercial terms for Microsoft Store releases
-(see LICENSE and NOTICE). The Rust 1.0 distribution bundles or links the
+Eqho itself is licensed under the GNU Affero General Public License v3.0,
+in every version, also in the Microsoft Store (see LICENSE and NOTICE).
+The full license texts are in THIRD_PARTY_LICENSES.txt. The Rust 1.0 distribution bundles or links the
 following third-party components:
 
 1. whisper.cpp (v1.9.6) & ggml

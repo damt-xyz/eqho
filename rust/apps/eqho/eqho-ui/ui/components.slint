@@ -299,7 +299,7 @@ export component SectionCard inherits Card {
 // Calm banner shown in Microsoft Store builds when the weekly free dictation quota is reached.
 export component StoreTrialBanner inherits Card {
     in property <string> title: "Weekly free limit reached";
-    in property <string> body: "Unlock Eqho Unlimited once (no subscription), or wait for your weekly reset.";
+    in property <string> body: "Pay once for Eqho Unlimited, or wait until your free minutes come back.";
     in property <string> buy-label: "Unlock Unlimited";
     callback buy-clicked();
 
@@ -952,7 +952,7 @@ export component HeaderStatusPopup inherits Rectangle {
                 }
 
                 Text {
-                    text: root.status.detail != "" ? root.status.detail : "Dictation works offline on this PC.";
+                    text: root.status.detail != "" ? root.status.detail : "Dictation works without internet.";
                     font-size: 12px * Theme.scale;
                     color: Theme.text-muted;
                     wrap: word-wrap;

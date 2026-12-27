@@ -170,7 +170,7 @@ export component FileDropOverlay inherits Rectangle {
             }
 
             Text {
-                text: "One audio file or several. They stay on this computer.";
+                text: "One audio file or several. They are not uploaded to a server.";
                 font-size: Theme.font-size-sm;
                 color: Theme.text-muted;
                 horizontal-alignment: center;
@@ -287,7 +287,7 @@ export component TranscribeTab inherits Rectangle {
                                 }
 
                                 Text {
-                                    text: "Choose a recording or drop it on this window. It stays on this computer.";
+                                    text: "Choose a recording or drop it on this window. It is not uploaded to a server.";
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     wrap: word-wrap;
@@ -694,7 +694,7 @@ export component TranscribeTab inherits Rectangle {
                             }
                             if row.audio_path != "" : SmallIconAction {
                                 glyph: Icons.retry;
-                                tooltip: "Re-transcribe with current speech model";
+                                tooltip: "Transcribe again";
                                 enabled: !root.transcribing-file;
                                 clicked => { root.retranscribe-history-audio(row.audio_path); }
                             }

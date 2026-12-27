@@ -1,104 +1,121 @@
 # Microsoft Store Listing: Eqho (Ready to Paste)
 
-Field-by-field Partner Center copy for Eqho 1.0.0. Calm, warm, concrete, factual tone.
+Texts for every field in Partner Center, version 1.0.0. How to write them: `docs/ai/BRAND_STYLE_GUIDE.md`, section 6.
 **Owner rule:** No repository URLs and no competitor names anywhere in the listing.
 
 ---
 
 ## Product Name
-**Launch name:** `Eqho`
-*(Optional descriptive variant if desired and available in Partner Center: `Eqho - Offline Voice Dictation`. Whatever you reserve, set `EQHO_STORE_DISPLAY_NAME` to match it character-for-character.)*
+**`Eqho`**, the name that is reserved in Partner Center.
+*(Longer name, only if you reserve it first: `Eqho - Voice to Text`, the same as on Google Play. `EQHO_STORE_DISPLAY_NAME` must then be exactly that name.)*
 
 ---
 
 ## Description* (Required)
-Press Alt+Q in any app, talk, and your words appear where your cursor is: in documents, email, chats, notes or a code editor.
+```
+Eqho turns your voice into text. You talk, and Eqho writes it down. Your PC does all the work. There is no cloud, and your voice is never uploaded to a server.
 
-Eqho works on your own PC. Your voice and your texts are never uploaded, you need no account, and there is no subscription. It is free for 60 minutes every 7 days, with every feature. If you want more, unlock Eqho Unlimited once for $9.99.
+WRITE WITH YOUR VOICE
+Click where you want to write, press Alt+Q and talk. Press Alt+Q again when you are done. Your words appear where your cursor is. This works in emails, documents, chats, notes and almost any other app.
 
-Dictation that stays out of your way
-• A small floating pill moves with your voice while you talk. Your cursor stays in the app you are writing in.
-• Words can appear while you speak, or all at once when you stop.
-• Hover over the pill to cancel, switch the language or change the way your words appear.
-• If you click into another window in the middle of a thought, Eqho keeps your words and goes on when you come back.
-• Eqho waits in the system tray and uses very little memory there.
+TURN VOICE NOTES INTO TEXT
+Open WhatsApp, Messenger, Instagram or Telegram in your browser. Eqho shows a small button beside voice notes. Click it, and the text opens in the chat. You read the voice note instead of listening to it.
 
-Voice notes you can read
-• In your browser, a small button appears beside voice notes in WhatsApp, Messenger, Instagram and Telegram. One click, and the text opens right in the chat. You do not have to play the note.
+TURN RECORDINGS INTO TEXT
+Drop an audio file on Eqho's window, for example a meeting, a podcast or a lecture. Eqho writes down what is said and tells you when the text is ready. Works with MP3, M4A, WAV, OGG, OPUS and FLAC files.
 
-Recordings to text
-• Drop a recording on the window: MP3, M4A, WAV, OGG, Opus or FLAC. It is transcribed on your PC.
-• Meetings, podcasts and lectures work too. You see how far Eqho is and how long it still takes, and a notification tells you when the text is ready.
-• Free for recordings of up to 60 minutes each. With Eqho Unlimited they can be as long as you like.
+TEXT WITHOUT "UM"
+Eqho adds commas, periods and capital letters. It leaves out "um" and words you say twice. If you say "Monday, no, Friday", it writes "Friday". Eqho also keeps the text with everything you said, so you can compare the two.
 
-43 languages
-• English, Mandarin Chinese, Hindi, Spanish, Arabic, French, Portuguese, Indonesian, Urdu, Russian, German, Japanese, Vietnamese, Turkish, Persian, Korean, Thai, Italian, Polish, Ukrainian, Malay, Dutch, Azerbaijani, Romanian, Greek, Swedish, Czech, Hungarian, Serbian, Bulgarian, Albanian, Slovak, Croatian, Danish, Finnish, Lao, Norwegian, Lithuanian, Bosnian, Slovenian, Macedonian, Latvian and Estonian.
-• We test every language on recordings of real people. It is only in Eqho if at most 14 of 100 words are wrong.
-• Most languages have two choices: Light is small and fast, High quality makes fewer mistakes.
-• Serbian, Macedonian, Russian, Ukrainian, Bulgarian and Greek can also be written in Latin letters, and Mandarin in simplified or traditional characters.
+FIND THE TEXT AGAIN LATER
+Eqho saves the text on your PC. You can search it, copy it, open it in Word or delete it.
 
-Text you can use right away
-• Eqho adds punctuation and takes out "um", repeated words and corrections such as "Monday, no, Friday". The original is kept, so you can compare both.
-• Add names and technical terms that Eqho should know, and set words that it always replaces.
-• Search everything you dictated, copy it, or send it to Word, Markdown or a text file.
-• See how much time you saved compared with typing, this week and since you started.
+PRIVACY
+• Eqho uses AI to write your words. The AI runs on your PC, not on a cloud server.
+• Your voice and the text are never uploaded to a server. We cannot hear or read them.
+• You don't need an account, and there are no ads.
 
-Good to know
-• Eqho runs on a normal laptop. If your PC has a graphics card from NVIDIA, AMD or Intel, it can use it to be faster.
-• Each language needs one download, starting at 32 MB. After that, dictation works without the internet.
-• Eqho goes online only to download a language, to check your purchase with the Microsoft Store and, only if you agree, to send anonymous usage stats and crash reports. They never contain your voice or your texts.
-• A dictation is never cut off in the middle when your free minutes run out.
+PRICE
+• Free: 60 minutes of audio every 7 days. Talking, voice notes and recordings all count. One recording can be up to 60 minutes long.
+• Eqho Unlimited: no weekly limit, and recordings of any length. You pay once. It is not a subscription.
+
+WHEN YOU START
+Choose your language. Eqho downloads it once and shows you the size first. The smallest download is 32 MB. After that, Eqho also works without internet.
+Most languages have two choices. "Light" is small and fast. "High quality" is bigger and usually makes fewer mistakes.
+
+43 LANGUAGES
+Albanian, Arabic, Azerbaijani, Bosnian, Bulgarian, Chinese (Mandarin), Croatian, Czech, Danish, Dutch, English, Estonian, Finnish, French, German, Greek, Hindi, Hungarian, Indonesian, Italian, Japanese, Korean, Lao, Latvian, Lithuanian, Macedonian, Malay, Norwegian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Swedish, Thai, Turkish, Ukrainian, Urdu and Vietnamese.
+
+GOOD TO KNOW
+• Eqho uses the internet to download languages and to ask the Microsoft Store about your purchase. If you turn on statistics or crash reports, Eqho also sends us anonymous numbers or the error, but never your voice or the text.
+• To show the button beside voice notes, Eqho looks for play buttons in the window in front of you. It does not read your messages. You can turn the button off.
+• Eqho works on a normal laptop. If your PC has a graphics card from NVIDIA, AMD or Intel, Eqho can use it to be faster.
+• If your free minutes end while you are talking, you can finish. Eqho writes down everything you said.
+• Eqho is open source: anyone can read its code. It is made by damt.xyz. Questions: support@damt.xyz
+```
 
 ---
 
 ## Short Description (Optional, ~240 characters)
-Talk instead of typing, in any Windows app. Press Alt+Q, speak, and your words appear where your cursor is. Eqho also turns voice notes and recordings into text, in 43 languages, on your own PC. Free for 60 minutes every 7 days, or unlock it once.
+```
+Turn your voice into text. Press Alt+Q, talk, and your words appear where your cursor is, in almost any app. Eqho also turns voice notes and recordings into text. There is no cloud, and your voice is never uploaded to a server.
+```
 
 ---
 
 ## Product Features (Up to 20 Short Bullets)
-- Dictate into any Windows app with one hotkey, by pressing or holding it
-- Speech recognition on your own PC: your voice is never uploaded
-- 43 languages, each tested on recordings of real people
-- Light or High quality: a small, fast download or fewer mistakes
-- Read voice notes in WhatsApp, Messenger, Instagram and Telegram in your browser, without playing them
-- Turn recordings into text: MP3, M4A, WAV, OGG, Opus and FLAC
-- Meetings, podcasts and lectures of any length with Eqho Unlimited
-- A notification when the text of a recording is ready
-- Takes out "um", repeated words and spoken corrections, and keeps the original
-- Words appear while you speak, or all at once when you stop
-- A floating pill that never takes the cursor away from your text
-- Searchable history with export to Word, Markdown, RTF and plain text
-- Your own names and technical terms, and words that are always replaced
-- Voice commands such as "new line" and "delete that", if you switch them on
-- Cyrillic or Latin letters, simplified or traditional Chinese characters
-- A quiet sound when you speak another language than the one you chose
-- Lowers or mutes other sound while you talk, if you want that
-- See how much time you saved compared with typing
-- Light and dark look, or the same as Windows
-- No account, no ads, no subscription: free for 60 minutes every 7 days, or $9.99 once
+- Write with your voice in almost any Windows app: press Alt+Q and talk
+- There is no cloud, and your voice is never uploaded to a server
+- Works in 43 languages
+- Read voice notes from WhatsApp, Messenger, Instagram and Telegram in your browser instead of listening to them
+- Turn recordings into text: MP3, M4A, WAV, OGG, OPUS and FLAC files
+- Meetings, podcasts and lectures: up to 60 minutes free, any length with Eqho Unlimited
+- A notification tells you when the text of a recording is ready
+- Leaves out "um" and words you say twice
+- Keeps the text with everything you said, so you can compare
+- Shows your words while you talk, or all at once when you stop
+- Press the key once to start and stop, or hold it while you talk
+- Saves the text on your PC, so you can search it and copy it later
+- Opens the text in Word, or saves it as a text file
+- Add names and special words, and Eqho writes them the way you do
+- Say "new line" or "delete that", if you turn on voice commands
+- Two choices for most languages: a small, fast download, or a bigger one with fewer mistakes
+- Turns other sound down while you talk, if you want that
+- Shows how much time you saved compared with typing
+- Works without internet after the first download
+- No account, no ads, no subscription
 
 ---
 
 ## What's New in This Version (1.0.0)
-Eqho 1.0 is here.
+```
+Eqho 1.0 is here, and it is free for 60 minutes every 7 days.
 
-- 43 languages, all tested on recordings of real people. Most have two choices: Light is small and fast, High quality makes fewer mistakes.
-- Voice notes in WhatsApp, Messenger, Instagram and Telegram become text right in the chat, without playing them. This works in your browser.
-- Meetings, podcasts and lectures: long recordings no longer need more memory, you see how long it still takes, and a notification tells you when the text is ready.
-- Eqho takes out "um", repeated words and spoken corrections, and keeps the original.
-- A calmer look, a shorter setup, and a view of the time you saved.
-- Eqho is now free for 60 minutes every 7 days. Unlock Eqho Unlimited once for $9.99 if you want more. If you bought Eqho before, you have Unlimited already.
+- 43 languages.
+- Read voice notes instead of listening to them: open WhatsApp, Messenger, Instagram or Telegram in your browser and click the button beside a voice note.
+- Turn long recordings into text: meetings, podcasts and lectures. You see how long it still takes, and a notification tells you when the text is ready.
+- Eqho leaves out "um" and words you say twice.
+- The setup is shorter, and you can see how much time you saved.
+- Eqho Unlimited has no weekly limit. You pay once. Did you buy Eqho before? Update it on the same PC, and it stays unlimited there.
+```
 
 ---
 
 ## Keywords (Up to 7)
-voice to text · offline dictation · speech to text · voice typing · transcribe audio · voice notes to text · dictate
+voice to text · speech to text · dictation · voice typing · transcribe audio · voice notes to text · audio to text
 
 ---
 
 ## Copyright and Trademark Info (Optional)
 © 2026 damt.xyz
+
+---
+
+## Additional License Terms (Required for Eqho)
+Without a text here, Microsoft's standard license applies. Eqho contains open source software (TinyASR, GPL-3.0) that does not allow this, so paste:
+```
+Eqho is open source software under the GNU Affero General Public License, version 3 (AGPL-3.0), without warranty: https://www.gnu.org/licenses/agpl-3.0.html. The full license and the licenses of the software inside Eqho come with the app. Questions about the source code: support@damt.xyz
+```
 
 ---
 
@@ -121,16 +138,16 @@ voice to text · offline dictation · speech to text · voice typing · transcri
 ## Screenshots Plan (3840x2160 & 1920x1080)
 Eight pictures in 3840x2160, approved by the owner on 2026-12-27. Every picture has its own composition: no laptops, no badges, no flags, no names of other apps, and numbers as they look in real life. They show version 1.0, so they go into the Store together with it.
 
-1. **Talk instead of typing.** *Press Alt + Q, and your words appear in any app* (a letter that is being dictated, with the pill).
-2. **Read your voice notes.** *The text opens right in the chat* (voice note, Transcribe button and the card with the text).
-3. **Your voice stays on your PC.** *No cloud, no account* (crossed-out cloud, the same as in Eqho for Android).
-4. **Speaks 43 languages.** *All of them run on your PC* (language names, ordered by the number of speakers).
-5. **See the time you save.** *This week and since you started* (seven bars, today in blue).
-6. **Turn recordings into text.** *Drop a file on the window, it stays on your PC* (sound wave that becomes text).
-7. **Find anything you said.** *Search it, copy it, save it* (rows from History and the search field).
+1. **Turn your voice into text.** *Press Alt + Q and talk. Works in almost any app* (a letter that is being dictated, with the pill).
+2. **Turn voice notes into text.** *Read them instead of listening* (voice note, Transcribe button and the card with the text).
+3. **Works without the cloud.** *Your voice is not uploaded to any server* (crossed-out cloud, the same as in Eqho for Android).
+4. **Works in 43 languages.** *Pick yours and start talking* (language names, ordered by the number of speakers).
+5. **See how much time you save.** *Talking is faster than typing* (seven bars, today in blue).
+6. **Turn recordings into text.** *Drop a meeting, podcast or lecture on the window* (sound wave that becomes text).
+7. **Find the text again later.** *Eqho saves it on your PC* (rows from History and the search field).
 8. **Light or dark.** *Switch with one click* (the app's window, half light and half dark).
 
-The sources and the steps to draw them again are in `docs/store/screenshots/README.md`.
+The finished pictures are in [`store-pictures/`](store-pictures/), the sources and the steps to draw them again in `docs/store/screenshots/README.md`.
 
 ---
 

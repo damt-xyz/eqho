@@ -494,7 +494,7 @@ impl DictationCoordinator {
             return Err(RECORDING_TOO_LONG.to_owned());
         }
 
-        on_progress(&FileProgress::text("Loading speech model…"));
+        on_progress(&FileProgress::text("Getting ready…"));
         self.inner.ensure_model_loaded(&settings)?;
 
         let english_only = is_english_only_model(&settings.model_size);
@@ -680,7 +680,7 @@ impl DictationCoordinator {
                 .map_err(|e| format_transcribe_error(&e))?;
             return Ok((segs, backend.last_detected_language()));
         }
-        Err("The speech model is busy. Try again in a moment.".to_owned())
+        Err("Eqho is still busy. Try again in a moment.".to_owned())
     }
 
     /// Where finished texts are kept.
@@ -2163,7 +2163,7 @@ impl CoordinatorInner {
             Err(err) => {
                 self.ui
                     .on_model_progress(model_key, &format!("Load failed: {err}"), None);
-                Err(format!("Model failed to load — {err}"))
+                Err(format!("Eqho could not start this language: {err}"))
             }
         }
     }

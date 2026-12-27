@@ -82,7 +82,7 @@ export component DashboardWindow inherits Window {
         progress: 1.0,
         indeterminate: false,
         title: "Ready",
-        detail: "Dictation works offline on this PC.",
+        detail: "Dictation works without internet.",
         action_label: "",
         action_kind: "",
         spoken_label: "Eqho status: ready",
@@ -103,7 +103,7 @@ export component DashboardWindow inherits Window {
     in-out property <string> license-state: "unknown";
     in-out property <int> trial-days-left: -1;
     in-out property <string> trial-ended-title: "Weekly free limit reached";
-    in-out property <string> trial-ended-body: "Unlock Eqho Unlimited once (no subscription), or wait for your weekly reset.";
+    in-out property <string> trial-ended-body: "Pay once for Eqho Unlimited, or wait until your free minutes come back.";
     in-out property <string> buy-label: "Unlock Unlimited";
     in-out property <string> trial-days-left-text: "";
     in-out property <string> made-with-slint-label: "Made with Slint";
@@ -239,7 +239,7 @@ export component DashboardWindow inherits Window {
     callback paste-mode-changed(int);
 
     // Language tab properties & callbacks
-    in-out property <string> hardware-summary: "On this PC, speech models run on your graphics card.";
+    in-out property <string> hardware-summary: "On this PC, Eqho uses your graphics card.";
     in-out property <int> engine-backend-index: 0;
     in-out property <int> model-category-index: 0;
     in-out property <int> speech-group-mode: 0;

@@ -148,7 +148,7 @@ fn onboarding_titles_stay_in_the_same_place() {
     win.set_telemetry_available(true);
     win.show().unwrap();
     let titles = [
-        "Talk instead of typing",
+        "Turn your voice into text",
         "Check your microphone",
         "Choose your language",
         "Try it",

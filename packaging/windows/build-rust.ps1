@@ -44,6 +44,7 @@ $BundleDir = Join-Path $DistRoot "Eqho-$Version"
 New-Item -ItemType Directory -Force -Path $BundleDir | Out-Null
 Copy-Item -Force $ExeSrc (Join-Path $BundleDir "Eqho.exe")
 Copy-Item -Force (Join-Path $Root "THIRD_PARTY_NOTICES.txt") (Join-Path $BundleDir "THIRD_PARTY_NOTICES.txt")
+Copy-Item -Force (Join-Path $Root "THIRD_PARTY_LICENSES.txt") (Join-Path $BundleDir "THIRD_PARTY_LICENSES.txt")
 Copy-Item -Force (Join-Path $Root "LICENSE") (Join-Path $BundleDir "LICENSE")
 
 if ($DllDir -ne "") {

@@ -11,7 +11,7 @@ import { Icons, PhIcon, HoverTooltip } from "icons.slint";
 component LanguageManageButton inherits Rectangle {
     callback clicked();
 
-    property <string> tip: "Choose the speech model, writing script and downloads";
+    property <string> tip: "Choose your language and quality";
 
     height: 32px * Theme.scale;
     min-width: lay.preferred-width;
@@ -420,12 +420,12 @@ export component GeneralTab inherits Rectangle {
                                 VerticalLayout {
                                     alignment: center;
                                     InfoHoverBadge {
-                                        tooltip: "Comma-separated terms, acronyms, or names. Biases speech recognition toward these exact spellings.";
+                                        tooltip: "Names and words that Eqho should know, with commas between them. Eqho then writes them the way you do.";
                                     }
                                 }
                             }
                             Text {
-                                text: "Spellings and technical words Eqho should recognize";
+                                text: "Names and special words that Eqho should know";
                                 font-size: Theme.font-size-help;
                                 color: Theme.text-muted;
                                 wrap: word-wrap;
@@ -496,7 +496,7 @@ export component GeneralTab inherits Rectangle {
                         }
                         CompactRow {
                             label: "Save history";
-                            help: "Keep local transcripts in the History tab";
+                            help: "Keep the text in the History tab";
                             Toggle {
                                 checked <=> root.history-enabled;
                                 accessible-name: "Save history";
@@ -505,7 +505,7 @@ export component GeneralTab inherits Rectangle {
                         }
                         CompactRow {
                             label: "Save voice recordings";
-                            help: "Keep a WAV of each dictation to replay or transcribe again";
+                            help: "Keep a recording of each dictation, to play it or transcribe it again";
                             Toggle {
                                 checked <=> root.save-voice-recordings;
                                 accessible-name: "Save voice recordings";
@@ -680,12 +680,12 @@ export component GeneralTab inherits Rectangle {
                         VerticalLayout {
                             alignment: center;
                             InfoHoverBadge {
-                                tooltip: "Comma-separated terms, acronyms, or names. Biases speech recognition toward these exact spellings.";
+                                tooltip: "Names and words that Eqho should know, with commas between them. Eqho then writes them the way you do.";
                             }
                         }
                     }
                     Text {
-                        text: "Spellings and technical words Eqho should recognize";
+                        text: "Names and special words that Eqho should know";
                         font-size: Theme.font-size-help;
                         color: Theme.text-muted;
                         wrap: word-wrap;
@@ -756,7 +756,7 @@ export component GeneralTab inherits Rectangle {
                 }
                 CompactRow {
                     label: "Save history";
-                    help: "Keep local transcripts in the History tab";
+                    help: "Keep the text in the History tab";
                     Toggle {
                         checked <=> root.history-enabled;
                         accessible-name: "Save history";
@@ -765,7 +765,7 @@ export component GeneralTab inherits Rectangle {
                 }
                 CompactRow {
                     label: "Save voice recordings";
-                    help: "Keep a WAV of each dictation to replay or transcribe again";
+                    help: "Keep a recording of each dictation, to play it or transcribe it again";
                     Toggle {
                         checked <=> root.save-voice-recordings;
                         accessible-name: "Save voice recordings";

@@ -1882,7 +1882,7 @@ impl AppController {
                                 snap.ready_key = Some(model_key.clone());
                                 snap.dismissed_speech_notice_key = None;
                             }
-                            ui.on_model_progress(&model_key, "Loading model into memory…", Some(1.0));
+                            ui.on_model_progress(&model_key, "Getting ready…", Some(1.0));
                             coordinator.apply_settings(updated_settings, false);
                             let _ = coordinator.preload_model();
                             ui.on_model_progress(&model_key, "Ready", None);
@@ -2460,7 +2460,7 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
         let size = model_info(&model).map_or_else(String::new, |m| format!(" ({})", model_size_label(m.size_mb)));
         set_audio_status(
             &dash,
-            &format!("Downloading the speech model{size}. \"{name}\" starts on its own when it is ready."),
+            &format!("Downloading the language{size}. \"{name}\" starts on its own after that."),
         );
         // The hint would ask for the download that has just started.
         set_audio_hint(&dash, "");
@@ -2517,7 +2517,7 @@ fn audio_model_settled(ctrl: &Rc<RefCell<AppController>>, model: &str) {
                 d.set_files_waiting(0);
                 set_audio_status(
                     d,
-                    "The speech model was not downloaded, so nothing was transcribed. Add the file again to retry.",
+                    "The language was not downloaded, so nothing was transcribed. Add the file again to retry.",
                 );
             }
             return;

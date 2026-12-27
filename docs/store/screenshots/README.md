@@ -1,6 +1,6 @@
 # Store pictures
 
-The eight Microsoft Store pictures (3840x2160). What each one shows is in the "Screenshots Plan" of [`../LISTING.md`](../LISTING.md). The finished pictures are not in the repository.
+The eight Microsoft Store pictures (3840x2160). What each one shows is in the "Screenshots Plan" of [`../LISTING.md`](../LISTING.md). The finished pictures are in [`../store-pictures/`](../store-pictures/).
 
 ## Files
 

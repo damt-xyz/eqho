@@ -931,8 +931,8 @@ export component ModelsTab inherits Rectangle {
 
                         Text {
                             text: root.speech-quality-cards.length > 1
-                                ? "Two models to choose from. Both work offline."
-                                : "One model for this language. It works offline.";
+                                ? "Two choices. After the download, both work without internet."
+                                : "One choice for this language. After the download, it works without internet.";
                             font-size: Theme.font-size-sm;
                             color: Theme.text-muted;
                             wrap: word-wrap;
@@ -956,7 +956,7 @@ export component ModelsTab inherits Rectangle {
                                     color: Theme.text;
                                 }
                                 Text {
-                                    text: "Applied automatically offline";
+                                    text: "Eqho writes in these letters";
                                     font-size: Theme.font-size-xs;
                                     color: Theme.text-muted;
                                     vertical-alignment: center;
@@ -1067,7 +1067,7 @@ export component ModelsTab inherits Rectangle {
                     icon: Icons.hard-drives;
                     action-label: "Open folder";
                     action-glyph: Icons.folder;
-                    action-tooltip: "Open local offline model folder";
+                    action-tooltip: "Open the folder with your downloads";
                     action-clicked => { root.open-model-folder(); }
 
                     VerticalLayout {

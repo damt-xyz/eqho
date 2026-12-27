@@ -17,7 +17,7 @@
     <DisplayName>__DISPLAY_NAME__</DisplayName>
     <PublisherDisplayName>__PUBLISHER_DISPLAY_NAME__</PublisherDisplayName>
     <Logo>assets\StoreLogo.png</Logo>
-    <Description>Calm, offline voice-to-text dictation. Press a hotkey, speak, and your words appear in any app, running locally on your PC.</Description>
+    <Description>Turn your voice into text. Press Alt+Q and talk, and your words appear in almost any app. There is no cloud.</Description>
   </Properties>
 
   <Dependencies>
@@ -35,7 +35,7 @@
 
       <uap:VisualElements
         DisplayName="Eqho"
-        Description="Calm, offline voice-to-text dictation running locally on your PC"
+        Description="Turn your voice into text"
         BackgroundColor="transparent"
         Square150x150Logo="assets\Square150x150Logo.png"
         Square44x44Logo="assets\Square44x44Logo.png">

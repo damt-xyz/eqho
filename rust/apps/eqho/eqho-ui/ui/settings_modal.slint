@@ -267,7 +267,7 @@ export component SettingsModal inherits Rectangle {
     in-out property <string> paste-rules-text: "";
     in-out property <string> paste-rules-status: "";
 
-    in-out property <string> hardware-summary: "On this PC, speech models run on your graphics card.";
+    in-out property <string> hardware-summary: "On this PC, Eqho uses your graphics card.";
     in-out property <int> engine-backend-index: 0;
     in-out property <int> volume-duck-index: 0;
     in-out property <int> history-trash-days-index: 2;
@@ -1031,13 +1031,13 @@ export component SettingsModal inherits Rectangle {
                                         horizontal-stretch: 1;
                                         spacing: 2px;
                                         Text {
-                                            text: "Offline model storage";
+                                            text: "Downloaded languages";
                                             font-size: Theme.font-size-base;
                                             font-weight: 500;
                                             color: Theme.text;
                                         }
                                         Text {
-                                            text: root.model-dir-display != "" ? root.model-dir-display : "Default local model cache";
+                                            text: root.model-dir-display != "" ? root.model-dir-display : "The usual folder";
                                             font-size: Theme.font-size-sm;
                                             color: Theme.text-muted;
                                             wrap: word-wrap;
@@ -1054,7 +1054,7 @@ export component SettingsModal inherits Rectangle {
                                     }
                                 }
                                 Text {
-                                    text: "Speech models download once over HTTPS from Hugging Face and stay 100% offline.";
+                                    text: "Eqho downloads each language once. After that, it works without internet.";
                                     font-size: Theme.font-size-xs;
                                     color: Theme.text-subtle;
                                     wrap: word-wrap;
@@ -1065,7 +1065,7 @@ export component SettingsModal inherits Rectangle {
                                 title: "PRIVACY & DIAGNOSTICS";
                                 CompactRow {
                                     label: "Share anonymous usage analytics";
-                                    help: "Off by default. Sends one anonymous daily summary (counts and settings) to PostHog EU. Voice audio and dictated text are never sent.";
+                                    help: "Off until you turn it on. Once a day, Eqho sends anonymous numbers and settings to PostHog, a statistics service in the EU. Your voice and the text are never sent.";
                                     Toggle {
                                         checked <=> root.analytics-enabled;
                                         accessible-name: "Share anonymous usage analytics";
@@ -1084,7 +1084,7 @@ export component SettingsModal inherits Rectangle {
                                 Rectangle { height: 1px; background: Theme.border-subtle; }
                                 StackedSettingRow {
                                     label: "Crash reports";
-                                    help: "Separate from usage analytics. Sends only error details and versions, scrubbed of paths and personal terms.";
+                                    help: "If Eqho closes unexpectedly, it can send us the error and the version. Folder names and your own words are taken out first.";
                                     TabList {
                                         items: ["Ask each time", "Always send", "Never send"];
                                         selected <=> root.crash-reports-index;
@@ -1119,7 +1119,7 @@ export component SettingsModal inherits Rectangle {
                                     Text {
                                         text: root.license-state == "full" ? "Unlimited (one-time)"
                                             : root.license-state == "trial-expired" ? "Free (weekly limit reached)"
-                                            : "Free (60 min / 7 days)";
+                                            : "Free (60 minutes every 7 days)";
                                         font-size: Theme.font-size-sm;
                                         font-weight: 600;
                                         color: Theme.text;
@@ -1153,7 +1153,7 @@ export component SettingsModal inherits Rectangle {
                                     icon-color: Theme.text-muted;
                                 }
                                 Text {
-                                    text: "Your license is managed by Microsoft Store and cached locally so Eqho keeps working offline.";
+                                    text: "The Microsoft Store keeps your purchase. Eqho remembers it, so it also works without internet.";
                                     font-size: Theme.font-size-sm;
                                     color: Theme.text-muted;
                                     wrap: word-wrap;
@@ -1302,13 +1302,11 @@ export component SettingsModal inherits Rectangle {
                                             vertical-alignment: center;
                                         }
                                         LinkButton {
-                                            text: root.store-build ? "Terms of Use" : "License & Terms";
+                                            text: "License";
                                             font-size: Theme.font-size-sm;
                                             padding-y: 2px;
                                             clicked => {
-                                                root.open-url(root.store-build
-                                                    ? "https://www.microsoft.com/legal/terms-of-use"
-                                                    : "https://www.gnu.org/licenses/agpl-3.0.html");
+                                                root.open-url("https://www.gnu.org/licenses/agpl-3.0.html");
                                             }
                                         }
                                     }
@@ -1331,9 +1329,7 @@ export component SettingsModal inherits Rectangle {
                             }
 
                             Text {
-                                text: root.store-build
-                                    ? "Licensed via Microsoft Store Standard Application License Terms. Dictation runs locally on your PC. Review text before sending."
-                                    : "Free open-source software under AGPL-3.0, provided as-is. Dictation runs locally on your PC. Review text before sending.";
+                                text: "Eqho is open source: anyone can read its code. License: AGPL-3.0, without warranty. Read the text before you send it.";
                                 font-size: Theme.font-size-xs;
                                 color: Theme.text-subtle;
                                 wrap: word-wrap;

@@ -186,7 +186,13 @@ try {
     if (-not (Test-Path $noticesSrc)) {
         Write-Error "Missing THIRD_PARTY_NOTICES.txt at $noticesSrc"
     }
-    Copy-Item $noticesSrc (Join-Path $stageDir "THIRD-PARTY-NOTICES.txt")
+    Copy-Item $noticesSrc (Join-Path $stageDir "THIRD_PARTY_NOTICES.txt")
+
+    $licensesSrc = Join-Path $root "THIRD_PARTY_LICENSES.txt"
+    if (-not (Test-Path $licensesSrc)) {
+        Write-Error "Missing THIRD_PARTY_LICENSES.txt at $licensesSrc (run: python3 packaging/licenses.py)"
+    }
+    Copy-Item $licensesSrc (Join-Path $stageDir "THIRD_PARTY_LICENSES.txt")
 
     $assetsSrc = Join-Path $PSScriptRoot "assets"
     $assetsDst = Join-Path $stageDir "assets"
