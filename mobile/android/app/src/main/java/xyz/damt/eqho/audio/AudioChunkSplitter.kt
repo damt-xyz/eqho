@@ -15,15 +15,21 @@ object AudioChunkSplitter {
     const val TARGET_SAMPLE_RATE = 16_000
     const val MAX_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 28
     const val MIN_SPLIT_SAMPLES = TARGET_SAMPLE_RATE * 18
-    const val TARGET_CHUNK_SAMPLES = TARGET_SAMPLE_RATE * 25
+    const val MAX_SHORT_SAMPLES = TARGET_SAMPLE_RATE * 8
+    const val MIN_SHORT_SAMPLES = TARGET_SAMPLE_RATE * 4
     private const val ENERGY_WINDOW_SAMPLES = TARGET_SAMPLE_RATE / 5 // 200 ms
 
     /**
      * Cuts 16 kHz mono speech into pieces of about 18 to 28 seconds, at the quietest 200 ms,
      * while the recording is still being read. Never holds more than one piece.
+     *
+     * [short] pieces of 4 to 8 seconds are for a model that skips a quiet voice when a louder one
+     * is in the same piece, as in a meeting.
      */
-    class Cutter {
-        private var held = ShortArray(MAX_CHUNK_SAMPLES * 2)
+    class Cutter(short: Boolean = false) {
+        private val least = if (short) MIN_SHORT_SAMPLES else MIN_SPLIT_SAMPLES
+        private val most = if (short) MAX_SHORT_SAMPLES else MAX_CHUNK_SAMPLES
+        private var held = ShortArray(most * 2)
         private var size = 0
 
         /** Takes in what was read and hands back the pieces that are complete now. */
@@ -31,12 +37,12 @@ object AudioChunkSplitter {
             if (size + samples.size > held.size) held = held.copyOf(size + samples.size)
             samples.copyInto(held, destinationOffset = size)
             size += samples.size
-            if (size <= MAX_CHUNK_SAMPLES) return emptyList()
+            if (size <= most) return emptyList()
 
             val pieces = mutableListOf<ShortArray>()
             var start = 0
-            while (size - start > MAX_CHUNK_SAMPLES) {
-                val cut = quietestCut(held, start)
+            while (size - start > most) {
+                val cut = quietestCut(held, start + least, start + most)
                 pieces += held.copyOfRange(start, cut)
                 start = cut
             }
@@ -49,13 +55,12 @@ object AudioChunkSplitter {
         fun finish(): ShortArray? = held.copyOf(size).takeIf { it.isNotEmpty() }.also { size = 0 }
     }
 
-    /** Needs more than [MAX_CHUNK_SAMPLES] samples after [start]. */
-    private fun quietestCut(samples: ShortArray, start: Int): Int {
-        val searchHi = start + MAX_CHUNK_SAMPLES - ENERGY_WINDOW_SAMPLES
+    private fun quietestCut(samples: ShortArray, from: Int, until: Int): Int {
+        val searchHi = until - ENERGY_WINDOW_SAMPLES
         val step = ENERGY_WINDOW_SAMPLES / 2
-        var bestPos = start + TARGET_CHUNK_SAMPLES
+        var bestPos = from
         var bestEnergy = Double.POSITIVE_INFINITY
-        var pos = start + MIN_SPLIT_SAMPLES
+        var pos = from
         while (pos + ENERGY_WINDOW_SAMPLES <= searchHi) {
             var energy = 0.0
             for (i in pos until pos + ENERGY_WINDOW_SAMPLES) {

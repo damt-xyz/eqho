@@ -68,17 +68,23 @@ object AudioFileDecoder {
     }
 
     /**
-     * The recording in pieces of up to 28 seconds. [onOpened] runs once before the first piece
-     * and may refuse the file by throwing. The next pieces are read while one is written down.
+     * The recording in pieces of up to 28 seconds, or [short] ones of up to 8. [onOpened] runs once
+     * before the first piece and may refuse the file by throwing. The next pieces are read while one
+     * is written down.
      */
-    fun pieces(context: Context, uri: Uri, onOpened: (OpenedAudioFile) -> Unit): Flow<ShortArray> = flow {
+    fun pieces(
+        context: Context,
+        uri: Uri,
+        short: Boolean,
+        onOpened: (OpenedAudioFile) -> Unit
+    ): Flow<ShortArray> = flow {
         val fileName = queryDisplayName(context, uri)
         val mimeHint = runCatching { context.contentResolver.getType(uri) }.getOrNull()
         val tempFile = File(context.cacheDir, "eqho_audio_${System.nanoTime()}.tmp")
         try {
             copyUriToTempFile(context, uri, tempFile)
             val formatBadge = detectFormatBadge(tempFile, fileName, mimeHint)
-            val cutter = AudioChunkSplitter.Cutter()
+            val cutter = AudioChunkSplitter.Cutter(short)
             val opened = { seconds: Double? -> onOpened(OpenedAudioFile(fileName, formatBadge, seconds)) }
             val take: suspend (ShortArray) -> Unit = { samples -> cutter.add(samples).forEach { emit(it) } }
 
@@ -88,7 +94,7 @@ object AudioFileDecoder {
                 opened(wav.durationSeconds)
                 readWav(tempFile, wav, take)
             } else {
-                readWithMediaCodec(tempFile, fileName, opened, take)
+                readWithMediaCodec(tempFile, fileName, formatBadge, opened, take)
             }
             cutter.finish()?.let { emit(it) }
         } finally {
@@ -188,9 +194,29 @@ object AudioFileDecoder {
         return AudioFormatHelper.inferFormatBadge(fileName, mimeHint)
     }
 
+    /** Goes through the whole file without decoding it. */
+    private suspend fun countedSeconds(file: File, track: Int): Double? {
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            extractor.selectTrack(track)
+            var lastUs = 0L
+            var frames = 0
+            while (extractor.sampleTime >= 0L) {
+                lastUs = extractor.sampleTime
+                if (++frames % 1_000 == 0) currentCoroutineContext().ensureActive()
+                if (!extractor.advance()) break
+            }
+            return (lastUs / 1_000_000.0).takeIf { it > 0.0 }
+        } finally {
+            extractor.release()
+        }
+    }
+
     private suspend fun readWithMediaCodec(
         file: File,
         fileName: String,
+        formatBadge: String,
         opened: (Double?) -> Unit,
         take: suspend (ShortArray) -> Unit
     ) {
@@ -224,10 +250,11 @@ object AudioFileDecoder {
                 AudioFormat.ENCODING_PCM_16BIT
             }
 
-            opened(
-                runCatching { trackFormat.getLong(MediaFormat.KEY_DURATION) }.getOrNull()
-                    ?.takeIf { it > 0 }?.let { it / 1_000_000.0 }
-            )
+            val stated = runCatching { trackFormat.getLong(MediaFormat.KEY_DURATION) }.getOrNull()
+                ?.takeIf { it > 0 }?.let { it / 1_000_000.0 }
+            // These have no length inside: Android guesses it from the first moment, and can be off by half.
+            val guessed = mime == MediaFormat.MIMETYPE_AUDIO_MPEG || formatBadge == "AAC"
+            opened(if (guessed) countedSeconds(file, audioTrackIndex) ?: stated else stated)
 
             extractor.selectTrack(audioTrackIndex)
             codec = MediaCodec.createDecoderByType(mime).apply {

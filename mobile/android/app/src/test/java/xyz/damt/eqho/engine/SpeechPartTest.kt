@@ -1,6 +1,9 @@
 package xyz.damt.eqho.engine
 
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SpeechPartTest {
@@ -45,5 +48,18 @@ class SpeechPartTest {
         assertEquals(7_000 * 32, heard)
         read(SpeechPart(sound))
         assertEquals(sound.size, heard)
+    }
+
+    @Test
+    fun samplesSurviveTheWayIntoBytesAndBack() {
+        val samples = shortArrayOf(0, 1, -1, 255, 256, -256, Short.MAX_VALUE, Short.MIN_VALUE)
+        assertArrayEquals(samples, pcm16LeToShortArray(shortArrayToPcm16Le(samples)))
+    }
+
+    @Test
+    fun onlyPartsAfterEarlierSpeechGoOn() {
+        assertFalse(SpeechPart(ByteArray(64)).goesOn)
+        assertTrue(SpeechPart(ByteArray(64), fromMs = 1).goesOn)
+        assertTrue(SpeechPart(ByteArray(64), goesOn = true).goesOn)
     }
 }

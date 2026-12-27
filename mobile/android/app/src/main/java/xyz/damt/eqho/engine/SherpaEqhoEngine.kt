@@ -223,7 +223,7 @@ class SherpaEqhoEngine(
         return recognize(samples, language).map { (heard, inferenceMs) ->
             val (wanted, after) = splitByTime(heard.tokens, heard.timestamps, part.fromMs, part.untilMs)
             PartTranscript(
-                text = cleanUp(wanted, goesOn = part.fromMs > 0),
+                text = cleanUp(wanted, goesOn = part.goesOn),
                 after = cleanUp(after, goesOn = true),
                 durationMs = inferenceMs
             )

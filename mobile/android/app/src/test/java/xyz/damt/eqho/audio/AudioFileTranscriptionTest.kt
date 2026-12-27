@@ -54,6 +54,10 @@ class AudioFileTranscriptionTest {
             assertArrayEquals(samples, pieces.reduce { a, b -> a + b })
         }
         assertTrue(whole.dropLast(1).all { it.size in AudioChunkSplitter.MIN_SPLIT_SAMPLES..AudioChunkSplitter.MAX_CHUNK_SAMPLES })
+
+        val short = cut(samples, sr, short = true)
+        assertArrayEquals(samples, short.reduce { a, b -> a + b })
+        assertTrue(short.dropLast(1).all { it.size in AudioChunkSplitter.MIN_SHORT_SAMPLES..AudioChunkSplitter.MAX_SHORT_SAMPLES })
     }
 
     @Test
@@ -62,8 +66,8 @@ class AudioFileTranscriptionTest {
         assertEquals("Detected Thai · transcribing (1:10:00 / 1:10:00)…", AudioFileTranscriber.progressText(4205.0, 4200.0, "Thai"))
     }
 
-    private fun cut(samples: ShortArray, block: Int): List<ShortArray> {
-        val cutter = AudioChunkSplitter.Cutter()
+    private fun cut(samples: ShortArray, block: Int, short: Boolean = false): List<ShortArray> {
+        val cutter = AudioChunkSplitter.Cutter(short)
         val pieces = (samples.indices step block).flatMap { from ->
             cutter.add(samples.copyOfRange(from, minOf(from + block, samples.size)))
         }

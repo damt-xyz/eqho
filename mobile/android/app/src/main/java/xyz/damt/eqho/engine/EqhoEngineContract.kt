@@ -146,6 +146,15 @@ internal fun pcm16LeToShortArray(pcm16Le: ByteArray): ShortArray {
     return samples
 }
 
+internal fun shortArrayToPcm16Le(samples: ShortArray): ByteArray {
+    val bytes = ByteArray(samples.size * 2)
+    for (i in samples.indices) {
+        bytes[i * 2] = samples[i].toByte()
+        bytes[i * 2 + 1] = (samples[i].toInt() shr 8).toByte()
+    }
+    return bytes
+}
+
 /**
  * Native bridge contract for whisper.cpp & eqho-core via UniFFI.
  */

@@ -26,7 +26,12 @@ import xyz.damt.eqho.diagnostics.DiagnosticLevel
 import xyz.damt.eqho.diagnostics.EqhoDiagnostics
 import xyz.damt.eqho.engine.LanguageInfo
 import xyz.damt.eqho.engine.MobileModelInfo
+import xyz.damt.eqho.engine.SherpaOnnxCatalog
+import xyz.damt.eqho.engine.SpeechPart
+import xyz.damt.eqho.engine.SpeechPartEngine
 import xyz.damt.eqho.engine.TinyAsrCatalog
+import xyz.damt.eqho.engine.TranscriptResult
+import xyz.damt.eqho.engine.shortArrayToPcm16Le
 import xyz.damt.eqho.entitlement.EntitlementProvider
 import xyz.damt.eqho.entitlement.WeeklyQuotaStore
 import xyz.damt.eqho.ime.EngineRuntimeManager
@@ -240,7 +245,9 @@ class AudioFileTranscriber(
                 val parts = ArrayList<String>()
                 var pieces = 0
                 var seconds = 0.0
-                AudioFileDecoder.pieces(appContext, uri) { opened ->
+                // This model skips a quiet voice when a louder one is in the same piece.
+                val short = resolvedKey == SherpaOnnxCatalog.PARAKEET_110M_EN
+                AudioFileDecoder.pieces(appContext, uri, short) { opened ->
                     if ((opened.durationSeconds ?: 0.0) > maxSeconds) throw NeedsUnlimitedException()
                     file = opened
                     _state.value = _state.value.copy(
@@ -280,7 +287,16 @@ class AudioFileTranscriber(
                                 else -> null
                             }
                         )
-                        EngineRuntimeManager.engine.transcribePcm16(
+                        val engine = EngineRuntimeManager.engine
+                        // The cut may be in the middle of a sentence, which then goes on without a capital.
+                        val goingOn = if (pieces == 1) null else (engine as? SpeechPartEngine)?.transcribePart(
+                            part = SpeechPart(shortArrayToPcm16Le(chunk), goesOn = true),
+                            language = chunkLang,
+                            initialPrompt = "",
+                            removeFillers = settings.removeFillers,
+                            voiceCommands = false
+                        )
+                        goingOn?.map { TranscriptResult(it.text, it.durationMs, chunkLang) } ?: engine.transcribePcm16(
                             samples = chunk,
                             language = chunkLang,
                             initialPrompt = "",

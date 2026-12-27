@@ -8,7 +8,9 @@ class SpeechPart(
     /** 16 kHz mono PCM16, little endian: 32 bytes per millisecond. */
     val pcm16Le: ByteArray,
     val fromMs: Int = 0,
-    val untilMs: Int = Int.MAX_VALUE
+    val untilMs: Int = Int.MAX_VALUE,
+    /** Something was said before, so this may start in the middle of a sentence. */
+    val goesOn: Boolean = fromMs > 0
 ) {
     /** Only the wanted stretch, for engines that cannot tell when a word was said. */
     fun wantedPcm16Le(): ByteArray {

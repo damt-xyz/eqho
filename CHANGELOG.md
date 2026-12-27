@@ -4,10 +4,13 @@
 
 - Long recordings such as meetings, podcasts and lectures work. Eqho reads a file piece by piece, so its length no longer matters for the memory. Before, a recording of an hour could end with an error.
 - The free version reads recordings up to 60 minutes and says so before it starts. Before, everything after 60 minutes was left out without a word. With Eqho Unlimited there is no limit for the length, and the 120 MB limit is gone for everyone.
+- English Light writes down people far from the microphone in meetings much better. Before, it could skip a quiet voice next to a loud one.
+- Text from recordings no longer gets a capital letter in the middle of a sentence.
+- MP3 files that do not say how long they are show their real length. Before, a 35-minute file could count as more than an hour.
 - A dictation or voice note in another language no longer switches the speech model for the rest of a recording that is still running. The recording waits while you dictate.
 - "Transcript ready": a notification tells you when a recording is done and you are in another app. A tap opens the text. Eqho asks for the permission when your first long recording starts, not before. Eqho's notifications show the Eqho logo.
 - The progress of a long recording is shown as time, "3:20 / 1:10:00", and the first text is there sooner.
-- The screen stays on while a recording is written down. With the floating button or Auto-Insert on, Eqho also goes on when you use another app or turn the screen off. Otherwise it asks you to keep it open.
+- The screen stays on while a recording is written down. With the floating button or Auto-Insert on, Eqho also goes on when you use another app or turn the screen off, and says so. Otherwise it asks you to keep it open.
 - The unlock screen names long recordings too: "Meetings, podcasts, lectures of any length".
 - Fifteen new languages: Macedonian, Serbian, Slovenian, Bosnian, Albanian, Lithuanian, Latvian, Estonian, Hungarian, Turkish, Azerbaijani, Persian, Urdu, Thai and Lao. You can dictate and transcribe voice notes in them, type them with the Eqho keyboard, and Eqho's own menus come in them too. They use one small model each, "Light", about 35 MB. That makes 36 languages.
 - In Persian and Urdu the whole app runs from right to left. Your own texts always run in the direction of their language, whatever language the app has.
