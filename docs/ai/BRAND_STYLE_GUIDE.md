@@ -89,23 +89,40 @@ Semantic colors (**amber/yellow** = warning/attention, **green** = ready/approve
 
 Owner rule (2026-12-27) for everything people read: store texts and pictures, texts in the app, website, release notes, messages to testers. People decide in seconds, and Eqho is new to them.
 
-1. **Say what the app does, first.** "Turn your voice into text." Not how it works, not how it feels.
-2. **Say what happens, not a slogan.** If someone could ask "what does that mean?", write it again.
-3. **Never try to sound smart.** No wordplay, no big claims, no headings that praise us.
-4. **Short sentences, one thing in each.** Everyday words. No technical words without saying what they mean.
-5. **Every sentence must be true.** Check it in the app: numbers, sizes, "any app", and what Eqho reads or sends.
-6. **Use the same words everywhere** for the same thing.
+### What to write
 
-| Do not write | Why | Write |
+1. **Say what the app does, first.** "Turn your voice into text."
+2. **The first paragraph answers three questions:** What does it do? What do I have to do? Where does it happen (on the phone or the PC, no cloud, no upload to a server)?
+3. **Say what happens, with real things in it:** phone, cloud, server, button, message, voice note, file, minutes. Not feelings, not slogans, not praise for ourselves.
+4. **Short sentences, one thing in each.** Everyday words. If a technical word is needed, explain it in the same sentence: "open source: anyone can read its code".
+5. **Every sentence is true.** Look it up in the app: numbers, sizes, "any app", what Eqho reads, saves and uploads.
+6. **One name for one thing,** in all texts.
+
+### The test: every sentence, one by one, before anyone sees the text
+
+Read the sentence alone, as someone who has never heard of Eqho. Ask these questions. If one of them is open, the answer goes into the sentence.
+
+| Question | Fails | Passes |
 |---|---|---|
-| Talk instead of typing | abstract, does not say what you get | Turn your voice into text. Write messages with your voice. |
-| Your voice never leaves your phone. Your voice stays on your phone. Your voice is not sent to anyone. | a slogan, or it leaves open: sent where? | Your phone does all the work. There is no cloud, and your voice is never uploaded to a server. |
-| Offline, 100% offline, local | sounds as if the app has no internet or is limited | This happens on your phone. Or, if that is what you mean: Works without internet. |
-| Private AI | does not say what it does | Turns your voice into text with AI that runs on your phone. |
-| Speech model, offline model | technical | Language: "Choose your language. Eqho downloads it once." |
-| Speaks 36 languages | the app does not speak | Works in 36 languages |
-| Find anything you said | vague | All your texts in one place. Search, copy and share them. |
-| Works in any app | not true, password fields are skipped | Works in almost any app |
-| Why people switch to Eqho | presumptuous | A heading that says what the part is about, for example "Price" |
+| **Where?** Where to, where from? | Your voice is not sent to anyone. | Your voice is never uploaded to a server. |
+| **What exactly?** | 60 minutes free, for everything together. | 60 minutes of audio every week. Talking, voice notes and recordings all count. |
+| **How?** What do I tap, what do I see? | Eqho reads your voice notes. | Share a voice note from your chat app to Eqho. Eqho shows you the text. |
+| **Can it mean something else?** | All your texts in one place. (Sounds like SMS.) | Find the text again later. Eqho saves it on your phone. |
+| **Is it always true?** | Works in any app. Everything is saved. | Works in almost any app. (Password fields are skipped.) Eqho saves the text on your phone. (Not from private browser tabs.) Be careful with "any", "every", "all", "never". |
+| **Would you say it to a friend?** | Talk instead of typing. Private AI. | It turns your voice into text. |
 
-**Before you publish a text:** read it as someone who has never heard of Eqho. After the first line, they must know what the app does.
+**"No" and "not" need a name.** Say what there is none of: no cloud, no account, no subscription. "Nothing", "anyone", "never leaves" and "stays" say nothing.
+
+**When a sentence is rejected, do not swap its words.** First write down what the reader has to know, then write exactly that. Then look for the same mistake in every other text, and correct all of them at once. "Your voice never leaves your phone" became "Your voice is not sent to anyone": other words, same mistake.
+
+### Do not use
+
+| Words | Write |
+|---|---|
+| offline, 100% offline, local | "Your phone does all the work. There is no cloud." Or, if you mean that: "Works without internet." |
+| never leaves, stays on, not sent to anyone, private, private AI | "There is no cloud, and your voice is never uploaded to a server." |
+| talk instead of typing | "Turn your voice into text." "Write messages with your voice." |
+| speech model, offline model | "Choose your language. Eqho downloads it once." |
+| speaks 36 languages | "Works in 36 languages" |
+| your texts (for what Eqho wrote) | "the text" |
+| headings that praise Eqho ("Why people switch to Eqho") | what the part is about: "Price" |

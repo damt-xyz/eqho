@@ -3,19 +3,19 @@ Eqho turns your voice into text. You talk, and Eqho writes it down.
 Your phone does all the work. There is no cloud, and your voice is never uploaded to a server.
 
 <b>Write messages with your voice</b>
-Tap the Eqho button above your keyboard and talk. Eqho writes what you say. This works in messages, emails, notes and almost any other app. You can also use the Eqho keyboard.
+Tap the Eqho button above your keyboard and talk. Your words appear in the message you are writing. This works in chats, emails, notes and almost any other app. You can also use the Eqho keyboard.
 
 <b>Turn voice notes into text</b>
-Share a voice note with Eqho and read it. For WhatsApp, you can also turn on a button next to each voice note. Tap it, and the text opens in the chat.
+Share a voice note from your chat app to Eqho. Eqho shows you the text. For WhatsApp, you can also turn on a button next to each voice note. Tap it, and the text opens in the chat.
 
 <b>Turn recordings into text</b>
-Choose a recording of a meeting, podcast or lecture. Eqho writes it down, and you can copy, share or export the text.
+Choose an audio file on your phone, for example a meeting, a podcast or a lecture. Eqho writes down what is said. You can copy, share or export the text.
 
 <b>Privacy</b>
-- Your voice and your texts are never uploaded. We cannot hear or read them
+- Your voice and the text are never uploaded to a server. We cannot hear or read them
 - No account, no ads, no tracking, no time limit
 - Eqho only uses the internet to download a language
-- Your texts are saved on your phone, and you can delete them at any time
+- Eqho saves the text on your phone. You can delete it at any time
 
 <b>36 languages</b>
 Albanian, Azerbaijani, Bosnian, Bulgarian, Chinese, Croatian, Czech, Dutch, English, Estonian, Finnish, French, German, Hungarian, Indonesian, Italian, Japanese, Korean, Lao, Latvian, Lithuanian, Macedonian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Thai, Turkish, Ukrainian, Urdu and Vietnamese.

@@ -1,4 +1,4 @@
 - Turn long recordings into text: meetings, podcasts and lectures. You get a notification when the text is ready.
-- 15 new languages: Macedonian, Serbian, Slovenian, Bosnian, Albanian, Lithuanian, Latvian, Estonian, Hungarian, Turkish, Azerbaijani, Persian, Urdu, Thai and Lao. The keyboard and the menus come in them too.
+- 15 new languages: Macedonian, Serbian, Slovenian, Bosnian, Albanian, Lithuanian, Latvian, Estonian, Hungarian, Turkish, Azerbaijani, Persian, Urdu, Thai and Lao. You can use the keyboard and the menus in them too.
 
 Do you speak one of the new languages? Tell us what Eqho gets wrong: contact@damt.xyz

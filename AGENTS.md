@@ -28,8 +28,9 @@
 
 ## Writing (owner rule, 2026-12-27)
 - Everything people read (app, stores, pictures, website, release notes) must be so plain that a five-year-old understands it. First say what the app does: "Turn your voice into text."
-- No slogans, nothing abstract, nothing that tries to sound smart. Not "Talk instead of typing", not "Your voice never leaves your phone", not "offline". Say what happens: "Your phone does all the work. There is no cloud, and your voice is never uploaded to a server."
-- Every sentence must be true: check it in the app. Rules and examples: `docs/ai/BRAND_STYLE_GUIDE.md`, section 6.
+- **Before you show or publish a text, test every sentence alone:** Where? What exactly? How? Can it mean something else? Is it always true? Would you say it to a friend? If a question is open, put the answer into the sentence. The test with examples: `docs/ai/BRAND_STYLE_GUIDE.md`, section 6.
+- Name the real things. Not "Your voice is not sent to anyone" (sent where?), but "There is no cloud, and your voice is never uploaded to a server."
+- If the owner rejects a sentence, do not swap its words. Write down what the reader has to know, write exactly that, and correct the same mistake in all other texts at once.
 
 ## Commit & push
 - Conventional commits: `type(scope): short description`.
