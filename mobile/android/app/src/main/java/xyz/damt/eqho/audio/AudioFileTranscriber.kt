@@ -245,8 +245,7 @@ class AudioFileTranscriber(
                 val parts = ArrayList<String>()
                 var pieces = 0
                 var seconds = 0.0
-                // This model skips a quiet voice when a louder one is in the same piece.
-                val short = resolvedKey == SherpaOnnxCatalog.PARAKEET_110M_EN
+                val short = SherpaOnnxCatalog.needsShortPieces(resolvedKey)
                 AudioFileDecoder.pieces(appContext, uri, short) { opened ->
                     if ((opened.durationSeconds ?: 0.0) > maxSeconds) throw NeedsUnlimitedException()
                     file = opened

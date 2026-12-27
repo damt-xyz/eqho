@@ -23,8 +23,8 @@ object AudioChunkSplitter {
      * Cuts 16 kHz mono speech into pieces of about 18 to 28 seconds, at the quietest 200 ms,
      * while the recording is still being read. Never holds more than one piece.
      *
-     * [short] pieces of 4 to 8 seconds are for a model that skips a quiet voice when a louder one
-     * is in the same piece, as in a meeting.
+     * [short] pieces of 4 to 8 seconds are for a model that leaves out sentences when several
+     * people speak in one piece, as in a meeting.
      */
     class Cutter(short: Boolean = false) {
         private val least = if (short) MIN_SHORT_SAMPLES else MIN_SPLIT_SAMPLES

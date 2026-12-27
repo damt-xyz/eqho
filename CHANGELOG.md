@@ -4,7 +4,7 @@
 
 - Long recordings such as meetings, podcasts and lectures work. Eqho reads a file piece by piece, so its length no longer matters for the memory. Before, a recording of an hour could end with an error.
 - The free version reads recordings up to 60 minutes and says so before it starts. Before, everything after 60 minutes was left out without a word. With Eqho Unlimited there is no limit for the length, and the 120 MB limit is gone for everyone.
-- English Light writes down people far from the microphone in meetings much better. Before, it could skip a quiet voice next to a loud one.
+- English recordings with several people are more complete. Before, English Light could skip a quiet voice next to a loud one, and High quality could leave out a sentence when the speaker changed.
 - Text from recordings no longer gets a capital letter in the middle of a sentence.
 - MP3 files that do not say how long they are show their real length. Before, a 35-minute file could count as more than an hour.
 - A dictation or voice note in another language no longer switches the speech model for the rest of a recording that is still running. The recording waits while you dictate.
