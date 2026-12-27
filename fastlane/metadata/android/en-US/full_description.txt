@@ -22,6 +22,7 @@ Albanian, Azerbaijani, Bosnian, Bulgarian, Chinese, Croatian, Czech, Dutch, Engl
 Choose your language. Eqho downloads it once (32 to 640 MB). After that, Eqho also works without internet.
 
 <b>Good to know</b>
-- The Eqho button uses Android's accessibility service. It sees when you are writing and reads the text box you are in, so your words go in the right place. If you turn on the WhatsApp button, it also looks for voice notes on the screen, but does not read your chats. It skips password fields. What it reads is not saved or sent.
-- You don't have to use this service. The Eqho keyboard works without it.
+- To write into other apps, the Eqho button uses Android's accessibility service. It sees when you are writing and reads the text box you are in, so your words go in the right place. The text in that box is not saved or sent. Password fields are skipped.
+- If you turn on the WhatsApp button, Eqho also looks for voice notes on the screen. It does not read your messages.
+- You don't have to turn on the accessibility service. The Eqho keyboard works without it.
 - The AI that writes your words: NVIDIA Parakeet, TinyASR and OpenAI Whisper, run by sherpa-onnx, TinyASR and whisper.cpp.

@@ -21,13 +21,13 @@ WRITE MESSAGES WITH YOUR VOICE
 Tap the Eqho button above your keyboard and talk. Eqho writes what you say. This works in messages, emails, notes and almost any other app.
 
 TURN VOICE NOTES INTO TEXT
-Got a voice note you can't listen to? Share it with Eqho and read it. For WhatsApp, you can also turn on a button next to each voice note. Tap it, and the text opens in the chat.
+Share a voice note with Eqho and read it. For WhatsApp, you can also turn on a button next to each voice note. Tap it, and the text opens in the chat.
 
 TURN RECORDINGS INTO TEXT
 Choose a recording of a meeting, podcast or lecture. Eqho writes it down, and you can copy or share the text. Works with MP3, M4A, WAV, OPUS, OGG and FLAC files.
 
 PRIVACY
-• The AI that writes your words runs on your phone, not in a cloud.
+• Eqho uses AI to write your words. The AI runs on your phone, not in a cloud.
 • Your voice and your texts are not sent to us or to anyone else.
 • No account and no ads.
 
@@ -35,7 +35,7 @@ ALL YOUR TEXTS IN ONE PLACE
 Eqho saves your texts on your phone. You can search, copy, share or delete them.
 
 PRICE
-• Free: 60 minutes every week, for everything together.
+• Free: 60 minutes every week. Talking, voice notes and recordings count together.
 • Eqho Unlimited: no weekly limit, and recordings of any length. You pay once. It is not a subscription.
 
 WHEN YOU START
@@ -46,9 +46,10 @@ Some languages have two choices. "Light" is small and works on almost any phone.
 Albanian, Azerbaijani, Bosnian, Bulgarian, Chinese, Croatian, Czech, Dutch, English, Estonian, Finnish, French, German, Hungarian, Indonesian, Italian, Japanese, Korean, Lao, Latvian, Lithuanian, Macedonian, Persian, Polish, Portuguese, Romanian, Russian, Serbian, Slovak, Slovenian, Spanish, Thai, Turkish, Ukrainian, Urdu and Vietnamese.
 
 GOOD TO KNOW
-• Eqho uses the internet to download languages and for purchases on Google Play. Anonymous usage statistics are off unless you turn them on.
-• The Eqho button uses Android's accessibility service. It sees when you are writing and reads the text box you are in, so your words go in the right place. If you turn on the WhatsApp button, it also looks for voice notes on the screen, but does not read your chats. It skips password fields. What it reads is not saved or sent.
-• You don't have to use this service. The Eqho keyboard works without it.
+• Eqho uses the internet to download languages and for purchases on Google Play. You can choose to send us anonymous statistics about how you use the app. This is off until you turn it on.
+• To write into other apps, the Eqho button uses Android's accessibility service. It sees when you are writing and reads the text box you are in, so your words go in the right place. The text in that box is not saved or sent. Password fields are skipped.
+• If you turn on the WhatsApp button, Eqho also looks for voice notes on the screen. It does not read your messages.
+• You don't have to turn on the accessibility service. The Eqho keyboard works without it.
 • Eqho is open source and made by damt.xyz. Questions: contact@damt.xyz
 ```
 
