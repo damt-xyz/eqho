@@ -192,6 +192,17 @@ pub trait Notifier {
     fn is_supported(&self) -> bool;
     /// Shows a status notification with `title` and `body`. No-op (`Ok(())`) when unsupported.
     fn notify(&self, title: &str, body: &str) -> Result<(), PlatformError>;
+    /// The same, and calls `on_click` when someone clicks it. Where that is not possible it is a
+    /// plain notification. May wait for the click, so call it on a thread of its own.
+    fn notify_with_click(
+        &self,
+        title: &str,
+        body: &str,
+        on_click: Box<dyn Fn() + Send + Sync>,
+    ) -> Result<(), PlatformError> {
+        let _ = on_click;
+        self.notify(title, body)
+    }
 }
 
 /// The set of platform services an app composes at startup. Defaults are "unsupported".

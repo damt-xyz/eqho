@@ -98,7 +98,7 @@ impl FileProgress {
             None => "Transcribing ".to_owned(),
         };
         text.push_str(&clock_label(done_s));
-        // The length of an MP3 is only an estimate, so the end can come later.
+        // Some files have more sound than they say.
         let Some(total_s) = total_s.filter(|total| done_s < *total) else {
             return Self { text, fraction: None };
         };

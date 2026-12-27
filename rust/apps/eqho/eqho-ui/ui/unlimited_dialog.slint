@@ -1,0 +1,203 @@
+// Microsoft Store version: the window about Eqho Unlimited, with the living infinity sign. It shows
+// what you get, says when a recording is over the free limit, and changes in place once it is paid.
+import { Theme } from "@app-theme/theme.slint";
+import { Button, ButtonKind } from "@damt-ui/kit.slint";
+import { Icons, PhIcon } from "icons.slint";
+
+component CheckLine inherits HorizontalLayout {
+    in property <string> text;
+    spacing: 10px * Theme.scale;
+    PhIcon {
+        glyph: Icons.check;
+        size: 15px;
+        icon-color: Theme.accent-text;
+    }
+    Text {
+        text: root.text;
+        font-size: Theme.font-size-base;
+        color: Theme.text;
+        wrap: word-wrap;
+        horizontal-stretch: 1;
+        vertical-alignment: center;
+    }
+}
+
+export component UnlimitedDialog inherits Rectangle {
+    // "offer", "file" or "unlocked"
+    in property <string> kind;
+    in property <string> body;
+    // Under the buttons, for example when the Store does not answer.
+    in property <string> problem;
+    in property <string> buy-label: "Unlock Unlimited";
+    in property <bool> buying: false;
+    in property <image> sign;
+    // Seconds since it was unlocked. Same timing as in Eqho for Android.
+    in property <float> since-unlocked: 0;
+    // A recording waited for this and is being transcribed now.
+    in property <bool> has-file: false;
+    callback buy-clicked();
+    callback close-requested();
+    callback start-clicked();
+
+    property <bool> unlocked: root.kind == "unlocked";
+    property <float> rise: ease-in-out(share(root.since-unlocked, 0, 0.40));
+
+    pure function share(t: float, from: float, to: float) -> float {
+        return Math.clamp((t - from) / (to - from), 0, 1);
+    }
+    pure function ease-in-out(x: float) -> float {
+        return x < 0.5 ? 4 * x * x * x : 1 - (2 - 2 * x) * (2 - 2 * x) * (2 - 2 * x) / 2;
+    }
+    // Title, text and button come in one after the other.
+    pure function comes-in(step: int) -> float {
+        return 1 - Math.pow(1 - share(root.since-unlocked, 0.42 + 0.09 * step, 0.77 + 0.09 * step), 3);
+    }
+
+    background: Theme.dark ? #00000084 : #0000003A;
+
+    TouchArea {
+        clicked => { root.close-requested(); }
+    }
+
+    FocusScope {
+        init => { self.focus(); }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.close-requested();
+                return accept;
+            }
+            reject
+        }
+    }
+
+    card := Rectangle {
+        width: Math.min(400px * Theme.scale, root.width - 48px);
+        height: offer.preferred-height;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 16px;
+        background: Theme.dark ? #171717 : Theme.surface;
+        border-width: 1px;
+        border-color: Theme.dark ? #2E2E2E : Theme.border;
+        drop-shadow-blur: 32px;
+        drop-shadow-offset-y: 12px;
+        drop-shadow-color: Theme.dark ? #00000090 : #0000002E;
+        clip: true;
+        accessible-role: groupbox;
+        accessible-label: root.unlocked ? "No more weekly limit" : title.text;
+
+        // Clicks inside do not close it.
+        TouchArea {}
+
+        // It keeps its size when it is unlocked, so the window does not jump.
+        offer := VerticalLayout {
+            opacity: root.unlocked ? 1 - share(root.since-unlocked, 0, 0.12) : 1;
+            padding-left: 24px * Theme.scale;
+            padding-right: 24px * Theme.scale;
+            // The sign has its place here.
+            padding-top: 92px * Theme.scale;
+            padding-bottom: 18px * Theme.scale;
+            spacing: 0px;
+
+            title := Text {
+                text: root.kind == "file" ? "Longer than your free limit" : "Eqho Unlimited";
+                font-size: 18px * Theme.scale;
+                font-weight: 600;
+                color: Theme.text;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 6px * Theme.scale; }
+            Text {
+                text: root.body;
+                font-size: Theme.font-size-base;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 18px * Theme.scale; }
+            VerticalLayout {
+                spacing: 9px * Theme.scale;
+                CheckLine { text: "No weekly limit for dictation and voice notes"; }
+                CheckLine { text: "Meetings, podcasts, lectures of any length"; }
+                CheckLine { text: "Pay once, no subscription, no ads"; }
+            }
+            Rectangle { height: 20px * Theme.scale; }
+            HorizontalLayout {
+                spacing: 10px * Theme.scale;
+                Button {
+                    text: "Not now";
+                    kind: ButtonKind.outline;
+                    fixed-height: 36px * Theme.scale;
+                    enabled: !root.unlocked;
+                    clicked => { root.close-requested(); }
+                }
+                Button {
+                    horizontal-stretch: 1;
+                    text: root.buying ? "Waiting for the Microsoft Store…" : root.buy-label;
+                    kind: ButtonKind.accent;
+                    fixed-height: 36px * Theme.scale;
+                    enabled: !root.unlocked && !root.buying;
+                    clicked => { root.buy-clicked(); }
+                }
+            }
+            Rectangle { height: 10px * Theme.scale; }
+            Text {
+                text: root.problem != "" ? root.problem : "One-time purchase through the Microsoft Store";
+                font-size: Theme.font-size-xs;
+                color: root.problem != "" ? Theme.text : Theme.text-subtle;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+        }
+
+        // One sign for the whole way.
+        Image {
+            property <length> small-middle: 52px * Theme.scale;
+            property <length> large-middle: parent.height * 0.34;
+            width: 260px * Theme.scale;
+            height: 143px * Theme.scale;
+            x: (parent.width - self.width) / 2;
+            y: self.small-middle + (self.large-middle - self.small-middle) * (root.unlocked ? root.rise : 0) - self.height / 2;
+            source: root.sign;
+            image-fit: fill;
+            image-rendering: smooth;
+            accessible-role: none;
+        }
+
+        if root.unlocked : VerticalLayout {
+            y: parent.height * 0.34 + 62px * Theme.scale;
+            height: parent.height - self.y;
+            padding-left: 24px * Theme.scale;
+            padding-right: 24px * Theme.scale;
+            padding-bottom: 24px * Theme.scale;
+
+            Text {
+                opacity: comes-in(0);
+                text: "No more weekly limit";
+                font-size: 20px * Theme.scale;
+                font-weight: 600;
+                color: Theme.text;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 8px * Theme.scale; }
+            Text {
+                opacity: comes-in(1);
+                text: root.has-file ? root.body : "Dictate and transcribe as much as you like.";
+                font-size: Theme.font-size-base;
+                color: Theme.text-muted;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Rectangle { vertical-stretch: 1; }
+            Button {
+                opacity: comes-in(2);
+                text: root.has-file ? "Done" : "Start talking";
+                kind: ButtonKind.outline;
+                fixed-height: 36px * Theme.scale;
+                clicked => { root.start-clicked(); }
+            }
+        }
+    }
+}

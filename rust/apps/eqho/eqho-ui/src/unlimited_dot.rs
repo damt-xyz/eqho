@@ -159,6 +159,101 @@ impl UnlimitedDot {
     }
 }
 
+/// The large sign in the window about Eqho Unlimited. It moves like the one on the unlock screen of
+/// Eqho for Android (`UnlockMotion.kt`): calm at first, and when it is unlocked it ducks, springs up to
+/// its full size and swings out.
+#[derive(Debug)]
+pub struct UnlimitedSign {
+    clock_s: f32,
+    /// Seconds since it was unlocked.
+    since_s: Option<f32>,
+    last: Option<Instant>,
+}
+
+/// One picture of [`UnlimitedSign`].
+#[derive(Debug)]
+pub struct SignFrame {
+    pub picture: DotPicture,
+    /// Seconds since it was unlocked, for the texts around it.
+    pub since_s: f32,
+    pub pause: Duration,
+}
+
+/// The picture at 100%. The glow needs the room around the sign.
+const HERO: (f32, f32) = (260.0, 143.0);
+/// The `unit` of `signfx` at full size, as a share of the width.
+const HERO_UNIT: f32 = 114.0 / 300.0;
+/// Its size before it is unlocked.
+const HERO_START: f32 = 0.58;
+/// More pixels only cost time, the light is soft anyway.
+const HERO_MAX_WIDTH: f32 = 400.0;
+const ENDING_S: f32 = 1.15;
+
+impl UnlimitedSign {
+    /// `seed` is any number. It picks the colours it starts with.
+    #[must_use]
+    pub fn new(seed: u32) -> Self {
+        Self { clock_s: (seed % 3_600_000) as f32 / 1000.0, since_s: None, last: None }
+    }
+
+    /// Moves on to `now`. `look.opens` has no meaning here.
+    pub fn frame(&mut self, now: Instant, look: DotLook, unlocked: bool) -> SignFrame {
+        let passed = self.last.map_or(0.0, |last| now.saturating_duration_since(last).as_secs_f32()).min(0.05);
+        self.last = Some(now);
+        self.since_s = match self.since_s {
+            _ if !unlocked => None,
+            _ if !look.moves => Some(ENDING_S),
+            Some(since) => Some((since + passed).min(ENDING_S)),
+            None => Some(0.0),
+        };
+        let since = self.since_s.unwrap_or(0.0);
+        let energy = LEVEL + 0.6 * (share(since, 0.0, 0.25) - share(since, 0.45, ENDING_S));
+        if look.moves {
+            self.clock_s += passed * (1.0 + 2.2 * (energy - LEVEL));
+        }
+        let size = if unlocked && look.moves {
+            hero_size(since, self.clock_s)
+        } else if unlocked {
+            1.0
+        } else {
+            HERO_START
+        };
+        let scale = if look.scale.is_finite() { look.scale.clamp(0.5, 6.0) } else { 1.0 };
+        let scale = scale.min(HERO_MAX_WIDTH / HERO.0);
+        let (width, height) = ((HERO.0 * scale).round() as u32, (HERO.1 * scale).round() as u32);
+        let unit = HERO.0 * scale * HERO_UNIT * size;
+        let light = if look.dark { 0.0 } else { 1.0 };
+        let pixels = render_unlimited_sign(width, height, unit, self.clock_s, 1.0, energy, light);
+        SignFrame {
+            picture: SharedPixelBuffer::clone_from_slice(&pixels, width, height),
+            since_s: since,
+            pause: match since {
+                _ if !look.moves => STILL_PAUSE,
+                0.0..ENDING_S if unlocked => MELT_PAUSE,
+                _ => Duration::from_millis(33),
+            },
+        }
+    }
+}
+
+/// The size of the large sign `since` seconds after it was unlocked. 1 is its full size.
+fn hero_size(since: f32, clock_s: f32) -> f32 {
+    use std::f32::consts::PI;
+    const SPEED: f32 = 13.2;
+    const DAMPING: f32 = 0.42;
+    let duck = 1.0 - 0.07 * (PI * share(since, 0.0, 0.17)).sin();
+    let breath = 1.0 + 0.018 * share(since, 0.8, ENDING_S) * (2.0 * PI * clock_s / 3.6).sin();
+    let t = (since - 0.08).max(0.0);
+    let swing = SPEED * (1.0 - DAMPING * DAMPING).sqrt();
+    let left = (-DAMPING * SPEED * t).exp() * (1.0 - share(t, 0.7, ENDING_S - 0.08));
+    let spring = 1.0 - left * ((swing * t).cos() + DAMPING * SPEED / swing * (swing * t).sin());
+    (HERO_START + (1.0 - HERO_START) * spring) * duck * breath
+}
+
+fn share(t: f32, from: f32, to: f32) -> f32 {
+    ((t - from) / (to - from)).clamp(0.0, 1.0)
+}
+
 /// How far the sign is open, `round` seconds after the dot began to melt.
 fn opening(round: f32) -> f32 {
     let x = (round.min(ROUND_S - round) / MELT_S).clamp(0.0, 1.0);
@@ -225,6 +320,27 @@ mod tests {
         watch(&mut dot, start, 6.0);
         dot.frame(start + Duration::from_secs(8), LOOK, false);
         assert!(dot.until_sign_s > 10.0);
+    }
+
+    #[test]
+    fn the_large_sign_springs_up_once_and_stays() {
+        let sizes: Vec<f32> = (0..=230).map(|i| hero_size(i as f32 / 100.0, 0.0)).collect();
+        assert!((sizes[0] - HERO_START).abs() < 0.001);
+        assert!(sizes.windows(2).all(|two| (two[1] - two[0]).abs() < 0.06), "a jump");
+        let biggest = sizes.iter().copied().fold(0.0, f32::max);
+        // More would touch the edge of the picture.
+        assert!((1.02..1.18).contains(&biggest), "{biggest}");
+        assert!(sizes[115..].iter().all(|size| (size - 1.0).abs() < 0.001));
+
+        let (mut sign, start) = (UnlimitedSign::new(7), Instant::now());
+        let at = |ms| start + Duration::from_millis(ms);
+        assert_eq!(sign.frame(at(0), LOOK, false).since_s, 0.0);
+        assert_eq!(sign.frame(at(30), LOOK, true).since_s, 0.0);
+        let on_the_way = sign.frame(at(60), LOOK, true);
+        assert!(on_the_way.since_s > 0.0 && on_the_way.pause == MELT_PAUSE);
+        // Without motion it is there at once.
+        let still = UnlimitedSign::new(7).frame(start, DotLook { moves: false, ..LOOK }, true);
+        assert_eq!((still.since_s, still.pause), (ENDING_S, STILL_PAUSE));
     }
 
     #[test]

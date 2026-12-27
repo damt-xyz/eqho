@@ -1,8 +1,9 @@
 use std::borrow::Cow;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use damt_platform::{Notifier, PlatformError};
 use windows::Data::Xml::Dom::XmlDocument;
+use windows::Foundation::TypedEventHandler;
 use windows::UI::Notifications::{ToastNotification, ToastNotificationManager};
 use windows::Win32::Foundation::{RPC_E_CHANGED_MODE, S_FALSE, S_OK};
 use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
@@ -20,6 +21,7 @@ pub struct WinNotifier {
     app_dir_name: String,
     icon_png: Cow<'static, [u8]>,
     registration: OnceLock<Result<(), String>>,
+    last_toast: Mutex<Option<ToastNotification>>,
 }
 
 impl WinNotifier {
@@ -39,6 +41,7 @@ impl WinNotifier {
             app_dir_name: app_dir_name.into(),
             icon_png: icon_png.into(),
             registration: OnceLock::new(),
+            last_toast: Mutex::new(None),
         }
     }
 
@@ -93,6 +96,26 @@ impl Notifier for WinNotifier {
     }
 
     fn notify(&self, title: &str, body: &str) -> Result<(), PlatformError> {
+        self.show(title, body, None)
+    }
+
+    fn notify_with_click(
+        &self,
+        title: &str,
+        body: &str,
+        on_click: Box<dyn Fn() + Send + Sync>,
+    ) -> Result<(), PlatformError> {
+        self.show(title, body, Some(on_click))
+    }
+}
+
+impl WinNotifier {
+    fn show(
+        &self,
+        title: &str,
+        body: &str,
+        on_click: Option<Box<dyn Fn() + Send + Sync>>,
+    ) -> Result<(), PlatformError> {
         self.ensure_registered()?;
         let _com = ComInitGuard::init()?;
 
@@ -104,6 +127,16 @@ impl Notifier for WinNotifier {
 
         let toast = ToastNotification::CreateToastNotification(&doc)
             .map_err(|err| PlatformError(format!("CreateToastNotification failed: {err}")))?;
+        if let Some(on_click) = on_click {
+            // Windows calls this only while the toast object exists, so the last one is kept.
+            toast
+                .Activated(&TypedEventHandler::new(move |_, _| {
+                    on_click();
+                    Ok(())
+                }))
+                .map_err(|err| PlatformError(format!("ToastNotification::Activated failed: {err}")))?;
+            *self.last_toast.lock().unwrap_or_else(|e| e.into_inner()) = Some(toast.clone());
+        }
         let notifier = ToastNotificationManager::CreateToastNotifierWithId(&HSTRING::from(
             self.aumid.as_str(),
         ))

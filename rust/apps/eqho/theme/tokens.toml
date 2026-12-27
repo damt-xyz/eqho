@@ -41,6 +41,14 @@ dark = "#0078D4"           # the same blue in both modes
 light = "#0969DA"          # thin accent strokes, focus rings, selected outlines, progress bar tip
 dark = "#58A6FF"           # bright Eqho accent for 1-2px lines, focus rings & progress leading edge (7.22:1 on surface)
 
+[color.chart-strong]
+light = "#0969DA"          # bar of today in the activity chart (same as on Android)
+dark = "#1E8CFF"
+
+[color.chart-soft]
+light = "#8FC1F9"          # bars of the days before: paler, still clearly blue (same as on Android)
+dark = "#B4D2F5"
+
 [color.accent-text]
 light = "#0969DA"          # links and small accent text
 dark = "#58A6FF"

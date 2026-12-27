@@ -16,6 +16,7 @@ import {
     QualityOption,
     ScriptOptionItem,
 } from "types.slint";
+import { UnlimitedDialog } from "unlimited_dialog.slint";
 import { TopBar, HeaderStatusPopup, RecoveryBanner, StoreTrialBanner, StoreTrialFooter } from "components.slint";
 import { HoverTooltip, TooltipOverlay } from "icons.slint";
 import { Tour, TourCard, TourStep } from "tour.slint";
@@ -107,6 +108,35 @@ export component DashboardWindow inherits Window {
     in-out property <string> trial-days-left-text: "";
     in-out property <string> made-with-slint-label: "Made with Slint";
     callback buy-clicked();
+    // The window about Eqho Unlimited: "", "offer", "file" (a recording is over the free limit) or
+    // "unlocked". The body is about that recording, and empty without one.
+    in-out property <string> unlimited-dialog: "";
+    in-out property <string> unlimited-body: "";
+    in-out property <string> unlimited-problem: "";
+    in-out property <bool> unlimited-buying: false;
+    callback close-unlimited();
+    in property <image> unlimited-hero;
+    in property <float> unlimited-since: 0;
+    property <duration> hero-pause: 24ms;
+    // The argument says whether it is unlocked. Returns when to call it again.
+    callback draw-unlimited-hero(bool) -> duration;
+    function show-offer() {
+        root.unlimited-body = "";
+        root.unlimited-problem = "";
+        root.unlimited-dialog = "offer";
+    }
+    changed unlimited-dialog => {
+        if (root.unlimited-dialog != "") {
+            root.hero-pause = root.draw-unlimited-hero(root.unlimited-dialog == "unlocked");
+        }
+    }
+    Timer {
+        interval: root.hero-pause;
+        running: root.unlimited-dialog != "";
+        triggered => {
+            root.hero-pause = root.draw-unlimited-hero(root.unlimited-dialog == "unlocked");
+        }
+    }
 
     // The "ready" dot of someone who has Eqho Unlimited. `unlimited_dot.rs` draws it.
     property <bool> unlimited: root.store-build && root.license-state == "full";
@@ -301,7 +331,9 @@ export component DashboardWindow inherits Window {
     callback stop-audio-file();
     // Only called from Rust, to get back to the user interface thread.
     callback audio-files-arrived();
-    callback audio-file-finished(name: string, error: string);
+    // `is-ready` says that there is a new text to read.
+    callback audio-file-finished(name: string, error: string, is-ready: bool);
+    callback audio-file-too-long(path: string, is-started: bool);
     callback audio-model-settled(model: string);
     callback retranscribe-history-audio(string);
     callback open-history-audio(string);
@@ -525,7 +557,7 @@ export component DashboardWindow inherits Window {
                 title: root.trial-ended-title;
                 body: root.trial-ended-body;
                 buy-label: root.buy-label;
-                buy-clicked => { root.buy-clicked(); }
+                buy-clicked => { root.show-offer(); }
             }
         }
 
@@ -724,7 +756,7 @@ export component DashboardWindow inherits Window {
         if root.trial-running : StoreTrialFooter {
             days-left-text: root.trial-days-left-text;
             buy-label: root.buy-label;
-            buy-clicked => { root.buy-clicked(); }
+            buy-clicked => { root.show-offer(); }
             brand-clicked => { root.open-url("https://damt.xyz"); }
         }
     }
@@ -839,7 +871,7 @@ export component DashboardWindow inherits Window {
         overlay-save-custom-preset => { root.overlay-save-custom-preset(); }
         overlay-reset-defaults => { root.overlay-reset-defaults(); }
         open-url(u) => { root.open-url(u); }
-        buy-clicked => { root.buy-clicked(); }
+        buy-clicked => { root.show-offer(); }
         start-onboarding => { root.start-onboarding(); }
         start-tour => { root.start-tour(); }
     }
@@ -853,6 +885,34 @@ export component DashboardWindow inherits Window {
         unlimited-sign: root.unlimited-sign;
         action-clicked(kind) => { root.header-status-action-clicked(kind); }
         dismiss => { root.status-popup-open = false; }
+    }
+
+    if root.store-build && root.unlimited-dialog != "" && !root.onboarding-active : UnlimitedDialog {
+        width: root.width;
+        height: root.height;
+        kind: root.unlimited-dialog;
+        body: root.unlimited-dialog == "offer"
+            ? (root.trial-ended ? "You have used your free minutes this week." : "Use Eqho as much as you like.")
+            : root.unlimited-body;
+        problem: root.unlimited-problem;
+        buy-label: root.buy-label;
+        buying: root.unlimited-buying;
+        sign: root.unlimited-hero;
+        since-unlocked: root.unlimited-since;
+        has-file: root.unlimited-body != "";
+        buy-clicked => {
+            root.unlimited-problem = "";
+            root.unlimited-buying = true;
+            root.buy-clicked();
+        }
+        close-requested => { root.close-unlimited(); }
+        start-clicked => {
+            if (root.unlimited-body == "") {
+                root.settings-open = false;
+                root.active-tab = "general";
+            }
+            root.close-unlimited();
+        }
     }
 
     if root.file-drag-active && !root.onboarding-active : FileDropOverlay {

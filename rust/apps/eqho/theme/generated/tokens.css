@@ -16,6 +16,8 @@
   --color-button-accent-pressed: #005A9EFF;
   --color-button-outline-hover: #1A1C1F12;
   --color-button-outline-pressed: #1A1C1F1F;
+  --color-chart-soft: #8FC1F9FF;
+  --color-chart-strong: #0969DAFF;
   --color-choice-selected: #D8DCE3FF;
   --color-divider: #1A1C1F14;
   --color-error: #CF222EFF;
@@ -89,6 +91,8 @@
     --color-button-accent-pressed: #005A9EFF;
     --color-button-outline-hover: #F5F6F812;
     --color-button-outline-pressed: #F5F6F81F;
+    --color-chart-soft: #B4D2F5FF;
+    --color-chart-strong: #1E8CFFFF;
     --color-choice-selected: #373737FF;
     --color-divider: #F5F6F814;
     --color-error: #F85149FF;
@@ -136,6 +140,8 @@
   --color-button-accent-pressed: #005A9EFF;
   --color-button-outline-hover: #F5F6F812;
   --color-button-outline-pressed: #F5F6F81F;
+  --color-chart-soft: #B4D2F5FF;
+  --color-chart-strong: #1E8CFFFF;
   --color-choice-selected: #373737FF;
   --color-divider: #F5F6F814;
   --color-error: #F85149FF;

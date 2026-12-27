@@ -12,7 +12,9 @@ use eqho_engine::wav_source::{AUDIO_EXTENSIONS, AUDIO_TYPES_LABEL};
 pub struct FileQueue {
     waiting: VecDeque<PathBuf>,
     /// One plain sentence for each file that could not be used, shown when the line is empty.
-    problems: Vec<String>,
+/// Names of the files that became text since the line was empty.
+    ready: Vec<String>,
+        problems: Vec<String>,
 }
 
 impl FileQueue {
@@ -45,6 +47,32 @@ impl FileQueue {
     pub fn clear(&mut self) {
         self.waiting.clear();
         self.problems.clear();
+        self.ready.clear();
+    }
+
+    pub fn note_ready(&mut self, name: &str) {
+        self.ready.push(name.to_owned());
+    }
+
+    /// Title and text of a notification about the files of this round, and start over. `None` when
+    /// there is nothing to tell. Ask before [`Self::take_problems`]. Eqho for Android uses the same
+    /// words.
+    pub fn take_news(&mut self) -> Option<(&'static str, String)> {
+        let ready = std::mem::take(&mut self.ready);
+        let failed = match self.problems.len() {
+            0 => String::new(),
+            1 => "1 audio file could not be transcribed.".to_owned(),
+            n => format!("{n} audio files could not be transcribed."),
+        };
+        match ready.as_slice() {
+            [] if failed.is_empty() => None,
+            [] => Some(("Transcript not ready", failed)),
+            [name] => Some(("Transcript ready", format!("{name}\n{failed}").trim_end().to_owned())),
+            names => Some((
+                "Transcripts ready",
+                format!("{} audio files\n{failed}", names.len()).trim_end().to_owned(),
+            )),
+        }
     }
 
     /// Keep the message of a file that failed while others are still waiting.
@@ -98,6 +126,24 @@ fn problem_with(path: &Path) -> Option<String> {
 #[allow(clippy::unwrap_used, clippy::expect_used)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_notification_says_what_is_ready() {
+        let mut queue = FileQueue::default();
+        let news = |queue: &mut FileQueue| queue.take_news().map(|(title, text)| format!("{title}: {text}"));
+        assert_eq!(news(&mut queue), None);
+        queue.note_ready("meeting.m4a");
+        assert_eq!(news(&mut queue).as_deref(), Some("Transcript ready: meeting.m4a"));
+        assert_eq!(news(&mut queue), None);
+        queue.note_ready("a.mp3");
+        queue.note_ready("b.mp3");
+        assert_eq!(news(&mut queue).as_deref(), Some("Transcripts ready: 2 audio files"));
+        queue.note_ready("a.mp3");
+        queue.note_problem(Path::new("c.mp3"), "It broke.");
+        let both = "Transcript ready: a.mp3\n1 audio file could not be transcribed.";
+        assert_eq!(news(&mut queue).as_deref(), Some(both));
+        assert!(news(&mut queue).unwrap().starts_with("Transcript not ready"));
+    }
 
     fn dir_with(name: &str, files: &[&str]) -> (PathBuf, Vec<PathBuf>) {
         let dir = std::env::temp_dir().join(format!("eqho_queue_{name}_{}", std::process::id()));

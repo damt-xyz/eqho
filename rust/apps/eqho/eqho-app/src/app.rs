@@ -29,6 +29,8 @@ use eqho_core::settings::{
 };
 use eqho_core::share::{CHATGPT_URL, ShareTarget, email_link, normalize_target_format};
 use eqho_core::vad::MicWave;
+#[cfg(feature = "store")]
+use eqho_engine::coordinator::RECORDING_TOO_LONG;
 use eqho_engine::coordinator::{FILE_STOPPED, clock_label};
 use eqho_engine::wav_source::AUDIO_EXTENSIONS;
 use eqho_engine::{DictationCoordinator, DictationSessionStats, FileTranscript, UiEventSink};
@@ -1168,6 +1170,9 @@ struct AppController {
     license_now: jiff::Timestamp,
     #[cfg(feature = "store")]
     demo_license_active: bool,
+    /// A recording over the free limit, while the window about Eqho Unlimited is open for it.
+    #[cfg(feature = "store")]
+    too_long_file: Option<PathBuf>,
     #[cfg(feature = "store")]
     quota_store: WeeklyQuotaStore,
     #[cfg(feature = "store")]
@@ -1930,6 +1935,44 @@ impl AppController {
 const WEEKLY_LIMIT_FOR_FILES: &str =
     "Weekly free limit reached · unlock Unlimited to transcribe more audio";
 
+/// What the window about Eqho Unlimited says about a file over
+/// [`eqho_core::quota::FREE_FILE_SECONDS`]. `is_started`: its length only showed on the way, so there
+/// is text already.
+#[cfg(feature = "store")]
+fn file_limit_text(name: &str, is_started: bool) -> String {
+    let so_far = if is_started { " The text of the first hour is in History." } else { "" };
+    format!("\"{name}\" is longer than your 60 free minutes.{so_far}")
+}
+
+/// Eqho Unlimited was just bought. Say so, and go on with the recording that was too long.
+#[cfg(feature = "store")]
+fn unlimited_unlocked(ctrl: &Rc<RefCell<AppController>>) {
+    let waiting = {
+        let mut c = ctrl.borrow_mut();
+        let waiting = c.too_long_file.take();
+        if let Some(d) = &c.dashboard {
+            d.set_unlimited_buying(false);
+            d.set_unlimited_body(waiting.as_deref().map_or_else(String::new, |path| {
+                format!("Eqho is transcribing \"{}\" now.", file_queue::display_name(path))
+            }).into());
+            d.set_unlimited_dialog("unlocked".into());
+        }
+        waiting
+    };
+    if let Some(path) = waiting {
+        queue_audio_files(ctrl, vec![path]);
+    }
+}
+
+/// The Store closed its window without a purchase. `problem` is empty when the person closed it.
+#[cfg(feature = "store")]
+fn unlimited_not_bought(ctrl: &Rc<RefCell<AppController>>, problem: &str) {
+    if let Some(d) = &ctrl.borrow().dashboard {
+        d.set_unlimited_buying(false);
+        d.set_unlimited_problem(problem.into());
+    }
+}
+
 // Pages of `onboarding.slint` that need work from the controller.
 const ONBOARDING_MIC_PAGE: i32 = 1;
 const ONBOARDING_MODEL_PAGE: i32 = 2;
@@ -2363,6 +2406,23 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
         return;
     }
     let Some(name) = c.file_queue.peek().map(file_queue::display_name) else {
+        // Someone who looks at Eqho sees it anyway.
+        if let Some((title, text)) = c.file_queue.take_news()
+            && !dash.get_window_in_front()
+        {
+            let platform = Arc::clone(&c.damt_platform);
+            let ui = Arc::clone(&c.ui_sink);
+            let show_it = move || {
+                ui.open_with_files(Vec::new());
+                ui.with_dashboard(|d| {
+                    d.set_settings_open(false);
+                    d.set_active_tab("transcribe".into());
+                });
+            };
+            let _ = thread::Builder::new().name("eqho-notify".into()).spawn(move || {
+                platform.notifier().notify_with_click(title, &text, Box::new(show_it))
+            });
+        }
         if let Some(problems) = c.file_queue.take_problems() {
             let done = dash.get_transcribe_status();
             let text = if done.is_empty() { problems } else { format!("{done}\n{problems}") };
@@ -2414,6 +2474,11 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
     dash.set_files_waiting(i32::try_from(c.file_queue.len()).unwrap_or(i32::MAX));
     dash.set_transcribing_file(true);
     set_audio_status(&dash, &format!("Opening \"{name}\"…"));
+    #[cfg(feature = "store")]
+    let max_seconds = (c.license_state.resolve_at(c.license_now) != LicenseState::Full)
+        .then_some(eqho_core::quota::FREE_FILE_SECONDS);
+    #[cfg(not(feature = "store"))]
+    let max_seconds = None;
     let coord = c.coordinator.clone();
     let ui_sink = Arc::clone(&c.ui_sink);
     let dash_w = dash.as_weak();
@@ -2428,6 +2493,7 @@ fn start_next_audio_file(ctrl: &Rc<RefCell<AppController>>) {
                 None,
                 Some(language),
                 Some(model),
+                max_seconds,
             );
         });
 }
@@ -2688,13 +2754,53 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                 (c.demo_license_active, c.error_log.clone())
             };
             if is_demo {
-                error_log.log(Some("demo_purchase"), "demo: purchase skipped");
+                // Shows what happens after buying. Nothing is bought.
+                error_log.log(Some("demo_purchase"), "demo: purchase shown");
+                let ctrl = Rc::downgrade(&ctrl_w);
+                slint::Timer::single_shot(std::time::Duration::from_millis(1500), move || {
+                    if let Some(ctrl) = ctrl.upgrade() {
+                        {
+                            let mut c = ctrl.borrow_mut();
+                            let now = c.license_now;
+                            c.apply_license_state(LicenseState::Full, now);
+                        }
+                        unlimited_unlocked(&ctrl);
+                    }
+                });
                 return;
             }
             let hwnd = dash_w
                 .upgrade()
                 .and_then(|d| raw_win32_hwnd(d.window()));
             store_license::trigger_purchase(hwnd);
+        });
+    }
+    #[cfg(feature = "store")]
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        let dash_w = dash.as_weak();
+        dash.on_close_unlimited(move || {
+            ctrl_w.borrow_mut().too_long_file = None;
+            if let Some(d) = dash_w.upgrade() {
+                d.set_unlimited_dialog("".into());
+                d.set_unlimited_buying(false);
+            }
+        });
+    }
+    #[cfg(feature = "store")]
+    {
+        let ctrl_w = Rc::clone(ctrl);
+        dash.on_audio_file_too_long(move |path, is_started| {
+            let path = PathBuf::from(path.as_str());
+            let mut c = ctrl_w.borrow_mut();
+            if let Some(d) = &c.dashboard {
+                d.set_unlimited_body(
+                    file_limit_text(&file_queue::display_name(&path), is_started).into(),
+                );
+                d.set_unlimited_problem("".into());
+                d.set_unlimited_dialog("file".into());
+            }
+            c.too_long_file = Some(path);
         });
     }
     {
@@ -3966,10 +4072,15 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
     }
     {
         let ctrl_w = Rc::clone(ctrl);
-        dash.on_audio_file_finished(move |name, error| {
-            if !error.is_empty() {
+        dash.on_audio_file_finished(move |name, error, is_ready| {
+            {
                 let mut c = ctrl_w.borrow_mut();
-                c.file_queue.note_problem(Path::new(name.as_str()), &error);
+                if is_ready {
+                    c.file_queue.note_ready(&name);
+                }
+                if !error.is_empty() {
+                    c.file_queue.note_problem(Path::new(name.as_str()), &error);
+                }
             }
             start_next_audio_file(&ctrl_w);
         });
@@ -4063,6 +4174,8 @@ fn wire_dashboard_callbacks(ctrl: &Rc<RefCell<AppController>>) {
                         Some(rel_str),
                         Some(lang_override),
                         Some(model_override),
+                        // Saved dictations are short.
+                        None,
                     );
                 });
         });
@@ -5116,6 +5229,7 @@ fn run_audio_file_transcription(
     existing_recording_rel: Option<String>,
     language_override: Option<String>,
     model_override: Option<String>,
+    max_seconds: Option<f64>,
 ) {
     {
         let mut snap = ui_sink.snapshot.lock().unwrap_or_else(|e| e.into_inner());
@@ -5136,7 +5250,7 @@ fn run_audio_file_transcription(
         existing_recording_rel.as_deref(),
         language_override.as_deref(),
         model_override.as_deref(),
-        None,
+        max_seconds,
         move |at| {
             let msg = format!("{shown_name}{}", at.text);
             let fraction = at.fraction.unwrap_or(-1.0);
@@ -5162,6 +5276,30 @@ fn run_audio_file_transcription(
         snap.transcribing_file = false;
     }
     ui_sink.refresh_models_in_dash();
+    // The window about Eqho Unlimited says it better than a line in the list of problems.
+    #[cfg(feature = "store")]
+    let res = {
+        let show = |is_started| {
+            let (dw, path) = (dash_w.clone(), path.to_string_lossy().into_owned());
+            let _ = slint::invoke_from_event_loop(move || {
+                if let Some(d) = dw.upgrade() {
+                    d.invoke_audio_file_too_long(path.into(), is_started);
+                }
+            });
+        };
+        match res {
+            Err(err) if err == RECORDING_TOO_LONG => {
+                show(false);
+                Err(FILE_STOPPED.to_owned())
+            }
+            Ok(mut done) if done.note.as_deref().is_some_and(|n| n.starts_with(RECORDING_TOO_LONG)) => {
+                show(true);
+                done.note = None;
+                Ok(done)
+            }
+            other => other,
+        }
+    };
     match res {
         Ok(FileTranscript { entry, stopped, note }) => {
             #[cfg(feature = "store")]
@@ -5207,7 +5345,7 @@ fn run_audio_file_transcription(
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
                     set_audio_status(&d, &status_msg);
-                    d.invoke_audio_file_finished(file_name.into(), note.into());
+                    d.invoke_audio_file_finished(file_name.into(), note.into(), !stopped);
                     let dash_clear = dash_w.clone();
                     let expected = SharedString::from(status_msg);
                     slint::Timer::single_shot(std::time::Duration::from_secs(5), move || {
@@ -5230,7 +5368,7 @@ fn run_audio_file_transcription(
                 if let Some(d) = dash_w.upgrade() {
                     d.set_transcribing_file(false);
                     set_audio_status(&d, "");
-                    d.invoke_audio_file_finished(file_name.into(), err.into());
+                    d.invoke_audio_file_finished(file_name.into(), err.into(), false);
                 }
             });
         }
@@ -6522,6 +6660,8 @@ pub fn run_desktop_app(
         #[cfg(feature = "store")]
         demo_license_active: honoured_demo_license.is_some(),
         #[cfg(feature = "store")]
+        too_long_file: None,
+        #[cfg(feature = "store")]
         quota_store: WeeklyQuotaStore::new(paths.config_dir.join(QUOTA_FILE_NAME)),
         #[cfg(feature = "store")]
         price_label: honoured_demo_license
@@ -6946,6 +7086,7 @@ mod store_license {
                     );
                 }
             });
+            not_bought("The Microsoft Store could not be opened. Please try again.");
             return;
         };
 
@@ -6964,6 +7105,7 @@ mod store_license {
                         rt.error_log.log_error("store_purchase_start", &err);
                     }
                 });
+                not_bought("The Microsoft Store could not be opened. Please try again.");
             }
         }
         #[cfg(not(windows))]
@@ -6972,6 +7114,13 @@ mod store_license {
             on_purchase_completed(Err(
                 "Microsoft Store purchase is only available on Windows".to_owned(),
             ));
+        }
+    }
+
+    fn not_bought(problem: &str) {
+        let ctrl = RUNTIME.with(|slot| slot.borrow().as_ref().and_then(|rt| rt.ctrl.upgrade()));
+        if let Some(ctrl) = ctrl {
+            super::unlimited_not_bought(&ctrl, problem);
         }
     }
 
@@ -6987,11 +7136,15 @@ mod store_license {
                 });
                 if let Some((ctrl, state, now)) = update {
                     push_state(&ctrl, state, now);
+                    if let Some(ctrl) = ctrl.upgrade() {
+                        super::unlimited_unlocked(&ctrl);
+                    }
                 }
                 refresh();
             }
-            Ok(StorePurchaseOutcome::NotPurchased) => {}
+            Ok(StorePurchaseOutcome::NotPurchased) => not_bought(""),
             Ok(other) => {
+                not_bought("The Microsoft Store did not answer. Check your connection and try again.");
                 RUNTIME.with(|slot| {
                     if let Some(rt) = slot.borrow().as_ref() {
                         rt.error_log.log(
@@ -7002,6 +7155,7 @@ mod store_license {
                 });
             }
             Err(err) => {
+                not_bought("The Microsoft Store could not be opened. Please try again.");
                 RUNTIME.with(|slot| {
                     if let Some(rt) = slot.borrow().as_ref() {
                         rt.error_log.log(Some("store_purchase"), &err);
